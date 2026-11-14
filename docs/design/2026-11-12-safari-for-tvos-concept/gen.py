@@ -1,8 +1,10 @@
-"""Builds the design pass's concept page: ten drawn 16:9 mockups in inline SVG (1920 x 1080 user
-units, one per tvOS point) with the toolbar table, the remote's mapping and the owner's answers.
+"""Builds the design pass's concept page: drawn 16:9 mockups in inline SVG (1920 x 1080 user
+units, one per tvOS point), in the Dark and the Light appearance, with the toolbar table, the
+remote's mapping, the owner's decisions and the build order.
 
-The rules it draws are in DESIGN.md; the reasons are in docs/design/2026-11-12-safari-for-tvos.md.
-Sites are made up (`.example`), every drawing is our own, and nothing loads from the network.
+The rules it draws are in DESIGN.md; the reasons and the decision log are in
+docs/design/2026-11-12-safari-for-tvos.md. Sites are made up (`.example`), every drawing is our
+own, and nothing loads from the network.
 
 The output has no <!doctype>, <html>, <head> or <body> tags, so it can also be published inside
 another page's skeleton; a browser opens it as a local file all the same. Characters outside
@@ -18,8 +20,35 @@ import sys
 LABEL = "var(--tv-label)"
 SECOND = "var(--tv-secondary)"
 ACCENT = "var(--tv-accent)"
-DARK = "var(--tv-on-light)"
+ONFOCUS = "var(--tv-on-focus)"
 RAISED = "var(--tv-raised)"
+FOCUS = "var(--tv-focus)"
+HAIR = 'stroke="var(--tv-hairline)" stroke-width="1.5"'
+LIFT = 'filter="url(#lift)"'
+
+# The TV's own colours in each appearance: (Dark, Light). The web page inside a drawing keeps
+# its own.
+TV = {
+    "neutral": ("#0B0B0D", "#F2F2F7"),
+    "raised": ("#1C1C1E", "#FFFFFF"),
+    "private": ("#242426", "#DCDCE0"),
+    "label": ("#FFFFFF", "#000000"),
+    "secondary": ("rgba(235,235,245,.6)", "rgba(60,60,67,.78)"),
+    "chrome": ("rgba(38,38,42,.74)", "rgba(250,250,252,.82)"),
+    "chrome-native": ("rgba(255,255,255,.10)", "rgba(255,255,255,.80)"),
+    "chrome-private": ("rgba(74,74,78,.80)", "rgba(206,206,211,.88)"),
+    "well": ("rgba(0,0,0,.28)", "rgba(0,0,0,.06)"),
+    "ctl": ("rgba(255,255,255,.08)", "rgba(0,0,0,.05)"),
+    "hairline": ("rgba(255,255,255,.16)", "rgba(0,0,0,.12)"),
+    "scrim": ("rgba(0,0,0,.45)", "rgba(0,0,0,.45)"),
+    "panel": ("rgba(24,24,28,.97)", "rgba(234,234,239,.97)"),
+    "panel-private": ("rgba(54,54,58,.97)", "rgba(208,208,213,.97)"),
+    "alert": ("rgba(44,44,48,.94)", "rgba(246,246,248,.96)"),
+    "accent": ("#0A85FF", "#0066D6"),
+    "focus": ("#FFFFFF", "#FFFFFF"),
+    "on-focus": ("#000000", "#000000"),
+    "destructive": ("#FF453A", "#D70015"),
+}
 
 _uid = [0]
 
@@ -34,23 +63,23 @@ def esc(s):
 
 
 def rect(x, y, w, h, rx=0, fill="none", extra=""):
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{fill}" {extra}/>'
+    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx:g}" fill="{fill}" {extra}/>'
 
 
 def circle(cx, cy, r, fill="none", extra=""):
-    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" {extra}/>'
+    return f'<circle cx="{cx:g}" cy="{cy:g}" r="{r:g}" fill="{fill}" {extra}/>'
 
 
 def text(x, y, s, cls="t-body", fill=LABEL, anchor="start", extra=""):
     return (
-        f'<text x="{x}" y="{y}" class="{cls}" fill="{fill}" text-anchor="{anchor}" '
+        f'<text x="{x:g}" y="{y:g}" class="{cls}" fill="{fill}" text-anchor="{anchor}" '
         f'dominant-baseline="central" {extra}>{esc(s)}</text>'
     )
 
 
 def icon(name, cx, cy, size=30, color=LABEL, extra=""):
     return (
-        f'<use href="#i-{name}" x="{cx - size / 2}" y="{cy - size / 2}" width="{size}" height="{size}" '
+        f'<use href="#i-{name}" x="{cx - size / 2:g}" y="{cy - size / 2:g}" width="{size:g}" height="{size:g}" '
         f'style="color:{color}" {extra}/>'
     )
 
@@ -60,10 +89,27 @@ def tw(s, size):
     return len(s) * size * 0.53
 
 
-def svg(body, label):
+def cut(s, width, size=29):
+    """`s` shortened to fit `width`."""
+    n = int(width / (size * 0.53))
+    return s if len(s) <= n else s[: n - 1].rstrip() + "..."
+
+
+def svg(body, label, theme="dark"):
     return (
-        f'<svg viewBox="0 0 1920 1080" role="img" aria-label="{html.escape(label)}" '
+        f'<svg class="tv tv-{theme}" viewBox="0 0 1920 1080" role="img" aria-label="{html.escape(label)}" '
         f'xmlns="http://www.w3.org/2000/svg">{body}</svg>'
+    )
+
+
+def mini(body, x, y, w):
+    """A whole screen drawn small."""
+    h = w * 9 / 16
+    cid = uid("m")
+    return (
+        f'<clipPath id="{cid}">{rect(x, y, w, h, 14, "#000")}</clipPath><g clip-path="url(#{cid})">'
+        f'<svg x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" viewBox="0 0 1920 1080">{body}</svg></g>'
+        + rect(x, y, w, h, 14, "none", HAIR)
     )
 
 
@@ -91,18 +137,33 @@ def news_page():
     return "".join(out)
 
 
+def films_page():
+    """A made-up film site with a dark page of its own."""
+    out = [rect(0, 0, 1920, 1080, 0, "#14141a")]
+    out.append(text(120, 210, "Films tonight", "t-title3", "#f2f2f5"))
+    for i, word in enumerate(["New", "Drama", "Comedy", "Documentary"]):
+        out.append(text(760 + i * 190, 212, word, "t-cap1", "#9a9aa6"))
+    cols = ["#7a2c4a", "#2c4a7a", "#4a7a2c", "#7a5a2c", "#5a2c7a"]
+    for i, c in enumerate(cols):
+        out.append(rect(120 + i * 344, 300, 304, 456, 12, c))
+        out.append(rect(120 + i * 344, 786, 220, 18, 9, "#3a3a46"))
+        out.append(rect(120 + i * 344, 822, 150, 14, 7, "#2c2c36"))
+    return "".join(out)
+
+
 THUMBS = {
-    "news": ("#ffffff", "#2c5a7a", "#d5d5dc", "The Example Post", "news.example", "N", "#29A6F2"),
-    "films": ("#14141a", "#7a2c4a", "#3a3a46", "Films tonight", "films.example", "F", "#ED5CAD"),
-    "recipes": ("#fbf3e4", "#e08a2c", "#e3d6bd", "Weeknight Recipes", "recipes.example", "R", "#FF9E33"),
-    "maps": ("#dfeedd", "#4c9a6a", "#b9d8c2", "City map", "maps.example", "M", "#33C773"),
-    "weather": ("#2d6fb8", "#ffd35c", "#5d93cf", "Ten-day forecast", "weather.example", "W", "#8C6BFA"),
-    "radio": ("#1b1730", "#8C6BFA", "#3a3360", "Late radio", "radio.example", "L", "#1ABDBD"),
+    "news": ("#ffffff", "#2c5a7a", "#d5d5dc", "The Example Post", "N", "#29A6F2"),
+    "films": ("#14141a", "#7a2c4a", "#3a3a46", "Films tonight", "F", "#ED5CAD"),
+    "recipes": ("#fbf3e4", "#e08a2c", "#e3d6bd", "Weeknight Recipes", "R", "#FF9E33"),
+    "maps": ("#dfeedd", "#4c9a6a", "#b9d8c2", "City map", "M", "#33C773"),
+    "weather": ("#2d6fb8", "#ffd35c", "#5d93cf", "Ten-day forecast", "W", "#8C6BFA"),
+    "radio": ("#1b1730", "#8C6BFA", "#3a3360", "Late radio", "L", "#1ABDBD"),
 }
+NAMES = {"news": "Example Post", "films": "Films", "recipes": "Recipes", "maps": "Maps", "weather": "Weather", "radio": "Radio"}
 
 
 def thumb(x, y, w, h, kind, rx=16):
-    bg, hero, bar, _, _, _, _ = THUMBS[kind]
+    bg, hero, bar = THUMBS[kind][:3]
     cid = uid("clip")
     s = f'<clipPath id="{cid}">{rect(x, y, w, h, rx, "#000")}</clipPath><g clip-path="url(#{cid})">'
     s += rect(x, y, w, h, 0, bg)
@@ -110,106 +171,85 @@ def thumb(x, y, w, h, kind, rx=16):
     s += rect(x + w * 0.06, y + h * 0.22, w * 0.56, h * 0.6, 6, hero)
     for i in range(4):
         s += rect(x + w * 0.67, y + h * (0.24 + i * 0.14), w * (0.26 - i * 0.03), h * 0.06, 4, bar)
-    s += "</g>"
-    return s
+    return s + "</g>"
 
 
 def monogram(cx, cy, size, kind):
-    letter, color = THUMBS[kind][5], THUMBS[kind][6]
-    r = size * 0.24
-    s = rect(cx - size / 2, cy - size / 2, size, size, r, color)
+    letter, color = THUMBS[kind][4], THUMBS[kind][5]
+    s = rect(cx - size / 2, cy - size / 2, size, size, size * 0.24, color)
     dark = color in ("#FF9E33", "#33C773", "#FAC733", "#1ABDBD")
-    s += (
-        f'<text x="{cx}" y="{cy}" text-anchor="middle" dominant-baseline="central" font-size="{size * 0.5}" '
+    return s + (
+        f'<text x="{cx:g}" y="{cy:g}" text-anchor="middle" dominant-baseline="central" font-size="{size * 0.5:g}" '
         f'font-weight="700" fill="{"#000" if dark else "#fff"}" class="sans">{letter}</text>'
     )
-    return s
 
 
 # ------------------------------------------------------------------ toolbar
 
-TB = {
-    "sidebar": 383,
-    "back": 461,
-    "fwd": 539,
-    "menu": 633,
-    "address": 960,
-    "offer": 1227,
-    "reload": 1287,
-    "share": 1381,
-    "plus": 1459,
-    "tabs": 1537,
-}
 TB_NAMES = {
-    "sidebar": "Sidebar",
-    "back": "Back",
-    "fwd": "Forward",
-    "menu": "Page Menu",
-    "address": "Address",
-    "offer": "Play Video",
-    "reload": "Reload",
-    "share": "Share",
-    "plus": "New Tab",
-    "tabs": "Tabs",
+    "sidebar": "Sidebar", "back": "Back", "fwd": "Forward", "menu": "Page Menu", "address": "Address",
+    "offer": "Play Video", "reload": "Reload", "share": "Share", "plus": "New Tab", "tabs": "All Tabs",
 }
 TB_ICONS = {
-    "sidebar": "sidebar",
-    "back": "back",
-    "fwd": "fwd",
-    "menu": "menu",
-    "offer": "play",
-    "reload": "reload",
-    "share": "share",
-    "plus": "plus",
-    "tabs": "tabs",
+    "sidebar": "sidebar", "back": "back", "fwd": "fwd", "menu": "menu", "offer": "play",
+    "reload": "reload", "share": "share", "plus": "plus", "tabs": "tabs",
 }
 
 
-def tip(cx, name):
+def tip(cx, y, name):
     """The focused control's name, on a small chip under the toolbar."""
     w = tw(name, 25) + 40
-    return rect(cx - w / 2, 166, w, 44, 22, "var(--tv-chrome)") + text(cx, 188, name, "t-cap1", LABEL, "middle")
+    return rect(cx - w / 2, y + 106, w, 44, 22, "var(--tv-chrome)", HAIR) + text(cx, y + 128, name, "t-cap1", LABEL, "middle")
 
 
-def toolbar(host=None, focus=None, selected=None, private=False, disabled=("fwd",), offer=False, dim=False, native=False):
-    """The expanded toolbar. `host` None draws the placeholder."""
-    cy = 105
+def toolbar(host=None, focus=None, selected=None, private=False, disabled=("fwd",), offer=False,
+            native=False, left=338, field=720, y=60, groups=False):
+    """The expanded toolbar: one capsule, or three glass groups. `host` None draws the placeholder."""
+    cy = y + 45
     chrome = "var(--tv-chrome-native)" if native else ("var(--tv-chrome-private)" if private else "var(--tv-chrome)")
-    out = [f'<g opacity="{0.45 if dim else 1}">']
-    out.append(rect(338, 60, 1244, 90, 45, chrome, 'stroke="var(--tv-hairline)" stroke-width="1.5"'))
-    out.append(rect(600, 72, 720, 66, 33, "var(--tv-well)"))
-    for key, cx in TB.items():
-        if key == "address" or (key == "offer" and not offer):
+    well = left + 262
+    pos = {
+        "sidebar": left + 45, "back": left + 123, "fwd": left + 201, "menu": well + 33,
+        "offer": well + field - 93, "reload": well + field - 33,
+        "share": well + field + 61, "plus": well + field + 139, "tabs": well + field + 217,
+    }
+    mid = well + field / 2
+    out = []
+    glass = HAIR + ' filter="url(#soft)"'
+    if groups:
+        out.append(rect(left, y, 246, 90, 45, chrome, glass))
+        out.append(rect(well - 12, y, field + 24, 90, 45, chrome, glass))
+        out.append(rect(well + field + 16, y, 246, 90, 45, chrome, glass))
+    else:
+        out.append(rect(left, y, field + 524, 90, 45, chrome, glass))
+    out.append(rect(well, y + 12, field, 66, 33, "var(--tv-well)"))
+    for key, cx in pos.items():
+        if key == "offer" and not offer:
             continue
         inner = key in ("menu", "offer", "reload")
         r = 27 if inner else 33
         size = 30 if inner else 34
+        on = "-on" if key == selected and key == "sidebar" else ""
         if key == focus:
-            out.append(circle(cx, cy, r + 4, "var(--tv-focus)", 'filter="url(#lift)"'))
-            name = TB_ICONS[key] + ("-on" if key == selected and key == "sidebar" else "")
-            out.append(icon(name, cx, cy, size + 2, DARK))
-            out.append(tip(cx, TB_NAMES[key]))
+            out.append(circle(cx, cy, r + 4, FOCUS, LIFT))
+            out.append(icon(TB_ICONS[key] + on, cx, cy, size + 2, ONFOCUS))
+            out.append(tip(cx, y, TB_NAMES[key]))
         elif key == selected:
             out.append(circle(cx, cy, r, ACCENT, 'opacity="0.22"'))
-            out.append(icon(TB_ICONS[key] + ("-on" if key == "sidebar" else ""), cx, cy, size, ACCENT))
+            out.append(icon(TB_ICONS[key] + on, cx, cy, size, ACCENT))
         else:
-            op = 0.35 if key in disabled else 1
-            out.append(icon(TB_ICONS[key], cx, cy, size, LABEL, f'opacity="{op}"'))
-    # the address
-    if host is None:
-        label, fill = "Search or enter website name", SECOND
-    else:
-        label, fill = host, LABEL
+            out.append(icon(TB_ICONS[key], cx, cy, size, LABEL, f'opacity="{0.35 if key in disabled else 1}"'))
+    label, fill = ("Search or enter website name", SECOND) if host is None else (host, LABEL)
     lead = "hand" if private else ("lock" if host else "search")
-    prefix = "Private   " if private else ""
-    full = prefix + label
-    width = tw(full, 29) + 44
-    x0 = max(960 - width / 2, 684)
+    room = field - 190
+    label = cut(label, room - (tw("Private   ", 29) if private else 0) - 44)
+    width = tw(("Private   " if private else "") + label, 29) + 44
+    x0 = max(mid - width / 2, well + 76)
     if focus == "address":
-        out.append(rect(672, 78, 520 if offer else 576, 54, 27, "var(--tv-focus)", 'filter="url(#lift)"'))
-        out.append(icon(lead, x0 + 15, cy, 28, DARK))
-        out.append(text(x0 + 44, cy, full, "t-body", DARK))
-        out.append(tip(960, "Address"))
+        out.append(rect(well + 72, y + 18, field - (200 if offer else 144), 54, 27, FOCUS, LIFT))
+        out.append(icon(lead, x0 + 15, cy, 28, ONFOCUS))
+        out.append(text(x0 + 44, cy, label, "t-body", ONFOCUS))
+        out.append(tip(mid, y, "Address"))
     else:
         out.append(icon(lead, x0 + 15, cy, 28, LABEL if private or host else SECOND))
         if private:
@@ -217,68 +257,130 @@ def toolbar(host=None, focus=None, selected=None, private=False, disabled=("fwd"
             out.append(text(x0 + 44 + tw("Private   ", 29), cy, label, "t-body", fill))
         else:
             out.append(text(x0 + 44, cy, label, "t-body", fill))
-    out.append("</g>")
     return "".join(out)
 
 
-def pointer(x, y):
-    return circle(x, y, 17, "rgba(110,110,118,0.92)", 'stroke="#fff" stroke-width="3"')
-
-
-# ------------------------------------------------------------------ mockups
-
-
-def m_toolbar():
-    b = news_page() + toolbar("news.example", focus="address")
-    return svg(b, "A web page with the floating toolbar expanded and focus on the address")
-
-
-def m_pill():
-    b = news_page()
-    w = tw("news.example", 25) + 78
+def pill(host, private=False, progress=None):
+    """The reading pill: the site's name, Private in a private tab, and the progress line."""
+    words = ("Private   " if private else "") + host
+    w = tw(words, 25) + 86
     x = 960 - w / 2
-    b += rect(x, 60, w, 48, 24, "var(--tv-chrome)", 'stroke="var(--tv-hairline)" stroke-width="1.5"')
-    b += icon("lock", x + 30, 84, 24, LABEL)
-    b += text(x + 52, 84, "news.example", "t-cap1")
-    b += pointer(860, 640)
-    return svg(b, "The same page while reading: only a small pill with the site's name")
-
-
-def side_row(y, name, icon_name, state="rest", trailing=None):
-    out = []
-    if state == "focus":
-        out.append(rect(52, y, 466, 66, 28, "var(--tv-focus)", 'filter="url(#lift)"'))
-        fg = DARK
-    elif state == "selected":
-        out.append(rect(52, y, 466, 66, 28, ACCENT, 'opacity="0.2"'))
-        fg = ACCENT
+    chrome = "var(--tv-chrome-private)" if private else "var(--tv-chrome)"
+    cid = uid("p")
+    out = rect(x, 60, w, 48, 24, chrome, HAIR + ' filter="url(#soft)"')
+    out += icon("hand" if private else "lock", x + 32, 84, 24, LABEL)
+    if private:
+        out += text(x + 54, 84, "Private", "t-cap1")
+        out += text(x + 54 + tw("Private   ", 25), 84, host, "t-cap1", SECOND)
     else:
+        out += text(x + 54, 84, host, "t-cap1")
+    if progress is not None:
+        out += f'<clipPath id="{cid}">{rect(x, 60, w, 48, 24, "#000")}</clipPath>'
+        out += f'<g clip-path="url(#{cid})">{rect(x, 104, w * progress, 4, 0, ACCENT)}</g>'
+    return out
+
+
+def highlight(x, y, w, h, r=10, ghost=None):
+    """Smart focus on a page: an accent outline that takes the element's shape. `ghost` is where it was."""
+    out = ""
+    if ghost:
+        gx, gy, gw, gh, gr = ghost
+        out += rect(gx, gy, gw, gh, gr, "none", f'stroke="{ACCENT}" stroke-width="4" stroke-dasharray="10 10" opacity="0.5"')
+        out += (
+            f'<path d="M{gx + gw / 2:g} {gy + gh + 10:g} V{y - 26:g}" '
+            f'fill="none" stroke="{ACCENT}" stroke-width="5" stroke-linecap="round" opacity="0.6" marker-end="url(#arrow)"/>'
+        )
+    out += rect(x, y, w, h, r, "rgba(10,133,255,0.10)", f'stroke="{ACCENT}" stroke-width="5" filter="url(#soft)"')
+    return out
+
+
+# ------------------------------------------------------------------ sidebar
+
+TABS = [
+    ("news", "The Example Post", None),
+    ("recipes", "Weeknight Recipes: red lentil soup with lemon", None),
+    ("films", "Films tonight", None),
+    ("radio", "Late radio, live set", "speaker"),
+    ("maps", "City map", None),
+    ("weather", "Ten-day forecast", "loading"),
+    ("news", "Night trains return to the coast line", None),
+    ("recipes", "Bread for beginners", None),
+    ("maps", "Train times", None),
+]
+PRIVATE_TABS = [("films", "The Long Harbour", None), ("news", "Example Post: local news", None)]
+
+
+def switch(x, y, w, left, right, right_on=False):
+    """The "N Tabs | Private N" control, shared by the sidebar and All Tabs."""
+    half = (w - 12) / 2
+    out = rect(x, y, w, 66, 33, "var(--tv-ctl)")
+    out += rect(x + 6 + (half if right_on else 0), y + 6, half, 54, 27, ACCENT, 'opacity="0.22"')
+    lx, rx = x + 6 + half / 2, x + 6 + half * 1.5
+    out += text(lx, y + 33, left, "t-body", SECOND if right_on else ACCENT, "middle")
+    rw = tw(right, 29) + 36
+    out += icon("hand", rx - rw / 2 + 13, y + 33, 26, ACCENT if right_on else SECOND)
+    out += text(rx + 18, y + 33, right, "t-body", ACCENT if right_on else SECOND, "middle")
+    return out
+
+
+def sidebar(wide=True, private=False, profile=False, focus=1, current=0):
+    """The sidebar with the tab list. `focus` and `current` are row indices; -1 puts focus on New Tab."""
+    pw = 640 if wide else 490
+    cw = pw - 80
+    px, x = 40, 80
+    panel = "var(--tv-panel-private)" if private else "var(--tv-panel)"
+    out = rect(px, 30, pw, 1020, 40, panel, HAIR + " " + LIFT)
+    y = 60
+    if profile:
+        out += circle(x + 30, y + 40, 30, "var(--tv-ctl)", f'stroke="{ACCENT}" stroke-width="4"')
+        out += icon("person", x + 30, y + 40, 34, LABEL)
+        out += text(x + 80, y + 28, "Living Room", "t-body") + text(x + 80, y + 62, "Profile", "t-cap2", SECOND)
+        out += icon("chev", x + cw - 12, y + 40, 22, SECOND)
+        y += 100
+    tabs = PRIVATE_TABS if private else TABS
+    out += switch(x - 16, y, cw + 32, f"{len(TABS)} Tabs", f"Private {len(PRIVATE_TABS)}", private)
+    y += 78
+
+    def row(ry, label, lead=None, kind=None, state="rest", trail=None):
+        o = ""
         fg = LABEL
-    out.append(icon(icon_name, 98, y + 33, 32, fg))
-    out.append(text(134, y + 33, name, "t-body", DARK if state == "focus" else LABEL))
-    if trailing:
-        out.append(text(494, y + 33, trailing, "t-body", DARK if state == "focus" else SECOND, "end"))
-    return "".join(out)
+        if state == "focus":
+            o += rect(px + 12, ry, pw - 24, 66, 28, FOCUS, LIFT)
+            fg = ONFOCUS
+        elif state == "current":
+            o += rect(px + 12, ry, pw - 24, 66, 28, ACCENT, 'opacity="0.2"')
+        if kind:
+            o += monogram(x + 20, ry + 33, 40, kind)
+        else:
+            o += icon(lead, x + 20, ry + 33, 32, fg)
+        room = cw - 64 - (44 if trail else 0)
+        o += text(x + 56, ry + 33, cut(label, room), "t-body", fg)
+        if trail == "speaker":
+            o += icon("speaker", x + cw - 14, ry + 33, 28, fg if state == "focus" else SECOND)
+        elif trail == "loading":
+            o += f'<path d="M{x + cw - 26:g} {ry + 33:g} a12 12 0 1 1 12 12" fill="none" stroke="{SECOND}" stroke-width="3.5" stroke-linecap="round"/>'
+        return o
+
+    out += row(y, "New Private Tab" if private else "New Tab", lead="plus", state="focus" if focus == -1 else "rest")
+    y += 74
+    bottom = 800
+    cid = uid("s")
+    out += f'<clipPath id="{cid}">{rect(px, y - 30, pw, bottom - y + 26, 0, "#000")}</clipPath><g clip-path="url(#{cid})">'
+    for i, (kind, title, trail) in enumerate(tabs):
+        state = "focus" if i == focus else ("current" if i == current else "rest")
+        out += row(y + i * 70, title, kind=kind, state=state, trail=trail)
+    out += "</g>"
+    out += rect(x, bottom + 4, cw, 1.5, 0, "var(--tv-hairline)")
+    out += row(814, "Bookmarks", lead="bookmark") + row(884, "History", lead="clock") + row(954, "Settings", lead="gear")
+    return out
 
 
-def m_sidebar():
-    b = news_page() + toolbar("news.example", selected="sidebar")
-    b += rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
-    b += rect(40, 30, 490, 1020, 40, "var(--tv-panel)", 'stroke="var(--tv-hairline)" stroke-width="1.5"')
-    # profile
-    b += circle(100, 108, 30, "#3a3a44", f'stroke="{ACCENT}" stroke-width="4"')
-    b += icon("person", 100, 108, 34, LABEL)
-    b += text(150, 96, "Living Room", "t-body")
-    b += text(150, 130, "Profile", "t-cap2", SECOND)
-    b += icon("chev", 488, 108, 22, SECOND)
-    b += rect(80, 168, 410, 1.5, 0, "var(--tv-hairline)")
-    b += side_row(196, "Tabs", "tabs", "selected", "5")
-    b += side_row(270, "Private", "hand", "rest", "2")
-    b += rect(80, 356, 410, 1.5, 0, "var(--tv-hairline)")
-    b += side_row(376, "Bookmarks", "bookmark", "focus")
-    b += side_row(450, "History", "clock")
-    b += side_row(954, "Settings", "gear")
-    return svg(b, "The sidebar open on the leading edge, over the dimmed page")
+def beside(wide):
+    """Where the toolbar goes while the sidebar is open: (left, field width)."""
+    return (700, 616) if wide else (573, 720)
+
+
+# ------------------------------------------------------------------ cells
 
 
 def page_card(x, y, kind, title=None, focus=False, current=False, w=410, progress=None):
@@ -286,18 +388,16 @@ def page_card(x, y, kind, title=None, focus=False, current=False, w=410, progres
     out = []
     t = title or THUMBS[kind][3]
     if focus:
-        k = 1.09
-        fw, fh = w * k, h * k
+        fw, fh = w * 1.09, h * 1.09
         fx, fy = x - (fw - w) / 2, y - (fh - h) / 2
-        out.append(rect(fx, fy, fw, fh, 18, "#000", 'filter="url(#lift)"'))
+        out.append(rect(fx, fy, fw, fh, 18, "#000", LIFT))
         out.append(thumb(fx, fy, fw, fh, kind, 18))
         out.append(rect(fx, fy, fw, fh, 18, "none", 'stroke="rgba(255,255,255,0.55)" stroke-width="2"'))
-        ty = fy + fh + 30
-        px, py, pw = fx, fy + fh, fw
+        ty, px, py, pw = fy + fh + 30, fx, fy + fh, fw
     else:
         out.append(thumb(x, y, w, h, kind))
-        ty = y + h + 30
-        px, py, pw = x, y + h, w
+        out.append(rect(x, y, w, h, 16, "none", HAIR))
+        ty, px, py, pw = y + h + 30, x, y + h, w
     if progress is not None:
         out.append(rect(px + 16, py - 22, pw - 32, 8, 4, "rgba(255,255,255,0.35)"))
         out.append(rect(px + 16, py - 22, (pw - 32) * progress, 8, 4, "#fff"))
@@ -310,156 +410,174 @@ def page_card(x, y, kind, title=None, focus=False, current=False, w=410, progres
     return "".join(out)
 
 
-def m_tabs():
-    b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
-    b += text(80, 108, "Tabs", "t-title2")
-    # segmented control
-    b += rect(700, 75, 520, 66, 33, RAISED)
-    b += rect(706, 81, 254, 54, 27, ACCENT, 'opacity="0.22"')
-    b += text(833, 108, "5 Tabs", "t-body", ACCENT, "middle")
-    b += icon("hand", 1018, 108, 26, SECOND)
-    b += text(1100, 108, "Private", "t-body", SECOND, "middle")
-    b += circle(1729, 108, 33, RAISED) + icon("plus", 1729, 108, 32)
-    b += circle(1807, 108, 33, RAISED) + icon("more", 1807, 108, 32)
-    xs = [80, 530, 980, 1430]
-    kinds = ["recipes", "news", "films", "maps"]
-    for i, k in enumerate(kinds):
-        b += page_card(xs[i], 230, k, focus=(i == 1), current=(i == 1))
-    b += page_card(80, 605, "weather")
-    b += rect(700, 990, 520, 50, 25, "none")
-    b += text(960, 1010, "Play/Pause closes the focused tab  \u00b7  Hold Select for more", "t-cap2", SECOND, "middle")
-    return svg(b, "The tab overview: a grid of page pictures, focus on the current tab")
-
-
 def site_tile(cx, y, kind, focus=False, size=132):
-    out = []
-    name = THUMBS[kind][3].split(" ")[0] if kind != "news" else "Example Post"
-    names = {"news": "Example Post", "films": "Films", "recipes": "Recipes", "maps": "Maps", "weather": "Weather", "radio": "Radio"}
-    name = names[kind]
     if focus:
         s = size * 1.14
-        out.append(rect(cx - s / 2, y + size / 2 - s / 2, s, s, s * 0.24, "#000", 'filter="url(#lift)"'))
-        out.append(monogram(cx, y + size / 2, s, kind))
-        out.append(text(cx, y + size + 40, name, "t-cap1", LABEL, "middle"))
-    else:
-        out.append(monogram(cx, y + size / 2, size, kind))
-        out.append(text(cx, y + size + 30, name, "t-cap1", SECOND, "middle"))
-    return "".join(out)
+        return (
+            rect(cx - s / 2, y + size / 2 - s / 2, s, s, s * 0.24, "#000", LIFT)
+            + monogram(cx, y + size / 2, s, kind)
+            + text(cx, y + size + 40, NAMES[kind], "t-cap1", LABEL, "middle")
+        )
+    return monogram(cx, y + size / 2, size, kind) + text(cx, y + size + 30, NAMES[kind], "t-cap1", SECOND, "middle")
+
+
+def list_row(x, y, w, title, lead=None, trailing=None):
+    out = rect(x, y, w, 66, 20, RAISED) + icon(lead, x + 44, y + 33, 30, SECOND) + text(x + 84, y + 33, title, "t-body")
+    if trailing:
+        out += text(x + w - 28, y + 33, trailing, "t-cap1", SECOND, "end")
+    return out
+
+
+def menu_row(x, y, w, title, lead, trailing=None, check=False, chev=False):
+    out = icon(lead, x + 42, y + 33, 30, ACCENT if check else LABEL) + text(x + 80, y + 33, title, "t-body")
+    if trailing:
+        out += text(x + w - (64 if (check or chev) else 28), y + 33, trailing, "t-cap1", SECOND, "end")
+    if check:
+        out += icon("check", x + w - 38, y + 33, 28, ACCENT)
+    if chev:
+        out += icon("chev", x + w - 36, y + 33, 22, SECOND)
+    return out
+
+
+def note(x, y, s):
+    """A drawing's own label: not part of the TV screen."""
+    w = tw(s, 25) + 44
+    return rect(x, y, w, 48, 24, "#5b2bd6") + text(x + 22, y + 24, s, "t-cap1", "#fff")
+
+
+# ------------------------------------------------------------------ mockups
+
+
+def m_toolbar():
+    b = news_page() + toolbar("news.example", focus="address")
+    return svg(b, "A web page with the floating toolbar raised and focus on the address")
+
+
+def m_cycle():
+    page = news_page() + highlight(108, 286, 1196, 92)
+    bar = news_page() + toolbar("news.example", focus="address")
+    left, field = beside(True)
+    side = news_page() + rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
+    side += toolbar("news.example", selected="sidebar", left=left, field=field) + sidebar(focus=0, current=0)
+    b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
+    xs, w, y = [80, 690, 1300], 540, 330
+    for i, (body, name) in enumerate([(page, "1  The page"), (bar, "2  The toolbar"), (side, "3  The sidebar")]):
+        b += mini(body, xs[i], y, w) + text(xs[i], y + w * 9 / 16 + 44, name, "t-callout")
+    for i, words in enumerate(["Up at the top, or Play/Pause", "Play/Pause"]):
+        x1, x2 = xs[i] + w + 14, xs[i + 1] - 22
+        b += f'<path d="M{x1} {y + 150} H{x2}" stroke="{LABEL}" stroke-width="5" stroke-linecap="round" fill="none"/>'
+        b += f'<path d="M{x2 + 16} {y + 150} l-16 -11 v22 z" fill="{LABEL}"/>'
+        b += text((xs[i] + w / 2 + xs[i + 1] + w / 2) / 2, y - 40, words, "t-cap1", LABEL, "middle")
+    b += (
+        f'<path d="M{xs[2] + w / 2} {y + 390} V{y + 470} H{xs[0] + w / 2} V{y + 404}" stroke="{LABEL}" stroke-width="5" '
+        f'stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        f'<path d="M{xs[0] + w / 2} {y + 388} l-11 16 h22 z" fill="{LABEL}"/>'
+    )
+    b += text(960, y + 512, "Play/Pause again: back to the page", "t-cap1", LABEL, "middle")
+    b += text(960, 150, "Play/Pause steps forward. Back steps the other way, one step at a time.", "t-headline", LABEL, "middle")
+    b += text(960, 950, "While a video plays, tvOS keeps Play/Pause for the video. Up at the top still raises the toolbar.", "t-body", SECOND, "middle")
+    return svg(b, "The Play/Pause cycle: the page, the toolbar, the sidebar, and the page again")
+
+
+def m_focus():
+    b = news_page() + pill("news.example", progress=0.62)
+    b += highlight(108, 286, 1196, 92, 12, ghost=(912, 186, 118, 52, 10))
+    return svg(b, "Smart focus moving from one link to the next, and the reading pill while the page loads")
+
+
+def m_pill_private():
+    b = films_page() + pill("films.example", private=True, progress=0.35)
+    b += highlight(112, 292, 320, 472, 16)
+    return svg(b, "A private tab: the pill says Private while the page loads")
+
+
+def m_sidebar():
+    left, field = beside(True)
+    b = thumb(0, 0, 1920, 1080, "recipes", 0) + rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
+    b += toolbar("news.example", selected="sidebar", left=left, field=field) + sidebar(focus=1, current=0)
+    return svg(b, "The sidebar with the list of tabs; the focused tab's picture shows behind it")
+
+
+def m_sidebar_private():
+    left, field = beside(True)
+    b = films_page() + rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
+    b += toolbar("films.example", selected="sidebar", private=True, left=left, field=field)
+    b += sidebar(private=True, profile=True, focus=0, current=0)
+    return svg(b, "The Private side of the switch, with the profile row that shows from the second profile on")
+
+
+def m_sidebar_narrow():
+    left, field = beside(False)
+    b = news_page() + rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
+    b += toolbar("news.example", selected="sidebar", left=left, field=field) + sidebar(wide=False, focus=0, current=0)
+    return svg(b, "The narrow sidebar, in the Light appearance", "light")
+
+
+def m_tabs():
+    b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
+    b += text(80, 108, "All Tabs", "t-title2")
+    b += switch(690, 75, 540, "5 Tabs", "Private 2")
+    b += circle(1729, 108, 33, "var(--tv-ctl)") + icon("plus", 1729, 108, 32)
+    b += circle(1807, 108, 33, "var(--tv-ctl)") + icon("more", 1807, 108, 32)
+    xs = [80, 530, 980, 1430]
+    for i, k in enumerate(["recipes", "news", "films", "maps"]):
+        b += page_card(xs[i], 230, k, focus=(i == 1), current=(i == 1))
+    b += page_card(80, 605, "weather")
+    b += text(960, 1010, "Hold Select: Close Tab  ·  Play/Pause: back to the page", "t-cap2", SECOND, "middle")
+    return svg(b, "All Tabs: a grid of page pictures with the same switch in its header")
 
 
 def m_start():
     b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
     b += toolbar(None, native=True, disabled=("back", "fwd", "reload", "share", "menu"))
-    b += text(80, 232, "Favorites", "t-callout")
-    for i, k in enumerate(["news", "films", "recipes", "maps", "weather", "radio"]):
-        b += site_tile(80 + 130 + i * 300, 270, k, focus=(i == 0))
-    b += text(80, 532, "Continue Watching", "t-callout")
+    b += text(80, 232, "Continue Watching", "t-callout")
     cards = [("films", "The Long Harbour", 0.62), ("radio", "Late radio, live set", 0.2), ("news", "Night trains, the film", 0.85), ("weather", "Storm season explained", 0.4)]
     for i, (k, t, p) in enumerate(cards):
-        b += page_card(80 + i * 450, 566, k, t, progress=p)
-    b += thumb(1880, 566, 410, 231, "recipes")
-    b += text(80, 938, "Frequently Visited", "t-callout")
+        b += page_card(80 + i * 450, 276, k, t, progress=p, focus=(i == 0))
+    b += thumb(1880, 276, 410, 231, "recipes")
+    b += text(80, 654, "Favorites", "t-callout")
+    for i, k in enumerate(["news", "films", "recipes", "maps", "weather", "radio"]):
+        b += site_tile(210 + i * 300, 692, k)
+    b += text(80, 948, "Frequently Visited", "t-callout")
     for i, k in enumerate(["maps", "weather", "recipes", "news", "radio", "films"]):
-        b += site_tile(80 + 130 + i * 300, 976, k)
-    return svg(b, "The start page: the toolbar over shelves of favourites and videos to continue")
-
-
-def list_row(x, y, w, title, sub=None, lead=None, state="rest", trailing=None, kind=None):
-    out = []
-    if state == "focus":
-        out.append(rect(x - 6, y - 3, w + 12, 72, 22, "var(--tv-focus)", 'filter="url(#lift)"'))
-        fg, sg = DARK, "rgba(0,0,0,0.6)"
-    else:
-        out.append(rect(x, y, w, 66, 20, RAISED))
-        fg, sg = LABEL, SECOND
-    tx = x + 28
-    if kind:
-        out.append(monogram(x + 44, y + 33, 40, kind))
-        tx = x + 84
-    elif lead:
-        out.append(icon(lead, x + 44, y + 33, 30, sg if state != "focus" else DARK))
-        tx = x + 84
-    out.append(text(tx, y + 33, title, "t-body", fg))
-    if sub:
-        out.append(text(tx + tw(title, 29) + 24, y + 33, sub, "t-cap1", sg))
-    if trailing:
-        out.append(text(x + w - 28, y + 33, trailing, "t-cap1", sg, "end"))
-    return "".join(out)
+        b += site_tile(210 + i * 300, 986, k)
+    return svg(b, "The start page in the Light appearance: Continue Watching first, then Favorites", "light")
 
 
 def m_search():
     b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
-    b += rect(80, 60, 1760, 76, 38, RAISED)
-    b += icon("search", 126, 98, 32, SECOND)
-    b += text(164, 98, "rec", "t-headline")
-    b += rect(164 + tw("rec", 38) + 6, 78, 3, 40, 1.5, ACCENT)
-    b += icon("mic", 1796, 98, 32, SECOND)
-    letters = "abcdefghijklmnopqrstuvwxyz"
-    x0 = 152
-    step = 58
-    for i, ch in enumerate(letters):
-        cx = x0 + i * step
-        if ch == "c":
-            b += rect(cx - 30, 166, 60, 60, 16, "var(--tv-focus)", 'filter="url(#lift)"')
-            b += text(cx, 196, ch, "t-callout", DARK, "middle")
+    b += rect(80, 60, 1760, 76, 38, RAISED) + icon("search", 126, 98, 32, SECOND)
+    b += text(164, 98, "Search or enter website name", "t-headline", SECOND) + icon("mic", 1796, 98, 32, SECOND)
+    for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz"):
+        cx = 152 + i * 58
+        if ch == "a":
+            b += rect(cx - 30, 166, 60, 60, 16, FOCUS, LIFT) + text(cx, 196, ch, "t-callout", ONFOCUS, "middle")
         else:
             b += text(cx, 196, ch, "t-callout", LABEL, "middle")
-    b += text(x0 + 26 * step + 30, 196, "123", "t-cap1", SECOND, "middle")
-    b += text(x0 + 26 * step + 110, 196, "space", "t-cap1", SECOND, "middle")
-    y = 268
-    b += text(80, y, "Top Hit", "t-callout")
-    b += list_row(80, y + 30, 1160, "Weeknight Recipes", "recipes.example", kind="recipes")
-    y += 136
-    b += text(80, y, "Bookmarks and History", "t-callout")
-    b += list_row(80, y + 30, 1160, "Red lentil soup with lemon", "recipes.example", kind="recipes")
-    b += list_row(80, y + 104, 1160, "Record floods, one year on", "news.example", kind="news")
-    y += 210
-    b += text(80, y, "Search Suggestions", "t-callout")
-    for i, sgt in enumerate(["recipes for a crowd", "record player setup", "recycling days"]):
-        b += list_row(80, y + 30 + i * 74, 1160, sgt, lead="search")
-    y += 284
-    b += text(80, y, "On This Page", "t-callout")
-    b += list_row(80, y + 30, 1160, "Find “rec”", lead="search", trailing="3 matches")
-    # right column: how to enter text
-    b += text(1320, 298, "Other ways to type", "t-callout", SECOND)
-    b += icon("mic", 1340, 360, 30, SECOND) + text(1376, 360, "Hold the Siri button to dictate", "t-cap1", SECOND)
-    b += icon("phone", 1340, 414, 30, SECOND) + text(1376, 414, "Use the iPhone's keyboard", "t-cap1", SECOND)
-    return svg(b, "The search screen: a one-line keyboard, then your own sites before the search engine's suggestions")
-
-
-def menu_row(x, y, w, title, lead, state="rest", trailing=None, check=False):
-    out = []
-    if state == "focus":
-        out.append(rect(x, y, w, 66, 28, "var(--tv-focus)", 'filter="url(#lift)"'))
-        fg, sg = DARK, "rgba(0,0,0,0.6)"
-    else:
-        fg, sg = LABEL, SECOND
-    out.append(icon(lead, x + 42, y + 33, 30, ACCENT if (check and state != "focus") else fg))
-    out.append(text(x + 80, y + 33, title, "t-body", fg))
-    if trailing:
-        out.append(text(x + w - (64 if check else 28), y + 33, trailing, "t-cap1", sg, "end"))
-    if check:
-        out.append(icon("check", x + w - 38, y + 33, 28, DARK if state == "focus" else ACCENT))
-    return "".join(out)
+    b += text(152 + 26 * 58 + 30, 196, "123", "t-cap1", SECOND, "middle") + text(152 + 26 * 58 + 110, 196, "space", "t-cap1", SECOND, "middle")
+    b += text(80, 300, "Favorites", "t-callout")
+    for i, k in enumerate(["news", "films", "recipes", "maps", "weather", "radio"]):
+        b += site_tile(210 + i * 300, 338, k)
+    b += text(80, 600, "Recent Searches", "t-callout")
+    for i, sgt in enumerate(["night train timetable", "red lentil soup", "storm season"]):
+        b += list_row(80, 630 + i * 74, 1160, sgt, lead="clock")
+    b += text(1320, 640, "Other ways to type", "t-callout", SECOND)
+    b += icon("mic", 1340, 702, 30, SECOND) + text(1376, 702, "Hold the Siri button to dictate", "t-cap1", SECOND)
+    b += icon("phone", 1340, 756, 30, SECOND) + text(1376, 756, "Use the iPhone's keyboard", "t-cap1", SECOND)
+    return svg(b, "The search screen before anything is typed: Favorites, then recent searches")
 
 
 def m_pagemenu():
-    b = news_page()
-    b += rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
-    b += toolbar("news.example", selected="menu")
+    b = news_page() + rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)") + toolbar("news.example", selected="menu")
     x, y, w = 600, 162, 560
-    b += rect(x, y, w, 772, 40, "var(--tv-panel)", 'stroke="var(--tv-hairline)" stroke-width="1.5"')
+    b += rect(x, y, w, 842, 40, "var(--tv-panel)", HAIR + " " + LIFT)
     ix, iw = x + 12, w - 24
     cy = y + 12
-    # zoom row: three parts
     seg = (iw - 16) / 3
-    b += rect(ix, cy, seg, 66, 28, "rgba(255,255,255,0.08)")
-    b += text(ix + seg / 2, cy + 33, "A", "t-cap2", LABEL, "middle")
-    b += rect(ix + seg + 8, cy, seg, 66, 28, "rgba(255,255,255,0.08)")
-    b += text(ix + seg + 8 + seg / 2, cy + 33, "110%", "t-body", LABEL, "middle")
-    b += rect(ix + 2 * seg + 16, cy, seg, 66, 28, "var(--tv-focus)", 'filter="url(#lift)"')
-    b += text(ix + 2 * seg + 16 + seg / 2, cy + 33, "A", "t-headline", DARK, "middle")
-    cy += 66 + 12
+    b += rect(ix, cy, seg, 66, 28, "var(--tv-ctl)") + text(ix + seg / 2, cy + 33, "A", "t-cap2", LABEL, "middle")
+    b += rect(ix + seg + 8, cy, seg, 66, 28, "var(--tv-ctl)") + text(ix + seg + 8 + seg / 2, cy + 33, "175%", "t-body", LABEL, "middle")
+    b += rect(ix + 2 * seg + 16, cy, seg, 66, 28, FOCUS, LIFT) + text(ix + 2 * seg + 16 + seg / 2, cy + 33, "A", "t-headline", ONFOCUS, "middle")
+    cy += 78
     b += rect(ix + 16, cy, iw - 32, 1.5, 0, "var(--tv-hairline)")
     cy += 12
     for title, ic in [("Reader", "reader"), ("Dark", "moon"), ("Hide Distracting Items", "eyeoff"), ("Clear Overlays", "layers")]:
@@ -471,20 +589,27 @@ def m_pagemenu():
     b += menu_row(ix, cy, iw, "Find on Page", "search")
     cy += 70
     half = (iw - 8) / 2
-    b += rect(ix, cy, half, 66, 28, "rgba(255,255,255,0.08)")
-    b += icon("up", ix + 42, cy + 33, 30) + text(ix + 80, cy + 33, "Top", "t-body")
-    b += rect(ix + half + 8, cy, half, 66, 28, "rgba(255,255,255,0.08)")
-    b += icon("down", ix + half + 50, cy + 33, 30) + text(ix + half + 88, cy + 33, "Bottom", "t-body")
-    cy += 66 + 12
+    b += rect(ix, cy, half, 66, 28, "var(--tv-ctl)") + icon("up", ix + 42, cy + 33, 30) + text(ix + 80, cy + 33, "Top", "t-body")
+    b += rect(ix + half + 8, cy, half, 66, 28, "var(--tv-ctl)") + icon("down", ix + half + 50, cy + 33, 30) + text(ix + half + 88, cy + 33, "Bottom", "t-body")
+    cy += 78
     b += rect(ix + 16, cy, iw - 32, 1.5, 0, "var(--tv-hairline)")
     cy += 12
     b += menu_row(ix, cy, iw, "Block Ads on This Site", "shield", trailing="23", check=True)
     cy += 70
     b += menu_row(ix, cy, iw, "Request Desktop Website", "desktop")
     cy += 70
-    b += menu_row(ix, cy, iw, "Website Settings", "gear")
-    b += icon("chev", ix + iw - 36, cy + 33, 22, SECOND)
-    return svg(b, "The page menu: one glass menu under the address, with Zoom first")
+    b += menu_row(ix, cy, iw, "Pointer Mode", "pointer", trailing="Smart Focus", chev=True)
+    cy += 70
+    b += menu_row(ix, cy, iw, "Website Settings", "gear", chev=True)
+    return svg(b, "The page menu: one glass menu under the address, with Zoom first, at the 175% default")
+
+
+def m_variants():
+    b = news_page()
+    b += toolbar("news.example", focus="address", y=60)
+    b += toolbar("news.example", focus="address", y=560, groups=True)
+    b += note(80, 81, "A  One capsule") + note(80, 581, "B  Three groups")
+    return svg(b, "The toolbar drawn two ways in the Light appearance: one capsule, and three glass groups", "light")
 
 
 def m_states():
@@ -492,61 +617,53 @@ def m_states():
     cols = [("At rest", 470), ("Focused", 780), ("Selected", 1090), ("Selected + focused", 1400), ("Unavailable", 1710)]
     for name, cx in cols:
         b += text(cx, 92, name, "t-callout", SECOND, "middle")
-    rows = [("Toolbar button", 230), ("List row", 430), ("Switch in a header", 630), ("Page card", 870)]
-    for name, cy in rows:
+    for name, cy in [("Toolbar button", 230), ("List row", 430), ("The tab switch", 630), ("Page card", 870)]:
         b += text(80, cy, name, "t-body")
     b += rect(80, 130, 1760, 1.5, 0, "var(--tv-hairline)")
-    # toolbar button
     cy = 230
     for i, (_, cx) in enumerate(cols):
-        b += rect(cx - 70, cy - 45, 140, 90, 45, "rgba(255,255,255,0.1)", 'stroke="var(--tv-hairline)" stroke-width="1.5"')
+        b += rect(cx - 70, cy - 45, 140, 90, 45, "var(--tv-ctl)", HAIR)
         if i == 0:
             b += icon("sidebar", cx, cy, 34)
         elif i == 1:
-            b += circle(cx, cy, 37, "var(--tv-focus)", 'filter="url(#lift)"') + icon("sidebar", cx, cy, 36, DARK)
+            b += circle(cx, cy, 37, FOCUS, LIFT) + icon("sidebar", cx, cy, 36, ONFOCUS)
         elif i == 2:
             b += circle(cx, cy, 33, ACCENT, 'opacity="0.22"') + icon("sidebar-on", cx, cy, 34, ACCENT)
         elif i == 3:
-            b += circle(cx, cy, 37, "var(--tv-focus)", 'filter="url(#lift)"') + icon("sidebar-on", cx, cy, 36, DARK)
+            b += circle(cx, cy, 37, FOCUS, LIFT) + icon("sidebar-on", cx, cy, 36, ONFOCUS)
         else:
             b += icon("sidebar", cx, cy, 34, LABEL, 'opacity="0.35"')
-    # list row
     cy = 430
     for i, (_, cx) in enumerate(cols):
         x, w = cx - 130, 260
         if i in (1, 3):
-            b += rect(x - 8, cy - 37, w + 16, 74, 22, "var(--tv-focus)", 'filter="url(#lift)"')
-            b += text(x + 24, cy, "Dark", "t-body", DARK)
+            b += rect(x - 8, cy - 37, w + 16, 74, 22, FOCUS, LIFT) + text(x + 24, cy, "Dark", "t-body", ONFOCUS)
             if i == 3:
-                b += icon("check", x + w - 30, cy, 28, DARK)
+                b += icon("check", x + w - 30, cy, 28, ONFOCUS)
         else:
-            b += f'<g opacity="{0.35 if i == 4 else 1}">'
-            b += rect(x, cy - 33, w, 66, 20, RAISED) + text(x + 24, cy, "Dark", "t-body")
+            b += f'<g opacity="{0.35 if i == 4 else 1}">' + rect(x, cy - 33, w, 66, 20, RAISED) + text(x + 24, cy, "Dark", "t-body")
             if i == 2:
                 b += icon("check", x + w - 34, cy, 28, ACCENT)
             b += "</g>"
-    # segment
     cy = 630
     for i, (_, cx) in enumerate(cols):
         x, w = cx - 110, 220
-        b += rect(x - 6, cy - 33, w + 12, 66, 33, RAISED)
+        b += rect(x - 6, cy - 33, w + 12, 66, 33, "var(--tv-ctl)")
         if i in (1, 3):
-            b += rect(x - 4, cy - 31, w + 8, 62, 31, "var(--tv-focus)", 'filter="url(#lift)"')
-            b += text(cx + (14 if i == 3 else 0), cy, "Private", "t-body", DARK, "middle")
+            b += rect(x - 4, cy - 31, w + 8, 62, 31, FOCUS, LIFT)
+            b += text(cx + (14 if i == 3 else 0), cy, "Private", "t-body", ONFOCUS, "middle")
             if i == 3:
-                b += icon("check", cx - 70, cy, 26, DARK)
+                b += icon("check", cx - 70, cy, 26, ONFOCUS)
         elif i == 2:
             b += rect(x, cy - 27, w, 54, 27, ACCENT, 'opacity="0.22"') + text(cx, cy, "Private", "t-body", ACCENT, "middle")
         else:
             b += text(cx, cy, "Private", "t-body", LABEL, "middle", f'opacity="{0.35 if i == 4 else 1}"')
-    # page card
-    cy = 870
-    w = 240
+    cy, w = 870, 240
     for i, (_, cx) in enumerate(cols):
         if i == 4:
             b += text(cx, cy, "does not apply", "t-cap1", SECOND, "middle")
-            continue
-        b += page_card(cx - w / 2, cy - 100, "recipes", "Recipes", focus=(i in (1, 3)), current=(i in (2, 3)), w=w)
+        else:
+            b += page_card(cx - w / 2, cy - 100, "recipes", "Recipes", focus=(i in (1, 3)), current=(i in (2, 3)), w=w)
     return svg(b, "How focus and selected differ, for four kinds of control")
 
 
@@ -558,28 +675,24 @@ def m_private():
     b += text(80, 368, "Sign-ins end when the last private tab closes.", "t-body", SECOND)
     b += text(80, 476, "Favorites", "t-callout")
     for i, k in enumerate(["news", "films", "recipes", "maps", "weather", "radio"]):
-        b += site_tile(80 + 130 + i * 300, 514, k, focus=(i == 0))
+        b += site_tile(210 + i * 300, 514, k, focus=(i == 0))
     return svg(b, "A private tab's start page: grey surfaces and the word Private, no purple")
 
 
 def m_dialog():
-    b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)")
-    b += text(80, 108, "Tabs", "t-title2")
-    xs = [80, 530, 980, 1430]
+    b = rect(0, 0, 1920, 1080, 0, "var(--tv-neutral)") + text(80, 108, "All Tabs", "t-title2")
     for i, k in enumerate(["recipes", "news", "films", "maps"]):
-        b += page_card(xs[i], 230, k)
-    b += rect(0, 0, 1920, 1080, 0, "rgba(0,0,0,0.45)")
+        b += page_card([80, 530, 980, 1430][i], 230, k)
+    b += rect(0, 0, 1920, 1080, 0, "var(--tv-scrim)")
     x, y, w, h = 660, 372, 600, 336
-    b += rect(x, y, w, h, 56, "var(--tv-dialog)", 'stroke="var(--tv-hairline)" stroke-width="1.5" filter="url(#lift)"')
-    b += text(x + 44, y + 44 + 23, "Close all 5 tabs?", "t-headline")
-    b += text(x + 44, y + 44 + 46 + 24 + 18, "Private tabs stay open. You can reopen", "t-body", SECOND)
-    b += text(x + 44, y + 44 + 46 + 24 + 54, "closed tabs from the New Tab button.", "t-body", SECOND)
-    by = y + h - 44 - 66
-    bw = (w - 88 - 24) / 2
-    b += rect(x + 44 - 5, by - 4, bw + 10, 74, 37, "var(--tv-focus)", 'filter="url(#lift)"')
-    b += text(x + 44 + bw / 2, by + 33, "Cancel", "t-body", DARK, "middle")
-    b += rect(x + 44 + bw + 24, by, bw, 66, 33, "rgba(255,255,255,0.1)")
-    b += text(x + 44 + bw + 24 + bw / 2, by + 33, "Close All", "t-body", "var(--tv-destructive)", "middle")
+    b += rect(x, y, w, h, 56, "var(--tv-alert)", HAIR + " " + LIFT)
+    b += text(x + 44, y + 67, "Close all 5 tabs?", "t-headline")
+    b += text(x + 44, y + 132, "Private tabs stay open. You can reopen", "t-body", SECOND)
+    b += text(x + 44, y + 168, "closed tabs from the New Tab button.", "t-body", SECOND)
+    by, bw = y + h - 110, (w - 112) / 2
+    b += rect(x + 39, by - 4, bw + 10, 74, 37, FOCUS, LIFT) + text(x + 44 + bw / 2, by + 33, "Cancel", "t-body", ONFOCUS, "middle")
+    b += rect(x + 68 + bw, by, bw, 66, 33, "var(--tv-ctl)")
+    b += text(x + 68 + bw * 1.5, by + 33, "Close All", "t-body", "var(--tv-destructive)", "middle")
     return svg(b, "A system alert, drawn roughly: a card on the dimmed screen, Cancel on the left with focus")
 
 
@@ -589,8 +702,9 @@ SPRITE = """
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <defs>
 <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4c58a"/><stop offset="0.55" stop-color="#c9788a"/><stop offset="1" stop-color="#34506e"/></linearGradient>
-<filter id="lift" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.5"/></filter>
-<filter id="halo" x="-30%" y="-60%" width="160%" height="220%"><feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#000" flood-opacity="0.9"/></filter>
+<filter id="lift" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.45"/></filter>
+<filter id="soft" x="-20%" y="-40%" width="140%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity="0.22"/></filter>
+<marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0A85FF"/></marker>
 <symbol id="i-sidebar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M9.5 5v14"/></g></symbol>
 <symbol id="i-sidebar-on" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3.5"/></g><path d="M6.5 5.2h3v13.6h-3a3.3 3.3 0 0 1-3.3-3.3v-7A3.3 3.3 0 0 1 6.5 5.2z" fill="currentColor"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -619,24 +733,27 @@ SPRITE = """
 <symbol id="i-eyeoff" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 12c2.2-3.6 5.2-5.5 9-5.5s6.8 1.9 9 5.5c-2.2 3.6-5.2 5.5-9 5.5S5.2 15.6 3 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M5 4.5l14 15"/></g></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M4 13l8 4.2 8-4.2" stroke-linecap="round"/></g></symbol>
 <symbol id="i-desktop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="11" rx="2.2"/><path d="M9 20h6M12 16v4"/></g></symbol>
+<symbol id="i-pointer" viewBox="0 0 24 24"><path d="M6 4l12 7.5-5.2 1.2 3 5.8-2.3 1.2-3-5.8L6 17.5z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3.5L12 18V6L7.5 10z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></g></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11 12 5.5 17.5 11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v13M6.5 13 12 18.5 17.5 13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs>
 </svg>
 """
 
-CSS = """
+CSS_HEAD = """
 :root{
   --bg:#f5f5f7; --fg:#17171c; --muted:#5a5a66; --card:#ffffff; --line:#dcdce3; --link:#0a66d1; --chip:#ececf1; --mark:#b3261e;
-  --tv-neutral:#0B0B0D; --tv-raised:#1C1C1E; --tv-private:#242426; --tv-label:#ffffff; --tv-secondary:rgba(235,235,245,.6);
-  --tv-chrome:rgba(0,0,0,.6); --tv-chrome-private:rgba(44,44,46,.72); --tv-chrome-native:rgba(255,255,255,.10); --tv-well:rgba(0,0,0,.28); --tv-hairline:rgba(255,255,255,.16);
-  --tv-scrim:rgba(0,0,0,.45); --tv-panel:rgba(24,24,28,.97); --tv-dialog:rgba(44,44,48,.94); --tv-accent:#0A85FF; --tv-focus:#ffffff;
-  --tv-on-light:#000000; --tv-destructive:#FF453A;
+%TV%
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){ --bg:#0f0f13; --fg:#f1f1f5; --muted:#a3a3af; --card:#18181d; --line:#2b2b33; --link:#62adff; --chip:#22222a; --mark:#ff8a80; }
 }
 :root[data-theme="dark"]{ --bg:#0f0f13; --fg:#f1f1f5; --muted:#a3a3af; --card:#18181d; --line:#2b2b33; --link:#62adff; --chip:#22222a; --mark:#ff8a80; }
+%MAP%
+"""
+
+CSS_BODY = """
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow-x:hidden}
@@ -650,11 +767,12 @@ p{margin:0 0 12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
 .chips li{background:var(--chip);border-radius:999px;padding:5px 12px;font-size:14px}
 .mock{margin:22px 0 34px}
-.tvwrap{border-radius:14px;overflow:hidden;background:#000;box-shadow:0 1px 0 var(--line),0 12px 32px rgba(0,0,0,.18)}
+.tvwrap{border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.18)}
 .tvwrap svg{display:block;width:100%;height:auto}
 .tvwrap.big{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tvwrap.big svg{width:260%;max-width:none}
 .mock .bar{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:10px 0 4px}
+.mock .tag{font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;margin-left:8px;white-space:nowrap}
 .mock button{font:inherit;font-size:14px;color:var(--link);background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
 .mock ul{margin:6px 0 0;padding-left:20px}
 .mock li{margin:3px 0}
@@ -697,11 +815,18 @@ svg .t-cap2{font-size:23px;font-weight:500}
 """
 
 
-def figure(n, title, svg_markup, bullets):
+def css():
+    decl = "".join(f"  --tvd-{k}:{d}; --tvl-{k}:{l};\n" for k, (d, l) in TV.items())
+    dark = ".tv-dark{" + "".join(f"--tv-{k}:var(--tvd-{k});" for k in TV) + "}\n"
+    light = ".tv-light{" + "".join(f"--tv-{k}:var(--tvl-{k});" for k in TV) + "}\n"
+    return CSS_HEAD.replace("%TV%", decl.rstrip("\n")).replace("%MAP%", dark + light) + CSS_BODY
+
+
+def figure(n, title, appearance, svg_markup, bullets):
     items = "".join(f"<li>{b}</li>" for b in bullets)
     return (
         f'<figure class="mock" id="m{n}"><div class="tvwrap">{svg_markup}</div>'
-        f'<figcaption><div class="bar"><h3>{n}. {title}</h3>'
+        f'<figcaption><div class="bar"><h3>{n}. {title}<span class="tag">{appearance}</span></h3>'
         f'<button type="button" data-zoom>Enlarge</button></div><ul>{items}</ul></figcaption></figure>'
     )
 
@@ -716,73 +841,99 @@ def table(head, rows, wide=False):
 
 
 def build():
-    figs = [
-        figure(1, "The page, with the toolbar", m_toolbar(), [
-            "Play/Pause brings one glass toolbar over the page. Focus starts on the address.",
-            "Left to right: Sidebar, Back, Forward, then the address field (page menu, site, Reload), then Share, New Tab, Tabs.",
+    shots = [
+        ("The page, with the toolbar", "Dark", m_toolbar(), [
+            "Up at the top of the page raises the toolbar. Play/Pause is the shortcut. Focus starts on the address.",
+            "Left to right: Sidebar, Back, Forward, then the address field (page menu, site, Reload), then Share, New Tab, All Tabs.",
             "Buttons are icons. The focused one's name shows under the toolbar.",
-            "Down, Back or Play/Pause send you back to the page. Forward is dimmed here: it keeps its place when it does not apply.",
+            "Down or Back sends you back to the page. No timer hides the toolbar. Forward is dimmed here: it keeps its place when it does not apply.",
         ]),
-        figure(2, "The page, while reading", m_pill(), [
-            "At the top of a page the toolbar is a small pill with the site's name.",
-            "Scroll down and it hides. Scroll up, or reach the top again, and it is back. No timer.",
-            "The pointer, Links mode, Scroll mode and the held-Select mode switch are unchanged.",
+        ("Play/Pause steps through three places", "Dark", m_cycle(), [
+            "The page, then the toolbar, then the sidebar with the toolbar still there, then the page again.",
+            "Back goes the other way, one step at a time.",
+            "Up at the top of the page is the main way to the toolbar. It also works while a video plays, when tvOS keeps Play/Pause for the video.",
         ]),
-        figure(3, "The sidebar", m_sidebar(), [
-            "Opened from the toolbar's first button. The page dims and does not move.",
-            "Your profile on top, then Tabs, Private, Bookmarks, History. Settings sits at the bottom.",
-            "Blue wash: where you are (Tabs). White: what has focus (Bookmarks).",
+        ("Smart focus, and the pill while a page loads", "Dark", m_focus(), [
+            "A swipe moves the highlight to the next link in that direction. It slides there and takes the link's shape. Select clicks.",
+            "When nothing lies that way on screen, the page scrolls. No pointer and no mode name by default.",
+            "The pill shows the site while the page loads and when the site changes, with a thin progress line. Then it hides.",
+            "The pointer is still there for pages that need one: Pointer Mode in the page menu, remembered per site.",
         ]),
-        figure(4, "The tab overview", m_tabs(), [
-            "Pictures of your tabs, four to a row. Focus opens on the tab you came from (the blue dot).",
-            "Private tabs have their own side of the switch at the top.",
-            "Play/Pause closes the focused tab. Hold Select for Close Tab, Close Other Tabs and Add Bookmark. No swipe-up close.",
+        ("The pill in a private tab", "Dark", m_pill_private(), [
+            "The pill carries the word Private. Grey, not purple.",
+            "It never shows over a playing video.",
         ]),
-        figure(5, "The start page", m_start(), [
-            "What an empty or new tab shows: the toolbar, then shelves. Favorites first, then Continue Watching, Frequently Visited, Recently Closed.",
-            "There is no Home button. Favourites are also one Select away, on the search screen.",
-            "No wordmark, greeting, clock or row of shortcut buttons. The toolbar and sidebar hold those now.",
-            "A card cut off at the right edge means the shelf scrolls.",
+        ("The sidebar lists your tabs", "Dark", m_sidebar(), [
+            "Top to bottom: the 9 Tabs and Private switch, New Tab, the tab rows, then Bookmarks, History and Settings pinned at the bottom.",
+            "A row is the site's icon and the title. A glyph at the end only for sound or loading.",
+            "Blue wash: the tab you are on. White: the row with focus. Its saved picture shows large behind the sidebar.",
+            "No profile row here: with one profile, nothing about profiles shows.",
+            "Hold Select on a row: Close Tab, Close Other Tabs, Move, Add Bookmark, Show All Tabs. The toolbar stays, beside the sidebar.",
         ]),
-        figure(6, "The search screen", m_search(), [
+        ("The Private side, and a second profile", "Dark", m_sidebar_private(), [
+            "The other side of the switch. Private titles never show on the normal side.",
+            "The sidebar and the toolbar take the private grey.",
+            "The profile row at the top appears once a second profile exists.",
+        ]),
+        ("The narrow sidebar, to compare", "Light", m_sidebar_narrow(), [
+            "490 points wide. The wide one is 640, a third of the screen. You pick on the TV.",
+            "Narrow leaves about 19 characters for a title; wide about 29.",
+            "This is the Light appearance. The app follows the system's Light and Dark.",
+        ]),
+        ("All Tabs", "Dark", m_tabs(), [
+            "The grid of page pictures stays, for telling similar tabs apart, Close All and Reopen Closed.",
+            "The same switch in its header. Focus opens on the tab you came from (the blue dot).",
+            "Hold Select to close a tab. Play/Pause returns to the page; it does not close anything.",
+        ]),
+        ("The start page", "Light", m_start(), [
+            "What an empty or new tab shows. Continue Watching comes first when it holds anything, then Favorites, Frequently Visited, Recently Closed.",
+            "The app opens on your last tab, so you see this page only in a new tab.",
+            "No wordmark, greeting, clock, Home button or row of shortcut buttons.",
+        ]),
+        ("The search screen, before you type", "Dark", m_search(), [
             "Select on the address opens tvOS's own search screen with the one-line keyboard.",
-            "Results in this order: the best matching site, your bookmarks and history, then the search engine's suggestions, then Find on This Page.",
-            "Hold the Siri button to dictate, or type on the iPhone.",
+            "Favorites are here before anything is typed. That is what replaces the Home button.",
+            "While you type: the best matching site, your bookmarks and history, then the search engine's suggestions, then Find on This Page.",
         ]),
-        figure(7, "The page menu", m_pagemenu(), [
-            "One menu from the left end of the address field. It replaces This Site's button row and two rows of the old menu.",
-            "Zoom is first. Zoom, Reader, Dark and the two switches keep the menu open so you can press again.",
-            "Website Settings opens the full list (pointer mode, pop-ups, autoplay, JavaScript, site data).",
-            "No Translate: tvOS has no translation API.",
+        ("The page menu", "Dark", m_pagemenu(), [
+            "One menu from the left end of the address field. Zoom is first.",
+            "Pages open at 175% by default. Each site keeps its own zoom.",
+            "Pointer Mode is where you ask for the pointer on a site that needs it.",
+            "Translate joins this menu if Apple's Translation framework works on the TV. That is not tested yet.",
         ]),
-        figure(8, "Focus and selected", m_states(), [
+        ("One capsule or three groups", "Light", m_variants(), [
+            "A: one glass capsule around everything, as on Vision Pro. B: three glass groups, as tvOS 26 draws its player.",
+            "Same controls, same order, same sizes. You pick on the TV.",
+            "The glass is the system's own, untinted. A tint is added only if text on it measures too faint on the TV.",
+        ]),
+        ("Focus and selected", "Dark", m_states(), [
             "Focused: bright platter, dark content, lifted. Cards grow. tvOS draws this.",
             "Selected or on: the accent colour as a wash, a checkmark or a dot. It never grows and never turns white.",
             "Unavailable: dimmed, skipped by focus, and still in its place.",
         ]),
-        figure(9, "Private browsing", m_private(), [
+        ("Private browsing", "Dark", m_private(), [
             "Grey surfaces and the word Private in the address field. No purple.",
             "It follows what Apple's private look is on other devices. For Apple TV that is an inference.",
         ]),
-        figure(10, "Dialogs", m_dialog(), [
+        ("Dialogs", "Dark", m_dialog(), [
             "Dialogs are tvOS's own alerts, with nothing styled by the app. This drawing only stands in for one.",
-            "Cancel on the left, focus away from the destructive button, Menu answers Cancel: all tvOS's own behaviour.",
-            "The phone remote presses their buttons through a private trigger being built on another branch. The app's own dialog stays only as the fallback.",
+            "The phone remote can press their buttons. The app's own dialog stays only as the fallback.",
         ]),
     ]
+    figs = [figure(i + 1, t, a, s, b) for i, (t, a, s, b) in enumerate(shots)]
 
     remote = table(
-        ["Button", "On a page", "In the toolbar", "Start page", "Tab overview", "Sidebar, menus, panels"],
+        ["Button", "On a page", "In the toolbar", "Start page", "Sidebar", "All Tabs", "Menus, panels"],
         [
-            ["Select", "Click (as today)", "Activates", "Activates", "Opens the tab", "Activates"],
-            ["Hold Select", "Switch mode, or grab (as today)", "That button's menu", "The tile's menu", "The card's menu", "A row's menu"],
-            ["Back", "Back a page. On a tab's first page: closes the tab if another tab opened it and returns there, else shows the toolbar", "Back to the page", "Focus to the toolbar", "Closes it", "One level back"],
-            ["Play/Pause", "Shows the toolbar, focus on the address", "Hides it", "Focus to the address", "Closes the focused tab", "Free"],
-            ["Hold Play/Pause", "Plays the video under the pointer in the native player (as today)", "", "", "", ""],
-            ["Up, past the top of the page", "Shows the toolbar", "", "To the toolbar", "To the header", ""],
-            ["Down", "Moves the pointer", "Back to the page", "Into the shelves", "", ""],
-            ["Siri button", "tvOS", "tvOS", "tvOS", "tvOS", "Dictates into the search field"],
-            ["TV button", "tvOS (Picture in Picture's options while a small window plays)", "tvOS", "tvOS", "tvOS", "tvOS"],
+            ["Swipe or arrow", "Moves focus to the next link that way; with none on screen, scrolls", "Moves focus", "Moves focus", "Moves focus", "Moves focus", "Moves focus"],
+            ["Up, at the top", "Raises the toolbar", "", "To the toolbar", "", "To the header", ""],
+            ["Select", "Clicks the focused element", "Activates", "Activates", "Shows the tab", "Shows the tab", "Activates"],
+            ["Hold Select", "Open: a trial on the TV settles it", "That button's menu", "The tile's menu", "The tab's menu (Close Tab first)", "The card's menu (Close Tab first)", "A row's menu"],
+            ["Play/Pause", "To the toolbar, focus on the address", "To the sidebar", "To the toolbar", "To the page", "To the page", "To the page"],
+            ["Back", "Back a page. On a tab's first page: closes the tab if another tab opened it and returns there, else raises the toolbar; a second Back right after leaves the app", "Collapses it", "An empty tab closes if there are others; the only tab leaves the app", "To the toolbar", "Closes it", "One level back"],
+            ["Hold Play/Pause", "Plays the focused video in the native player (as today)", "", "", "", "", ""],
+            ["Siri button", "tvOS", "tvOS", "tvOS", "tvOS", "tvOS", "Dictates into the search field"],
+            ["TV button", "tvOS", "tvOS", "tvOS", "tvOS", "tvOS", "tvOS"],
         ],
         wide=True,
     )
@@ -790,30 +941,35 @@ def build():
     toolbar_tbl = table(
         ["", "Control", "Select", "Hold Select"],
         [
-            ["1", "Sidebar", "Opens the sidebar", ""],
+            ["1", "Sidebar", "Opens or closes the sidebar", ""],
             ["2", "Back", "Back in this tab", "Tab History"],
             ["3", "Forward", "Forward in this tab", "Tab History"],
-            ["4", "Page menu", "Zoom, Reader, Dark, Hide Distracting Items, Find, this site's switches", ""],
+            ["4", "Page menu", "Zoom, Reader, Dark, Hide Distracting Items, Find, this site's switches, Pointer Mode", ""],
             ["5", "Address", "The search screen", ""],
             ["6", "Page offer", "Play Video or Send Enter, only when the page has one", ""],
             ["7", "Reload", "Reload, or Stop while loading", ""],
             ["8", "Share", "Add Bookmark, Add to Favorites, Send to Phone, QR Code", ""],
             ["9", "New Tab", "A new tab on the start page", "New Private Tab, Reopen Closed Tab"],
-            ["10", "Tabs", "The tab overview", "Close This Tab, Close Other Tabs, New Private Tab"],
+            ["10", "All Tabs", "The grid of all tabs", "Close This Tab, Close Other Tabs, New Private Tab"],
         ],
     )
 
     today = table(
-        ["Screen", "Today", "Proposed"],
+        ["Screen", "Today", "Agreed"],
         [
-            ["Browser controls", "Play/Pause opens a full-screen menu over the page: a header, an address bar and 46 labelled buttons in five sections. It scrolls.", "One toolbar with ten controls, a ten-row page menu, a four-item Share menu and a six-row sidebar."],
-            ["On a page", "A glass capsule at the top shows the site and the pointer mode, then fades.", "The same idea, smaller: the site's name only. Mode changes already show a toast."],
-            ["Start page", "A large “Web Browser” wordmark, a greeting, a clock, a search card, a favourites grid and a row of six shortcut buttons.", "The toolbar and shelves. Favourites, videos to continue, sites you visit often."],
-            ["Tabs", "A grid that opens on the first card. Private tabs are tinted purple with a Private badge.", "Opens on the current tab. Private tabs on their own side, untinted."],
+            ["Browser controls", "Play/Pause opens a full-screen menu over the page: a header, an address bar and 46 labelled buttons in five sections. It scrolls.", "One toolbar with ten controls, an eleven-row page menu, a four-item Share menu and a sidebar."],
+            ["Using a page", "A pointer you steer with the thumb. Links mode is one of four modes behind a held Select.", "Smart focus: the highlight moves from link to link and the page scrolls when there is none. The pointer is asked for, per site."],
+            ["On a page", "A glass capsule at the top shows the site and the pointer mode, then fades.", "The same idea, smaller: the site's name, on a site change and while loading."],
+            ["Switching tabs", "The menu, then All Tabs, then the grid.", "Play/Pause twice, Down, Select: four presses to the next tab."],
+            ["Start page", "A large “Web Browser” wordmark, a greeting, a clock, a search card, a favourites grid and a row of six shortcut buttons.", "The toolbar and shelves: videos to continue, favourites, sites you visit often."],
+            ["All Tabs", "A grid that opens on the first card. Private tabs are tinted purple with a Private badge. Play/Pause closes a tab.", "Opens on the current tab. Private tabs on their own side, untinted. Closing is in the held menu."],
             ["This Site", "A full-screen panel: a row of seven buttons, then grouped rows.", "The page menu for the common things; Website Settings for the rest."],
             ["Settings", "One long list. Rule counts, compile times and SHA-256 values sit between choices. Back in a pushed page closes all of Settings (a bug, now filed).", "A short list of pages. Engine details move to Advanced. Back goes back one page."],
             ["Private", "Purple pill, purple capsule, purple-tinted thumbnails. The search screen shows no sign.", "Grey chrome and the word Private, on every screen."],
+            ["Appearance", "Dark only.", "Light and Dark, following the system."],
+            ["Page zoom", "100% by default.", "175% by default."],
             ["Type", "Fixed sizes from 18 to 140 points; much text at 18 to 22.", "Apple's tvOS text styles. Nothing under 23 points."],
+            ["First launch", "The Remote Controls Guide opens over the browser.", "No tutorial. One short hint, once. The guide stays in Settings."],
             ["An address that cannot load", "A blank white page.", "A native screen with the reason, Reload and Edit Address."],
         ],
         wide=True,
@@ -822,57 +978,63 @@ def build():
     stages = table(
         ["Stage", "What", "Risk"],
         [
-            ["1", "Tokens: one module, text styles, a test that keeps code and DESIGN.md equal", "Low"],
+            ["1", "Tokens with Light and Dark values, text styles, a test that keeps code and DESIGN.md equal; the 175% default zoom", "Medium"],
             ["2", "One panel style; Settings as pages with Advanced; the Back fix; the Remote Controls Guide corrected", "Medium"],
-            ["3", "Start page as shelves; native error screen; Top Shelf look", "Low"],
-            ["4", "Tab overview, Bookmarks, History, the search screen", "Medium"],
-            ["5", "This Site becomes the page menu and Website Settings", "Medium"],
-            ["6", "The toolbar and the sidebar replace the menu (three branches); the pill that follows the scroll; Back as in Safari", "High"],
-            ["7", "Larger Text, Reduce Transparency, Increase Contrast, Reduce Motion; measuring and tuning on the Apple TV", "Low"],
+            ["3", "Start page as shelves with Continue Watching first; the app opens on the last tab; native error screen; Top Shelf look", "Low"],
+            ["4", "All Tabs with the switch, closing in the held menu; Bookmarks, History; the search screen with Favorites first", "Medium"],
+            ["5", "This Site becomes the page menu (with Pointer Mode) and Website Settings; the Translate test", "Medium"],
+            ["6", "The toolbar and the pill; the sidebar with the tab list and the Play/Pause cycle; smart focus as the default after a trial; then the menu goes", "High"],
+            ["7", "Accessibility in both appearances; on the TV: untinted glass, one capsule or three, wide or narrow sidebar", "Low"],
         ],
     )
 
     body = f"""
 <main>
 <h1>Web Browser, redesigned for the couch</h1>
-<p class="lede">How the Apple TV browser should look and work: the page first, one floating glass toolbar, a sidebar and shelves. Nothing here is built yet. These are drawings of the agreed design.</p>
-<ul class="chips"><li>Agreed 12 November 2026</li><li>10 drawn screens</li><li>6 decisions</li><li>Not started</li></ul>
+<p class="lede">How the Apple TV browser should look and work: the page first, one floating glass toolbar, a sidebar that lists your tabs, and focus that moves from link to link. Nothing here is built yet. These are drawings of the agreed design.</p>
+<ul class="chips"><li>Agreed 12 to 14 November 2026</li><li>{len(shots)} drawn screens</li><li>Light and Dark</li><li>Not started</li></ul>
 <p class="note">The model is Safari on Vision Pro, then Safari on iPad, in tvOS 26 and 27's own look. The app follows that design language. It does not pretend to be Safari: it stays “Web Browser”, and nothing here uses Apple's names, icons or pictures. Sites in the drawings are made up.</p>
 
 <h2>The idea</h2>
 <div class="cards">
 <div class="card"><h3>The page is the hero</h3><p>Chrome covers the page only while you use it. Today's menu covers all of it with 46 buttons.</p></div>
+<div class="card"><h3>Focus, on the page too</h3><p>The highlight moves from link to link, as it moves between buttons in any Apple TV app. The pointer is for the pages that need one.</p></div>
 <div class="card"><h3>One toolbar, fixed places</h3><p>Every control starts from one toolbar. A control that does not apply is dimmed, never moved.</p></div>
-<div class="card"><h3>Focus for the chrome</h3><p>The pointer belongs to the web page. Everything else is reached with focus, like any Apple TV app.</p></div>
-<div class="card"><h3>Glass on controls only</h3><p>The toolbar, sidebar and menus are the system's glass. Cards, rows and screens are solid.</p></div>
+<div class="card"><h3>Tabs one step away</h3><p>The sidebar lists your tabs. The next tab is four presses from the page.</p></div>
 </div>
 
 <h2>The screens</h2>
-<p class="small">Each drawing is a 1920 × 1080 TV screen, scaled to fit. Tap Enlarge to scroll around one at a readable size.</p>
+<p class="small">Each drawing is a 1920 × 1080 TV screen, scaled to fit. The tag says which appearance it shows. Tap Enlarge to scroll around one at a readable size.</p>
 {"".join(figs)}
 
 <h2>The toolbar, control by control</h2>
 {toolbar_tbl}
-<p class="small" style="margin-top:10px">Everything behind a held Select can also be reached by pressing: the tab overview, the sidebar, the page menu.</p>
 
 <h2>What the remote does</h2>
-<p>The page's own controls do not change. What changes is how you reach the browser's.</p>
 {remote}
-<p class="small" style="margin-top:10px">While a page's audio or video plays, tvOS gives Play/Pause to the media, so the app never sees it. Back on a tab's first page and Up past the top still reach the toolbar. The old menu had no second way in.</p>
+<p class="small" style="margin-top:10px">While a page's audio or video plays, tvOS gives Play/Pause to the media, so the app never sees it. Up at the top and Back on a tab's first page still reach the toolbar.</p>
 
-<h2>Today and proposed</h2>
+<h2>Today and agreed</h2>
 <p>Described, not shown. The audit's 98 screenshots of today's app stay out of this page.</p>
 {today}
 
 <h2>What you decided</h2>
-<p>The six open questions, answered on 12 November 2026.</p>
+<p>Three rounds, 12 to 14 November 2026. Where they differ, the later one stands.</p>
 <ol class="q">
 <li><strong>Private is grey, with the word “Private”.</strong> No purple.</li>
-<li><strong>Back on a tab's first page works as in Safari.</strong> A tab that another tab opened closes, and you return to the tab that opened it. Any other tab stays and Back shows the toolbar. No Home button: the start page is what an empty or new tab shows.</li>
-<li><strong>The reading pill follows the scroll.</strong> It hides when you scroll down and shows when you scroll up or are at the top. No 4-second timer.</li>
-<li><strong>Toolbar buttons are icons</strong>, with the focused one's name under the toolbar. This replaces the rule of 7 November that every button has a text label.</li>
-<li><strong>No Privacy Report shelf for now.</strong> It moved to the roadmap's Later list.</li>
-<li><strong>No swipe-up close in the tab overview.</strong> Play/Pause closes the focused tab, and the held-Select menu has Close Tab.</li>
+<li><strong>Up at the top of the page raises the toolbar; Play/Pause is the shortcut</strong> and steps page, toolbar, sidebar, page. No timer hides the toolbar.</li>
+<li><strong>Back on a tab's first page works as in Safari.</strong> A tab that another tab opened closes and you return to it. Any other tab shows the toolbar, and a second Back right after leaves the app. An empty tab closes if there are others; the only tab leaves the app.</li>
+<li><strong>The pill shows on a site change and while loading, then hides.</strong> It has a thin progress line and says Private in a private tab. This replaced the scroll-following pill of 12 November.</li>
+<li><strong>Toolbar buttons are icons</strong>, with the focused one's name under the toolbar.</li>
+<li><strong>Smart focus is the default</strong>; the pointer is asked for, per site. The details wait for a trial on your sites.</li>
+<li><strong>The sidebar lists the tabs</strong>, wide by default, with the Tabs and Private switch. All Tabs stays for pictures, Close All and Reopen Closed.</li>
+<li><strong>In All Tabs, Play/Pause returns to the page</strong> and a tab closes from the held menu. This replaced “Play/Pause closes the tab” of 12 November. No swipe-up close.</li>
+<li><strong>Light and Dark</strong>, following the system, from the first stage.</li>
+<li><strong>Continue Watching first</strong> on the start page; the app opens on the last tab; no Home button.</li>
+<li><strong>Pages open at 175%.</strong></li>
+<li><strong>No tutorial.</strong> One hint, once; the guide stays in Settings.</li>
+<li><strong>With one profile, nothing about profiles shows.</strong></li>
+<li><strong>No Privacy Report shelf for now.</strong></li>
 </ol>
 
 <h2>Build order</h2>
@@ -881,16 +1043,17 @@ def build():
 
 <h2>What is not certain</h2>
 <ul>
-<li><span class="inf">Inferred:</span> the toolbar's size, the sidebar's width, every corner radius and how much a focused card grows. Apple publishes the safe area, the grid, the text sizes and the 66-point control; the rest is derived.</li>
-<li><span class="inf">Not measured:</span> how readable white text on the toolbar is over a white page. The arithmetic says 5.7 to 1; the real glass needs the TV.</li>
-<li><span class="inf">Not tried:</span> “Up past the top” and the pill's scroll rule on pages with their own scrolling areas. Such a page may keep the pill; “Up past the top” can be dropped if it misfires, since Play/Pause and Back remain.</li>
-<li><span class="inf">Our reading:</span> Back in the toolbar of an empty tab closes that tab when there are others, else leaves the app. Your answer covered a tab that has a page.</li>
-<li><span class="inf">Not checked:</span> whether the phone remote can press the items of a system menu. It cannot press a system alert's buttons without a private trigger, which another branch is adding.</li>
-<li>Nothing was run on a simulator or the Apple TV for this proposal.</li>
+<li><span class="inf">You pick on the TV:</span> one capsule or three groups, the wide or the narrow sidebar, and whether Left at the edge should open the sidebar.</li>
+<li><span class="inf">Inferred:</span> the toolbar's size, the sidebar's widths, every corner radius, how much a focused card grows, and every Light colour. Apple publishes the safe area, the grid, the text sizes and the 66-point control; the rest is derived.</li>
+<li><span class="inf">Our drawing:</span> “the toolbar stays” beside the open sidebar is drawn as the toolbar moving into the room that is left, with a narrower address field.</li>
+<li><span class="inf">Not measured:</span> how readable text on the system's untinted glass is over a white or a black page. That needs the TV.</li>
+<li><span class="inf">Not tried:</span> “Up at the top” on pages with their own scrolling areas; the sliding highlight inside a web page; whether tvOS lets an app play the focus click; whether the phone remote can press a held menu's items.</li>
+<li><span class="inf">Open:</span> what a held Select does on a page under smart focus.</li>
+<li>Nothing was run on a simulator or the Apple TV for this design.</li>
 </ul>
 
 <footer>
-<p>The rules and tokens are in <code>DESIGN.md</code> at the repository root; the reasons, sources and each stage's details are in <code>docs/design/2026-11-12-safari-for-tvos.md</code>; the stages are in <code>docs/ROADMAP.md</code>. This page is generated by <code>docs/design/2026-11-12-safari-for-tvos-concept/gen.py</code>.</p>
+<p>The rules and tokens are in <code>DESIGN.md</code> at the repository root; the reasons, the decision log and each stage's details are in <code>docs/design/2026-11-12-safari-for-tvos.md</code>; the stages are in <code>docs/ROADMAP.md</code>. This page is generated by <code>docs/design/2026-11-12-safari-for-tvos-concept/gen.py</code>.</p>
 <p>All drawings on this page are our own. No Apple screenshots, artwork or third-party logos are used.</p>
 </footer>
 </main>
@@ -909,7 +1072,7 @@ document.addEventListener('click', function (e) {{
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         "<title>Web Browser Redesign</title>\n"
-        f"<style>{CSS}</style>\n{SPRITE}\n{body}"
+        f"<style>{css()}</style>\n{SPRITE}\n{body}"
     )
     # ASCII only: the file has no document skeleton to carry an encoding for every reader.
     return "".join(c if ord(c) < 128 else f"&#{ord(c)};" for c in page)
