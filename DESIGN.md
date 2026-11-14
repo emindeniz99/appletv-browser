@@ -422,7 +422,7 @@ system's appearance, as WebKit does by itself.
 | `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
-| `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar (a menu that hangs from the toolbar takes none) |
 | `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
@@ -587,10 +587,11 @@ Rules:
 - **Over a page the glass is tinted.** The glass is the system's, with
   `chrome-tint` over a web page, which can be any colour; on the app's own
   solid backdrops it is untinted (Colors).
-- **Dim what is behind.** A menu or the sidebar over a page puts
-  `scrim-modal` on the page. Glass over a start-page background image
-  gets `scrim-media` (35%) on the image, Apple's figure for the clear
-  glass over bright media.
+- **Dim what is behind.** The sidebar over a page puts `scrim-modal` on
+  the page. A menu that hangs from the toolbar (the page menu, Share)
+  takes none, as a system `Menu` does: the page stays in view under it.
+  Glass over a start-page background image gets `scrim-media` (35%) on
+  the image, Apple's figure for the clear glass over bright media.
 - **Depth is focus.** The only things that rise are the focused item
   (the system's lift) and a layer above another. Nothing floats for
   decoration, and there is no parallax between the toolbar and the page.

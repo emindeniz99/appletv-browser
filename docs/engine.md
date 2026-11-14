@@ -946,6 +946,10 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   guide (`shelvesToAddress`) in the strip under the toolbar hands focus to
   the toolbar's host, whose default is the address, and is on only while
   focus is in the shelves, so Down from the toolbar still reaches them.
+  When the toolbar comes up and focus stays on the page's surface, which
+  may not take it then, the browser hides the surface for one focus
+  update so the window lets go of it (`releaseFocusFromSurface`;
+  [`2026-11-15-toolbar-focus-held-on-surface.md`](bugs/2026-11-15-toolbar-focus-held-on-surface.md)).
 - **Held Select:** Back and Forward, Tab History; New Tab, New Private Tab and
   Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
   Private Tab. Each is also an accessibility action, so VoiceOver lists it and
