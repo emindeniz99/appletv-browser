@@ -131,7 +131,7 @@ Bookmarks, History and Settings.
 - **A reading pill that follows the scroll**, as Safari's bar does. The
   owner chose it on 2026-11-12 and dropped it on 2026-11-13: a page that
   scrolls inside an inner area reports no scroll, and the owner asked why
-  he would need to see the pill at all. It now shows on a site change and
+  anyone would need to see the pill at all. It now shows on a site change and
   while loading.
 - **Collapsing the expanded toolbar after 10 s idle.** It moved focus
   while the owner was deciding, and tvOS tab bars do not time out.
@@ -231,8 +231,8 @@ Still open:
   six-to-four example; how SwiftUI reports the size on tvOS is unchecked
   here.
 - **175% on wide fixed layouts.** A page wider than about 1,100 px
-  scrolls sideways at 175%. How often the owner's sites do that is his
-  observation, not a measurement here.
+  scrolls sideways at 175%. How often the owner's sites do that is the
+  owner's observation, not a measurement here.
 - **The TV button and Picture in Picture** behave as
   `remote-controls.md` already says, unseen on the simulator.
 
@@ -448,7 +448,7 @@ The large one. Four branches, each merged on its own:
   owner: untinted glass measured over a white and a black page, and the
   tint added only where it fails; one capsule against three groups; the
   wide sidebar against the narrow one; Left at the leading edge opening
-  the sidebar; Up at the top on his sites; the pill's 4 s.
+  the sidebar; Up at the top on the owner's sites; the pill's 4 s.
 - **Research that may follow.** The Vision fallback for pages with
   nothing to focus.
 - **Risk.** Low, but it is the stage that proves the others.

@@ -294,7 +294,7 @@ Apple TV and pushed before the next starts. Open bugs
    every screen, in Light and in Dark. With the owner on the TV: untinted
    glass measured and tinted only where it fails; one toolbar capsule
    against three groups; the wide sidebar against the narrow one; Left at
-   the leading edge opening the sidebar; Up at the top on his sites.
+   the leading edge opening the sidebar; Up at the top on the owner's sites.
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
@@ -469,7 +469,10 @@ under one top-level name of its own, the key prefix `webbrowser.`, so
 another app given the same App ID later does not clash with it (owner,
 2026-11-12). History, tabs, positions and add-on code and data stay on the
 TV (owner, same day). Left: the check on two TVs and a reinstall (device
-checklist 64).
+checklist 64), and deleting a profile everywhere: a profile deleted on
+one Apple TV goes from every Apple TV that syncs, and the confirmation
+says so (owner, 2026-11-13). Today the other TVs keep it, marked "only
+on this TV". Profiles with a PIN never sync.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
