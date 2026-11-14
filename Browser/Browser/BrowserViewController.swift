@@ -2508,7 +2508,7 @@ final class BrowserViewController: UIViewController {
     }
 
     @discardableResult
-    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
+    func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
@@ -2619,6 +2619,29 @@ final class BrowserViewController: UIViewController {
         if presentedViewController != nil { dismiss(animated: false, completion: run) } else { run() }
     }
 
+    /// All Tabs (DESIGN.md, All Tabs).
+    func presentAllTabs() {
+        presentPanel(
+            TabSwitcherView(
+                tabManager: tabManager,
+                library: library,
+                onSelect: { [weak self] selected in
+                    self?.tabManager.select(selected)
+                    self?.dismiss(animated: true)
+                },
+                onNewTab: { [weak self] isPrivate in
+                    guard let self else { return }
+                    self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: isPrivate)
+                    self.dismiss(animated: true)
+                },
+                onReopen: { [weak self] in
+                    self?.tabManager.reopenClosedTab()
+                    self?.dismiss(animated: true)
+                },
+                dismiss: { [weak self] in self?.dismiss(animated: true) }
+            ))
+    }
+
     func run(_ action: BrowserAction) {
         guard let tab = currentTab else { return }
         switch action {
@@ -2642,25 +2665,7 @@ final class BrowserViewController: UIViewController {
         case .toggleDarkPages:
             toggleDarkPages(in: tab)
         case .tabs:
-            presentPanel(
-                TabSwitcherView(
-                    tabManager: tabManager,
-                    library: library,
-                    onSelect: { [weak self] selected in
-                        self?.tabManager.select(selected)
-                        self?.dismiss(animated: true)
-                    },
-                    onNewTab: { [weak self] isPrivate in
-                        guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: isPrivate)
-                        self.dismiss(animated: true)
-                    },
-                    onReopen: { [weak self] in
-                        self?.tabManager.reopenClosedTab()
-                        self?.dismiss(animated: true)
-                    },
-                    dismiss: { [weak self] in self?.dismiss(animated: true) }
-                ))
+            if let width = TestMode.sidebar { presentSidebar(width: width) } else { presentAllTabs() }
         case .toggleBookmark:
             guard let url = tab.url else { return }
             guard !ProfileContext.current.isGuest else {

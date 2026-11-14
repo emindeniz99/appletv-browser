@@ -96,7 +96,7 @@ struct TabSwitcherView: View {
                         identifier: "tabs.side.normal"),
                     SwitchSegment(
                         id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
-                        identifier: "tabs.side.private"),
+                        identifier: "tabs.side.private", systemImage: TabSwitchWords.privateSymbol),
                 ], selection: $side)
             Button {
                 onNewTab(isPrivateSide)
@@ -297,8 +297,8 @@ private struct TabCard: View {
     }
 }
 
-/// An accessibility action that is there only while it applies.
-private struct OptionalAction: ViewModifier {
+/// An accessibility action that is there only while it applies (All Tabs' cards, the sidebar's rows).
+struct OptionalAction: ViewModifier {
     let title: Text
     let isOn: Bool
     let action: () -> Void

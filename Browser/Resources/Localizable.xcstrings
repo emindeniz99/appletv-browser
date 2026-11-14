@@ -5042,6 +5042,26 @@
         }
       }
     },
+    "Move" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşı"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aşağı Taşı"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting",
       "localizations" : {
@@ -5049,6 +5069,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yukarı Taşı"
           }
         }
       }
@@ -6324,6 +6354,16 @@
         }
       }
     },
+    "Playing Sound" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses Çalıyor"
+          }
+        }
+      }
+    },
     "Playing in the page. Press Back to return." : {
       "localizations" : {
         "tr" : {
@@ -7520,6 +7560,16 @@
         }
       }
     },
+    "Show All Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Sekmeleri Göster"
+          }
+        }
+      }
+    },
     "Show Hidden Elements Again (%lld)" : {
       "localizations" : {
         "tr" : {
@@ -7626,6 +7676,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç sayfasını ya da ayarladıysanız ana sayfanızı gösterir."
+          }
+        }
+      }
+    },
+    "Sidebar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar Çubuğu"
+          }
+        }
+      }
+    },
+    "Sidebar, Private" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar Çubuğu, Gizli"
           }
         }
       }

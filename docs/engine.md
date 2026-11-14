@@ -1355,6 +1355,94 @@ probe showed tvOS 27 draws a menu: a checkmark column, the symbol, the
 name, a chevron for a row that opens more, a white capsule on the focused
 row and a grey one on the row whose choices are open beside it.
 
+### The sidebar
+
+The sidebar (design stage 6b; DESIGN.md, The sidebar) is a glass panel on
+the leading edge that lists the open tabs. `SidebarView` draws it; its rules
+are `SidebarRows`, `SidebarWidth` and `TabMove` in BrowserCore, tested
+there. Top to bottom: the profile row, the "N Tabs | Private N" switch, New
+Tab ("New Private Tab" on the Private side), the tab rows, then Bookmarks,
+History and Settings pinned at the bottom.
+
+- **Until part B reaches it from the toolbar,** a test launch opens it:
+  with `-WBTestSidebar wide` (or `narrow`) the menu's All Tabs opens the
+  sidebar instead (`TestMode.sidebar`), and its Show All Tabs opens All
+  Tabs. It is a panel over the page (`presentPanel`), so the page's media
+  is suspended under it, as under any panel. Part B moves it beside the
+  toolbar, as the second step of the Play/Pause cycle.
+- **Rows.** The profile row shows only from the second profile on, and for
+  Guest, whose picture is the way back to a profile
+  (`SidebarRows.showsProfile`). A side lists only its own tabs, in All
+  Tabs' order (`TabOrder`), so a private title never shows on the normal
+  side; an empty side shows New Tab alone. A tab row is 66 pt: the site's
+  icon at 40 pt, the title on one line (the host without one, "Start
+  Page" for an empty tab), and a glyph only while it loads or plays sound.
+  A long title truncates: SwiftUI's `Text` has no marquee on tvOS.
+- **Size.** The panel is 640 pt wide at x 40 and y 30, its content 560 pt
+  from the 80 pt safe area; the narrow one is 490 and 410
+  (`SidebarWidth`). The rows are the system's own list rows (`SystemRows`),
+  66 pt high and 14 pt apart: the system draws the focus platter, a
+  capsule, and the app only the resting content and the current tab's
+  accent wash. A list row puts its content 20 pt inside it, so the lists
+  sit 20 pt outside the content: rows are 600 pt from x 60, and every icon
+  starts on the 80 pt safe area.
+  With one profile eight tab rows fit above the pinned block, seven with
+  the profile row; one cut off there says the list scrolls.
+- **The switch** is All Tabs' `SegmentSwitch`, now on one capsule track
+  (`surface-raised`, 66 pt) with each segment a 54 pt capsule inside it,
+  and the hand before "Private". In the sidebar the segments share the
+  width. Select picks a side; focus stays on the segment.
+- **Focus** opens on the current tab's row, which carries the accent wash,
+  on the current tab's side (`SidebarRows.opening`). After a close it goes
+  to the row that took the tab's place, the last row when it was last, and
+  New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
+  sidebar stays open.
+- **The picture behind.** The focused tab's saved picture
+  (`BrowserTab.snapshot`) shows large in the dimmed area, from x 700 to the
+  trailing safe area, under where the toolbar will sit. The current tab
+  shows none, since its page is the one under the sidebar, and a tab
+  without a picture shows nothing there.
+- **The held menu** on a tab row: Close Tab, Close Other Tabs, Move (with
+  two tabs or more on the side), Add Bookmark (a normal tab with a page
+  that is not a bookmark yet) and Show All Tabs. Move lifts the row: every
+  other control stops taking focus, so Up and Down reach `onMoveCommand`
+  and carry it one place (`TabMove`, `TabManager.move`), Select drops it
+  and Back puts it back where it was lifted. Play/Pause leaves it where it
+  was carried and returns to the page.
+- **The phone and VoiceOver** get the held menu as accessibility actions in
+  the same order, with Move as Move Up and Move Down: the phone's screen
+  list presses a control and cannot press arrows on a screen
+  ([`remote.md`](remote.md#the-screen-list)).
+- **Bookmarks, History, Settings and the profile row** close the sidebar
+  and open their screen, which closes back to the page. DESIGN.md has them
+  close back to the sidebar; that needs the sidebar beside the toolbar
+  rather than presented, so it comes with part B.
+- **The hint.** The first time the sidebar opens in a profile, a 6 s hint
+  says "Hold Select to close a tab" (`TeachingHint.holdToCloseInSidebar`).
+- **Checked in the tvOS 27.2 simulator** (2026-11-14, `axe` presses): the
+  held menu opens on a row with Close Tab first; Close Tab kept the
+  sidebar open with focus on the next row; Move carried a row two places
+  down. A paired phone's session listed every row's items under it and
+  its press of a row's Close Tab closed that tab, the sidebar still open.
+  The first Select after a held menu closes is lost, in All Tabs too
+  ([`2026-11-14-select-lost-after-held-menu.md`](bugs/2026-11-14-select-lost-after-held-menu.md)).
+- **The glass is a layer behind the rows.** With `glassEffect` on the
+  panel itself, its rows inside the glass, a held menu lifted the system's
+  copy of a row and left the row drawn as well, so its title showed twice,
+  a little apart. With rows the app drew itself and with the system's list
+  rows alike; History's rows, on a solid backdrop, never did it. Drawn as a
+  background shape (`Color.clear.glassEffect(…)`) with the rows above it,
+  the held row is the system's one lifted copy.
+- **The rows at the screen's top and bottom.** Two more things the
+  simulator showed, whose cause is not known. With the window's safe area
+  passed down, the profile row's list, stopping on the top of the safe
+  area, was drawn dimmed; the sidebar's host takes no safe area
+  (`safeAreaRegions = []`), since the view places everything from the
+  screen's edges anyway. And the pinned block's list, ending on the bottom
+  of the safe area, dimmed Settings and cut its focus platter off; its list
+  now reaches 60 pt past Settings, over the safe area. Each fixed group of
+  rows reaches 7 pt past its rows for the platter's lift.
+
 ### This Site
 
 This Site is the full panel of a site's choices, called Website Settings
