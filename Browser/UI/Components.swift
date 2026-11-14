@@ -347,9 +347,6 @@ struct PanelLayout<Content: View, Accessory: View>: View {
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
 
-    private static var side: CGFloat { CGFloat(SpacingToken.safeSide.value) }
-    private static var top: CGFloat { CGFloat(SpacingToken.safeTop.value) }
-
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(SpacingToken.lg.value)) {
             HStack(alignment: .center) {
@@ -363,14 +360,17 @@ struct PanelLayout<Content: View, Accessory: View>: View {
             // The header spans the full width, so as a focus section it catches
             // Up from content anywhere below and hands focus to the buttons.
             .focusSection()
-            content()
-                .frame(maxWidth: width.points ?? .infinity, alignment: .topLeading)
+            if let column = width.points {
+                content().frame(maxWidth: column, alignment: .topLeading)
+            } else {
+                content()
+            }
         }
-        .padding(.horizontal, Self.side)
-        .padding(.top, Self.top)
+        // On the safe area itself: tvOS's is DESIGN.md's 60 pt top and 80 pt sides, so the
+        // header sits on its top leading corner with no padding of its own. Padding on top of it
+        // put panels at 170 pt; drawing it here and ignoring the system's squeezed the controls
+        // inside (the Phone Remote panel's network rows).
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // The safe area is drawn by the padding above; the system's own would add to it.
-        .ignoresSafeArea(.container)
     }
 }
 
