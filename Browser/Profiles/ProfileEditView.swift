@@ -26,17 +26,19 @@ struct ProfileEditView: View {
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
 
+    /// The name under the avatar: what is typed, else the profile's, else the field's prompt.
+    private var shownName: String {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? (profile?.name ?? String(localized: "profiles.name", defaultValue: "Name")) : typed
+    }
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
             Section {
-                HStack {
-                    Spacer()
-                    ProfileAvatarView(avatar: avatar, size: 140)
-                    Spacer()
-                }
-                .listRowBackground(Color.clear)
+                // The avatar and the name show on the leading half (`PanelPicture.profile`), and
+                // follow every change here.
                 TextField(
                     String(localized: "profiles.name", defaultValue: "Name"), text: $name,
                     // A new profile's field says what goes in it; an empty white field was a bug
@@ -55,45 +57,40 @@ struct ProfileEditView: View {
             }
 
             Section(String(localized: "profiles.avatar", defaultValue: "Picture")) {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 20) {
-                        ForEach(ProfileAvatar.symbols.indices, id: \.self) { index in
-                            Button {
-                                setAvatar(ProfileAvatar(symbol: index, color: avatar.color))
-                            } label: {
-                                Image(systemName: ProfileAvatar.symbols[index])
-                                    .font(.headline)
-                                    .frame(width: 70, height: 70)
-                            }
-                            .accessibilityIdentifier("profiles.edit.symbol.\(index)")
-                            .accessibilityAddTraits(avatar.symbol == index ? .isSelected : [])
+                // Rows that wrap: in the list panel's 780 pt a sideways row ran past the safe area.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 20)], spacing: 20) {
+                    ForEach(ProfileAvatar.symbols.indices, id: \.self) { index in
+                        Button {
+                            setAvatar(ProfileAvatar(symbol: index, color: avatar.color))
+                        } label: {
+                            Image(systemName: ProfileAvatar.symbols[index])
+                                .font(.headline)
+                                .frame(width: 70, height: 70)
                         }
+                        .accessibilityIdentifier("profiles.edit.symbol.\(index)")
+                        .accessibilityAddTraits(avatar.symbol == index ? .isSelected : [])
                     }
-                    .padding(.vertical, 12)
                 }
-                .scrollClipDisabled()
-                ScrollView(.horizontal) {
-                    HStack(spacing: 20) {
-                        ForEach(ProfileAvatar.colors.indices, id: \.self) { index in
-                            Button {
-                                setAvatar(ProfileAvatar(symbol: avatar.symbol, color: index))
-                            } label: {
-                                Circle()
-                                    .fill(Color(hex: ProfileAvatar.colors[index]))
-                                    .frame(width: 56, height: 56)
-                                    .overlay {
-                                        if avatar.color == index {
-                                            Image(systemName: "checkmark").font(.title3.bold())
-                                        }
+                .padding(.vertical, 12)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 20)], spacing: 20) {
+                    ForEach(ProfileAvatar.colors.indices, id: \.self) { index in
+                        Button {
+                            setAvatar(ProfileAvatar(symbol: avatar.symbol, color: index))
+                        } label: {
+                            Circle()
+                                .fill(Color(hex: ProfileAvatar.colors[index]))
+                                .frame(width: 56, height: 56)
+                                .overlay {
+                                    if avatar.color == index {
+                                        Image(systemName: "checkmark").font(.title3.bold())
                                     }
-                            }
-                            .accessibilityIdentifier("profiles.edit.color.\(index)")
-                            .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
+                                }
                         }
+                        .accessibilityIdentifier("profiles.edit.color.\(index)")
+                        .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
                     }
-                    .padding(.vertical, 12)
                 }
-                .scrollClipDisabled()
+                .padding(.vertical, 12)
             }
 
             if let profile {
@@ -151,7 +148,8 @@ struct ProfileEditView: View {
         .panelPage(
             profileID == nil
                 ? String(localized: "profiles.add", defaultValue: "Add Profile")
-                : String(localized: "profiles.edit", defaultValue: "Edit Profile")
+                : String(localized: "profiles.edit", defaultValue: "Edit Profile"),
+            picture: .profile(avatar, name: shownName)
         )
         .onAppear {
             if let profile {

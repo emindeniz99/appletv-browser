@@ -2,11 +2,11 @@
 //  MenuActions.swift
 //  BrowserCore
 //
-//  What the browser can be asked to do from the Play/Pause menu (and the start page, the
-//  keyboard, Siri and the phone), and what each menu button does to the menu itself (owner,
-//  2026-11-08). An adjustment (Zoom In, Dark, Reader, a This Site switch) keeps the menu open with
-//  focus on the button, so it can be pressed again, and the menu reopens there; anything that
-//  goes somewhere (Home, Bookmarks, Settings) closes the menu and is not remembered. The behaviour
+//  What the browser can be asked to do from the Play/Pause menu and the page menu (and the start
+//  page, the keyboard, Siri and the phone), and what each menu button does to the menu itself
+//  (owner, 2026-11-08). An adjustment (Zoom In, Dark, Reader, a site switch) keeps the menu open
+//  with focus on the button, so it can be pressed again, and the page menu reopens there; anything
+//  that goes somewhere (Home, Bookmarks, Settings) closes the menu and is not remembered. The behaviour
 //  of every action is one switch (`menuBehavior`), so a new action cannot be added without
 //  deciding it.
 //
@@ -23,8 +23,17 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case toggleMode, toggleMobile, newPrivateTab, controls
     case nextTab, previousTab
     case toggleSiteBlocking
-    /// "This Site": the per-site switches (`SiteSettingsView`).
+    /// Website Settings: every per-site choice, in a panel (`SiteSettingsView`).
     case siteSettings
+    /// The page menu (DESIGN.md, The page menu): until stage 6 the menu's This Site opens it.
+    case pageMenu
+    /// The page menu's Hide Distracting Items (the element picker) and, once the site has hidden
+    /// some, Show Hidden Items.
+    case hideItems, showHiddenItems
+    /// The page menu's Request Desktop Website for the site (`SiteSwitches`).
+    case siteRequestDesktop
+    /// The page menu's Pointer Mode: one of the three for the site (`SiteSwitches.chosen`).
+    case sitePointerMode(SitePointerMode)
     /// THIS SITE in the menu: the next Request As, Pop-ups choice; Autoplay, JavaScript and Site's
     /// Player (`FullScreenPlayer`) on or off (`SiteSwitches`).
     case siteRequestAs, sitePopups, siteAutoplay, siteJavaScript, siteFullScreen
@@ -42,6 +51,7 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     public var identifier: String {
         switch self {
         case .selectTab: "selectTab"
+        case .sitePointerMode(let mode): "sitePointerMode.\(mode)"
         default: String(describing: self)
         }
     }
@@ -70,25 +80,29 @@ extension BrowserAction {
     public var menuBehavior: MenuBehavior {
         switch self {
         case .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .toggleMobile,
-            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
+            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen,
+            .siteRequestDesktop:
             .adjusts
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .settings, .playVideo, .sendEnter, .newPrivateTab, .controls, .nextTab, .previousTab, .siteSettings,
-            .tabHistory, .selectTab, .phoneRemote, .sendToPhone, .profiles:
+            .tabHistory, .selectTab, .phoneRemote, .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems,
+            .sitePointerMode:
             .closes
         }
     }
 }
 
-/// Where the menu puts focus when it opens: on the last button pressed, when that button
-/// remembers focus, it was pressed in the same tab on the same page, and at most `lifetime`
-/// ago; otherwise on the address bar, as before. A press of a button that does not remember
-/// focus forgets it, so the menu opens fresh after going somewhere.
+/// Where the page menu puts focus when it opens (DESIGN.md, The page menu): on the last button
+/// pressed there, when that button adjusts the page (`MenuBehavior.remembersFocus`), it was
+/// pressed in the same tab on the same page, and at most `lifetime` ago; otherwise on Zoom
+/// (`PageMenu.initialFocus`). A press of a button that goes somewhere forgets it, so the menu
+/// opens fresh after Find or Website Settings. Only the page menu remembers (2026-11-14): the
+/// Play/Pause menu opens on its address bar until stage 6 removes it.
 public struct MenuFocusMemory: Equatable, Sendable {
     /// Long enough to read a page between two presses of Zoom In, short enough that the menu
-    /// opens at the address bar again after a while away.
-    public static let lifetime: TimeInterval = 300
+    /// opens on Zoom again after a while away.
+    public static let lifetime: TimeInterval = MotionToken.pageMenuMemory.value
 
     private var action: BrowserAction?
     private var tab: UUID?
@@ -97,8 +111,9 @@ public struct MenuFocusMemory: Equatable, Sendable {
 
     public init() {}
 
+    /// A button of the page menu was pressed. Anything that is not on the page menu forgets.
     public mutating func press(_ action: BrowserAction, tab: UUID, page: URL?, at now: Date) {
-        guard action.menuBehavior.remembersFocus else {
+        guard action.menuBehavior.remembersFocus, PageMenu.row(of: action) != nil else {
             self = MenuFocusMemory()
             return
         }
@@ -108,11 +123,11 @@ public struct MenuFocusMemory: Equatable, Sendable {
         pressed = now
     }
 
-    /// The button to focus when the menu opens, or nil for the address bar.
-    public func focus(tab: UUID, page: URL?, at now: Date) -> BrowserAction? {
+    /// The button to focus when the page menu opens.
+    public func focus(tab: UUID, page: URL?, at now: Date) -> BrowserAction {
         guard let action, let pressed, self.tab == tab, self.page == Self.key(page),
             now.timeIntervalSince(pressed) <= Self.lifetime, now >= pressed
-        else { return nil }
+        else { return PageMenu.initialFocus }
         return action
     }
 

@@ -1,0 +1,5 @@
+{
+  "name": "appletv-browser-ios",
+  "description": "The pool's iPhone simulator (docs/testing.md#slim-simulators), used to open the phone remote's panel in Safari. Web stays on for Safari's own WebKit services; every other category is off. An idle stock iPhone simulator measured 6.0 to 7.3 GB on 2026-11-08.",
+  "except": ["web"]
+}

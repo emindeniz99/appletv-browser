@@ -66,7 +66,7 @@ struct MyFiltersView: View {
                 Text("Rules")
             }
         }
-        .panelPage("My Filters")
+        .panelPage("My Filters", picture: .symbol("line.3.horizontal.decrease.circle.fill"))
         .alert(editing == lines.count ? "Add Rule" : "Edit Rule", isPresented: isEditing) {
             TextField("Rule", text: $draft)
                 .autocorrectionDisabled()

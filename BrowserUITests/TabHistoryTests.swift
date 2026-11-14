@@ -86,19 +86,34 @@ nonisolated final class TabHistoryTests: XCTestCase {
         XCTAssertTrue(waitForAddress(app, containing: "p=b"), "Forward from a did not go to b")
     }
 
-    /// Play/Pause on a page opens it in a new tab and switches to it; the tab it came from stays.
+    /// Play/Pause returns to the page, as everywhere (owner, 2026-11-14). It no longer opens the
+    /// focused page in a new tab: that is held Select now, which a UI test cannot press
+    /// (`XCUIRemote`'s long press opens no context menu); the phone's e2e check presses it as an
+    /// accessibility action.
     @MainActor
-    func testPlayPauseOpensNewTab() {
+    func testPlayPauseReturnsToThePage() {
         let app = launchBranched()
         openTabHistory(app)
         XCUIRemote.shared.press(.up)
         expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
         XCUIRemote.shared.press(.playPause)
-        expectFocus(app, on: Self.surface, "the new tab's page")
-        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "the new tab is not on b")
+        expectFocus(app, on: Self.surface, "the page after Play/Pause in Tab History")
         openMenu(app)
-        XCTAssertTrue(app.descendants(matching: .any)["menu.tab.1"].exists, "no second tab was opened")
+        XCTAssertFalse(app.descendants(matching: .any)["menu.tab.1"].exists, "Play/Pause opened a new tab")
         XCUIRemote.shared.press(.menu)
+    }
+
+    /// The hint bar says what each press does: holding Select opens a new tab, and it no longer says
+    /// Play/Pause does.
+    @MainActor
+    func testHintBarNamesTheHold() {
+        let app = launchBranched()
+        openTabHistory(app)
+        let hints = app.descendants(matching: .any)["tabHistory.hints"].firstMatch
+        XCTAssertTrue(hints.waitForExistence(timeout: 5))
+        XCTAssertTrue(hints.label.contains("Hold: Open in New Tab"), "the hint bar says: \(hints.label)")
+        XCTAssertFalse(hints.label.contains("▶"), "the hint bar still names Play/Pause: \(hints.label)")
+        XCTAssertFalse(hints.label.contains("—"), "an em dash is back in the hint bar: \(hints.label)")
     }
 
     /// Typing filters the pages: focus jumps to the match, the others dim, and Menu clears the

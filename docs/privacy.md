@@ -468,11 +468,23 @@ it is never written to the store or the log and goes with the tab
 (`TabHistoryTests.testPrivateTabLeavesNoSnapshotOnDisk` checks the app's
 Caches in the simulator).
 
-Open one with Private Tab in the menu or on the start page, or New Private
-Tab in the tab overview. A link a private tab opens in a new tab stays
+Open one with Private Tab in the menu or on the start page, or New Tab on the
+Private side of All Tabs. A link a private tab opens in a new tab stays
 private. A purple Private pill marks the tab in the status capsule (which
-turns purple), the menu header and its card; its start page is on the grey
-private backdrop under "Private Browsing" (stage 3 of the redesign).
+turns purple) and the menu header until the toolbar replaces them (stage 6);
+its start page is on the grey private backdrop under "Private Browsing"
+(stage 3 of the redesign).
+
+In All Tabs (design stage 4) private tabs are not marked tab by tab: they live
+on their own side of the "N Tabs | Private N" switch, which opens on the side
+of the current tab, on the private surface, with no badge on a card and no tint
+on its picture. Showing them apart writes nothing: the screen groups one tab
+order (`TabOrder`), the saved session still skips every private tab
+(`PrivateTabs`), and a test holds the normal side to that order. A private
+card has no Add Bookmark in its held menu, and the phone's list leaves a private
+card out, its action rows with it. The search screen of a private tab is on the same surface, says
+"Private", shows no Recent and sends nothing to the engine. Tab History marks a
+private tab with the hand symbol and "Private · not saved", not a purple pill.
 
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the

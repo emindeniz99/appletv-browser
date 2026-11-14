@@ -175,7 +175,7 @@ struct SettingsView: View {
                     Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
                 }
             }
-            .panelPage("Settings")
+            .panelPage("Settings", picture: .symbol("globe"))
             // Back on the first page closes Settings; nothing is pushed in Guest's.
             .onExitCommand(perform: dismiss)
         }
@@ -208,10 +208,10 @@ struct SettingsView: View {
                     }
                 }
             }
-            .panelPage("Settings")
+            .panelPage("Settings", picture: .symbol("globe"))
             .onExitCommand(perform: dismiss)
             .navigationDestination(for: SettingsPage.self) { page in
-                settingsForm { content(of: page) }.panelPage(page.title)
+                settingsForm { content(of: page) }.panelPage(page.title, picture: .symbol(page.symbol))
                     // Restore of a profile with a PIN: its pad, pushed as Edit Profile's is, so
                     // Back cancels it.
                     .navigationDestination(item: $restoringWithPIN) { entry in
@@ -759,6 +759,24 @@ enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .advanced: "Advanced"
         }
     }
+
+    /// The picture on the page's leading half (DESIGN.md, Panels and Settings).
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .search: "magnifyingglass"
+        case .appearance: "paintpalette.fill"
+        case .reading: "textformat.size"
+        case .tabs: "square.on.square"
+        case .siriRemote: "appletvremote.gen4.fill"
+        case .profiles: "person.2.fill"
+        case .phoneRemote: "iphone"
+        case .privacy: "hand.raised.fill"
+        case .iCloud: "icloud.fill"
+        case .about: "info.circle.fill"
+        case .advanced: "wrench.and.screwdriver.fill"
+        }
+    }
 }
 
 /// A Settings row that pushes its choices as a list, with a checkmark on the current one.
@@ -791,12 +809,15 @@ struct ChoiceRow<Value: Hashable>: View {
     @FocusState private var isFocused: Bool
     @State private var rowID = UUID()
     @Environment(ChoiceStepper.self) private var stepper
+    /// The page's picture, which its list of choices keeps (DESIGN.md, Panels and Settings): a
+    /// pushed page does not see the environment of the page that pushed it.
+    @Environment(\.panelPicture) private var picture
 
     private var currentName: String { choices.first { $0.1 == selection }?.0 ?? "" }
 
     var body: some View {
         NavigationLink {
-            ChoiceList(title: title, selection: $selection, choices: choices, color: color)
+            ChoiceList(title: title, selection: $selection, choices: choices, color: color, picture: picture)
         } label: {
             ChoiceRowLabel(
                 title: title, about: about, value: currentName, dot: color.map { $0(selection) })
@@ -841,7 +862,10 @@ final class ChoiceStepper {
 }
 
 /// A choice row's label: the title, and the value between ‹ › while the row has focus, the hint
-/// that Left and Right change it.
+/// that Left and Right change it. Title and value share one line when they fit; when they do not
+/// (a long Turkish label in a list panel's 780 pt), the value goes under the title and the row is
+/// taller (DESIGN.md, Panels and Settings, Long labels). The ‹ › are always laid out, hidden at
+/// rest, so a row keeps its height when focus arrives.
 private struct ChoiceRowLabel: View {
     let title: LocalizedStringKey
     let about: LocalizedStringKey?
@@ -850,12 +874,35 @@ private struct ChoiceRowLabel: View {
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) {
+                RowTitle(title: title, about: about).fixedSize()
+                Spacer(minLength: 14)
+                valueLine
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                RowTitle(title: title, about: about)
+                // Under the label, aligned with it: the ‹ › come only with focus here, which
+                // does not change the row's height.
+                Text(verbatim: isFocused ? "‹ \(value) ›" : value)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(value)
+            }
+        }
+    }
+
+    private var valueLine: some View {
         HStack(spacing: 14) {
-            RowTitle(title: title, about: about)
-            Spacer()
             if let dot { ColorDot(color: dot) }
-            Text(isFocused ? "‹ \(value) ›" : value).foregroundStyle(.secondary)
-                .accessibilityLabel(value)
+            HStack(spacing: 0) {
+                Text(verbatim: "‹ ").opacity(isFocused ? 1 : 0)
+                Text(verbatim: value)
+                Text(verbatim: " ›").opacity(isFocused ? 1 : 0)
+            }
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(value)
         }
     }
 }
@@ -868,11 +915,14 @@ struct RowTitle: View {
     let title: LocalizedStringKey
     var about: LocalizedStringKey?
     @Environment(\.isFocused) private var isFocused
+    /// In a list panel the line goes under the picture instead (DESIGN.md, Panels and Settings),
+    /// so the row keeps its height when focus moves.
+    @Environment(\.panelExplanation) private var explanation
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-            if isFocused, let about {
+            Text(title).fixedSize(horizontal: false, vertical: true)
+            if isFocused, explanation == nil, let about {
                 Text(about)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -880,6 +930,7 @@ struct RowTitle: View {
                     .accessibilityHidden(true)
             }
         }
+        .publishesExplanation(about, isFocused: isFocused)
     }
 }
 
@@ -925,10 +976,12 @@ struct ChoiceList<Value: Hashable>: View {
     @Binding var selection: Value
     let choices: [(String, Value)]
     var color: ((Value) -> Color)?
+    /// The picture of the page that opened it.
+    var picture: PanelPicture?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
+        Form {
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
                 Button {
@@ -947,7 +1000,7 @@ struct ChoiceList<Value: Hashable>: View {
                 .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
             }
         }
-        .panelPage(title)
+        .panelPage(title, picture: picture)
         // Menu goes back a page. In This Site it closed the whole panel instead
         // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
         // handler wins over the panel's own.

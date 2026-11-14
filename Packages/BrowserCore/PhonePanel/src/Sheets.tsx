@@ -16,7 +16,7 @@ import { PageOnPhone, SentList } from './SendToPhone';
 
 /** The values the panel knows; Minimum Font Size and Text Size come with the state. */
 const CHOICES: Record<string, string[]> = {
-  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['on', 'off'], pointer: ['cursor', 'scroll'],
+  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['on', 'off'], pointer: ['smartFocus', 'cursor', 'clicksOnly'],
   autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off'], boldText: ['on', 'off'], hideStickyBars: ['on', 'off'],
 };
 /** The TV sends the rows in This Site's order; a heading goes before each of its sections. */
@@ -35,7 +35,6 @@ function defaultLabel(setting: Setting): string {
     case 'autoplay': return t('allow');
     case 'javaScript': return t('on');
     case 'popups': return t('defaultIs', t('afterClick'));
-    case 'pointer': return t('defaultIs', word(setting.fallback || 'unchanged'));
     default: return setting.fallback ? t('defaultIs', valueLabel(setting.key, setting.fallback)) : t('default');
   }
 }

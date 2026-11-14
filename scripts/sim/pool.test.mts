@@ -10,14 +10,17 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pool, Pool, PoolError, portBases, type Result, type Tools } from './pool.mts';
+import { pool, Pool, PoolError, portBases, slimProfiles, type Result, type Tools } from './pool.mts';
+
+const slimProfile = slimProfiles.tv;
 
 const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
 
-type FakeSim = { name: string; udid: string; state: string; apps: string[] };
+type FakeSim = { name: string; udid: string; state: string; apps: string[]; slim: boolean };
 
-/** simctl as far as the pool uses it: a device list, create, boot, the installed apps. */
-function fakeMac(lockDir: string, memoryLevel = 30) {
+/** simctl as far as the pool uses it: a device list, create, boot, the installed apps; and simslim:
+ * `on` makes a simulator slim, `verify` says whether it is, an erase makes it stock again. */
+function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
   const sims: FakeSim[] = [];
   const calls: string[] = [];
   const ok = (stdout = ''): Result => ({ status: 0, stdout, stderr: '' });
@@ -33,6 +36,14 @@ function fakeMac(lockDir: string, memoryLevel = 30) {
       }
       if (command === 'plutil') return ok(options?.input); // the fake lists apps as JSON already
       if (command === 'sysctl') return ok(`${memoryLevel}\n`); // kern.memorystatus_level
+      if (command === 'simslim') {
+        calls.push(`simslim ${args.join(' ')}`);
+        if (!simslimInstalled) return { status: 127, stdout: '', stderr: 'simslim: command not found' };
+        const [slimVerb, udid] = args;
+        if (slimVerb === 'verify') return byUdid(udid).slim ? ok() : { status: 1, stdout: 'drift', stderr: '' };
+        if (slimVerb === 'on') byUdid(udid).slim = true;
+        return ok();
+      }
       const [, verb, ...rest] = args;
       calls.push(`${verb} ${rest.join(' ')}`);
       switch (verb) {
@@ -40,7 +51,7 @@ function fakeMac(lockDir: string, memoryLevel = 30) {
           return ok(JSON.stringify({ devices: { runtime: sims } }));
         case 'create': {
           const udid = `UDID-${rest[0]}`;
-          sims.push({ name: rest[0], udid, state: 'Shutdown', apps: [] });
+          sims.push({ name: rest[0], udid, state: 'Shutdown', apps: [], slim: false });
           return ok(`${udid}\n`);
         }
         case 'bootstatus':
@@ -51,6 +62,7 @@ function fakeMac(lockDir: string, memoryLevel = 30) {
           return ok();
         case 'erase':
           byUdid(rest[0]).apps = [];
+          byUdid(rest[0]).slim = false;
           return ok();
         case 'listapps': {
           const apps = byUdid(rest[0]).apps.map((app) => [app, { ApplicationType: 'User' }]);
@@ -92,6 +104,54 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     // Each range is three ports (n to n + 2), so bases closer than 3 apart would share one.
     const sorted = [...bases].sort((a, b) => a - b);
     expect(sorted.every((base, i) => i === 0 || base - sorted[i - 1]! >= 3)).toBe(true);
+  });
+
+  // Slim simulators: half the memory per Apple TV, so more agents fit on the Mac. A claim must never
+  // hand out a stock one when simslim is there, never reboot one that is already slim, and never
+  // fail because simslim is missing.
+  test('a new Apple TV simulator is slimmed before its first boot', async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    const slimmed = mac.calls.indexOf(`simslim on ${udid} --profile ${slimProfile} --preserve-boot-state`);
+    expect(slimmed).toBeGreaterThanOrEqual(0);
+    expect(slimmed).toBeLessThan(mac.calls.indexOf(`bootstatus ${udid} -b`));
+  });
+
+  test('a booted simulator that is already slim is only checked, not rebooted', async () => {
+    const mac = fakeMac(lockDir, 80); // memory to spare: a released simulator stays booted
+    const first = new Pool('first-agent-task', mac.tools);
+    const udid = await first.claim('tv', 'one');
+    first.release(udid);
+    mac.calls.length = 0;
+    expect(await new Pool('second-agent-task', mac.tools).claim('tv', 'two')).toBe(udid);
+    expect(mac.calls).toContain(`simslim verify ${udid} --profile ${slimProfile}`);
+    expect(mac.calls.some((call) => call.startsWith('simslim on'))).toBe(false);
+  });
+
+  test('a booted simulator that drifted back to stock is slimmed again', async () => {
+    const mac = fakeMac(lockDir, 80);
+    const first = new Pool('first-agent-task', mac.tools);
+    const udid = await first.claim('tv', 'one');
+    first.release(udid);
+    mac.sim('WB-Pool-tv1').slim = false; // as after "Erase All Content and Settings"
+    mac.calls.length = 0;
+    await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    expect(mac.calls).toContain(`simslim on ${udid} --profile ${slimProfile}`);
+    expect(mac.sim('WB-Pool-tv1').slim).toBe(true);
+  });
+
+  test('without simslim a claim still hands out a working stock simulator', async () => {
+    const mac = fakeMac(lockDir, 30, false);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    expect(mac.sim('WB-Pool-tv1')).toMatchObject({ udid, state: 'Booted', slim: false });
+    expect(mac.calls.some((call) => call.startsWith('simslim on'))).toBe(false);
+  });
+
+  test('the iPhone simulator is slimmed with its own profile, which keeps Safari working', async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'phone');
+    expect(mac.calls).toContain(`simslim on ${udid} --profile ${slimProfiles.ios} --preserve-boot-state`);
+    expect(mac.calls.some((call) => call.includes(slimProfiles.tv))).toBe(false);
   });
 
   test('claiming again with the same token returns the same simulator, so one task never holds two', async () => {

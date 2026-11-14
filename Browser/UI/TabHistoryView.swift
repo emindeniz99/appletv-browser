@@ -9,8 +9,9 @@
 //  a folded run (a pill) opens on Select (`TabHistoryMap` lays it out and moves focus). The panel
 //  under the map shows the focused page: its snapshot (`PageSnapshots`), title, address, where it
 //  is for Back and Forward, when it was opened and how often. Select goes there (as Back and
-//  Forward would, `NavigationTree.choose`), Play/Pause opens it in a new tab and switches to it
-//  (a private one from a private tab). Up from the top line reaches the search field: typing or
+//  Forward would, `NavigationTree.choose`), holding Select offers Open in New Tab (a private one
+//  from a private tab; the phone gets it as an accessibility action), and Play/Pause returns to
+//  the page, as everywhere (owner, 2026-11-14). Up from the top line reaches the search field: typing or
 //  Siri dictation filters the pages by title and site, and focus jumps to the latest match. Menu
 //  clears a search first, then closes.
 //
@@ -68,7 +69,10 @@ struct TabHistoryView: View {
 
     private var focused: TabHistoryMap.Item? { focusKey.flatMap(layout.item) }
     private var matches: [Int] { tree.matches(query) }
-    private var accent: Color { isPrivate ? .purple : Theme.accent }
+    private var accent: Color { Theme.accent }
+    /// The ink on the accent: black or white by contrast (`AccentTheme.labelColor`).
+    private var accentLabel: Color { BrowserSettings.shared.accentTheme.labelColor }
+    private var openInNewTabTitle: LocalizedStringKey { isPrivate ? "New Private Tab" : "Open in New Tab" }
 
     /// The search field takes focus only from the top line, so Up anywhere else stays on the map.
     private var searchReachable: Bool {
@@ -114,10 +118,8 @@ struct TabHistoryView: View {
                 .fixedSize()
                 .accessibilityIdentifier("tabHistory.summary")
             if isPrivate {
-                Text("Private · not saved")
-                    .font(.caption).foregroundStyle(.white)
-                    .padding(.horizontal, 18).padding(.vertical, 6)
-                    .background(Color.purple, in: Capsule())
+                Label("Private · not saved", systemImage: "hand.raised.fill")
+                    .font(.body).foregroundStyle(Theme.color(.secondary))
             }
             TextField("Search", text: $query, prompt: Text("Type or dictate"))
                 .frame(width: 460)
@@ -174,7 +176,14 @@ struct TabHistoryView: View {
                 .buttonStyle(MapButtonStyle())
                 .focused($focus, equals: .map)
                 .onMoveCommand(perform: move)
-                .onPlayPauseCommand(perform: openInNewTab)
+                .onPlayPauseCommand(perform: dismiss)
+                .contextMenu {
+                    if focused?.isPill == false {
+                        Button(action: openInNewTab) {
+                            Label(openInNewTabTitle, systemImage: "plus.square.on.square")
+                        }
+                    }
+                }
                 .accessibilityIdentifier("tabHistory.map")
                 .accessibilityLabel(focusedLabel)
                 .accessibilityValue(focusedValue)
@@ -197,12 +206,12 @@ struct TabHistoryView: View {
             var line = Path()
             line.move(to: CGPoint(x: x, y: 0))
             line.addLine(to: CGPoint(x: x, y: size.height))
-            context.stroke(line, with: .color(.white.opacity(0.14)), style: StrokeStyle(lineWidth: 2, dash: [8, 8]))
+            context.stroke(line, with: .color(Theme.color(.hairline)), style: StrokeStyle(lineWidth: 2, dash: [8, 8]))
         }
     }
 
     private func drawLines(_ context: inout GraphicsContext, camera: Camera) {
-        let branch = GraphicsContext.Shading.color(.white.opacity(0.3))
+        let branch = GraphicsContext.Shading.color(Theme.color(.hairlineContrast))
         // Each branch's curve from its fork.
         for item in layout.items {
             guard let parent = item.parent.flatMap(layout.item) else { continue }
@@ -261,7 +270,7 @@ struct TabHistoryView: View {
             .overlay {
                 if isCurrent {
                     Text("Now")
-                        .font(.caption2).foregroundStyle(.white)
+                        .font(.caption2).foregroundStyle(accentLabel)
                         .padding(.horizontal, 14).padding(.vertical, 4)
                         .background(accent, in: Capsule())
                         .fixedSize()
@@ -280,6 +289,12 @@ struct TabHistoryView: View {
                 focusKey = item.key
                 select()
             }
+            // What holding Select offers; a phone cannot hold (docs/remote.md, The screen list).
+            .modifier(
+                OpenInNewTabAction(isOn: !item.isPill, title: openInNewTabTitle) {
+                    focusKey = item.key
+                    openInNewTab()
+                })
     }
 
     @ViewBuilder
@@ -293,16 +308,17 @@ struct TabHistoryView: View {
                     .fill(Theme.color(.surfaceRaised))
                     .overlay(
                         Capsule().strokeBorder(
-                            isFocused ? Color.white : .white.opacity(0.4),
+                            isFocused ? Theme.color(.primary) : Theme.color(.hairlineContrast),
                             style: StrokeStyle(lineWidth: 3, dash: [6, 6])))
                 Text(verbatim: "··· \(item.ids.count)")
                     .font(.caption).foregroundStyle(isFocused ? .primary : .secondary)
             }
             .frame(width: 120, height: 72)
-            .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 18, y: 12)
+            .shadow(color: isFocused ? Theme.color(.scrimModal) : .clear, radius: 18, y: 12)
         } else {
             let border: Color =
-                isFocused ? .white : isCurrent ? accent : onMain ? accent.opacity(0.75) : .white.opacity(0.28)
+                isFocused
+                ? Theme.color(.primary) : isCurrent ? accent : onMain ? accent.opacity(0.75) : Theme.color(.hairline)
             ZStack {
                 Circle().fill(Theme.color(.surfaceRaised))
                 if let node {
@@ -312,7 +328,7 @@ struct TabHistoryView: View {
             }
             .frame(width: 72, height: 72)
             .background(Circle().fill(isCurrent ? accent.opacity(0.25) : .clear).padding(-6))
-            .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 18, y: 12)
+            .shadow(color: isFocused ? Theme.color(.scrimModal) : .clear, radius: 18, y: 12)
         }
     }
 
@@ -356,10 +372,11 @@ struct TabHistoryView: View {
                 .accessibilityIdentifier("tabHistory.snapshot")
         } else if let node = tree.node(id) {
             let host = URLResolver.displayHost(node.url)
+            // Flat: the content layer has no gradient (DESIGN.md, Elevation & Depth).
+            let monogram = SiteMonogram.of(host: host)
             ZStack {
-                Rectangle().fill(Theme.color(for: host).gradient)
-                Text(String(host.first ?? "W").uppercased())
-                    .font(.title2).foregroundStyle(.white)
+                Rectangle().fill(Theme.color(monogram.background))
+                MonogramGlyph(monogram: monogram, size: 124)
             }
             .accessibilityHidden(true)
         }
@@ -410,13 +427,15 @@ struct TabHistoryView: View {
     private func relationChip(_ id: Int) -> some View {
         switch tree.relation(of: id) {
         case .current:
-            chip(Text("Now"), fill: accent, text: .white)
+            chip(Text("Now"), fill: accent, text: accentLabel)
         case .back(let steps):
-            chip(Text(verbatim: "‹ \(steps)"), fill: .white.opacity(0.16), text: .primary)
+            chip(Text(verbatim: "‹ \(steps)"), fill: Theme.color(.surfaceRaised2), text: Theme.color(.primary))
         case .forward(let steps):
-            chip(Text(verbatim: "\(steps) ›"), fill: .white.opacity(0.1), text: .secondary)
+            chip(Text(verbatim: "\(steps) ›"), fill: Theme.color(.surfaceRaised2), text: Theme.color(.secondary))
         case .branch:
-            chip(Text(Image(systemName: "arrow.triangle.branch")), fill: Color.orange.opacity(0.2), text: .orange)
+            chip(
+                Text(Image(systemName: "arrow.triangle.branch")), fill: Theme.color(.warning).opacity(0.2),
+                text: Theme.color(.warning))
         }
     }
 
@@ -444,11 +463,14 @@ struct TabHistoryView: View {
                 selectHint.lineLimit(1).truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if focused?.isPill == false {
+                HStack(spacing: 12) {
+                    key(Circle().fill(.primary).frame(width: 18, height: 18))
+                    (isPrivate ? Text("Hold: New Private Tab") : Text("Hold: Open in New Tab"))
+                }
+            }
             hint("▲▼", Text("Other lines"))
             if searchReachable && focus == .map { hint("▲", Text("Search")) }
-            if focused?.isPill == false {
-                hint("▶︎❙❙", isPrivate ? Text("New Private Tab") : Text("Open in New Tab"))
-            }
             hint("‹", query.isEmpty ? Text("Close") : Text("Clear Search"))
         }
         .font(.caption).foregroundStyle(.secondary)
@@ -481,7 +503,7 @@ struct TabHistoryView: View {
         }
         let bold = verb.bold().foregroundStyle(.primary)
         guard let note else { return bold }
-        return Text("\(bold) — \(note)")
+        return Text("\(bold): \(note)")
     }
 
     private func hint(_ glyph: String, _ label: Text) -> some View {
@@ -495,7 +517,7 @@ struct TabHistoryView: View {
         content
             .frame(minWidth: 46, minHeight: 46)
             .padding(.horizontal, 4)
-            .background(Color.white.opacity(0.16), in: Capsule())
+            .background(Theme.color(.surfaceRaised2), in: Capsule())
     }
 
     // MARK: Accessibility of the focused page
@@ -636,6 +658,18 @@ private struct Camera {
     func isVisible(_ item: TabHistoryMap.Item, in size: CGSize) -> Bool {
         let point = point(item)
         return point.x > -200 && point.x < size.width + 200 && point.y > -120 && point.y < size.height + 120
+    }
+}
+
+/// An accessibility action that is there only while it applies.
+private struct OpenInNewTabAction: ViewModifier {
+    let isOn: Bool
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn { content.accessibilityAction(named: Text(title), action) } else { content }
     }
 }
 

@@ -277,7 +277,9 @@ Apple TV and pushed before the next starts. Open bugs
    in a new tab. A native screen for a page that cannot load; site tiles
    and Top Shelf tiles on the same cell rules.
 6d. **Design stage 4: tabs, Bookmarks, History and the search screen.**
-   Not started. All Tabs with the "N Tabs | Private N" switch, focus on
+   Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-4.md`](roadmap/done/2026-11-14-design-stage-4.md).
+   All Tabs with the "N Tabs | Private N" switch, focus on
    the current tab, Close Tab in the held menu, Play/Pause back to the
    page, no swipe-up close, and a one-time hint, "Hold Select to close a
    tab", the first time it opens; one tab order for the grid and the
@@ -286,10 +288,13 @@ Apple TV and pushed before the next starts. Open bugs
    engine's suggestions, and a private look. First: check that the phone
    remote can press a held menu's items.
 6e. **Design stage 5: This Site becomes the page menu and Website
-   Settings.** Not started. One eleven-row menu with Zoom first and
-   Pointer Mode for the site, and the rest of This Site as a panel in the
-   stage 2 style. Translate joins the menu if the Translation framework
-   works on the TV.
+   Settings.** Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-5.md`](roadmap/done/2026-11-14-design-stage-5.md).
+   One eleven-row menu with Zoom first and
+   Pointer Mode for the site (part A, branch `feat/design-stage5`), and
+   the rest of This Site as a panel in the stage 2 style (part B, after
+   stage 2). No Translate: the Translation framework is unavailable to
+   tvOS apps (DESIGN.md, The page menu).
 6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
    started. Four branches. The toolbar: raised by Play/Pause, and by a
    fresh swipe up once the page is already at its top; the reading pill

@@ -19,6 +19,8 @@ struct WatchCard: View {
     /// The page's picture an open tab holds, if any; else the card shows the site's tile.
     let loadImage: (URL) -> UIImage?
     let onResume: () -> Void
+    /// Set on the first card of the first shelf, where the start page's focus begins.
+    var focus: FocusState<Bool>.Binding? = nil
     let onRemove: () -> Void
 
     @State private var image: UIImage?
@@ -48,6 +50,7 @@ struct WatchCard: View {
             }
         }
         .buttonStyle(.borderless)
+        .startFocus(focus)
         .contextMenu {
             Button(role: .destructive) {
                 onRemove()

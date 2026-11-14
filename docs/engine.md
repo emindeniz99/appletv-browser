@@ -637,10 +637,16 @@ under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.
 Until the toolbar replaces the menu (stage 6) the page keeps one search
-field at the top, in the toolbar's place; Play/Pause opens the menu. Focus
-starts on that field, not on the first shelf as DESIGN.md has it, because the
-focus UI tests and the agent tool name `start.search` as where a start page's
-focus is; stage 6 moves it.
+field at the top, in the toolbar's place; Play/Pause opens the menu.
+
+**A new tab shows this page, not the search screen,** with focus on the first
+item of the first shelf (design stage 4): the item carries the identifier
+`start.first`, which the focus UI tests and `wb` name; with no shelf, focus is on
+the search field, `start.search`. SwiftUI's `defaultFocus` and
+`prefersDefaultFocus` did not move focus off the search field, which the focus
+engine picks by position at the top; the page asks for the first item once it
+has faded in (`StartPageView`, a task 350 ms after it shows). A private tab's
+new start page works the same.
 
 **A site tile** (`SiteTile`, `FaviconView`) is the same on the start page and
 in Bookmarks: the icon at 132 points with the title and the host under it;
@@ -650,7 +656,12 @@ first letter of its host on one of the eight monogram colours, in black or
 white by contrast; an address that is not a name (an IP address,
 `localhost`) shows a globe on the neutral grey (`SiteMonogram`, tested in
 BrowserCore). Before, the letter was always white (1.6:1 on the yellow), a
-digit stood for an address, and the tile was a gradient.
+digit stood for an address, and the tile was a gradient. A small favicon is no
+longer enlarged onto the white plate (stage 4): the tile draws it at its own
+size at most in the middle of a white plate that is the whole tile (a fitted plate left
+a frame of the host's unrelated monogram colour), and one under 64 pixels gives way to the
+monogram, as the Top Shelf does with its own plate rule (`FaviconView.smallIconsGiveWay`,
+`SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
 
 **Launch.** The app opens on the last tab; the start page shows only in a new
 tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
@@ -691,6 +702,35 @@ shows.
 - Not shown here: a certificate problem the app asks about (its own dialog,
   `CertificateProblem`), HTTPS-Only's refusal and the search offered for a
   name that does not resolve. They keep their toasts and dialogs.
+
+#### The search screen
+
+The system's search screen (`UISearchController`, `AddressSearchController`),
+opened from the address or the start page's field, in the order DESIGN.md gives
+(design stage 4):
+
+- **Before anything is typed:** Favorites as site tiles (the start page's
+  cell), then Recent, the pages visited last. A private tab shows the
+  Favorites only: its tiles fetch no icons. Recent Searches, which DESIGN.md
+  names, do not exist: the app keeps no list of what was searched, and making
+  one is a new store with its own privacy rules, so Recent shows pages.
+- **While typing** (`SearchSuggestions.rows`, tested): the row Return acts
+  on (Quick Website Search for an engine's keyword, else Go to for an address
+  or a search of the default engine), the top hit (a bookmark or visited page
+  whose host or title starts with the text: icon, title, host), Bookmarks and
+  History, the engine's suggestions, then Find on This Page when a page is
+  open, with how many times the words are on it (`PageScripts.findCount`,
+  which marks nothing; the count runs 300 ms after typing stops). The engine
+  echoing the typed words is dropped. The person's own sites come before the
+  engine's guesses.
+- **Find on This Page** closes the screen and opens the Find bar with the words
+  already in it and searched (`FindBarView(initialText:)`). It is not offered
+  on the start page, on the error screen, or when editing an address that
+  did not open.
+- **Every row is a system card button,** so it lifts on focus; the list is a
+  1160-point column with its leading edge on the safe area.
+- **A private tab's screen** is on the private surface and says "Private",
+  sends nothing to the engine (as before) and shows no Recent.
 
 ### Focus
 
@@ -747,12 +787,10 @@ table in BrowserCore (`BrowserAction.menuBehavior`, tested):
   blocking) reloads it when the menu closes, as This Site does.
 - Everything that goes somewhere closes the menu: Back, Forward, Home,
   the tabs, Bookmarks, History, Tab History, Settings, Help and the rest.
-- When the menu opens it puts focus on the last button pressed if that
-  button is an adjustment, it was pressed in the same tab on the same page
-  (the fragment aside), and at most five minutes ago
-  (`MenuFocusMemory`); otherwise on the address bar. Pressing a button
-  that goes somewhere forgets it, so after Home or Bookmarks the menu
-  opens at the address bar.
+- The menu opens on the address bar. Until 2026-11-14 it reopened on the
+  last adjustment pressed; that memory (`MenuFocusMemory`) now belongs to
+  the page menu alone ([The page menu](#the-page-menu)), as DESIGN.md
+  narrows it.
 
 A switch is one button whose tint changes (`ChromeButton`): with two
 buttons swapped on Select, focus left the one pressed, as it once did in
@@ -765,7 +803,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
-  (everything that can differ per site, see [This Site](#this-site)) and
+  (the page menu since stage 5, see [The page menu](#the-page-menu);
+  `menu.pageMenu`) and
   the context slot at the right. The slot shows Send Enter when a text field is
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
@@ -790,15 +829,50 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
   Close Tab. Reopen Closed Tab is in All Tabs.
-  In All Tabs, Play/Pause or a swipe up on a card closes that tab: the
-  card slides up and out, and focus moves to the card that takes its place.
-  A swipe can move focus to the card above before it ends, so the swipe
-  closes the card that had focus when the thumb landed (a recognizer on
-  the window notes it). Long-pressing a card still offers Close Tab.
-  On the Apple TV (2026-11-07) Play/Pause closed two cards in a row and
-  focus went to the card before each. The swipe is unchecked there: pyatv
-  swipes moved neither focus nor anything else in the Tabs grid (left or
-  up), so they say nothing about a thumb; it needs the owner's remote.
+  In All Tabs (`TabSwitcherView`, design stage 4) a tab closes through the
+  card's held menu: holding Select offers Close Tab first, then Close Other
+  Tabs and Add Bookmark (the last for a normal tab with a page that is not a
+  bookmark yet). Play/Pause no longer closes a card, it returns to the page,
+  and no swipe closes one: Up reaches the header (owner, 2026-11-12 and
+  2026-11-13). Before, Play/Pause or a swipe up closed the card; on the Apple
+  TV (2026-11-07) Play/Pause closed two cards in a row, which is why a slip
+  there must not cost a tab. The first time All Tabs opens, a 6 s hint says
+  "Hold Select to close a tab" (`HintToast`; `TeachingHintStore` keeps the
+  shown names per profile, `SeenHints` in BrowserCore decides). A closed card
+  fades out and focus moves to the card that takes its place. The same actions
+  are accessibility custom actions on the card, in the menu's order, so
+  VoiceOver lists them and a paired phone, which cannot hold Select, presses
+  them as rows under the card ([`remote.md`](remote.md#the-screen-list)).
+  All Tabs draws its header through `PanelLayout`, stage 2's one panel style (the
+  title on the safe area's top leading corner, the controls trailing on its line,
+  the grid on the full 1760 pt), on its own background so the private side can
+  take `surface-private`; Tab History, Bookmarks and History use `PanelContainer`,
+  so every panel has one header position and one inset. Bookmarks is the start
+  page's site tile on the shared cell (six 260 pt columns, host under the title),
+  and the star on a favourite sits on `badge-disc`, a token (black 60%) in place
+  of a typed literal. History is a list in the 1160 pt column, its group headers in Settings' look
+  (uppercase, secondary, 29 pt, room above the first row); with nothing to
+  list, its message is drawn over the whole panel and centres on the screen.
+  The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
+  list of segments, so the sidebar of stage 6 uses the same control and a tab
+  group can join it), New Tab (a private one on the Private side) and a More
+  menu: Reopen Closed Tab, and Close All 2 Tabs ("Close All Private Tabs" on the private
+  side), which names what it closes, asks first and closes only
+  the side on screen. The switch is not the system's segmented picker: on tvOS
+  that selects as focus moves over a segment (simulator, 2026-11-14), so Right
+  from the switch to New Tab flipped the side on the way and New Tab opened a
+  private tab. Here Select chooses and the selected segment is the accent wash. A
+  focused segment takes the system's light platter on its own 66 pt capsule with
+  `label-on-focus` and no wash (the accent on its wash inside the platter was
+  2.44:1).
+  The system's More menu cannot be pressed by the phone (activating it does
+  nothing), so its two items are accessibility actions on More as well. Private
+  shows no count while no private tab is open. The grid shows one side at a
+  time, four 410 × 231 cards to a row, and opens on the side and the card of the
+  current tab. The order is the tab manager's one array (`TabOrder` in
+  BrowserCore, tested): a side is a view of it, the normal side is what the
+  saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
+  side. Nothing in the UI calls Move yet; the sidebar will.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
@@ -815,7 +889,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
   Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off),
   Site's Player (lit while the site's own full-screen request keeps the
-  site's player; [Video](#video)) and More…, which opens This Site. All are dimmed on a page without a
+  site's player; [Video](#video)) and More…, which opens Website Settings
+  (`menu.siteMore`; This Site's full panel). All are dimmed on a page without a
   site. A change that needs a reload (blocking, the agent, JavaScript)
   reloads the page when the menu closes. The zoom buttons stay in PAGE, so
   they are not repeated here.
@@ -878,14 +953,20 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
     else the site's colour and letter; its title and address; where it is
     for Back and Forward ("Now", "‹ 2", "1 ›", or a branch chip); when it
     was first opened; and how many visits, with the last. The hint bar
-    says what Select does ("Go back 2 pages", "Open this page — Back then
-    goes to …", "Show these 5 pages").
+    says what Select does ("Go back 2 pages", "Open this page: Back then
+    goes to …", "Show these 5 pages"). The map's colours come from the
+    tokens, and a private tab's pages use the accent like any other (no
+    purple).
   - Select goes to the page (`NavigationTree.choose`): along WebKit's list
     with `goToBackForwardListItem:` when the list holds it, else by loading
     its address, and the entry that comes in is that node again, with a
-    revisit, not a copy under the current page. Play/Pause opens the page
-    in a new tab after this one and switches to it; from a private tab the
-    new tab is private.
+    revisit, not a copy under the current page. Holding Select offers Open in
+    New Tab: the page opens in a new tab after this one, which becomes the
+    current one; from a private tab the new tab is private. Play/Pause
+    returns to the page, as everywhere (design stage 4; it opened the new tab
+    until then). The phone gets Open in New Tab as an accessibility action on
+    each page. The hint bar names the hold ("Hold: Open in New Tab"), not
+    Play/Pause.
   - Up from the top line reaches the search field (it takes focus from
     nowhere else, so Up on the map stays on the map). Typing or Siri
     dictation filters the pages by title and site, ignoring case, accents
@@ -1128,53 +1209,146 @@ diagnostics log. `/narrow` fits to 155% (`narrow-width=1239`) while
 `/find` on the same host stays at 175%; Zoom In to 175% on `/narrow`
 survives a relaunch (`FocusTransitions`).
 
+### The page menu
+
+The page menu (design stage 5; DESIGN.md, The page menu) holds what can
+be changed about the page on screen and its site, in eleven rows: Zoom
+(smaller, the level, larger), Show or Hide Reader, Dark, Hide Distracting
+Items (Show Hidden Items once the site has some), Clear Overlays, Find on
+Page, Top and Bottom, Block Ads on This Site (with the page's blocked
+count), Request Desktop Website, Pointer Mode and Website Settings
+([This Site](#this-site)). The rows and their order are `PageMenuRow`
+in BrowserCore; `PageMenuView` draws them. Until stage 6 puts it in the
+toolbar, the menu's This Site opens it (`menu.pageMenu`). Every button
+has an identifier, `page.<action>` (`page.zoomIn`,
+`page.sitePointerMode.smartFocus`, `page.pointerMode` for the row that
+opens the three).
+
+- **What stays open.** Zoom, Reader, Dark, Block Ads and Request Desktop
+  Website keep the menu open with focus on the button; the rest close it
+  (`BrowserAction.menuBehavior`, tested over every row). A change that
+  needs a reload (blocking, the agent, Show Hidden Items) reloads the page
+  when the menu closes, as the Play/Pause menu's do.
+- **Where it opens.** On Zoom's larger, or on the button last pressed on
+  the page menu if it adjusts, in the same tab on the same page (the
+  fragment aside), at most five minutes ago (`MenuFocusMemory`,
+  `MotionToken.pageMenuMemory`). A row that goes somewhere forgets it.
+  Only the page menu remembers. Zoom's larger, not the level, is where it
+  opens with nothing remembered: Select on the level resets the zoom, and
+  a stray Select should not.
+- **The Zoom row shows the page's own level** (`PageZoomLevel`): the
+  site's zoom ("This Site"), Default Page Zoom ("Default", the level then
+  dimmed) or the level the automatic fit drew this load at ("Fitted").
+  Before, This Site read the site's zoom only and said "Default (175%)"
+  over a page fitted to 100%.
+- **Request Desktop Website** is checked while the site gets the desktop
+  agent. Pressing it switches the site between the desktop agent and what
+  Default gives; when Default is the desktop agent too (Settings' Request
+  Websites As, Desktop out of the box), off asks as an Apple TV
+  (`SiteSwitches.toggled(requestDesktop:fallback:)`).
+- **Pointer Mode** opens Smart Focus, Pointer and Clicks Only beside the
+  menu, focus on the site's one; Back returns to the row. A choice equal
+  to what Default gives (Touch Surface, or a parent site's choice) is
+  stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
+  below for what it does to a page.
+- **In a private tab** every row writes to `PrivateSession`, through
+  `SiteSettingsModel`, and the menu's glass is the private grey
+  (`chromeTintPrivate`).
+- **The phone.** The phone's screen list lists the menu's buttons and
+  presses them (in the simulator agent access, which takes the same
+  path, read all of them and pressed Zoom, Dark, Pointer Mode and its
+  choices); its Back closes the choices first, then the menu
+  (`PanelDismissals`).
+
+**Why not the system `Menu`.** Probed in the tvOS 27.2 simulator
+(2026-11-14) with a SwiftUI `Menu` holding a `ControlGroup` (smaller,
+level, larger), a `Toggle`, a menu-style `Picker` and buttons, with
+`menuActionDismissBehavior(.disabled)`:
+
+- tvOS draws the `ControlGroup` as one row, "Smaller / 175% / Larger",
+  that opens a submenu of three rows. The styles that keep a group in one
+  row (`.palette`, `.compactMenu`) are marked unavailable on tvOS in the
+  27.2 SDK. A zoom step took two presses, and the submenu closed after
+  each.
+- With dismissal disabled the menu stayed open and its labels followed
+  the state (175% became 150%), but a press inside a submenu went back to
+  the parent row.
+- There is no way to choose which row a system menu opens on, so it
+  cannot open on the row last adjusted.
+- Agent access, which reads and presses the screen the way the phone's
+  screen list does (`AgentInspector`), could not open the menu
+  (`not-pressed` on the `Menu` button) and listed none of its rows once
+  it was open (`_UIContextMenuCell`s, no elements). The phone remote could
+  not use it.
+
+So the page menu is the app's own, on the system's glass, drawn as the
+probe showed tvOS 27 draws a menu: a checkmark column, the symbol, the
+name, a chevron for a row that opens more, a white capsule on the focused
+row and a grey one on the row whose choices are open beside it.
+
 ### This Site
 
-This Site in the menu's header holds everything that can differ for one
-site, as Safari's Website Settings does (owner, 2026-11-07). The owner
-found the long list hard to scroll (2026-11-08), so it opens on a row of
-seven buttons in the menu's glass style, with focus on the first: Block
-Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
-Default when the result is what the site would get anyway), Request As
-(shows the agent the site gets; Select opens its list, Default
-included), Zoom Out, the zoom (Select goes back to Default) and Zoom In
-(`ZoomSteps.levels`: 25, 33, 50, 67, 75, 80, 90, 100, 110, 120, 125, 150,
-175, 200, 250, 300, 400, 500, 600, 700, 800 and 1000%; the menu's Zoom Out and
-Zoom In, the phone's and Settings' Default Page Zoom use the same list; a
-zoom between two steps goes to the nearest one that way), and Fit to Width. A switch that is on is lit in the accent colour.
-Below it: Page (Go to, Hide an Element, Pointer Mode, Pop-ups, Autoplay),
-Reading (the four reading rows), Privacy & Security (one row; selecting
-it unfolds Answer Cookie Banners, Remove Tracking Parameters, JavaScript,
-Strict Security and Referrer under it, and it says how many differ from
-Default) and Data (Show Hidden Elements Again, Clear Site Data, Reset This
-Site). That is 14 rows instead of 22, and the choices used most need no
-scrolling. The five rows first had a page of their own, but Menu there
-closed the whole panel instead of going back (tvOS 27.2, the focus UI
-test), so they unfold in place; Menu in a choice row's list goes back as
-it should. Rows whose name does not say enough show an "about this
-setting" line while focused, as in Settings. A site is the host without `www.` and covers its subdomains, as
-the per-site switches always have; a subdomain's own choice wins over its
-site's, field by field. Default follows Settings, or a parent site's own
-choice, and the row names what that is ("Default (Off)"). Choice rows step
-with Left and Right like Settings' (`ChoiceStep`); Select opens the list.
-Every control has an identifier (`site.zoom`, `site.requestAs`, …). A
-choice is written at once; the page reloads when the panel closes if one
-needs it, and every open tab takes a new agent or Dark Pages then.
+This Site is the full panel of a site's choices, called Website Settings
+since stage 5: the page menu's last row opens it, and so does More… in
+the menu's THIS SITE row (the menu's header button opened it until stage
+5 and opens the page menu now). It holds everything that can differ for
+one site, as Safari's Website Settings does (owner, 2026-11-07). It is a
+list panel (DESIGN.md, Panels and Settings, 2026-11-14): the title
+centred, the site's icon and host on the leading half, a 780 pt list on
+the trailing half, and the focused row's explanation under the icon
+(`WebsiteSettingsPanel`, its rows `SiteSettingsForm`). Its first rows are
+the site's main choices: Block Ads and Trackers, Dark Pages, Request As,
+Page Zoom and Fit to Width. They were a row of seven glass buttons until
+the page menu took the quick changes; as rows they step with Left and
+Right like the others. Page Zoom's list is Default, named for what the
+page shows ("Default (175%)", or "Fitted (155%)" over a page the
+automatic fit lowered), then `ZoomSteps.levels` (25, 33, 50, 67, 75, 80,
+90, 100, 110, 120, 125, 150, 175, 200, 250, 300, 400, 500, 600, 700, 800
+and 1000%; the menu's Zoom Out and Zoom In, the phone's and Settings'
+Default Page Zoom use the same list), and a zoom of the site's own
+between two levels as itself. Below: Page (Go to, Hide an Element,
+Pointer Mode, Pop-ups, Autoplay), Reading (the four reading rows),
+Privacy & Security (one row; selecting it unfolds Answer Cookie Banners,
+Remove Tracking Parameters, JavaScript, Strict Security and Referrer
+under it, and it says how many differ from Default) and Data (Show
+Hidden Elements Again, Clear Site Data, Reset This Site). The five rows
+first had a page of their own, but Menu there closed the whole panel
+instead of going back (tvOS 27.2, the focus UI test), so they unfold in
+place. Back in a choice row's list goes back one page; only the first
+page closes the panel, as in Settings. A site is the host without `www.`
+and covers its subdomains, as the per-site switches always have; a
+subdomain's own choice wins over its site's, field by field. Default
+follows Settings, or a parent site's own choice, and the row names what
+that is ("Default (Off)"). Choice rows step with Left and Right like
+Settings' (`ChoiceStep`); Select opens the list. Every control has an
+identifier (`site.zoom`, `site.requestAs`, …). A choice is written at
+once; the page reloads when the panel closes if one needs it, and every
+open tab takes a new agent or Dark Pages then.
 
 What each does:
 
-- **Page and the quick row.** Go to and Fit to Width as before. The zoom
-  buttons write the per-site zoom list (exact host, as the menu's Zoom In
-  and Out write it) and zoom the page at once. Request As:
+- **Page and the main choices.** Go to and Fit to Width as before. Page
+  Zoom writes the per-site zoom list (exact host, as the menu's Zoom In
+  and Out write it) and zooms the page at once. Request As:
   Default, Apple TV, iPhone, iPad or Desktop. A site's choice beats
   Settings and the built-in exceptions (`SitePreferences.userAgent`), so
   YouTube can be asked for its desktop page. Dark Pages: Default, On or
   Off. The menu's Dark button now sets this for the page's site and goes
   back to Default when it lands on what the site would get anyway (in a
   private tab, for private tabs only); on a page with no site it still
-  switches Settings' Dark Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
-  pointer switches to when the tab commits a page of another site
-  (`tabDidOpenSite`); Drag mode is left alone. Minimum Font Size, Text
+  switches Settings' Dark Pages. Pointer Mode: Default (naming what
+  Settings > Siri Remote > Touch Surface, or a parent site, gives), Smart
+  Focus, Pointer or Clicks Only (owner, 2026-11-13; Cursor and Scroll
+  before). It stands in for Touch Surface on the site's pages
+  (`refreshSitePointer`: when the tab commits a page of another site, when
+  the tab is shown, when a choice changes) and ends Scroll mode there;
+  Drag mode is left alone. On such a page a held Select steps that page
+  only and the site keeps its choice; on any other page it still changes
+  Touch Surface. A record stored as "cursor" reads as Pointer; "scroll"
+  reads as Default. Any choice whose value the app does not know reads as
+  Default for that field alone, and a record that cannot be read is left
+  out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,
+  one such value emptied every site's choices. Minimum Font Size, Text
   Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
   site's own (see [Reading](#reading)); they change the page on screen
   when the panel closes, without a reload.

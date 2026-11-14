@@ -62,3 +62,96 @@ public enum SearchSuggestions {
         return Array(list.compactMap { $0 as? String }.filter { !$0.isEmpty }.prefix(limit))
     }
 }
+
+/// A site of the person's own that matches what the search screen holds: a bookmark or a visited page.
+public struct SiteMatch: Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var url: URL
+    public var isBookmark: Bool
+
+    public init(id: UUID, title: String, url: URL, isBookmark: Bool) {
+        self.id = id
+        self.title = title
+        self.url = url
+        self.isBookmark = isBookmark
+    }
+
+    /// The name shown for the site: its title, else its host.
+    public var displayTitle: String { title.isEmpty ? URLResolver.displayHost(url) : title }
+}
+
+/// One row of the search screen while something is typed (DESIGN.md, The search screen).
+public enum SearchRow: Equatable, Sendable, Identifiable {
+    /// `<keyword> <words>`: the keyword's engine, for the words (Quick Website Search).
+    case keywordSearch(engine: String, words: String)
+    /// The text is an address: open it.
+    case goTo(String)
+    /// The text is words: search the default engine for them.
+    case search(engine: String, text: String)
+    /// The site most likely meant: a bookmark or visited page whose host or title starts with the text.
+    case topHit(SiteMatch)
+    case site(SiteMatch)
+    case suggestion(String)
+    case findOnPage
+
+    public var id: String {
+        switch self {
+        case .keywordSearch(let engine, let words): "keyword|\(engine)|\(words)"
+        case .goTo(let text): "go|\(text)"
+        case .search(_, let text): "search|\(text)"
+        case .topHit(let site): "top|\(site.id)"
+        case .site(let site): "site|\(site.id)"
+        case .suggestion(let text): "suggestion|\(text)"
+        case .findOnPage: "find"
+        }
+    }
+}
+
+extension SearchSuggestions {
+    /// The rows for `text`, in the order the screen shows them (DESIGN.md, The search screen):
+    ///
+    /// 1. the row Return would act on: Quick Website Search when the first word is an engine's
+    ///    keyword, else Go to for an address or a search of the default engine;
+    /// 2. the top hit, a site of the person's own;
+    /// 3. the rest of their Bookmarks and History;
+    /// 4. the engine's suggestions;
+    /// 5. Find on This Page, when a page is open.
+    ///
+    /// The person's own sites come before the engine's guesses: they are the likeliest target and
+    /// need no network. Nothing typed gives no rows (the screen then shows Favorites).
+    public static func rows(
+        for text: String, engines: SearchEngines, sites: [SiteMatch], suggestions: [String], pageIsOpen: Bool
+    ) -> [SearchRow] {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return [] }
+        var rows: [SearchRow] = []
+        if let keyword = engines.keywordSearch(typed) {
+            rows.append(.keywordSearch(engine: keyword.engine.name, words: keyword.words))
+        } else {
+            let engine = engines.defaultEngine
+            let isAddress = URLResolver.url(from: typed, engine: engine) != engine.searchURL(for: typed)
+            rows.append(isAddress ? .goTo(typed) : .search(engine: engine.name, text: typed))
+        }
+        let top = topHit(for: typed, in: sites)
+        if let top { rows.append(.topHit(top)) }
+        rows += sites.filter { $0.id != top?.id }.map(SearchRow.site)
+        // The row above already searches for the typed words: the engine echoing them adds nothing.
+        rows += suggestions.filter { $0.caseInsensitiveCompare(typed) != .orderedSame }.map(SearchRow.suggestion)
+        if pageIsOpen { rows.append(.findOnPage) }
+        return rows
+    }
+
+    /// The first of `sites` whose host or title starts with `text`, a bookmark before a visited page,
+    /// or nil: a site that only contains the text is a match, not a top hit.
+    public static func topHit(for text: String, in sites: [SiteMatch]) -> SiteMatch? {
+        var typed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for scheme in ["https://", "http://"] where typed.hasPrefix(scheme) { typed.removeFirst(scheme.count) }
+        if typed.hasPrefix("www.") { typed.removeFirst(4) }
+        guard !typed.isEmpty else { return nil }
+        let ordered = sites.filter(\.isBookmark) + sites.filter { !$0.isBookmark }
+        return ordered.first { site in
+            URLResolver.displayHost(site.url).lowercased().hasPrefix(typed) || site.title.lowercased().hasPrefix(typed)
+        }
+    }
+}

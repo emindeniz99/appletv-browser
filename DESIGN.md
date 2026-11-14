@@ -37,6 +37,8 @@ colors:
   scrim-media-dark: "rgba(0, 0, 0, 0.35)"
   scrim-modal: "rgba(0, 0, 0, 0.45)"
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
+  badge-disc: "rgba(0, 0, 0, 0.60)"
+  badge-disc-dark: "rgba(0, 0, 0, 0.60)"
   destructive: "#D70015"
   destructive-dark: "#FF453A"
   warning: "#C93400"
@@ -99,6 +101,11 @@ typography:
     fontFamily: SF Pro
     fontSize: 57px
     fontWeight: 500
+    lineHeight: 66px
+  title-2-bold:
+    fontFamily: SF Pro
+    fontSize: 57px
+    fontWeight: 700
     lineHeight: 66px
   title-3:
     fontFamily: SF Pro
@@ -172,6 +179,13 @@ spacing:
   list-column: 1160px
   menu-width: 560px
   row-height: 66px
+  settings-list-width: 780px
+  settings-list-top: 188px
+  settings-picture: 540px
+  settings-picture-top: 237px
+  settings-symbol: 200px
+  settings-avatar: 320px
+  settings-explanation: 820px
   col-2: 860px
   col-3: 560px
   col-4: 410px
@@ -281,6 +295,17 @@ components:
   panel-title:
     textColor: "{colors.primary}"
     typography: "{typography.title-2}"
+  list-panel-title:
+    textColor: "{colors.secondary}"
+    typography: "{typography.title-2-bold}"
+  list-panel-picture:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.secondary}"
+    size: "{spacing.settings-picture}"
+  list-panel-explanation:
+    textColor: "{colors.secondary}"
+    typography: "{typography.body}"
+    width: "{spacing.settings-explanation}"
   shelf-title:
     textColor: "{colors.primary}"
     typography: "{typography.callout}"
@@ -395,6 +420,7 @@ system's appearance, as WebKit does by itself.
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
 | `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
 | `monogram-*` | eight colours and a grey | the same eight, a darker grey | A site tile without an icon |
@@ -484,7 +510,10 @@ points and 18 uses of a text style.
   app's shelf titles are plain. A list's section headers in Settings and
   the other panels are the system's own `Form` headers, uppercase and
   grey, as in tvOS's own Settings (checked in the tvOS 27.2 simulator,
-  2026-11-14: General > LANGUAGE & REGION); the app does not draw them.
+  2026-11-14: General > LANGUAGE & REGION); the app does not draw them. History's
+  list is the one exception: a plain `List` draws a large header, so History
+  gives it the same look by hand (uppercase, `secondary`, 29 pt, 24 pt above
+  its first row).
 - **One line, truncated in the middle for hosts and at the end for
   titles.** A host's registrable part is what people check.
 
@@ -505,7 +534,8 @@ The canvas is 1920 × 1080 points.
 | Site tiles: Favorites, Frequently Visited, Bookmarks | 6 | 260 wide, icon 132, title under |
 | Page cards: All Tabs, Continue Watching | 4 | 410 × 231 (16:9), title under |
 | Text cells: Recently Closed | 3 | 560 × 96 |
-| Lists: Settings, Website Settings, History, search results | 1 | A 1160 pt column, leading edge on the safe area |
+| List panels: Settings and its pages, Website Settings, Profiles, the profile editor | 1 | A 780 pt list on the trailing half, a picture on the leading half |
+| Other lists: History, search results | 1 | A 1160 pt column, leading edge on the safe area |
 | Sidebar | 1 | 560 pt of content in a 640 pt panel (410 in 490 as the narrow one to compare) |
 
 - **One object, one cell.** A site is the same tile on the start page, in
@@ -693,16 +723,31 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this
-  menu).
-- **Translate waits on a test.** The Translation framework is in the tvOS
-  27.2 SDK and not marked unavailable, so the roadmap's "not possible" may
-  be wrong. If it works on the TV, Translate joins this menu after Find
-  on Page. Nothing here summarizes.
-- **Use the system `Menu` only if it can hold the Zoom row and the phone
-  remote can press its items; otherwise one panel on the system's
-  glass.** Stage 5 probes both. The same test applies to every held-Select
-  menu (`contextMenu`): a system alert needed a private trigger to pass
-  it.
+  menu). On Zoom it is the larger button: Select on the level resets the
+  zoom, and a stray Select should not.
+- **The Zoom row shows the level the page is drawn at,** with "This
+  Site", "Default" or "Fitted" under it, so a page the fit lowered does
+  not read as Default.
+- **Request Desktop Website is checked while the site gets the desktop
+  agent,** which out of the box is every site (Settings' Request Websites
+  As is Desktop); off then asks as an Apple TV.
+- **No Translate** (stage 5's test, 2026-11-14). The Translation
+  framework ships in the tvOS 27.2 SDK, but its interface marks
+  `TranslationSession`, `LanguageAvailability` and `TranslationError`
+  `@available(tvOS, unavailable)`, in the device SDK and the simulator's,
+  and SwiftUI has no `translationTask` for tvOS. A public API cannot
+  reach it, so the roadmap's "not possible" stands. Check again with each
+  new tvOS SDK. Nothing here summarizes.
+- **One panel on the system's glass, not the system `Menu`** (stage 5's
+  probe, tvOS 27.2 simulator, 2026-11-14; docs/engine.md, The page
+  menu). tvOS turns a `ControlGroup` in a menu into a submenu, so Zoom
+  cannot be one row; a menu cannot open on a chosen row; and the phone
+  remote's screen list can neither open a system menu nor see its rows.
+  The panel copies the system menu's drawing: a checkmark column, the
+  symbol, the name, a white capsule on the focused row, and Pointer
+  Mode's choices opening beside it as a submenu does. The same test
+  applies to every held-Select menu (`contextMenu`): a system alert
+  needed a private trigger to pass it.
 
 ### The sidebar
 
@@ -795,18 +840,20 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent Searches. This
-   is what lets the toolbar go without a Home button (owner, 2026-11-13).
-3. While you type, in this order: a Quick Website Search row when the
-   first word is a keyword; the top hit (a site: icon, title, host);
-   Bookmarks and History; the search engine's suggestions; "Find on This
-   Page" with the match count, when a page is open.
+2. Before you type: Favorites as site tiles, then Recent: the last pages
+   visited. Searches are not stored. This is what lets the toolbar go
+   without a Home button (owner, 2026-11-13).
+3. While you type, in this order: a row that does exactly what you typed
+   (opens the address, or searches for the words); a Quick Website Search
+   row; the top hit (a site: icon, title, host); Bookmarks and History;
+   the search engine's suggestions; "Find on This Page" with the match
+   count, when a page is open.
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
 - **Every row lifts on focus** like any other list row.
 - **In a private tab** the screen is on `surface-private`, says
-  "Private", and shows no Recent Searches.
+  "Private", and shows no Recent.
 
 ### The start page
 
@@ -833,8 +880,7 @@ ROADMAP's Later list.
   has a page, and the toolbar has no Home button: Favorites are on the
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
-  on the address. Until stage 4, focus starts on the search field, because
-  a new tab still opens the search screen first.
+  on the address.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.
@@ -845,30 +891,124 @@ ROADMAP's Later list.
 
 ### Panels and Settings
 
-One style for every full-screen native screen (Settings, Website
-Settings, Bookmarks, History, Tab History, the profile editor, the
-install sheets):
+Every full-screen native screen has a solid `neutral` backdrop and system
+rows. There are two layouts.
 
-- Solid `neutral` backdrop; the title in Title 2 on the safe area's top
-  leading corner; header buttons on the same line, trailing.
+**List panels** are screens that are one list of settings: Settings and
+every page in it, the pages those push (Ad Blocking, Search Engines, My
+Filters, Userscripts, Extensions, a list of choices), Website Settings,
+Profiles and the profile editor. They follow tvOS's own Settings (owner,
+2026-11-14):
+
+- **The title is centred** on the screen, in Title 2 Bold and `secondary`
+  (tvOS's own Settings title is visibly bolder than Medium), on
+  the safe area's top edge. It is a label, not a control.
+- **The list is 780 pt wide on the trailing half**, from x 1060 to the
+  safe area's trailing edge at 1840. Its first row starts 188 pt from the
+  top of the screen. Only the list scrolls; the title and the leading
+  half stay where they are.
+- **Rows are the system's** (`Form`), 66 pt or taller, the value in
+  `secondary`, footnotes in Caption 1. Their labels and values are in
+  Headline (38 pt), as tvOS's own Settings sets them; the system's row
+  is 31 pt otherwise. The row's inset stays the system's (about 20 pt;
+  tvOS's own is 30): a `Form` sets it per row, and we do not restyle
+  system rows to move it. Section headers are the system's too,
+  uppercase and grey.
+- **The leading half shows a picture**: a 540 pt plate in `surface-raised`
+  with the icon shape, its top at 237 pt, centred between the screen's
+  leading edge and the list (x 530). On it, one SF Symbol at 200 pt in
+  `secondary`. The picture never takes focus.
+- **The focused row's explanation sits under the picture**, 40 pt below
+  it: Body, `secondary`, centred, at most 820 pt wide and five lines.
+  tvOS 27.2's Video and Audio shows one such line about 820 pt wide
+  under its picture (stage 5's check, 2026-11-14), wider than the
+  picture, so the line is not held to the picture's 540. It
+  changes with focus by a short cross-fade. A row with no explanation
+  leaves the space empty; nothing else moves. This replaces the line that
+  appeared inside a focused row, so a row keeps its height when focus
+  moves. VoiceOver still reads the explanation as the row's hint.
+- **What goes where:** text about one row is that row's explanation. Text
+  about a whole section stays under the section as its footer.
+
+The picture each page shows:
+
+| Page | SF Symbol |
+| --- | --- |
+| Settings (the first page) | `globe` |
+| General | `gearshape.fill` |
+| Search, Search Engines | `magnifyingglass` |
+| Appearance | `paintpalette.fill` |
+| Reading | `textformat.size` |
+| Tabs | `square.on.square` |
+| Siri Remote | `appletvremote.gen4.fill` |
+| Profiles | `person.2.fill` |
+| Phone Remote | `iphone` |
+| Privacy | `hand.raised.fill` |
+| iCloud | `icloud.fill` |
+| About | `info.circle.fill` |
+| Advanced | `wrench.and.screwdriver.fill` |
+| Ad Blocking | `shield.lefthalf.filled` |
+| My Filters | `line.3.horizontal.decrease.circle.fill` |
+| Userscripts | `curlybraces` |
+| Extensions | `puzzlepiece.extension.fill` |
+
+- **Website Settings shows the site**, not a symbol: its site tile icon on
+  the plate (the large icon, or the monogram; never a small icon
+  enlarged), and the host under it in Callout, above the explanation.
+- **The profile editor shows the profile**: its avatar at 320 pt on no
+  plate, and the name under it in Callout. It follows the name, picture
+  and colour as you change them, and it replaces the preview that stood
+  over the form.
+- **A pushed page with no picture of its own keeps its parent's.** A list
+  of choices is one of these.
+
+**A pushed page looks like the page that pushed it**: the same layout,
+with its own name as the centred title and its own picture. There is no
+back arrow and no breadcrumb. **Back goes back one page**; it never closes
+Settings, and only the first page closes it. See
+docs/bugs/2026-11-12-settings-pushed-page-back.md. Coming back, focus
+returns to the row that opened the page.
+
+**Safe area and focus.** At rest, the title, the picture, the explanation
+and every row sit inside the safe area. A focused row grows about 4 pt on
+every side, so it passes the safe area's trailing edge by 4 pt; that is
+the system's lift and tvOS's own Settings does the same. The list never
+clips a focused row, on either side. Rows may scroll under the bottom edge
+of the screen, but the focused row is always whole and inside the safe
+area.
+
+**Long labels**, such as the Turkish ones. A row has about 710 pt for its
+label and value. In this order:
+
+1. Label and value share one line when they fit.
+2. When they do not, the value goes under the label and the row is taller.
+   It is that height always, not only while focused.
+3. A label that does not fit alone wraps to a second line.
+4. A second line of details (a block list's rule count, date and source)
+   wraps to two lines and then ends in an ellipsis.
+
+A label is never scaled down and never cut with an ellipsis. Addresses are
+the one value that truncates, in the middle.
+
+**Panels with the leading layout** are screens that show content, or need
+the width: Bookmarks, History, Tab History, All Tabs, the Remote Controls
+Guide, the Phone Remote code and the install sheets.
+
+- The title in Title 2 and `primary` on the safe area's top leading
+  corner; header buttons on the same line, trailing.
 - Lists sit in a 1160 pt column; grids use the full 1760 pt.
-- Rows are the system's (`Form`, `List`), 66 pt or taller, Body, the value
-  in `secondary`, footnotes in Caption 1.
-- A destructive row or button has a `destructive` glyph and label
-  ("Forget All Phones" too) and asks first.
+- An empty state is centred on the screen, not in the column.
 
-Settings becomes a short list of pages (General, Search, Appearance,
-Reading, Tabs, Siri Remote, Profiles, Phone Remote, Privacy, iCloud,
-About) and one more, **Advanced**. Advanced holds what describes the
-engine and not a choice: list and rule counts, compile times, digests,
-the diagnostics log, userscript and extension internals, My Filters.
-Reason: Apple's settings show choices; today's shows SHA-256 values and
-orange engine warnings between them.
+In both layouts, a destructive row or button has a `destructive` glyph and
+label ("Forget All Phones" too) and asks first.
 
-**Back in a pushed page goes back one page.** It never closes Settings.
-See docs/bugs/2026-11-12-settings-pushed-page-back.md. Only the first
-page closes Settings; every page draws the panel's header itself, in
-place of the system's navigation bar (`panelPage`, built in stage 2).
+Settings is a short list of pages (General, Search, Appearance, Reading,
+Tabs, Siri Remote, Profiles, Phone Remote, Privacy, iCloud, About) and one
+more, **Advanced**. Advanced holds what describes the engine and not a
+choice: list and rule counts, compile times, digests, the diagnostics log,
+userscript and extension internals, My Filters. Reason: Apple's settings
+show choices; the old screen showed SHA-256 values and orange engine
+warnings between them.
 
 ### Focus, selected and the other states
 
@@ -887,6 +1027,7 @@ place of the system's navigation bar (`panelPage`, built in stage 2).
   `.focusable` with `hoverEffect`), not a hand-made scale and shadow.
   They follow Reduce Motion and Increase Contrast by themselves.
 - **Something visible always has focus.** `FocusGuard` stays.
+- **The leading half of a list panel holds nothing that takes focus.**
 
 Where focus starts, and where it returns:
 
@@ -1102,7 +1243,9 @@ are being built separately.
   accessibility sizes shelves drop columns: site tiles 6 → 4, page cards
   4 → 3, text cells 3 → 2. A row whose value no longer fits puts the value
   under the label. The toolbar keeps its size and truncates the host.
-  Below tvOS 27 the sizes are the table's.
+  Below tvOS 27 the sizes are the table's. At the accessibility sizes a
+  list panel drops its picture and the explanation starts at the list's
+  top; the list keeps its 780 pt.
 - **Light and Dark.** Stages 1 to 6 check Dark with each setting below.
   Stage 7 turns Light on and checks it once, on the finished screens.
 - **Reduce Transparency.** The system draws its glass frosted or opaque.
@@ -1112,7 +1255,8 @@ are being built separately.
   a 2 pt accent outline.
 - **Reduce Motion.** No lift or growth: focus cross-fades to the
   highlighted look. The toolbar and the pill fade in and out and do not
-  morph. Shelves do not ease. The smart-focus highlight cross-fades.
+  morph. Shelves do not ease. The smart-focus highlight cross-fades. A
+  list panel's explanation changes without the cross-fade.
 - **VoiceOver.** Every toolbar control has a name and, for a switch, a
   value. On a page VoiceOver uses smart focus and speaks the focused
   element's name, as Links mode does today.

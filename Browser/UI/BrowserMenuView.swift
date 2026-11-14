@@ -8,7 +8,8 @@
 //  Every button has a text label, switches show their state, and buttons keep their places
 //  whatever the page, so muscle memory holds. What depends on the page sits in a fixed context
 //  slot at the top right; a button that does not apply is dimmed, never removed. An adjustment
-//  keeps the menu open on itself, and the menu reopens there (`MenuBehavior`).
+//  keeps the menu open on itself (`MenuBehavior`). The menu opens on the address bar; only the
+//  page menu, which This Site opens, reopens on the button last pressed (2026-11-14).
 //
 
 import BrowserCore
@@ -75,12 +76,9 @@ struct SiteSwitchState {
 @Observable
 final class MenuModel {
     var state: MenuState
-    /// Where focus starts: the button the menu remembers (`MenuFocusMemory`), else the address bar.
-    let initialFocus: BrowserAction?
 
-    init(state: MenuState, initialFocus: BrowserAction?) {
+    init(state: MenuState) {
         self.state = state
-        self.initialFocus = initialFocus
     }
 }
 
@@ -127,7 +125,7 @@ struct BrowserMenuView: View {
         }
         .onExitCommand(perform: onDismiss)
         .onPlayPauseCommand(perform: onDismiss)
-        .onAppear { focus = model.initialFocus.map(MenuFocus.action) ?? .address }
+        .onAppear { focus = .address }
         .task { context = await loadContext() }
     }
 
@@ -236,18 +234,18 @@ struct BrowserMenuView: View {
         }
     }
 
-    /// The per-site switches; dimmed where they do not apply (the start page, an address with
-    /// no site).
+    /// The page menu (until stage 6 puts it in the toolbar); dimmed where it does not apply (the
+    /// start page, an address with no site).
     private var siteButton: some View {
         Button {
-            onAction(.siteSettings)
+            onAction(.pageMenu)
         } label: {
             Label("This Site", systemImage: "slider.horizontal.3")
                 .font(.caption2)
         }
         .buttonStyle(.glass)
         .disabled(state.isStartPage || BlockingOffSites.site(of: state.url) == nil)
-        .accessibilityIdentifier("menu.siteSettings")
+        .accessibilityIdentifier("menu.pageMenu")
     }
 
     /// Play Video or Send Enter, in a slot of fixed size that stays put when it is empty.

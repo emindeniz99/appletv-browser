@@ -15,6 +15,7 @@ import SwiftUI
 /// The grid's numbers (DESIGN.md, Layout), read from the tokens.
 enum StartPageGrid {
     static let safeSide = CGFloat(SpacingToken.safeSide.value)
+    static let safeTop = CGFloat(SpacingToken.safeTop.value)
     static let gutter = CGFloat(SpacingToken.gutter.value)
     static let shelfGap = CGFloat(SpacingToken.shelfGap.value)
     /// Between a shelf's title and its first row.
@@ -59,8 +60,12 @@ struct StartPageView: View {
     @State private var watching: [WatchEntry] = BrowserStore.shared.continueWatching(
         limit: StartPageShelf.continueWatching.limit)
 
-    /// The search field is where focus lands whenever the page gets it without a choice.
+    /// Where focus starts (DESIGN.md, The start page): the first item of the first shelf, and with no
+    /// shelf the search field, which stands in for the address until the toolbar comes (stage 6).
     @FocusState private var searchFocused: Bool
+    @FocusState private var firstFocused: Bool
+    /// Focus has been put on the first item once; after that the field's focus is the person's own.
+    @State private var startedFocus = false
 
     private var frequentlyVisited: [HistoryEntry] {
         isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
@@ -96,7 +101,31 @@ struct StartPageView: View {
                 }
             }
         }
-        .defaultFocus($searchFocused, true)
+        // `defaultFocus` did not move focus off the search field, which the focus engine picks by
+        // position, so the page asks for the first item itself. Once it has faded in (a few tries,
+        // for a page that appears while a panel closes over it) and, for a page under a PIN pad, the
+        // first time the field gains focus after that (`onChange`). Later moves to the field are the
+        // person's own (Up from the first shelf).
+        .task {
+            for _ in 0..<6 {
+                try? await Task.sleep(for: .milliseconds(350))
+                if firstFocused || shelves.isEmpty { return }
+                if searchFocused {
+                    startedFocus = true
+                    firstFocused = true
+                    return
+                }
+            }
+        }
+        .onChange(of: searchFocused) { _, nowFocused in
+            guard nowFocused, !startedFocus, !shelves.isEmpty else { return }
+            startedFocus = true
+            // Not in the same update: focus asked for as it lands elsewhere is dropped.
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                if searchFocused { firstFocused = true }
+            }
+        }
     }
 
     // MARK: Top
@@ -138,6 +167,11 @@ struct StartPageView: View {
 
     // MARK: Shelves
 
+    /// The focus binding of the first item of the first shelf, where focus starts; nil for the rest.
+    private func firstBinding(_ shelf: StartPageShelf, _ isFirstOfShelf: Bool) -> FocusState<Bool>.Binding? {
+        isFirstOfShelf && shelves.first == shelf ? $firstFocused : nil
+    }
+
     /// A shelf: its title on the safe area's edge, then its cells.
     private func shelf<Cells: View>(_ title: LocalizedStringKey, @ViewBuilder cells: () -> Cells) -> some View {
         VStack(alignment: .leading, spacing: StartPageGrid.titleGap) {
@@ -163,7 +197,10 @@ struct StartPageView: View {
         shelf("Continue Watching") {
             scrollingRow {
                 ForEach(watching) { entry in
-                    WatchCard(entry: entry, loadImage: pageImage, onResume: { onResume(entry.page) }) {
+                    WatchCard(
+                        entry: entry, loadImage: pageImage, onResume: { onResume(entry.page) },
+                        focus: firstBinding(.continueWatching, entry.id == watching.first?.id)
+                    ) {
                         BrowserStore.shared.removeFromContinueWatching(page: entry.page)
                         withAnimation {
                             watching = BrowserStore.shared.continueWatching(
@@ -182,9 +219,11 @@ struct StartPageView: View {
                 alignment: .leading, spacing: StartPageGrid.gutter
             ) {
                 ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in
+                    let isFirstFavorite = favorite.id == library.favorites.first?.id
                     SiteTile(
                         title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
-                        allowsNetwork: !isPrivate, icon: favorite.icon
+                        allowsNetwork: !isPrivate, icon: favorite.icon,
+                        focus: firstBinding(.favorites, isFirstFavorite)
                     ) {
                         onOpen(favorite.url)
                     }
@@ -213,7 +252,8 @@ struct StartPageView: View {
                 ForEach(frequentlyVisited) { entry in
                     SiteTile(
                         title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title, url: entry.url,
-                        subtitle: URLResolver.displayHost(entry.url), allowsNetwork: !isPrivate
+                        subtitle: URLResolver.displayHost(entry.url), allowsNetwork: !isPrivate,
+                        focus: firstBinding(.frequentlyVisited, entry.id == frequentlyVisited.first?.id)
                     ) {
                         onOpen(entry.url)
                     }
@@ -232,7 +272,8 @@ struct StartPageView: View {
                 ForEach(recentlyClosed.prefix(StartPageShelf.recentlyClosed.limit)) { closed in
                     TextCell(
                         title: closed.title.isEmpty ? URLResolver.displayHost(closed.url) : closed.title,
-                        detail: URLResolver.displayHost(closed.url)
+                        detail: URLResolver.displayHost(closed.url),
+                        focus: firstBinding(.recentlyClosed, closed.id == recentlyClosed.first?.id)
                     ) {
                         onReopen(closed)
                     }
@@ -248,6 +289,7 @@ struct StartPageView: View {
 private struct TextCell: View {
     let title: String
     let detail: String
+    var focus: FocusState<Bool>.Binding? = nil
     let action: () -> Void
 
     var body: some View {
@@ -268,6 +310,21 @@ private struct TextCell: View {
         }
         .buttonStyle(.card)
         .buttonBorderShape(.roundedRectangle(radius: RadiusToken.md.radius))
+        .startFocus(focus)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Binds `focus` to this view when there is one, and names it `start.first` for the UI tests and
+    /// the agent tool: it is where the start page's focus begins, and which item that is changes
+    /// with the shelves, the name does not.
+    @ViewBuilder
+    func startFocus(_ focus: FocusState<Bool>.Binding?) -> some View {
+        if let focus {
+            self.focused(focus).accessibilityIdentifier("start.first")
+        } else {
+            self
+        }
     }
 }

@@ -34,6 +34,9 @@ final class PhoneScreen {
     private var objects: [WeakObject] = []
     /// For a system alert on top: the action each listed control stands for, in the list's order.
     private var alertActions: [Int?] = []
+    /// For a row that stands for one of the control's custom actions (a held Select's menu): the
+    /// action's place, in the list's order; nil for a plain press.
+    private var customActions: [Int?] = []
     private weak var alert: UIAlertController?
     private var lastID = 0
     private var topKey: ObjectIdentifier?
@@ -70,6 +73,7 @@ final class PhoneScreen {
         current = nil
         objects = []
         alertActions = []
+        customActions = []
         topKey = nil
     }
 
@@ -115,6 +119,7 @@ final class PhoneScreen {
             privateOnScreen: browser.currentTab?.isPrivate ?? false)
         objects = listing.elements.map { WeakObject(capture.objects[$0]) }
         alertActions = listing.elements.map { capture.alertActions[$0] }
+        customActions = listing.actions
         alert = capture.alert
         guard listing.sections != current?.sections else { return }
         lastID += 1
@@ -158,7 +163,12 @@ final class PhoneScreen {
             refresh(after: 0)
             return "screen-changed"
         }
-        let refused = AgentInspector.activate(object, alertAction: alertActions[index], of: alert)
+        let refused: String?
+        if let action = customActions[index] {
+            refused = AgentInspector.perform(customAction: action, of: object)
+        } else {
+            refused = AgentInspector.activate(object, alertAction: alertActions[index], of: alert)
+        }
         Diagnostics.log(.remote, "Phone pressed a listed control (\(control.kind.rawValue))")
         refresh(after: 0.6)
         return refused

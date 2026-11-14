@@ -1599,7 +1599,8 @@ and the reader follows the viewer's place back through each such line.
 ## This Site on the phone
 
 The sheet the status pill's aA opens (the Page tab before the React
-panel) shows the page on screen: its site, Zoom Out, the zoom
+panel), titled Website Settings as the TV's panel is since stage 5 (This
+Site before), shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
@@ -1612,7 +1613,11 @@ and Reset This Site (owner, 2026-11-07; the reading rows since
 reload, as This Site's do. The TV sends the allowed values of the two
 numbers (Minimum Font Size, Text Size) in each setting's `choices`, so the
 panel holds no list of them; a command with a number the TV does not offer
-is refused (`dimmed`).
+is refused (`dimmed`). Pointer Mode offers Smart Focus, Pointer and Clicks
+Only (the wire values `smartFocus`, `cursor` and `clicksOnly`), the page
+menu's three, and its Default names what Settings > Siri Remote > Touch
+Surface, or a parent site, gives; it applies to the page on screen at once
+(2026-11-14; Cursor and Scroll before).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.
@@ -1742,6 +1747,20 @@ lists them; as system alerts they would lose that. `mise run lint:alerts`
 identifiers, and on an alert action whose title is not the app's own words
 (a localized string or a plain literal) in a function without
 `markPageWords`.
+
+A phone cannot hold Select, so what holding it offers is listed as rows. A
+control with accessibility custom actions (an All Tabs card: Close Tab, Close
+Other Tabs, Add Bookmark; a Tab History page: Open in New Tab) gets one row
+for each action right under it, named for the action, with the control's label
+as the hint line. The app declares the actions next to the held menu, in the
+same order (`AgentSnapshot.Element.actions`, read from
+`accessibilityCustomActions`; `RemoteScreen.Listing.actions`), and a tap runs
+the action's handler (`AgentInspector.perform(customAction:of:)`). The system's menus (All Tabs' More) cannot be pressed by the phone at all (activating
+them does nothing), so their items are actions on the control too. The rows go
+through the same private-tab checks as the control, so a private card gives the
+phone nothing. Checked on 2026-11-14 in the tvOS 27.2 simulator: the quick e2e's
+`held menu` section presses a listed Close Tab on the phone and the tab closes.
+Agent access (`wb ui`) shows the actions on the element's line.
 
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
