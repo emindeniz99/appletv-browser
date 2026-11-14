@@ -39,7 +39,13 @@ struct ProfileEditView: View {
                 .listRowBackground(Color.clear)
                 TextField(
                     String(localized: "profiles.name", defaultValue: "Name"), text: $name,
-                    prompt: Text(verbatim: profile?.name ?? "")
+                    // A new profile's field says what goes in it; an empty white field was a bug
+                    // (DESIGN.md, Profiles).
+                    prompt: profile.map { Text(verbatim: $0.name) }
+                        ?? Text(
+                            String(
+                                localized: "profiles.name.placeholder", defaultValue: "Name",
+                                comment: "Add Profile: the empty name field's placeholder"))
                 )
                 .autocorrectionDisabled()
                 .onSubmit(saveName)
@@ -142,7 +148,7 @@ struct ProfileEditView: View {
                 }
             }
         }
-        .navigationTitle(
+        .panelPage(
             profileID == nil
                 ? String(localized: "profiles.add", defaultValue: "Add Profile")
                 : String(localized: "profiles.edit", defaultValue: "Edit Profile")
@@ -181,11 +187,21 @@ struct ProfileEditView: View {
             .accessibilityIdentifier("profiles.delete.confirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(
-                String(
-                    localized: "profiles.delete.message",
-                    defaultValue: "Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone."))
+            Text(deleteMessage)
         }
+    }
+
+    /// A synced profile goes from every Apple TV (owner, 2026-11-13), and the question says so;
+    /// this one keeps it 30 days under Recently Deleted either way.
+    private var deleteMessage: String {
+        let kept = String(
+            localized: "profiles.delete.kept",
+            defaultValue: "This Apple TV keeps its data for 30 days in Settings > Profiles > Recently Deleted.")
+        let service = ICloudService.shared
+        guard service.isOn, service.availability == .available, profile?.hasPIN == false else { return kept }
+        let everywhere = String(
+            localized: "profiles.delete.everywhere", defaultValue: "This deletes the profile on all your Apple TVs.")
+        return everywhere + " " + kept
     }
 
     private func setAvatar(_ new: ProfileAvatar) {

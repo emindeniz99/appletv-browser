@@ -455,9 +455,9 @@ points and 18 uses of a text style.
 
 | Style | Size / line | Weight | Use |
 | --- | --- | --- | --- |
-| Title 1 | 76 / 96 | Medium | A PIN pad's digits; nothing else today |
+| Title 1 | 76 / 96 | Medium | Nothing today |
 | Title 2 | 57 / 66 | Medium | The title of a full-screen panel |
-| Title 3 | 48 / 56 | Medium | An error page's title, the profile picker's question |
+| Title 3 | 48 / 56 | Medium | An error page's title, the profile picker's question, a PIN pad's keys (120 pt circles: Title 1's 96 pt line would fill them) |
 | Headline | 38 / 46 | Medium | A dialog-like sheet's title, a card's main line |
 | Subtitle 1 | 38 / 46 | Regular | A long explanation on an empty screen |
 | Callout | 31 / 38 | Medium | Shelf titles, section titles, toasts |
@@ -479,9 +479,12 @@ points and 18 uses of a text style.
   same styles is smaller (Body 34.6, not 36).
 - **No Ultralight, Thin or Light**, and no rounded or heavy display faces.
   The start page's 76-point heavy rounded wordmark goes.
-- **Section titles are sentence case in Callout, primary colour.** The
-  uppercase, letter-spaced 24-point header is not a tvOS pattern; the TV
-  app's shelf titles are plain.
+- **Section titles are sentence case in Callout, primary colour**
+  (`SectionHeader`), for shelves and anything that is not a list. The TV
+  app's shelf titles are plain. A list's section headers in Settings and
+  the other panels are the system's own `Form` headers, uppercase and
+  grey, as in tvOS's own Settings (checked in the tvOS 27.2 simulator,
+  2026-11-14: General > LANGUAGE & REGION); the app does not draw them.
 - **One line, truncated in the middle for hosts and at the end for
   titles.** A host's registrable part is what people check.
 
@@ -863,7 +866,9 @@ Reason: Apple's settings show choices; today's shows SHA-256 values and
 orange engine warnings between them.
 
 **Back in a pushed page goes back one page.** It never closes Settings.
-See docs/bugs/2026-11-12-settings-pushed-page-back.md.
+See docs/bugs/2026-11-12-settings-pushed-page-back.md. Only the first
+page closes Settings; every page draws the panel's header itself, in
+place of the system's navigation bar (`panelPage`, built in stage 2).
 
 ### Focus, selected and the other states
 
@@ -1033,7 +1038,10 @@ gets.
   profile with a PIN goes there too, and Restore asks for its PIN. A
   restored profile whose name is taken gets a number ("Kids 2"). The
   kept data counts against the TV's storage, and when space runs out the
-  oldest deleted profile goes first.
+  oldest deleted profile goes first: the store is sized for five
+  profiles, so live and kept profiles together never pass that. Recently
+  Deleted also offers Delete Now, which asks first: a person who deletes
+  a profile to remove its data should not have to wait 30 days.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included.

@@ -26,9 +26,11 @@ public enum SettingKind: String, Sendable, CaseIterable {
     case text
 }
 
-/// The sections of the description, in the order the TV's Settings screen has them.
+/// The sections of the description: the TV's Settings pages that hold settings a phone changes,
+/// in the order the TV lists them (`SettingsPage` in the app). Ad Blocking is the page General
+/// opens, so it follows General.
 public enum SettingSection: String, Sendable, CaseIterable {
-    case search, appearance, reading, browsing, adBlocking, siriRemote, privacy
+    case general, adBlocking, search, appearance, reading, tabs, siriRemote, privacy
 }
 
 /// A setting the phone may change. The raw value is its id on the wire and, after `settings.`,
@@ -37,8 +39,9 @@ public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars
-    case userAgent, answerCookieBanners, darkPages, popups, restoreTabs, pageMargins, defaultZoom, fitNarrowPages
-    case tabSwitchMedia, fullScreenPlayer, clickThroughLayers
+    case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer
+    case clickThroughLayers, answerCookieBanners
+    case restoreTabs, tabSwitchMedia
     case blockAds
     case cursorSpeed, scrollSpeed, arrowButtons, touchSurface, edgeScrolling, snapToLinks, modeSwitch, pageHover
     case trustedClicks
@@ -64,9 +67,10 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .searchEngine, .searchSuggestions, .homePage: .search
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
-        case .userAgent, .answerCookieBanners, .darkPages, .popups, .restoreTabs, .pageMargins, .defaultZoom,
-            .fitNarrowPages, .tabSwitchMedia, .fullScreenPlayer, .clickThroughLayers:
-            .browsing
+        case .userAgent, .answerCookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
+            .fullScreenPlayer, .clickThroughLayers:
+            .general
+        case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds: .adBlocking
         case .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .edgeScrolling, .snapToLinks, .modeSwitch,
             .pageHover, .trustedClicks:
@@ -122,11 +126,14 @@ public enum SettingsCatalog {
         "extensions": "Add-ons have their own page (roadmap step 11, item 1).",
         "websiteSettings": "The Library's Websites page.",
         "controlsGuide": "Opens a guide on the TV; nothing to set.",
+        "page": "A page of Settings: it opens the page; its settings are listed one by one.",
+        "deletedProfile": "Recently Deleted and its Restore: profiles, their PINs and locks, TV only.",
         "phoneRemote": "The phone remote's own security. TV only.",
         "phoneRemoteNetwork": "The phone remote's own security. TV only.",
         "askBeforeSharedLinks": "The phone remote's own security. TV only.",
         "pairedPhone": "Paired phones: the phone remote's own security. TV only.",
         "forgetPairedPhones": "Paired phones: the phone remote's own security. TV only.",
+        "forgetPairedPhonesConfirm": "Forget All Phones' question: the phone remote's own security, TV only.",
         "clearWebsiteData": "Destructive: TV only.",
         "clearCache": "An action, not a value: TV only.",
         "clearHistory": "Destructive: TV only (the Library's History page clears history).",

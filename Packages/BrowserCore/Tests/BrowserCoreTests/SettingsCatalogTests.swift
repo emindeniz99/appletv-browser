@@ -90,6 +90,24 @@ import Testing
         #expect(ids == Set(SettingID.allCases.filter(\.inGuest).map(\.rawValue)))
     }
 
+    @Test("The phone's sections follow the TV's Settings pages, in the TV's order")
+    func sectionsFollowThePages() throws {
+        // The phone draws a section per page; a page moved or renamed on the TV must move there
+        // too, or the phone lists a setting under a page the TV no longer has.
+        let text = try Self.source("UI/SettingsView.swift")
+        let start = try #require(text.range(of: "enum SettingsPage: String"))
+        let end = try #require(text[start.upperBound...].range(of: "var id: String"))
+        let cases = try Regex(#"case ([a-zA-Z, ]+)\n"#)
+        let pages = String(text[start.upperBound..<end.lowerBound]).matches(of: cases)
+            .flatMap {
+                ($0.output[1].substring ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            }
+        #expect(pages.first == "general" && pages.last == "advanced", "Advanced comes last: \(pages)")
+        let onPages = SettingSection.allCases.filter { $0 != .adBlocking }.map(\.rawValue)
+        #expect(onPages == pages.filter(onPages.contains), "the sections in the pages' order")
+        #expect(Set(onPages).isSubset(of: pages), "every section is a page: \(pages)")
+    }
+
     @Test("Each section has its settings in the Settings screen's order")
     func sections() {
         #expect(SettingsCatalog.ids(in: .search, guest: false) == [.searchEngine, .searchSuggestions, .homePage])

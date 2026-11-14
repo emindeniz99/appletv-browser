@@ -135,7 +135,9 @@ struct BrowserMenuView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 24) {
-            profileButton
+            // With one profile nothing about profiles shows (owner, 2026-11-14; DESIGN.md,
+            // Profiles); Guest keeps its avatar, the way back to a profile.
+            if state.profile == nil || !Profiles.shared.list.others.isEmpty { profileButton }
             if state.isPrivate { PrivatePill() }
             HStack(alignment: .center, spacing: 24) {
                 Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")

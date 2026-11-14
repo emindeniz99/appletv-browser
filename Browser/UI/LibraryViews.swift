@@ -289,7 +289,7 @@ struct HistoryView: View {
     private static let readAllFrom = 40
 
     var body: some View {
-        PanelContainer(title: "History", dismiss: dismiss) {
+        PanelContainer(title: "History", width: .list, dismiss: dismiss) {
             if !entries.isEmpty {
                 Button {
                     confirmClear = true

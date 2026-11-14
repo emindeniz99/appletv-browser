@@ -45,7 +45,7 @@ or off moves the app to another container, so the data seems gone.
 
 Device-wide, in the device's suite (`<bundle id>.device`): the profiles
 list (`profiles.list`, `profiles.last`, `profiles.askAtLaunch`,
-`profiles.lockAfter`, `profiles.pendingDelete`), the paired phones' details
+`profiles.lockAfter`, `profiles.pendingDelete`, `profiles.deleted`), the paired phones' details
 and the phone remote's switches, and the block lists' fetch state
 (`blocking.listState`). The install marker and the store format number stay
 in the standard suite ([Files](#files)). The compiled block lists, catalogs
@@ -77,7 +77,10 @@ only something in the running build can have made it. The probe's
 identifier store goes through WebKit, only once a profile's store exists
 and only when WebKit lists it.
 
-Deleting a profile closes its web views (it is never the active one: the
+Deleting a profile in Settings or from the phone keeps its data for 30
+days ([Recently Deleted](#recently-deleted)). Deleting it for good (its
+30 days are up, its room is needed, Delete Now, or another Apple TV
+deleted it) closes its web views (it is never the active one: the
 app switches to the default profile first, locked behind the picker when
 it has a PIN), has WebKit remove its data from its store, lets go of the
 store, cancels the store's pending writes ([Writing](#writing)), and only
@@ -85,6 +88,40 @@ then deletes its folder, cookie file, suites and Keychain items. Deleting
 an open store's folders crashed WebKit on the TV (research note). A store
 still referenced after that waits: its id goes on `profiles.pendingDelete`
 and the next launch deletes its files before any store is made.
+
+### Recently Deleted
+
+Since design stage 2 (owner, 2026-11-14) a profile deleted on this Apple
+TV leaves the list and waits under Settings > Profiles > Recently
+Deleted for 30 days with everything it had: its suites, its folder in
+Caches, its cookie file, its cookie copy and its PIN verifier. The list
+is the device's `profiles.deleted` (`RecentlyDeleted` in BrowserCore):
+each entry is the profile record and when it was deleted, about 100
+bytes, at most four, inside the device suite's room for settings.
+
+- **Restore** puts it back at the end of the list with its id, so its
+  data is found again, its picture and its PIN. A profile with a PIN
+  asks for it first, on the pad, against the verifier that stayed in the
+  Keychain (with its count of wrong PINs and its waits). A name another
+  profile has taken gets a number, "Kids 2", then "Kids 3"
+  (`ProfileList.freeName`, which iCloud's arrivals use too).
+- **Delete Now** deletes its data at once, after a question.
+- **30 days.** A launch deletes, before any store is made, the data of
+  every profile kept 30 days or more.
+- **Room.** The store is sized for the default profile and four others
+  (their suites, add-on copies and cookie copies), so profiles in the
+  list and profiles kept here together never pass four. Adding a profile
+  (on the TV, from the phone, or from iCloud) that would pass it deletes
+  the oldest kept ones first. As a deletion moves a profile from one to
+  the other, a Restore always finds room in the list.
+- A new profile never gets the id of one whose data is still here.
+- The diagnostics log names neither: `Deleted profile 3 (kept 30 days in
+  Recently Deleted)`, which moves the places after it up as any deletion
+  does, and `Restored profile 4 from Recently Deleted`.
+
+Only the Apple TV where the profile was deleted keeps anything. Other
+Apple TVs that sync delete it for good ([Profiles on another
+TV](#profiles-on-another-tv)).
 
 ## What lives where
 
@@ -598,7 +635,7 @@ phone credentials and the cookie copy.
 - **Caches only, fetched again.** An add-on downloaded from an install
   address may stay in Caches only when it does not fit: the log says
   `Add-on <name> (<KB>) is larger than the add-ons' share in UserDefaults;
-  it stays in Caches only`, and Settings > Userscripts and Settings >
+  it stays in Caches only`, and Settings > General > Userscripts and Settings >
   Extensions mark it Only in Cache. When a purge takes it, the profile's
   first opening fetches it again from its address (`AddOnRefetch`), the
   script with its `@require` and `@resource` files. It is installed
@@ -1363,7 +1400,7 @@ with the page's title and address, its length and how much was watched, in
 whole percent (`ShelfWatching`), so the player's 10 s saves rewrite it
 about once per percent, not on every save.
 
-Settings > Top Shelf (owner, 2026-11-12) picks the layout; one function,
+Settings > Appearance > Top Shelf (owner, 2026-11-12) picks the layout; one function,
 `ShelfContent.make`, decides what shows, and the app and the extension
 both call it:
 
@@ -1429,7 +1466,8 @@ Guest has no id the keys accept, and what a private tab chose lives in
 `PrivateSession`, which has no encoded form. Each unit is read through the
 backup's allowlist (`ProfileBackup.contents`), never a suite whole, and a
 test plants other keys in a profile and finds none of them in iCloud. A
-profile with a PIN sends nothing (see PINs below).
+profile with a PIN sends nothing (see PINs below), and a deleted profile
+leaves only its marker ([Profiles on another TV](#profiles-on-another-tv)).
 
 ### Limits and the budget
 
@@ -1519,10 +1557,31 @@ says how many wait. A name already used here gets " 2". Two TVs that each
 made a "Kids" profile get both, since their ids differ. The profiles'
 order, Ask at Launch and Lock After stay on each TV.
 
-Deleting a profile on a TV removes its keys from iCloud. Another TV that
-has it keeps it with its data, marks it Only on This TV and stops copying
-it, so it does not come back to the first TV; the log says so. Turning
-Sync with iCloud off and on copies it again.
+**Deleting a profile deletes it on every Apple TV that syncs** (owner,
+2026-11-13), and the question on the TV says so: "This deletes the
+profile on all your Apple TVs". The deleting TV removes the profile's
+units from iCloud and writes a marker at its record's key
+(`webbrowser.p.<id>` holding `{"deleted":true}`, without the name). A TV
+that has the profile and finds the marker deletes it for good, keeping
+nothing, and logs `profile N was deleted on another TV; it goes here
+too`; the open profile is left for the default one first. A marker is
+never made into a profile. A profile deleted while Sync with iCloud was
+off goes from the others once sync is on again, unless iCloud's record
+was written after the deletion (another TV changed it since); that TV
+keeps it, and this TV does not make a second copy while it keeps its own
+under Recently Deleted.
+
+Restore takes the marker away (`ICloudSync.profileRestored`): the next
+pass copies the profile again as a first contact, and the other TVs make
+it again from iCloud. The restore is remembered (`icloud.state`'s
+`restored`) through sync off and an account change, so the marker can
+never delete a profile the person just brought back. The markers stay in
+iCloud, about 100 bytes each, until Remove from iCloud.
+
+Remove from iCloud and setting a PIN remove a profile's keys without a
+marker. Another TV that has it then keeps it with its data, marks it Only
+on This TV and stops copying it, so it does not come back to the first
+TV; the log says so. Turning Sync with iCloud off and on copies it again.
 
 **PINs.** A profile with a PIN sends and takes nothing, and setting a PIN
 on a profile removes its keys from iCloud. Its verifier stays in this TV's
@@ -1579,7 +1638,8 @@ remembered, so turning it on again is a first contact. **Remove from
 iCloud** (it asks first) deletes every key under `webbrowser.`, other TVs'
 profiles included, and turns sync off here; other TVs mark their profiles
 Only on This TV and keep their data. The app deletes a value in iCloud
-only for that, a profile deleted and a PIN set.
+only for that, a profile deleted (which leaves its marker), a profile
+restored (which takes the marker away) and a PIN set.
 
 No iCloud account for the TV user (`ubiquityIdentityToken` is nil), or a
 build without the entitlement (`synchronize()` says false): nothing is read

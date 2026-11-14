@@ -1,6 +1,6 @@
 # The Remote Controls Guide describes controls that have changed
 
-Status: open
+Status: fixed (e64ed09)
 
 Found by the UI audit for the design pass (2026-11-12, main at `9005b28`).
 The guide (`ControlsGuideView` in `Browser/UI/SettingsView.swift`, shown on
@@ -30,3 +30,14 @@ on who opened the guide. The design pass rewrites the guide once more when
 the toolbar replaces the menu
 ([`design/2026-11-12-safari-for-tvos.md`](../design/2026-11-12-safari-for-tvos.md#stage-6-the-toolbar-and-the-sidebar-replace-the-menu));
 this bug is about what it says today.
+
+Fixed on 2026-11-14 (design stage 2), with the class: the guide's rows
+are built from `ControlsGuide` in BrowserCore, whose held Select steps
+are `ModeCycle`'s and whose held Play/Pause cases are `PlayPauseHold`'s,
+the rule `BrowserViewController.handlePlayPauseHold` asks before it acts.
+The app words each case in an exhaustive switch, so a new mode or case
+does not build until the guide says it, and `ControlsGuideTests` holds
+the order to the cycle. The button says Start Browsing only at a
+profile's first launch (`ControlsGuide.Opener`); from Help and from
+Settings it says Done. Seen in the tvOS 27.2 simulator in English and
+Turkish.

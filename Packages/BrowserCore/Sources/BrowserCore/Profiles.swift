@@ -56,7 +56,7 @@ public struct ProfileAvatar: Codable, Sendable, Equatable, Hashable {
     }
 }
 
-public struct Profile: Codable, Sendable, Equatable, Identifiable {
+public struct Profile: Codable, Sendable, Hashable, Identifiable {
     /// The default profile's id; it never comes from `ProfileList.newID`.
     public static let defaultID = "default"
     /// Guest's id: a session of private tabs, never in the list and never stored as the last one.
@@ -108,7 +108,7 @@ public struct ProfileList: Sendable, Equatable {
     public static let maxOthers = 4
     public static let maxNameLength = 20
 
-    public private(set) var profiles: [Profile]
+    public internal(set) var profiles: [Profile]
 
     /// A list with the default profile only, named `defaultName` ("Me" until renamed).
     public init(defaultName: String) {

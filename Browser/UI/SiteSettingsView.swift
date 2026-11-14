@@ -635,7 +635,7 @@ struct WebsiteSettingsView: View {
                             site: item.site, url: url, isPrivate: false, page: nil, needsReload: $unusedReload,
                             onReset: { items = WebsiteSettings.items() }
                         )
-                        .navigationTitle(item.site)
+                        .panelPage(item.site)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.site)
@@ -655,7 +655,7 @@ struct WebsiteSettingsView: View {
                 }
             }
         }
-        .navigationTitle("Website Settings")
+        .panelPage("Website Settings")
         .onAppear { items = WebsiteSettings.items() }
     }
 
