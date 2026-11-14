@@ -549,6 +549,9 @@ close it, and what was ruled out:
   opened over plain HTTP has no `crypto.subtle`, so it cannot check a hash
   with the browser's own SHA-256.
 
+**tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14; the owner picks):
+[`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
+
 ## Ongoing
 
 - Review new Webby and Nebula commits line by line before taking anything
