@@ -42,7 +42,7 @@ enum PhonePage {
                 row(
                     .requestAs, own.requestAs?.rawValue,
                     inherited.userAgent(settings: settings.userAgentMode, for: model.url).rawValue, model.canChoose),
-                row(.pointer, own.pointer?.rawValue, inherited.pointer?.rawValue, model.canChoose),
+                row(.pointer, own.pointer?.rawValue, model.pointerFallback.rawValue, model.canChoose),
                 row(.popups, own.popups?.rawValue, nil, model.canChoose),
                 row(.autoplay, own.autoplay == false ? "block" : nil, nil, model.canChoose),
                 row(.minimumFontSize, number(own.minimumFontSize), number(reading.minimumFontSize), model.canChoose),

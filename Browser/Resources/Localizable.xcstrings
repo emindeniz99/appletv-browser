@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    " · " : {
+      "shouldTranslate" : false
+    },
     "%@" : {
       "localizations" : {
         "tr" : {
@@ -1755,6 +1758,16 @@
         }
       }
     },
+    "Block Ads on This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sitede Reklamları Engelle"
+          }
+        }
+      }
+    },
     "Block All Cookies" : {
       "localizations" : {
         "tr" : {
@@ -2504,6 +2517,7 @@
       }
     },
     "Controls" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2824,16 +2838,6 @@
         }
       }
     },
-    "Default (Cursor)" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsayılan (İmleç)"
-          }
-        }
-      }
-    },
     "Default (None)" : {
       "comment" : "Referrer: send no referrer",
       "localizations" : {
@@ -2871,27 +2875,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan (Yalnızca Kaynak)"
-          }
-        }
-      }
-    },
-    "Default (Scroll)" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsayılan (Kaydırma)"
-          }
-        }
-      }
-    },
-    "Default (Unchanged)" : {
-      "comment" : "Pointer Mode: leave the mode as it is",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsayılan (Değişmez)"
           }
         }
       }
@@ -3413,6 +3396,28 @@
         }
       }
     },
+    "Fitted" : {
+      "comment" : "Page zoom: this page was fitted to the screen's width for this load",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sığdırıldı"
+          }
+        }
+      }
+    },
+    "Fitted (%@)" : {
+      "comment" : "Page zoom: this page was fitted to the screen's width",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sığdırıldı (%@)"
+          }
+        }
+      }
+    },
     "Folded pages" : {
       "localizations" : {
         "tr" : {
@@ -3450,6 +3455,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma, çeviriler ve sekmelerin bir kısmını sağlar; araç çubuğu düğmesi ya da seçenekler sayfası göstermez."
+          }
+        }
+      }
+    },
+    "For this site, in private tabs until they are closed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu site için, gizli sekmeler kapanana kadar."
+          }
+        }
+      }
+    },
+    "For this site. Hold Select for one page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu site için. Tek sayfa için Seç'i basılı tutun."
           }
         }
       }
@@ -3686,6 +3711,16 @@
         }
       }
     },
+    "Goes back to Default Page Zoom" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan Sayfa Yakınlaştırmaya döner"
+          }
+        }
+      }
+    },
     "Gold" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -3773,6 +3808,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizle"
+          }
+        }
+      }
+    },
+    "Hide Distracting Items" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dikkat Dağıtan Öğeleri Gizle"
+          }
+        }
+      }
+    },
+    "Hide Reader" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucuyu Gizle"
           }
         }
       }
@@ -3959,6 +4014,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Üzerine Gelme"
+          }
+        }
+      }
+    },
+    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Clicks Only moves it with the arrows." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumandanın bu sitenin sayfalarında nasıl çalıştığı: Akıllı Odak bağlantılar arasında gezer, İmleç başparmağınızla hareket eder, Yalnızca Tıklama imleci oklarla taşır."
           }
         }
       }
@@ -4271,6 +4336,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anahtar sözcük: %@"
+          }
+        }
+      }
+    },
+    "Larger" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Büyük"
           }
         }
       }
@@ -5503,6 +5578,26 @@
         }
       }
     },
+    "Page Menu" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Menüsü"
+          }
+        }
+      }
+    },
+    "Page Menu, Private" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Menüsü, Gizli"
+          }
+        }
+      }
+    },
     "Page Zoom" : {
       "localizations" : {
         "tr" : {
@@ -5799,12 +5894,33 @@
         }
       }
     },
+    "Pointer" : {
+      "comment" : "Pointer Mode: the pointer moves with the thumb",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç"
+          }
+        }
+      }
+    },
     "Pointer Mode" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleç Modu"
+          }
+        }
+      }
+    },
+    "Pointer Mode: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç Modu: %@"
           }
         }
       }
@@ -6330,6 +6446,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Şöyle İste"
+          }
+        }
+      }
+    },
+    "Request Desktop Website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masaüstü Web Sitesini İste"
           }
         }
       }
@@ -6901,12 +7027,32 @@
         }
       }
     },
+    "Show Hidden Items" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli Öğeleri Göster"
+          }
+        }
+      }
+    },
     "Show Older Pages" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha Eski Sayfaları Göster"
+          }
+        }
+      }
+    },
+    "Show Reader" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucuyu Göster"
           }
         }
       }
@@ -7100,6 +7246,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yavaş"
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Küçük"
+          }
+        }
+      }
+    },
+    "Smart Focus" : {
+      "comment" : "Pointer Mode: the arrows move between links",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odak"
           }
         }
       }
@@ -7655,16 +7822,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık listeler için %lld derlenmiş liste gerekiyor; her biri bellek kullanımını ve derleme süresini artırır."
-          }
-        }
-      }
-    },
-    "The mode this site's pages open in." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitenin sayfalarının açıldığı mod."
           }
         }
       }

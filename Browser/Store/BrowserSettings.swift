@@ -582,6 +582,42 @@ enum TouchSurface: String, CaseIterable {
         case .links: .links
         }
     }
+
+    /// The Touch Surface a site's Pointer Mode stands for.
+    init(_ mode: SitePointerMode) {
+        switch mode {
+        case .smartFocus: self = .links
+        case .pointer: self = .movePointer
+        case .clicksOnly: self = .clicksOnly
+        }
+    }
+
+    /// The Pointer Mode this Touch Surface is, for what a site's Default gives.
+    var pointerMode: SitePointerMode {
+        switch self {
+        case .links: .smartFocus
+        case .movePointer: .pointer
+        case .clicksOnly: .clicksOnly
+        }
+    }
+}
+
+extension SitePointerMode {
+    var localizedName: String {
+        switch self {
+        case .smartFocus: String(localized: "Smart Focus", comment: "Pointer Mode: the arrows move between links")
+        case .pointer: String(localized: "Pointer", comment: "Pointer Mode: the pointer moves with the thumb")
+        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .smartFocus: "square.dashed"
+        case .pointer: "cursorarrow"
+        case .clicksOnly: "hand.tap"
+        }
+    }
 }
 
 extension TabSwitchMedia {

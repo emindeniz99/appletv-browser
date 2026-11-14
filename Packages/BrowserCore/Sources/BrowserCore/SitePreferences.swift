@@ -14,9 +14,19 @@
 
 import Foundation
 
-/// The pointer mode a site's pages open in.
+/// Pointer Mode for one site, chosen in the page menu (owner, 2026-11-13): how the remote works
+/// on its pages, each one a Touch Surface choice. A site with none follows the profile's Touch
+/// Surface. Scroll mode is not one: a page leaves it as soon as it is done scrolling.
 public enum SitePointerMode: String, Codable, CaseIterable, Sendable {
-    case cursor, scroll
+    /// The arrows and swipes move a highlight between links, buttons and fields (Touch Surface:
+    /// Links).
+    case smartFocus
+    /// The pointer moves with the thumb (Touch Surface: Move Pointer). Stored as "cursor", the
+    /// name it had before.
+    case pointer = "cursor"
+    /// The pointer shows, the surface only clicks and the arrows move it (Touch Surface: Clicks
+    /// Only).
+    case clicksOnly
 }
 
 /// Pop-ups on one site, instead of the browser's rule (a window only right after a click).
@@ -58,7 +68,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var requestAs: UserAgentMode?
     /// Dark Pages on or off; nil follows Settings.
     public var dark: Bool?
-    /// The mode the pointer switches to when a page of the site opens; nil leaves it as it is.
+    /// Pointer Mode: how the remote works on the site's pages; nil follows Touch Surface.
     public var pointer: SitePointerMode?
     /// False blocks media that starts without a click; nil allows it, as the browser always has.
     public var autoplay: Bool?

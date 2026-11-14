@@ -197,11 +197,11 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
     @Test("Every record field has a value when set, and clearing it brings that field alone back to Default")
     func recordFields() throws {
         let record = SitePreferences(
-            site: "example.com", requestAs: .desktop, dark: true, pointer: .scroll, autoplay: false, popups: .block,
+            site: "example.com", requestAs: .desktop, dark: true, pointer: .smartFocus, autoplay: false, popups: .block,
             javaScript: false, minimumFontSize: 14, textSize: 125, boldText: false, hideStickyBars: true, strict: true,
             referrer: .omitted, tabSwitch: .keepPlaying, fullScreen: .site, clickThrough: true)
         let expected: [WebsiteSettingsIndex.Kind: String] = [
-            .requestAs: "desktop", .dark: "on", .pointer: "scroll", .autoplay: "block", .popups: "block",
+            .requestAs: "desktop", .dark: "on", .pointer: "smartFocus", .autoplay: "block", .popups: "block",
             .javaScript: "off", .minimumFontSize: "14", .textSize: "125", .boldText: "off", .hideStickyBars: "on",
             .strict: "on", .referrer: "none", .tabSwitch: "keepPlaying", .fullScreen: "site", .clickThrough: "on",
         ]

@@ -83,7 +83,7 @@ import Testing
     func order() {
         var list = SitePreferenceList()
         list.set(SitePreferences(site: "a.test", dark: true))
-        list.set(SitePreferences(site: "b.test", pointer: .scroll))
+        list.set(SitePreferences(site: "b.test", pointer: .smartFocus))
         var a = list.preferences(forSite: "a.test")
         a.popups = .block
         list.set(a)
@@ -96,7 +96,7 @@ import Testing
     func reset() {
         var list = SitePreferenceList()
         list.set(SitePreferences(site: "example.com", dark: true))
-        list.set(SitePreferences(site: "news.example.com", pointer: .scroll))
+        list.set(SitePreferences(site: "news.example.com", pointer: .smartFocus))
         list.set(SitePreferences(site: "other.test", javaScript: false))
         list.removeAll(covering: "news.example.com")
         #expect(list.sites == ["other.test"])
@@ -106,7 +106,7 @@ import Testing
     @Test("A record stays small, and past the share the site changed longest ago goes")
     func budget() throws {
         let full = SitePreferences(
-            site: "example.com", requestAs: .iPhone, dark: true, pointer: .scroll, autoplay: false, popups: .block,
+            site: "example.com", requestAs: .iPhone, dark: true, pointer: .smartFocus, autoplay: false, popups: .block,
             javaScript: false)
         #expect(try JSONEncoder().encode(full).count <= 100)
         #expect(try JSONEncoder().encode(SitePreferences(site: "example.com", dark: true)).count <= 32)
@@ -114,7 +114,7 @@ import Testing
         for n in 0..<(DefaultsBudget.sitePreferences.maxItems + 50) {
             list.set(
                 SitePreferences(
-                    site: "site\(n).example.org", requestAs: .iPad, dark: true, pointer: .cursor, popups: .allow))
+                    site: "site\(n).example.org", requestAs: .iPad, dark: true, pointer: .pointer, popups: .allow))
         }
         #expect(list.entries.count <= DefaultsBudget.sitePreferences.maxItems)
         #expect(try JSONEncoder().encode(list.entries).count <= DefaultsBudget.sitePreferences.maxBytes)
@@ -129,7 +129,7 @@ import Testing
     @Test("A stored list reads back the same")
     func roundTrip() throws {
         var list = SitePreferenceList()
-        list.set(SitePreferences(site: "a.test", requestAs: .appleTV, pointer: .scroll, popups: .allow))
+        list.set(SitePreferences(site: "a.test", requestAs: .appleTV, pointer: .smartFocus, popups: .allow))
         let data = try JSONEncoder().encode(list)
         #expect(try JSONDecoder().decode(SitePreferenceList.self, from: data) == list)
     }
@@ -257,7 +257,7 @@ import Testing
         #expect(json.contains(#""x":true"#) && json.contains(#""r":"none""#))
         // A record with every field still fits far inside one item of the share.
         let full = SitePreferences(
-            site: "a-rather-long-subdomain.example-site.com", requestAs: .desktop, dark: true, pointer: .scroll,
+            site: "a-rather-long-subdomain.example-site.com", requestAs: .desktop, dark: true, pointer: .smartFocus,
             autoplay: false, popups: .block, javaScript: false, strict: true, referrer: .origin)
         #expect(try JSONEncoder().encode(full).count < DefaultsBudget.sitePreferences.maxItemBytes / 2)
     }

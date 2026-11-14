@@ -25,6 +25,8 @@ struct SitePageActions {
     let hideElement: () -> Void
     /// Zooms the page now, and keeps the zoom for the site (nil is Default, which forgets it).
     let applyZoom: (Double?) -> Void
+    /// The level the page is drawn at, which the automatic fit may have set for this load.
+    var pageZoom: () -> Double? = { nil }
     /// The page's userscripts' menu commands, and what runs one.
     var scriptCommands: [UserscriptHost.Command] = []
     var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
@@ -187,7 +189,7 @@ struct SiteSettingsForm: View {
                 .accessibilityIdentifier("site.zoomOut")
                 QuickButton(
                     title: Text(verbatim: Self.percent(currentZoom)), systemImage: "1.magnifyingglass",
-                    value: Text(verbatim: zoomValue), isEnabled: model.canChoose && model.zoom != nil
+                    value: Text(verbatim: zoomValue), isEnabled: model.canChoose && level.canReset
                 ) {
                     setZoom(nil)
                 }
@@ -237,12 +239,24 @@ struct SiteSettingsForm: View {
         }
     }
 
-    /// The zoom the site gets: its own, else Settings' Default Page Zoom.
-    private var currentZoom: Double { model.zoom ?? settings.defaultZoom }
+    /// The level the page is drawn at (`PageZoomLevel`): over a page, its own, which an automatic
+    /// fit may have set; without one, the site's zoom or Default Page Zoom.
+    private var level: PageZoomLevel {
+        let page = model.zoom ?? page?.pageZoom() ?? settings.defaultZoom
+        return PageZoomLevel.of(page: page, site: model.zoom, defaultZoom: settings.defaultZoom)
+    }
+
+    private var currentZoom: Double { level.zoom }
 
     private var zoomValue: String {
-        model.zoom == nil
-            ? String(localized: "Default (\(Self.percent(settings.defaultZoom)))") : Self.percent(currentZoom)
+        switch level.kind {
+        case .site: Self.percent(currentZoom)
+        case .standard: String(localized: "Default (\(Self.percent(settings.defaultZoom)))")
+        case .fitted:
+            String(
+                localized: "Fitted (\(Self.percent(currentZoom)))",
+                comment: "Page zoom: this page was fitted to the screen's width")
+        }
     }
 
     /// Zooms the page now and keeps the zoom for the site; nil is Default, which forgets it.
@@ -295,7 +309,8 @@ struct SiteSettingsForm: View {
             .accessibilityIdentifier("site.hideElement")
             ChoiceRow(
                 "Pointer Mode", selection: preference(\.pointer), choices: pointerChoices,
-                about: "The mode this site's pages open in."
+                about:
+                    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Clicks Only moves it with the arrows."
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.pointer")
@@ -347,16 +362,8 @@ struct SiteSettingsForm: View {
     }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
-        let name =
-            switch inherited.pointer {
-            case .cursor: String(localized: "Default (Cursor)")
-            case .scroll: String(localized: "Default (Scroll)")
-            case nil: String(localized: "Default (Unchanged)", comment: "Pointer Mode: leave the mode as it is")
-            }
-        return [
-            (name, nil), (String(localized: "Cursor", comment: "Input mode"), .cursor),
-            (String(localized: "Scroll", comment: "Input mode"), .scroll),
-        ]
+        [(String(localized: "Default (\(model.pointerFallback.localizedName))"), nil)]
+            + SitePointerMode.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
     private var autoplayChoices: [(String, Bool?)] {
