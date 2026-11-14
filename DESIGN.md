@@ -37,6 +37,8 @@ colors:
   scrim-media-dark: "rgba(0, 0, 0, 0.35)"
   scrim-modal: "rgba(0, 0, 0, 0.45)"
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
+  badge-disc: "rgba(0, 0, 0, 0.60)"
+  badge-disc-dark: "rgba(0, 0, 0, 0.60)"
   destructive: "#D70015"
   destructive-dark: "#FF453A"
   warning: "#C93400"
@@ -395,6 +397,7 @@ system's appearance, as WebKit does by itself.
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
 | `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
 | `monogram-*` | eight colours and a grey | the same eight, a darker grey | A site tile without an icon |

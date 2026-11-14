@@ -235,7 +235,7 @@ struct SiteTile: View {
                             .font(.caption2)
                             .foregroundStyle(Theme.color(.favorite))
                             .padding(6)
-                            .background(.black.opacity(0.6), in: Circle())
+                            .background(Theme.color(.badgeDisc), in: Circle())
                             .offset(x: 10, y: -10)
                     }
                 }
