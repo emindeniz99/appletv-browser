@@ -37,6 +37,8 @@ colors:
   scrim-media-dark: "rgba(0, 0, 0, 0.35)"
   scrim-modal: "rgba(0, 0, 0, 0.45)"
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
+  badge-disc: "rgba(0, 0, 0, 0.60)"
+  badge-disc-dark: "rgba(0, 0, 0, 0.60)"
   destructive: "#D70015"
   destructive-dark: "#FF453A"
   warning: "#C93400"
@@ -395,6 +397,7 @@ system's appearance, as WebKit does by itself.
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
 | `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
 | `monogram-*` | eight colours and a grey | the same eight, a darker grey | A site tile without an icon |
@@ -484,7 +487,10 @@ points and 18 uses of a text style.
   app's shelf titles are plain. A list's section headers in Settings and
   the other panels are the system's own `Form` headers, uppercase and
   grey, as in tvOS's own Settings (checked in the tvOS 27.2 simulator,
-  2026-11-14: General > LANGUAGE & REGION); the app does not draw them.
+  2026-11-14: General > LANGUAGE & REGION); the app does not draw them. History's
+  list is the one exception: a plain `List` draws a large header, so History
+  gives it the same look by hand (uppercase, `secondary`, 29 pt, 24 pt above
+  its first row).
 - **One line, truncated in the middle for hosts and at the end for
   titles.** A host's registrable part is what people check.
 
@@ -795,18 +801,20 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent Searches. This
-   is what lets the toolbar go without a Home button (owner, 2026-11-13).
-3. While you type, in this order: a Quick Website Search row when the
-   first word is a keyword; the top hit (a site: icon, title, host);
-   Bookmarks and History; the search engine's suggestions; "Find on This
-   Page" with the match count, when a page is open.
+2. Before you type: Favorites as site tiles, then Recent: the last pages
+   visited. Searches are not stored. This is what lets the toolbar go
+   without a Home button (owner, 2026-11-13).
+3. While you type, in this order: a row that does exactly what you typed
+   (opens the address, or searches for the words); a Quick Website Search
+   row; the top hit (a site: icon, title, host); Bookmarks and History;
+   the search engine's suggestions; "Find on This Page" with the match
+   count, when a page is open.
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
 - **Every row lifts on focus** like any other list row.
 - **In a private tab** the screen is on `surface-private`, says
-  "Private", and shows no Recent Searches.
+  "Private", and shows no Recent.
 
 ### The start page
 
@@ -833,8 +841,7 @@ ROADMAP's Later list.
   has a page, and the toolbar has no Home button: Favorites are on the
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
-  on the address. Until stage 4, focus starts on the search field, because
-  a new tab still opens the search screen first.
+  on the address.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.

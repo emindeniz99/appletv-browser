@@ -2444,11 +2444,24 @@ final class BrowserViewController: UIViewController {
 
     /// `address` fills the field, to edit an address that did not open (the error screen).
     private func presentSearch(editing address: URL? = nil) {
+        // Find on This Page is a row only where a page is open: not on the start page or the error
+        // screen, and not for the address of a page that did not open (`address`).
+        var page: FindOnPage?
+        if address == nil, let tab = currentTab, tab.url != nil, tab.webView != nil, !isPageCovered {
+            page = FindOnPage(
+                countMatches: { [weak self] words in
+                    Int(await self?.currentTab?.evaluate(PageScripts.findCount(words)) ?? "") ?? 0
+                },
+                find: { [weak self] words in
+                    self?.dismiss(animated: true) { self?.presentFind(starting: words) }
+                })
+        }
         let search = AddressSearchController(
             library: library,
             settings: settings,
             isPrivate: currentTab?.isPrivate ?? false,
             initialText: address?.absoluteString,
+            page: page,
             onSubmit: { [weak self] text in
                 self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
             },
@@ -2517,8 +2530,8 @@ final class BrowserViewController: UIViewController {
         case .search:
             presentSearch()
         case .newTab:
-            let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab)
-            if newTab.url == nil { presentSearch() }
+            // A new tab shows the start page (DESIGN.md, The start page), with focus on its first item.
+            tabManager.newTab(url: settings.homePageURL, select: true, after: tab)
         case .closeTab:
             tabManager.close(tab)
         case .reopenTab:
@@ -2531,18 +2544,14 @@ final class BrowserViewController: UIViewController {
             presentPanel(
                 TabSwitcherView(
                     tabManager: tabManager,
+                    library: library,
                     onSelect: { [weak self] selected in
                         self?.tabManager.select(selected)
                         self?.dismiss(animated: true)
                     },
-                    onNewTab: { [weak self] in
+                    onNewTab: { [weak self] isPrivate in
                         guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true)
-                        self.dismiss(animated: true)
-                    },
-                    onNewPrivateTab: { [weak self] in
-                        guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: true)
+                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: isPrivate)
                         self.dismiss(animated: true)
                     },
                     onReopen: { [weak self] in
@@ -2652,8 +2661,7 @@ final class BrowserViewController: UIViewController {
         case .toggleMobile:
             settings.userAgentMode = settings.userAgentMode.toggledMobile
         case .newPrivateTab:
-            let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
-            if newTab.url == nil { presentSearch() }
+            tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
         case .controls:
             presentControlsGuide(from: .help)
         case .toggleSiteBlocking:
@@ -2863,9 +2871,11 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.storage, "Cleared history on exit")
     }
 
-    private func presentFind() {
+    /// `words` fill the field and are searched for at once (Find on This Page, from the search screen).
+    private func presentFind(starting words: String = "") {
         presentPanel(
             FindBarView(
+                initialText: words,
                 onFind: { [weak self] query in
                     Int(await self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0
                 },

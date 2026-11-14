@@ -388,16 +388,6 @@
         }
       }
     },
-    "%@ — %@" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ — %2$@"
-          }
-        }
-      }
-    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -475,6 +465,16 @@
         }
       }
     },
+    "%@: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
     "%lld Changed" : {
       "localizations" : {
         "tr" : {
@@ -491,6 +491,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Açık"
+          }
+        }
+      }
+    },
+    "%lld Tabs" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tabs"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sekme"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sekme"
+                }
+              }
+            }
           }
         }
       }
@@ -602,6 +642,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ileri"
+          }
+        }
+      }
+    },
+    "%lld matches" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld match"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld matches"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld eşleşme"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld eşleşme"
+                }
+              }
+            }
           }
         }
       }
@@ -1194,6 +1274,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ekle"
+          }
+        }
+      }
+    },
+    "Add Bookmark" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmi Ekle"
           }
         }
       }
@@ -2448,12 +2538,92 @@
         }
       }
     },
+    "Close All %lld Tabs" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Close All %lld Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Close All %lld Tabs"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sekmeyi Kapat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tüm %lld Sekmeyi Kapat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Close All Private Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Gizli Sekmeleri Kapat"
+          }
+        }
+      }
+    },
+    "Close Other Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Sekmeleri Kapat"
+          }
+        }
+      }
+    },
     "Close Tab" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sekmeyi Kapat"
+          }
+        }
+      }
+    },
+    "Close all private tabs?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm gizli sekmeler kapatılsın mı?"
+          }
+        }
+      }
+    },
+    "Close all tabs?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm sekmeler kapatılsın mı?"
           }
         }
       }
@@ -3441,6 +3611,16 @@
         }
       }
     },
+    "Find on This Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sayfada Bul"
+          }
+        }
+      }
+    },
     "First %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3987,6 +4167,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oynat / Duraklat'ı Basılı Tut"
+          }
+        }
+      }
+    },
+    "Hold Select to close a tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sekmeyi kapatmak için Seç düğmesini basılı tutun"
+          }
+        }
+      }
+    },
+    "Hold: New Private Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basılı tutun: Yeni Gizli Sekme"
+          }
+        }
+      }
+    },
+    "Hold: Open in New Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basılı tutun: Yeni Sekmede Aç"
           }
         }
       }
@@ -4659,6 +4869,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mobil"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Fazla"
           }
         }
       }
@@ -6079,6 +6299,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli"
+          }
+        }
+      }
+    },
+    "Private %lld" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli %lld"
           }
         }
       }

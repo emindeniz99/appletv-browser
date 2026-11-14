@@ -128,6 +128,19 @@ enum AgentInspector {
         return nil
     }
 
+    /// Runs custom action `index` of `object`: what a held Select's menu offers, for a phone that
+    /// cannot hold. Nil, or the notice code `not-pressed` when the action is gone or declined.
+    static func perform(customAction index: Int, of object: NSObject) -> String? {
+        guard let actions = object.accessibilityCustomActions, actions.indices.contains(index) else {
+            return "not-pressed"
+        }
+        let action = actions[index]
+        if let handler = action.actionHandler { return handler(action) ? nil : "not-pressed" }
+        guard let target = action.target, action.selector != nil else { return "not-pressed" }
+        _ = (target as AnyObject).perform(action.selector, with: action)
+        return nil
+    }
+
     private static func page(of browser: BrowserViewController) -> AgentSnapshot.Page? {
         guard let tab = browser.currentTab else { return nil }
         let tip = browser.presentedViewController == nil && !browser.isPageCovered ? browser.pointerTip : nil
@@ -206,7 +219,8 @@ enum AgentInspector {
                     identifier: identifier, label: label,
                     value: object.accessibilityValue, hint: object.accessibilityHint, traits: mapped,
                     frame: AgentSnapshot.Frame(
-                        x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)))
+                        x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
+                    actions: (object.accessibilityCustomActions ?? []).map(\.name)))
             objects.append(object)
         }
 

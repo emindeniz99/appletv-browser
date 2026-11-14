@@ -993,6 +993,32 @@ enum PageScripts {
         """
     }
 
+    /// How many matches `query` has on the page, as `find` would count them, without marking any: the
+    /// search screen's Find on This Page row shows it while the person types.
+    static func findCount(_ query: String) -> String {
+        """
+        (function(q){
+          q = q.toLowerCase();
+          if (!q) { return '0'; }
+          var skip = {SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1, INPUT:1, SELECT:1};
+          var rendered = \(PageFunctions.isRendered);
+          var walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
+            acceptNode: function(n) {
+              var p = n.parentNode;
+              if (!p || skip[p.nodeName] || !n.nodeValue || n.nodeValue.toLowerCase().indexOf(q) < 0) { return NodeFilter.FILTER_REJECT; }
+              return rendered(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+            }
+          });
+          var count = 0, n;
+          while (count < 500 && (n = walker.nextNode())) {
+            var text = n.nodeValue.toLowerCase(), at = text.indexOf(q);
+            while (at >= 0 && count < 500) { count++; at = text.indexOf(q, at + q.length); }
+          }
+          return String(count);
+        })(\(JavaScript.stringLiteral(query)));
+        """
+    }
+
     /// Moves to the next (1) or previous (-1) match and scrolls it into view. Returns "current/total".
     static func findStep(_ delta: Int) -> String {
         """

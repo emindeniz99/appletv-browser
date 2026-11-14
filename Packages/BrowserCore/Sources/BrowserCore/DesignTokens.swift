@@ -102,7 +102,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
     case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus
     case surfaceRaised, surfaceRaised2, surfacePrivate
     case chromeTint, chromeTintPrivate, chromeOpaque, fieldWell
-    case hairline, hairlineContrast, scrimMedia, scrimModal
+    case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc
     case destructive, warning, favorite, positive
     case accentOcean, accentNebula, accentEmerald, accentSunset, accentRose
     case accentLavender, accentClassic, accentCrimson, accentSky, accentGold
@@ -140,6 +140,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .hairlineContrast: Self.pair(Self.rgba(0, 0, 0, 0.60), Self.rgba(255, 255, 255, 0.60))
         case .scrimMedia: Self.same(Self.rgba(0, 0, 0, 0.35))
         case .scrimModal: Self.same(Self.rgba(0, 0, 0, 0.45))
+        case .badgeDisc: Self.same(Self.rgba(0, 0, 0, 0.60))
         case .destructive: Self.pair(Self.rgb(0xD70015), Self.rgb(0xFF453A))
         case .warning: Self.pair(Self.rgb(0xC93400), Self.rgb(0xFF9F0A))
         case .favorite: Self.pair(Self.rgb(0xB25000), Self.rgb(0xFFD60A))

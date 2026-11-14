@@ -92,10 +92,18 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
     public static let maxLabel = 120
 
     /// The sections, and for each control, in order across the sections, the index of the
-    /// snapshot element it came from (what a press activates).
+    /// snapshot element it came from (what a press activates) and, for a row that stands for one
+    /// of the element's custom actions, the action's place in `Element.actions`.
     public struct Listing: Sendable, Equatable {
         public var sections: [Section]
         public var elements: [Int]
+        public var actions: [Int?]
+
+        public init(sections: [Section], elements: [Int], actions: [Int?]? = nil) {
+            self.sections = sections
+            self.elements = elements
+            self.actions = actions ?? elements.map { _ in nil }
+        }
     }
 
     /// What the phone may see of `snapshot`. `hiding` holds the titles, addresses and sites of
@@ -114,6 +122,7 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
         }
         var sections: [Section] = []
         var elements: [Int] = []
+        var actions: [Int?] = []
         var current = Section(title: nil, controls: [])
         for index in readingOrder(shown, in: snapshot.elements) {
             guard elements.count < maxControls else { break }
@@ -134,9 +143,26 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
                     element, label: label, value: value == label ? nil : value, hint: hint == label ? nil : hint,
                     isField: isField))
             elements.append(index)
+            actions.append(nil)
+            // What a held Select would offer, which a phone cannot do: one row for each action,
+            // under the control, named for it. The element passed the private-tab checks above.
+            for (place, action) in element.actions.enumerated() where elements.count < maxControls {
+                let name = short(action)
+                guard !name.isEmpty else { continue }
+                current.controls.append(
+                    Control(
+                        label: name, hint: label.isEmpty ? nil : label, kind: .button,
+                        disabled: traits(element, .disabled)))
+                elements.append(index)
+                actions.append(place)
+            }
         }
         sections.append(current)
-        return Listing(sections: sections.filter { !$0.controls.isEmpty }, elements: elements)
+        return Listing(sections: sections.filter { !$0.controls.isEmpty }, elements: elements, actions: actions)
+    }
+
+    private static func traits(_ element: AgentSnapshot.Element, _ trait: AgentSnapshot.Trait) -> Bool? {
+        element.traits.contains(trait) ? true : nil
     }
 
     /// A field's value is never shown: it may hold what was typed.

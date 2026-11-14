@@ -30,7 +30,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/find")
         openMenu(app)
         choose(app, "menu.home")
-        expectFocus(app, on: "start.search", "the start page after Home in the menu")
+        expectFocus(app, on: "start.first", "the start page after Home in the menu")
     }
 
     @MainActor
@@ -51,12 +51,36 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.tabs")
         expectFocus(app, notOn: Self.surface, "the tab overview")
         // A card's own Close Tab is in its context menu, which XCUIRemote's long press does not
-        // open (2026-11-07), so this closes them all; Close Tab in the menu has its own test.
-        let closeAll = app.buttons["Close All"].firstMatch
-        XCTAssertTrue(closeAll.waitForExistence(timeout: 3))
-        moveFocus(app, to: closeAll)
+        // open (2026-11-07); the phone's test (e2e.mts) presses it as an accessibility action. This
+        // closes them all from the header's More menu, which asks first.
+        let more = app.descendants(matching: .any)["tabs.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 3))
+        // Up from the cards reaches the header; Right then walks its controls to More.
+        XCUIRemote.shared.press(.up)
+        // The More menu's button is focused as an element with no identifier or label of its own, so
+        // Right walks the header (the two segments, New Tab) until focus is on something unnamed.
+        // Passing over the switch must not change the side: Select chooses a segment, not focus.
+        var trail: [String] = []
+        for _ in 0..<8 {
+            let now = focusedElement(app)
+            if now.exists && now.identifier.isEmpty { break }
+            trail.append("\(now.identifier)|\(now.label)")
+            XCUIRemote.shared.press(.right)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertEqual(trail.last?.hasPrefix("tabs.newTab"), true, "Right did not walk the header to More: \(trail)")
         XCUIRemote.shared.press(.select)
-        expectFocus(app, on: "start.search", "the new start page after Close All")
+        let closeAll = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Close All'")).firstMatch
+        if !closeAll.waitForExistence(timeout: 3) { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertTrue(closeAll.exists, "More has no Close All item")
+        // Reopen Closed Tab is dimmed with nothing closed, so focus opens on Close All Tabs.
+        // The system's menu reports no named focus, so the press goes by that.
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Close All Tabs asked nothing")
+        let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close All'")).firstMatch
+        moveFocus(app, to: confirm)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: "start.first", "the new start page after Close All Tabs")
     }
 
     /// A fresh profile opens on the Remote Controls Guide, whose first row says Play/Pause opens
@@ -73,8 +97,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertFalse(start.exists, "the guide closed under the menu")
     }
 
+    /// All Tabs opens on the current tab's card, and Play/Pause returns to the page without closing
+    /// anything: a slip on a hold-to-close screen must not cost a tab (owner, 2026-11-13).
     @MainActor
-    func testPlayPauseClosesTabCard() {
+    func testPlayPauseLeavesAllTabsAndClosesNothing() {
         let app = launch(page: "/find")
         openNewTab(app)
         openMenu(app)
@@ -82,10 +108,97 @@ nonisolated final class FocusTransitions: XCTestCase {
         let cards = app.buttons.matching(identifier: "tabs.card")
         expectFocus(app, on: "tabs.card", "a card in the tab overview")
         XCTAssertEqual(cards.count, 2)
+        // The new tab is the current one and sits second: focus opens on it, not on the first card.
+        XCTAssertTrue(cards.element(boundBy: 1).hasFocus, "focus did not open on the current tab's card")
         XCUIRemote.shared.press(.playPause)
-        let gone = NSPredicate(format: "count == 1")
-        wait(for: [XCTNSPredicateExpectation(predicate: gone, object: cards)], timeout: 5)
-        expectFocus(app, on: "tabs.card", "the card that took the closed card's place")
+        expectFocus(app, notOn: "tabs.card", "the page, after Play/Pause in All Tabs")
+        openMenu(app)
+        XCTAssertTrue(app.descendants(matching: .any)["menu.tab.1"].exists, "Play/Pause closed a tab")
+    }
+
+    /// Bookmarks are site tiles, the start page's cell, and the star badge marks a favourite
+    /// (DESIGN.md, Layout: one object, one cell). Focus opens on the first tile.
+    @MainActor
+    func testBookmarksAreSiteTiles() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.bookmarks")
+        expectFocus(app, notOn: Self.surface, "Bookmarks")
+        // A favourite carries the star badge, which reads "On Start Page" ahead of the title and host.
+        let tile = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Google, google.com'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Bookmarks has no tile with the title and its host under it")
+        XCTAssertTrue(tile.hasFocus, "focus did not open on the first tile")
+        XCTAssertGreaterThanOrEqual(tile.frame.width, 132, "the tile is narrower than the shared 132 pt icon")
+        XCTAssertLessThanOrEqual(tile.frame.width, 260 + 4, "the tile is wider than the shared 260 pt cell")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after leaving Bookmarks")
+    }
+
+    /// History is a list in the 1160 pt column, and with nothing to list its message centres on the
+    /// screen, not in the column.
+    @MainActor
+    func testHistoryColumnAndEmptyState() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.history")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find on Page'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "History lists no page")
+        XCTAssertLessThanOrEqual(row.frame.width, 1160 + 4, "History rows are wider than the 1160 pt column")
+        // The system's list insets its rows by 20 points inside the column.
+        XCTAssertEqual(row.frame.minX, 100, accuracy: 24, "the column's leading edge is not on the safe area")
+        XCTAssertLessThanOrEqual(row.frame.maxX, 80 + 1160 + 4, "a row runs past the 1160 pt column")
+        let clear = app.descendants(matching: .any)["history.clear.destructive"].firstMatch
+        moveFocus(app, to: clear)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Clear History asked nothing")
+        let confirm = app.alerts.buttons["Clear"].firstMatch
+        moveFocus(app, to: confirm)
+        XCUIRemote.shared.press(.select)
+        let empty = app.staticTexts["Pages you visit will appear here."].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5), "an empty History says nothing")
+        XCTAssertEqual(empty.frame.midX, 960, accuracy: 40, "the empty message is not centred on the screen")
+        // The icon and message together centre on the screen (540), so the message sits 70 below it.
+        XCTAssertEqual(empty.frame.midY, 610, accuracy: 20, "the empty message is centred under the header, not on the screen")
+    }
+
+    /// New Tab opens the start page, not the search screen, with focus on the first item of the first
+    /// shelf (DESIGN.md, The start page).
+    @MainActor
+    func testNewTabOpensTheStartPageOnItsFirstItem() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        XCTAssertFalse(app.searchFields.firstMatch.exists, "a new tab opened the search screen")
+    }
+
+    /// The first time All Tabs opens, a hint teaches the hold; the launch argument clears the memory
+    /// of it (`-hints.seen ""`), so a fresh simulator and a used one see the same.
+    @MainActor
+    func testAllTabsTeachesTheHold() {
+        let app = launch(page: "/find", arguments: ["-hints.seen", ""])
+        openMenu(app)
+        choose(app, "menu.tabs")
+        let hint = app.descendants(matching: .any)["hint.toast"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), "All Tabs did not teach Hold Select to close a tab")
+        XCTAssertFalse(hint.label.isEmpty)
+    }
+
+    /// The switch shows one side at a time: Private opens its own screen, whose New Tab opens a private tab.
+    @MainActor
+    func testSwitchOpensThePrivateSide() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.tabs")
+        let privateSide = app.descendants(matching: .any)["tabs.side.private"].firstMatch
+        XCTAssertTrue(privateSide.waitForExistence(timeout: 3), "no private side in the switch")
+        moveFocus(app, to: privateSide)
+        XCUIRemote.shared.press(.select)
+        let none = NSPredicate(format: "count == 0")
+        let cards = app.buttons.matching(identifier: "tabs.card")
+        wait(for: [XCTNSPredicateExpectation(predicate: none, object: cards)], timeout: 5)
+        choose(app, "tabs.newTab")
+        expectFocus(app, on: "start.first", "a new private tab's start page")
     }
 
     @MainActor
@@ -614,7 +727,7 @@ nonisolated final class FocusTransitions: XCTestCase {
 
         openMenu(app)
         choose(app, "menu.home")
-        expectFocus(app, on: "start.search", "the start page")
+        expectFocus(app, on: "start.first", "the start page")
         XCUIRemote.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
         app.activate()
@@ -679,7 +792,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     @MainActor
     func testStartPageRows() {
         let app = launch(page: nil)
-        expectFocus(app, on: "start.search", "the start page at launch")
+        expectFocus(app, on: "start.first", "the start page at launch")
         var trail: [String] = []
         for _ in 0..<4 {
             XCUIRemote.shared.press(.down)
@@ -798,7 +911,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.toggleMode")
         expectFocus(app, on: "menu.toggleMode", "Scroll Mode after pressing it")
         choose(app, "menu.home")
-        expectFocus(app, on: "start.search", "the start page after Home")
+        expectFocus(app, on: "start.first", "the start page after Home")
         openMenu(app)
     }
 
@@ -1377,11 +1490,8 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func openNewTab(_ app: XCUIApplication) {
         openMenu(app)
         choose(app, "menu.newTab")
-        // With no home page set, a new tab opens the search screen, with focus on its keyboard.
-        expectFocus(app, notOn: Self.surface, "the search screen of a new tab")
-        Thread.sleep(forTimeInterval: 1)
-        // The first Menu can go to the keyboard; the search screen closes on the next.
-        pressMenu(app, until: ["start.search"])
+        // With no home page set, a new tab opens the start page, with focus on its first item.
+        expectFocus(app, on: "start.first", "the start page of a new tab")
     }
 
     /// Presses Menu, at most six times, until one of `identifiers` holds focus. Each press

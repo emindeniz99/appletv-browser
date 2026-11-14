@@ -1132,7 +1132,8 @@ elements (28):
 
 `press` and `key` answer with `result:` or `error:` and the screen 1.5 s
 later; they exit 1 on an error. Menu buttons are `menu.<action>`, the
-start page's search field `start.search`, All Tabs' buttons `tabs.*`,
+start page's first item `start.first` (where focus starts; with no shelf the
+search field `start.search`), All Tabs' buttons `tabs.*`,
 Settings' rows `settings.*`. `press` first tries the text as an identifier,
 then as a label; labels follow the TV's language, identifiers do not. A
 press activates the control without moving focus, so a check of where

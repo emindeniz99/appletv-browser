@@ -139,11 +139,31 @@ struct FaviconView: View {
     var allowsNetwork = true
     /// A favourite's large icon; its file may be gone from Caches, and then the favicon shows.
     var favoriteIcon: FavoriteIcon? = nil
+    /// For a site tile (DESIGN.md, Layout): a small favicon is not enlarged onto the white plate. It is
+    /// drawn at its own size at most, and one under 64 pixels gives way to the monogram, as on the Top
+    /// Shelf (`SiteMonogram.iconSide`). Lists draw their small icons as they always did.
+    var smallIconsGiveWay = false
 
     @State private var icon: UIImage?
     @State private var largeIcon: UIImage?
 
     private var host: String { URLResolver.displayHost(url) }
+
+    /// The favicon on its white plate. A site icon is drawn for a white page, so it keeps one.
+    @ViewBuilder
+    private func faviconPlate(_ icon: UIImage) -> some View {
+        let room = size * (1 - 2 * 0.18)
+        let pixels = Double(max(icon.size.width, icon.size.height) * icon.scale)
+        let side = smallIconsGiveWay ? SiteMonogram.iconSide(pixels: pixels, room: room, isLarge: false) : room
+        if let side {
+            // The plate is the whole tile: a fitted plate left a frame of the host's monogram colour
+            // round the logo, which is unrelated to it. The icon sits at its own size in the middle.
+            ZStack {
+                RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(.white)
+                Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: side, height: side)
+            }
+        }
+    }
 
     var body: some View {
         let monogram = SiteMonogram.of(host: host)
@@ -161,10 +181,7 @@ struct FaviconView: View {
                     Image(uiImage: largeIcon).resizable().interpolation(.high).scaledToFit()
                 }
             } else if let icon {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(.white)
-                    Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().padding(size * 0.18)
-                }
+                faviconPlate(icon)
             }
         }
         .frame(width: size, height: size)
@@ -192,6 +209,8 @@ struct SiteTile: View {
     var allowsNetwork = true
     /// A favourite's large icon from its site's manifest.
     var icon: FavoriteIcon? = nil
+    /// Set on the first tile of the first shelf, where the start page's focus begins.
+    var focus: FocusState<Bool>.Binding? = nil
     let action: () -> Void
 
     /// The icon's side (DESIGN.md: "icon 132").
@@ -200,23 +219,26 @@ struct SiteTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: StartPageGrid.tileTitleGap) {
-                FaviconView(url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon)
-                    // The system's lift and highlight on the icon alone, whatever it holds (an image
-                    // or a letter); the title stays put.
-                    .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
-                    .hoverEffectDisabled()
-                    .hoverEffect(.highlight)
-                    .overlay(alignment: .topTrailing) {
-                        if let badge {
-                            Image(systemName: badge)
-                                .accessibilityLabel("On Start Page")
-                                .font(.caption2)
-                                .foregroundStyle(Theme.color(.favorite))
-                                .padding(6)
-                                .background(.black.opacity(0.6), in: Circle())
-                                .offset(x: 10, y: -10)
-                        }
+                FaviconView(
+                    url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
+                    smallIconsGiveWay: true
+                )
+                // The system's lift and highlight on the icon alone, whatever it holds (an image
+                // or a letter); the title stays put.
+                .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
+                .hoverEffectDisabled()
+                .hoverEffect(.highlight)
+                .overlay(alignment: .topTrailing) {
+                    if let badge {
+                        Image(systemName: badge)
+                            .accessibilityLabel("On Start Page")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.color(.favorite))
+                            .padding(6)
+                            .background(Theme.color(.badgeDisc), in: Circle())
+                            .offset(x: 10, y: -10)
                     }
+                }
                 VStack(spacing: 2) {
                     Text(title)
                         .font(.caption)
@@ -234,6 +256,7 @@ struct SiteTile: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
+        .startFocus(focus)
         .accessibilityElement(children: .combine)
     }
 }

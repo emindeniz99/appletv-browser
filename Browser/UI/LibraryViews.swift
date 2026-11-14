@@ -11,206 +11,301 @@ import UIKit
 
 // MARK: - Tabs
 
+/// All Tabs (DESIGN.md, All Tabs): a grid of page cards, four to a row, one side of the
+/// "N Tabs | Private N" switch at a time. Focus opens on the current tab's card. Select opens a tab;
+/// holding Select offers Close Tab first, then Close Other Tabs and Add Bookmark. Play/Pause
+/// returns to the page. No swipe closes a card and no close button shows on focus: a hold teaches
+/// itself the first time the screen opens ("Hold Select to close a tab").
 struct TabSwitcherView: View {
     let tabManager: TabManager
+    let library: LibraryStore
     let onSelect: (BrowserTab) -> Void
-    let onNewTab: () -> Void
-    let onNewPrivateTab: () -> Void
+    /// A new tab on the side being shown: a private one on the private side.
+    let onNewTab: (_ isPrivate: Bool) -> Void
     let onReopen: () -> Void
     let dismiss: () -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(380), spacing: 50), count: 4)
-    /// The card with focus, and the one that had it when the thumb landed: a swipe up closes
-    /// that one, since the swipe itself may already have moved focus to the card above.
+    @State private var side: TabSide
     @FocusState private var focusedCard: UUID?
-    @State private var cardAtTouchStart: UUID?
+    @State private var confirmCloseAll = false
+    @State private var hintShown = false
+    /// The phone remote's Back closes a panel through the dismiss registered under this
+    /// (`PanelDismissals`).
+    @State private var dismissalID = UUID()
+
+    init(
+        tabManager: TabManager, library: LibraryStore, onSelect: @escaping (BrowserTab) -> Void,
+        onNewTab: @escaping (_ isPrivate: Bool) -> Void, onReopen: @escaping () -> Void,
+        dismiss: @escaping () -> Void
+    ) {
+        self.tabManager = tabManager
+        self.library = library
+        self.onSelect = onSelect
+        self.onNewTab = onNewTab
+        self.onReopen = onReopen
+        self.dismiss = dismiss
+        _side = State(initialValue: tabManager.order.openingSide(current: tabManager.selectedTab?.id))
+    }
+
+    private var isPrivateSide: Bool { side == .private }
+    private var shown: [BrowserTab] { tabManager.tabs(on: side) }
+    /// Where focus starts: the current tab's card when it is on this side, else the first card.
+    private var startCard: UUID? {
+        let current = tabManager.selectedTab?.id
+        return shown.contains { $0.id == current } ? current : shown.first?.id
+    }
 
     var body: some View {
-        PanelContainer(title: "Tabs", dismiss: dismiss) {
-            HStack(spacing: 24) {
-                Button {
-                    onNewTab()
-                } label: {
-                    Label("New Tab", systemImage: "plus")
-                }
-                .accessibilityIdentifier("tabs.newTab")
-                Button {
-                    onNewPrivateTab()
-                } label: {
-                    Label {
-                        Text("New Private Tab")
-                    } icon: {
-                        Image(systemName: "eye.slash.fill").foregroundStyle(.purple)
-                    }
-                }
-                .accessibilityIdentifier("tabs.newPrivateTab")
-                if !tabManager.recentlyClosed.isEmpty {
-                    Button {
-                        onReopen()
-                    } label: {
-                        Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward")
-                    }
-                    .accessibilityIdentifier("tabs.reopen")
-                }
-                Button {
-                    tabManager.closeAll()
-                    dismiss()
-                } label: {
-                    DestructiveLabel("Close All", systemImage: "xmark")
-                }
-                .accessibilityIdentifier("tabs.closeAll.destructive")
+        ZStack(alignment: .bottom) {
+            (isPrivateSide ? Theme.color(.surfacePrivate) : Theme.backdrop).ignoresSafeArea()
+            // The one panel style: the title on the safe area's top leading corner, the controls
+            // trailing on its line, the grid under it on the full 1760 pt.
+            PanelLayout(title: Text("All Tabs"), width: .full, accessory: { headerControls }, content: { content })
+            HintToast(
+                text: "Hold Select to close a tab", spoken: String(localized: "Hold Select to close a tab"),
+                isShown: $hintShown
+            )
+            .padding(.bottom, StartPageGrid.safeTop)
+        }
+        .onExitCommand(perform: dismiss)
+        .onPlayPauseCommand(perform: dismiss)
+        .onAppear {
+            PanelDismissals.add(dismissalID, dismiss)
+            focusedCard = startCard
+            if TeachingHintStore.takeFirstTime(.holdToCloseInAllTabs) { withAnimation { hintShown = true } }
+        }
+        .onDisappear { PanelDismissals.remove(dismissalID) }
+        .alert(closeAllTitle, isPresented: $confirmCloseAll) {
+            Button(closeAllName, role: .destructive) {
+                tabManager.closeAll(on: side)
+                dismiss()
             }
-        } content: {
+            .accessibilityIdentifier("tabs.closeAllConfirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    // MARK: Header
+
+    private var headerControls: some View {
+        HStack(spacing: 30) {
+            SegmentSwitch(
+                segments: [
+                    SwitchSegment(
+                        id: TabSide.normal, title: TabSwitchWords.normal(tabManager.order.count(on: .normal)),
+                        identifier: "tabs.side.normal"),
+                    SwitchSegment(
+                        id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
+                        identifier: "tabs.side.private"),
+                ], selection: $side)
+            Button {
+                onNewTab(isPrivateSide)
+            } label: {
+                Label("New Tab", systemImage: "plus")
+            }
+            .accessibilityIdentifier("tabs.newTab")
+            Menu {
+                Button {
+                    onReopen()
+                } label: {
+                    Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward")
+                }
+                .disabled(isPrivateSide || tabManager.recentlyClosed.isEmpty)
+                Button(role: .destructive) {
+                    confirmCloseAll = true
+                } label: {
+                    Label(closeAllName, systemImage: "xmark")
+                }
+                .disabled(shown.isEmpty)
+            } label: {
+                Label("More", systemImage: "ellipsis")
+            }
+            .accessibilityLabel("More")
+            // A phone cannot open the system's menu (activating it does nothing), so its two items are
+            // accessibility actions too, which the phone lists under More (docs/remote.md).
+            .modifier(
+                OptionalAction(title: Text(closeAllName), isOn: !shown.isEmpty) { confirmCloseAll = true }
+            )
+            .modifier(
+                OptionalAction(
+                    title: Text("Reopen Closed Tab"), isOn: !isPrivateSide && !tabManager.recentlyClosed.isEmpty,
+                    action: onReopen)
+            )
+            .accessibilityIdentifier("tabs.more")
+        }
+    }
+
+    /// What Close All closes, said in the button: "Close All 2 Tabs", or "Close All Private Tabs" on the
+    /// private side.
+    private var closeAllName: String {
+        isPrivateSide
+            ? String(localized: "Close All Private Tabs") : String(localized: "Close All \(shown.count) Tabs")
+    }
+
+    private var closeAllTitle: LocalizedStringKey {
+        isPrivateSide ? "Close all private tabs?" : "Close all tabs?"
+    }
+
+    // MARK: Cards
+
+    @ViewBuilder
+    private var content: some View {
+        if shown.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Spacer()
+                Label("Private Browsing", systemImage: "hand.raised.fill").font(.title3)
+                Text("Pages in this tab leave no history, cookies or saved tabs.")
+                    .font(.body).foregroundStyle(Theme.color(.secondary))
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+            .accessibilityElement(children: .combine)
+        } else {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 60) {
-                    ForEach(tabManager.tabs) { tab in
-                        TabCard(tab: tab, isSelected: tab.id == tabManager.selectedTab?.id) { onSelect(tab) }
-                            .focused($focusedCard, equals: tab.id)
-                            .onPlayPauseCommand { close(tab) }
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    close(tab)
-                                } label: {
-                                    Label("Close Tab", systemImage: "xmark")
-                                }
-                            }
-                            .transition(
-                                .asymmetric(insertion: .opacity, removal: .move(edge: .top).combined(with: .opacity)))
+                LazyVGrid(
+                    columns: StartPageGrid.columns(StartPageShelf.pageCardColumns, width: StartPageGrid.pageCardWidth),
+                    alignment: .leading, spacing: StartPageGrid.gutter
+                ) {
+                    ForEach(shown) { tab in
+                        TabCard(
+                            tab: tab, isCurrent: tab.id == tabManager.selectedTab?.id, canBookmark: canBookmark(tab),
+                            onOpen: { onSelect(tab) }, onClose: { close(tab) },
+                            onCloseOthers: { closeOthers(than: tab) }, onBookmark: { bookmark(tab) }
+                        )
+                        .focused($focusedCard, equals: tab.id)
+                        .transition(.asymmetric(insertion: .opacity, removal: .opacity))
                     }
                 }
-                .padding(.vertical, 40)
+                .padding(.vertical, StartPageGrid.titleGap)
             }
-            // Let the focused card's lift effect draw past the scroll view's edges.
+            // Let the focused card's lift draw past the scroll view's edges.
             .scrollClipDisabled()
-            .background {
-                SwipeUpDetector(
-                    onTouchStart: { cardAtTouchStart = focusedCard },
-                    onSwipeUp: {
-                        guard let id = cardAtTouchStart, let tab = tabManager.tabs.first(where: { $0.id == id })
-                        else { return }
-                        close(tab)
-                    })
-            }
+            .focusSection()
+            .defaultFocus($focusedCard, startCard)
         }
     }
 
-    /// Closes `tab` with its card sliding up and out, and keeps focus in the grid on the card that
-    /// takes its place (the last card when it was the last).
+    /// Closes `tab`, and keeps focus in the grid on the card that takes its place (the last card
+    /// when it was the last).
     private func close(_ tab: BrowserTab) {
-        guard let index = tabManager.tabs.firstIndex(where: { $0 === tab }) else { return }
-        withAnimation(.easeInOut(duration: 0.3)) { tabManager.close(tab) }
-        let tabs = tabManager.tabs
-        guard !tabs.isEmpty else { return }
-        focusedCard = tabs[min(index, tabs.count - 1)].id
+        guard let index = shown.firstIndex(where: { $0 === tab }) else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { tabManager.close(tab) }
+        let rest = shown
+        guard !rest.isEmpty else {
+            // The last card of the private side: back to the tabs that are left.
+            side = tabManager.tabs(on: .normal).isEmpty ? side : .normal
+            focusedCard = startCard
+            return
+        }
+        focusedCard = rest[min(index, rest.count - 1)].id
     }
+
+    private func closeOthers(than tab: BrowserTab) {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            for other in shown where other !== tab { tabManager.close(other) }
+        }
+        focusedCard = tab.id
+    }
+
+    /// A page the person can keep: a normal tab with a page that is not a bookmark yet. A private
+    /// tab leaves nothing behind unless the person bookmarks it from its own page.
+    private func canBookmark(_ tab: BrowserTab) -> Bool {
+        !tab.isPrivate && tab.url != nil && !library.isBookmarked(tab.url)
+            && !ProfileContext.current.isGuest
+    }
+
+    private func bookmark(_ tab: BrowserTab) {
+        guard let url = tab.url, canBookmark(tab) else { return }
+        _ = library.toggleBookmark(title: tab.displayTitle, url: url)
+    }
+
 }
 
-/// Watches the touch surface while the Tabs grid shows: tells when a touch starts, and when it
-/// ends in a swipe up. Attached to the window, since a touch on tvOS goes to the focused view and
-/// its ancestors, never to a background view; removed when the grid goes.
-private struct SwipeUpDetector: UIViewRepresentable {
-    let onTouchStart: () -> Void
-    let onSwipeUp: () -> Void
-
-    func makeUIView(context: Context) -> DetectorView {
-        let view = DetectorView()
-        view.isUserInteractionEnabled = false
-        return view
-    }
-
-    func updateUIView(_ view: DetectorView, context: Context) {
-        view.onTouchStart = onTouchStart
-        view.onSwipeUp = onSwipeUp
-    }
-
-    final class DetectorView: UIView {
-        var onTouchStart: () -> Void = {}
-        var onSwipeUp: () -> Void = {}
-        private lazy var swipe: UISwipeGestureRecognizer = {
-            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
-            swipe.direction = .up
-            swipe.cancelsTouchesInView = false
-            return swipe
-        }()
-        private lazy var touchStart: TouchStartRecognizer = {
-            let recognizer = TouchStartRecognizer { [weak self] in self?.onTouchStart() }
-            recognizer.cancelsTouchesInView = false
-            recognizer.delaysTouchesBegan = false
-            return recognizer
-        }()
-
-        override func willMove(toWindow newWindow: UIWindow?) {
-            super.willMove(toWindow: newWindow)
-            window?.removeGestureRecognizer(swipe)
-            window?.removeGestureRecognizer(touchStart)
-            newWindow?.addGestureRecognizer(swipe)
-            newWindow?.addGestureRecognizer(touchStart)
-        }
-
-        @objc private func swiped(_ recognizer: UISwipeGestureRecognizer) {
-            if recognizer.state == .recognized { onSwipeUp() }
-        }
-    }
-
-    /// Reports a touch landing, then steps aside: it never recognizes, so nothing else waits on it.
-    final class TouchStartRecognizer: UIGestureRecognizer {
-        private let began: () -> Void
-
-        init(began: @escaping () -> Void) {
-            self.began = began
-            super.init(target: nil, action: nil)
-        }
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            began()
-            state = .failed
-        }
-    }
-}
-
+/// A page card (DESIGN.md, Layout: 410 × 231 with its title under it): the page's picture, else its
+/// site's colour and icon, the system's lift on the picture alone. The current tab has an accent dot
+/// before its title and nothing else: it does not grow and has no outline. A private tab's card is
+/// the same card, on the private side; it carries no badge and its picture is not tinted.
 private struct TabCard: View {
     let tab: BrowserTab
-    let isSelected: Bool
-    let action: () -> Void
+    let isCurrent: Bool
+    let canBookmark: Bool
+    let onOpen: () -> Void
+    let onClose: () -> Void
+    let onCloseOthers: () -> Void
+    let onBookmark: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 0) {
-                ZStack {
-                    Color.black
-                    if let snapshot = tab.snapshot, tab.url != nil {
-                        Image(uiImage: snapshot).resizable().scaledToFill().accessibilityHidden(true)
-                    } else if let url = tab.url {
-                        FaviconView(url: url, size: 90, allowsNetwork: !tab.isPrivate)
-                    } else {
-                        Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
-                            .font(.title2).foregroundStyle(.secondary)
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: StartPageGrid.cardTitleGap) {
+                art
+                    .frame(width: StartPageGrid.pageCardWidth, height: StartPageGrid.pageCardHeight)
+                    .clipShape(RadiusToken.md.shape)
+                    // The system's lift and highlight on the card alone; the title stays put.
+                    .contentShape(.hoverEffect, RadiusToken.md.shape)
+                    .hoverEffectDisabled()
+                    .hoverEffect(.highlight)
+                HStack(spacing: 12) {
+                    if isCurrent {
+                        Circle().fill(Theme.accent).frame(width: 12, height: 12)
                             .accessibilityHidden(true)
                     }
-                    // Private cards sit a few shades darker, with a purple wash.
-                    if tab.isPrivate {
-                        LinearGradient(
-                            colors: [Color.purple.opacity(0.45), Color.black.opacity(0.35)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing)
-                    }
+                    Text(tab.displayTitle).font(.caption).lineLimit(1)
                 }
-                .overlay(alignment: .topLeading) {
-                    if tab.isPrivate { PrivatePill(font: .caption2).padding(12) }
-                }
-                .frame(width: 380, height: 214)
-                .clipped()
-                HStack(spacing: 12) {
-                    if isSelected { Circle().fill(Theme.accent).frame(width: 12, height: 12) }
-                    Text(tab.displayTitle).font(.caption2).lineLimit(1)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .frame(width: 380, alignment: .leading)
+                .frame(width: StartPageGrid.pageCardWidth, alignment: .leading)
             }
         }
-        .buttonStyle(.card)
+        .buttonStyle(.borderless)
+        // What holding Select offers, as the system's own menu...
+        .contextMenu {
+            Button(role: .destructive, action: onClose) {
+                Label("Close Tab", systemImage: "xmark")
+            }
+            Button(action: onCloseOthers) {
+                Label("Close Other Tabs", systemImage: "xmark.square")
+            }
+            if canBookmark {
+                Button(action: onBookmark) {
+                    Label("Add Bookmark", systemImage: "book")
+                }
+            }
+        }
+        // ...and the same as accessibility actions, which VoiceOver lists and the phone remote
+        // presses: a phone cannot hold Select (docs/remote.md, The screen list).
+        // SwiftUI lists the last one first, so these are declared in the menu's order backwards.
+        .modifier(OptionalAction(title: Text("Add Bookmark"), isOn: canBookmark, action: onBookmark))
+        .accessibilityAction(named: Text("Close Other Tabs"), onCloseOthers)
+        .accessibilityAction(named: Text("Close Tab"), onClose)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tabs.card")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    private var art: some View {
+        ZStack {
+            if let snapshot = tab.snapshot, tab.url != nil {
+                Image(uiImage: snapshot).resizable().scaledToFill().accessibilityHidden(true)
+            } else if let url = tab.url {
+                Theme.color(SiteMonogram.of(host: URLResolver.displayHost(url)).background)
+                FaviconView(url: url, size: 96, allowsNetwork: !tab.isPrivate)
+            } else {
+                Theme.color(.surfaceRaised)
+                Image(systemName: tab.isPrivate ? "hand.raised.fill" : "house.fill")
+                    .font(.title2).foregroundStyle(Theme.color(.secondary))
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// An accessibility action that is there only while it applies.
+private struct OptionalAction: ViewModifier {
+    let title: Text
+    let isOn: Bool
+    let action: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn { content.accessibilityAction(named: title, action) } else { content }
     }
 }
 
@@ -221,18 +316,22 @@ struct BookmarksView: View {
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(250), spacing: 40), count: 6)
-
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
             if library.bookmarks.isEmpty {
                 emptyState(icon: "star", text: "Press Play/Pause on any page and choose Favorite to save it here.")
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 50) {
+                    // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
+                    LazyVGrid(
+                        columns: StartPageGrid.columns(
+                            StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                        alignment: .leading, spacing: StartPageGrid.gutter
+                    ) {
                         ForEach(library.bookmarks) { bookmark in
                             SiteTile(
                                 title: bookmark.tileTitle, url: bookmark.url,
+                                subtitle: URLResolver.displayHost(bookmark.url),
                                 badge: bookmark.isFavorite ? "star.fill" : nil, icon: bookmark.icon
                             ) { onOpen(bookmark.url) }
                             .contextMenu {
@@ -256,7 +355,7 @@ struct BookmarksView: View {
                             }
                         }
                     }
-                    .padding(.vertical, 40)
+                    .padding(.vertical, StartPageGrid.titleGap)
                 }
                 .scrollClipDisabled()
                 Text("Press and hold a bookmark for more options.")
@@ -289,6 +388,8 @@ struct HistoryView: View {
     private static let readAllFrom = 40
 
     var body: some View {
+        // The list keeps the leading 1160 pt column; nothing to list centres on the screen, so its
+        // message is drawn over the whole panel, not under the header.
         PanelContainer(title: "History", width: .list, dismiss: dismiss) {
             if !entries.isEmpty {
                 Button {
@@ -299,12 +400,10 @@ struct HistoryView: View {
                 .accessibilityIdentifier("history.clear.destructive")
             }
         } content: {
-            if entries.isEmpty {
-                emptyState(icon: "clock", text: "Pages you visit will appear here.")
-            } else {
+            if !entries.isEmpty {
                 List {
                     ForEach(groups, id: \.title) { group in
-                        Section(group.title) {
+                        Section {
                             ForEach(group.entries) { entry in
                                 Button {
                                     onOpen(entry.url)
@@ -324,6 +423,8 @@ struct HistoryView: View {
                                     }
                                 }
                             }
+                        } header: {
+                            groupHeader(group.title)
                         }
                     }
                     if entries.count == limit {
@@ -333,6 +434,11 @@ struct HistoryView: View {
                         }
                     }
                 }
+            }
+        }
+        .overlay {
+            if entries.isEmpty {
+                emptyState(icon: "clock", text: "Pages you visit will appear here.")
             }
         }
         .onAppear(perform: reload)
@@ -347,6 +453,17 @@ struct HistoryView: View {
     private func reload() {
         entries = library.history(limit: limit)
         readAllIDs = Set(entries.dropFirst(min(Self.readAllFrom, max(0, entries.count - 1))).map(\.id))
+    }
+
+    /// The look of Settings' list headers (uppercase, secondary, 29 pt) with room above the first
+    /// row, so the focus platter never touches a descender. A `List` draws its own header large.
+    private func groupHeader(_ title: String) -> some View {
+        Text(title)
+            .textCase(.uppercase)
+            .font(.subheadline)
+            .foregroundStyle(Theme.color(.secondary))
+            .padding(.bottom, 24)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func row(_ entry: HistoryEntry) -> some View {

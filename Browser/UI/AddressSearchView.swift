@@ -32,16 +32,20 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     private let onSubmit: (String) -> Void
     private let onDismiss: () -> Void
 
+    /// A private tab's search screen is on the private surface (DESIGN.md, Private browsing).
+    private let isPrivate: Bool
+
     init(
         library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, initialText: String? = nil,
-        onSubmit: @escaping (String) -> Void, onOpen: @escaping (URL) -> Void, dismiss: @escaping () -> Void
+        page: FindOnPage? = nil, onSubmit: @escaping (String) -> Void, onOpen: @escaping (URL) -> Void,
+        dismiss: @escaping () -> Void
     ) {
         let query = AddressQuery()
         if let initialText { query.text = initialText }
         let results = UIHostingController(
             rootView: AddressSearchResults(
-                query: query, library: library, settings: settings, isPrivate: isPrivate, onSubmit: onSubmit,
-                onOpen: onOpen))
+                query: query, library: library, settings: settings, isPrivate: isPrivate, page: page,
+                onSubmit: onSubmit, onOpen: onOpen))
         results.view.backgroundColor = .clear
         let search = UISearchController(searchResultsController: results)
         search.searchBar.placeholder = String(localized: "Search or enter website")
@@ -53,6 +57,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         // The field starts with the text (Edit Address); after this only the field writes it.
         if let initialText { search.searchBar.text = initialText }
         self.query = query
+        self.isPrivate = isPrivate
         self.onSubmit = onSubmit
         self.onDismiss = dismiss
         super.init(searchController: search)
@@ -68,7 +73,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     override func viewDidLoad() {
         super.viewDidLoad()
         // Solid like the other panels; the page does not show through.
-        view.backgroundColor = Theme.uiColor(.neutral)
+        view.backgroundColor = Theme.uiColor(isPrivate ? .surfacePrivate : .neutral)
     }
 
     func updateSearchResults(for searchController: UISearchController) {
@@ -92,63 +97,57 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     }
 }
 
-/// The rows under the search keyboard: go to or search for the text, the engine's suggestions,
-/// and matching bookmarks and history.
+/// What the page behind the search screen offers: whether one is open, how many times the typed
+/// words are on it, and a way to start Find with them.
+struct FindOnPage {
+    let countMatches: (String) async -> Int
+    let find: (String) -> Void
+}
+
+/// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
+/// Favorites as site tiles, then the pages visited last. While typing, in this order
+/// (`SearchSuggestions.rows`): the row Return acts on, the top hit, Bookmarks and History, the
+/// engine's suggestions, then Find on This Page when a page is open. Every row is a system card
+/// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
 struct AddressSearchResults: View {
     let query: AddressQuery
     let library: LibraryStore
     let settings: BrowserSettings
     /// A private tab never sends what is typed to the search engine.
     let isPrivate: Bool
+    /// Nil when no page is open.
+    let page: FindOnPage?
     let onSubmit: (String) -> Void
     let onOpen: (URL) -> Void
 
     @State private var suggestions: [String] = []
     /// Bookmarks and history matching the text, fetched once per change of the text.
-    @State private var local: [HistoryEntry] = []
+    @State private var local: [SiteMatch] = []
+    /// How many times the typed words are on the page; nil until counted.
+    @State private var pageMatches: Int?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if let keyword = settings.searchEngines.keywordSearch(trimmed) {
-                    // `<keyword> <words>`: the keyword's engine, for the words after it.
-                    resultButton(
-                        icon: "magnifyingglass",
-                        title: String(localized: "Search \(keyword.engine.name) for “\(keyword.words)”"),
-                        subtitle: nil
-                    ) { onSubmit(trimmed) }
-                } else if !trimmed.isEmpty {
-                    resultButton(
-                        icon: looksLikeURL ? "globe" : "magnifyingglass",
-                        title: looksLikeURL
-                            ? String(localized: "Go to \(trimmed)")
-                            : String(localized: "Search \(settings.searchEngine.name) for “\(trimmed)”"),
-                        subtitle: nil
-                    ) { onSubmit(trimmed) }
+                if isPrivate {
+                    Label("Private", systemImage: "hand.raised.fill")
+                        .font(.callout)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .accessibilityIdentifier("search.private")
                 }
-                if !suggestions.isEmpty {
-                    SectionHeader(title: "\(settings.searchEngine.name) Suggestions")
-                    ForEach(suggestions, id: \.self) { suggestion in
-                        resultButton(icon: "magnifyingglass", title: suggestion, subtitle: nil) {
-                            onSubmit(suggestion)
-                        }
-                    }
-                }
-                if !local.isEmpty {
-                    SectionHeader(title: trimmed.isEmpty ? "Recent" : "Bookmarks & History")
-                    ForEach(local) { entry in
-                        resultButton(
-                            icon: "clock.arrow.circlepath",
-                            title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title,
-                            subtitle: entry.url.absoluteString
-                        ) { onOpen(entry.url) }
-                    }
+                if trimmed.isEmpty {
+                    beforeTyping
+                } else {
+                    typed
                 }
             }
-            .padding(.horizontal, 90)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // No side padding: the search container already insets its results by the safe area's
+            // 80 points (measured: rows at x 160 with it), which is what the grid and the column need.
             .padding(.vertical, 30)
         }
         .task(id: query.text) { await loadSuggestions(for: query.text) }
+        .task(id: query.text) { await countOnPage() }
         .onChange(of: query.text, initial: true) { local = library.matches(for: trimmed) }
         // A search reads the rest of history; its matches come in when it has arrived.
         .onChange(of: library.historyRevision) { local = library.matches(for: trimmed) }
@@ -156,31 +155,166 @@ struct AddressSearchResults: View {
 
     private var trimmed: String { query.text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var looksLikeURL: Bool {
-        let url = URLResolver.url(from: trimmed, engine: settings.searchEngine)
-        return url != settings.searchEngine.searchURL(for: trimmed)
+    // MARK: Before typing
+
+    /// Favorites as site tiles: this is what lets the toolbar go without a Home button. Then the
+    /// pages visited last, never in a private tab.
+    @ViewBuilder
+    private var beforeTyping: some View {
+        if !library.favorites.isEmpty {
+            SectionHeader(title: "Favorites")
+            LazyVGrid(
+                columns: StartPageGrid.columns(StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                alignment: .leading, spacing: StartPageGrid.gutter
+            ) {
+                ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in
+                    SiteTile(
+                        title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
+                        allowsNetwork: !isPrivate, icon: favorite.icon
+                    ) {
+                        onOpen(favorite.url)
+                    }
+                }
+            }
+            .padding(.vertical, StartPageGrid.titleGap)
+        }
+        if !isPrivate, !local.isEmpty {
+            SectionHeader(title: "Recent")
+            column { ForEach(local) { siteRow($0) } }
+        }
     }
 
-    private func resultButton(icon: String, title: String, subtitle: String?, action: @escaping () -> Void) -> some View
+    // MARK: Typed
+
+    private var rows: [SearchRow] {
+        SearchSuggestions.rows(
+            for: query.text, engines: settings.searchEngines, sites: local, suggestions: suggestions,
+            pageIsOpen: page != nil)
+    }
+
+    @ViewBuilder
+    private var typed: some View {
+        let rows = rows
+        let lead = rows.filter { row in
+            switch row {
+            case .keywordSearch, .goTo, .search, .topHit: true
+            default: false
+            }
+        }
+        let sites = rows.compactMap { row -> SiteMatch? in
+            if case .site(let site) = row { site } else { nil }
+        }
+        let guesses = rows.compactMap { row -> String? in
+            if case .suggestion(let text) = row { text } else { nil }
+        }
+        column {
+            ForEach(lead) { row in view(for: row) }
+        }
+        if !sites.isEmpty {
+            SectionHeader(title: "Bookmarks & History")
+            column { ForEach(sites) { siteRow($0) } }
+        }
+        if !guesses.isEmpty {
+            SectionHeader(title: "\(settings.searchEngine.name) Suggestions")
+            column {
+                ForEach(guesses, id: \.self) { guess in
+                    resultButton(icon: "magnifyingglass", title: guess) { onSubmit(guess) }
+                }
+            }
+        }
+        if rows.contains(.findOnPage) {
+            column { view(for: .findOnPage) }
+        }
+    }
+
+    @ViewBuilder
+    private func view(for row: SearchRow) -> some View {
+        switch row {
+        case .keywordSearch(let engine, let words):
+            resultButton(icon: "magnifyingglass", title: String(localized: "Search \(engine) for “\(words)”")) {
+                onSubmit(trimmed)
+            }
+        case .goTo(let text):
+            resultButton(icon: "globe", title: String(localized: "Go to \(text)")) { onSubmit(trimmed) }
+        case .search(let engine, let text):
+            resultButton(icon: "magnifyingglass", title: String(localized: "Search \(engine) for “\(text)”")) {
+                onSubmit(trimmed)
+            }
+        case .topHit(let site):
+            siteRow(site)
+        case .site(let site):
+            siteRow(site)
+        case .suggestion(let text):
+            resultButton(icon: "magnifyingglass", title: text) { onSubmit(text) }
+        case .findOnPage:
+            resultButton(
+                icon: "text.magnifyingglass", title: String(localized: "Find on This Page"),
+                value: pageMatches.map {
+                    $0 == 0 ? String(localized: "No matches") : String(localized: "\($0) matches")
+                }
+            ) {
+                page?.find(trimmed)
+            }
+            .accessibilityIdentifier("search.find")
+        }
+    }
+
+    // MARK: Rows
+
+    /// The list's column: 1160 points, its leading edge on the safe area (DESIGN.md, Layout).
+    private func column<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 20) { rows() }
+            .frame(width: CGFloat(SpacingToken.listColumn.value), alignment: .leading)
+    }
+
+    private func siteRow(_ site: SiteMatch) -> some View {
+        Button {
+            onOpen(site.url)
+        } label: {
+            HStack(spacing: 24) {
+                FaviconView(url: site.url, size: 56, allowsNetwork: !isPrivate)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(site.displayTitle).font(.callout).lineLimit(1)
+                    Text(URLResolver.displayHost(site.url)).font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if site.isBookmark {
+                    Image(systemName: "star.fill").foregroundStyle(Theme.color(.favorite))
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 30)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.card)
+        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func resultButton(icon: String, title: String, value: String? = nil, action: @escaping () -> Void)
+        -> some View
     {
         Button(action: action) {
             HStack(spacing: 24) {
-                Image(systemName: icon).font(.body).frame(width: 40)
+                Image(systemName: icon).font(.body).frame(width: 56)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.callout).lineLimit(1)
-                    if let subtitle {
-                        Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                Text(title).font(.callout).lineLimit(1)
+                Spacer(minLength: 0)
+                if let value {
+                    Text(value).font(.caption2).foregroundStyle(Theme.color(.secondary))
                 }
-                Spacer()
             }
             .padding(.horizontal, 30)
             .padding(.vertical, 18)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.card)
+        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
     }
+
+    // MARK: Loading
 
     private func loadSuggestions(for query: String) async {
         guard
@@ -195,6 +329,20 @@ struct AddressSearchResults: View {
         let results = await SuggestionService.suggestions(for: request)
         guard !Task.isCancelled else { return }
         suggestions = results
+    }
+
+    /// Counts the typed words on the page, after the typing settles.
+    private func countOnPage() async {
+        guard let page, !trimmed.isEmpty else {
+            pageMatches = nil
+            return
+        }
+        pageMatches = nil
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let count = await page.countMatches(trimmed)
+        guard !Task.isCancelled else { return }
+        pageMatches = count
     }
 }
 

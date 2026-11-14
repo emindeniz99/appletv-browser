@@ -1743,6 +1743,20 @@ identifiers, and on an alert action whose title is not the app's own words
 (a localized string or a plain literal) in a function without
 `markPageWords`.
 
+A phone cannot hold Select, so what holding it offers is listed as rows. A
+control with accessibility custom actions (an All Tabs card: Close Tab, Close
+Other Tabs, Add Bookmark; a Tab History page: Open in New Tab) gets one row
+for each action right under it, named for the action, with the control's label
+as the hint line. The app declares the actions next to the held menu, in the
+same order (`AgentSnapshot.Element.actions`, read from
+`accessibilityCustomActions`; `RemoteScreen.Listing.actions`), and a tap runs
+the action's handler (`AgentInspector.perform(customAction:of:)`). The system's menus (All Tabs' More) cannot be pressed by the phone at all (activating
+them does nothing), so their items are actions on the control too. The rows go
+through the same private-tab checks as the control, so a private card gives the
+phone nothing. Checked on 2026-11-14 in the tvOS 27.2 simulator: the quick e2e's
+`held menu` section presses a listed Close Tab on the phone and the tab closes.
+Agent access (`wb ui`) shows the actions on the element's line.
+
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
 button goes down on the TV (a recognizer on the window notes every press

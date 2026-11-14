@@ -15,10 +15,21 @@ struct FindBarView: View {
     let onStep: (Int) async -> String
     let dismiss: () -> Void
 
-    @State private var text = ""
+    @State private var text: String
     @State private var status = ""
     @State private var hasMatches = false
     @FocusState private var fieldFocused: Bool
+
+    /// `initialText` is searched for as the bar opens (Find on This Page, from the search screen).
+    init(
+        initialText: String = "", onFind: @escaping (String) async -> Int, onStep: @escaping (Int) async -> String,
+        dismiss: @escaping () -> Void
+    ) {
+        self.onFind = onFind
+        self.onStep = onStep
+        self.dismiss = dismiss
+        _text = State(initialValue: initialText)
+    }
 
     var body: some View {
         VStack {
@@ -65,7 +76,10 @@ struct FindBarView: View {
             .padding(.horizontal, 80)
             .padding(.bottom, 50)
         }
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            if !text.isEmpty { search() }
+        }
         .onExitCommand(perform: dismiss)
     }
 
