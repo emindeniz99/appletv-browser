@@ -809,12 +809,15 @@ struct ChoiceRow<Value: Hashable>: View {
     @FocusState private var isFocused: Bool
     @State private var rowID = UUID()
     @Environment(ChoiceStepper.self) private var stepper
+    /// The page's picture, which its list of choices keeps (DESIGN.md, Panels and Settings): a
+    /// pushed page does not see the environment of the page that pushed it.
+    @Environment(\.panelPicture) private var picture
 
     private var currentName: String { choices.first { $0.1 == selection }?.0 ?? "" }
 
     var body: some View {
         NavigationLink {
-            ChoiceList(title: title, selection: $selection, choices: choices, color: color)
+            ChoiceList(title: title, selection: $selection, choices: choices, color: color, picture: picture)
         } label: {
             ChoiceRowLabel(
                 title: title, about: about, value: currentName, dot: color.map { $0(selection) })
@@ -879,7 +882,11 @@ private struct ChoiceRowLabel: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 RowTitle(title: title, about: about)
-                valueLine
+                // Under the label, aligned with it: the ‹ › come only with focus here, which
+                // does not change the row's height.
+                Text(verbatim: isFocused ? "‹ \(value) ›" : value)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(value)
             }
         }
     }
@@ -969,6 +976,8 @@ struct ChoiceList<Value: Hashable>: View {
     @Binding var selection: Value
     let choices: [(String, Value)]
     var color: ((Value) -> Color)?
+    /// The picture of the page that opened it.
+    var picture: PanelPicture?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -991,7 +1000,7 @@ struct ChoiceList<Value: Hashable>: View {
                 .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
             }
         }
-        .panelPage(title)
+        .panelPage(title, picture: picture)
         // Menu goes back a page. In This Site it closed the whole panel instead
         // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
         // handler wins over the panel's own.

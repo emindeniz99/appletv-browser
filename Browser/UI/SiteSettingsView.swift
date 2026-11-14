@@ -524,7 +524,7 @@ struct WebsiteSettingsView: View {
                 }
             }
         }
-        .panelPage("Website Settings")
+        .panelPage("Website Settings", picture: .symbol(SettingsPage.general.symbol))
         .onAppear { items = WebsiteSettings.items() }
     }
 

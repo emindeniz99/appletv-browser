@@ -137,7 +137,7 @@ private struct InstallPage: View {
 
     var body: some View {
         UserscriptInstallView(url: url, updating: updating) { _ in dismiss() }
-            .panelPage(updating == nil ? "Install Userscript" : "Check for Updates")
+            .panelPage(updating == nil ? "Install Userscript" : "Check for Updates", picture: .symbol("curlybraces"))
     }
 }
 
@@ -198,7 +198,7 @@ struct UserscriptDetailView: View {
                     }
                 }
             }
-            .panelPage(script.name)
+            .panelPage(script.name, picture: .symbol("curlybraces"))
             .onAppear { storedBytes = library.storedBytes(script.id) }
         }
     }
@@ -227,7 +227,7 @@ private struct SiteCSSEditor: View {
                 if let message { Text(message).foregroundStyle(.orange) }
             }
         }
-        .panelPage("Add CSS for a Site")
+        .panelPage("Add CSS for a Site", picture: .symbol("curlybraces"))
     }
 
     private func add() {

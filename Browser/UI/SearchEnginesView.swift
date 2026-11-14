@@ -218,7 +218,8 @@ private struct EngineEditView: View {
             .panelPage(
                 builtIn != nil
                     ? String(localized: "Change Keyword")
-                    : name.isEmpty ? String(localized: "Add Search Engine") : name)
+                    : name.isEmpty ? String(localized: "Add Search Engine") : name,
+                picture: .symbol("magnifyingglass"))
         }
         .onAppear {
             if case .edit(let engine) = edit {

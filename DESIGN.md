@@ -100,6 +100,11 @@ typography:
     fontSize: 57px
     fontWeight: 500
     lineHeight: 66px
+  title-2-bold:
+    fontFamily: SF Pro
+    fontSize: 57px
+    fontWeight: 700
+    lineHeight: 66px
   title-3:
     fontFamily: SF Pro
     fontSize: 48px
@@ -290,7 +295,7 @@ components:
     typography: "{typography.title-2}"
   list-panel-title:
     textColor: "{colors.secondary}"
-    typography: "{typography.title-2}"
+    typography: "{typography.title-2-bold}"
   list-panel-picture:
     backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.secondary}"
@@ -888,15 +893,20 @@ Filters, Userscripts, Extensions, a list of choices), Website Settings,
 Profiles and the profile editor. They follow tvOS's own Settings (owner,
 2026-11-14):
 
-- **The title is centred** on the screen, in Title 2 and `secondary`, on
+- **The title is centred** on the screen, in Title 2 Bold and `secondary`
+  (tvOS's own Settings title is visibly bolder than Medium), on
   the safe area's top edge. It is a label, not a control.
 - **The list is 780 pt wide on the trailing half**, from x 1060 to the
   safe area's trailing edge at 1840. Its first row starts 188 pt from the
   top of the screen. Only the list scrolls; the title and the leading
   half stay where they are.
-- **Rows are the system's** (`Form`, `List`), 66 pt or taller, the value
-  in `secondary`, footnotes in Caption 1. We set no font and no inset on
-  them. Section headers are the system's too, uppercase and grey.
+- **Rows are the system's** (`Form`), 66 pt or taller, the value in
+  `secondary`, footnotes in Caption 1. Their labels and values are in
+  Headline (38 pt), as tvOS's own Settings sets them; the system's row
+  is 31 pt otherwise. The row's inset stays the system's (about 20 pt;
+  tvOS's own is 30): a `Form` sets it per row, and we do not restyle
+  system rows to move it. Section headers are the system's too,
+  uppercase and grey.
 - **The leading half shows a picture**: a 540 pt plate in `surface-raised`
   with the icon shape, its top at 237 pt, centred between the screen's
   leading edge and the list (x 530). On it, one SF Symbol at 200 pt in

@@ -590,7 +590,7 @@ struct ListPanelLayout<Content: View>: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             title
-                .font(.title2)
+                .font(.title2.bold())
                 .foregroundStyle(Theme.color(.secondary))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -613,6 +613,9 @@ struct ListPanelLayout<Content: View>: View {
                     y: showsPicture ? explanationTop : SpacingToken.settingsListTop.value)
             content()
                 .environment(\.panelExplanation, explanation)
+                // tvOS's own Settings sets its row labels at about 38 pt (Headline); the
+                // system's Form rows are 31 pt otherwise.
+                .font(.headline)
                 // A focused row grows about 4 pt past the list on every side; the list must not
                 // cut it.
                 .scrollClipDisabled()
@@ -663,11 +666,11 @@ extension SpacingToken {
 }
 
 extension PanelPicture {
-    /// The site's host or the profile's name under the picture.
+    /// The site's host under the picture's square (a profile's name sits inside it).
     var hasCaption: Bool {
         switch self {
-        case .symbol: false
-        case .site, .profile: true
+        case .symbol, .profile: false
+        case .site: true
         }
     }
 }
@@ -697,9 +700,14 @@ struct PanelPictureView: View {
                 FaviconView(url: url, size: size, allowsNetwork: false)
                 caption(Text(verbatim: URLResolver.displayHost(url)))
             case .profile(let avatar, let name):
-                ProfileAvatarView(avatar: avatar, size: SpacingToken.settingsAvatar.value)
-                    .frame(height: size)
-                caption(Text(verbatim: name))
+                // The avatar where the plate's middle would be, and its name a gutter under it,
+                // inside the picture's square.
+                VStack(spacing: SpacingToken.gutter.value) {
+                    ProfileAvatarView(avatar: avatar, size: SpacingToken.settingsAvatar.value)
+                    caption(Text(verbatim: name))
+                }
+                .padding(.top, (size - SpacingToken.settingsAvatar.value) / 2)
+                .frame(height: size, alignment: .top)
             }
         }
         .accessibilityHidden(true)
