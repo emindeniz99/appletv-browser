@@ -606,6 +606,7 @@ enum PageScripts {
           var el = (window.__wbLinks || [])[i];
           if (!el || !el.isConnected) { return ''; }
           window.__wbLinkFocus = el;
+          try { (\(PageFunctions.leaveField))(document, el); } catch (err) {}
           try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
           \(linkAnswer)
         })(\(index), \(path.map(JavaScript.stringLiteral) ?? "null"));
@@ -627,10 +628,11 @@ enum PageScripts {
     private static let linkAnswer = """
         var b = (\(PageFunctions.linkBox))(el, null);
           if (!b) { return ''; }
-          var name = '';
+          var name = '', corner = 0;
           try { name = (\(PageFunctions.linkName))(el); } catch (err) {}
+          try { corner = (\(PageFunctions.linkCorner))(el); } catch (err) {}
           return JSON.stringify({l: b.l, t: b.t, r: b.r, b: b.b, sx: window.scrollX, sy: window.scrollY,
-                                 vw: window.innerWidth, n: name});
+                                 vw: window.innerWidth, n: name, rr: corner});
         """
 
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing

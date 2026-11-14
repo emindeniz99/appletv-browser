@@ -4,7 +4,7 @@
 //
 //  What the Remote Controls Guide lists, taken from the code that handles each input, so the
 //  guide cannot drift from it again (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md):
-//  the held Select's steps are `ModeCycle`'s, and the held Play/Pause's two cases are
+//  the held Select's two modes are `HeldSelect`'s, and the held Play/Pause's two cases are
 //  `PlayPauseHold`'s, which the browser asks before it acts. The app turns each into its words
 //  with exhaustive switches, so a new case does not build until the guide says it.
 //
@@ -29,12 +29,13 @@ public enum ControlsGuide {
         case swipe, click, holdSelect, playPause, holdPlayPause, back, arrows, screenEdges
     }
 
-    /// The held Select's steps, from the pointer round to the last step before it again: the
-    /// order `ModeCycle.next` goes through.
-    public static var holdSelectSteps: [ModeCycle] {
-        var steps: [ModeCycle] = [.pointer]
-        while let next = steps.last?.next, next != .pointer { steps.append(next) }
-        return steps
+    /// The modes a held Select goes between on a page, from the default: smart focus, then the
+    /// pointer it shows (`HeldSelect`), until a hold leads back to smart focus.
+    public static var holdSelectModes: [SitePointerMode] {
+        let hold = HeldSelect.action(
+            mode: .smartFocus, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+        guard case .showPointer(let pointer) = hold else { return [.smartFocus] }
+        return [.smartFocus, pointer]
     }
 
     /// The held Play/Pause's cases, in the order the guide says them.

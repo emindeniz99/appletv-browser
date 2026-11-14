@@ -55,6 +55,22 @@ import Testing
         #expect(step(origin, .right, [nextRowNear, sameRowFar]) == .focus(1))
     }
 
+    @Test("Right at the end of a line goes to the next row, never to a link half a screen up")
+    func sidewaysReach() {
+        // A reply's header line low on a 540-high screen, the site's login link at the top right.
+        let collapse = CGRect(x: 500, y: 400, width: 30, height: 16)
+        let login = CGRect(x: 900, y: 10, width: 50, height: 16)
+        #expect(step(collapse, .right, [login]) == .scroll, "Right scrolled the page up to the login link")
+        // A link in the row just below is still in reach.
+        let nextRow = CGRect(x: 600, y: 430, width: 80, height: 16)
+        #expect(step(collapse, .right, [login, nextRow]) == .focus(1))
+        // A quarter of the screen (135) is the reach: a gap of 130 is in, 140 out.
+        let tall = CGRect(x: 500, y: 0, width: 30, height: 270)
+        #expect(step(tall, .right, [CGRect(x: 600, y: 400, width: 80, height: 16)]) == .focus(0))
+        let far = CGRect(x: 600, y: 410, width: 80, height: 16)
+        #expect(step(tall, .right, [far]) == .scroll)
+    }
+
     @Test("Down prefers the box straight below over one beside it at the same height")
     func downPrefersStraight() {
         let origin = CGRect(x: 100, y: 100, width: 100, height: 40)
@@ -189,5 +205,48 @@ import Testing
         #expect(reveal.rect == CGRect(x: 1, y: 2, width: 10, height: 20))
         #expect(reveal.scroll.y == 300 && reveal.viewportWidth == 980 && reveal.name == "Row 2")
         #expect(LinkReveal(json: "") == nil)
+    }
+
+    @Test("The answer carries the element's corner as a share of its side; none, or nonsense, is nil")
+    func revealCorner() throws {
+        let rounded = try #require(LinkReveal(json: #"{"l":0,"t":0,"r":100,"b":40,"n":"Go","rr":0.25}"#))
+        #expect(rounded.cornerShare == 0.25)
+        // An older script's answer has no shape: the ring keeps its own corner.
+        let plain = try #require(LinkReveal(json: #"{"l":0,"t":0,"r":100,"b":40,"n":"Go"}"#))
+        #expect(plain.cornerShare == nil)
+        let huge = try #require(LinkReveal(json: #"{"l":0,"t":0,"r":100,"b":40,"rr":9}"#))
+        #expect(huge.cornerShare == 0.5, "a corner is never more than half the side, a pill")
+        let negative = try #require(LinkReveal(json: #"{"l":0,"t":0,"r":100,"b":40,"rr":-1}"#))
+        #expect(negative.cornerShare == nil)
+    }
+
+    @Test("The highlight is concentric with its element: the element's corner plus the room round it")
+    func ringCorner() {
+        // A square link: the ring is as round as the room it leaves, no rounder.
+        #expect(
+            LinkNavigation.ringCorner(share: 0, size: CGSize(width: 200, height: 40), padding: 6, fallback: 12) == 6)
+        // A pill button 40 high: its corner is 20, the ring's 26, a pill around a pill.
+        #expect(
+            LinkNavigation.ringCorner(share: 0.5, size: CGSize(width: 200, height: 40), padding: 6, fallback: 12) == 26)
+        // A card with a corner of a tenth of its 300-point side, shown at the page's zoom.
+        #expect(
+            LinkNavigation.ringCorner(share: 0.1, size: CGSize(width: 400, height: 300), padding: 6, fallback: 12) == 36
+        )
+        #expect(
+            LinkNavigation.ringCorner(share: nil, size: CGSize(width: 200, height: 40), padding: 6, fallback: 12) == 12,
+            "no shape from the page keeps the ring's own corner")
+    }
+
+    @Test("Nothing that way scrolls the page by Scroll mode's jump: most of a screen down, half across")
+    func scrollShareWhenNothingThatWay() {
+        #expect(LinkNavigation.scrollShare(.down) == CGPoint(x: 0, y: 0.6))
+        #expect(LinkNavigation.scrollShare(.up) == CGPoint(x: 0, y: -0.6))
+        #expect(LinkNavigation.scrollShare(.left) == CGPoint(x: -0.5, y: 0))
+        #expect(LinkNavigation.scrollShare(.right) == CGPoint(x: 0.5, y: 0))
+        // Less than a screen, so a line of text between two distant links is on screen once.
+        for direction in LinkDirection.allCases {
+            let share = LinkNavigation.scrollShare(direction)
+            #expect(abs(share.x) < 1 && abs(share.y) < 1)
+        }
     }
 }
