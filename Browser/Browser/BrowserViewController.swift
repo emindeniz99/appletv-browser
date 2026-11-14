@@ -2442,11 +2442,24 @@ final class BrowserViewController: UIViewController {
 
     /// `address` fills the field, to edit an address that did not open (the error screen).
     private func presentSearch(editing address: URL? = nil) {
+        // Find on This Page is a row only where a page is open: not on the start page or the error
+        // screen, and not for the address of a page that did not open (`address`).
+        var page: FindOnPage?
+        if address == nil, let tab = currentTab, tab.url != nil, tab.webView != nil, !isPageCovered {
+            page = FindOnPage(
+                countMatches: { [weak self] words in
+                    Int(await self?.currentTab?.evaluate(PageScripts.findCount(words)) ?? "") ?? 0
+                },
+                find: { [weak self] words in
+                    self?.dismiss(animated: true) { self?.presentFind(starting: words) }
+                })
+        }
         let search = AddressSearchController(
             library: library,
             settings: settings,
             isPrivate: currentTab?.isPrivate ?? false,
             initialText: address?.absoluteString,
+            page: page,
             onSubmit: { [weak self] text in
                 self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
             },
@@ -2861,9 +2874,11 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.storage, "Cleared history on exit")
     }
 
-    private func presentFind() {
+    /// `words` fill the field and are searched for at once (Find on This Page, from the search screen).
+    private func presentFind(starting words: String = "") {
         presentPanel(
             FindBarView(
+                initialText: words,
                 onFind: { [weak self] query in
                     Int(await self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0
                 },

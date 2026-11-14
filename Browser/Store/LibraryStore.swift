@@ -325,21 +325,26 @@ final class LibraryStore {
     }
 
     /// Local matches used by the address bar: bookmarks first, then the newest visits. The store
-    /// filters history itself, so this stays quick however long history gets.
-    func matches(for query: String, limit: Int = 8) -> [HistoryEntry] {
+    /// filters history itself, so this stays quick however long history gets. With nothing typed,
+    /// the newest visits.
+    func matches(for query: String, limit: Int = 8) -> [SiteMatch] {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return store.recentHistory(limit: limit) }
+        guard !q.isEmpty else { return store.recentHistory(limit: limit).map(Self.siteMatch) }
         let bookmarkHits =
             bookmarks
             .filter { $0.title.lowercased().contains(q) || $0.url.absoluteString.lowercased().contains(q) }
             .prefix(limit)
-            .map { HistoryEntry(id: $0.id, title: $0.title, url: $0.url, lastVisited: $0.dateAdded, visitCount: 1_000) }
-        let historyHits = store.historyMatches(q, limit: limit + bookmarkHits.count)
+            .map { SiteMatch(id: $0.id, title: $0.title, url: $0.url, isBookmark: true) }
+        let historyHits = store.historyMatches(q, limit: limit + bookmarkHits.count).map(Self.siteMatch)
         var seen = Set<String>()
         return (bookmarkHits + historyHits)
             .filter { seen.insert($0.url.normalizedForComparison).inserted }
             .prefix(limit)
             .map { $0 }
+    }
+
+    private static func siteMatch(_ entry: HistoryEntry) -> SiteMatch {
+        SiteMatch(id: entry.id, title: entry.title, url: entry.url, isBookmark: false)
     }
 
     // MARK: Persistence
