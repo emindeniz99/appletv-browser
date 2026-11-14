@@ -21,6 +21,13 @@ enum TestMode {
     /// `guest` Guest. For tests that keep two profiles' data apart (docs/testing.md).
     static let profile = UserDefaults.standard.string(forKey: "WBProfile")
 
+    /// `-WBReducedResourceUsage YES`: the app behaves as while the system prefers reduced resource
+    /// usage (`SystemResources`), which nothing known turns on for a simulator or an Apple TV.
+    static let reducedResourceUsage = UserDefaults.standard.bool(forKey: "WBReducedResourceUsage")
+
+    /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
+    static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
+
     /// `-WBProfilePIN <4 digits>` with `-WBProfile <id>`: that profile gets this PIN at launch (`none`
     /// removes it, so a run an interruption left with a PIN starts clean), for
     /// checks of a profile with a PIN that cannot set one through Edit Profile (e2e-secure's

@@ -286,6 +286,14 @@ extension BlocklistLibrary {
         guard list.isEnabled, let fetch = state.fetchStates[list.id], let attempt = fetch.lastAttempt,
             attempt > (fetch.lastSuccess ?? .distantPast)
         else { return nil }
+        if fetch.oldTLS == true {
+            return fetch.lastSuccess == nil
+                ? String(localized: "Its server offers only TLS 1.0 or 1.1, and the app needs TLS 1.2 or later.")
+                : String(
+                    localized:
+                        "Its server now offers only TLS 1.0 or 1.1, and the app needs TLS 1.2 or later; the list keeps its last good copy."
+                )
+        }
         return fetch.lastSuccess == nil
             ? String(localized: "The list could not be fetched.")
             : String(localized: "The last fetch failed; the list keeps its last good copy.")

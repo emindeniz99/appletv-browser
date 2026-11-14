@@ -97,6 +97,8 @@ final class BlocklistLibrary {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A refresh was asked for while one ran (a list turned on or off): run again after it.
     @ObservationIgnored private var refreshAgain = false
+    /// A conversion held back while the system prefers reduced resource usage.
+    @ObservationIgnored private var heldConversion = ReducedResourceUse.DeferredWork()
     @ObservationIgnored private var groupsWanted: [BlocklistGroup] = []
 
     private static let choicesKey = "blocking.lists"
@@ -475,6 +477,14 @@ final class BlocklistLibrary {
         }
     }
 
+    /// The system's preference for reduced resource usage changed (`SystemResources`): a
+    /// conversion held back for it runs now.
+    func resourcePreferenceChanged() {
+        guard heldConversion.preferenceChanged(reduced: SystemResources.prefersReduced) else { return }
+        Diagnostics.log(.storage, "Block list conversion held back for reduced resource usage runs now")
+        refreshIfDue()
+    }
+
     private var expiryOverride: TimeInterval? {
         let seconds = device.double(forKey: "WBBlocklistExpiry")
         return seconds > 0 ? seconds : nil
@@ -522,6 +532,10 @@ final class BlocklistLibrary {
             case .failed(let reason):
                 Diagnostics.log(
                     .storage, "Fetching the block list catalog \(url.host() ?? "") failed: \(reason); kept the old one")
+            case .oldTLS:
+                Diagnostics.log(
+                    .storage,
+                    "Fetching the block list catalog \(url.host() ?? "") failed: \(TLSFloor.reason); kept the old one")
             }
             state.fetchStates[stateKey] = fetchState
         }
@@ -588,6 +602,16 @@ final class BlocklistLibrary {
         let picked = everyProfilesGroups().filter { $0.name != MyFilters.groupName }.compactMap { group in
             BlocklistPlan.conversionReason(group, updated: current, bundled: bundledSources, unconverted: unconverted)
                 .map { (group: group, reason: $0) }
+        }
+        // While the system prefers reduced resource usage the new text waits in
+        // `unconvertedLists`, and converting and compiling run once the preference ends
+        // (`resourcePreferenceChanged`).
+        guard picked.isEmpty || heldConversion.wantsToRun(reduced: SystemResources.prefersReduced) else {
+            Diagnostics.log(
+                .storage,
+                "Block list groups to convert left for later: the system prefers reduced resource usage ("
+                    + picked.map(\.group.name).joined(separator: ", ") + ")")
+            return
         }
         if !picked.isEmpty {
             Diagnostics.log(
@@ -689,6 +713,7 @@ final class BlocklistLibrary {
                 return text
             case .notModified: throw FetchFailure("304 with no cached copy")
             case .failed(let reason): throw FetchFailure(reason)
+            case .oldTLS: throw FetchFailure(TLSFloor.reason)
             }
         }
         if allowsHTTP { noteTrustedRules(in: group, dropped: dropped) }
@@ -757,6 +782,8 @@ final class BlocklistLibrary {
             throw .noText(list: list.id, reason: "its server answered 304 to a plain request")
         case .failed(let reason):
             throw .noText(list: list.id, reason: "fetching it failed, \(reason)")
+        case .oldTLS:
+            throw .noText(list: list.id, reason: "fetching it failed, \(TLSFloor.reason)")
         }
     }
 
@@ -806,6 +833,8 @@ final class BlocklistLibrary {
                 body: try Data(contentsOf: file), etag: http.value(forHTTPHeaderField: "ETag"),
                 lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
         } catch let error as URLError {
+            // URLSession's text for it says only "A TLS error caused the secure connection to fail."
+            if TLSFloor.isServerTooOld(error) { return .oldTLS }
             return .failed("URL error \(error.code.rawValue) (\(error.localizedDescription))")
         } catch {
             return .failed(error.localizedDescription)

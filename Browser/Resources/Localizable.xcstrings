@@ -313,6 +313,16 @@
         }
       }
     },
+    "%@ offers only TLS 1.0 or 1.1, an old security protocol. The app needs TLS 1.2 or later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yalnızca eski bir güvenlik protokolü olan TLS 1.0 veya 1.1'i sunuyor. Uygulama TLS 1.2 veya daha yenisini gerektiriyor."
+          }
+        }
+      }
+    },
     "%@ removed. The other phones stay paired." : {
       "localizations" : {
         "tr" : {
@@ -4663,6 +4673,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın betiklerinden ayrı, kendi alanında"
+          }
+        }
+      }
+    },
+    "Its server now offers only TLS 1.0 or 1.1, and the app needs TLS 1.2 or later; the list keeps its last good copy." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucusu artık yalnızca TLS 1.0 veya 1.1 sunuyor; uygulama TLS 1.2 veya daha yenisini gerektiriyor. Liste son sağlam kopyasını kullanıyor."
+          }
+        }
+      }
+    },
+    "Its server offers only TLS 1.0 or 1.1, and the app needs TLS 1.2 or later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucusu yalnızca TLS 1.0 veya 1.1 sunuyor; uygulama TLS 1.2 veya daha yenisini gerektiriyor."
           }
         }
       }

@@ -457,7 +457,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let wanted = settings.clicksThrough(for: url, isPrivate: isPrivate)
         guard wanted != pageClicksThrough else { return }
         pageClicksThrough = wanted
-        Task { _ = await webView.evaluateIsolated(wanted ? ClickCatchers.script : ClickCatchers.stopScript) }
+        let start = ClickCatchers.script(
+            every: ReducedResourceUse.clickSweepInterval(reduced: SystemResources.prefersReduced))
+        Task { _ = await webView.evaluateIsolated(wanted ? start : ClickCatchers.stopScript) }
     }
 
     /// Reading changed in Settings or This Site: the page on screen follows at once, without a
@@ -939,9 +941,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The tab's picture for the menu's TABS row, and Tab History's for the page on screen
-    /// (`PageSnapshots`): a private tab's stays in memory.
+    /// (`PageSnapshots`): a private tab's stays in memory. None while the system prefers reduced
+    /// resource usage (`ReducedResourceUse`): the last ones stay.
     func captureSnapshot() {
-        guard let webView, url != nil else { return }
+        guard ReducedResourceUse.takesTabSnapshots(reduced: SystemResources.prefersReduced), let webView, url != nil
+        else { return }
         let node = isReaderActive ? nil : navigationTree.current?.id
         let page = webView.url
         Task {
