@@ -956,10 +956,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The automatic fit (`FitToWidth.afterLoad`), once the page has settled, for a site with no
-    /// zoom of its own. A page too wide for its zoom is fitted to the width, never below 100%,
-    /// and the fit is kept as the site's zoom (in a private tab in `PrivateSession` only), so it
-    /// runs once per site. With Settings' Fit Narrow Pages on, a narrow page grows for this load
-    /// only, measured again on every load. A zoom the owner set since the load wins.
+    /// zoom of its own. A page too wide for its zoom is fitted to the width, never below 100%;
+    /// with Settings' Fit Narrow Pages on, a narrow page grows. Either is for this load only: not
+    /// kept for the site, in UserDefaults or in `PrivateSession`, so every load is measured again.
+    /// A zoom the owner set since the load wins.
     private func fitAfterLoad(in webView: BrowserWebView) {
         let loaded = webView.url
         let loadedZoom = zoom
@@ -973,12 +973,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                         siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate),
                         fitNarrowPages: self.settings.fitNarrowPages)
                 else { return }
-                switch fit {
-                case .siteZoom(let fitted): self.applyZoom(fitted)
-                case .thisLoad(let fitted):
-                    self.zoom = fitted
-                    self.showZoom(cssEvenAt100: false)
-                }
+                self.zoom = fit
+                self.showZoom(cssEvenAt100: false)
             }
         }
     }

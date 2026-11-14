@@ -118,27 +118,19 @@ public enum FitToWidth {
         return max(wideFloor, fit)
     }
 
-    /// What happens to a page once it has settled after a load (DESIGN.md, The page menu).
-    public enum AutomaticFit: Equatable, Sendable {
-        /// A page too wide for the zoom it loaded at: the fit, kept as the site's zoom so that it
-        /// runs once per site.
-        case siteZoom(Double)
-        /// Settings' Fit Narrow Pages to Width: a narrow page grows for this load only.
-        case thisLoad(Double)
-    }
-
-    /// The automatic fit for a page that loaded at `loadedAt` and is at `current` now, or nil to
-    /// leave it. It never touches a site with a zoom of its own (`siteHasZoom`: the owner's, or an
-    /// earlier fit's), nor a page the owner zoomed since it loaded; the owner's zoom always wins.
+    /// The zoom for this load of a page that loaded at `loadedAt` and is at `current` now, or nil
+    /// to leave it (DESIGN.md, The page menu). A page too wide for its zoom is fitted
+    /// (`wideZoom`); with Settings' Fit Narrow Pages on, a narrow one grows (`automaticZoom`).
+    /// The result is for this page only and is never kept for the site (owner, 2026-11-14): one
+    /// wide article would otherwise shrink every page of its site. It never touches a site with a
+    /// zoom of its own (`siteHasZoom`), nor a page the owner zoomed since it loaded; the owner's
+    /// zoom always wins.
     public static func afterLoad(
         _ layout: Layout, measuredAt: Double, loadedAt: Double, current: Double, siteHasZoom: Bool,
         fitNarrowPages: Bool
-    ) -> AutomaticFit? {
+    ) -> Double? {
         guard !siteHasZoom, abs(current - loadedAt) < 0.005 else { return nil }
-        if let fit = wideZoom(for: layout, current: current, measuredAt: measuredAt) { return .siteZoom(fit) }
-        if fitNarrowPages, let fit = automaticZoom(for: layout, current: current, measuredAt: measuredAt) {
-            return .thisLoad(fit)
-        }
-        return nil
+        if let fit = wideZoom(for: layout, current: current, measuredAt: measuredAt) { return fit }
+        return fitNarrowPages ? automaticZoom(for: layout, current: current, measuredAt: measuredAt) : nil
     }
 }

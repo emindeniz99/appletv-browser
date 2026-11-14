@@ -430,8 +430,8 @@ final class BrowserSettings {
         siteZoom(for: url, isPrivate: isPrivate) ?? defaultZoom
     }
 
-    /// Whether the site has a zoom of its own: one the owner chose (Zoom In or Out, Fit to Width),
-    /// or the automatic fit's.
+    /// Whether the owner chose a zoom for this site (Zoom In or Out, Fit to Width in This Site),
+    /// at any level; the automatic fit leaves such a site alone.
     func hasSiteZoom(for url: URL?, isPrivate: Bool) -> Bool {
         siteZoom(for: url, isPrivate: isPrivate) != nil
     }

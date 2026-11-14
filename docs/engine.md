@@ -996,24 +996,26 @@ zoom of its own, the tab measures it (`PageScripts.layoutBoxes`, as Fit to
 Width does). If its content is more than 2% wider than the screen at the
 zoom it loaded at, the zoom goes down to fit it, in 5% steps, but never
 below 100%: a page that needs less stays at 100% and scrolls sideways. The
-result is kept as the site's zoom, so the fit runs once per site; in a
-private tab it is kept in `PrivateSession` only, and goes with the last
-private tab. A site with a zoom of its own, the owner's or an earlier fit's,
-is not measured, and a zoom the owner changes before the measurement wins
-(`FitToWidth.afterLoad`). At Default Page Zoom 100% or below it does
+fit is for that page and that load only (owner, 2026-11-14): it is not
+kept as the site's zoom, in UserDefaults or in `PrivateSession`, so the
+site's other pages open at 175% and every load is measured again. A site
+with a zoom the owner chose is not measured, and a zoom the owner changes
+before the measurement wins (`FitToWidth.afterLoad`). At Default Page Zoom 100% or below it does
 nothing. Under the CSS zoom fallback a page keeps its desktop width, so only
 a fixed column wider than the screen at the zoom is fitted, not a full-width
 page that overflows.
 
-In the tvOS 27.2 simulator (2026-11-14), `/narrow` went from 175% to 155%
-after it loaded, its column inside the screen (`narrow-width=1239`); Zoom
-In to 175% survived a relaunch; Default and a reload fitted it to 155%
-again. `/reflow` and `/find` stayed at 175% (`/reflow` reads `medium fits`,
-`innerWidth` 1,097). Wikipedia's "Comparison of web browsers", wider than
-the screen at 175%, went to the 100% floor in a normal and in a private
-tab; the private one left the saved zoom list empty. Because the zoom is
-kept per site, that one article put every Wikipedia page at 100% until
-Default was chosen.
+A first version kept the fit as the site's zoom. In the tvOS 27.2
+simulator (2026-11-14), Wikipedia's "Comparison of web browsers", wider
+than the screen at 175%, went to the 100% floor, and every other
+Wikipedia article then opened at 100% too; the kept fit also carried into
+later UI tests on the test server's host. So the fit became per page.
+With it, the comparison article fits at 100% and "Apple TV" on the same
+host opens at 175%, in a normal and in a private tab; the saved zoom list
+stays empty, and the private visits left no line naming the site in the
+diagnostics log. `/narrow` fits to 155% (`narrow-width=1239`) while
+`/find` on the same host stays at 175%; Zoom In to 175% on `/narrow`
+survives a relaunch (`FocusTransitions`).
 
 ### This Site
 
@@ -3772,8 +3774,8 @@ steps, between 50% and 300% (`FitToWidth`).
   unless its site has a zoom of its own. It never shrinks a page and is not
   remembered, so the page is measured on every load. It shares that
   measurement with the automatic fit of a page too wide for its zoom (Page
-  zoom), which runs with the setting on or off: a wide page is fitted and
-  kept, a narrow one grows for that load only.
+  zoom), which runs with the setting on or off and is not remembered
+  either.
 
 In the simulator (2026-11-07), `/narrow` (a 1,000-pixel column in a body
 with margins) went to 155% automatically and its column ended inside the

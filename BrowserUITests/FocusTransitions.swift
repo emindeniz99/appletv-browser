@@ -129,18 +129,29 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Default Page Zoom is 175%, where `/narrow` (a 1,000-pixel column in a body with margins)
-    /// is wider than the screen's 1,097 CSS pixels. After it loads it is fitted once, to 155%,
-    /// and keeps that as the site's zoom (DESIGN.md, The page menu). A zoom the owner then
-    /// chooses, even the default level, must survive a relaunch: the fit must not undo it.
+    /// is wider than the screen's 1,097 CSS pixels. After it loads it is fitted to 155% for that
+    /// page only (DESIGN.md, The page menu): `/find` on the same host must still open at 175%, or
+    /// one wide page would shrink its whole site. A zoom the owner then chooses on `/narrow`, even
+    /// the default level, must survive a relaunch: the fit must not undo it.
     @MainActor
-    func testWidePageIsFittedOnceAndOwnerZoomWins() {
+    func testWidePageIsFittedPerPageAndOwnerZoomWins() {
         let app = launch(page: "/narrow")
         Thread.sleep(forTimeInterval: 1)
         openMenu(app)
         let zoom = app.buttons["menu.zoomReset"]
         XCTAssertTrue(waitForLabel(zoom, "155%"), "the wide page was not fitted to 155%: \(zoom.label)")
-        choose(app, "menu.zoomIn")
-        XCTAssertTrue(waitForLabel(zoom, "175%"), "Zoom In did not reach 175%: \(zoom.label)")
+        XCUIRemote.shared.press(.menu)
+        let other = launch(page: "/find")
+        openMenu(other)
+        XCTAssertEqual(other.buttons["menu.zoomReset"].label, "175%", "the fit was kept for the whole site")
+        XCUIRemote.shared.press(.menu)
+        let owner = launch(page: "/narrow")
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(owner)
+        let fitted = owner.buttons["menu.zoomReset"]
+        XCTAssertTrue(waitForLabel(fitted, "155%"), "the wide page was not fitted again: \(fitted.label)")
+        choose(owner, "menu.zoomIn")
+        XCTAssertTrue(waitForLabel(fitted, "175%"), "Zoom In did not reach 175%: \(fitted.label)")
         XCUIRemote.shared.press(.menu)
         // The site's zoom is written at once; the relaunch loads the page afresh.
         let again = launch(page: "/narrow")

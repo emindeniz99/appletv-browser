@@ -2,9 +2,8 @@
 //  SiteZooms.swift
 //  BrowserCore
 //
-//  The zoom each site keeps (the owner's, or the automatic fit's), most recently set first so
-//  that, once the list reaches its share of the defaults budget, a new site pushes out the one
-//  set longest ago.
+//  The zoom the owner chose for each site, most recently set first so that, once the list
+//  reaches its share of the defaults budget, a new site pushes out the one set longest ago.
 //
 
 import Foundation
@@ -38,8 +37,8 @@ public struct SiteZooms: Codable, Equatable, Sendable {
 
     /// Remembers `zoom` for `host` as the newest entry; nil is Default, which forgets the site.
     /// A zoom at Default Page Zoom's level is kept too: the owner chose it, and a site with no
-    /// zoom of its own gets the automatic fit (`FitToWidth.afterLoad`). Past the budget the
-    /// entries set longest ago go.
+    /// zoom of its own gets the automatic fit on every load (`FitToWidth.afterLoad`). Past the
+    /// budget the entries set longest ago go.
     public mutating func set(_ zoom: Double?, for host: String) {
         entries.removeAll { $0.host == host }
         if let zoom { entries.insert(Entry(host: host, zoom: zoom), at: 0) }
