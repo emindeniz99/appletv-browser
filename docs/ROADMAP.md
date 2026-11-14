@@ -244,14 +244,17 @@ Apple TV and pushed before the next starts. Open bugs
    [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-12-safari-for-tvos.md#the-plan).
    The stages are 6a to 6g, in this order. Each is its own branch through
    `mise run gate` and leaves the app usable; the old menu stays until
-   6f ends. Every screen a stage touches is checked in Light and in Dark.
+   6f ends. Stages 6a to 6f build and check Dark only; 6g turns Light on
+   and checks it once (owner, 2026-11-14).
 6a. **Design stage 1: tokens.** Not started. One token module in
    BrowserCore that transcribes `DESIGN.md`'s front matter, with a Light
    and a Dark value for every colour and a test that compares the two
-   files in both directions. The app follows the system's appearance.
-   Apple's text styles in place of fixed font sizes; colour, size and
-   radius literals out of the views; a lint that keeps them out. Default
-   Page Zoom becomes 175%. No screen changes its structure.
+   files in both directions. The app stays Dark only and reads the Dark
+   values. Apple's text styles in place of fixed font sizes; colour, size
+   and radius literals out of the views; a lint that keeps them out.
+   Default Page Zoom becomes 175%, and a page too wide for it is fitted to
+   the width once and kept as the site's zoom. No screen changes its
+   structure.
 6b. **Design stage 2: one panel style and the Settings Back fix.** Not
    started. Every full-screen panel gets the same title, safe area and
    list column. Settings becomes a list of pages with Advanced last, for
@@ -259,6 +262,7 @@ Apple TV and pushed before the next starts. Open bugs
    ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
    and the Remote Controls Guide says what the remote does today
    ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
+   Settings gains Recently Deleted, with the profiles, and its Restore.
 6c. **Design stage 3: start page and Top Shelf.** Not started. The start
    page as shelves, Continue Watching first, then Favorites, Frequently
    Visited and Recently Closed, without the wordmark, greeting, clock and
@@ -268,8 +272,9 @@ Apple TV and pushed before the next starts. Open bugs
 6d. **Design stage 4: tabs, Bookmarks, History and the search screen.**
    Not started. All Tabs with the "N Tabs | Private N" switch, focus on
    the current tab, Close Tab in the held menu, Play/Pause back to the
-   page, no swipe-up close; one tab order for the grid and the coming
-   list. Bookmarks and History on the shared cells. The search screen
+   page, no swipe-up close, and a one-time hint, "Hold Select to close a
+   tab", the first time it opens; one tab order for the grid and the
+   coming list. Bookmarks and History on the shared cells. The search screen
    with Favorites before anything is typed, your own sites before the
    engine's suggestions, and a private look. First: check that the phone
    remote can press a held menu's items.
@@ -279,19 +284,24 @@ Apple TV and pushed before the next starts. Open bugs
    stage 2 style. Translate joins the menu if the Translation framework
    works on the TV.
 6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
-   started. Four branches. The toolbar: raised by Up at the top of the
-   page and by Play/Pause, the reading pill on a site change and while
-   loading, Back on a tab's first page as Safari does it (a tab records
+   started. Four branches. The toolbar: raised by Play/Pause, and by a
+   fresh swipe up once the page is already at its top; the reading pill
+   on a site change and while loading, Back on a tab's first page as Safari does it (a tab records
    which tab opened it, in memory). The sidebar: the tab list with the
    switch, New Tab, the pinned Bookmarks, History and Settings, the
-   focused tab's picture behind it, and the Play/Pause cycle page,
-   toolbar, sidebar, page. Smart focus as the default, after a trial on
-   the owner's sites, with the pointer asked for per site. Then the
-   menu's removal, the guide moved to Settings and a one-time hint.
+   focused tab's picture behind it, the same one-time hint, and the
+   Play/Pause cycle page, toolbar, sidebar, page. Smart focus: a trial on
+   the TV, and it becomes the default only if the owner's ten most-used
+   sites work without the pointer; held Select switches a page to the
+   pointer and back, and Pointer Mode keeps a site's choice. Then the
+   menu's removal, the guide moved to Settings and a one-time hint,
+   "Press Play/Pause for the toolbar".
    `engine.md`'s "The menu" and `remote-controls.md` change here.
-6g. **Design stage 7: accessibility and the TV.** Not started. Larger
-   Text, Reduce Transparency, Increase Contrast and Reduce Motion on
-   every screen, in Light and in Dark. With the owner on the TV: untinted
+6g. **Design stage 7: Light, accessibility and the TV.** Not started.
+   Light turns on: the app follows the system's appearance, and every
+   finished screen is checked in Light once. Larger Text, Reduce
+   Transparency, Increase Contrast and Reduce Motion on every screen, in
+   Light and in Dark. With the owner on the TV: untinted
    glass measured and tinted only where it fails; one toolbar capsule
    against three groups; the wide sidebar against the narrow one; Left at
    the leading edge opening the sidebar; Up at the top on the owner's sites.
@@ -472,7 +482,10 @@ TV (owner, same day). Left: the check on two TVs and a reinstall (device
 checklist 64), and deleting a profile everywhere: a profile deleted on
 one Apple TV goes from every Apple TV that syncs, and the confirmation
 says so (owner, 2026-11-13). Today the other TVs keep it, marked "only
-on this TV". Profiles with a PIN never sync.
+on this TV". The Apple TV where it was deleted keeps the profile's data
+for 30 days under Recently Deleted, in Settings with the profiles, and
+can restore it; a restored profile syncs again (owner, 2026-11-14).
+Profiles with a PIN never sync.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
