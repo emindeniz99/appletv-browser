@@ -357,6 +357,12 @@ async function closeGuide(page: Page) {
  *  presses it again to end the cycle. What was on screen before is printed: a screen over the
  *  browser (the guide, an alert) keeps Play/Pause from reaching the toolbar. */
 async function pressMenu(page: Page, transport: string) {
+  // On the start page the toolbar always shows, and focus may already be on it (a screen opened
+  // from it closed back onto it): one press first ends the cycle on the shelves.
+  if (toolbarFocused(watcher.state)) {
+    await page.run("document.getElementById('keyMenu').click(); return true;");
+    await watcher.until((s) => !toolbarFocused(s));
+  }
   const before = toolbarFocused(watcher.state);
   const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
