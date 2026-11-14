@@ -265,8 +265,9 @@ Apple TV and pushed before the next starts. Open bugs
    and the Remote Controls Guide says what the remote does today
    ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
    Settings gains Recently Deleted, with the profiles, and its Restore.
-6c. **Design stage 3: start page and Top Shelf.** Not started. The start
-   page as shelves, Continue Watching first, then Favorites, Frequently
+6c. **Design stage 3: start page and Top Shelf.** Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-3.md`](roadmap/done/2026-11-14-design-stage-3.md).
+   The start page as shelves, Continue Watching first, then Favorites, Frequently
    Visited and Recently Closed, without the wordmark, greeting, clock and
    Browse row. The app opens on the last tab; the start page shows only
    in a new tab. A native screen for a page that cannot load; site tiles
