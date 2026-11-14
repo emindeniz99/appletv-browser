@@ -180,25 +180,39 @@ struct PageMenuView: View {
     private var zoomRow: some View {
         HStack(spacing: SpacingToken.sm.value) {
             zoomButton(.zoomOut, "textformat.size.smaller", label: "Smaller")
-            Button {
-                onAction(.zoomReset)
-            } label: {
-                VStack(spacing: 0) {
-                    Text(percent).font(.body).monospacedDigit()
-                    Text(zoomKind).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            // At Default there is nothing to reset: the level is a label then, not a dimmed
+            // button, since Default is what the owner sees most and must read clearly.
+            if state.zoom.canReset {
+                Button {
+                    onAction(.zoomReset)
+                } label: {
+                    zoomLevel
                 }
-                .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
+                .buttonStyle(PageMenuRowStyle())
+                .focused($focus, equals: .action(.zoomReset))
+                .accessibilityLabel("Page Zoom")
+                .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
+                .accessibilityHint("Goes back to Default Page Zoom")
+                .accessibilityIdentifier("page.zoomReset")
+            } else {
+                zoomLevel
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Page Zoom")
+                    .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
+                    .accessibilityIdentifier("page.zoomReset")
             }
-            .buttonStyle(PageMenuRowStyle())
-            .disabled(!state.zoom.canReset)
-            .focused($focus, equals: .action(.zoomReset))
-            .accessibilityLabel("Page Zoom")
-            .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
-            .accessibilityHint("Goes back to Default Page Zoom")
-            .accessibilityIdentifier("page.zoomReset")
             zoomButton(.zoomIn, "textformat.size.larger", label: "Larger")
         }
         .focusSection()
+    }
+
+    /// The level in `primary` and what it is in `secondary`, focusable or not.
+    private var zoomLevel: some View {
+        VStack(spacing: 0) {
+            Text(percent).font(.body).monospacedDigit()
+            Text(zoomKind).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
     }
 
     private var percent: String { String(localized: "\(state.zoom.percent)%") }

@@ -814,7 +814,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testPageMenuOpensOnZoomAndReopensOnTheLastAdjustment() {
         let app = launch(page: "/find")
         openPageMenu(app)
-        let level = app.buttons["page.zoomReset"]
+        let level = app.descendants(matching: .any)["page.zoomReset"]
         XCTAssertEqual(level.value as? String, "175%, Default")
         choose(app, "page.zoomOut")
         XCTAssertTrue(waitForValue(level, "150%, This Site"), "Zoom's smaller did not reach 150%: \(level.value ?? "")")
@@ -840,7 +840,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/narrow")
         Thread.sleep(forTimeInterval: 1)
         openPageMenu(app)
-        let level = app.buttons["page.zoomReset"]
+        let level = app.descendants(matching: .any)["page.zoomReset"]
         XCTAssertTrue(
             waitForValue(level, "155%, Fitted"), "the Zoom row does not show the fit: \(level.value ?? "")")
         XCTAssertTrue(level.isEnabled, "a fitted page can go back to Default Page Zoom")
