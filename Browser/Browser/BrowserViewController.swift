@@ -2528,8 +2528,8 @@ final class BrowserViewController: UIViewController {
         case .search:
             presentSearch()
         case .newTab:
-            let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab)
-            if newTab.url == nil { presentSearch() }
+            // A new tab shows the start page (DESIGN.md, The start page), with focus on its first item.
+            tabManager.newTab(url: settings.homePageURL, select: true, after: tab)
         case .closeTab:
             tabManager.close(tab)
         case .reopenTab:
@@ -2659,8 +2659,7 @@ final class BrowserViewController: UIViewController {
         case .toggleMobile:
             settings.userAgentMode = settings.userAgentMode.toggledMobile
         case .newPrivateTab:
-            let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
-            if newTab.url == nil { presentSearch() }
+            tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
         case .controls:
             presentControlsGuide()
         case .toggleSiteBlocking:

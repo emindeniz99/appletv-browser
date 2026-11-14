@@ -210,6 +210,8 @@ struct SiteTile: View {
     var allowsNetwork = true
     /// A favourite's large icon from its site's manifest.
     var icon: FavoriteIcon? = nil
+    /// Set on the first tile of the first shelf, where the start page's focus begins.
+    var focus: FocusState<Bool>.Binding? = nil
     let action: () -> Void
 
     /// The icon's side (DESIGN.md: "icon 132").
@@ -255,6 +257,7 @@ struct SiteTile: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
+        .startFocus(focus)
         .accessibilityElement(children: .combine)
     }
 }
