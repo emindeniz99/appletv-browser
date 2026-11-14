@@ -255,14 +255,17 @@ Apple TV and pushed before the next starts. Open bugs
    Default Page Zoom becomes 175%, and a page too wide for it is fitted to
    the width once and kept as the site's zoom. No screen changes its
    structure.
-6b. **Design stage 2: one panel style and the Settings Back fix.** Not
-   started. Every full-screen panel gets the same title, safe area and
+6b. **Design stage 2: one panel style and the Settings Back fix.** Built
+   on the branch `feat/design-stage2`, waiting for review and the merge
+   gate. Every full-screen panel gets the same title, safe area and
    list column. Settings becomes a list of pages with Advanced last, for
    the engine's internals. Back in a pushed page goes back one page
    ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
    and the Remote Controls Guide says what the remote does today
    ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
-   Settings gains Recently Deleted, with the profiles, and its Restore.
+   Settings gains Recently Deleted, with the profiles, and its Restore;
+   a deleted synced profile goes from every Apple TV
+   ([`storage.md`](storage.md#recently-deleted)).
 6c. **Design stage 3: start page and Top Shelf.** Not started. The start
    page as shelves, Continue Watching first, then Favorites, Frequently
    Visited and Recently Closed, without the wordmark, greeting, clock and
@@ -481,13 +484,13 @@ under one top-level name of its own, the key prefix `webbrowser.`, so
 another app given the same App ID later does not clash with it (owner,
 2026-11-12). History, tabs, positions and add-on code and data stay on the
 TV (owner, same day). Left: the check on two TVs and a reinstall (device
-checklist 64), and deleting a profile everywhere: a profile deleted on
-one Apple TV goes from every Apple TV that syncs, and the confirmation
-says so (owner, 2026-11-13). Today the other TVs keep it, marked "only
-on this TV". The Apple TV where it was deleted keeps the profile's data
-for 30 days under Recently Deleted, in Settings with the profiles, and
-can restore it; a restored profile syncs again (owner, 2026-11-14).
-Profiles with a PIN never sync.
+checklist 64). Deleting a profile everywhere is built on the branch of
+6b, not merged yet: a profile deleted on one Apple TV goes from every
+Apple TV that syncs, and the confirmation says so (owner, 2026-11-13).
+The Apple TV where it was deleted keeps the profile's data for 30 days
+under Recently Deleted, in Settings with the profiles, and can restore
+it; a restored profile syncs again (owner, 2026-11-14). Profiles with a
+PIN never sync. Not yet tried on two real TVs.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy

@@ -859,6 +859,31 @@ simulator (`TabHistoryTests.testBackAfterBranchGoesToTreeParent`).
 
 ### Settings
 
+Settings is a short list of pages, in DESIGN.md's panel style: General,
+Search, Appearance, Reading, Tabs, Siri Remote, Profiles, Phone Remote,
+Privacy, iCloud, About, and Advanced last (`SettingsPage` in
+`SettingsView.swift`; design stage 2, 2026-11-14). Advanced holds what
+describes the engine and not a choice: the diagnostics log and Clear Log,
+the compiled block lists with their rule counts, compile times and
+warnings (`BlockingInternals`), My Filters, and each installed
+userscript's and extension's SHA-256 and id (`AddOnInternals`). Ad
+Blocking, Website Settings, Userscripts and Extensions are rows of
+General that push their own pages.
+
+Each page draws the panel's header (`panelPage` in `Components.swift`):
+Title 2 on the safe area's top leading corner, the list in the 1160 pt
+column. Back is decided in one place: only the first page has an exit
+command, and it closes Settings; every pushed page, and what it pushes,
+has none, so Back pops one page as the navigation does. The exit command
+used to sit around the whole navigation stack, and Back in any pushed
+page closed Settings
+([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md));
+`FocusTransitions/testSettingsBackGoesBackOnePage` presses Back in every
+page and in the pages they push. A page that pushes something of its own
+pushes it in the navigation too (Restore's PIN pad): a
+`navigationDestination` inside a Form's section made the whole section
+one cell.
+
 A choice row (Search Engine, Cursor Speed, Default Page Zoom and the
 others) shows its value between ‹ › while it has focus: Left and Right
 step it in place, one choice per press, stopping at the first and the
@@ -1143,7 +1168,7 @@ play button still plays with Block is unchecked on the TV: a synthetic
 click does not start that page's `<audio>` there even without Block (see
 [Page media](#page-media)).
 
-Settings > Browsing > Website Settings lists every site with a choice of
+Settings > General > Website Settings lists every site with a choice of
 its own in any list (This Site's record, zoom, blocking, cookie banners,
 tracking parameters, site CSS and hidden elements;
 `WebsiteSettingsIndex`; Strict Security and Referrer included), with
@@ -1481,7 +1506,8 @@ Settings says so.
 
 ### Choosing lists
 
-Settings > Ad Blocking has the global switch, the compiled groups with
+Settings > General > Ad Blocking has the global switch and the lists;
+Settings > Advanced shows the compiled groups with
 their rule counts and this TV's compile times, and a switch for every list
 (all three the active profile's: see
 [Block lists and profiles](#block-lists-and-profiles))
@@ -1534,7 +1560,7 @@ One list that cannot be read holds back its whole group, the other new
 lists in it included, so every way a conversion stops is a
 `ConversionFailure` (`GroupConversion`): the log gets `Block list group
 <name> was not converted (<step>): <reason>; it keeps its last good JSON`,
-and Settings > Ad Blocking shows the same reason under the compiled lists
+and Settings > Advanced shows the same reason under the compiled lists
 until the group converts. The log also says which groups a refresh picked
 and why (`Block list groups to convert: annoyances (no JSON made from
 exactly its lists; new text in adguard-122)`), when each conversion starts
@@ -1832,7 +1858,7 @@ scripts with blocking off and blocked both with it on again.
 
 ### My Filters
 
-Settings > Ad Blocking > My Filters, and Library > My Filters on the
+Settings > Advanced > My Filters, and Library > My Filters on the
 phone ([`remote.md`](remote.md#my-filters-on-the-phone)), hold the owner's
 own rules, as uBlock Origin's "My filters" and AdGuard's "User rules" do:
 one text in the lists' syntax, comments and blank lines kept. Network
@@ -2613,7 +2639,7 @@ with `position: fixed` does not move that way.
 
 ### Let Clicks Through
 
-Settings > Browsing > Let Clicks Through, and This Site > Page's row of
+Settings > General > Let Clicks Through, and This Site > Page's row of
 the same name (Default, On, Off; a private tab's choice in memory for
 private tabs only), off by default (C27, after jacknjill's Nebula
 branch). Some pages lay an invisible layer over the whole screen that
@@ -2700,7 +2726,7 @@ own AVPlayerViewController
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
   so the browser can find it again.
-- **Full-Screen Player** (owner, 2026-11-08): Settings > Browsing, and per
+- **Full-Screen Player** (owner, 2026-11-08): Settings > General, and per
   site in This Site > Page and THIS SITE's Site's Player button, choose what
   a page's `requestFullscreen` does: Native Player (the default, as above)
   or Site's Player, where the element only goes full screen in WebKit and
@@ -3360,7 +3386,7 @@ player and the page left full screen (`fs=change&element=none`).
 
 ## Cookie banners
 
-Answer Cookie Banners (Settings > Browsing, on by default; This Site in the
+Answer Cookie Banners (Settings > General, on by default; This Site in the
 menu turns it off for one site) runs DuckDuckGo's autoconsent
 (`Browser/Resources/Autoconsent`, MPL-2.0). `CookieBanners.script` is a
 sender bound to the `__wbConsent` handler followed by autoconsent's own
@@ -3525,7 +3551,7 @@ password, and showed the certificate screen for `127.0.0.1`.
 
 Pages reach the screen's edges: the web view's scroll view uses
 `contentInsetAdjustmentBehavior = .never` (`BrowserWebView.fillsScreen`).
-Settings > Browsing > Page Margins > Safe Area puts back the automatic
+Settings > General > Page Margins > Safe Area puts back the automatic
 adjustment (about 90 points at the sides and 60 at the top and bottom on
 a 1080p TV), for a TV that overscans. Only the page moves: the status
 capsule, toasts, the pointer's edge margins and the menu stay where they
@@ -3625,7 +3651,7 @@ stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
 front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
 closed.
 
-**Keep Playing** (owner, 2026-11-08). Settings > Browsing > When You
+**Keep Playing** (owner, 2026-11-08). Settings > Tabs > When You
 Switch Tabs: Pause the Media (the default, as above) or Keep Playing; This
 Site > Page has the same row per site (in a private tab for private tabs
 only, in memory, like every This Site choice). With Keep Playing, a tab that
@@ -3732,7 +3758,7 @@ steps, between 50% and 300% (`FitToWidth`).
 - This Site > Fit to Width applies it and keeps the zoom for the site, as
   Zoom In and Out do; a page that already fills the width says so in a
   toast.
-- Settings > Browsing > Fit Narrow Pages to Width (off by default) fits
+- Settings > General > Fit Narrow Pages to Width (off by default) fits
   every page that would grow by 15% or more, half a second after it loads,
   unless its site has a zoom of its own. It never shrinks a page and is not
   remembered, so the page is measured on every load.

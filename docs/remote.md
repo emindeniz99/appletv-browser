@@ -1219,9 +1219,14 @@ tvOS lacks it (Hover, Trusted Clicks, Global Privacy Control) and
 `enabled: false` where the screen dims it (Search Suggestions for an
 engine without them, Block All Cookies without the cookie policy, the
 block lists while Block Ads & Trackers is off). The panel leaves hidden
-items out. The sections are the screen's: Search, Appearance, Reading,
-Browsing, Ad Blocking, Siri Remote, Privacy, then one per kind of block
-list with a switch per list (`blocklist.<list id>`). About 24 KB with the
+items out. The sections are the TV's Settings pages that hold such settings,
+in the TV's order (`SettingSection`, held to the pages by
+`SettingsCatalogTests`): General, Ad Blocking (the page General opens),
+Search, Appearance, Reading, Tabs, Siri Remote, Privacy, then one per
+kind of block list with a switch per list (`blocklist.<list id>`). Before
+stage 2 of the design pass they were Search, Appearance, Reading,
+Browsing, Ad Blocking, Siri Remote and Privacy; Browsing's settings are
+now General's, and On Launch and When You Switch Tabs are Tabs'. About 24 KB with the
 block lists of today's catalogs.
 
 The description is built next to `BrowserSettings`
@@ -1244,7 +1249,7 @@ the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
 Request Websites As reloads the agents, Touch Surface switches link mode,
 Cursor Speed takes effect with the next move. A block list's switch goes
-through `BlocklistLibrary.setEnabled`, as Settings > Ad Blocking's does.
+through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
 **Staying in step.** The state carries `settings`, a hash of the
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
@@ -1265,7 +1270,8 @@ and answers a refusal with `engine-<reason>`; Add answers `engine-added`.
 
 **Stays on the TV** (`SettingsCatalog.leftOutRows`): the phone remote's
 switch, This Network, Ask Before Opening Shared Links and the paired
-phones; the profiles, their PINs, Ask at Launch and Lock After; agent
+phones; the profiles, their PINs, Ask at Launch, Lock After and Recently
+Deleted with its Restore; agent
 access; and the buttons that clear or reset (Clear Cookies & Website
 Data, Clear Cache, Clear History, Reset Everything, Clear Log). Add-ons
 and Website Settings have pages of their own.

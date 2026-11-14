@@ -432,7 +432,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     the Siri Remote is faster), Touch Surface Links (the link ring
     replaces the pointer), Accent Color (the pointer's ring and the
     progress bar change colour), Block Ads & Trackers off and on again
-    (Settings > Ad Blocking shows the lists compiling) and one block list
+    (Settings > Advanced shows the lists compiling) and one block list
     on (it converts or compiles on the TV). Put every value back.
 49. **Search engines and keywords on the TV.** Settings > Search Engines
     with the Siri Remote: add YouTube from Add a Well-Known Engine, then
@@ -489,12 +489,12 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     old lists stay attached). Clear the text afterwards; the groups
     compile once more without the exceptions. See
     [`engine.md`](engine.md#my-filters).
-55. **My Filters with the TV keyboard.** Settings > Ad Blocking > My
+55. **My Filters with the TV keyboard.** Settings > Advanced > My
     Filters with the Siri Remote: Add Rule…, type `example.com##.ad` with
     the on-screen keyboard and with dictation (record how slow it is and
     whether dictation mangles `#` and `^`), edit the line, delete it, and
     turn the switch off and on. The phone's page follows each change.
-56. **A list added by address on the TV.** Settings > Ad Blocking > Add a
+56. **A list added by address on the TV.** Settings > General > Ad Blocking > Add a
     List by Address…, type `http://<mac>.local:8000/filters/custom.txt`:
     it shows "Not fetched yet", then "fetched …" after the refresh, and
     `/my-filters` says `custom=blocked`. Hold Select on it: Remove List
@@ -536,7 +536,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
 62. **Copy into a closed profile, then open it.** Copy Add-ons and Block
     Lists from a profile that has an extension and a list the other lacks
     into a profile not open on the TV; open that profile with the Siri
-    Remote: the list compiles (Settings > Ad Blocking), the extension runs
+    Remote: the list compiles (Settings > Advanced), the extension runs
     on a page, and its options open.
 63. **Top Shelf with your own App ID.** Needs a build with your own
     `APP_BUNDLE_ID` ([README](../README.md#names)). Put the app in the top
