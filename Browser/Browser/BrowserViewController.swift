@@ -2542,18 +2542,14 @@ final class BrowserViewController: UIViewController {
             presentPanel(
                 TabSwitcherView(
                     tabManager: tabManager,
+                    library: library,
                     onSelect: { [weak self] selected in
                         self?.tabManager.select(selected)
                         self?.dismiss(animated: true)
                     },
-                    onNewTab: { [weak self] in
+                    onNewTab: { [weak self] isPrivate in
                         guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true)
-                        self.dismiss(animated: true)
-                    },
-                    onNewPrivateTab: { [weak self] in
-                        guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: true)
+                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: isPrivate)
                         self.dismiss(animated: true)
                     },
                     onReopen: { [weak self] in

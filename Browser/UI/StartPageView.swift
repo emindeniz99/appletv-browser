@@ -15,6 +15,7 @@ import SwiftUI
 /// The grid's numbers (DESIGN.md, Layout), read from the tokens.
 enum StartPageGrid {
     static let safeSide = CGFloat(SpacingToken.safeSide.value)
+    static let safeTop = CGFloat(SpacingToken.safeTop.value)
     static let gutter = CGFloat(SpacingToken.gutter.value)
     static let shelfGap = CGFloat(SpacingToken.shelfGap.value)
     /// Between a shelf's title and its first row.
