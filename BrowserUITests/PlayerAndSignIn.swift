@@ -36,8 +36,8 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         let playing = try XCTUnwrap(waitForWatchdog { $0.paused == false }, "the page's video does not play")
         XCTAssertGreaterThan(playing.t, 0)
 
-        // The menu's Play Video: a held Play/Pause over playing media opens the menu instead.
-        XCUIRemote.shared.press(.playPause)
+        // The menu's Play Video: a held Play/Pause over playing media raises the toolbar instead.
+        ToolbarPath.openMenu(app)
         let slot = app.buttons["menu.context"].firstMatch
         XCTAssertTrue(slot.waitForExistence(timeout: 5), "no Play Video in the menu")
         moveFocus(app, to: slot)

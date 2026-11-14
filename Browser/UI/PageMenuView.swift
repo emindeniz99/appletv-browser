@@ -98,9 +98,10 @@ struct PageMenuView: View {
                 VStack(alignment: .leading, spacing: 0) { pointerChoices }
                     .focusSection()
                     .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.col4.value))
-                    // Over the menu's trailing edge, level with the row that opened it.
+                    // Beside the menu, 8 points from its trailing edge, level with the row that
+                    // opened it, as a system submenu opens (it overlapped the menu by 24 points).
                     .offset(
-                        x: Self.origin.x + SpacingToken.menuWidth.value - SpacingToken.lg.value,
+                        x: Self.origin.x + SpacingToken.menuWidth.value + SpacingToken.sm.value,
                         y: min(
                             pointerRowFrame.minY - SpacingToken.md.value,
                             SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)
@@ -249,13 +250,23 @@ struct PageMenuView: View {
         .focusSection()
     }
 
+    /// Half a row: its glyph in the menu's icon column, after the checkmark column, as every row's
+    /// is (`rowLabel`); a centred label put Top's glyph 15 points off that column.
     private func halfRow(_ action: BrowserAction, _ title: LocalizedStringKey, _ systemImage: String) -> some View {
         Button {
             onAction(action)
         } label: {
-            Label(title, systemImage: systemImage)
-                .font(.body)
-                .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
+            HStack(spacing: SpacingToken.md.value) {
+                Color.clear.frame(width: 28, height: 1).accessibilityHidden(true)
+                Image(systemName: systemImage)
+                    .font(.body)
+                    .frame(width: 40)
+                    .accessibilityHidden(true)
+                Text(title).font(.body).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, SpacingToken.md.value)
+            .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle())
         .focused($focus, equals: .action(action))

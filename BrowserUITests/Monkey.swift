@@ -187,14 +187,14 @@ nonisolated final class Monkey: XCTestCase {
         print("WB-MONKEY-DONE steps \(step) backgrounds \(backgrounds) seconds \(Int(Date().timeIntervalSince(start)))")
     }
 
-    /// Opens the menu, chooses the address bar and types `url` with a return, when the
+    /// Raises the toolbar, chooses the address and types `url` with a return, when the
     /// screen allows it; on any other screen the presses land wherever focus is, like a person's.
     @MainActor
     private func typeAddress(_ url: String, in app: XCUIApplication) -> Bool {
         XCUIRemote.shared.press(.playPause)
         // Only queries that cannot fail: reading a property of an element that a phone command has
         // just removed fails the test (seed 1001: the menu closed between the check and hasFocus).
-        let address = NSPredicate(format: "identifier == 'menu.address' AND hasFocus == true")
+        let address = NSPredicate(format: "identifier == 'toolbar.address' AND hasFocus == true")
         guard app.descendants(matching: .any).matching(address).firstMatch.waitForExistence(timeout: 2) else {
             return false
         }

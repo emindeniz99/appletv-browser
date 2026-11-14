@@ -20,7 +20,7 @@ extension BrowserViewController {
         guard tab === currentTab, presentedViewController == nil else {
             if tab === currentTab {
                 toast.show(
-                    String(localized: "\(prompt.host) asks you to sign in. Reload the page to do it."), duration: 3)
+                    String(localized: "\(prompt.host) asks you to sign in. Reload the page to do it."))
             }
             answer.reply(nil)
             return
@@ -66,7 +66,7 @@ extension BrowserViewController {
     func tab(_ tab: BrowserTab, failedCertificateCheckOf url: URL?, problem: CertificateProblem) {
         let host = URLResolver.displayHost(url)
         guard tab === currentTab, presentedViewController == nil else {
-            toast.show(String(localized: "\(host) did not open: its certificate failed the check."), duration: 3)
+            toast.show(String(localized: "\(host) did not open: its certificate failed the check."))
             return
         }
         let reason: String

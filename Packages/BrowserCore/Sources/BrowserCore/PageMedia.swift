@@ -143,6 +143,12 @@ public struct PageMediaSession: Equatable, Sendable {
         items.values.contains { $0.report.isPlaying && !$0.report.isBackgroundLoop }
     }
 
+    /// A video plays that someone is watching (not a muted loop): nothing of the browser shows
+    /// over it by itself, such as the reading pill (DESIGN.md, When the toolbar shows).
+    public var isPlayingVideo: Bool {
+        items.values.contains { $0.report.isPlaying && $0.report.isVideo && !$0.report.isBackgroundLoop }
+    }
+
     /// The reports say something audible plays.
     public var isPlayingAudio: Bool {
         items.values.contains { $0.report.isPlaying && $0.report.isAudible }

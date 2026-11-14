@@ -11,7 +11,7 @@
 //
 // - the public copy opens WebTransport to the simulator, pinned to the TV's certificate hash,
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
-//   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
+//   panel the TV sends; a press in the panel raises the TV's toolbar; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
 //   state and sends one digit per key; Profiles adds, renames, copies into and deletes a profile, and
 //   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
@@ -231,7 +231,7 @@ async function codeOnScreen(): Promise<string | null> {
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();
   await watcher.open();
-  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await openMenu();
   await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
   let found: string | null = null;
   for (let i = 0; i < 10 && !found; i++) {
@@ -252,7 +252,7 @@ async function sharedThenHome() {
   watcher.close();
   watcher.state = null;
   await watcher.open();
-  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await openMenu();
   await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
   await act({ t: 'press', label: 'Shared or public network' });
   await watcher.until((s) => s.network === 'shared', 8000);
@@ -315,9 +315,14 @@ const pairing = { v: 2, a: '127.0.0.1', w: webPort, p: secure.port, c: secure.ce
 const isOpen = "document.documentElement.dataset.transport && window.tvRemote && window.tvRemote.status === 'open'";
 const bootText = "return (document.getElementById('boot') || {}).textContent || '';";
 
-/** Whether the TV's menu is on screen: the phone's screen list holds its Phone Remote button. */
-const menuOpen = (s: State | null) =>
-  (s?.screen?.sections || []).some((section) => section.controls.some((control) => control.l === 'Phone Remote'));
+/** Whether the TV's toolbar has focus (design stage 6a: Menu raises it on the address): the phone's
+ *  screen list holds All Tabs, and its focused control is the address. */
+const toolbarFocused = (s: State | null) => {
+  const controls = (s?.screen?.sections || []).flatMap((section) => section.controls);
+  const focused = controls.find((control) => control.f)?.l || '';
+  return controls.some((control) => control.l === 'All Tabs')
+    && (focused === 'Search or enter website' || /, (Not )?Secure$/.test(focused));
+};
 
 /** The labels of the screen the phone lists, for a check's line: what was on the TV. */
 const screenLine = (s: State | null) => {
@@ -347,18 +352,32 @@ async function closeGuide(page: Page) {
     screenLine(watcher.state));
 }
 
-/** Presses Menu in the panel and checks the TV's menu opened (the watcher sees its controls), then
- *  presses it again to close it. What was on screen before is printed: a screen over the browser
- *  (the guide, an alert) keeps Play/Pause from opening the menu. */
+/** Presses Menu in the panel and checks the TV's toolbar took focus (the watcher sees it), then
+ *  presses it again to end the cycle. What was on screen before is printed: a screen over the
+ *  browser (the guide, an alert) keeps Play/Pause from reaching the toolbar. */
 async function pressMenu(page: Page, transport: string) {
-  const before = menuOpen(watcher.state);
+  // On the start page the toolbar always shows, and focus may already be on it (a screen opened
+  // from it closed back onto it): one press first ends the cycle on the shelves.
+  if (toolbarFocused(watcher.state)) {
+    await page.run("document.getElementById('keyMenu').click(); return true;");
+    await watcher.until((s) => !toolbarFocused(s));
+  }
+  const before = toolbarFocused(watcher.state);
   const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
-  const opened = await watcher.until(menuOpen);
-  check(`a press in the panel reaches the TV over the ${transport} (Menu opens the menu)`, !before && !!opened,
-    `menu open before: ${before}, after: ${menuOpen(watcher.state)}; before the press ${screenBefore}`);
+  const opened = await watcher.until(toolbarFocused);
+  // What agent access reads on the TV, for a check that failed.
+  const tv = opened ? '' : `; the TV: ${(await act({ t: 'ui' })).text.split('\n').slice(0, 3).join(' | ')}`;
+  check(`a press in the panel reaches the TV over the ${transport} (Menu raises the toolbar)`, !before && !!opened,
+    `toolbar focused before: ${before}, after: ${toolbarFocused(watcher.state)}; before the press ${screenBefore}${tv}`);
   await page.run("document.getElementById('keyMenu').click(); return true;");
-  await watcher.until((s) => !menuOpen(s));
+  await watcher.until((s) => !toolbarFocused(s));
+}
+
+/** The old menu, behind the toolbar's More until design stage 6d. */
+async function openMenu() {
+  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('focus: [toolbar.'));
+  await act({ t: 'press', id: 'toolbar.more' }, (text) => text.includes('[menu.phoneRemote]'));
 }
 
 /** The trackpad's scroll strip (one-handed scrolling): a drag that starts on it sends scrolls and

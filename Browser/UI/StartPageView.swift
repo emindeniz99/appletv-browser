@@ -4,8 +4,8 @@
 //
 //  What a new tab shows (DESIGN.md, The start page): shelves on the grid over a solid backdrop,
 //  Continue Watching first, then Favorites, Frequently Visited and Recently Closed. A shelf with
-//  nothing in it is not drawn (`StartPageShelf`). Until the toolbar replaces the menu (stage 6) the
-//  page keeps one search field at the top, in the toolbar's place.
+//  nothing in it is not drawn (`StartPageShelf`). The toolbar stands over it, expanded, in its own
+//  hosting controller (`ToolbarView`); the shelves start under it.
 //
 
 import BrowserCore
@@ -47,7 +47,6 @@ struct StartPageView: View {
     /// What Recently Closed lists, newest first (`TabManager.recentlyClosed`); never for a private tab.
     var recentlyClosed: [TabManager.ClosedTab] = []
     let onOpen: (URL) -> Void
-    let onSearch: () -> Void
     /// A Continue Watching video was chosen: open its page and play it from where it stopped.
     var onResume: (URL) -> Void = { _ in }
     /// A closed tab was chosen: open it again.
@@ -60,12 +59,9 @@ struct StartPageView: View {
     @State private var watching: [WatchEntry] = BrowserStore.shared.continueWatching(
         limit: StartPageShelf.continueWatching.limit)
 
-    /// Where focus starts (DESIGN.md, The start page): the first item of the first shelf, and with no
-    /// shelf the search field, which stands in for the address until the toolbar comes (stage 6).
-    @FocusState private var searchFocused: Bool
+    /// Where focus starts (DESIGN.md, The start page): the first item of the first shelf. With no
+    /// shelf the page has nothing to focus, and the browser puts focus on the toolbar's address.
     @FocusState private var firstFocused: Bool
-    /// Focus has been put on the first item once; after that the field's focus is the person's own.
-    @State private var startedFocus = false
 
     private var frequentlyVisited: [HistoryEntry] {
         isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
@@ -85,11 +81,12 @@ struct StartPageView: View {
             // The scroll view starts inside the safe area's 60 points at the top and bottom.
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: StartPageGrid.shelfGap) {
-                    VStack(alignment: .leading, spacing: StartPageGrid.shelfGap) {
-                        searchField
-                        if isPrivate { privateNotice }
+                    // The toolbar's room: it floats over the page in its own host.
+                    Color.clear.frame(height: CGFloat(SpacingToken.toolbarHeight.value))
+                        .accessibilityHidden(true)
+                    if isPrivate {
+                        privateNotice.padding(.horizontal, StartPageGrid.safeSide)
                     }
-                    .padding(.horizontal, StartPageGrid.safeSide)
                     ForEach(shelves, id: \.self) { shelf in
                         switch shelf {
                         case .continueWatching: continueWatchingShelf
@@ -101,54 +98,12 @@ struct StartPageView: View {
                 }
             }
         }
-        // `defaultFocus` did not move focus off the search field, which the focus engine picks by
-        // position, so the page asks for the first item itself. Once it has faded in (a few tries,
-        // for a page that appears while a panel closes over it) and, for a page under a PIN pad, the
-        // first time the field gains focus after that (`onChange`). Later moves to the field are the
-        // person's own (Up from the first shelf).
-        .task {
-            for _ in 0..<6 {
-                try? await Task.sleep(for: .milliseconds(350))
-                if firstFocused || shelves.isEmpty { return }
-                if searchFocused {
-                    startedFocus = true
-                    firstFocused = true
-                    return
-                }
-            }
-        }
-        .onChange(of: searchFocused) { _, nowFocused in
-            guard nowFocused, !startedFocus, !shelves.isEmpty else { return }
-            startedFocus = true
-            // Not in the same update: focus asked for as it lands elsewhere is dropped.
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                if searchFocused { firstFocused = true }
-            }
-        }
+        // With the search field gone the first item is the page's own first focusable, and the
+        // browser asks for this page first (`preferredFocusEnvironments`); `defaultFocus` names it.
+        .defaultFocus($firstFocused, true)
     }
 
     // MARK: Top
-
-    /// The toolbar's stand-in: the one control at the top, centred on the toolbar's width.
-    private var searchField: some View {
-        Button(action: onSearch) {
-            HStack(spacing: 20) {
-                Image(systemName: "magnifyingglass")
-                    .accessibilityHidden(true)
-                Text("Search \(settings.searchEngine.name) or enter a website")
-                Spacer(minLength: 0)
-            }
-            .font(.body)
-            .padding(.horizontal, 36)
-            .frame(width: CGFloat(SpacingToken.toolbarWidth.value))
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
-        .focused($searchFocused)
-        .frame(maxWidth: .infinity)
-        .accessibilityIdentifier("start.search")
-    }
 
     /// Say what a private tab keeps and what it does not, in words (DESIGN.md, Private browsing).
     private var privateNotice: some View {

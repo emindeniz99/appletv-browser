@@ -51,6 +51,10 @@ final class TabManager {
     /// Its share; smaller after tvOS warned that the defaults outgrew their limit.
     @ObservationIgnored private var fallbackShare = DefaultsBudget.fallbackSession
 
+    /// Which tab opened which, for Back on a tab's first page (`BackPress`); in memory only, so a
+    /// relaunch forgets it (owner, 2026-11-12).
+    @ObservationIgnored private(set) var openers = TabOpeners<UUID>()
+
     /// Called with each tab as it closes (not for a profile switch, which ends everything).
     @ObservationIgnored var onClose: ((BrowserTab) -> Void)?
 
@@ -188,14 +192,17 @@ final class TabManager {
 
     /// Opens a tab, after `anchor` or at the end; `isPrivate` makes it a private tab that shares
     /// the in-memory data store. There is no limit on open tabs, and none closes by itself.
+    /// `openedBy` is the tab it was opened from, and how (`TabOpeners`).
     @discardableResult
-    func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
-        -> BrowserTab
-    {
+    func newTab(
+        url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false,
+        openedBy: (tab: BrowserTab, kind: TabOpeners<UUID>.Kind)? = nil
+    ) -> BrowserTab {
         // Every Guest tab is private (docs/design/profiles.md, Guest).
         let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate || ProfileContext.current.isGuest)
         nextOpened += 1
         tab.delegate = tabDelegate
+        if let openedBy { openers.opened(tab.id, by: openedBy.tab.id, as: openedBy.kind) }
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {
             tabs.insert(tab, at: index + 1)
         } else {
@@ -233,6 +240,7 @@ final class TabManager {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
         let wasSelected = tab.id == selectedID
         remember(tab)
+        openers.closed(tab.id)
         onClose?(tab)
         // A reopened tab starts a new history, so its snapshots have nothing to show.
         ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
@@ -269,6 +277,7 @@ final class TabManager {
         let ids = Set(closing.map(\.id))
         closing.reversed().forEach(remember)
         for tab in closing {
+            openers.closed(tab.id)
             onClose?(tab)
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
@@ -287,11 +296,36 @@ final class TabManager {
         }
     }
 
+    /// The open tab that opened `tab`, while `tab` is on its first page (`TabOpeners`).
+    func opener(of tab: BrowserTab) -> BrowserTab? {
+        guard let id = openers.opener(of: tab.id) else { return nil }
+        return tabs.first { $0.id == id }
+    }
+
+    /// `tab` loaded a page: a New Tab no longer returns to the tab it was opened from.
+    func tabLoadedPage(_ tab: BrowserTab) {
+        openers.loadedPage(tab.id)
+    }
+
+    /// Back on `tab`'s first page: it closes and `opener` shows again.
+    func close(_ tab: BrowserTab, returningTo opener: BrowserTab) {
+        select(opener)
+        close(tab)
+    }
+
+    /// Back on an empty tab with others open: it closes and the tab used before it shows.
+    func closeReturningToPrevious(_ tab: BrowserTab) {
+        let previous = recentlyUsedIDs.first { id in id != tab.id && tabs.contains { $0.id == id } }
+        if let previous, let other = tabs.first(where: { $0.id == previous }) { select(other) }
+        close(tab)
+    }
+
     /// A profile switch: every tab goes, private ones included, without a new one and without a
     /// place in Recently Closed; the private store and the private session end with them. Private
     /// tabs never carry from one person to another (docs/design/profiles.md, Switching).
     func closeForProfileSwitch() {
         pendingSave?.cancel()
+        openers = TabOpeners()
         for tab in tabs {
             // Normal tabs come back with the profile, their snapshots with them; private ones end.
             if tab.isPrivate { ProfileStorage.current.pageSnapshots.remove(tab: tab.id) }

@@ -693,7 +693,7 @@ Phone to TV (`t`), over either transport:
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
-| `key` | `key`: `playpause`, `menu`; `settle` | agent access only: opens the menu, or closes the panel on top |
+| `key` | `key`: `playpause`, `menu`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), or closes the panel on top |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
@@ -1654,16 +1654,16 @@ menu with the media playing.
   where the menu dims Tab History, it answers `no-page`. The TV then shows
   Tab History and the phone lists its rows (The screen list); the phone
   gets no history of its own.
-- **Menu** is Play/Pause: it opens the menu over the page or the start
-  page, and closes the menu again. Like a tap of the remote's Play/Pause,
-  the menu suspends the page's video while it covers it. It does not close
-  This Site or Settings (the remote's Menu does); Back does.
-- **Held Play/Pause** (`menuhold`, Media's play/pause held) opens the menu
-  with the page's media playing on under it, as the remote's held
-  Play/Pause does over playing media: media that plays audio or keeps the
-  screen awake (`isMediaPlaying`); a silent clip is still suspended. With
-  nothing playing it is Menu. It closes the menu too, and over the native
-  player answers `busy`.
+- **Menu** is Play/Pause: it raises the toolbar over the page with focus on
+  the address, and a second press ends the cycle on the page (design stage
+  6a); on the start page it moves focus between the shelves and the address.
+  It closes the old menu (the toolbar's More, until stage 6d). While the
+  toolbar has focus the phone lists its controls, and the phone's Back
+  lowers it. It does not close This Site or Settings (the remote's Menu
+  does); Back does.
+- **Held Play/Pause** (`menuhold`, Media's play/pause held) raises the toolbar
+  too; the toolbar is not presented, so the page's media plays on under it.
+  It closes the old menu too, and over the native player answers `busy`.
 - **Home** loads the home page, or shows the start page, as the menu's
   Home does; it closes the menu or a panel first.
 - **Select** over a page is the remote's Select (a click at the pointer, or
@@ -1681,8 +1681,8 @@ dismiss each `PanelContainer` registers (`PanelDismissals`).
 
 ## The screen list
 
-On a screen without the pointer (the menu, the start page, a panel, the tab
-grid, the search screen, a dialog) Pointer mode shows the screen's
+On a screen without the pointer (the toolbar while it has focus, the menu,
+the start page, a panel, the tab grid, the search screen, a dialog) Pointer mode shows the screen's
 controls instead of the trackpad, and a tap presses one (option A, owner,
 2026-11-07). The TV reads the screen the way agent access does
 (`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
