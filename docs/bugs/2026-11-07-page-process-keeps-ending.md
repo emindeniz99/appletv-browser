@@ -29,3 +29,39 @@ place: scrolled to 2,000 points on `/readability`, the process killed, the
 page came back at 2,000. Open until a TV log names the reason for this
 page; if it is the memory limit, the page needs blocking of whatever grows
 (its chart and ads were not separated here), not a change to the reload.
+
+## Measured again, 2026-11-14: the page grows in Safari too
+
+Simulator, branch `fix/open-bugs-1114` at `6c73c3f`, Debug; the page
+process's footprint (`footprint -p`) every 30 s, with nothing pressed:
+
+| Where | Start | After about 5 min | Rate |
+| --- | ---: | ---: | ---: |
+| The app on tvOS 27.2, block lists on | 506 MB | 861 MB | about 70 MB a minute |
+| The app, `-settings.blockAds NO` | 477 MB | 1,418 MB (6.5 min) | about 145 MB a minute |
+| Safari on an iPad simulator (iOS 27.2), no blocking | 491 MB | 924 MB (7.4 min; it fell back by up to 270 MB at some reloads) | about 60 MB a minute |
+| Safari on an iPhone simulator (the mobile site) | 375 MB | 490 MB, flat after 2 min | none |
+
+The iPad gets the same desktop page as the TV, and Safari grows on it at
+about the rate the app does with its lists. So the growth is the page's
+and WebKit's, not something the app adds. The footprint rises both at the
+page's own main-frame reloads (about every 2 min) and between them; the
+app's log shows no ending and no reload of its own. The samples were taken
+at load averages of 10 to 750 (other agents' builds), which slows both
+sides alike. Turning blocking off
+doubles the rate, so the ads the lists block are part of it.
+
+What the lists miss: with blocking on, the page still loads an ad-recovery
+network (a loader script on a CDN host, then about 140 requests a load to
+random subdomains of a domain it rotates) and two ad networks of its own.
+Blocking those hosts in My Filters made the network switch to another
+domain at once; blocking that one and the loader too made the page show a
+`confirm()`, "Please allow ads on this site", again after every Cancel,
+with the page's content gone. So blocking by host cannot make this page
+lighter without breaking it.
+
+Still open: the TV's own log line with the reason (`memory limit` or
+`crash`) for this page. If it is the memory limit, nothing in the app's
+reload causes it, and the remaining choices are the owner's: leave the
+page as it is (it reloads where it was), or block the page's ads with a
+site rule and accept the dialog.

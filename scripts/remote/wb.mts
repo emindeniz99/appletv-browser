@@ -31,6 +31,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, Channel, findPort, pairingKeys, ports, sleep, type Message } from './channel.mts';
 import { portArgs } from '../sim/ports.mts';
+import { relaunch } from '../sim/relaunch.mts';
 import { bundleID } from '../bundle-id.mts';
 
 const bundle = bundleID;
@@ -99,10 +100,9 @@ async function launch() {
       const container = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
       logBefore = statSync(join(container, 'Library/Caches/Diagnostics/wb.log')).size;
     } catch {}
-    // `simctl launch --terminate-running-process` left the app in the background (testing.md).
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+    // relaunch() keeps tvOS's Home screen from opening over the new copy (scripts/sim/relaunch.mts).
     // The simulator's own ports (scripts/sim/ports.mts); the log names the one it took.
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portArgs(sim), ...appArgs], { stdio: 'ignore' });
+    relaunch(sim, bundle, [...portArgs(sim), ...appArgs]);
     port = await simulatorPort(sim, logBefore);
   } else {
     execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device!,

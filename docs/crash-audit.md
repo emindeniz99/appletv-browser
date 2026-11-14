@@ -111,7 +111,7 @@ were read: each index is checked or found first.
 | --- | --- | --- |
 | 11-07 18:59, 21:41, 21:44 (three) and one more at 21:44 | `PageMediaCenter.artwork` closure, `_dispatch_assert_queue_fail` on MediaPlayer's `accessQueue` | Fixed, `fc6de83` |
 | 11-07 19:20 | `NSException` from `-[UISearchController initWithSearchResultsController:]` in `AddressSearchController.init`, opened from the menu's Search, with the accessibility runtime on (an agent run) | Open (docs/bugs/2026-11-07-search-screen-exception.md). The only raise in that method in the tvOS 27.2 simulator's UIKit (24K150) is for a nil results controller, and our code never passes nil. The build's commit is unknown: the reason `install.sh` now records each build's binary UUID |
-| 11-06 22:27 | WebCore assertion in `Style::Resolver::~Resolver`, reached from `MediaSessionManagerCocoa::updateNowPlayingInfo` destroying a `Page` | Open (docs/bugs/2026-11-06-now-playing-webkit-crash.md). Inside WebKit, from its Now Playing timer: a page torn down while its media session was still listed. Not reproduced |
+| 11-06 22:27 | WebCore assertion in `Style::Resolver::~Resolver`, reached from `MediaSessionManagerCocoa::updateNowPlayingInfo` destroying a `Page` | Fixed by the move to WKWebView (docs/bugs/2026-11-06-now-playing-webkit-crash.md). The build ran the UIWebView engine (a `WebThread` in the report): WebKitLegacy tore a page down on its WebThread while the main thread's Now Playing timer walked its media. WKWebView keeps pages out of the app process (`ff23977`, `f575647`) |
 
 ## MetricKit
 
