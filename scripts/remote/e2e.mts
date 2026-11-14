@@ -684,7 +684,7 @@ timing.section('held menu');
   await agent.until(() => closeOfNewTab() >= 0, 8000);
   check('the phone lists a card\'s held-menu actions (Close Tab first) as rows',
     closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
-    rows().map((c) => c.l).join(' | '));
+    `${agent.state?.tabs.length} tabs: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
   // The system's More menu cannot be pressed from the phone, so its items are actions under More.
   check('the phone lists More\'s items (Close All) as rows under it',
     rows().some((c) => c.l.startsWith('Close All') && c.h === 'More'), rows().map((c) => `${c.l}/${c.h}`).join(' | '));
