@@ -94,7 +94,7 @@ SOFTWARE.
 
 AdGuard Extra (<https://github.com/AdguardTeam/AdGuardExtra>) has no
 licence in its repository or its script, so the app does not contain it.
-Settings > Userscripts lists it, and installing it fetches it from
+Settings > General > Userscripts lists it, and installing it fetches it from
 `userscripts.adtidy.org`; it then stays on the TV like any script the user
 installs. Extensions the user installs, such as Dark Reader (MIT), are
 fetched the same way and keep their own licences.

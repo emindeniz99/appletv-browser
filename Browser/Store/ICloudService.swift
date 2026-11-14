@@ -182,6 +182,13 @@ final class ICloudService {
         return removed
     }
 
+    /// Restore brought profile `id` back from Recently Deleted: the next pass takes the marker its
+    /// deletion left in iCloud away, so it syncs again. Remembered while sync is off, too.
+    func profileRestored(_ id: String) {
+        engine?.profileRestored(id)
+        passSoon(after: .seconds(3))
+    }
+
     /// Apply Now: the open profile is left and opened again, as a restore does, so its waiting
     /// changes land.
     func applyNow() async {
@@ -225,11 +232,7 @@ private final class ICloudHost: ICloudSyncHost {
     var restoreContext: RestoreContext { PhoneBackup.restoreContext }
 
     func addProfile(_ id: String, name: String, avatar: ProfileAvatar) -> Bool {
-        let list = Profiles.shared.list
-        var chosen = name
-        if list.problem(with: name) == .taken {
-            chosen = String(ProfileList.cleaned(name).prefix(ProfileList.maxNameLength - 2)) + " 2"
-        }
+        let chosen = Profiles.shared.list.freeName(for: name)
         guard case .success = Profiles.shared.add(name: chosen, id: id) else { return false }
         Profiles.shared.setAvatar(avatar, for: id)
         return true
@@ -259,6 +262,12 @@ private final class ICloudHost: ICloudSyncHost {
                 String(
                     localized: "Brought in from iCloud", comment: "Toast after iCloud's data filled the open profile"))
         }
+    }
+
+    var recentlyDeleted: [DeletedProfile] { Profiles.shared.recentlyDeleted.entries }
+
+    func deleteProfile(_ id: String) {
+        Task { @MainActor in await ProfileActions.deleteForGood(id) }
     }
 
     func loadState() -> ICloudSyncState {

@@ -102,6 +102,7 @@ nonisolated final class ProfileTests: XCTestCase {
         let app = launch(profile: "default", page: "/find")
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Profiles")
         let add = app.buttons["settings.addProfile"].firstMatch
         XCTAssertTrue(
             pressDown(
@@ -143,6 +144,23 @@ nonisolated final class ProfileTests: XCTestCase {
                 for: [XCTNSPredicateExpectation(predicate: gone, object: app.buttons[identifier])], timeout: 10),
             .completed, "the deleted profile is still listed")
         XCTAssertTrue(add.exists)
+
+        // It waits under Recently Deleted with its data, and Restore brings it back with its id
+        // (owner, 2026-11-14).
+        let id = String(identifier.dropFirst("settings.profile.".count))
+        let deleted = app.buttons["settings.deletedProfile.\(id)"].firstMatch
+        XCTAssertTrue(deleted.waitForExistence(timeout: 5), "the deleted profile is not under Recently Deleted")
+        let deletedRow = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", name)
+        XCTAssertTrue(
+            pressDown(app, until: deletedRow, presses: 20) || press(.up, app, until: deletedRow),
+            "no Recently Deleted row to select")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.buttons["settings.deletedProfile.restore"].firstMatch.waitForExistence(timeout: 5), "no Restore")
+        focusInDialog(app, "settings.deletedProfile.restore")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 10), "Restore did not bring it back")
+        XCTAssertFalse(deleted.exists, "it is still under Recently Deleted")
         app.terminate()
     }
 
@@ -155,6 +173,7 @@ nonisolated final class ProfileTests: XCTestCase {
         let app = launch(profile: Self.beta, page: "/find", arguments: lock)
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Profiles")
         let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.beta)'")
         XCTAssertTrue(pressDown(app, until: row, presses: 60), "the beta profile is not in Settings")
         XCUIRemote.shared.press(.select)
@@ -164,7 +183,14 @@ nonisolated final class ProfileTests: XCTestCase {
         typePIN(app, "1234")
         typePIN(app, "1234")
         XCTAssertTrue(app.buttons["profiles.edit.changePIN"].waitForExistence(timeout: 5), "the PIN was not set")
+        // Back pops Edit Profile, then the Profiles page; on Settings' first page it closes
+        // Settings. Each press waits for the page before it, or the next press is dropped.
         XCUIRemote.shared.press(.menu)
+        XCUIRemote.shared.press(.menu)
+        let firstPage = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Profiles'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(firstPage).firstMatch.waitForExistence(timeout: 5),
+            "Settings' first page after Back in Profiles")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after Settings")
 
@@ -182,6 +208,7 @@ nonisolated final class ProfileTests: XCTestCase {
         // Remove the PIN again, so other tests open the profile without it.
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Profiles")
         XCTAssertTrue(pressDown(app, until: row, presses: 60))
         XCUIRemote.shared.press(.select)
         let remove = NSPredicate(format: "hasFocus == true AND label == 'Remove PIN'")
@@ -209,6 +236,7 @@ nonisolated final class ProfileTests: XCTestCase {
         expectFocus(app, on: Self.surface, "the test profile's page", timeout: 10)
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Profiles")
         let row = NSPredicate(
             format: "hasFocus == true AND label CONTAINS 'Test \(Self.gamma)'")
         XCTAssertTrue(pressDown(app, until: row, presses: 60), "the open profile is not in Settings")
@@ -372,6 +400,15 @@ nonisolated final class ProfileTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.3)
         }
         XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
+    }
+
+    /// On Settings' first page, opens the page whose row starts with `title`.
+    @MainActor
+    func openSettingsPage(_ app: XCUIApplication, _ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
+        XCTAssertTrue(pressDown(app, until: row, presses: 14), "Settings has no \(title) page", file: file, line: line)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
     }
 
     @MainActor

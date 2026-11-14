@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
-  tv: ['WB-Pool-tv1', 'WB-Pool-tv2'],
+  tv: ['WB-Pool-tv1', 'WB-Pool-tv2', 'WB-Pool-tv3'],
   ios: ['WB-Pool-ios1'],
 };
 /** Each pool simulator's phone-remote ports: n, n + 1 and n + 2 over TCP and UDP (`RemotePorts` in
@@ -31,7 +31,12 @@ export const pool: Record<Kind, string[]> = {
  * would otherwise hold the ports another simulator's test connects to. A claim writes the base into
  * the simulator's global defaults (`WBRemotePortBase`), so every launch there uses its own range,
  * and the scripts pass it as a launch argument too (scripts/sim/ports.mts). */
-export const portBases: Record<string, number> = { 'WB-Pool-tv1': 47811, 'WB-Pool-tv2': 47821, 'WB-Pool-ios1': 47831 };
+export const portBases: Record<string, number> = {
+  'WB-Pool-tv1': 47811,
+  'WB-Pool-tv2': 47821,
+  'WB-Pool-ios1': 47831,
+  'WB-Pool-tv3': 47841,
+};
 const device: Record<Kind, [type: string, runtime: string]> = {
   tv: ['Apple TV 4K (2nd generation)', 'com.apple.CoreSimulator.SimRuntime.tvOS-27-2'],
   ios: ['iPhone 17 Pro', 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'],

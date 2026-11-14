@@ -1111,7 +1111,7 @@ question.
   to 45 ms, and a search that matches nothing in 4 to 6 ms: the time is
   in sending 50 entries, not in finding them.
 
-**Websites.** Every site of Settings > Website Settings
+**Websites.** Every site of Settings > General > Website Settings
 (`WebsiteSettings.items()`, the TV's own model): per-site zoom, This
 Site's choices, ad blocking off, cookie banners not answered, tracking
 parameters kept, and the hidden elements and site CSS. Each row says what
@@ -1219,9 +1219,14 @@ tvOS lacks it (Hover, Trusted Clicks, Global Privacy Control) and
 `enabled: false` where the screen dims it (Search Suggestions for an
 engine without them, Block All Cookies without the cookie policy, the
 block lists while Block Ads & Trackers is off). The panel leaves hidden
-items out. The sections are the screen's: Search, Appearance, Reading,
-Browsing, Ad Blocking, Siri Remote, Privacy, then one per kind of block
-list with a switch per list (`blocklist.<list id>`). About 24 KB with the
+items out. The sections are the TV's Settings pages that hold such settings,
+in the TV's order (`SettingSection`, held to the pages by
+`SettingsCatalogTests`): General, Ad Blocking (the page General opens),
+Search, Appearance, Reading, Tabs, Siri Remote, Privacy, then one per
+kind of block list with a switch per list (`blocklist.<list id>`). Before
+stage 2 of the design pass they were Search, Appearance, Reading,
+Browsing, Ad Blocking, Siri Remote and Privacy; Browsing's settings are
+now General's, and On Launch and When You Switch Tabs are Tabs'. About 24 KB with the
 block lists of today's catalogs.
 
 The description is built next to `BrowserSettings`
@@ -1244,7 +1249,7 @@ the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
 Request Websites As reloads the agents, Touch Surface switches link mode,
 Cursor Speed takes effect with the next move. A block list's switch goes
-through `BlocklistLibrary.setEnabled`, as Settings > Ad Blocking's does.
+through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
 **Staying in step.** The state carries `settings`, a hash of the
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
@@ -1265,7 +1270,8 @@ and answers a refusal with `engine-<reason>`; Add answers `engine-added`.
 
 **Stays on the TV** (`SettingsCatalog.leftOutRows`): the phone remote's
 switch, This Network, Ask Before Opening Shared Links and the paired
-phones; the profiles, their PINs, Ask at Launch and Lock After; agent
+phones; the profiles, their PINs, Ask at Launch, Lock After and Recently
+Deleted with its Restore; agent
 access; and the buttons that clear or reset (Clear Cookies & Website
 Data, Clear Cache, Clear History, Reset Everything, Clear Log). Add-ons
 and Website Settings have pages of their own.
@@ -1595,7 +1601,7 @@ and the reader follows the viewer's place back through each such line.
 The sheet the status pill's aA opens (the Page tab before the React
 panel) shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
-Page (as Settings > Set Current Page as Home Page; dimmed over a private
+Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
 choices in This Site's order (Block Ads and Trackers, Dark Pages, Request
 As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,

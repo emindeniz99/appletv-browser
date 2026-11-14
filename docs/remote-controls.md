@@ -30,7 +30,7 @@ File names in the cells are short:
   ([Link mode](#link-mode)).
   `BrowserViewController` takes the presses (`pressesBegan`, BVC:837) and
   three press recognizers: Select tap, Select hold (0.55 s, BVC:167) or
-  Select double (Settings > Switch Modes With), Play/Pause tap and
+  Select double (Settings > Siri Remote > Switch Modes With), Play/Pause tap and
   Play/Pause hold (0.6 s, BVC:187). Hide an Element's picker takes Back and
   Up/Down first (BVC:876).
 - **Menu**: the Play/Pause menu (`BrowserMenuView`).

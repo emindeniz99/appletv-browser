@@ -368,29 +368,91 @@ struct MenuBackdrop: View {
     }
 }
 
-/// A button label for destructive actions. Only the icon is red: tvOS's destructive
-/// role draws red text on a light-red fill, which is hard to read.
+/// The one style of a destructive row or button (DESIGN.md, Panels and Settings): its glyph and
+/// its label in the `destructive` token, at rest and focused alike, so every destructive row reads
+/// the same. `about` is the row's "about this setting" line, shown under it while it has focus.
 struct DestructiveLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
+    var about: LocalizedStringKey?
 
-    init(_ title: LocalizedStringKey, systemImage: String) {
+    init(_ title: LocalizedStringKey, systemImage: String, about: LocalizedStringKey? = nil) {
         self.title = title
         self.systemImage = systemImage
+        self.about = about
     }
 
+    @Environment(\.isFocused) private var isFocused
+
     var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: systemImage).foregroundStyle(.red)
+        HStack(alignment: .firstTextBaseline, spacing: CGFloat(SpacingToken.md.value)) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CGFloat(SpacingToken.xs.value)) {
+                Text(title)
+                if isFocused, let about {
+                    Text(about)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true)
+                }
+            }
         }
+        .foregroundStyle(Theme.color(.destructive))
     }
 }
 
-/// Full-screen panel on a solid background with a title row; Menu closes it.
+/// How wide a panel's content is (DESIGN.md, Layout): a list sits in the 1160 pt column with its
+/// leading edge on the safe area; a grid uses the full 1760 pt between the safe area's sides.
+enum PanelWidth {
+    case list, full
+
+    var points: CGFloat? { self == .list ? CGFloat(SpacingToken.listColumn.value) : nil }
+}
+
+/// The one panel style (DESIGN.md, Panels and Settings): the title in Title 2 on the safe area's
+/// top leading corner, header buttons on the same line, trailing, and the content under it. Every
+/// full-screen native screen draws its header through this, so every panel has the same insets:
+/// `PanelContainer` for a panel of its own, `panelPage` for a page inside Settings' navigation.
+struct PanelLayout<Content: View, Accessory: View>: View {
+    let title: Text
+    var width = PanelWidth.full
+    @ViewBuilder var accessory: () -> Accessory
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(SpacingToken.lg.value)) {
+            HStack(alignment: .center) {
+                title
+                    .font(.title2)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                accessory()
+            }
+            // The header spans the full width, so as a focus section it catches
+            // Up from content anywhere below and hands focus to the buttons.
+            .focusSection()
+            if let column = width.points {
+                // A focused row grows past the column on both sides, with its shadow; the list
+                // must not cut its trailing end at the column's edge.
+                content().frame(maxWidth: column, alignment: .topLeading).scrollClipDisabled()
+            } else {
+                content()
+            }
+        }
+        // On the safe area itself: tvOS's is DESIGN.md's 60 pt top and 80 pt sides, so the
+        // header sits on its top leading corner with no padding of its own. Padding on top of it
+        // put panels at 170 pt; drawing it here and ignoring the system's squeezed the controls
+        // inside (the Phone Remote panel's network rows).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Full-screen panel on a solid background in the one panel style; Menu closes it.
 struct PanelContainer<Content: View, Accessory: View>: View {
     let title: LocalizedStringKey
+    var width = PanelWidth.full
     let dismiss: () -> Void
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
@@ -400,24 +462,55 @@ struct PanelContainer<Content: View, Accessory: View>: View {
     var body: some View {
         ZStack {
             PanelBackground()
-            VStack(alignment: .leading, spacing: 30) {
-                HStack(alignment: .center) {
-                    Text(title)
-                        .font(.title2)
-                    Spacer()
-                    accessory()
-                }
-                // The header spans the full width, so as a focus section it catches
-                // Up from content anywhere below and hands focus to the buttons.
-                .focusSection()
-                content()
-            }
-            .padding(.horizontal, 90)
-            .padding(.top, 60)
+            PanelLayout(title: Text(title), width: width, accessory: accessory, content: content)
         }
         .onExitCommand(perform: dismiss)
         .onAppear { PanelDismissals.add(dismissalID, dismiss) }
         .onDisappear { PanelDismissals.remove(dismissalID) }
+    }
+}
+
+extension EnvironmentValues {
+    /// Set by a panel whose navigation draws each page in the panel style (Settings). A page
+    /// pushed inside a panel that has its own header (This Site) keeps the system's title.
+    @Entry var drawsPanelPages = false
+}
+
+/// `panelPage`'s body: the panel's header in Settings, the system's title elsewhere.
+private struct PanelPage<Content: View>: View {
+    let title: Text
+    let width: PanelWidth
+    let content: Content
+    @Environment(\.drawsPanelPages) private var drawsPanelPages
+
+    var body: some View {
+        if drawsPanelPages {
+            PanelLayout(title: title, width: width, accessory: { EmptyView() }, content: { content })
+                .navigationTitle(title)
+                .toolbar(.hidden, for: .navigationBar)
+        } else {
+            content.navigationTitle(title)
+        }
+    }
+}
+
+extension View {
+    /// A page inside a panel's navigation (Settings and what it pushes): the panel's header and
+    /// insets in place of the system's navigation bar, the list in the 1160 pt column. What Back
+    /// does is not decided here: the navigation pops a pushed page, and only the panel's first
+    /// page closes the panel (`SettingsView`).
+    func panelPage(_ title: Text, width: PanelWidth = .list) -> some View {
+        PanelPage(title: title, width: width, content: self)
+    }
+
+    func panelPage(_ title: LocalizedStringKey, width: PanelWidth = .list) -> some View {
+        panelPage(Text(title), width: width)
+    }
+
+    /// A title that is not translated: a site, a script's or a profile's name.
+    @_disfavoredOverload
+    func panelPage<S: StringProtocol>(_ title: S, width: PanelWidth = .list) -> some View {
+        panelPage(Text(title), width: width)
     }
 }
 
@@ -433,8 +526,12 @@ enum PanelDismissals {
 }
 
 extension PanelContainer where Accessory == EmptyView {
-    init(title: LocalizedStringKey, dismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        title: LocalizedStringKey, width: PanelWidth = .full, dismiss: @escaping () -> Void,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.title = title
+        self.width = width
         self.dismiss = dismiss
         self.accessory = { EmptyView() }
         self.content = content

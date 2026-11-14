@@ -1,7 +1,7 @@
 # Built-in userscripts (vendored)
 
 Userscripts that ship with the app, off until the user turns them on in
-Settings > Userscripts. Copied unchanged; do not reformat them, their
+Settings > General > Userscripts. Copied unchanged; do not reformat them, their
 checksums are how a copy is checked.
 
 | File | From | Licence | SHA-256 |

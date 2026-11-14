@@ -458,13 +458,61 @@ nonisolated final class FocusTransitions: XCTestCase {
         openMenu(app)
         choose(app, "menu.settings")
         expectFocus(app, notOn: Self.surface, "Settings")
-        // The first row (Search Engine) opens a list.
+        openSettingsPage(app, "Search")
+        // The page's first row (Search Engine) opens a list.
         XCUIRemote.shared.press(.select)
         expectFocus(app, notOn: Self.surface, "the Search Engine list")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, notOn: Self.surface, "Settings after the list")
+        expectFocusedLabel(app, "Search Engine", "the Search page after the list")
+        XCUIRemote.shared.press(.menu)
+        expectFocusedLabel(app, "Search", "Settings' first page after the Search page")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after Settings")
+    }
+
+    /// Back in a pushed page goes back one page, to the row that opened it, and only the first page
+    /// closes Settings (docs/bugs/2026-11-12-settings-pushed-page-back.md: Back in Search Engines,
+    /// Ad Blocking, Userscripts and Edit Profile closed all of Settings). Every page of the first
+    /// list, and every page those push, is pressed.
+    @MainActor
+    func testSettingsBackGoesBackOnePage() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.settings")
+        let pages = [
+            "General", "Search", "Appearance", "Reading", "Tabs", "Siri Remote", "Profiles", "Phone Remote", "Privacy",
+            "iCloud", "About", "Advanced",
+        ]
+        // The rows each page pushes, by the start of their labels, and their identifiers.
+        let pushed: [String: [(String, String)]] = [
+            "General": [
+                ("Ad Blocking", "settings.adBlocking"), ("Website Settings", "settings.websiteSettings"),
+                ("Userscripts", "settings.userscripts"), ("Extensions", "settings.extensions"),
+            ],
+            "Search": [("Search Engines", "settings.searchEngines")],
+            "Profiles": [("Me", "settings.profile.default")],
+            "Advanced": [("My Filters", "settings.myFilters")],
+        ]
+        for page in pages {
+            openSettingsPage(app, page)
+            for (row, identifier) in pushed[page] ?? [] {
+                let target = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", row)
+                XCTAssertTrue(
+                    press(.up, app, until: target) || pressDown(app, until: target, presses: 30),
+                    "\(page) has no \(row) row")
+                XCUIRemote.shared.press(.select)
+                Thread.sleep(forTimeInterval: 1)
+                // The row is gone from the screen once its page is pushed over it. (A label is no
+                // proof: My Filters' page starts with a switch named My Filters.)
+                XCTAssertFalse(app.buttons[identifier].firstMatch.exists, "\(row) did not open")
+                XCUIRemote.shared.press(.menu)
+                expectFocusedLabel(app, row, "\(page) after Back in \(row)")
+            }
+            XCUIRemote.shared.press(.menu)
+            expectFocusedLabel(app, page, "Settings' first page after Back in \(page)")
+        }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Back on Settings' first page")
     }
 
     /// The reading and zoom lists are long (15 and 21 choices, the owner asked for no ceiling,
@@ -474,10 +522,17 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/find")
         openMenu(app)
         choose(app, "menu.settings")
-        // Down only: each row is below the one before it in Settings.
-        for (title, last) in [
-            ("Minimum Font Size", "96 px"), ("Text Size", "800%"), ("Default Page Zoom", "1[.,]000%"),
+        // Down only: each row is below the one before it on its page.
+        var openPage: String?
+        for (page, title, last) in [
+            ("Reading", "Minimum Font Size", "96 px"), ("Reading", "Text Size", "800%"),
+            ("General", "Default Page Zoom", "1[.,]000%"),
         ] {
+            if openPage != page {
+                if openPage != nil { XCUIRemote.shared.press(.menu) }
+                openSettingsPage(app, page)
+                openPage = page
+            }
             let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", title)
             XCTAssertTrue(pressDown(app, until: row, presses: 70), "focus did not reach the \(title) row")
             XCUIRemote.shared.press(.select)
@@ -487,6 +542,8 @@ nonisolated final class FocusTransitions: XCTestCase {
             XCUIRemote.shared.press(.menu)
             expectFocus(app, notOn: Self.surface, "Settings after the \(title) list")
         }
+        XCUIRemote.shared.press(.menu)
+        expectFocusedLabel(app, "General", "Settings' first page after General")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after Settings")
     }
@@ -916,6 +973,7 @@ nonisolated final class FocusTransitions: XCTestCase {
 
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Phone Remote")
         let rows = app.buttons.matching(identifier: "settings.pairedPhone")
         let kitchenRow = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Kitchen iPhone'")
         XCTAssertTrue(pressDown(app, until: kitchenRow, presses: 70), "focus did not reach the Kitchen iPhone row")
@@ -956,13 +1014,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: nil, arguments: ["-WBProfile", "default"])
         openMenu(app)
         choose(app, "menu.settings")
-        let adBlocking = NSPredicate(
-            format: "hasFocus == true AND (identifier == 'settings.adBlocking' OR label BEGINSWITH 'Ad Blocking')")
-        XCTAssertTrue(pressDown(app, until: adBlocking, presses: 40), "focus did not reach Ad Blocking")
-        XCUIRemote.shared.press(.select)
+        // My Filters is engine work, so it is in Advanced (DESIGN.md, Panels and Settings).
+        openSettingsPage(app, "Advanced")
         let mine = NSPredicate(
             format: "hasFocus == true AND (identifier == 'settings.myFilters' OR label BEGINSWITH 'My Filters')")
-        XCTAssertTrue(pressDown(app, until: mine, presses: 12), "Ad Blocking has no My Filters row")
+        XCTAssertTrue(pressDown(app, until: mine, presses: 20), "Advanced has no My Filters row")
         XCUIRemote.shared.press(.select)
         let add = NSPredicate(
             format: "hasFocus == true AND (identifier == 'myFilters.add' OR label BEGINSWITH 'Add Rule')")
@@ -1018,6 +1074,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNotNil(phone, "no phone could pair with the code")
         openMenu(app)
         choose(app, "menu.settings")
+        openSettingsPage(app, "Phone Remote")
         let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'iPhone · Safari'")
         XCTAssertTrue(pressDown(app, until: row, presses: 70), "focus did not reach the phone's row")
         XCUIRemote.shared.press(.select)
@@ -1447,6 +1504,31 @@ nonisolated final class FocusTransitions: XCTestCase {
             Thread.sleep(forTimeInterval: 0.4)
         }
         return match.exists
+    }
+
+    /// On Settings' first page, opens the page whose row starts with `title`.
+    @MainActor
+    private func openSettingsPage(
+        _ app: XCUIApplication, _ title: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
+        XCTAssertTrue(
+            press(.up, app, until: row) || pressDown(app, until: row, presses: 14),
+            "Settings has no \(title) page", file: file, line: line)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Focus is on the row whose label is `title` or starts with it (a row's label carries its
+    /// value after a comma). In a Form XCUITest reports the cell, so rows are found by label.
+    @MainActor
+    private func expectFocusedLabel(
+        _ app: XCUIApplication, _ title: String, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let row = NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
+        let found = app.descendants(matching: .any).matching(row).firstMatch.waitForExistence(timeout: 5)
+        if !found { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertTrue(found, "focus is not on \(title): \(what)", file: file, line: line)
     }
 
     /// This Site opens with focus on its quick row's first button, Block Ads.

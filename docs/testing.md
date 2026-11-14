@@ -532,9 +532,11 @@ minutes.
 ## The simulator pool
 
 Agents take a simulator from a small pool instead of creating one per task:
-`WB-Pool-tv1` and `WB-Pool-tv2` (Apple TV 4K (2nd generation), tvOS 27.2)
-and `WB-Pool-ios1` (iPhone 17 Pro, iOS 27.2). `scripts/sim/pool.mts`
-creates each the first time it is claimed.
+`WB-Pool-tv1`, `WB-Pool-tv2` and `WB-Pool-tv3` (Apple TV 4K (2nd
+generation), tvOS 27.2) and `WB-Pool-ios1` (iPhone 17 Pro, iOS 27.2).
+`scripts/sim/pool.mts` creates each the first time it is claimed. The third
+Apple TV came on 2026-11-14, when three agents building design stages side
+by side kept waiting for two (owner's decision).
 
 ```bash
 export DEVLOCK_TOKEN=<your-task>                       # one per agent, see below
@@ -564,7 +566,8 @@ mise run sim -- release "$udid"                         # when done; --erase wip
   wipes the whole simulator, and the next boot then takes longer.
 - **Its own phone-remote ports.** Simulators share the Mac's loopback, so
   each pool simulator has a range of its own: WB-Pool-tv1 47811 to 47813,
-  WB-Pool-tv2 47821 to 47823, WB-Pool-ios1 47831 to 47833 (`portBases` in
+  WB-Pool-tv2 47821 to 47823, WB-Pool-ios1 47831 to 47833, WB-Pool-tv3
+  47841 to 47843 (`portBases` in
   `scripts/sim/pool.mts`; TCP for the page and the WebSocket, UDP for the
   secure transport). A claim writes the base into the simulator's global
   defaults (`simctl spawn <udid> defaults write -g WBRemotePortBase -int
@@ -1221,7 +1224,7 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 ```
 
 Each test launches the app afresh with `-settings.showHints NO`,
-`-settings.restoreTabs NO` (Settings > On Launch > Home Page) and `-WBOpenURL <address>`, which opens a page at
+`-settings.restoreTabs NO` (Settings > Tabs > On Launch > Home Page) and `-WBOpenURL <address>`, which opens a page at
 launch (XCUITest on tvOS cannot open a URL in the app).
 `TEST_RUNNER_WB_SERVER` changes the server's address and
 `TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the

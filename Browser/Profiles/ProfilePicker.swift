@@ -35,15 +35,19 @@ enum ProfilePickerMode: Equatable {
     }
 }
 
-/// A profile's picture: its symbol on its colour, round.
+/// A profile's picture: its symbol on its colour, round, with its colour again as a 4 pt ring
+/// around it (DESIGN.md, Profiles). Settings' rows and the picker draw the same picture.
 struct ProfileAvatarView: View {
     let avatar: ProfileAvatar
     var size: CGFloat = 160
 
     var body: some View {
+        let colour = Color(hex: avatar.colorHex)
         ZStack {
-            Circle().fill(Color(hex: avatar.colorHex))
+            Circle().strokeBorder(colour, lineWidth: 4)
+            Circle().fill(colour).padding(size * 0.07)
             Image(systemName: avatar.symbolName)
+                // Icon art: the symbol scales with its circle, so it is not a text size.
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(.white)
         }
@@ -111,7 +115,8 @@ struct ProfilePickerView: View {
             VStack(spacing: 70) {
                 Text(String(localized: "profiles.picker.title", defaultValue: "Who's browsing?"))
                     .font(.title3)
-                HStack(alignment: .top, spacing: 50) {
+                // A centred row of circles, the names under them (DESIGN.md, Profiles).
+                HStack(alignment: .top, spacing: CGFloat(SpacingToken.gutter.value)) {
                     ForEach(profiles.list.profiles) { profile in
                         card(profile)
                     }
@@ -167,7 +172,7 @@ struct ProfilePickerView: View {
                 ProfileAvatarView(avatar: profile.avatar)
             }
         }
-        .buttonStyle(.card)
+        .buttonStyle(AvatarButtonStyle())
         .focused($focused, equals: profile.id)
         .contextMenu {
             if !isLocked {
@@ -193,7 +198,7 @@ struct ProfilePickerView: View {
                 GuestAvatarView()
             }
         }
-        .buttonStyle(.card)
+        .buttonStyle(AvatarButtonStyle())
         .focused($focused, equals: Profile.guestID)
         .accessibilityIdentifier("profiles.card.guest")
         .accessibilityLabel(Text(String(localized: "profiles.guest.label", defaultValue: "Guest, private browsing")))
@@ -205,13 +210,13 @@ struct ProfilePickerView: View {
         } label: {
             ProfileCardLabel(name: String(localized: "profiles.add", defaultValue: "Add Profile"), hasPIN: false) {
                 ZStack {
-                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 4)
+                    Circle().strokeBorder(Theme.color(.secondary), lineWidth: 4)
                     Image(systemName: "plus").font(.title2)
                 }
-                .frame(width: 160, height: 160)
+                .frame(width: ProfileCardLabel<EmptyView>.circle, height: ProfileCardLabel<EmptyView>.circle)
             }
         }
-        .buttonStyle(.card)
+        .buttonStyle(AvatarButtonStyle())
         .focused($focused, equals: Self.addCard)
         .accessibilityIdentifier("profiles.add")
     }
@@ -230,33 +235,50 @@ struct ProfilePickerView: View {
     }
 }
 
-/// A card's face: the picture, its name under it (two lines with larger text), the lock badge.
+/// A card's face: the picture, its name in Callout under it (two lines with larger text), and the
+/// lock badge of a profile with a PIN.
 private struct ProfileCardLabel<Avatar: View>: View {
+    static var circle: CGFloat { 160 }
+
     let name: String
     let hasPIN: Bool
     @ViewBuilder var avatar: () -> Avatar
+    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: CGFloat(SpacingToken.lg.value)) {
             avatar()
                 .overlay(alignment: .bottomTrailing) {
                     if hasPIN {
                         Image(systemName: "lock.fill")
-                            .font(.body)
-                            .foregroundStyle(.white)
+                            .font(.caption)
+                            .foregroundStyle(Theme.color(.primary))
                             .padding(12)
-                            .background(.black.opacity(0.7), in: Circle())
+                            .background(Theme.color(.surfaceRaised2), in: Circle())
+                            .overlay(Circle().strokeBorder(Theme.color(.neutral), lineWidth: 4))
                     }
                 }
+                .scaleEffect(isFocused ? CGFloat(FocusToken.scaleSquare.value) : 1)
+                .shadow(color: Theme.color(.scrimMedia).opacity(isFocused ? 1 : 0), radius: 20, y: 12)
             Text(verbatim: name)
                 .font(.callout)
+                .foregroundStyle(Theme.color(isFocused ? .primary : .secondary))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .frame(width: 220)
         }
-        .padding(.vertical, 30)
-        .padding(.horizontal, 20)
-        .frame(width: 260)
+        .animation(.easeOut(duration: 0.2), value: isFocused)
+        .frame(width: 240)
+    }
+}
+
+/// The picker's circles: no card behind them; focus lifts the circle and lights its name, as the
+/// TV's own user circles do.
+private struct AvatarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Rectangle())
     }
 }
 
@@ -311,15 +333,34 @@ enum ProfileActions {
         }
     }
 
-    /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone). The active
-    /// profile is left for the default one first, so its store is closed; a default profile with a
-    /// PIN opens behind the locked picker (`ProfileOpening.afterDeleting`).
+    /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone): it goes to
+    /// Recently Deleted with its data, and from every Apple TV that syncs. The active profile is
+    /// left for the default one first, so its store is closed; a default profile with a PIN opens
+    /// behind the locked picker (`ProfileOpening.afterDeleting`).
     static func delete(_ id: String) async {
-        if id == ProfileContext.current.id, let window {
-            let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
-            await ProfileSwitch.open(next.id, in: window, locked: next.locked)
-        }
-        _ = await Profiles.shared.delete(id)
-        BlocklistLibrary.shared.profileDeleted()
+        await leave(id)
+        Profiles.shared.delete(id)
+        BlocklistLibrary.shared.profilesChanged()
+    }
+
+    /// Deletes profile `id` for good, keeping nothing: another Apple TV deleted it, or Delete Now
+    /// in Recently Deleted.
+    static func deleteForGood(_ id: String) async {
+        await leave(id)
+        _ = await Profiles.shared.deleteForGood(id)
+        BlocklistLibrary.shared.profilesChanged()
+    }
+
+    /// Restores profile `id` from Recently Deleted (its PIN, if it has one, was typed first).
+    static func restore(_ id: String) -> Result<Profile, ProfileList.AddProblem> {
+        let result = Profiles.shared.restore(id)
+        if case .success = result { BlocklistLibrary.shared.profilesChanged() }
+        return result
+    }
+
+    private static func leave(_ id: String) async {
+        guard id == ProfileContext.current.id, let window else { return }
+        let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
+        await ProfileSwitch.open(next.id, in: window, locked: next.locked)
     }
 }

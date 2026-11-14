@@ -16,6 +16,7 @@ import SwiftUI
 struct PhoneRemoteView: View {
     let remote: PhoneRemote
     let dismiss: () -> Void
+    @State private var confirmingForget = false
 
     var body: some View {
         PanelContainer(title: "Phone Remote", dismiss: dismiss) {
@@ -56,7 +57,8 @@ struct PhoneRemoteView: View {
                             // 2026-11-08); Forget All's `.destructive` makes the phone show it red.
                             Button("Turn Off") { remote.setOn(false) }
                                 .accessibilityIdentifier("phoneRemote.turnOff")
-                            Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
+                            // Destructive, so it asks first, as Settings > Phone Remote does.
+                            Button("Forget All Phones", role: .destructive) { confirmingForget = true }
                                 .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
                         }
                         .font(.body)
@@ -85,6 +87,13 @@ struct PhoneRemoteView: View {
         // and stays valid two minutes after the screen closes (`CodeSchedule`).
         .onAppear { remote.codeShown() }
         .onDisappear { remote.codeHidden() }
+        .alert("Forget All Phones?", isPresented: $confirmingForget) {
+            Button("Forget", role: .destructive) { remote.forgetAllPhones() }
+                .accessibilityIdentifier("phoneRemote.forgetAllConfirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every paired phone stops working until it scans the code on the TV again.")
+        }
     }
 
     /// This Network: two choices, each with its one line about it. The line is the button's hint,
