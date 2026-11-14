@@ -43,8 +43,9 @@ Record the tvOS build (Settings > General > About) with every result.
    and a news site in four tabs, switch between them for a few minutes.
    Look for blank pages, reloads, and `engine` or `memory` lines in the log.
    A crash shows as "Web content process ended": the tab on screen reloads
-   once, a second crash within 30 s shows "This page stopped working", and
-   a background tab says "suspended" and loads again when selected.
+   once, a second crash within 30 s shows the error screen "This Page
+   Stopped Working", and a background tab says "suspended" and loads again
+   when selected.
 5. **Input latency.** Swipe the pointer across links on a busy page: the
    hover ring should follow within a few tenths of a second, and a click
    should land on what the ring shows.

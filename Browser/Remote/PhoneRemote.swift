@@ -1155,7 +1155,7 @@ final class PhoneRemote {
 
     /// The pointer only moves over a page with nothing presented over it, as with the Siri Remote.
     private func canTakePointer(_ browser: BrowserViewController) -> Bool {
-        browser.presentedViewController == nil && !browser.isStartPageVisible && browser.currentTab?.webView != nil
+        browser.presentedViewController == nil && !browser.isPageCovered && browser.currentTab?.webView != nil
     }
 
     /// Runs `action` once the menu or a panel is out of the way. The native player stays: the phone
@@ -1232,7 +1232,7 @@ final class PhoneRemote {
     private func readPageMedia(_ browser: BrowserViewController) {
         guard !isReadingPageMedia else { return }
         guard browser.nativePlayer == nil, let tab = browser.mediaTab, tab.webView != nil,
-            !(tab === browser.currentTab && browser.isStartPageVisible)
+            !(tab === browser.currentTab && browser.isPageCovered)
         else {
             pageMedia = nil
             return

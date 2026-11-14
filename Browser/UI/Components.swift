@@ -27,13 +27,15 @@ enum Theme {
     static var backdrop: Color { color(.neutral) }
 
     /// Deterministic colour for a site monogram.
-    static func color(for seed: String) -> Color {
-        let hash = seed.unicodeScalars.reduce(5381) { ($0 << 5) &+ $0 &+ Int($1.value) }
-        return color(ColorToken.monograms[abs(hash) % ColorToken.monograms.count])
-    }
+    static func color(for seed: String) -> Color { color(SiteMonogram.token(forSeed: seed)) }
 
     /// A site icon's corner for its size (DESIGN.md, Shapes).
     static func iconCorner(_ size: CGFloat) -> CGFloat { size * RadiusToken.iconRatio }
+
+    /// The rounded square of a site icon of this size, with continuous corners.
+    static func iconShape(_ size: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: iconCorner(size), style: .continuous)
+    }
 }
 
 extension DesignColor {
@@ -101,9 +103,35 @@ extension SiteColor {
     var color: Color { Color(red: red, green: green, blue: blue) }
 }
 
-/// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
-/// icon arrives or when the site has none. A favourite with its site's large icon
-/// (`FavoriteIcon`) shows that instead, filling the tile, on the site's colour.
+/// What a site tile draws where its icon is not (yet): the first letter on the site's monogram
+/// colour, in black or white by contrast, or a globe on the neutral monogram for a host that is not
+/// a name (`SiteMonogram`). The start page's tiles and the Top Shelf's pictures both draw it.
+struct MonogramGlyph: View {
+    let monogram: SiteMonogram
+    /// The tile's side: the glyph is sized from it, so it is part of the picture and not text that
+    /// Larger Text should grow.
+    let size: CGFloat
+
+    var body: some View {
+        let ink = monogram.labelIsDark(in: Theme.appearance) ? Color.black : Color.white
+        switch monogram {
+        case .letter(let letter, _):
+            Text(letter)
+                // Icon art: the letter scales with its tile, so it is not a text size.
+                .font(.system(size: size * 0.48, weight: .semibold))
+                .foregroundStyle(ink)
+        case .globe:
+            Image(systemName: "globe")
+                .resizable().scaledToFit()
+                .frame(width: size * 0.5, height: size * 0.5)
+                .foregroundStyle(ink)
+        }
+    }
+}
+
+/// A site's icon (from FaviconStore) on white, over a monogram that shows until the icon arrives
+/// or when the site has none. A favourite with its site's large icon (`FavoriteIcon`) shows that
+/// instead, filling the tile, on the site's colour.
 struct FaviconView: View {
     let url: URL
     var size: CGFloat = 96
@@ -118,13 +146,12 @@ struct FaviconView: View {
     private var host: String { URLResolver.displayHost(url) }
 
     var body: some View {
+        let monogram = SiteMonogram.of(host: host)
         ZStack {
+            // Flat: the content layer has no gradient (DESIGN.md, Elevation & Depth).
             RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous)
-                .fill(Theme.color(for: host).gradient)
-            Text(String(host.first ?? "W").uppercased())
-                // Icon art: the letter scales with its tile, so it is not a text size.
-                .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .fill(Theme.color(monogram.background))
+            MonogramGlyph(monogram: monogram, size: size)
             if let largeIcon {
                 // Drawn for a home screen: edge to edge, on the site's colour where it has
                 // transparent parts.
@@ -153,11 +180,13 @@ struct FaviconView: View {
     }
 }
 
-/// A large tile for a website: favicon + title.
+/// A site on the grid (DESIGN.md, Layout): the icon at 132 points with its title under it, then
+/// the host. A cell is as wide as its column (260 on the start page); the system lifts the icon on
+/// focus. One tile for the start page and Bookmarks.
 struct SiteTile: View {
     let title: String
     let url: URL
-    /// A second, quieter line under the title (the favorites grid shows the site's domain).
+    /// A second, quieter line under the title (the site's domain).
     var subtitle: String? = nil
     var badge: String? = nil
     var allowsNetwork = true
@@ -165,40 +194,47 @@ struct SiteTile: View {
     var icon: FavoriteIcon? = nil
     let action: () -> Void
 
+    /// The icon's side (DESIGN.md: "icon 132").
+    static let iconSize: CGFloat = 132
+
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 18) {
-                FaviconView(url: url, size: 110, allowsNetwork: allowsNetwork, favoriteIcon: icon)
+            VStack(spacing: StartPageGrid.tileTitleGap) {
+                FaviconView(url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon)
+                    // The system's lift and highlight on the icon alone, whatever it holds (an image
+                    // or a letter); the title stays put.
+                    .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
+                    .hoverEffectDisabled()
+                    .hoverEffect(.highlight)
                     .overlay(alignment: .topTrailing) {
                         if let badge {
                             Image(systemName: badge)
                                 .accessibilityLabel("On Start Page")
                                 .font(.caption2)
-                                .foregroundStyle(.yellow)
+                                .foregroundStyle(Theme.color(.favorite))
                                 .padding(6)
                                 .background(.black.opacity(0.6), in: Circle())
                                 .offset(x: 10, y: -10)
                         }
                     }
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     Text(title)
                         .font(.caption)
                         .lineLimit(1)
                     if let subtitle {
                         Text(subtitle)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.color(.secondary))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                 }
-                .frame(maxWidth: 200)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.vertical, 26)
-            .padding(.horizontal, 20)
-            .frame(width: 250, height: subtitle == nil ? 240 : 264)
+            .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.card)
+        .buttonStyle(.borderless)
+        .accessibilityElement(children: .combine)
     }
 }
 

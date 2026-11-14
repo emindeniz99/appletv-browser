@@ -285,6 +285,12 @@ final class TabManager {
         return tab
     }
 
+    /// Takes `closed` off Recently Closed without opening a tab: the start page opens it in its own
+    /// tab.
+    func forgetClosed(_ closed: ClosedTab) {
+        recentlyClosed.removeAll { $0.id == closed.id }
+    }
+
     /// The tabs playing behind the shown one, newest first.
     var tabsPlayingBehind: [BrowserTab] {
         playingBehind.compactMap { id in tabs.first { $0.id == id } }

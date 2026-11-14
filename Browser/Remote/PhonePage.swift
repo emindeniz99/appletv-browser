@@ -16,7 +16,7 @@ import UIKit
 enum PhonePage {
     /// What the Page tab shows; nil without a page on screen.
     static func state(_ browser: BrowserViewController) -> RemoteState.Site? {
-        guard let tab = browser.currentTab, !browser.isStartPageVisible, tab.url != nil else { return nil }
+        guard let tab = browser.currentTab, !browser.isPageCovered, tab.url != nil else { return nil }
         guard let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else {
             return RemoteState.Site(name: nil, isPrivate: tab.isPrivate, zoom: tab.zoom, settings: [], actions: [:])
         }
@@ -74,7 +74,7 @@ enum PhonePage {
 
     /// Sets one of This Site's choices for the page on screen; nil, or a notice code.
     static func change(_ setting: SiteSetting, to value: String?, in browser: BrowserViewController) -> String? {
-        guard let tab = browser.currentTab, !browser.isStartPageVisible,
+        guard let tab = browser.currentTab, !browser.isPageCovered,
             var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
         else { return "no-site" }
         // A number must be one the TV offers (the command only checked that it is a number).
@@ -120,7 +120,7 @@ enum PhonePage {
     static func perform(
         _ action: RemoteCommand.SiteAction, in browser: BrowserViewController, done: @escaping (String?) -> Void
     ) {
-        guard let tab = browser.currentTab, !browser.isStartPageVisible,
+        guard let tab = browser.currentTab, !browser.isPageCovered,
             var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
         else { return done("no-site") }
         switch action {
@@ -152,7 +152,7 @@ enum PhonePage {
     /// Zoom Out, Zoom In and the zoom level's reset, as in the menu (kept for the site; in a
     /// private tab for private tabs only, in memory).
     static func zoom(_ zoom: RemoteCommand.Zoom, in browser: BrowserViewController) -> String? {
-        guard let tab = browser.currentTab, !browser.isStartPageVisible, tab.webView != nil else { return "no-page" }
+        guard let tab = browser.currentTab, !browser.isPageCovered, tab.webView != nil else { return "no-page" }
         switch zoom {
         case .zoomOut: browser.run(.zoomOut)
         case .zoomIn: browser.run(.zoomIn)
