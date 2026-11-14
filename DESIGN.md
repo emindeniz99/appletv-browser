@@ -309,8 +309,8 @@ components:
 
 # Web Browser for Apple TV: design
 
-Status: agreed with the owner, not built. The owner decided in three
-rounds, on 2026-11-12, 2026-11-13 and 2026-11-14; where they differ, the
+Status: agreed with the owner, not built. The owner decided in four
+rounds, on 2026-11-12, 2026-11-13 and twice on 2026-11-14; where they differ, the
 later one stands, and this file holds only the standing rules. The
 decision log, the reasons, the sources and the build plan are in
 [`docs/design/2026-11-12-safari-for-tvos.md`](docs/design/2026-11-12-safari-for-tvos.md);
@@ -354,11 +354,14 @@ Five principles, each with its reason:
 
 ## Colors
 
-The app follows the system's Light and Dark appearance from stage 1
-(owner, 2026-11-13). Every colour token has two values: the plain name is
-the Light value and `-dark` the Dark one. Reason: Apple's apps follow the
-system, and a dark-only app beside a Light Home Screen and Light alerts
-looks foreign. The web page keeps its own colours and is told the
+Every colour token has two values from stage 1: the plain name is the
+Light value and `-dark` the Dark one. The app itself stays Dark only
+through stages 1 to 6, and stage 7 turns Light on, so that it follows the
+system's appearance (owner, 2026-11-13; the order, 2026-11-14). Reasons:
+Apple's apps follow the system, and a dark-only app beside a Light Home
+Screen and Light alerts looks foreign; but checking every screen twice
+while it is still changing doubles the work, so Light is checked once, on
+the finished screens. The web page keeps its own colours and is told the
 system's appearance, as WebKit does by itself.
 
 | Token | Light | Dark | Use |
@@ -409,7 +412,8 @@ Rules:
   accent on `neutral` at least 4.6:1. For Light: `secondary` on `neutral`
   5.3:1, on `surface-raised` 5.6:1; every accent on `neutral` at least
   4.5:1. Apple's own Light secondary label (60%) gives 3.3:1 there, which
-  is why ours is 78%.
+  is why ours is 78%. Nobody sees the Light values on a screen before
+  stage 7; expect them to change there.
 - **Untinted system glass first** (owner, 2026-11-13). The glass adapts to
   what is under it. `chrome-tint` is the fallback: white labels on black
   60% over a white page compute to 5.7:1, black labels on white 60% over a
@@ -591,13 +595,18 @@ the safe area (y 60). One focus row. Leading to trailing:
 
 | State | Looks like | When |
 | --- | --- | --- |
-| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Up at the top of the page, after Play/Pause, after Back on a tab's first page that no other tab opened |
+| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Play/Pause, after a fresh swipe up at the top of the page, after Back on a tab's first page that no other tab opened |
 | Reading pill | A 48 pt glass capsule, top centre: lock or warning, "Private" in a private tab, the host, and a thin progress line while loading | While a page loads, and for 4 s after the load ends or the site changes |
 | Hidden | Nothing | The rest of the time. Always over a playing video, in the native player and in page full screen |
 
-- **Up at the top of the page is the main way to the toolbar** (owner,
-  2026-11-14), and Play/Pause is the shortcut. Up also works while a
-  video plays, when tvOS gives Play/Pause to the video.
+- **Play/Pause is the main way to the toolbar** (owner, 2026-11-14,
+  reversing the answer of the same day that made Up the main way). It
+  works from anywhere on a page, and the first-time hint teaches it.
+- **Up at the top also raises the toolbar, with a fresh swipe.** The page
+  must already be at its top when the swipe starts. A swipe that scrolls
+  the page to its top stops there and raises nothing, so scrolling up
+  never opens the toolbar by accident. Up is the way in while a video
+  plays, when tvOS gives Play/Pause to the video.
 - **"At the top" means the scroller under the pointer or the highlight is
   at its top**, not only the document (owner, 2026-11-13). A page that
   scrolls inside an inner area must not raise the toolbar while that area
@@ -637,11 +646,15 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
 - **Default Page Zoom is 175%** (owner, 2026-11-14; 100% today). The
-  owner's sites fit at that size. Each site keeps its own zoom. A page
-  with a fixed width over about 1,100 px scrolls sideways at 175%; its
-  own zoom or Fit to Width covers it.
-- **Pointer Mode is how you ask for the pointer** (owner, 2026-11-13). The
-  choice is kept per site, as the per-site Pointer Mode is today.
+  owner's sites fit at that size. Each site keeps its own zoom.
+- **A page too wide for 175% is fitted once** (owner, 2026-11-14). When a
+  page at the default zoom is wider than the screen, the app lowers the
+  zoom to fit the width, once, after the page loads, and remembers that
+  as the site's zoom. In a private tab it remembers it for the private
+  session only. A site whose zoom the owner set is left alone.
+- **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
+  per site as the per-site Pointer Mode is today. For one page, hold
+  Select.
 - **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
@@ -698,6 +711,8 @@ Top to bottom:
   Bookmark, Show All Tabs. After a close, focus goes to the next row and
   the sidebar stays open. Move lifts the row; Up and Down carry it, Select
   drops it, Back cancels.
+- **The first time the sidebar opens, a hint says "Hold Select to close
+  a tab"** (owner, 2026-11-14). No visible Close row.
 - **One tab order** for this list and for All Tabs.
 - **Select on a tab row** shows that tab and closes the sidebar and the
   toolbar.
@@ -727,6 +742,9 @@ All Tabs.
   Close Other Tabs and Add Bookmark. No close button appears on focus:
   visionOS added a two-stage reveal because people closed tabs by
   accident, and a TV has no hover to stage it with.
+- **The first time All Tabs opens, a hint says "Hold Select to close a
+  tab"** (owner, 2026-11-14). The holds stay and are taught where they
+  apply; there is no visible Close row.
 - **Play/Pause returns to the page** (owner, 2026-11-13), as everywhere in
   the cycle. It does not close a tab; a slip there would cost one.
 - **A swipe up does not close a card** (owner, 2026-11-12). Up must
@@ -855,9 +873,9 @@ Where focus starts, and where it returns:
 | Input | On a page | In the toolbar | Start page | Sidebar | All Tabs | Menus, panels |
 | --- | --- | --- | --- | --- | --- | --- |
 | Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls | Moves focus | Moves focus | Moves focus | Moves focus | Moves focus |
-| Up, at the top | Raises the toolbar | | To the toolbar | | To the header | |
+| Up, a fresh swipe at the top | Raises the toolbar | | To the toolbar | | To the header | |
 | Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
-| Hold Select | Open: settled by the trial (see below) | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
+| Hold Select | Switches this page to the pointer; again, back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
 | Play/Pause | To the toolbar, focus on the address | To the sidebar | To the toolbar | To the page | To the page | To the page |
 | Hold Play/Pause | The focused video in the native player (as today) | | | | | |
 | Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To the toolbar | Closes it | One level back |
@@ -870,8 +888,8 @@ Where focus starts, and where it returns:
   there, then the page again. Back steps the other way, one step at a
   time. From any other screen Play/Pause returns to the page.
 - **While page media plays, tvOS gives Play/Pause to the media**
-  (docs/bugs/2026-11-08-held-play-pause-missed.md). Up at the top and
-  Back on a first page still reach the toolbar.
+  (docs/bugs/2026-11-08-held-play-pause-missed.md). A fresh swipe up at
+  the top and Back on a first page still reach the toolbar.
 - **Back on a page is "back a page".** On a tab's first page (owner,
   2026-11-12 and 2026-11-13):
   - a tab that another tab opened closes, and you are back on the tab
@@ -893,9 +911,14 @@ Where focus starts, and where it returns:
 
 ### Smart focus and the pointer
 
-Smart focus is the default way to use a page (owner, 2026-11-13). It is
-Links mode refined, and it replaces the pointer as what a new profile
-gets.
+Smart focus is meant to be the default way to use a page (owner,
+2026-11-13). It is Links mode refined, and it replaces the pointer as
+what a new profile gets, if it passes its trial.
+
+- **The pass mark** (owner, 2026-11-14): smart focus becomes the default
+  only if the owner's ten most-used sites work without the pointer, on
+  the TV. If they do not, the pointer stays the default and smart focus a
+  choice.
 
 - **A swipe or an arrow moves focus to the next link, button, field or
   video in that direction.** When nothing is on screen that way, the page
@@ -907,13 +930,17 @@ gets.
   corner radius. Under Reduce Motion it cross-fades.
 - **Each move plays the tvOS focus click**, if tvOS lets an app play that
   sound. Check first; without it the highlight moves in silence.
-- **The pointer and Clicks Only are entered on purpose**: Pointer Mode in
-  the page menu, kept per site. They are for pages smart focus cannot
-  serve, such as a map or a canvas.
-- **What held Select does on a page is not settled.** Today it steps
-  through the modes. A trial on the owner's own sites on the TV settles
-  it, with long text without links, custom video players, overlays and
-  iframes. The current modes stay in the code until then.
+- **Hold Select for the pointer** (owner, 2026-11-14). Held Select on a
+  page switches that page to the pointer, and held Select again returns
+  it to smart focus. Back keeps its meaning in both. A new page starts in
+  smart focus again, unless the site's Pointer Mode says otherwise.
+  Reason: when smart focus fails on a page, the pointer must be one
+  gesture away, not three menus away.
+- **Pointer Mode in the page menu** is the lasting choice for a site:
+  Smart Focus, Pointer or Clicks Only. Clicks Only is reached only there.
+- **The trial still settles the rest:** long text without links, custom
+  video players, overlays and iframes. The current modes stay in the code
+  until then.
 - **Research, not design yet:** where a page offers nothing to focus (a
   canvas, a player drawn as one picture), a screenshot read by Apple's
   Vision framework on the TV could offer text and button-like areas as
@@ -926,8 +953,11 @@ gets.
 
 - **No tutorial screen** (owner, 2026-11-14). The Remote Controls Guide
   no longer opens at a profile's first launch; it stays in Settings.
-- **One hint, once:** a toast such as "Swipe up for the toolbar", shown
-  for 6 s on the first page a profile opens.
+- **Three hints, each once per profile**, each a 6 s toast (owner,
+  2026-11-14): "Press Play/Pause for the toolbar" on the first page a
+  profile opens; "Hold Select to close a tab" the first time All Tabs
+  opens, and again the first time the sidebar opens.
+- **Holds are taught where they apply**, not listed up front.
 
 ### Private browsing
 
@@ -950,6 +980,10 @@ gets.
 - **Deleting a synced profile deletes it on every Apple TV** (owner,
   2026-11-13), and the question says so: "This deletes the profile on all
   your Apple TVs". Profiles with a PIN do not sync.
+- **Recently Deleted** (owner, 2026-11-14). The Apple TV where a profile
+  was deleted keeps its data for 30 days. Settings lists it under
+  Recently Deleted, with the profiles, and Restore brings it back; a
+  restored profile syncs again. The other Apple TVs keep nothing.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included.
@@ -1011,8 +1045,8 @@ are being built separately.
   4 → 3, text cells 3 → 2. A row whose value no longer fits puts the value
   under the label. The toolbar keeps its size and truncates the host.
   Below tvOS 27 the sizes are the table's.
-- **Light and Dark.** Every screen is checked in both, with each setting
-  below.
+- **Light and Dark.** Stages 1 to 6 check Dark with each setting below.
+  Stage 7 turns Light on and checks it once, on the finished screens.
 - **Reduce Transparency.** The system draws its glass frosted or opaque.
   A surface we tint uses `chrome-opaque` with a `hairline` edge.
 - **Increase Contrast.** Chrome gets a `hairline-contrast` edge,
@@ -1028,8 +1062,9 @@ are being built separately.
   private is a word, destructive is a word and a glyph, loading is a line
   and the Stop symbol.
 - **Hold gestures have a second way where one exists**: New Private Tab,
-  Reopen Closed Tab and Tab History are also reachable by pressing. Close
-  Tab is the exception the owner chose: it needs the held menu.
+  Reopen Closed Tab and Tab History are also reachable by pressing, and
+  the pointer through Pointer Mode. Close Tab is the exception the owner
+  chose: it needs the held menu, and a hint teaches it.
 
 ## What we do not copy
 
@@ -1073,7 +1108,7 @@ linter and records its version, date and warnings here.
 ## Do's and Don'ts
 
 - Do keep the page full screen and bring chrome only on request.
-- Do check every screen in Light and in Dark.
+- Do check every screen in Dark, and in Light once stage 7 turns it on.
 - Do put every control in its fixed place, and dim it when it does not
   apply.
 - Do take glass, focus effects, alerts, menus, the keyboard and the
