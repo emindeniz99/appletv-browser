@@ -111,11 +111,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
 
     @MainActor
     private func openMenu(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
-        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
-            XCUIRemote.shared.press(.playPause)
-        }
-        XCTAssertTrue(app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3), "no menu")
+        ToolbarPath.openMenu(app)
     }
 
     /// Moves focus to `identifier` with the arrows, then presses it.
@@ -143,7 +139,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             Thread.sleep(forTimeInterval: 1.5)
-            XCUIRemote.shared.press(.playPause)
+            ToolbarPath.openMenu(app)
             guard app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) else { continue }
             let address = app.buttons["menu.address"].label
             XCUIRemote.shared.press(.menu)

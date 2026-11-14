@@ -191,7 +191,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         moveFocus(app, to: reset)
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertEqual(try cueNumber(app), delayed - 2, "the remembered delay was not applied, or Reset did not undo it")
+        XCTAssertEqual(
+            try cueNumber(app), delayed - 2, "the remembered delay was not applied, or Reset did not undo it")
         pressMenu(app, until: [Self.surface])
     }
 
@@ -298,8 +299,13 @@ nonisolated final class PlaybackHardening: XCTestCase {
     private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
+        // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
+        // the default since stage 6c, has its own tests (LinkModeTests).
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + arguments
+            [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer",
+                "-WBOpenURL", server + page,
+            ] + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
@@ -311,7 +317,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// would pause it instead).
     @MainActor
     private func openNativePlayer(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
+        ToolbarPath.openMenu(app)
         let slot = app.buttons["menu.context"].firstMatch
         XCTAssertTrue(slot.waitForExistence(timeout: 5), "no Play Video in the menu")
         moveFocus(app, to: slot)

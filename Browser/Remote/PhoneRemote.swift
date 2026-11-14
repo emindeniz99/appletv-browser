@@ -1075,7 +1075,7 @@ final class PhoneRemote {
                 // The PIN pad: Back cancels it, as Menu does on the TV.
                 pad.cancel()
             } else if browser.presentedViewController == nil, let tab = browser.currentTab {
-                browser.back(in: tab)
+                browser.phoneBack(in: tab)
             } else if browser.presentedViewController !== browser.nativePlayer?.controller {
                 if let code = PhoneScreen.back(in: browser) { notice(code, to: client) }
             } else {
@@ -1083,9 +1083,10 @@ final class PhoneRemote {
                 browser.dismiss(animated: true)
             }
         case .menu, .menuHold:
-            // Play/Pause: opens the menu over the page or the start page, and closes it again. A
-            // tap suspends the page's media under the menu; a hold keeps it playing. Over the native
-            // player a hold answers busy: the player keeps Play/Pause, as with the Siri Remote.
+            // Play/Pause: the next step of the toolbar's cycle over the page or the start page; over
+            // the old menu (the toolbar's More, until stage 6d) it closes it. The toolbar is not
+            // presented, so media plays on under it. Over the native player a hold answers busy:
+            // the player keeps Play/Pause, as with the Siri Remote.
             if browser.presentedViewController == nil {
                 if button == .menu { browser.handlePlayPause() } else { browser.openMenuKeepingMedia() }
             } else if button == .menu, browser.isShowingControlsGuide {
@@ -1155,7 +1156,8 @@ final class PhoneRemote {
 
     /// The pointer only moves over a page with nothing presented over it, as with the Siri Remote.
     private func canTakePointer(_ browser: BrowserViewController) -> Bool {
-        browser.presentedViewController == nil && !browser.isPageCovered && browser.currentTab?.webView != nil
+        browser.presentedViewController == nil && !browser.isPageCovered && !browser.isToolbarRaisedOverPage
+            && browser.currentTab?.webView != nil
     }
 
     /// Runs `action` once the menu or a panel is out of the way. The native player stays: the phone

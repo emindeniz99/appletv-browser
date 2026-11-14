@@ -2,8 +2,9 @@
 //  LinkModeTests.swift
 //  BrowserUITests
 //
-//  Link mode (Settings > Siri Remote > Touch Surface > Links): the arrows move a ring between the
-//  page's links, buttons and fields, and Select clicks what it holds. The ring is a view of the
+//  Smart focus (the code's link mode), what a new profile gets since stage 6c: the arrows move a
+//  highlight between the page's links, buttons and fields, and Select clicks what it holds. The
+//  tests launch with no Pointer Mode setting, so they check the default itself. The ring is a view of the
 //  browser whose accessibility label is its element's name (`browser.linkRing`), so these tests
 //  read where it is; the `/links` pages put the last click and their scroll positions in their
 //  title, which the menu's header shows.
@@ -24,7 +25,8 @@ nonisolated final class LinkModeTests: XCTestCase {
     @MainActor
     func testArrowsMoveTheRingAcrossAGridAndSelectClicks() {
         let app = launch(page: "/links")
-        // The pointer starts in the middle of the screen; Up walks to the bar at the top.
+        // The highlight starts on the page's first element, in the bar; Up keeps it there or walks
+        // to it.
         XCTAssertTrue(press(.up, app, until: ["Home", "News", "Help"]), "Up never reached the sticky bar")
         XCTAssertTrue(press(.left, app, until: ["Home"]), "Left did not reach Home")
         XCUIRemote.shared.press(.down)
@@ -49,15 +51,17 @@ nonisolated final class LinkModeTests: XCTestCase {
         let app = launch(page: "/links")
         XCTAssertTrue(press(.up, app, until: ["Home", "News", "Help"]), "Up never reached the sticky bar")
         XCTAssertTrue(press(.down, app, until: ["Deep link 2"], presses: 30), "Down never reached Deep link 2")
-        let ring = app.descendants(matching: .any)["browser.linkRing"]
-        let screen = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(ring.frame.minY, screen.height * 0.2 - 20, "the ring sits in the top band: \(ring.frame)")
-        XCTAssertLessThan(ring.frame.maxY, screen.height * 0.8 + 20, "the ring sits in the bottom band: \(ring.frame)")
+        expectRingInMiddleBand(app, "on Deep link 2")
         XCTAssertGreaterThan(pageState(app).page, 0, "the page did not scroll")
     }
 
     /// A list in its own scrolling panel: the ring walks down it and the panel scrolls with it,
-    /// not the page; holding Down keeps moving; Select clicks the item.
+    /// with the ring kept in the middle band; holding Down keeps moving; Select clicks the item.
+    /// Item 15 lies past the panel's own bottom edge, so only a scroll of the panel can show it.
+    /// The page may scroll as well: at the default zoom (175%) the panel is taller than the
+    /// screen's middle band, and the page scrolls just enough to bring the ring into it. At 100%
+    /// the page fits the screen and cannot scroll at all, so a check that it stayed at 0 tested
+    /// nothing there and only failed at a larger zoom.
     @MainActor
     func testLongListInAPanelScrollsWithTheRing() {
         let app = launch(page: "/links?kind=list")
@@ -67,9 +71,9 @@ nonisolated final class LinkModeTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.4)
         }
         expectRing(app, "Item 15", "fourteen presses down from Item 1")
+        expectRingInMiddleBand(app, "on Item 15")
         let state = pageState(app)
-        XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring")
-        XCTAssertEqual(state.page, 0, "the page scrolled, not the panel")
+        XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring (the page scrolled \(state.page))")
         closeMenu(app)
         XCUIRemote.shared.press(.down, forDuration: 2)
         Thread.sleep(forTimeInterval: 1)
@@ -86,9 +90,11 @@ nonisolated final class LinkModeTests: XCTestCase {
     func testFieldOpensThePromptAndCoveredLinkIsSkipped() {
         let app = launch(page: "/links?kind=form")
         // The form's row is at the top, above the pointer's starting place in the middle; Up lands
-        // on its element nearest the middle (Send), Left walks the row to the field.
+        // on whichever of its elements is nearest the middle, which depends on the zoom (Send at
+        // 100%, the select at 175%), and Left walks the row to the field. The select's name is the
+        // text of its options (`PageFunctions.linkName`), "One Two".
         XCTAssertTrue(
-            press(.up, app, until: ["Your name", "Agree", "One", "Send"], presses: 10), "Up never reached the form")
+            press(.up, app, until: ["Your name", "One Two", "Agree", "Send"], presses: 10), "Up never reached the form")
         XCTAssertTrue(press(.left, app, until: ["Your name"], presses: 5), "Left never reached the field")
         var seen: Set<String> = []
         for _ in 0..<4 {
@@ -128,13 +134,12 @@ nonisolated final class LinkModeTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
-    /// Launches the app afresh in link mode on `page`.
+    /// Launches the app afresh on `page`, in the default, smart focus.
     @MainActor
     private func launch(page: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "links",
-            "-WBOpenURL", server + page,
+            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
         ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
@@ -171,6 +176,12 @@ nonisolated final class LinkModeTests: XCTestCase {
         for _ in 0..<presses {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.5)
+            // Up with nothing above the highlight and the page at its top raises the toolbar
+            // (design stage 6a); Down from it is the page again, the highlight where it was.
+            if button == .up, ToolbarPath.focusedControl(app).exists {
+                XCUIRemote.shared.press(.down)
+                Thread.sleep(forTimeInterval: 0.5)
+            }
             let label = ringLabel(app)
             if labels.contains(label) { return true }
             seen.append(label)
@@ -190,6 +201,22 @@ nonisolated final class LinkModeTests: XCTestCase {
             result, .completed, "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
     }
 
+    /// The ring sits in the screen's middle band (`LinkNavigation.safeArea`: a fifth of the height
+    /// off the top and the bottom), with 20 points for the ring's own outline.
+    @MainActor
+    private func expectRingInMiddleBand(
+        _ app: XCUIApplication, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let ring = app.descendants(matching: .any)["browser.linkRing"].frame
+        let screen = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(
+            ring.minY, screen.height * 0.2 - 20, "\(what): the ring sits in the top band: \(ring)", file: file,
+            line: line)
+        XCTAssertLessThan(
+            ring.maxY, screen.height * 0.8 + 20, "\(what): the ring sits in the bottom band: \(ring)", file: file,
+            line: line)
+    }
+
     private func itemNumber(_ label: String) -> Int {
         Int(label.split(separator: " ").last ?? "") ?? -1
     }
@@ -198,7 +225,7 @@ nonisolated final class LinkModeTests: XCTestCase {
     /// and its panel's. The menu stays open; Menu closes it.
     @MainActor
     private func pageState(_ app: XCUIApplication) -> (clicked: String, page: Int, list: Int) {
-        XCUIRemote.shared.press(.playPause)
+        ToolbarPath.openMenu(app)
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Links clicked='")).firstMatch
         guard title.waitForExistence(timeout: 4) else { return ("", -1, -1) }
         var clicked = ""

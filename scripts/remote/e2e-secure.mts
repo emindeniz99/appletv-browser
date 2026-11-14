@@ -11,7 +11,7 @@
 //
 // - the public copy opens WebTransport to the simulator, pinned to the TV's certificate hash,
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
-//   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
+//   panel the TV sends; a press in the panel raises the TV's toolbar; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
 //   state and sends one digit per key; Profiles adds, renames, copies into and deletes a profile, and
 //   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
@@ -44,6 +44,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
+import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
@@ -146,16 +147,14 @@ timing.section('launch');
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
-try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
   '-WBProfile', 'default',
   // Half time: the auto-answers come after 2.5 s instead of 5, and the code on screen still lasts
   // 30 s, longer than a check takes from reading it to using it.
-  '-WBTestTimeScale', '0.5'],
-  { stdio: 'ignore' });
+  '-WBTestTimeScale', '0.5']);
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : `no answer on ${ports.join('/')}`);
@@ -232,7 +231,7 @@ async function codeOnScreen(): Promise<string | null> {
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();
   await watcher.open();
-  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await openMenu();
   await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
   let found: string | null = null;
   for (let i = 0; i < 10 && !found; i++) {
@@ -253,7 +252,7 @@ async function sharedThenHome() {
   watcher.close();
   watcher.state = null;
   await watcher.open();
-  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await openMenu();
   await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
   await act({ t: 'press', label: 'Shared or public network' });
   await watcher.until((s) => s.network === 'shared', 8000);
@@ -316,9 +315,14 @@ const pairing = { v: 2, a: '127.0.0.1', w: webPort, p: secure.port, c: secure.ce
 const isOpen = "document.documentElement.dataset.transport && window.tvRemote && window.tvRemote.status === 'open'";
 const bootText = "return (document.getElementById('boot') || {}).textContent || '';";
 
-/** Whether the TV's menu is on screen: the phone's screen list holds its Phone Remote button. */
-const menuOpen = (s: State | null) =>
-  (s?.screen?.sections || []).some((section) => section.controls.some((control) => control.l === 'Phone Remote'));
+/** Whether the TV's toolbar has focus (design stage 6a: Menu raises it on the address): the phone's
+ *  screen list holds All Tabs, and its focused control is the address. */
+const toolbarFocused = (s: State | null) => {
+  const controls = (s?.screen?.sections || []).flatMap((section) => section.controls);
+  const focused = controls.find((control) => control.f)?.l || '';
+  return controls.some((control) => control.l === 'All Tabs')
+    && (focused === 'Search or enter website' || /, (Not )?Secure$/.test(focused));
+};
 
 /** The labels of the screen the phone lists, for a check's line: what was on the TV. */
 const screenLine = (s: State | null) => {
@@ -348,18 +352,32 @@ async function closeGuide(page: Page) {
     screenLine(watcher.state));
 }
 
-/** Presses Menu in the panel and checks the TV's menu opened (the watcher sees its controls), then
- *  presses it again to close it. What was on screen before is printed: a screen over the browser
- *  (the guide, an alert) keeps Play/Pause from opening the menu. */
+/** Presses Menu in the panel and checks the TV's toolbar took focus (the watcher sees it), then
+ *  presses it again to end the cycle. What was on screen before is printed: a screen over the
+ *  browser (the guide, an alert) keeps Play/Pause from reaching the toolbar. */
 async function pressMenu(page: Page, transport: string) {
-  const before = menuOpen(watcher.state);
+  // On the start page the toolbar always shows, and focus may already be on it (a screen opened
+  // from it closed back onto it): one press first ends the cycle on the shelves.
+  if (toolbarFocused(watcher.state)) {
+    await page.run("document.getElementById('keyMenu').click(); return true;");
+    await watcher.until((s) => !toolbarFocused(s));
+  }
+  const before = toolbarFocused(watcher.state);
   const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
-  const opened = await watcher.until(menuOpen);
-  check(`a press in the panel reaches the TV over the ${transport} (Menu opens the menu)`, !before && !!opened,
-    `menu open before: ${before}, after: ${menuOpen(watcher.state)}; before the press ${screenBefore}`);
+  const opened = await watcher.until(toolbarFocused);
+  // What agent access reads on the TV, for a check that failed.
+  const tv = opened ? '' : `; the TV: ${(await act({ t: 'ui' })).text.split('\n').slice(0, 3).join(' | ')}`;
+  check(`a press in the panel reaches the TV over the ${transport} (Menu raises the toolbar)`, !before && !!opened,
+    `toolbar focused before: ${before}, after: ${toolbarFocused(watcher.state)}; before the press ${screenBefore}${tv}`);
   await page.run("document.getElementById('keyMenu').click(); return true;");
-  await watcher.until((s) => !menuOpen(s));
+  await watcher.until((s) => !toolbarFocused(s));
+}
+
+/** The old menu, behind the toolbar's More until design stage 6d. */
+async function openMenu() {
+  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('focus: [toolbar.'));
+  await act({ t: 'press', id: 'toolbar.more' }, (text) => text.includes('[menu.phoneRemote]'));
 }
 
 /** The trackpad's scroll strip (one-handed scrolling): a drag that starts on it sends scrolls and
@@ -491,12 +509,20 @@ async function checkProfiles(page: Page) {
     if (listed !== null) await page.run(`${row}.click(); return true;`);
     return listed !== null;
   };
+  // Each wait's time, so a failure under load says which step ran out (2026-11-14: one merge-gate
+  // run failed here after 20.7 s with nothing to say why; docs/bugs/2026-11-08-e2e-failed-under-load.md).
+  let stepStart = Date.now();
+  const took = () => { const ms = Date.now() - stepStart; stepStart = Date.now(); return ms; };
   const listedGuest = await choose('guest');
+  const listedMs = took();
   const guest = await watcher.until((s) => s.profile?.guest === true, 15000);
+  const switchedMs = took();
   const guestName = guest?.profile?.name ?? 'Guest';
   const followed = await page.until(`${closed('profilesSheet')} && ${chipNames(guestName)}`, 8000);
   check('Profiles lists Guest, and a tap on it switches the TV, with the panel still connected',
-    listedGuest && !!guest && followed !== null, JSON.stringify(watcher.state?.profile));
+    listedGuest && !!guest && followed !== null,
+    `${JSON.stringify(watcher.state?.profile)}; listed ${listedGuest} after ${listedMs} ms, TV on Guest ${!!guest} `
+      + `after ${switchedMs} ms, panel followed ${followed !== null} after ${took()} ms`);
   const guestRefusal = watcher.next((m) => m.t === 'notice' && m.code === 'guest-bookmarks', 4000);
   watcher.send({ t: 'export' });
   check('Guest keeps no bookmarks: an export from the phone is refused', !!(await guestRefusal));
@@ -508,9 +534,11 @@ async function checkProfiles(page: Page) {
     pin: { profile: 'Kids', digits: 2, step: 'current' } }); return true;`);
   const sheet = await page.until("document.querySelectorAll('#pinSheet .pin-dot').length === 4", 5000);
   const filled = await page.run("return document.querySelectorAll('#pinSheet .pin-dot.on').length;");
+  // No key when the sheet never opened (a busy Mac, 2026-11-14): then nothing is sent and the check
+  // fails, instead of the click throwing and ending the run with no summary.
   const sent: unknown[] = await page.run(`
     const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { sent.push(m); return original.call(tvRemote, m); };
-    [...document.querySelectorAll('#pinSheet .pin-key')].find((b) => b.getAttribute('aria-label') === '7').click();
+    [...document.querySelectorAll('#pinSheet .pin-key')].find((b) => b.getAttribute('aria-label') === '7')?.click();
     await new Promise((done) => setTimeout(done, 300));
     tvRemote.send = original;
     return sent;`);
@@ -945,11 +973,9 @@ if (!quick) await checkBackupRestore();
 async function checkBackupRestore() {
   watcher.close();
   const launch = (profile: string) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim!, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+    relaunch(sim!, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`,
-      '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5'],
-      { stdio: 'ignore' });
+      '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5']);
   };
   const connect = async () => {
     const port = (await findPort('127.0.0.1', 20000, token)) ?? webPort!;
@@ -1110,9 +1136,8 @@ timing.section('PIN lock');
 {
   watcher.close();
   const launchIn = (...extra: string[]) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
-      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra], { stdio: 'ignore' });
+    relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra]);
   };
   launchIn('-WBProfile', 'e2e5ec00', '-WBProfilePIN', '1234');
   const port = await findPort('127.0.0.1', 20000, token);
@@ -1136,6 +1161,8 @@ timing.section('PIN lock');
   const lockScreen = await page.until(`${isOpen} && document.getElementById('lockScreen') && document.querySelectorAll('#lockScreen .pin-key').length === 11`, 20000);
   check('the panel opens on its lock screen, with the pad', lockScreen !== null,
     lockScreen === null ? await page.run(bootText).catch(String) : '');
+  // The rest drives that panel: without it the next call throws and the run ends with no summary.
+  if (lockScreen === null) finish(true);
   // Open on TV while locked (docs/design/open-on-tv.md): the link waits for the PIN, the lock
   // screen says so, and nothing reaches the TV until this phone is unlocked.
   const shareKey = /#k=([A-Za-z0-9_-]{43})$/.exec(await page.run('return window.tvRemote.shortcut.add();'))?.[1];
@@ -1184,10 +1211,9 @@ timing.section('delete the open profile');
 //     locks, so it can read the TV's screen.
 {
   const launchIn = (...extra: string[]) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+    relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, '-WBAgentAccess', 'YES',
-      '-WBPhoneRemoteSessionUnlocked', 'YES', ...extra], { stdio: 'ignore' });
+      '-WBPhoneRemoteSessionUnlocked', 'YES', ...extra]);
   };
   const doomed = 'e2ede1e0';
   launchIn('-WBProfile', 'default', '-WBProfilePIN', '4321');

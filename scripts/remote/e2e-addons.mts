@@ -211,9 +211,12 @@ export async function checkAddOns({ page, watcher, check, root, work }: {
       site.sites.some((s) => s.site === 'localhost') && green,
       `${JSON.stringify(site.sites.map((s) => s.site))}, the page showed it ${Date.now() - savedAt} ms after Save`);
 
-    // Hide an Element on the TV, then Unhide from the phone.
-    await agent({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.siteMore]'));
-    await agent({ t: 'press', id: 'menu.siteMore' }, (text) => text.includes('[site.hideElement]'));
+    // Hide an Element on the TV, then Unhide from the phone. Website Settings is reached through
+    // the page menu, which hangs from the toolbar Play/Pause raises (design stage 6a): agent access
+    // sees only what is on screen.
+    await agent({ t: 'key', key: 'playpause' }, (text) => text.includes('[toolbar.pageMenu]'));
+    await agent({ t: 'press', id: 'toolbar.pageMenu' }, (text) => text.includes('[page.siteSettings]'));
+    await agent({ t: 'press', id: 'page.siteSettings' }, (text) => text.includes('[site.hideElement]'));
     await agent({ t: 'press', id: 'site.hideElement' }, (text) => !text.includes('[site.hideElement]'));
     // The picker outlines what is under the pointer once the pointer moves; a click then asks.
     let asked = false;

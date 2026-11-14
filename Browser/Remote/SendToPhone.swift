@@ -38,7 +38,7 @@ enum SendToPhone {
             }
             let phones = await PhoneRemote.shared.sendToPhones(message)
             Diagnostics.log(.remote, "Sent \(link == nil ? "the page" : "a link") to \(phones.count) phones")
-            browser.toast.show(toast(for: phones), duration: phones.isEmpty ? 4 : 1.6)
+            browser.toast.show(toast(for: phones))
         }
     }
 

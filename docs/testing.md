@@ -977,7 +977,14 @@ one is symbolicated with `atos` against the dSYM in DerivedData whose UUID
 matches the crashed binary. The build line comes from the record
 `install.sh` now keeps of every build it installs (binary UUID and
 `build-info.json`), else from a build in DerivedData with that UUID; the
-2026-11-07 crashes predate the record, so they say `unknown`.
+2026-11-07 crashes predate the record, so they say `unknown`. For an unknown
+build the next line names the newest commit on main before the crash
+(`main before the crash: <hash> <date> <subject>`): the build holds that
+commit or older ones, unless it came from a branch. A crash with a
+`WebThread` among its threads adds `engine: WebKitLegacy, …`: its pages ran
+in the app process, so it came from the UIWebView engine, removed in
+`f575647`, not from WKWebView
+([`bugs/2026-11-06-now-playing-webkit-crash.md`](bugs/2026-11-06-now-playing-webkit-crash.md)).
 
 `install.sh` runs `crashes.sh --since-install` before it installs and prints
 any crash since the previous install as a warning, so whoever installs next
@@ -1807,7 +1814,12 @@ Things that misled checks on 2026-11-07:
 
 - `xcrun simctl launch --terminate-running-process` left the new instance
   in the background, so its server stopped at once. `simctl terminate` and
-  then `simctl launch` works; the script does that. On the Apple TV,
+  then `simctl launch` has the same race, lost now and then: tvOS opens its
+  Home screen "for reason: App died" after the old copy ends, and when the
+  launch reached tvOS first, the Home screen covered the new copy a second
+  or two later (2026-11-14, [`bugs/2026-11-08-e2e-failed-under-load.md`](bugs/2026-11-08-e2e-failed-under-load.md)).
+  The scripts relaunch through `scripts/sim/relaunch.mts`, which waits for
+  that Home screen request in the simulator's log before it launches. On the Apple TV,
   `devicectl process launch --terminate-existing` over the app in front did
   the same (tvOS 27.2); the script terminates the running copy by pid first.
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as

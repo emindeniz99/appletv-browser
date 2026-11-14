@@ -7,7 +7,8 @@
 # (test-without-building, under the native-tests lock): pass --build after changing the app or
 # the tests. The script starts this checkout's test server on a free port for the run, passes it
 # as TEST_RUNNER_WB_SERVER, and stops it afterwards (unless TEST_RUNNER_WB_SERVER is already set).
-# TEST_RUNNER_* variables reach the tests as usual.
+# TEST_RUNNER_* variables reach the tests as usual. WB_UI_TIMEOUT (seconds, default 1800) bounds the
+# test run; the milestone check raises it, since its classes together outgrew 1800 s (2026-11-14).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -69,5 +70,6 @@ fi
 TEST_RUNNER_WB_REMOTE_PORT_BASE=$(bun "$root/scripts/sim/ports.mts" "$sim")
 export TEST_RUNNER_WB_REMOTE_PORT_BASE
 
-devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" 1800 -- \
-    timeout 1800 xcodebuild "${xcode[@]}" test-without-building "${only[@]}"
+limit=${WB_UI_TIMEOUT:-1800}
+devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" "$limit" -- \
+    timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${only[@]}"

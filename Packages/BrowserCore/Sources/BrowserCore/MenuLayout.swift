@@ -134,3 +134,79 @@ public struct PageZoomLevel: Equatable, Sendable {
     /// The level in whole percent.
     public var percent: Int { Int((zoom * 100).rounded()) }
 }
+
+/// The toolbar's controls, leading to trailing (DESIGN.md, The toolbar): the navigation group, the
+/// address field and what sits inside it, the actions. Places never change: a control that does
+/// not apply is dimmed and skipped by focus, never removed (owner's rule, 2026-11-07).
+public enum ToolbarControl: String, CaseIterable, Sendable {
+    case sidebar, back, forward
+    /// Inside the address field: the page menu at its leading end, the address in its middle, the
+    /// page's offer (Play Video or Send Enter) and Reload, or Stop while loading, at its trailing end.
+    case pageMenu, address, pageOffer, reload
+    case share, newTab, allTabs
+    /// The old Play/Pause menu, a separate button after the toolbar until stage 6d removes the menu.
+    case more
+
+    /// The three groups inside the capsule; More stands outside it.
+    public static let groups: [[ToolbarControl]] = [
+        [.sidebar, .back, .forward], [.pageMenu, .address, .pageOffer, .reload], [.share, .newTab, .allTabs],
+    ]
+
+    /// A stable name for the UI tests, agent access and the phone's screen list (`toolbar.<name>`).
+    public var identifier: String { "toolbar.\(rawValue)" }
+}
+
+/// What the toolbar's controls depend on.
+public struct ToolbarContext: Equatable, Sendable {
+    public var isStartPage: Bool
+    public var canGoBack: Bool
+    public var canGoForward: Bool
+    /// The page has a site, so the page menu applies (an address with a host).
+    public var hasSite: Bool
+    /// What the page offers in the field's slot; nil leaves the slot empty, at its width.
+    public var offer: MenuContext?
+    /// The sidebar exists (stage 6b) and so does the Share menu (6b).
+    public var hasSidebar: Bool
+    public var hasShare: Bool
+
+    public init(
+        isStartPage: Bool, canGoBack: Bool, canGoForward: Bool, hasSite: Bool, offer: MenuContext? = nil,
+        hasSidebar: Bool = false, hasShare: Bool = false
+    ) {
+        self.isStartPage = isStartPage
+        self.canGoBack = canGoBack
+        self.canGoForward = canGoForward
+        self.hasSite = hasSite
+        self.offer = offer
+        self.hasSidebar = hasSidebar
+        self.hasShare = hasShare
+    }
+}
+
+public enum ToolbarLayout {
+    /// The capsule's width from its parts: its padding on each side, six 66-point buttons 12 apart in
+    /// their two groups, the 720-point field, and 28 between the groups (DESIGN.md, The toolbar).
+    public static var width: Double {
+        let buttons = 6 * SpacingToken.control.value + 4 * SpacingToken.md.value
+        return 2 * SpacingToken.md.value + buttons + SpacingToken.addressWidth.value + 2 * SpacingToken.groupGap.value
+    }
+
+    /// Whether `control` applies; a dimmed one keeps its place and focus passes over it.
+    public static func isEnabled(_ control: ToolbarControl, in context: ToolbarContext) -> Bool {
+        switch control {
+        case .sidebar: context.hasSidebar
+        case .back: context.canGoBack
+        case .forward: context.canGoForward
+        case .pageMenu: !context.isStartPage && context.hasSite
+        case .address, .newTab, .allTabs, .more: true
+        case .pageOffer: !context.isStartPage && context.offer != nil
+        case .reload: !context.isStartPage
+        case .share: context.hasShare && !context.isStartPage
+        }
+    }
+
+    /// The controls focus stops on, leading to trailing.
+    public static func stops(in context: ToolbarContext) -> [ToolbarControl] {
+        ToolbarControl.allCases.filter { isEnabled($0, in: context) }
+    }
+}

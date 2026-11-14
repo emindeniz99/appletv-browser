@@ -148,13 +148,11 @@ nonisolated final class SidebarTests: XCTestCase {
         return app
     }
 
-    /// The menu, then its All Tabs, which the test route sends to the sidebar.
+    /// The menu (the toolbar's More), then its All Tabs, which the test route sends to the sidebar.
     @MainActor
     private func openSidebar(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
-        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
-            XCUIRemote.shared.press(.playPause)
-        }
+        // Play/Pause raises the toolbar since stage 6a; the old menu is behind its More.
+        ToolbarPath.openMenu(app)
         expectFocus(app, on: "menu.address", "the menu")
         choose(app, "menu.tabs")
         expectFocus(app, onAnyOf: ["sidebar.tab", "sidebar.newTab"], "the sidebar")
@@ -162,7 +160,7 @@ nonisolated final class SidebarTests: XCTestCase {
 
     @MainActor
     private func openNewTab(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
+        ToolbarPath.openMenu(app)
         expectFocus(app, on: "menu.address", "the menu")
         choose(app, "menu.newTab")
         expectFocus(app, on: "start.first", "the start page of a new tab")

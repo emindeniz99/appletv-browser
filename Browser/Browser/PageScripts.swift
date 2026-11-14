@@ -606,6 +606,7 @@ enum PageScripts {
           var el = (window.__wbLinks || [])[i];
           if (!el || !el.isConnected) { return ''; }
           window.__wbLinkFocus = el;
+          try { (\(PageFunctions.leaveField))(document, el); } catch (err) {}
           try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
           \(linkAnswer)
         })(\(index), \(path.map(JavaScript.stringLiteral) ?? "null"));
@@ -627,10 +628,11 @@ enum PageScripts {
     private static let linkAnswer = """
         var b = (\(PageFunctions.linkBox))(el, null);
           if (!b) { return ''; }
-          var name = '';
+          var name = '', corner = 0;
           try { name = (\(PageFunctions.linkName))(el); } catch (err) {}
+          try { corner = (\(PageFunctions.linkCorner))(el); } catch (err) {}
           return JSON.stringify({l: b.l, t: b.t, r: b.r, b: b.b, sx: window.scrollX, sy: window.scrollY,
-                                 vw: window.innerWidth, n: name});
+                                 vw: window.innerWidth, n: name, rr: corner});
         """
 
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
@@ -751,6 +753,17 @@ enum PageScripts {
         })(\(fx),\(fy));
         """
     }
+
+    /// Whether the chain `scrollAnchor` kept is at its top (`PageFunctions.scrollAtTop`): "1" or
+    /// "0", or `none` when it is gone. A chain with nothing in it is the page's, and at its top.
+    static let scrollChainAtTop = """
+        (function(){
+          var chain = window.__wbScroll;
+          if (!chain || !chain.length) { return '1'; }
+          if (!chain[0].el.isConnected) { return 'none'; }
+          return (\(PageFunctions.scrollAtTop))(chain) ? '1' : '0';
+        })();
+        """
 
     /// The click of `click(x:y:detail:)`, run in the frame from another origin that a click in the
     /// frame holding it landed on (`target`). The frame first checks that it is the frame at

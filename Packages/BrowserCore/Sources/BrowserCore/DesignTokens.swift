@@ -107,7 +107,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
     case accentOcean, accentNebula, accentEmerald, accentSunset, accentRose
     case accentLavender, accentClassic, accentCrimson, accentSky, accentGold
     case monogram1, monogram2, monogram3, monogram4, monogram5, monogram6, monogram7, monogram8, monogramNeutral
-    case pointerDisc, pointerEdge, linkRingOutline
+    case pointerDisc, pointerEdge, linkRingOutline, linkRingInner
 
     /// The name in DESIGN.md's `colors` group (the Light value's; the Dark one adds `-dark`).
     public var designName: String { BrowserCore.designName(rawValue) }
@@ -167,6 +167,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .pointerDisc: Self.same(Self.rgba(38, 38, 38, 0.55))
         case .pointerEdge: Self.same(Self.rgb(0xFFFFFF))
         case .linkRingOutline: Self.same(Self.rgba(0, 0, 0, 0.60))
+        case .linkRingInner: Self.same(Self.rgb(0xFFFFFF))
         }
     }
 
@@ -358,7 +359,7 @@ public enum MotionToken: String, CaseIterable, Sendable {
 /// it had in code.
 public enum PointerToken: String, CaseIterable, Sendable {
     case discSize, ringSize, borderWidth, grabIconSize
-    case linkRingWidth, linkRingPadding, linkRingRadius, linkRingOutlineWidth
+    case linkRingWidth, linkRingPadding, linkRingRadius, linkRingOutlineWidth, linkRingInnerWidth
     case scrollAnchorSize
 
     public var designName: String { BrowserCore.designName(rawValue) }
@@ -373,6 +374,7 @@ public enum PointerToken: String, CaseIterable, Sendable {
         case .linkRingPadding: 6
         case .linkRingRadius: 12
         case .linkRingOutlineWidth: 1.5
+        case .linkRingInnerWidth: 2
         case .scrollAnchorSize: 34
         }
     }
