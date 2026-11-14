@@ -885,9 +885,10 @@ Where focus starts, and where it returns:
 - **Back on an empty tab that no tab opened** (owner, 2026-11-14): with
   other tabs open it closes this tab and returns to the previous one; as
   the only tab it leaves the app.
-- **Tab History keeps its own Play/Pause** (open the focused page in a
-  new tab, owner 2026-11-09) until the owner says otherwise; it is the one
-  screen where Play/Pause does not return to the page.
+- **Play/Pause in Tab History returns to the page,** as on every other
+  screen (2026-11-14; the owner left the call to us). Open in New Tab,
+  which Play/Pause did there since 2026-11-09, moves to held Select on an
+  entry. Select still opens the entry in this tab.
 - The phone remote's Menu button does what Play/Pause does.
 
 ### Smart focus and the pointer

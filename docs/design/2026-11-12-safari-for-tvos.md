@@ -341,7 +341,9 @@ checked in both.
   written so the sidebar reuses it in stage 6 and tab groups can join it
   later. One tab order, kept in BrowserCore, that the sidebar will share.
   Bookmarks as site tiles on the shared cell; History as a list in the
-  column. Tab History restyled with tokens, its map unchanged. The search
+  column. Tab History restyled with tokens, its map unchanged;
+  Play/Pause there returns to the page, and Open in New Tab moves to held
+  Select on an entry. The search
   screen: Favorites before anything is typed, then the result order, a
   focus lift on every row, the private look, "Find on This Page".
 - **Before it starts.** Check that the phone remote can press a held
@@ -609,3 +611,7 @@ The owner accepted all eight suggestions and set the page zoom to 175%.
   the previous one; as the only tab, Back leaves the app, as it does on
   the main screen of any tvOS app. This settles the empty-tab point under
   What is uncertain.
+- **Play/Pause in Tab History** returns to the page, as everywhere
+  else. The owner left this to us: one meaning per button beats a hidden
+  shortcut on one screen. Open in New Tab, Play/Pause's job there since
+  2026-11-09, moves to held Select on an entry.
