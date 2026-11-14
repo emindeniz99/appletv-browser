@@ -114,7 +114,7 @@ def index(handler, query):
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
-            ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin)"),
+            ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -1541,9 +1541,57 @@ def links(handler, query):
     # long page with a link every twelve paragraphs. ?kind=list: forty links in a panel that scrolls
     # on its own. ?kind=form: a field, a select, a checkbox, a button, and a link covered by a box
     # (the ring must skip it). ?kind=frame: a link, a frame with two buttons, a link; ?cross=1 loads
-    # the frame from the server's other name (another origin).
+    # the frame from the server's other name (another origin). The owner's trial of 2026-11-14:
+    # ?kind=gap: a link, then screens of text with no link (Select after the ring scrolled away
+    # must not click); hidden-menu: a display: none menu of 7,000 items before a row of tiles;
+    # player: a click-to-play poster, a player frame from another origin whose whole frame is
+    # the play layer, and a video under its own transparent controls layer; modal: a page of cards
+    # under a modal that lets clicks through round its panel, a big link with a close button
+    # in its corner.
     kind = query.get("kind", ["grid"])[0]
-    if kind == "list":
+    if kind == "gap":
+        text = "".join(
+            f'<p data-id="para-{i}">Paragraph {i} of plain text with no link in it, long enough to wrap once '
+            "on a wide screen, so that the page runs for several screens.</p>" for i in range(1, 81))
+        body = '<p><a href="#" data-id="top">Top link</a></p>' + text + '<p><a href="#" data-id="far">Far link</a></p>'
+    elif kind == "hidden-menu":
+        menu = "".join(f'<li><a href="#">Menu item {i}</a></li>' for i in range(1, 7001))
+        tiles = "".join(f'<a href="#" data-id="tile-{i}">Tile {i}</a>' for i in range(1, 7))
+        body = (
+            "<style>.tiles{display:grid;grid-template-columns:repeat(3,260px);gap:30px;margin-top:40px}"
+            ".tiles a{display:block;padding:40px;border:2px solid #99c}</style>"
+            f'<p><a href="#" data-id="logo">Logo</a></p><nav style="display:none"><ul>{menu}</ul></nav>'
+            f'<div class="tiles">{tiles}</div>'
+        )
+    elif kind == "player":
+        port = handler.server.server_port
+        box = "position:relative;width:100%;aspect-ratio:16/9;margin:20px 0;background:#222"
+        body = (
+            '<p><a href="#" data-id="above">Above the players</a></p>'
+            f'<div data-id="poster" aria-label="Play poster" style="{box};cursor:pointer">'
+            '<span style="position:absolute;left:45%;top:40%;font-size:60px;color:#fff">&#9654;</span></div>'
+            f'<iframe src="//{other_host(handler)}:{port}/links-player-frame" style="display:block;width:100%;'
+            'aspect-ratio:16/9;border:0;margin:20px 0"></iframe>'
+            f'<div style="{box}"><video aria-label="Video C" style="width:100%;height:100%"></video>'
+            '<div data-id="layer" style="position:absolute;inset:0">'
+            '<div style="position:absolute;left:0;right:0;bottom:0;height:70px;background:rgba(0,0,0,.5)">'
+            '<button data-id="bar-play">Bar play</button></div></div></div>'
+            '<p><a href="#" data-id="below">Below the players</a></p>'
+        )
+    elif kind == "modal":
+        cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 19))
+        body = (
+            "<style>.cards{display:grid;grid-template-columns:repeat(3,260px);gap:30px}"
+            ".cards a{display:block;padding:40px;border:2px solid #99c}</style>"
+            f'<div class="cards">{cards}</div>'
+            '<div style="position:fixed;inset:0;background:rgba(0,0,0,.6);pointer-events:none;z-index:10"></div>'
+            '<div id="modal" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;'
+            'pointer-events:none;z-index:11"><div style="position:relative;width:66%;height:66%;pointer-events:auto">'
+            '<a href="#" data-id="promo" aria-label="Promo" style="display:block;width:100%;height:100%;background:#468"></a>'
+            '<button autofocus data-id="close" aria-label="Close" onclick="document.getElementById(\'modal\').remove()"'
+            ' style="position:absolute;top:8px;right:8px;width:48px;height:48px">x</button></div></div>'
+        )
+    elif kind == "list":
         items = "".join(f'<a href="#" data-id="item-{i}">Item {i}</a>' for i in range(1, 41))
         body = (
             "<style>#panel{width:640px;height:520px;overflow:auto;border:3px solid #99c}"
@@ -1598,6 +1646,19 @@ def links_frame(handler, query):
         "<!doctype html><html><head><meta charset=utf-8><style>body{font:28px sans-serif;margin:20px}"
         "button{font-size:28px;margin:12px}</style></head><body>"
         '<button data-id="frame-a">Frame button A</button><button data-id="frame-b">Frame button B</button>'
+        "<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-id]');"
+        "if(t){parent.postMessage({linkClicked:t.getAttribute('data-id')},'*')}});</script></body></html>"
+    )
+
+
+@route("/links-player-frame")
+def links_player_frame(handler, query):
+    # The player frame of /links?kind=player, from another origin: a layer over the whole frame,
+    # with a pointer cursor, starts the player and tells the page.
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#335}"
+        "</style></head><body>"
+        '<div data-id="frame-play" aria-label="Play in frame" style="position:absolute;inset:0;cursor:pointer"></div>'
         "<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-id]');"
         "if(t){parent.postMessage({linkClicked:t.getAttribute('data-id')},'*')}});</script></body></html>"
     )
