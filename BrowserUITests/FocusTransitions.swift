@@ -849,7 +849,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         openMenu(app)
         let library: Set<String> = [
             "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.tabHistory", "menu.newPrivateTab",
-            "menu.showQRCode", "menu.phoneRemote", "menu.settings", "menu.controls",
+            "menu.showQRCode", "menu.phoneRemote", "menu.sendToPhone", "menu.settings", "menu.controls",
         ]
         let rows: [(String, Set<String>)] = [
             (
