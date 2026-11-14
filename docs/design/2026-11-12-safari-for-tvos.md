@@ -744,3 +744,19 @@ default. This replaces the pass mark above.
   that site at 100%, and the kept fit leaked into later UI tests on the
   test server's host. A zoom the owner sets is still kept, 175%
   included, and Default forgets it.
+
+## Settings layout, 2026-11-14
+
+- **Settings follows tvOS's own layout.** Settings and the other list
+  panels (Website Settings, Profiles, the pages they push) put the title
+  in the centre, the list on the trailing half and a picture on the
+  leading half, with the focused row's explanation under the picture.
+  Grid panels such as Tabs and Bookmarks keep the title on the leading
+  corner. The owner chose this on 2026-11-14, after stage 2 showed the two
+  side by side. The reasons: this is the layout Apple TV owners already
+  know from Settings; the leading column left a third of every page
+  empty; and the explanation had no place but inside the focused row,
+  which changed the row's height each time focus moved. The cost is rows a
+  third narrower (780 pt, from 1160), so long labels put their value on a
+  second line. Stage 2 merged with the leading column; stage 5 builds
+  this.
