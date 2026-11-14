@@ -977,7 +977,14 @@ one is symbolicated with `atos` against the dSYM in DerivedData whose UUID
 matches the crashed binary. The build line comes from the record
 `install.sh` now keeps of every build it installs (binary UUID and
 `build-info.json`), else from a build in DerivedData with that UUID; the
-2026-11-07 crashes predate the record, so they say `unknown`.
+2026-11-07 crashes predate the record, so they say `unknown`. For an unknown
+build the next line names the newest commit on main before the crash
+(`main before the crash: <hash> <date> <subject>`): the build holds that
+commit or older ones, unless it came from a branch. A crash with a
+`WebThread` among its threads adds `engine: WebKitLegacy, …`: its pages ran
+in the app process, so it came from the UIWebView engine, removed in
+`f575647`, not from WKWebView
+([`bugs/2026-11-06-now-playing-webkit-crash.md`](bugs/2026-11-06-now-playing-webkit-crash.md)).
 
 `install.sh` runs `crashes.sh --since-install` before it installs and prints
 any crash since the previous install as a warning, so whoever installs next

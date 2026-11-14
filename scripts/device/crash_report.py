@@ -2,8 +2,9 @@
 """Prints Apple TV crash reports (.ips) of the app readably, for scripts/device/crashes.sh.
 
 For each file: when, which build (the commit, from the record install.sh keeps, else from a
-build in DerivedData with the same binary UUID), the exception and termination, and the crashing
-thread's frames with image and symbol. Release builds carry symbols in the report; frames of the
+build in DerivedData with the same binary UUID; for a build it cannot name, the newest commit on
+main before the crash), the engine when it was not WKWebView, the exception and termination, and
+the crashing thread's frames with image and symbol. Release builds carry symbols in the report; frames of the
 app without one are symbolicated with atos against the dSYM whose UUID matches.
 
 Usage: crash_report.py [--builds FILE] [--derived DIR]... FILE.ips...
@@ -18,6 +19,7 @@ import sys
 from datetime import datetime
 
 MAX_FRAMES = 30
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def read_ips(path):
@@ -71,6 +73,26 @@ def describe_build(info):
         return f"build {info}"
 
 
+def main_before(timestamp, repo):
+    """The newest commit on main before the crash, as "<hash> <date> <subject>", or None. A build
+    the reader cannot name contains that commit or older ones (a branch build may hold more)."""
+    try:
+        when = datetime.strptime(timestamp, "%Y-%m-%d %H:%M:%S.%f %z").isoformat()
+        out = subprocess.run(
+            ["git", "-C", repo, "log", "-1", "--first-parent", f"--before={when}",
+             "--format=%h %cd %s", "--date=format:%Y-%m-%d %H:%M", "main"],
+            capture_output=True, text=True, timeout=30)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() or None
+
+
+def legacy_engine(threads):
+    """WebKitLegacy (the UIWebView engine) runs pages in the app process on its WebThread;
+    WKWebView never starts one, its pages live in the web content process."""
+    return any(thread.get("name") == "WebThread" for thread in threads)
+
+
 def symbolicate(dsym, image, addresses):
     """atos names for `addresses` in `image` (a usedImages entry), or {}."""
     dwarf = glob.glob(os.path.join(dsym, "Contents/Resources/DWARF/*"))
@@ -85,7 +107,7 @@ def symbolicate(dsym, image, addresses):
     return dict(zip(addresses, names)) if len(names) == len(addresses) else {}
 
 
-def report(path, builds_file, derived_dirs):
+def report(path, builds_file, derived_dirs, repo=REPO):
     header, body = read_ips(path)
     images = body.get("usedImages", [])
     main_uuid = (header.get("slice_uuid") or (images[0].get("uuid") if images else "") or "").lower()
@@ -95,6 +117,13 @@ def report(path, builds_file, derived_dirs):
         f"  {describe_build(info)}; app {header.get('app_version', '?')} ({header.get('build_version', '?')}), "
         f"binary {main_uuid or '?'}, {body.get('procRole', '?')}",
     ]
+    if not info and repo:
+        before = main_before(header.get("timestamp", ""), repo)
+        if before:
+            lines.append(f"  main before the crash: {before}")
+    threads = body.get("threads", [])
+    if legacy_engine(threads):
+        lines.append("  engine: WebKitLegacy, pages in the app process (a WebThread runs), not WKWebView")
     exception = body.get("exception", {})
     termination = body.get("termination", {})
     lines.append(
@@ -108,7 +137,6 @@ def report(path, builds_file, derived_dirs):
     reason = (body.get("exception", {}) or {}).get("message") or body.get("crashReason")
     if reason:
         lines.append(f"  reason: {reason}")
-    threads = body.get("threads", [])
     index = body.get("faultingThread", next((i for i, t in enumerate(threads) if t.get("triggered")), 0))
     if index >= len(threads):
         lines.append("  (no thread list)")
