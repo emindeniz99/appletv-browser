@@ -23,14 +23,44 @@ enum Theme {
         return choice.resolved(system: screen.traitCollection.userInterfaceStyle == .light ? .light : .dark)
     }
 
-    /// Gives the window the drawn appearance; the Info.plist's forced Dark is the default the
-    /// window overrides.
+    /// Gives the window the drawn appearance. Every colour below is dynamic, so the views under it
+    /// follow; the Info.plist's forced Dark is the default the window overrides.
     static func applyAppearance(to window: UIWindow) {
         window.overrideUserInterfaceStyle = drawnAppearance(on: window.screen) == .light ? .light : .dark
     }
 
-    static func color(_ token: ColorToken) -> Color { token[appearance].color }
-    static func uiColor(_ token: ColorToken) -> UIColor { token[appearance].uiColor }
+    /// The token in the appearance and contrast it is drawn in: a dynamic colour, resolved again
+    /// whenever the view's traits change (Light or Dark, Increase Contrast), so a view that set it
+    /// once follows a change of either.
+    static func color(_ token: ColorToken) -> Color { Color(uiColor: uiColor(token)) }
+    nonisolated static func uiColor(_ token: ColorToken) -> UIColor {
+        dynamic { token.value(in: $0, increasedContrast: $1) }
+    }
+
+    /// The token's value in one appearance, whatever the view draws: for a glyph that always sits
+    /// on the same dark disc (the favourite star on `badge-disc`).
+    static func color(_ token: ColorToken, in appearance: DesignAppearance) -> Color { token[appearance].color }
+
+    /// A colour the tokens choose per appearance and contrast (a label on the accent, a
+    /// monogram's letter), as a dynamic colour. UIKit and SwiftUI call `pick` from whatever thread
+    /// draws, so it is made here, in a nonisolated function (docs/crash-audit.md).
+    nonisolated static func dynamic(
+        _ pick: @escaping @Sendable (_ appearance: DesignAppearance, _ increasedContrast: Bool) -> DesignColor
+    ) -> UIColor {
+        UIColor { traits in pick(traits.designAppearance, traits.increasedContrast).uiColor }
+    }
+
+    /// Black or white for a label on a coloured fill, by contrast (DESIGN.md, Colors): black is
+    /// `label-on-focus`, white `primary`'s Dark value. The same in both appearances.
+    nonisolated static func ink(isDark: Bool) -> DesignColor {
+        isDark ? ColorToken.labelOnFocus[.dark] : ColorToken.primary[.dark]
+    }
+
+    /// For UIKit's layers, which take a `CGColor` once: the token resolved for `traits`. A view that
+    /// sets one sets it again on a trait change (`registerForTraitChanges`).
+    static func cgColor(_ token: ColorToken, for traits: UITraitCollection) -> CGColor {
+        uiColor(token).resolvedColor(with: traits).cgColor
+    }
 
     /// The accent the user picked in Settings. Reading it in a view's body subscribes the view to
     /// changes, so a new theme repaints every open screen.
@@ -51,11 +81,18 @@ enum Theme {
     }
 }
 
+extension UITraitCollection {
+    /// Light for a Light view, Dark otherwise (tvOS has no third style).
+    nonisolated var designAppearance: DesignAppearance { userInterfaceStyle == .light ? .light : .dark }
+    /// Increase Contrast (Settings > Accessibility > Display & Text Size).
+    nonisolated var increasedContrast: Bool { accessibilityContrast == .high }
+}
+
 extension DesignColor {
     var color: Color {
         Color(.sRGB, red: components.red, green: components.green, blue: components.blue, opacity: alpha)
     }
-    var uiColor: UIColor {
+    nonisolated var uiColor: UIColor {
         UIColor(red: components.red, green: components.green, blue: components.blue, alpha: alpha)
     }
 }
@@ -67,8 +104,9 @@ extension RadiusToken {
 }
 
 extension AccentTheme {
-    var color: Color { color(in: Theme.appearance).color }
-    var uiColor: UIColor { color(in: Theme.appearance).uiColor }
+    /// The accent in the appearance it is drawn in (dynamic, as `Theme.color`).
+    var color: Color { Color(uiColor: uiColor) }
+    var uiColor: UIColor { Theme.dynamic { appearance, _ in color(in: appearance) } }
 
     /// `name` from the catalog: BrowserCore has no resources of its own.
     var localizedName: String {
@@ -87,7 +125,9 @@ extension AccentTheme {
     }
 
     /// What a label drawn on the accent is: black on the light accents (`labelIsDark`).
-    var labelColor: Color { labelIsDark(in: Theme.appearance) ? .black : .white }
+    var labelColor: Color {
+        Color(uiColor: Theme.dynamic { appearance, _ in Theme.ink(isDark: labelIsDark(in: appearance)) })
+    }
 }
 
 extension UserAgentMode {
@@ -126,7 +166,9 @@ struct MonogramGlyph: View {
     let size: CGFloat
 
     var body: some View {
-        let ink = monogram.labelIsDark(in: Theme.appearance) ? Color.black : Color.white
+        let monogram = monogram
+        let ink = Color(
+            uiColor: Theme.dynamic { appearance, _ in Theme.ink(isDark: monogram.labelIsDark(in: appearance)) })
         switch monogram {
         case .letter(let letter, _):
             Text(letter)
@@ -160,6 +202,10 @@ struct FaviconView: View {
     @State private var icon: UIImage?
     @State private var largeIcon: UIImage?
 
+    /// A site icon is drawn for a white page, so it keeps a white plate in both appearances. In Light
+    /// the plate meets the backdrop at 1.1:1, so the tile draws its edge (`surfaceEdge`).
+    private static let plate = Color.white
+
     private var host: String { URLResolver.displayHost(url) }
 
     /// The favicon on its white plate. A site icon is drawn for a white page, so it keeps one.
@@ -172,7 +218,7 @@ struct FaviconView: View {
             // The plate is the whole tile: a fitted plate left a frame of the host's monogram colour
             // round the logo, which is unrelated to it. The icon sits at its own size in the middle.
             ZStack {
-                RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(.white)
+                RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(Self.plate)
                 Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: side, height: side)
             }
         }
@@ -190,7 +236,7 @@ struct FaviconView: View {
                 // transparent parts.
                 ZStack {
                     RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous)
-                        .fill(favoriteIcon?.color.flatMap(SiteColor.init(hex:))?.color ?? .white)
+                        .fill(favoriteIcon?.color.flatMap(SiteColor.init(hex:))?.color ?? Self.plate)
                     Image(uiImage: largeIcon).resizable().interpolation(.high).scaledToFit()
                 }
             } else if let icon {
@@ -199,6 +245,7 @@ struct FaviconView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous))
+        .surfaceEdge(Theme.iconShape(size))
         // Always shown next to the site's name, so VoiceOver skips the icon and its monogram.
         .accessibilityHidden(true)
         .task(id: "\(url.absoluteString)|\(favoriteIcon?.file ?? "")") {
@@ -243,12 +290,17 @@ struct SiteTile: View {
                 .hoverEffect(.highlight)
                 .overlay(alignment: .topTrailing) {
                     if let badge {
+                        // The star always sits on the dark `badge-disc`, so it is always the Dark
+                        // star: the Light one is 1.1:1 there. It is part of the picture, so it
+                        // grows with Larger Text only up to the largest size that is not an
+                        // accessibility size; past that it covered the icon (stage 7 audit, L7, T2).
                         Image(systemName: badge)
                             .accessibilityLabel("On Start Page")
                             .font(.caption2)
-                            .foregroundStyle(Theme.color(.favorite))
+                            .foregroundStyle(Theme.color(.favorite, in: .dark))
                             .padding(6)
                             .background(Theme.color(.badgeDisc), in: Circle())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .offset(x: 10, y: -10)
                     }
                 }
@@ -368,6 +420,66 @@ struct PanelBackground: View {
     var body: some View {
         Theme.backdrop.ignoresSafeArea()
     }
+}
+
+/// The edge of a card, tile or plate on the backdrop (DESIGN.md, Accessibility; stage 7 audit, L10
+/// and I1). In Light a white card on `neutral` is 1.1:1, so it gets a `hairline` edge; under Increase
+/// Contrast the edge shows in both appearances and is `hairline-contrast` (`ColorToken.value`). In
+/// Dark at the default contrast a card has no edge, as before.
+private struct SurfaceEdge<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if scheme == .light || contrast == .increased {
+                shape.strokeBorder(Theme.color(.hairline), lineWidth: contrast == .increased ? 2 : 1)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// A panel of the app's own that floats over a dimmed screen (the TV-only questions, the shared
+/// link's question): the system's material, opaque `chrome-opaque` with a `hairline` edge under
+/// Reduce Transparency, and a `hairline-contrast` edge under Increase Contrast (DESIGN.md,
+/// Accessibility; stage 7 audit, I1 and R1).
+private struct PanelSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if reduceTransparency {
+                    shape.fill(Theme.color(.chromeOpaque))
+                } else {
+                    shape.fill(.regularMaterial)
+                }
+            }
+            .overlay {
+                if reduceTransparency || contrast == .increased {
+                    shape.strokeBorder(Theme.color(.hairline), lineWidth: contrast == .increased ? 2 : 1)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+extension View {
+    /// See `SurfaceEdge`.
+    func surfaceEdge(_ shape: some InsettableShape) -> some View { modifier(SurfaceEdge(shape: shape)) }
+
+    /// See `PanelSurface`.
+    func panelSurface(_ shape: some InsettableShape) -> some View { modifier(PanelSurface(shape: shape)) }
+}
+
+extension MotionPolicy {
+    /// `animation` where items slide to their places, nil under Reduce Motion: they are put there
+    /// at once (DESIGN.md, Accessibility).
+    func animation(_ animation: Animation) -> Animation? { slides ? animation : nil }
 }
 
 /// Behind the menu: the system's glass over the page, so the page stays visible, tinted dark so
@@ -755,6 +867,7 @@ struct PanelPictureView: View {
             content()
         }
         .frame(width: size, height: size)
+        .surfaceEdge(Theme.iconShape(size))
     }
 
     private func caption(_ text: Text) -> some View {

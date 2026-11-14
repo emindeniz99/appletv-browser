@@ -223,7 +223,7 @@ struct PinPadView: View {
             if let title {
                 Text(title)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
             }
             Text(verbatim: model.profileName)
                 .font(.title2)
@@ -231,7 +231,7 @@ struct PinPadView: View {
                 .multilineTextAlignment(.center)
             Text(prompt)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.color(.secondary))
         }
         .accessibilityElement(children: .combine)
     }
@@ -239,9 +239,10 @@ struct PinPadView: View {
     private var dots: some View {
         HStack(spacing: 34) {
             ForEach(0..<PINVerifier.length, id: \.self) { index in
+                // `primary`: white dots on the Light backdrop were 1.1:1 (stage 7 audit, L11).
                 Circle()
-                    .strokeBorder(.white, lineWidth: 3)
-                    .background(Circle().fill(index < model.digitCount ? Color.white : Color.clear))
+                    .strokeBorder(Theme.color(.primary), lineWidth: 3)
+                    .background(Circle().fill(index < model.digitCount ? Theme.color(.primary) : Color.clear))
                     .frame(width: 34, height: 34)
             }
         }
@@ -415,7 +416,8 @@ struct PinPadView: View {
 }
 
 /// A key's face. The glass turns light when focused, so the label turns dark with it, the same
-/// timing as `ChromeButtonLabel`.
+/// timing as `ChromeButtonLabel`. At rest it is `primary`: white on the Light keys was unreadable
+/// (stage 7 audit, L11).
 private struct PinKeyLabel<Content: View>: View {
     let content: Content
     @Environment(\.isFocused) private var isFocused
@@ -423,7 +425,7 @@ private struct PinKeyLabel<Content: View>: View {
     var body: some View {
         content
             .font(.title3.monospacedDigit())
-            .foregroundStyle(isFocused ? Color.black : Color.white)
+            .foregroundStyle(Theme.color(isFocused ? .labelOnFocus : .primary))
             .frame(width: 120, height: 120)
             .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
     }

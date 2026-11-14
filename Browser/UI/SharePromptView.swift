@@ -22,7 +22,7 @@ struct SharePromptView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
+            Theme.color(.scrimModal).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Open a link from \(phone)?")
                     .font(.title3)
@@ -33,7 +33,7 @@ struct SharePromptView: View {
                     .minimumScaleFactor(0.5)
                 Text(link.url.absoluteString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 HStack(spacing: 30) {
@@ -50,7 +50,7 @@ struct SharePromptView: View {
             }
             .padding(60)
             .frame(maxWidth: 1500)
-            .background(.regularMaterial, in: RadiusToken.xl.shape)
+            .panelSurface(RadiusToken.xl.shape)
         }
         .onExitCommand { answer(.reject) }
     }

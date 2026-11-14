@@ -30,7 +30,7 @@ struct TrustedRulesQuestionView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
+            Theme.color(.scrimModal).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Allow Trusted Rules?")
                     .font(.title3)
@@ -39,7 +39,7 @@ struct TrustedRulesQuestionView: View {
                     .lineLimit(1)
                 Text(list.url.absoluteString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(
@@ -50,7 +50,7 @@ struct TrustedRulesQuestionView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 Text("The answer is kept with the list. To change it, remove the list and add it again.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 40) {
@@ -63,7 +63,7 @@ struct TrustedRulesQuestionView: View {
             }
             .padding(60)
             .frame(maxWidth: 1300)
-            .background(.regularMaterial, in: RadiusToken.xl.shape)
+            .panelSurface(RadiusToken.xl.shape)
         }
         .onExitCommand { answer(false) }
     }
@@ -92,7 +92,7 @@ struct RestoredAddOnsQuestionView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
+            Theme.color(.scrimModal).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Install Restored Add-ons?")
                     .font(.title3)
@@ -112,13 +112,13 @@ struct RestoredAddOnsQuestionView: View {
                             .lineLimit(1)
                             Text(placeLine(addOn))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.color(.secondary))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }
                     }
                     if addOns.count > 6 {
-                        Text("And \(addOns.count - 6) more").font(.caption).foregroundStyle(.secondary)
+                        Text("And \(addOns.count - 6) more").font(.caption).foregroundStyle(Theme.color(.secondary))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,7 +134,7 @@ struct RestoredAddOnsQuestionView: View {
             }
             .padding(60)
             .frame(maxWidth: 1400)
-            .background(.regularMaterial, in: RadiusToken.xl.shape)
+            .panelSurface(RadiusToken.xl.shape)
         }
         .onExitCommand { answer(.later) }
     }

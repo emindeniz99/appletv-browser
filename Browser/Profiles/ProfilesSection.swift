@@ -33,10 +33,10 @@ struct ProfilesSection: View {
                         ProfileAvatarView(avatar: profile.avatar, size: 56)
                         Text(verbatim: profile.name)
                         Spacer()
-                        if profile.hasPIN { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
+                        if profile.hasPIN { Image(systemName: "lock.fill").foregroundStyle(Theme.color(.secondary)) }
                         if profile.id == profiles.activeID {
                             Text(String(localized: "profiles.current", defaultValue: "In Use"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.color(.secondary))
                         }
                     }
                 }
@@ -103,10 +103,10 @@ private struct RecentlyDeletedSection: View {
                         Text(verbatim: entry.profile.name)
                         Spacer()
                         if entry.profile.hasPIN {
-                            Image(systemName: "lock.fill").foregroundStyle(.secondary)
+                            Image(systemName: "lock.fill").foregroundStyle(Theme.color(.secondary))
                                 .accessibilityLabel(Text("Locked"))
                         }
-                        Text(Self.daysLeft(entry)).foregroundStyle(.secondary)
+                        Text(Self.daysLeft(entry)).foregroundStyle(Theme.color(.secondary))
                     }
                 }
                 .accessibilityIdentifier("settings.deletedProfile.\(entry.id)")

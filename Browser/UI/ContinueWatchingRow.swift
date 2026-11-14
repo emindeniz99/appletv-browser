@@ -24,6 +24,7 @@ struct WatchCard: View {
     let onRemove: () -> Void
 
     @State private var image: UIImage?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var title: String { entry.title.isEmpty ? URLResolver.displayHost(entry.page) : entry.title }
 
@@ -31,8 +32,11 @@ struct WatchCard: View {
         Button(action: onResume) {
             VStack(alignment: .leading, spacing: StartPageGrid.cardTitleGap) {
                 art
-                    .frame(width: StartPageGrid.pageCardWidth, height: StartPageGrid.pageCardHeight)
+                    .frame(
+                        width: StartPageGrid.width(.pageCard, typeSize), height: StartPageGrid.pageCardHeight(typeSize)
+                    )
                     .clipShape(RadiusToken.md.shape)
+                    .surfaceEdge(RadiusToken.md.shape)
                     // The system's lift and highlight on the card alone; the title stays put.
                     .contentShape(.hoverEffect, RadiusToken.md.shape)
                     .hoverEffectDisabled()
@@ -46,7 +50,7 @@ struct WatchCard: View {
                         .foregroundStyle(Theme.color(.secondary))
                         .lineLimit(1)
                 }
-                .frame(width: StartPageGrid.pageCardWidth, alignment: .leading)
+                .frame(width: StartPageGrid.width(.pageCard, typeSize), alignment: .leading)
             }
         }
         .buttonStyle(.borderless)

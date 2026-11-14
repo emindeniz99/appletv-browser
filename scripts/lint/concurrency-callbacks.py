@@ -47,6 +47,8 @@ CALLBACK_RULES = [
     ("media-data", r"requestMediaDataWhenReady\(on:", "runs on the given queue"),
     ("prepare-image", r"\.(prepareForDisplay|prepareThumbnail)\(", "UIKit calls the completion on a background queue"),
     ("darwin-notify", r"\b(CFNotificationCenterAddObserver|notify_register_dispatch)\(", "called on any thread"),
+    ("dynamic-color", r"\bUIColor\s*\{\s*\w+\s+in\b|\bUIColor\(dynamicProvider:",
+     "UIKit and SwiftUI call a dynamic colour's provider from whatever thread resolves it (Theme.dynamic)"),
 ]
 
 # A periodic or boundary time observer, and an observer block, must name the main queue.

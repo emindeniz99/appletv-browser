@@ -42,3 +42,30 @@ public enum StartPageShelf: Equatable, Sendable, CaseIterable {
         return allCases.filter { counts[$0, default: 0] > 0 }
     }
 }
+
+/// The three cells of the grid (DESIGN.md, Layout) and how many go to a row. At the accessibility
+/// text sizes a row drops a column, so a title has room to stay readable (DESIGN.md, Accessibility:
+/// site tiles 6 to 4, page cards 4 to 3, text cells 3 to 2), and each cell takes the width of the
+/// columns it now has. The shelves' limits keep counting the default columns.
+public enum GridCell: Sendable, CaseIterable {
+    case siteTile, pageCard, textCell
+
+    public func columns(accessibilitySize: Bool) -> Int {
+        switch self {
+        case .siteTile: accessibilitySize ? 4 : StartPageShelf.siteTileColumns
+        case .pageCard: accessibilitySize ? 3 : StartPageShelf.pageCardColumns
+        case .textCell: accessibilitySize ? 2 : StartPageShelf.textCellColumns
+        }
+    }
+
+    /// The cell's width, points: the column width of the row's column count (`col-N`).
+    public func width(accessibilitySize: Bool) -> Double {
+        let token: SpacingToken =
+            switch self {
+            case .siteTile: accessibilitySize ? .col4 : .col6
+            case .pageCard: accessibilitySize ? .col3 : .col4
+            case .textCell: accessibilitySize ? .col2 : .col3
+            }
+        return token.value
+    }
+}

@@ -20,22 +20,31 @@ enum StartPageGrid {
     static let shelfGap = CGFloat(SpacingToken.shelfGap.value)
     /// Between a shelf's title and its first row.
     static let titleGap = CGFloat(SpacingToken.lg.value)
-    static let siteTileWidth = CGFloat(SpacingToken.col6.value)
-    static let pageCardWidth = CGFloat(SpacingToken.col4.value)
-    /// A page card is 16:9 (DESIGN.md, Layout: 410 × 231).
-    static let pageCardHeight = (pageCardWidth * 9 / 16).rounded()
-    static let textCellWidth = CGFloat(SpacingToken.col3.value)
     /// The gap between a picture and its title. The system's lift grows a 132-point icon by about 20
     /// points a side and a 410 × 231 card by about 12 downward, and adds a shadow; a smaller gap put
     /// the lifted picture on its own title (measured in the simulator, 2026-11-14). Plain constants:
     /// no other screen has a lifted picture over a title yet.
     static let tileTitleGap: CGFloat = 34
     static let cardTitleGap: CGFloat = 28
-    /// A text cell's height.
+    /// A text cell's height; at the accessibility text sizes its lines may take more.
     static let textCellHeight: CGFloat = 96
 
-    static func columns(_ count: Int, width: CGFloat) -> [GridItem] {
-        Array(repeating: GridItem(.fixed(width), spacing: gutter), count: count)
+    /// A cell's width at the text size it is drawn in: rows drop a column at the accessibility
+    /// sizes and each cell takes the room (`GridCell`, DESIGN.md, Accessibility).
+    static func width(_ cell: GridCell, _ typeSize: DynamicTypeSize) -> CGFloat {
+        CGFloat(cell.width(accessibilitySize: typeSize.isAccessibilitySize))
+    }
+
+    /// A page card is 16:9 (DESIGN.md, Layout: 410 × 231).
+    static func pageCardHeight(_ typeSize: DynamicTypeSize) -> CGFloat {
+        (width(.pageCard, typeSize) * 9 / 16).rounded()
+    }
+
+    /// A grid's columns of `cell` at the text size it is drawn in.
+    static func columns(_ cell: GridCell, _ typeSize: DynamicTypeSize) -> [GridItem] {
+        Array(
+            repeating: GridItem(.fixed(width(cell, typeSize)), spacing: gutter),
+            count: cell.columns(accessibilitySize: typeSize.isAccessibilitySize))
     }
 }
 
@@ -62,6 +71,8 @@ struct StartPageView: View {
     /// Where focus starts (DESIGN.md, The start page): the first item of the first shelf. With no
     /// shelf the page has nothing to focus, and the browser puts focus on the toolbar's address.
     @FocusState private var firstFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var frequentlyVisited: [HistoryEntry] {
         isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
@@ -157,7 +168,7 @@ struct StartPageView: View {
                         focus: firstBinding(.continueWatching, entry.id == watching.first?.id)
                     ) {
                         BrowserStore.shared.removeFromContinueWatching(page: entry.page)
-                        withAnimation {
+                        withAnimation(MotionPolicy(reduceMotion: reduceMotion).animation(.default)) {
                             watching = BrowserStore.shared.continueWatching(
                                 limit: StartPageShelf.continueWatching.limit)
                         }
@@ -170,8 +181,8 @@ struct StartPageView: View {
     private var favoritesShelf: some View {
         shelf("Favorites") {
             LazyVGrid(
-                columns: StartPageGrid.columns(StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
-                alignment: .leading, spacing: StartPageGrid.gutter
+                columns: StartPageGrid.columns(.siteTile, typeSize), alignment: .leading,
+                spacing: StartPageGrid.gutter
             ) {
                 ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in
                     let isFirstFavorite = favorite.id == library.favorites.first?.id
@@ -212,7 +223,7 @@ struct StartPageView: View {
                     ) {
                         onOpen(entry.url)
                     }
-                    .frame(width: StartPageGrid.siteTileWidth)
+                    .frame(width: StartPageGrid.width(.siteTile, typeSize))
                 }
             }
         }
@@ -221,7 +232,7 @@ struct StartPageView: View {
     private var recentlyClosedShelf: some View {
         shelf("Recently Closed") {
             LazyVGrid(
-                columns: StartPageGrid.columns(StartPageShelf.textCellColumns, width: StartPageGrid.textCellWidth),
+                columns: StartPageGrid.columns(.textCell, typeSize),
                 alignment: .leading, spacing: StartPageGrid.gutter
             ) {
                 ForEach(recentlyClosed.prefix(StartPageShelf.recentlyClosed.limit)) { closed in
@@ -246,6 +257,7 @@ private struct TextCell: View {
     let detail: String
     var focus: FocusState<Bool>.Binding? = nil
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: action) {
@@ -260,8 +272,11 @@ private struct TextCell: View {
                     .truncationMode(.middle)
             }
             .padding(.horizontal, 28)
+            .padding(.vertical, typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 0)
             .frame(
-                width: StartPageGrid.textCellWidth, height: StartPageGrid.textCellHeight, alignment: .leading)
+                width: StartPageGrid.width(.textCell, typeSize), alignment: .leading
+            )
+            .frame(minHeight: StartPageGrid.textCellHeight)
         }
         .buttonStyle(.card)
         .buttonBorderShape(.roundedRectangle(radius: RadiusToken.md.radius))

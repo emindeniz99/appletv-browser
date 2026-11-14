@@ -31,7 +31,7 @@ struct ExtensionInstallView: View {
             case .loading:
                 VStack(spacing: 30) {
                     ProgressView()
-                    Text(url?.absoluteString ?? file?.name ?? "").foregroundStyle(.secondary).lineLimit(2)
+                    Text(url?.absoluteString ?? file?.name ?? "").foregroundStyle(Theme.color(.secondary)).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
@@ -80,7 +80,7 @@ struct ExtensionInstallView: View {
                     if let old = prepared.replaces {
                         Text("Replaces version \(old.version). Its settings and stored data stay.")
                     }
-                    if let installError { Text(installError).foregroundStyle(.red) }
+                    if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                 }
             }
 
@@ -93,7 +93,7 @@ struct ExtensionInstallView: View {
                         Text(
                             "\(entry.js.count) scripts, \(entry.css.count) style sheets, \(entry.allFrames ? String(localized: "page and frames") : String(localized: "top page only"))\(entry.mainWorld ? String(localized: ", among the page's scripts") : "")"
                         )
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.color(.secondary))
                     }
                     .infoRow()
                 }
@@ -112,7 +112,7 @@ struct ExtensionInstallView: View {
                                     "\(prepared.networkRules.total) rules, \(prepared.networkRules.skipped) not supported here"
                             )
                     )
-                    .foregroundStyle(prepared.networkRules.skipped == 0 ? .primary : Color.orange)
+                    .foregroundStyle(Theme.color(prepared.networkRules.skipped == 0 ? .primary : .warning))
                 }
                 if manifest.popupPage != nil || manifest.optionsPage != nil {
                     LabeledContent(
@@ -124,18 +124,19 @@ struct ExtensionInstallView: View {
                 }
                 ForEach(manifest.hostPermissions, id: \.self) { host in
                     Text(host == "<all_urls>" ? String(localized: "Can read and send requests to every website") : host)
-                        .foregroundStyle(host == "<all_urls>" ? .orange : .primary)
+                        .foregroundStyle(Theme.color(host == "<all_urls>" ? .warning : .primary))
                         .infoRow()
                 }
                 ForEach(support, id: \.permission) { item in
                     // A blocker built on webRequest blocks nothing here, though it runs.
                     let warns = item.support == .missing || item.permission.hasPrefix("webRequest")
                     LabeledContent(item.permission, value: supportText(item.support))
-                        .foregroundStyle(warns ? .orange : .primary)
+                        .foregroundStyle(Theme.color(warns ? .warning : .primary))
                 }
                 ForEach(prepared.missingNamespaces, id: \.self) { name in
                     if !support.contains(where: { $0.permission == name }) {
-                        LabeledContent("chrome.\(name)", value: supportText(.missing)).foregroundStyle(.orange)
+                        LabeledContent("chrome.\(name)", value: supportText(.missing)).foregroundStyle(
+                            Theme.color(.warning))
                     }
                 }
             } header: {
@@ -212,7 +213,7 @@ struct ExtensionsView: View {
         Form {
             Section {
                 if !WebKitRuntime.canHostExtensions {
-                    Text("This version of tvOS cannot run extensions.").foregroundStyle(.orange)
+                    Text("This version of tvOS cannot run extensions.").foregroundStyle(Theme.color(.warning))
                 }
                 ForEach(library.extensions) { item in
                     NavigationLink {
@@ -222,12 +223,12 @@ struct ExtensionsView: View {
                             Text(item.name)
                             Spacer()
                             if library.broken.contains(item.id) {
-                                Text("Needs Reinstalling").foregroundStyle(.orange)
+                                Text("Needs Reinstalling").foregroundStyle(Theme.color(.warning))
                             } else if AddOnCopy.isCachesOnly(extension: item.id) {
-                                Text("Only in Cache").foregroundStyle(.orange)
+                                Text("Only in Cache").foregroundStyle(Theme.color(.warning))
                             } else {
                                 Text(item.isEnabled ? String(localized: "On") : String(localized: "Off"))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.color(.secondary))
                             }
                         }
                     }
@@ -291,7 +292,7 @@ private struct ExtensionDetailView: View {
                         Text(
                             "Its file is missing or changed on disk, so it does not run. Install it again from its address."
                         )
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.color(.warning))
                     }
                 }
                 if item.isEnabled,

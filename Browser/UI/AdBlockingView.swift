@@ -98,7 +98,7 @@ struct AdBlockingView: View {
                 Text(list.title)
                 Text(listDetail(list))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
             }
         }
         .disabled(!ContentBlocker.isSupported || !settings.blockAds)
@@ -199,7 +199,7 @@ struct BlockingInternals: View {
                     Text("A first compile of these lists takes about \(estimate) s on this Apple TV.")
                 }
                 ForEach(warnings, id: \.self) { warning in
-                    Text(warning).foregroundStyle(.orange)
+                    Text(warning).foregroundStyle(Theme.color(.warning))
                 }
             }
         }

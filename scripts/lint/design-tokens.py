@@ -9,10 +9,15 @@ together). A value typed into a view would drift from it and would not change wh
 - a fixed font size: `.system(size:`, `systemFont(ofSize:` and the other `ofSize:` makers. Use a text
   style (`.font(.body)`, `UIFont.preferredFont(forTextStyle:)`), so tvOS's Larger Text reaches it;
 - a corner radius typed as a number: `cornerRadius: 24`, `layer.cornerRadius = 12`,
-  `.roundedRectangle(radius: 24)`. Use `RadiusToken` or `PointerToken`.
+  `.roundedRectangle(radius: 24)`. Use `RadiusToken` or `PointerToken`;
+- a system colour: `.secondary`, `.tertiary`, `.white`, `.black`, `.orange` and the other named hues,
+  bare or as `Color.`/`UIColor.`. The system's grey labels measure 3.6:1 and 2.8:1 on the Light
+  backdrop and its orange, green and yellow 1.4 to 2.2:1 (design stage 7 audit, L8 and L9); use
+  `secondary`, `warning`, `positive` and `destructive`. `.primary` and `.clear` stay: the system's
+  primary label is the `primary` token's black and white.
 
-Not covered: named system colours (`.white`, `.purple`) and `.secondary`; the screens that still use
-them are restyled in the stages that rebuild them (docs/design/2026-11-12-safari-for-tvos.md).
+The chrome that design stage 7 part B restyles once stage 6 ends is exempt from the system-colour
+rule only (`PART_B_FILES`); each file leaves that list as part B reaches it.
 
 `Browser/UI/TVDialog.swift` is exempt as a whole: it imitates the system alert's own sizes and is
 shown only when the real alert cannot be used (DESIGN.md, Tokens in code). A use that must stay
@@ -30,6 +35,22 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOW = pathlib.Path(__file__).with_name("design-tokens.allow")
 SCANNED = ("Browser", "TopShelf")
 EXEMPT_FILES = {"Browser/UI/TVDialog.swift"}
+# Design stage 7 part B: the stage 6 chrome, still being built Dark only, and the old menu that
+# stage 6's last branch deletes. A name may not exist yet (ShareMenuView arrives with stage 6b).
+PART_B_FILES = {
+    "Browser/Browser/CursorView.swift",
+    "Browser/Browser/BrowserViewController.swift",
+    "Browser/Browser/BrowserViewController+Keyboard.swift",
+    "Browser/Browser/BrowserViewController+Sidebar.swift",
+    "Browser/Browser/BrowserViewController+SignIn.swift",
+    "Browser/UI/ToolbarView.swift",
+    "Browser/UI/SidebarView.swift",
+    "Browser/UI/SegmentSwitch.swift",
+    "Browser/UI/PageMenuView.swift",
+    "Browser/UI/ShareMenuView.swift",
+    "Browser/UI/BrowserMenuView.swift",
+    "Browser/UI/HintToast.swift",
+}
 
 COLOR_LITERAL = re.compile(
     r"\b(?:Color|UIColor)\s*\(\s*(?:\.\w+\s*,\s*)?(?:red|white|hue|displayP3Red)\s*:\s*[-+]?[0-9.]")
@@ -37,12 +58,25 @@ FONT_SIZE = re.compile(
     r"\.system\(\s*size\s*:|\b(?:systemFont|boldSystemFont|monospacedSystemFont|monospacedDigitSystemFont)"
     r"\(\s*ofSize\s*:|\bUIFont\(name\s*:[^)]*size\s*:|\.custom\([^)]*size\s*:")
 RADIUS_LITERAL = re.compile(r"\bcornerRadius\s*[:=]\s*[-+]?[0-9.]|\.roundedRectangle\(\s*radius\s*:\s*[-+]?[0-9.]")
+SYSTEM_COLOR_NAMES = "secondary|tertiary|quaternary|white|black|red|orange|yellow|green|mint|teal|cyan|blue|indigo|" \
+    "purple|pink|brown|gray|grey"
+UIKIT_COLOR_NAMES = "label|secondaryLabel|tertiaryLabel|lightGray|darkGray|system[A-Z]\\w*"
+# `Color.white`, `UIColor.systemOrange`, or a bare `.white` that is not a member of something else
+# (`components.red`) and not a font weight (`.fontWeight(.black)`, `.weight(.black)`, `weight: .black`).
+SYSTEM_COLOR = re.compile(
+    r"\b(?:Color|UIColor)\.(?:" + SYSTEM_COLOR_NAMES + "|" + UIKIT_COLOR_NAMES + r")\b"
+    r"|(?<![\w)\]])(?<!weight: )(?<![wW]eight\()\.(?:" + SYSTEM_COLOR_NAMES + r")\b(?!:)")
+# A token read names tokens that share the system's names (`Theme.color(.secondary)`); it is taken
+# out of the line before the system-colour rule looks at it.
+TOKEN_READ = re.compile(r"\bTheme\.(?:color|uiColor|cgColor)\((?:[^()]|\([^()]*\))*\)")
 
 WHY = (
     (COLOR_LITERAL, "a colour literal: read the colour from `Theme.color(_:)` / `Theme.uiColor(_:)` (DesignTokens, DESIGN.md)"),
     (FONT_SIZE, "a fixed font size: use a text style (`.font(.body)`, `UIFont.preferredFont(forTextStyle:)`), "
      "which tvOS's Larger Text follows"),
     (RADIUS_LITERAL, "a corner radius typed as a number: use `RadiusToken` or `PointerToken` (DESIGN.md, Shapes)"),
+    (SYSTEM_COLOR, "a system colour: use `Theme.color(.secondary)`, `.warning`, `.positive`, `.destructive` or another "
+     "token, which hold their contrast in Light and Dark (DESIGN.md, Colors)"),
 )
 
 
@@ -59,7 +93,13 @@ def findings_in(relative: str, text: str) -> list[tuple[str, int, str, str]]:
     for number, line in enumerate(text.splitlines(), 1):
         stripped = code(line)
         for pattern, why in WHY:
-            if pattern.search(stripped):
+            if pattern is SYSTEM_COLOR:
+                if relative in PART_B_FILES:
+                    continue
+                checked = TOKEN_READ.sub("", stripped)
+            else:
+                checked = stripped
+            if pattern.search(checked):
                 found.append((relative, number, line.strip(), why))
     return found
 

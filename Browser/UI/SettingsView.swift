@@ -200,7 +200,7 @@ struct SettingsView: View {
                                 Text(page.title)
                                 Spacer()
                                 if let value = value(of: page) {
-                                    Text(verbatim: value).foregroundStyle(.secondary)
+                                    Text(verbatim: value).foregroundStyle(Theme.color(.secondary))
                                 }
                             }
                         }
@@ -318,7 +318,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Ad Blocking")
                     Spacer()
-                    Text(adBlockingValue).foregroundStyle(.secondary)
+                    Text(adBlockingValue).foregroundStyle(Theme.color(.secondary))
                 }
             }
             .accessibilityIdentifier("settings.adBlocking")
@@ -330,7 +330,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Website Settings")
                     Spacer()
-                    Text(websiteSettingsValue).foregroundStyle(.secondary)
+                    Text(websiteSettingsValue).foregroundStyle(Theme.color(.secondary))
                 }
             }
             .accessibilityIdentifier("settings.websiteSettings")
@@ -340,7 +340,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Userscripts")
                     Spacer()
-                    Text(userscriptsValue).foregroundStyle(.secondary)
+                    Text(userscriptsValue).foregroundStyle(Theme.color(.secondary))
                 }
             }
             .accessibilityIdentifier("settings.userscripts")
@@ -350,7 +350,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Extensions")
                     Spacer()
-                    Text(extensionsValue).foregroundStyle(.secondary)
+                    Text(extensionsValue).foregroundStyle(Theme.color(.secondary))
                 }
             }
             .accessibilityIdentifier("settings.extensions")
@@ -370,7 +370,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Search Engines")
                     Spacer()
-                    Text(settings.searchEngines.entries.count.formatted()).foregroundStyle(.secondary)
+                    Text(settings.searchEngines.entries.count.formatted()).foregroundStyle(Theme.color(.secondary))
                 }
             }
             .accessibilityIdentifier("settings.searchEngines")
@@ -886,7 +886,7 @@ private struct ChoiceRowLabel: View {
                 // Under the label, aligned with it: the ‹ › come only with focus here, which
                 // does not change the row's height.
                 Text(verbatim: isFocused ? "‹ \(value) ›" : value)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .accessibilityLabel(value)
             }
         }
@@ -900,7 +900,7 @@ private struct ChoiceRowLabel: View {
                 Text(verbatim: value)
                 Text(verbatim: " ›").opacity(isFocused ? 1 : 0)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.color(.secondary))
             .fixedSize()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(value)
@@ -926,7 +926,7 @@ struct RowTitle: View {
             if isFocused, explanation == nil, let about {
                 Text(about)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHidden(true)
             }
@@ -1135,7 +1135,7 @@ struct ControlsGuideView: View {
                             .frame(width: 80)
                             .accessibilityHidden(true)
                         Text(verbatim: row.name).font(.headline).frame(width: 340, alignment: .leading)
-                        Text(verbatim: row.text).font(.callout).foregroundStyle(.secondary)
+                        Text(verbatim: row.text).font(.callout).foregroundStyle(Theme.color(.secondary))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityElement(children: .combine)
