@@ -62,7 +62,7 @@ research led to it, and what in today's app it fixes.
 | 15 | Light and Dark, following the system: both values in the tokens from stage 1, Light turned on in stage 7 | Apple's apps follow the system's appearance. The first proposal was dark only, to halve the checking; the owner chose both, then chose to check Light once, on the finished screens | Dark only today |
 | 16 | Tokens in one module, with a parity test | The Stack design contract | `Theme` holds three things; the backdrop is duplicated; literals in most views |
 | 17 | Dialogs are tvOS's own alerts, unstyled; the app's `TVDialog` is only the fallback | The owner's choice (2026-11-12): the exact system look. The phone remote cannot press a system alert by itself (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), so a private trigger, checked at run time, runs the pressed button (landed with merge `04d06f6`), and `TVDialog` stays for when it is missing. This design changed twice on the day: system alerts, then `TVDialog`, then system alerts again | Nothing to restyle |
-| 18 | Smart focus is the default way to use a page if the owner's ten most-used sites pass a trial; held Select switches a page to the pointer and back, and Pointer Mode keeps a site's choice | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
+| 18 | Smart focus is the default way to use a page if the owner's seven most-used sites pass a trial; held Select switches a page to the pointer and back, and Pointer Mode keeps a site's choice | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
 | 19 | Default Page Zoom 175%, with a page too wide for it fitted once and remembered | Text sized for three metres (the report's ninth principle: body text near 29 pt). The owner's sites fit at that size | 100% |
 
 ## What each of today's 46 menu buttons becomes
@@ -218,18 +218,8 @@ Still open:
   reach 4.5:1; nobody sees them on a TV before stage 7, and the app stays
   Dark only until then. The Light accents are new values, not the ones
   the app has.
-- **The pass mark.** "The owner's ten most-used sites work without the
-  pointer" needs the list of ten and what counts as working; the owner
-  sets both at the trial.
-- **Dragging.** Held Select grabs a draggable thing today. With held
-  Select switching to the pointer and back, how a slider or a map is
-  dragged in the pointer is not decided.
-- **Recently Deleted.** Whether a profile with a PIN goes there too and
-  asks for its PIN on Restore, and what happens when a restored profile's
-  name is taken, are not decided. The data kept for 30 days counts
-  against the storage limits in [`storage.md`](../storage.md).
-- **How far the automatic fit goes.** A very wide page would be fitted
-  to a small zoom; no lower limit is set.
+- **The pass mark, dragging, Recently Deleted and the fit's floor** were
+  settled on 2026-11-14; see "Open points settled" at the end.
 - **Untinted glass over a page.** Whether labels on the system's glass
   reach 4.5:1 over a white page in Dark and a black page in Light needs
   the TV. The tint tokens are the fallback.
@@ -441,7 +431,7 @@ The large one. Four branches, each merged on its own:
   takes the second and third steps of its cycle. The Share menu.
 - **6c, smart focus.** First the trial on the owner's sites on the TV,
   with the current modes still in the code: long text, custom players,
-  overlays, iframes. The pass mark: the owner's ten most-used sites work
+  overlays, iframes. The pass mark: the owner's seven most-used sites work
   without the pointer. Held Select switches a page to the pointer and
   back in either outcome; a new page starts in smart focus unless the
   site's Pointer Mode says otherwise. If the trial passes, smart focus
@@ -701,3 +691,23 @@ deserved criticism, heard six, and took the suggested answer to each.
   page loads, and remembers that as the site's zoom; in a private tab,
   for the private session only. A site whose zoom the owner set is left
   alone.
+
+## Open points settled, 2026-11-14
+
+The owner took the four suggestions; the last two bullets are ours.
+
+- **Dragging with the pointer.** With the pointer over something that can
+  be dragged (a slider, a map), held Select grabs it, as it does today;
+  anywhere else held Select returns the page to smart focus.
+- **A profile with a PIN goes to Recently Deleted** too, and Restore asks
+  for its PIN, so a locked profile cannot come back without it.
+- **The automatic fit never goes below 100%.** A page that needs less
+  stays at 100% and scrolls sideways.
+- **The trial's sites.** The owner's seven most-used sites, all film
+  sites. The owner gave the list in chat; it is written nowhere, in this
+  repository or anywhere else. A site passes if every link and control
+  the owner normally uses there is reachable without the pointer. This
+  replaces "ten most-used sites".
+- **A restored profile whose name is taken** gets a number ("Kids 2").
+- **Recently Deleted counts against the TV's storage;** when space runs
+  out, the oldest deleted profile goes first.

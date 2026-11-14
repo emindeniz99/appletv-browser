@@ -865,7 +865,7 @@ def build():
             "When nothing lies that way on screen, the page scrolls. No pointer and no mode name by default.",
             "The pill shows the site while the page loads and when the site changes, with a thin progress line. Then it hides.",
             "Hold Select switches this page to the pointer, and again switches back. A new page starts in smart focus. Pointer Mode in the page menu keeps the choice for a site.",
-            "Smart focus becomes the default only if your ten most-used sites work without the pointer, in a trial on the TV.",
+            "Smart focus becomes the default only if your seven most-used sites work without the pointer, in a trial on the TV.",
         ]),
         ("The pill in a private tab", "Dark", m_pill_private(), [
             "The pill carries the word Private. Grey, not purple.",
@@ -907,7 +907,7 @@ def build():
         ]),
         ("The page menu", "Dark", m_pagemenu(), [
             "One menu from the left end of the address field. Zoom is first.",
-            "Pages open at 175% by default. A page too wide for that is fitted to the screen once, after it loads, and the site keeps that zoom. A zoom you set yourself is left alone.",
+            "Pages open at 175% by default. A page too wide for that is fitted to the screen once, after it loads, and the site keeps that zoom. A zoom you set yourself is left alone. The fit never goes below 100%.",
             "Pointer Mode keeps the pointer for a site that needs it. For one page, hold Select.",
             "Translate joins this menu if Apple's Translation framework works on the TV. That is not tested yet.",
         ]),
@@ -937,7 +937,7 @@ def build():
         [
             ["Swipe or arrow", "Moves focus to the next link that way; with none on screen, scrolls", "Moves focus", "Moves focus", "Moves focus", "Moves focus", "Moves focus"],
             ["Select", "Clicks the focused element", "Activates", "Activates", "Shows the tab", "Shows the tab", "Activates"],
-            ["Hold Select", "Switches this page to the pointer; again, back to smart focus", "That button's menu", "The tile's menu", "The tab's menu (Close Tab first)", "The card's menu (Close Tab first)", "A row's menu"],
+            ["Hold Select", "Switches this page to the pointer; again, back to smart focus. Over a slider or a map, the pointer grabs it", "That button's menu", "The tile's menu", "The tab's menu (Close Tab first)", "The card's menu (Close Tab first)", "A row's menu"],
             ["Play/Pause", "To the toolbar, focus on the address", "To the sidebar", "To the toolbar", "To the page", "To the page", "To the page"],
             ["Up, a fresh swipe at the top", "Raises the toolbar", "", "To the toolbar", "", "To the header", ""],
             ["Back", "Back a page. On a tab's first page: closes the tab if another tab opened it and returns there, else raises the toolbar; a second Back right after leaves the app", "Collapses it", "An empty tab closes if there are others; the only tab leaves the app", "To the toolbar", "Closes it", "One level back"],
@@ -1036,7 +1036,7 @@ def build():
 <li><strong>Back on a tab's first page works as in Safari.</strong> A tab that another tab opened closes and you return to it. Any other tab shows the toolbar, and a second Back right after leaves the app. An empty tab closes if there are others; the only tab leaves the app.</li>
 <li><strong>The pill shows on a site change and while loading, then hides.</strong> It has a thin progress line and says Private in a private tab. This replaced the scroll-following pill of 12 November.</li>
 <li><strong>Toolbar buttons are icons</strong>, with the focused one's name under the toolbar.</li>
-<li><strong>Smart focus is the default if it passes a trial</strong>: your ten most-used sites must work without the pointer. Hold Select switches a page to the pointer and back; Pointer Mode keeps a site's choice.</li>
+<li><strong>Smart focus is the default if it passes a trial</strong>: your seven most-used sites must work without the pointer. Hold Select switches a page to the pointer and back; Pointer Mode keeps a site's choice.</li>
 <li><strong>The sidebar lists the tabs</strong>, wide by default, with the Tabs and Private switch. All Tabs stays for pictures, Close All and Reopen Closed.</li>
 <li><strong>In All Tabs, Play/Pause returns to the page</strong> and a tab closes from the held menu. This replaced “Play/Pause closes the tab” of 12 November. No swipe-up close, and no visible Close button: a one-time hint teaches the hold.</li>
 <li><strong>Light and Dark</strong>, following the system. The colours carry both from the first stage; Light is turned on and checked in the last one.</li>
@@ -1059,7 +1059,7 @@ def build():
 <li><span class="inf">Our drawing:</span> “the toolbar stays” beside the open sidebar is drawn as the toolbar moving into the room that is left, with a narrower address field.</li>
 <li><span class="inf">Not measured:</span> how readable text on the system's untinted glass is over a white or a black page. That needs the TV.</li>
 <li><span class="inf">Not tried:</span> the fresh swipe up at the top on pages with their own scrolling areas; the sliding highlight inside a web page; whether tvOS lets an app play the focus click; whether the phone remote can press a held menu's items.</li>
-<li><span class="inf">Not decided:</span> how a slider or a map is dragged once held Select switches to the pointer and back; whether a profile with a PIN goes to Recently Deleted; how small the automatic fit may make a very wide page.</li>
+<li><span class="inf">Settled since:</span> with the pointer over a slider or a map, held Select grabs it; a profile with a PIN goes to Recently Deleted and Restore asks for its PIN; the automatic fit never goes below 100%.</li>
 <li>Nothing was run on a simulator or the Apple TV for this design.</li>
 </ul>
 

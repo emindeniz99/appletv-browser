@@ -651,7 +651,9 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   page at the default zoom is wider than the screen, the app lowers the
   zoom to fit the width, once, after the page loads, and remembers that
   as the site's zoom. In a private tab it remembers it for the private
-  session only. A site whose zoom the owner set is left alone.
+  session only. A site whose zoom the owner set is left alone. The fit
+  never goes below 100%: a page that needs less stays at 100% and
+  scrolls sideways.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
@@ -916,8 +918,9 @@ Smart focus is meant to be the default way to use a page (owner,
 what a new profile gets, if it passes its trial.
 
 - **The pass mark** (owner, 2026-11-14): smart focus becomes the default
-  only if the owner's ten most-used sites work without the pointer, on
-  the TV. If they do not, the pointer stays the default and smart focus a
+  only if the owner's seven most-used sites work without the pointer,
+  on the TV: every link and control the owner normally uses there is
+  reachable without it. If they do not, the pointer stays the default and smart focus a
   choice.
 
 - **A swipe or an arrow moves focus to the next link, button, field or
@@ -934,6 +937,9 @@ what a new profile gets, if it passes its trial.
   page switches that page to the pointer, and held Select again returns
   it to smart focus. Back keeps its meaning in both. A new page starts in
   smart focus again, unless the site's Pointer Mode says otherwise.
+  With the pointer over something that can be dragged (a slider, a map),
+  held Select grabs it, as it does today; anywhere else it returns the
+  page to smart focus.
   Reason: when smart focus fails on a page, the pointer must be one
   gesture away, not three menus away.
 - **Pointer Mode in the page menu** is the lasting choice for a site:
@@ -983,7 +989,11 @@ what a new profile gets, if it passes its trial.
 - **Recently Deleted** (owner, 2026-11-14). The Apple TV where a profile
   was deleted keeps its data for 30 days. Settings lists it under
   Recently Deleted, with the profiles, and Restore brings it back; a
-  restored profile syncs again. The other Apple TVs keep nothing.
+  restored profile syncs again. The other Apple TVs keep nothing. A
+  profile with a PIN goes there too, and Restore asks for its PIN. A
+  restored profile whose name is taken gets a number ("Kids 2"). The
+  kept data counts against the TV's storage, and when space runs out the
+  oldest deleted profile goes first.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included.

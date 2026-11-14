@@ -291,7 +291,7 @@ Apple TV and pushed before the next starts. Open bugs
    switch, New Tab, the pinned Bookmarks, History and Settings, the
    focused tab's picture behind it, the same one-time hint, and the
    Play/Pause cycle page, toolbar, sidebar, page. Smart focus: a trial on
-   the TV, and it becomes the default only if the owner's ten most-used
+   the TV, and it becomes the default only if the owner's seven most-used
    sites work without the pointer; held Select switches a page to the
    pointer and back, and Pointer Mode keeps a site's choice. Then the
    menu's removal, the guide moved to Settings and a one-time hint,
