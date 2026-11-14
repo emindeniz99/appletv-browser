@@ -2,65 +2,18 @@
 //  SiteSettingsView.swift
 //  Browser
 //
-//  "This Site" in the menu, and each site in Settings > Website Settings: everything that can
-//  differ for one site. The choices used most sit in one row of buttons at the top (blocking,
-//  Dark, Request As, the zoom, Fit to Width), so they need no scrolling (owner, 2026-11-08); then
-//  Page, Reading, Privacy & Security (a page of its own) and Data. A choice covers the site and
-//  its subdomains; Default follows Settings. Choices are written at once; the page reloads when the
-//  panel closes if one of them needs it. Over a private tab every choice works too, for private
-//  tabs only and in memory until they are closed (`PrivateSession`); Clear Site Data there clears
-//  only the private tabs' store, and Reset This Site only the private tabs' changes.
+//  Website Settings' rows: everything that can differ for one site, shared by the panel over a
+//  page (`WebsiteSettingsPanel`) and each site in Settings > Website Settings (listed here). The
+//  site's main choices come first (blocking, Dark Pages, Request As, the zoom, Fit to Width), then
+//  Page, Reading, Privacy & Security and Data. A choice covers the site and its subdomains;
+//  Default follows Settings. Choices are written at once; the page reloads when the panel closes
+//  if one of them needs it. Over a private tab every choice works too, for private tabs only and
+//  in memory until they are closed (`PrivateSession`); Clear Site Data there clears only the
+//  private tabs' store, and Reset This Site only the private tabs' changes.
 //
 
 import BrowserCore
 import SwiftUI
-
-/// What This Site can do to the page it was opened over. Settings > Website Settings has no page.
-struct SitePageActions {
-    /// Opens the site's front page in the tab (Go to).
-    let goTo: (URL) -> Void
-    /// Zooms the page so its content fills the screen's width, and keeps that zoom for the site.
-    let fitToWidth: () -> Void
-    /// Starts Hide an Element on the page.
-    let hideElement: () -> Void
-    /// Zooms the page now, and keeps the zoom for the site (nil is Default, which forgets it).
-    let applyZoom: (Double?) -> Void
-    /// The level the page is drawn at, which the automatic fit may have set for this load.
-    var pageZoom: () -> Double? = { nil }
-    /// The page's userscripts' menu commands, and what runs one.
-    var scriptCommands: [UserscriptHost.Command] = []
-    var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
-    /// The page's extensions' menu items and toolbar buttons, and what presses one.
-    var extensionCommands: [ExtensionHost.Command] = []
-    var runExtensionCommand: (ExtensionHost.Command) -> Void = { _ in }
-}
-
-/// The panel over a page.
-struct SiteSettingsView: View {
-    /// The page's site, as the switches store it ("example.com").
-    let site: String
-    let url: URL
-    let isPrivate: Bool
-    let page: SitePageActions
-    /// Called when the panel closes; `changed` is true when the page should reload.
-    let dismiss: (_ changed: Bool) -> Void
-
-    @State private var needsReload = false
-
-    private func close() {
-        dismiss(needsReload)
-    }
-
-    var body: some View {
-        PanelContainer(title: "\(site)", dismiss: close) {
-            NavigationStack {
-                SiteSettingsForm(site: site, url: url, isPrivate: isPrivate, page: page, needsReload: $needsReload)
-            }
-            // Wide enough for the quick row's seven buttons.
-            .frame(maxWidth: 1500)
-        }
-    }
-}
 
 /// The sections themselves, shared by the panel and Website Settings.
 struct SiteSettingsForm: View {
@@ -77,7 +30,6 @@ struct SiteSettingsForm: View {
     @State private var choiceStepper = ChoiceStepper()
     @State private var confirmClear = false
     @State private var confirmReset = false
-    @State private var showRequestAs = false
     @State private var showPrivacy = false
     @State private var status: String?
 
@@ -116,9 +68,6 @@ struct SiteSettingsForm: View {
             }
         }
         .environment(choiceStepper)
-        .navigationDestination(isPresented: $showRequestAs) {
-            ChoiceList(title: "Request As", selection: preference(\.requestAs), choices: requestAsChoices)
-        }
         .alert("Clear data for \(site)?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive, action: clearData)
                 .accessibilityIdentifier("site.clearDataConfirm.destructive")
@@ -145,99 +94,40 @@ struct SiteSettingsForm: View {
         }
     }
 
-    // MARK: Quick row
+    // MARK: The site's main choices
 
-    /// One row of buttons for what is changed most: Block Ads, Dark, Request As (its list), Zoom
-    /// Out, the zoom (back to Default), Zoom In and Fit to Width. Left and Right move between them.
+    /// What is changed most: blocking, Dark Pages, Request As, the zoom and Fit to Width. They
+    /// were a row of glass buttons at the top until the page menu took the quick changes (stage
+    /// 5); here they are rows like the others, so the panel is one list.
     private var quickSection: some View {
         Section {
-            HStack(spacing: 18) {
-                QuickButton(
-                    title: Text("Block Ads"), systemImage: model.blocks ? "shield.lefthalf.filled" : "shield.slash",
-                    isOn: model.blocks, value: model.blocks ? Text("On") : Text("Off"),
-                    isEnabled: model.canBlock
-                ) {
-                    if model.setBlocks(!model.blocks) { needsReload = true }
-                }
-                .accessibilityLabel("Block Ads and Trackers")
-                .accessibilityIdentifier("site.blocking")
-                QuickButton(
-                    title: Text("Dark"), systemImage: "moon.fill", isOn: isDark,
-                    value: isDark ? Text("On") : Text("Off"), isEnabled: model.canChoose
-                ) {
-                    // Back to Default when that gives the same, as the menu's Dark does.
-                    let on = !isDark
-                    model.set(\.dark, to: on == darkFallback ? nil : on)
-                }
-                .accessibilityLabel("Dark Pages")
+            SettingToggle(
+                "Block Ads and Trackers",
+                isOn: Binding(get: { model.blocks }, set: { if model.setBlocks($0) { needsReload = true } })
+            )
+            .disabled(!model.canBlock)
+            .accessibilityIdentifier("site.blocking")
+            ChoiceRow("Dark Pages", selection: preference(\.dark), choices: onOffChoices(fallback: darkFallback))
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.dark")
-                QuickButton(
-                    title: Text(verbatim: Self.name(requestAs)), systemImage: Self.symbol(requestAs),
-                    value: Text(verbatim: requestAsChoices.first { $0.1 == model.preferences.requestAs }?.0 ?? ""),
-                    isEnabled: model.canChoose
-                ) {
-                    showRequestAs = true
-                }
-                .accessibilityLabel("Request As")
+            ChoiceRow("Request As", selection: preference(\.requestAs), choices: requestAsChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.requestAs")
-                QuickButton(
-                    title: Text("Zoom Out"), systemImage: "minus.magnifyingglass",
-                    isEnabled: model.canChoose && ZoomSteps.step(from: currentZoom, direction: -1) != nil
-                ) {
-                    if let next = ZoomSteps.step(from: currentZoom, direction: -1) { setZoom(next) }
-                }
-                .accessibilityIdentifier("site.zoomOut")
-                QuickButton(
-                    title: Text(verbatim: Self.percent(currentZoom)), systemImage: "1.magnifyingglass",
-                    value: Text(verbatim: zoomValue), isEnabled: model.canChoose && level.canReset
-                ) {
-                    setZoom(nil)
-                }
-                .accessibilityLabel("Page Zoom")
-                .accessibilityIdentifier("site.zoom")
-                QuickButton(
-                    title: Text("Zoom In"), systemImage: "plus.magnifyingglass",
-                    isEnabled: model.canChoose && ZoomSteps.step(from: currentZoom, direction: 1) != nil
-                ) {
-                    if let next = ZoomSteps.step(from: currentZoom, direction: 1) { setZoom(next) }
-                }
-                .accessibilityIdentifier("site.zoomIn")
-                QuickButton(
-                    title: Text("Fit to Width"), systemImage: "arrow.left.and.right.square", isEnabled: page != nil
-                ) {
-                    page?.fitToWidth()
-                }
+            ChoiceRow(
+                "Page Zoom", selection: Binding(get: { model.zoom }, set: setZoom), choices: zoomChoices,
+                about: "Default follows Settings' Default Page Zoom, or fits a page too wide for it."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.zoom")
+            Button("Fit to Width") { page?.fitToWidth() }
+                .disabled(page == nil)
                 .accessibilityIdentifier("site.fitToWidth")
-            }
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
-                Text(
-                    "Select the zoom to set it back to Default (\(Self.percent(settings.defaultZoom))). Default follows Settings."
-                )
-            }
+            if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
         }
     }
 
-    private var isDark: Bool { model.preferences.dark ?? darkFallback }
     private var darkFallback: Bool { inherited.isDark(settings: settings.darkPages) }
-
-    /// What the site is asked as now: its own choice, else what Default gives.
-    private var requestAs: UserAgentMode {
-        model.preferences.requestAs ?? inherited.userAgent(settings: settings.userAgentMode, for: url)
-    }
-
-    private static func symbol(_ mode: UserAgentMode) -> String {
-        switch mode {
-        case .appleTV: "appletv"
-        case .iPhone: "iphone"
-        case .iPad: "ipad"
-        case .desktop: "desktopcomputer"
-        }
-    }
 
     /// The level the page is drawn at (`PageZoomLevel`): over a page, its own, which an automatic
     /// fit may have set; without one, the site's zoom or Default Page Zoom.
@@ -246,17 +136,18 @@ struct SiteSettingsForm: View {
         return PageZoomLevel.of(page: page, site: model.zoom, defaultZoom: settings.defaultZoom)
     }
 
-    private var currentZoom: Double { level.zoom }
-
-    private var zoomValue: String {
-        switch level.kind {
-        case .site: Self.percent(currentZoom)
-        case .standard: String(localized: "Default (\(Self.percent(settings.defaultZoom)))")
-        case .fitted:
-            String(
-                localized: "Fitted (\(Self.percent(currentZoom)))",
+    /// Default, named for what the page shows ("Fitted (155%)" over a page the fit lowered), then
+    /// every level; a zoom of the site's own between two levels (Fit to Width) shows as itself.
+    private var zoomChoices: [(String, Double?)] {
+        let fallback =
+            level.kind == .fitted
+            ? String(
+                localized: "Fitted (\(Self.percent(level.zoom)))",
                 comment: "Page zoom: this page was fitted to the screen's width")
-        }
+            : String(localized: "Default (\(Self.percent(settings.defaultZoom)))")
+        var levels = ZoomSteps.levels
+        if let own = model.zoom, !levels.contains(where: { abs($0 - own) < 0.001 }) { levels.append(own) }
+        return [(fallback, nil)] + levels.sorted().map { (Self.percent($0), Optional($0)) }
     }
 
     /// Zooms the page now and keeps the zoom for the site; nil is Default, which forgets it.
@@ -592,35 +483,6 @@ struct SiteSettingsForm: View {
     }
 }
 
-/// A button of This Site's quick row: the menu's glass buttons (`ChromeButtonLabel`), lit in the
-/// accent colour while a switch is on (`chrome(isOn:)`). Like `ChromeButton` it stays one button
-/// whatever its state, only its tint changes: swapping between two buttons on Select sent focus
-/// back to the row's first button.
-private struct QuickButton: View {
-    let title: Text
-    let systemImage: String
-    /// A switch's state; nil for a plain button.
-    var isOn: Bool? = nil
-    /// What VoiceOver and agent access read as the value.
-    var value: Text? = nil
-    var isEnabled = true
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { label }
-            .buttonStyle(.chrome(isOn: isOn == true))
-            .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
-            .disabled(!isEnabled)
-            .accessibilityValue(value ?? Text(verbatim: ""))
-            .accessibilityAddTraits(isOn == true ? .isSelected : [])
-    }
-
-    private var label: some View {
-        ChromeButtonLabel(
-            title: title, systemImage: systemImage, tint: .white, isOn: isOn == true, isEnabled: isEnabled)
-    }
-}
-
 // MARK: - Settings > Website Settings
 
 /// Every site with a setting of its own, each opening the same sections as This Site, without
@@ -630,7 +492,7 @@ struct WebsiteSettingsView: View {
     @State private var unusedReload = false
 
     var body: some View {
-        List {
+        Form {
             if items.isEmpty {
                 Text("No website has settings of its own. Choose them in This Site, in the menu over a page.")
                     .foregroundStyle(.secondary)
@@ -642,7 +504,7 @@ struct WebsiteSettingsView: View {
                             site: item.site, url: url, isPrivate: false, page: nil, needsReload: $unusedReload,
                             onReset: { items = WebsiteSettings.items() }
                         )
-                        .panelPage(item.site)
+                        .panelPage(item.site, picture: .site(url))
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(item.site)

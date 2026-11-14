@@ -115,7 +115,7 @@ struct UserscriptsView: View {
                 )
             }
         }
-        .panelPage("Userscripts")
+        .panelPage("Userscripts", picture: .symbol("curlybraces"))
         .onAppear { siteRules = PageAddOns.siteRules }
     }
 

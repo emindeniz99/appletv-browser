@@ -2783,7 +2783,7 @@ final class BrowserViewController: UIViewController {
                     }
                 })
             presentPanel(
-                SiteSettingsView(
+                WebsiteSettingsPanel(
                     site: site, url: url, isPrivate: tab.isPrivate, page: page,
                     dismiss: { [weak self, weak tab] changed in
                         self?.dismiss(animated: true) { self?.applySiteSettings(to: tab, reload: changed) }

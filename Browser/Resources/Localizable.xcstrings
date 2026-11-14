@@ -2916,6 +2916,16 @@
         }
       }
     },
+    "Default follows Settings' Default Page Zoom, or fits a page too wide for it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan, Ayarlar'daki Varsayılan Sayfa Yakınlaştırma'yı izler ya da ona sığmayan bir sayfayı sığdırır."
+          }
+        }
+      }
+    },
     "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6067,7 +6077,7 @@
       }
     },
     "Pointer" : {
-      "comment" : "Pointer Mode: the pointer moves with the thumb",
+      "comment" : "Pointer Mode: the pointer moves with the thumb\nRemote Controls Guide: a mode a held click switches to",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7115,16 +7125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güvenli"
-          }
-        }
-      }
-    },
-    "Select the zoom to set it back to Default (%@). Default follows Settings." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yakınlaştırmayı seçince Varsayılan’a (%@) döner. Varsayılan, Ayarlar’ı izler."
           }
         }
       }

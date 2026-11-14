@@ -249,7 +249,7 @@ struct ExtensionsView: View {
                 )
             }
         }
-        .panelPage("Extensions")
+        .panelPage("Extensions", picture: .symbol("puzzlepiece.extension.fill"))
     }
 
     private var installURL: URL? {

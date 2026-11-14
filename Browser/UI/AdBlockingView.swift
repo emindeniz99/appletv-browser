@@ -54,7 +54,7 @@ struct AdBlockingView: View {
                 }
             }
         }
-        .panelPage("Ad Blocking")
+        .panelPage("Ad Blocking", picture: .symbol("shield.lefthalf.filled"))
         .alert("Add a List by Address", isPresented: $addingList) {
             TextField("https://example.com/filters.txt", text: $listAddress)
                 .keyboardType(.URL)

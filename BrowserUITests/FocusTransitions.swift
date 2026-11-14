@@ -93,11 +93,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/find")
         openMenu(app)
         choose(app, "menu.siteMore")
-        expectQuickRow(app)
-        // Go to is the first row under the quick row. XCUITest reports the Form's cell as
-        // focused, not the button inside it, so the row is found by its label.
+        expectWebsiteSettings(app)
+        // Go to is the first row of Page, under the site's main choices. XCUITest reports the
+        // Form's cell as focused, not the button inside it, so the row is found by its label.
         let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
-        XCTAssertTrue(pressDown(app, until: goTo), "Go to is not under the quick row in This Site")
+        XCTAssertTrue(pressDown(app, until: goTo), "Go to is not in Website Settings")
         XCUIRemote.shared.press(.select)
         expectFocus(app, on: Self.surface, "the site's front page")
         Thread.sleep(forTimeInterval: 1.5)
@@ -113,10 +113,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/narrow", arguments: ["-settings.defaultZoom", "1"])
         openMenu(app)
         choose(app, "menu.siteMore")
-        expectQuickRow(app)
-        // Fit to Width is the quick row's last button: Right from Block Ads reaches it.
+        expectWebsiteSettings(app)
+        // Fit to Width is the last of the site's main choices, a few rows under Block Ads.
         let fit = NSPredicate(format: "hasFocus == true AND label == 'Fit to Width'")
-        XCTAssertTrue(press(.right, app, until: fit), "Fit to Width is not in the quick row")
+        XCTAssertTrue(pressDown(app, until: fit), "Fit to Width is not in Website Settings")
         XCUIRemote.shared.press(.select)
         expectFocus(app, on: Self.surface, "the page after Fit to Width")
         Thread.sleep(forTimeInterval: 1.5)
@@ -256,9 +256,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         return numbers.count == 2 ? (numbers[0], numbers[1]) : (-1, -1)
     }
 
-    /// This Site's per-site choices: Dark in the quick row turns it on for the site, the menu's
-    /// Dark button shows it, the menu's Dark button turns it back to Default, and Reset This
-    /// Site's alert hands focus back to the panel.
+    /// Website Settings' per-site choices: Right on Dark Pages turns it on for the site, the
+    /// menu's Dark button shows it, the menu's Dark button turns it back to Default, and Reset
+    /// This Site's alert hands focus back to the panel.
     @MainActor
     func testThisSiteChoicesAndReset() {
         let app = launch(page: "/article")
@@ -266,14 +266,15 @@ nonisolated final class FocusTransitions: XCTestCase {
         let darkButton = app.buttons["menu.toggleDarkPages"]
         XCTAssertEqual(darkButton.value as? String, "Off")
         choose(app, "menu.siteMore")
-        expectQuickRow(app)
-        let dark = NSPredicate(format: "hasFocus == true AND label == 'Dark Pages'")
-        XCTAssertTrue(press(.right, app, until: dark), "Dark is not in This Site's quick row")
-        XCUIRemote.shared.press(.select)
-        let darkOn = NSPredicate(format: "hasFocus == true AND label == 'Dark Pages' AND value == 'On'")
+        expectWebsiteSettings(app)
+        let dark = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Dark Pages'")
+        XCTAssertTrue(pressDown(app, until: dark), "Dark Pages is not in Website Settings")
+        // Default (Off), then On: Right steps the choice in place (`ChoiceStep`).
+        XCUIRemote.shared.press(.right)
+        let darkOn = NSPredicate(format: "hasFocus == true AND label == 'Dark Pages, On'")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(darkOn).firstMatch.waitForExistence(timeout: 3),
-            "Select did not turn Dark on")
+            "Right did not turn Dark Pages on")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after This Site")
         openMenu(app)
@@ -284,7 +285,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "menu.toggleDarkPages", "Dark after pressing it")
         XCTAssertTrue(waitForValue(darkButton, "Off"), "the menu's Dark did not go back to Off")
         choose(app, "menu.siteMore")
-        expectQuickRow(app)
+        expectWebsiteSettings(app)
         let reset = NSPredicate(format: "hasFocus == true AND label == 'Reset This Site'")
         XCTAssertTrue(pressDown(app, until: reset), "Reset This Site is not in This Site")
         XCUIRemote.shared.press(.select)
@@ -298,18 +299,18 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after This Site")
     }
 
-    /// Menu in a list This Site opens (Request As from the quick row, Pointer Mode from a row)
-    /// goes back to This Site, not out of it. The rows changed least unfold under Privacy &
+    /// Menu in a list Website Settings opens (Request As, Pointer Mode) goes back to Website
+    /// Settings, not out of it. The rows changed least unfold under Privacy &
     /// Security, and Right and Left step them there as anywhere in the panel.
     @MainActor
     func testThisSiteListsAndPrivacyRows() {
         let app = launch(page: "/find")
         openMenu(app)
         choose(app, "menu.siteMore")
-        expectQuickRow(app)
+        expectWebsiteSettings(app)
         let listed = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Default ('")
-        let requestAs = NSPredicate(format: "hasFocus == true AND label == 'Request As'")
-        XCTAssertTrue(press(.right, app, until: requestAs), "Request As is not in the quick row")
+        let requestAs = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Request As'")
+        XCTAssertTrue(pressDown(app, until: requestAs), "Request As is not in Website Settings")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             app.descendants(matching: .any).matching(listed).firstMatch.waitForExistence(timeout: 3),
@@ -347,24 +348,27 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after This Site")
     }
 
-    /// The quick row works in a private tab too, for private tabs only: Zoom In there zooms the
-    /// private page, and after a relaunch the site's page in a normal tab is at Default (175%)
-    /// again.
+    /// Website Settings works in a private tab too, for private tabs only: 200% chosen there
+    /// zooms the private page, and after a relaunch the site's page in a normal tab is at Default
+    /// (175%) again.
     @MainActor
     func testThisSiteQuickRowInPrivateTab() {
         let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
         openMenu(privateApp)
         choose(privateApp, "menu.siteMore")
-        expectQuickRow(privateApp)
-        let zoomIn = NSPredicate(format: "hasFocus == true AND label == 'Zoom In'")
-        XCTAssertTrue(press(.right, privateApp, until: zoomIn), "Zoom In is not in the quick row")
+        expectWebsiteSettings(privateApp)
+        let zoom = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Page Zoom'")
+        XCTAssertTrue(pressDown(privateApp, until: zoom), "Page Zoom is not in Website Settings")
         XCUIRemote.shared.press(.select)
-        let zoomed = NSPredicate(format: "label == 'Page Zoom' AND value == '200%'")
+        let level = NSPredicate(format: "hasFocus == true AND label == '200%'")
+        XCTAssertTrue(pressDown(privateApp, until: level, presses: 30), "200% is not in Page Zoom's list")
+        XCUIRemote.shared.press(.select)
+        let zoomed = NSPredicate(format: "label == 'Page Zoom, 200%'")
         XCTAssertTrue(
             privateApp.descendants(matching: .any).matching(zoomed).firstMatch.waitForExistence(timeout: 3),
-            "Zoom In did not zoom the private page to 200%")
+            "200% did not zoom the private page")
         XCUIRemote.shared.press(.menu)
-        expectFocus(privateApp, on: Self.surface, "the private page after This Site")
+        expectFocus(privateApp, on: Self.surface, "the private page after Website Settings")
         openMenu(privateApp)
         XCTAssertEqual(privateApp.buttons["menu.zoomReset"].label, "200%")
         let app = launch(page: "/find")
@@ -1561,13 +1565,13 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(found, "focus is not on \(title): \(what)", file: file, line: line)
     }
 
-    /// This Site opens with focus on its quick row's first button, Block Ads.
+    /// Website Settings opens with focus on its first row, Block Ads and Trackers.
     @MainActor
-    private func expectQuickRow(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let first = NSPredicate(format: "hasFocus == true AND label == 'Block Ads and Trackers'")
+    private func expectWebsiteSettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let first = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Block Ads and Trackers'")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(first).firstMatch.waitForExistence(timeout: 5),
-            "Block Ads is not focused first in This Site", file: file, line: line)
+            "Block Ads is not focused first in Website Settings", file: file, line: line)
     }
 
     /// Presses `button`, at most 12 times, until an element matching `predicate` has focus.

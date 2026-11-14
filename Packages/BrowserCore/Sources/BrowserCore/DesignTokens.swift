@@ -257,6 +257,7 @@ public enum SpacingToken: String, CaseIterable, Sendable {
     case toolbarWidthBesideSidebar, addressWidthMin, faviconRow, readingPillProgress
     case listColumn, menuWidth, rowHeight
     case settingsListWidth, settingsListTop, settingsPicture, settingsPictureTop, settingsSymbol, settingsAvatar
+    case settingsExplanation
     case col2, col3, col4, col5, col6, col7, col8, col9
 
     public var designName: String { BrowserCore.designName(rawValue) }
@@ -298,6 +299,7 @@ public enum SpacingToken: String, CaseIterable, Sendable {
         case .settingsPictureTop: 237
         case .settingsSymbol: 200
         case .settingsAvatar: 320
+        case .settingsExplanation: 820
         case .col2: 860
         case .col3: 560
         case .col4: 410

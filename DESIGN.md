@@ -178,6 +178,7 @@ spacing:
   settings-picture-top: 237px
   settings-symbol: 200px
   settings-avatar: 320px
+  settings-explanation: 820px
   col-2: 860px
   col-3: 560px
   col-4: 410px
@@ -297,7 +298,7 @@ components:
   list-panel-explanation:
     textColor: "{colors.secondary}"
     typography: "{typography.body}"
-    width: "{spacing.settings-picture}"
+    width: "{spacing.settings-explanation}"
   shelf-title:
     textColor: "{colors.primary}"
     typography: "{typography.callout}"
@@ -901,7 +902,10 @@ Profiles and the profile editor. They follow tvOS's own Settings (owner,
   leading edge and the list (x 530). On it, one SF Symbol at 200 pt in
   `secondary`. The picture never takes focus.
 - **The focused row's explanation sits under the picture**, 40 pt below
-  it: Body, `secondary`, centred, at most 540 pt wide and five lines. It
+  it: Body, `secondary`, centred, at most 820 pt wide and five lines.
+  tvOS 27.2's Video and Audio shows one such line about 820 pt wide
+  under its picture (stage 5's check, 2026-11-14), wider than the
+  picture, so the line is not held to the picture's 540. It
   changes with focus by a short cross-fade. A row with no explanation
   leaves the space empty; nothing else moves. This replaces the line that
   appeared inside a focused row, so a row keeps its height when focus

@@ -77,7 +77,7 @@ struct SearchEnginesView: View {
                 }
             }
         }
-        .panelPage("Search Engines")
+        .panelPage("Search Engines", picture: .symbol("magnifyingglass"))
         .confirmationDialog(
             Text(choosing?.name ?? ""),
             isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
