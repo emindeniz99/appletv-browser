@@ -315,8 +315,8 @@ Apple TV and pushed before the next starts. Open bugs
    Light turns on: the app follows the system's appearance, and every
    finished screen is checked in Light once. Larger Text, Reduce
    Transparency, Increase Contrast and Reduce Motion on every screen, in
-   Light and in Dark. With the owner on the TV: untinted
-   glass measured and tinted only where it fails; one toolbar capsule
+   Light and in Dark. With the owner on the TV: how light the
+   tint over a page can go; one toolbar capsule
    against three groups; the wide sidebar against the narrow one; Left at
    the leading edge opening the sidebar; Up at the top on the owner's sites.
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
