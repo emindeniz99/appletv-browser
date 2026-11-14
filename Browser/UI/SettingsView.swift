@@ -820,50 +820,138 @@ private struct ColorDot: View {
 // MARK: - Controls guide
 
 struct ControlsGuideView: View {
+    /// Who opened it: the button says Start Browsing only at a profile's first launch.
+    let opener: ControlsGuide.Opener
     let dismiss: () -> Void
     /// Play/Pause over the guide: it closes and the menu opens, as if the guide were not there.
     let openMenu: () -> Void
 
-    private let rows: [(String, LocalizedStringKey, LocalizedStringKey)] = [
-        ("hand.draw.fill", "Swipe", "Move the pointer — or scroll the page in Scroll mode"),
-        ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
-        (
-            "hand.point.up.left.fill", "Click & Hold",
-            "Drag a slider, map or canvas, or switch to Scroll mode"
-        ),
-        ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
-        ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),
-        ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
-        (
-            "arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges",
-            "Move the pointer a step, or hold to glide. In Scroll mode, jump a page"
-        ),
-        (
-            "rectangle.portrait.arrowtriangle.2.outward", "Screen Edges",
-            "Push the pointer to an edge to scroll that way"
-        ),
-    ]
+    /// The rows, in `ControlsGuide.Row`'s order. The held Select's and held Play/Pause's text is
+    /// built from `ControlsGuide`, so it follows `ModeCycle` and `PlayPauseHold`
+    /// (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
+    private var rows: [(symbol: String, name: String, text: String)] {
+        ControlsGuide.Row.allCases.map { row in
+            switch row {
+            case .swipe:
+                (
+                    "hand.draw.fill", String(localized: "Swipe", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized:
+                            "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page.",
+                        comment: "Remote Controls Guide: what a swipe does")
+                )
+            case .click:
+                (
+                    "hand.tap.fill", String(localized: "Click", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Click the link, button or text field under the pointer.",
+                        comment: "Remote Controls Guide: what a click does")
+                )
+            case .holdSelect:
+                (
+                    "hand.point.up.left.fill",
+                    String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized:
+                            "Drag a slider, map or canvas. Anywhere else, switch to the next of \(Self.holdSteps).",
+                        comment:
+                            "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”"
+                    )
+                )
+            case .playPause:
+                (
+                    "playpause.fill", String(localized: "Play / Pause", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Open the menu: the address bar, tabs, favorites and tools.",
+                        comment: "Remote Controls Guide: what Play/Pause does")
+                )
+            case .holdPlayPause:
+                (
+                    "play.rectangle.fill",
+                    String(localized: "Hold Play / Pause", comment: "Remote Controls Guide: an input"),
+                    ControlsGuide.holdPlayPause.map(Self.holdPlayPause).joined(separator: " ")
+                )
+            case .back:
+                (
+                    "arrow.uturn.backward",
+                    String(localized: "Back / Menu", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Go back a page. On the start page, return to your page.",
+                        comment: "Remote Controls Guide: what Back does")
+                )
+            case .arrows:
+                (
+                    "arrow.up.and.down.and.arrow.left.and.right",
+                    String(localized: "D-pad Edges", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Move the pointer a step, or hold to glide. In Scroll mode, jump a page.",
+                        comment: "Remote Controls Guide: what the clickpad's edges do")
+                )
+            case .screenEdges:
+                (
+                    "rectangle.portrait.arrowtriangle.2.outward",
+                    String(localized: "Screen Edges", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Push the pointer to an edge to scroll that way.",
+                        comment: "Remote Controls Guide: what pushing the pointer at the screen's edge does")
+                )
+            }
+        }
+    }
+
+    /// "Pointer, Links, Clicks Only and Scroll", in the hold's order.
+    private static var holdSteps: String {
+        ControlsGuide.holdSelectSteps.map { step in
+            switch step {
+            case .pointer:
+                String(localized: "Pointer", comment: "Remote Controls Guide: a mode a held click switches to")
+            case .links: TouchSurface.links.localizedName
+            case .clicksOnly: TouchSurface.clicksOnly.localizedName
+            case .scroll: String(localized: "Scroll", comment: "Remote Controls Guide: a mode a held click switches to")
+            }
+        }
+        .formatted(.list(type: .and))
+    }
+
+    private static func holdPlayPause(_ hold: PlayPauseHold) -> String {
+        switch hold {
+        case .menuOverMedia:
+            String(
+                localized: "While something plays, open the menu; it plays on.",
+                comment: "Remote Controls Guide: a held Play/Pause while media plays")
+        case .playVideo:
+            String(
+                localized: "Otherwise, play the video under the pointer full screen.",
+                comment: "Remote Controls Guide: a held Play/Pause when nothing plays")
+        }
+    }
 
     var body: some View {
         PanelContainer(title: "Siri Remote Controls", dismiss: dismiss) {
             VStack(alignment: .leading, spacing: 30) {
                 ForEach(rows.indices, id: \.self) { index in
                     let row = rows[index]
-                    HStack(spacing: 36) {
-                        Image(systemName: row.0)
+                    HStack(alignment: .firstTextBaseline, spacing: 36) {
+                        Image(systemName: row.symbol)
                             .font(.title3)
                             .foregroundStyle(Theme.accent)
                             .frame(width: 80)
-                        Text(row.1).font(.headline).frame(width: 300, alignment: .leading)
-                        Text(row.2).font(.callout).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text(verbatim: row.name).font(.headline).frame(width: 340, alignment: .leading)
+                        Text(verbatim: row.text).font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 Spacer()
                 HStack {
                     Spacer()
-                    Button("Start Browsing", action: dismiss)
-                        .font(.callout)
-                        .accessibilityIdentifier("controlsGuide.start")
+                    Button(
+                        opener.buttonIsDone ? String(localized: "Done") : String(localized: "Start Browsing"),
+                        action: dismiss
+                    )
+                    .font(.callout)
+                    .accessibilityIdentifier("controlsGuide.start")
                     Spacer()
                 }
                 .padding(.bottom, 60)
