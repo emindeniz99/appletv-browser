@@ -306,4 +306,55 @@ import Testing
                 as? [String: Any])
         #expect(Set(plain.keys) == ["l", "k"], "without a hint or the marker, neither key is sent")
     }
+    // MARK: A held Select's actions
+
+    /// All Tabs: two cards, each offering what holding Select offers on the TV; the second is private.
+    private var cards: AgentSnapshot {
+        AgentSnapshot(
+            screens: ["BrowserViewController", "AllTabsView"], page: nil,
+            elements: [
+                Element(
+                    identifier: "tabs.card", label: "News of the day", traits: [.button], frame: Self.frame(0),
+                    actions: ["Close Tab", "Close Other Tabs", "Add Bookmark"]),
+                Element(
+                    identifier: "tabs.card", label: "Secret plans", traits: [.button], frame: Self.frame(10),
+                    actions: ["Close Tab"]),
+            ])
+    }
+
+    @Test("A phone cannot hold Select: each custom action is a row under its control, and a press can name it")
+    func actionRows() {
+        let listing = RemoteScreen.listing(of: cards, hiding: [], privateOnScreen: false)
+        let controls = listing.sections.flatMap(\.controls)
+        #expect(
+            controls.map(\.label) == [
+                "News of the day", "Close Tab", "Close Other Tabs", "Add Bookmark", "Secret plans", "Close Tab",
+            ])
+        // Each row maps to its card, and an action row to the action's place in the card's list.
+        #expect(listing.elements == [0, 0, 0, 0, 1, 1])
+        #expect(listing.actions == [nil, 0, 1, 2, nil, 0])
+        // The row says which card it acts on, in the hint line the phone already shows.
+        #expect(controls[1].hint == "News of the day")
+    }
+
+    @Test("A private tab's card gives no action rows to a phone, as it gives no row")
+    func privateCardGivesNoActions() throws {
+        let listing = RemoteScreen.listing(of: cards, hiding: ["Secret plans"], privateOnScreen: false)
+        let controls = listing.sections.flatMap(\.controls)
+        #expect(controls.map(\.label) == ["News of the day", "Close Tab", "Close Other Tabs", "Add Bookmark"])
+        let json = String(decoding: try JSONEncoder().encode(listing.sections), as: UTF8.self)
+        #expect(!json.contains("Secret plans"))
+        #expect(listing.actions.count == listing.elements.count)
+    }
+
+    @Test("A control without actions gives a listing with none")
+    func noActions() {
+        let listing = RemoteScreen.listing(of: menu, hiding: [], privateOnScreen: false)
+        #expect(listing.actions.allSatisfy { $0 == nil } && listing.actions.count == listing.elements.count)
+    }
+
+    @Test("Agent access shows the actions on the element's line")
+    func textShowsActions() {
+        #expect(cards.text().contains("actions \"Close Tab\", \"Close Other Tabs\", \"Add Bookmark\""))
+    }
 }

@@ -93,10 +93,14 @@ public struct AgentSnapshot: Sendable, Equatable {
         /// Screen points, rounded.
         public var frame: Frame
         public var isFocused: Bool
+        /// The names of the element's accessibility custom actions, in order: what a held Select's
+        /// menu offers (Close Tab on an All Tabs card), as VoiceOver lists them. A phone cannot hold
+        /// Select, so it lists and presses these instead (`RemoteScreen.listing`).
+        public var actions: [String]
 
         public init(
             identifier: String? = nil, label: String? = nil, value: String? = nil, hint: String? = nil,
-            traits: Set<Trait> = [], frame: Frame, isFocused: Bool = false
+            traits: Set<Trait> = [], frame: Frame, isFocused: Bool = false, actions: [String] = []
         ) {
             self.identifier = identifier
             self.label = label
@@ -105,6 +109,7 @@ public struct AgentSnapshot: Sendable, Equatable {
             self.traits = traits
             self.frame = frame
             self.isFocused = isFocused
+            self.actions = actions
         }
 
         /// The TV's own question that only the Siri Remote answers ("Allow a new phone?"): its
@@ -316,6 +321,7 @@ public struct AgentSnapshot: Sendable, Equatable {
         if let value = element.value, !value.isEmpty { parts.append("= " + quote(value)) }
         let frame = element.frame
         parts.append("@\(frame.x),\(frame.y) \(frame.width)x\(frame.height)")
+        if !element.actions.isEmpty { parts.append("actions " + element.actions.map(quote).joined(separator: ", ")) }
         return parts.joined(separator: " ")
     }
 

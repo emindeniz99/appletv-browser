@@ -667,6 +667,28 @@ check('press on something not on screen says so', /^nothing on screen/.test(repl
 reply = await act({ t: 'key', key: 'menu' }, onPage);
 check('key menu closes the panel', onPage(reply.text), reply.text.split('\n')[0]);
 
+timing.section('held menu');
+// All Tabs closes a tab through a held Select's menu, which a phone cannot do: it lists each card's
+// actions as rows under it (docs/remote.md, The screen list) and presses one by its place.
+{
+  const before = agent.state!.tabs.length;
+  agent.send({ t: 'tab', op: 'new' });
+  await agent.until((s) => s.tabs.length === before + 1, 8000);
+  await act({ t: 'key', key: 'playpause' }, inMenu);
+  await act({ t: 'press', id: 'menu.tabs' }, inTabs);
+  const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
+  const closeOfNewTab = () => rows().findIndex((c) => c.l === 'Close Tab' && c.h === 'Start Page');
+  await agent.until(() => closeOfNewTab() >= 0, 8000);
+  check('the phone lists a card\'s held-menu actions (Close Tab first) as rows',
+    closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
+    rows().map((c) => c.l).join(' | '));
+  agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: closeOfNewTab() });
+  state = await agent.until((s) => s.tabs.length === before, 8000);
+  check('pressing a listed Close Tab on the phone closes that tab on the TV', !!state,
+    `${agent.state!.tabs.length} tabs, ${before} before`);
+  await act({ t: 'key', key: 'menu' }, onPage);
+}
+
 timing.section('private tab');
 // A private tab's title and address never reach a paired phone: not in the state, not in the
 // screen list, whether the private tab is on screen or only in the tab grid.
