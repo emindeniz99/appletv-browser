@@ -1,0 +1,6 @@
+{
+  "name": "appletv-browser-tv",
+  "description": "The pool's Apple TV simulators (docs/testing.md#slim-simulators). Web stays on for WebKit's own services (ad attribution, web privacy); syncdefaultsd stays on for the iCloud key-value store the app syncs through. Measured 2026-11-14: 1.65 GB with the app on a page, against 3.69 GB stock; the quick e2e and the video, sign-in, keyboard and focus UI tests passed.",
+  "except": ["web"],
+  "keep": ["com.apple.syncdefaultsd"]
+}
