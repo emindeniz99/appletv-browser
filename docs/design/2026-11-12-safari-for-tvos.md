@@ -239,11 +239,14 @@ Still open:
 - **The toolbar beside the open sidebar.** "The toolbar stays" is drawn
   here as the toolbar moving into the remaining width with a narrower
   address field. The owner has not seen that drawing.
-- **Translate.** The framework is in the SDK; whether it works on the TV
-  is untested.
+- **Translate.** Settled by stage 5's test (2026-11-14): not available
+  on tvOS. The 27.2 SDK marks the Translation API unavailable on tvOS
+  (DESIGN.md, The page menu), so Translate does not join the menu.
 - **The Vision fallback** is research.
-- **The system `Menu` for the page menu.** Whether a tvOS `Menu` can
-  hold a three-part Zoom row is unchecked. Stage 5 probes it.
+- **The system `Menu` for the page menu.** Settled by stage 5's probe
+  (2026-11-14): it cannot hold the Zoom row in one row and the phone
+  cannot press it, so the page menu is the app's own panel
+  (docs/engine.md, The page menu).
 - **System menus and the phone remote.** Nobody has checked whether the
   phone can press the items of a `contextMenu` or a `Menu`. Closing a tab
   now depends on a held menu, so this is checked before stage 4.
@@ -393,7 +396,8 @@ from stage 1; stage 7 turns Light on and checks it once.
   and Website Settings as a panel in the stage 2 style. Until stage 6 the
   menu's This Site button opens the page menu. Probe the system `Menu`
   first. Test the Translation framework on the TV; if it works, Translate
-  joins the menu here.
+  joins the menu here. *Stage 5 found it unavailable on tvOS: no
+  Translate.*
 - **Files.** `Browser/UI/SiteSettingsView.swift` (split in two);
   `SiteSwitches`, `MenuActions` and `MenuLayout` in BrowserCore
   (`menuBehavior` for the rows that stay open, the focus memory narrowed
@@ -615,6 +619,8 @@ carry them; nothing here is built.
 - **Research: Translate.** The Translation framework is in the tvOS 27.2 SDK
   and not marked unavailable, so "no translation API on tvOS" may be wrong.
   Test it on the TV; if it works, Translate joins the page menu.
+  *Answered by stage 5: the SDK marks it unavailable on tvOS, so
+  Translate is not available.*
 - **iCloud sync deletes everywhere:** deleting a profile on one Apple TV
   deletes it on every Apple TV that syncs, and the confirmation says so
   ("This deletes the profile on all your Apple TVs"). Today the other TVs
