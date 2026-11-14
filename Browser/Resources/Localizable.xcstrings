@@ -277,6 +277,7 @@
       }
     },
     "%@ mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -499,6 +500,7 @@
       }
     },
     "%lld Tabs" : {
+      "comment" : "The first side of All Tabs' switch: how many tabs are open",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -900,6 +902,7 @@
       }
     },
     "%lld trackers blocked" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1982,6 +1985,7 @@
       }
     },
     "Blocking off on this site" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2542,6 +2546,7 @@
       }
     },
     "Close All" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2621,6 +2626,16 @@
         }
       }
     },
+    "Close This Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sekmeyi Kapat"
+          }
+        }
+      }
+    },
     "Close all private tabs?" : {
       "localizations" : {
         "tr" : {
@@ -2642,6 +2657,7 @@
       }
     },
     "Closed Tab" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4795,7 +4811,7 @@
       }
     },
     "Links" : {
-      "comment" : "Input mode\nTouch Surface setting: the arrows jump between links",
+      "comment" : "Touch Surface setting: the arrows jump between links",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4902,6 +4918,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ölçülüyor…"
+          }
+        }
+      }
+    },
+    "Menu" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü"
           }
         }
       }
@@ -6368,11 +6394,22 @@
       }
     },
     "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause opens the menu." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bağlantılar ve düğmeler arasında gezinmek için okları kullanın ya da kaydırın, vurgulananı açmak için tıklayın. Oynat/Duraklat menüyü açar."
+          }
+        }
+      }
+    },
+    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause shows the toolbar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantılar ve düğmeler arasında gezinmek için okları kullanın ya da kaydırın, vurgulananı açmak için tıklayın. Oynat/Duraklat araç çubuğunu gösterir."
           }
         }
       }
@@ -6419,6 +6456,7 @@
       }
     },
     "Private %lld" : {
+      "comment" : "The private side of All Tabs' switch, with its tab count",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7270,6 +7308,7 @@
       }
     },
     "Search %@ or enter a website" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7430,6 +7469,16 @@
         }
       }
     },
+    "Share" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaş"
+          }
+        }
+      }
+    },
     "Shared or public network" : {
       "comment" : "Phone Remote network choice",
       "localizations" : {
@@ -7547,6 +7596,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç sayfasını ya da ayarladıysanız ana sayfanızı gösterir."
+          }
+        }
+      }
+    },
+    "Sidebar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar Çubuğu"
           }
         }
       }
@@ -7900,11 +7959,22 @@
       }
     },
     "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci hareket ettirmek için kaydırın, gösterdiğini açmak için tıklayın. Oynat/Duraklat menüyü açar."
+          }
+        }
+      }
+    },
+    "Swipe to move the pointer, click to open what it points at. Play/Pause shows the toolbar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci hareket ettirmek için kaydırın, gösterdiğini açmak için tıklayın. Oynat/Duraklat araç çubuğunu gösterir."
           }
         }
       }
@@ -8771,12 +8841,32 @@
         }
       }
     },
+    "Toolbar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç Çubuğu"
+          }
+        }
+      }
+    },
     "Toolbar Button" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Araç Çubuğu Düğmesi"
+          }
+        }
+      }
+    },
+    "Toolbar, Private" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç Çubuğu, Gizli"
           }
         }
       }

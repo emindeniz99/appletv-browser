@@ -2,8 +2,8 @@
 //  PhoneScreen.swift
 //  Browser
 //
-//  The phone remote's screen list (docs/remote.md): on a screen without the pointer (the menu, the
-//  start page, a panel, the tab grid, the search screen, an alert) the phone lists the screen's
+//  The phone remote's screen list (docs/remote.md): on a screen without the pointer (the toolbar, the
+//  menu, the start page, a panel, the tab grid, the search screen, an alert) the phone lists the screen's
 //  controls and a tap presses one. The list is read the way agent access reads the screen
 //  (`AgentInspector.capture`); what the phone may see of it is `RemoteScreen.listing`'s rule.
 //
@@ -133,7 +133,7 @@ final class PhoneScreen {
         if let presented = browser.presentedViewController {
             return presented !== browser.nativePlayer?.controller
         }
-        return browser.isPageCovered || browser.currentTab?.webView == nil
+        return browser.isPageCovered || browser.isToolbarRaisedOverPage || browser.currentTab?.webView == nil
     }
 
     /// What would tell the phone about a private tab: its page's and its history's titles,

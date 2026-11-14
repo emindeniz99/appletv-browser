@@ -752,6 +752,17 @@ enum PageScripts {
         """
     }
 
+    /// Whether the chain `scrollAnchor` kept is at its top (`PageFunctions.scrollAtTop`): "1" or
+    /// "0", or `none` when it is gone. A chain with nothing in it is the page's, and at its top.
+    static let scrollChainAtTop = """
+        (function(){
+          var chain = window.__wbScroll;
+          if (!chain || !chain.length) { return '1'; }
+          if (!chain[0].el.isConnected) { return 'none'; }
+          return (\(PageFunctions.scrollAtTop))(chain) ? '1' : '0';
+        })();
+        """
+
     /// The click of `click(x:y:detail:)`, run in the frame from another origin that a click in the
     /// frame holding it landed on (`target`). The frame first checks that it is the frame at
     /// `target.path`, else answers `{kind: 'wrongFrame'}`; it scales the point by its own width

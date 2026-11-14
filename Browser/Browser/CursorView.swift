@@ -201,71 +201,69 @@ final class LinkRingView: UIView {
     var isShown: Bool { alpha > 0 }
 }
 
-/// Floating capsule at the top of the screen: private pill, security, host, blocked count and
-/// input mode. A private tab also tints the capsule purple; a normal tab takes its site's colour
-/// where that is dark enough for the capsule's white text.
-final class StatusHUDView: UIView {
+/// The reading pill (DESIGN.md, When the toolbar shows; design stage 6a): a 48-point glass capsule,
+/// top centre on the safe area, with the lock or the warning, "Private" in a private tab, and the
+/// host, and a thin accent line inside it while the page loads. It is not focusable: it tells you
+/// where you are, and the page's focus passes under it. A normal tab's pill takes the site's colour
+/// where its text reads on it; a private one is grey, never purple. When it shows is
+/// `ToolbarMachine`; this view only draws it.
+final class ReadingPillView: UIView {
 
     private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
-    private let privateTint = UIView()
     private let siteTint = UIView()
-    private let privatePill = PrivatePillView()
     private let stack = UIStackView()
+    private let privateIcon = UIImageView()
+    private let privateLabel = UILabel()
     private let lockIcon = UIImageView()
     private let hostLabel = UILabel()
-    private let spinner = UIActivityIndicatorView(style: .medium)
-    private let shieldIcon = UIImageView()
-    private let blockedLabel = UILabel()
-    private let modeLabel = UILabel()
-    private var hideWorkItem: DispatchWorkItem?
+    private let progressLine = UIView()
+    private var progressWidth: NSLayoutConstraint?
+    private var progress: Double = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = true
         accessibilityTraits = .staticText
+        accessibilityIdentifier = "pill"
         layer.cornerCurve = .continuous
         clipsToBounds = true
 
         blur.translatesAutoresizingMaskIntoConstraints = false
         addSubview(blur)
-        privateTint.translatesAutoresizingMaskIntoConstraints = false
-        privateTint.backgroundColor = UIColor.systemPurple.withAlphaComponent(0.28)
-        privateTint.isHidden = true
         siteTint.translatesAutoresizingMaskIntoConstraints = false
         siteTint.isHidden = true
         addSubview(siteTint)
-        addSubview(privateTint)
-        privatePill.isHidden = true
 
-        let symbolConfig = UIImage.SymbolConfiguration(textStyle: .caption1)
-        lockIcon.preferredSymbolConfiguration = symbolConfig
-        lockIcon.tintColor = Theme.uiColor(.primary)
-        shieldIcon.preferredSymbolConfiguration = symbolConfig
-        shieldIcon.image = UIImage(systemName: "shield.fill")
-        shieldIcon.tintColor = Theme.uiColor(.positive)
-
-        for label in [hostLabel, blockedLabel, modeLabel] {
-            label.textColor = Theme.uiColor(.primary)
-            label.font = .preferredFont(forTextStyle: .caption1)
-        }
-        modeLabel.textColor = Theme.uiColor(.secondary)
-        modeLabel.font = .preferredFont(forTextStyle: .caption2)
-        spinner.color = Theme.uiColor(.primary)
-        spinner.hidesWhenStopped = true
+        let symbol = UIImage.SymbolConfiguration(textStyle: .caption1)
+        privateIcon.preferredSymbolConfiguration = symbol
+        privateIcon.image = UIImage(systemName: "hand.raised.fill")
+        privateIcon.tintColor = Theme.uiColor(.primary)
+        privateLabel.text = String(localized: "Private")
+        privateLabel.textColor = Theme.uiColor(.secondary)
+        privateLabel.font = .preferredFont(forTextStyle: .caption1)
+        lockIcon.preferredSymbolConfiguration = symbol
+        hostLabel.textColor = Theme.uiColor(.primary)
+        hostLabel.font = .preferredFont(forTextStyle: .caption1)
+        hostLabel.lineBreakMode = .byTruncatingMiddle
 
         stack.axis = .horizontal
         stack.alignment = .center
-        stack.spacing = 14
+        stack.spacing = CGFloat(SpacingToken.sm.value)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        for view in [privatePill, lockIcon, hostLabel, spinner, shieldIcon, blockedLabel, modeLabel] {
-            stack.addArrangedSubview(view)
-        }
-        stack.setCustomSpacing(26, after: spinner)
-        stack.setCustomSpacing(6, after: shieldIcon)
-        stack.setCustomSpacing(26, after: blockedLabel)
+        for view in [privateIcon, privateLabel, lockIcon, hostLabel] { stack.addArrangedSubview(view) }
+        stack.setCustomSpacing(CGFloat(SpacingToken.md.value), after: privateLabel)
         addSubview(stack)
 
+        progressLine.translatesAutoresizingMaskIntoConstraints = false
+        progressLine.isHidden = true
+        addSubview(progressLine)
+
+        let height = CGFloat(SpacingToken.readingPillHeight.value)
+        let line = CGFloat(SpacingToken.readingPillProgress.value)
+        let inset = CGFloat(SpacingToken.lg.value)
+        let width = progressLine.widthAnchor.constraint(equalToConstant: 0)
+        progressWidth = width
         NSLayoutConstraint.activate([
             blur.leadingAnchor.constraint(equalTo: leadingAnchor),
             blur.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -275,15 +273,14 @@ final class StatusHUDView: UIView {
             siteTint.trailingAnchor.constraint(equalTo: trailingAnchor),
             siteTint.topAnchor.constraint(equalTo: topAnchor),
             siteTint.bottomAnchor.constraint(equalTo: bottomAnchor),
-            privateTint.leadingAnchor.constraint(equalTo: leadingAnchor),
-            privateTint.trailingAnchor.constraint(equalTo: trailingAnchor),
-            privateTint.topAnchor.constraint(equalTo: topAnchor),
-            privateTint.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 12),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
-            heightAnchor.constraint(equalToConstant: 60),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            heightAnchor.constraint(equalToConstant: height),
+            progressLine.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            progressLine.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -line),
+            progressLine.heightAnchor.constraint(equalToConstant: line),
+            width,
         ])
     }
 
@@ -293,17 +290,20 @@ final class StatusHUDView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
+        progressLine.layer.cornerRadius = progressLine.bounds.height / 2
+        progressWidth?.constant = max(0, bounds.width - 2 * CGFloat(SpacingToken.lg.value)) * progress
     }
 
-    /// `blockingOff`: the user turned blocking off for this site, shown as a crossed-out shield.
-    /// `siteColor`: the page's colour (`SiteColor.tint`). The capsule's text is white, so it takes
-    /// only a colour that white reads on; a private tab stays purple.
-    func update(
-        url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, blockingOff: Bool, mode: String,
-        siteColor: SiteColor? = nil
-    ) {
-        privatePill.isHidden = !isPrivate
-        privateTint.isHidden = !isPrivate
+    var accentColor: UIColor = .systemBlue {
+        didSet { progressLine.backgroundColor = accentColor }
+    }
+
+    /// `siteColor`: the page's colour (`SiteColor.tint`), taken only where white text reads on it; a
+    /// private tab never gets one. `progress` is the load's share done, or nil when it is not loading.
+    func update(url: URL?, isPrivate: Bool, progress: Double?, siteColor: SiteColor?) {
+        privateIcon.isHidden = !isPrivate
+        privateLabel.isHidden = !isPrivate
+        blur.effect = ChromeGlass.effect(isPrivate: isPrivate)
         if !isPrivate, let siteColor, siteColor.foreground == .light {
             siteTint.backgroundColor = UIColor(
                 red: siteColor.red, green: siteColor.green, blue: siteColor.blue, alpha: Self.siteTintAlpha)
@@ -312,83 +312,29 @@ final class StatusHUDView: UIView {
             siteTint.isHidden = true
         }
         let secure = url?.scheme == "https"
-        lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "globe")
+        lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill")
         lockIcon.tintColor = Theme.uiColor(secure ? .primary : .secondary)
+        lockIcon.isHidden = url == nil
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
-        if isLoading { spinner.startAnimating() } else { spinner.stopAnimating() }
-        shieldIcon.image = UIImage(systemName: blockingOff ? "shield.slash" : "shield.fill")
-        shieldIcon.tintColor = Theme.uiColor(blockingOff ? .secondary : .positive)
-        shieldIcon.isHidden = blocked == 0 && !blockingOff
-        blockedLabel.isHidden = blocked == 0 || blockingOff
-        blockedLabel.text = "\(blocked)"
-        modeLabel.text = mode
-        // One sentence for VoiceOver instead of separate icons and numbers.
+        progressLine.backgroundColor = accentColor
+        progressLine.isHidden = progress == nil
+        self.progress = min(1, max(0.05, progress ?? 0))
+        setNeedsLayout()
+        // One sentence for VoiceOver instead of separate icons.
         var parts: [String] = []
         if isPrivate { parts.append(String(localized: "Private Tab")) }
         parts.append(hostLabel.text ?? "")
         if url != nil { parts.append(secure ? String(localized: "Secure") : String(localized: "Not secure")) }
-        if isLoading { parts.append(String(localized: "Loading")) }
-        if blockingOff {
-            parts.append(String(localized: "Blocking off on this site"))
-        } else if blocked > 0 {
-            parts.append(String(localized: "\(blocked) trackers blocked"))
-        }
-        parts.append(String(localized: "\(mode) mode"))
+        if progress != nil { parts.append(String(localized: "Loading")) }
         accessibilityLabel = parts.joined(separator: ", ")
     }
 
     /// Strong enough to name the site's colour, light enough that the glass still shows.
     private static let siteTintAlpha: CGFloat = 0.6
 
-    func flash(for duration: TimeInterval = 3.0, keepVisible: Bool = false) {
-        hideWorkItem?.cancel()
-        UIView.animate(withDuration: 0.25) { self.alpha = 1 }
-        guard !keepVisible else { return }
-        let item = DispatchWorkItem { [weak self] in
-            UIView.animate(withDuration: 0.5) { self?.alpha = 0 }
-        }
-        hideWorkItem = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
-    }
-}
-
-/// "Private" in white on a purple capsule, shown wherever a private tab is on screen.
-final class PrivatePillView: UIView {
-    private let label = UILabel()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .systemPurple
-        layer.cornerCurve = .continuous
-        let icon = UIImageView(
-            image: UIImage(
-                systemName: "eye.slash.fill",
-                withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption2))
-        )
-        icon.tintColor = Theme.uiColor(.primary)
-        label.text = String(localized: "Private")
-        label.textColor = Theme.uiColor(.primary)
-        label.font = .preferredFont(forTextStyle: .caption2)
-        let row = UIStackView(arrangedSubviews: [icon, label])
-        row.spacing = 8
-        row.alignment = .center
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
-        NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            row.topAnchor.constraint(equalTo: topAnchor, constant: 5),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -5),
-        ])
-        isAccessibilityElement = true
-        accessibilityLabel = String(localized: "Private Tab")
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        layer.cornerRadius = bounds.height / 2
+    /// Fades in or out; the state machine says which.
+    func setShown(_ shown: Bool) {
+        UIView.animate(withDuration: shown ? 0.25 : 0.4) { self.alpha = shown ? 1 : 0 }
     }
 }
 
@@ -432,7 +378,9 @@ final class ToastView: UIView {
         layer.cornerRadius = bounds.height / 2
     }
 
-    func show(_ text: String, duration: TimeInterval = 1.6) {
+    /// One at a time, for `MotionToken.toastVisible` (DESIGN.md, Dialogs, toasts, errors).
+    func show(_ text: String) {
+        let duration = MotionToken.toastVisible.value
         label.text = text
         // The toast never takes focus, so VoiceOver hears it as an announcement.
         if UIAccessibility.isVoiceOverRunning {
@@ -456,9 +404,10 @@ final class ToastView: UIView {
 /// toasts). Tinted dark, so their white text stays readable over a bright page; with Reduce
 /// Transparency on, the system draws it opaque.
 enum ChromeGlass {
-    static func effect() -> UIVisualEffect {
+    /// A private tab's chrome takes the private grey (DESIGN.md, Private browsing).
+    static func effect(isPrivate: Bool = false) -> UIVisualEffect {
         let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = Theme.uiColor(.chromeTint)
+        glass.tintColor = Theme.uiColor(isPrivate ? .chromeTintPrivate : .chromeTint)
         return glass
     }
 }

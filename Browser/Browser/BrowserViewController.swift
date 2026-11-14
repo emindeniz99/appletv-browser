@@ -13,9 +13,9 @@
 //                       Clicks Only, Scroll mode, pointer. Settings > Switch Modes With > Double
 //                       Click: a double click
 //                       cycles Cursor → Scroll → Drag instead, and holding does nothing
-//    • Play/Pause       open the menu
+//    • Play/Pause       raise the toolbar; again, back to the page (`ToolbarMachine`)
 //    • Hold Play/Pause  play the video under the pointer in the native player
-//    • Menu / Back      go back (or leave Scroll mode / return from the start page)
+//    • Menu / Back      go back; on a tab's first page see `BackPress` (the opener, the toolbar)
 //    • D-pad edges      move the pointer: a step per tap, gliding faster while held (Settings >
 //                       Arrow Buttons > Scroll Page jumps the page instead); in Scroll mode, and
 //                       with a keyboard's Page Up / Page Down, jump a page
@@ -52,8 +52,12 @@ final class RemoteSurfaceView: UIView {
     /// then every press goes to a view nobody can see: Home from the menu, and closing the
     /// search screen of a new tab, both left the start page with nothing highlighted that way.
     var isCovered = false
+    /// True while the expanded toolbar holds focus over the page: Down, not the focus engine, takes
+    /// focus back (`ToolbarMachine`), and the full-screen surface must not catch a move meant for
+    /// the toolbar's next control.
+    var isUnderToolbar = false
 
-    override var canBecomeFocused: Bool { !isCovered }
+    override var canBecomeFocused: Bool { !isCovered && !isUnderToolbar }
 }
 
 final class BrowserViewController: UIViewController {
@@ -77,9 +81,22 @@ final class BrowserViewController: UIViewController {
     private let webContainer = UIView()
     private let surface = RemoteSurfaceView()
     private let cursor = CursorView()
-    private let hud = StatusHUDView()
+    /// The reading pill: while a page loads and for 4 s after a site change (`ToolbarMachine`).
+    private let pill = ReadingPillView()
     let toast = ToastView()
-    private let progressBar = UIProgressView(progressViewStyle: .default)
+    /// The toolbar, in a hosting controller over the page and not presented, so the page's media
+    /// plays on under it (DESIGN.md, The toolbar). When it shows is `toolbar`.
+    private let toolbarModel = ToolbarModel()
+    private var toolbarHost: UIHostingController<ToolbarView>!
+    private(set) var toolbar = ToolbarMachine()
+    private var pillTimer: DispatchWorkItem?
+    /// For one focus update: the start page's toolbar before its shelves (Play/Pause there).
+    private var prefersToolbarFocus = false
+    /// What the pill last saw of the shown tab, to tell a new site and a load's start and end.
+    private var pillSite: String?
+    private var pillSawLoading = false
+    /// A swipe in Scroll mode that may raise the toolbar (`UpSwipe`).
+    private var upSwipe = UpSwipe()
     /// What covers the page: the start page of a tab with no page, or the error screen of a page
     /// that could not load or stopped working (`syncContent`).
     private enum Cover: Equatable {
@@ -93,7 +110,6 @@ final class BrowserViewController: UIViewController {
     /// Watches the selected tab's chrome state; replaced whenever another tab is shown.
     private var tabObservation: Task<Void, Never>?
     private weak var observedTab: BrowserTab?
-    private var lastHUDKey = ""
     private var lastShownError: String?
     /// The native video session, kept while it plays full screen or in Picture in Picture.
     private(set) var nativePlayer: NativeVideoPlayer?
@@ -284,15 +300,25 @@ final class BrowserViewController: UIViewController {
         // Over the page, under the status capsule, the toasts and the start page.
         view.addSubview(linkRing)
 
-        progressBar.translatesAutoresizingMaskIntoConstraints = false
-        progressBar.progressTintColor = .systemBlue
-        progressBar.trackTintColor = .clear
-        progressBar.alpha = 0
-        view.addSubview(progressBar)
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        pill.alpha = 0
+        view.addSubview(pill)
 
-        hud.translatesAutoresizingMaskIntoConstraints = false
-        hud.alpha = 0
-        view.addSubview(hud)
+        // Over the page, the start page and the pill; under the toasts and the pointer.
+        let host = UIHostingController(
+            rootView: ToolbarView(
+                model: toolbarModel,
+                onPress: { [weak self] control in self?.toolbarPressed(control) },
+                onAction: { [weak self] action in self?.run(action) },
+                onCloseOtherTabs: { [weak self] in self?.closeOtherTabs() }))
+        host.view.backgroundColor = .clear
+        host.view.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: ToolbarGeometry.hostHeight)
+        host.view.autoresizingMask = [.flexibleWidth]
+        host.view.isHidden = true
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        toolbarHost = host
 
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
@@ -318,13 +344,10 @@ final class BrowserViewController: UIViewController {
         view.addSubview(cursor)
 
         NSLayoutConstraint.activate([
-            progressBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            progressBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            progressBar.topAnchor.constraint(equalTo: view.topAnchor),
-            progressBar.heightAnchor.constraint(equalToConstant: 6),
-            hud.topAnchor.constraint(equalTo: view.topAnchor, constant: 36),
-            hud.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            hud.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.7),
+            // Inside the safe area's 60 points at the top (DESIGN.md, Layout).
+            pill.topAnchor.constraint(equalTo: view.topAnchor, constant: CGFloat(SpacingToken.safeTop.value)),
+            pill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.7),
             toast.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             toast.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -110),
         ])
@@ -366,7 +389,7 @@ final class BrowserViewController: UIViewController {
         observe(
             { [settings] in settings.accentTheme },
             onChange: { [weak self] theme in
-                self?.progressBar.progressTintColor = theme.uiColor
+                self?.pill.accentColor = theme.uiColor
                 self?.cursor.grabIconColor = theme.labelIsDark ? .black : .white
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
@@ -478,8 +501,12 @@ final class BrowserViewController: UIViewController {
         URLCache.shared.removeAllCachedResponses()
     }
 
+    /// Where focus goes in the browser itself: the expanded toolbar over a page; the start page,
+    /// then the toolbar when it has no shelf (DESIGN.md: a new tab starts on the first item of the
+    /// first shelf, with none on the address); the error screen; else the page's surface.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        if let host = coverHost { return [host.view] }
+        if isToolbarRaisedOverPage || prefersToolbarFocus { return [toolbarHost.view] }
+        if let host = coverHost { return isStartPageVisible ? [host.view, toolbarHost.view] : [host.view] }
         return [surface]
     }
 
@@ -501,12 +528,21 @@ final class BrowserViewController: UIViewController {
     /// elsewhere for `FocusGuard.grace`, focus is handed back to that screen.
     private func restoreFocusIfLost() {
         let top = topController
-        let home: UIView = top === self ? (coverHost?.view ?? surface) : top.view
+        let covering: FocusCover? = cover.map { $0 == .startPage ? .startPage : .errorScreen }
+        let layers = FocusGuard.layers(isPresenting: top !== self, toolbar: toolbar.state, cover: covering)
+        let homes: [(view: UIView, controller: UIViewController)] = layers.compactMap { layer in
+            switch layer {
+            case .presented: (top.view, top)
+            case .toolbar: (toolbarHost.view, toolbarHost)
+            case .cover: coverHost.map { ($0.view, $0) }
+            case .surface: (surface, self)
+            }
+        }
         // The native player, presented full screen, takes the browser's view out of the window.
         let focusSystem = UIFocusSystem.focusSystem(for: view.window == nil ? top.view : view)
         let holder: FocusGuard.Holder
         if let item = focusSystem?.focusedItem {
-            holder = Self.environment(item, isInside: home) ? .onTop : .covered
+            holder = homes.contains { Self.environment(item, isInside: $0.view) } ? .onTop : .covered
         } else {
             holder = .none
         }
@@ -519,7 +555,7 @@ final class BrowserViewController: UIViewController {
                 .input,
                 "Focus was \(holder == .none ? "on nothing" : "on a covered view"); handed back to \(type(of: top))")
         }
-        Self.requestFocus(into: top)
+        Self.requestFocus(into: homes.first?.controller ?? top)
     }
 
     /// Asks the focus system to move focus into `controller`; nothing while its view is outside
@@ -551,8 +587,7 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.storage, "Couldn't save \(key): \(reason)")
         toast.show(
             key == "library.bookmarks"
-                ? String(localized: "Couldn't save the bookmarks") : String(localized: "Couldn't save the setting"),
-            duration: 3)
+                ? String(localized: "Couldn't save the bookmarks") : String(localized: "Couldn't save the setting"))
     }
 
     private func defaultsPassedSizeLimit() {
@@ -714,7 +749,11 @@ final class BrowserViewController: UIViewController {
             for subview in webContainer.subviews where subview !== tab.webView {
                 subview.removeFromSuperview()
             }
-            lastHUDKey = ""
+            // Another tab shown is a page chosen: the toolbar goes, and the pill says where you are.
+            pillSite = nil
+            pillSawLoading = false
+            toolbarModel.context.offer = nil
+            applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
             // Another page is under the pointer now.
             hoverNeedsCheck = true
             // Moving between two start pages keeps the host; give it the new tab's look.
@@ -742,51 +781,25 @@ final class BrowserViewController: UIViewController {
             setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
         }
 
-        // Progress bar
-        if tab.isLoading {
-            progressBar.alpha = 1
-            progressBar.setProgress(Float(tab.progress), animated: true)
-        } else if progressBar.alpha > 0 {
-            progressBar.setProgress(1, animated: true)
-            UIView.animate(withDuration: 0.35, delay: 0.15, options: []) {
-                self.progressBar.alpha = 0
-            } completion: { _ in
-                if !(self.currentTab?.isLoading ?? false) { self.progressBar.setProgress(0, animated: false) }
-            }
-        }
-
-        // HUD
-        hud.update(
-            url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
-            blockingOff: !tab.isStartPage && ContentBlocker.isEnabled
-                && ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
-            mode: isLinkMode ? String(localized: "Links", comment: "Input mode") : mode.label,
-            siteColor: tab.isStartPage ? nil : tab.siteColor)
-        surface.accessibilityLabel = hud.accessibilityLabel
+        updateToolbar(for: tab)
+        surface.accessibilityLabel = pill.accessibilityLabel
         switch mode {
         case .cursor where isLinkMode:
             surface.accessibilityHint = String(
                 localized:
-                    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause opens the menu."
+                    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause shows the toolbar."
             )
         case .cursor:
             surface.accessibilityHint = String(
-                localized: "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu.")
+                localized: "Swipe to move the pointer, click to open what it points at. Play/Pause shows the toolbar.")
         case .scroll:
             surface.accessibilityHint = String(localized: "Swipe to scroll the page. Click to return to the pointer.")
         case .drag:
             surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
         }
-        let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)|\(isLinkMode)"
-        if key != lastHUDKey, !isPageCovered {
-            lastHUDKey = key
-            hud.flash(keepVisible: tab.isLoading)
-        }
-        if isPageCovered { hud.alpha = 0 }
-
         if let error = tab.lastError, error != lastShownError {
             lastShownError = error
-            toast.show(error, duration: 3)
+            toast.show(error)
         } else if tab.lastError == nil {
             lastShownError = nil
         }
@@ -800,7 +813,6 @@ final class BrowserViewController: UIViewController {
             isPrivate: isPrivate,
             recentlyClosed: isPrivate ? [] : tabManager.recentlyClosed,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
-            onSearch: { [weak self] in self?.presentSearch() },
             onResume: { [weak self] url in
                 guard let self, let tab = self.currentTab else { return }
                 self.resumeTab = tab
@@ -872,10 +884,9 @@ final class BrowserViewController: UIViewController {
             surface.isCovered = true
             cursor.isHidden = true
             linkRing.hide()
-            hud.alpha = 0
         case .none:
             surface.isCovered = false
-            cursor.isHidden = mode == .scroll
+            cursor.isHidden = mode == .scroll || isToolbarRaisedOverPage
         }
         if let previous {
             previous.willMove(toParent: nil)
@@ -908,7 +919,7 @@ final class BrowserViewController: UIViewController {
         showScrollAnchorMarker()
         if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
-        cursor.isHidden = isPageCovered
+        cursor.isHidden = isPageCovered || isToolbarRaisedOverPage
         cursor.isGrabbing = newMode == .drag
         applyLinkMode()
         if announce {
@@ -916,7 +927,7 @@ final class BrowserViewController: UIViewController {
             case .cursor where isLinkMode: toast.show(String(localized: "Link Mode"))
             case .cursor: toast.show(String(localized: "Cursor Mode"))
             case .scroll: toast.show(String(localized: "Scroll Mode — swipe to scroll"))
-            case .drag: toast.show(String(localized: "Dragging — click to drop"), duration: 2.4)
+            case .drag: toast.show(String(localized: "Dragging — click to drop"))
             }
         }
         if newMode == .cursor { hoverNeedsCheck = true }
@@ -1067,19 +1078,25 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Also what agent access's `key playpause` and the phone's Menu call (`AgentInspector`,
-    /// `PhoneRemote`). Over the Remote Controls Guide it closes the guide and opens the menu, as if
-    /// the guide were not there (owner, 2026-11-12): a fresh profile opens on the guide, and before
-    /// this Play/Pause did nothing until it was closed.
+    /// `PhoneRemote`): the next step of the Play/Pause cycle (`ToolbarMachine`), the toolbar with
+    /// focus on the address, then the page again. Over the Remote Controls Guide it closes the guide
+    /// and raises the toolbar, as if the guide were not there (owner, 2026-11-12): a fresh profile
+    /// opens on the guide, and before this Play/Pause did nothing until it was closed.
     @objc func handlePlayPause() {
         if isShowingControlsGuide {
-            PressLog.note("Play/Pause tap: closes the controls guide, then menu")
+            PressLog.note("Play/Pause tap: closes the controls guide, then the toolbar")
             cancelGrab()
-            dismiss(animated: true) { [weak self] in self?.presentMenu() }
+            dismiss(animated: true) { [weak self] in self?.stepPlayPauseCycle() }
             return
         }
-        PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "menu" : "screen open, nothing")")
+        PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "toolbar" : "screen open, nothing")")
         cancelGrab()
-        if presentedViewController == nil { presentMenu() }
+        if presentedViewController == nil { stepPlayPauseCycle() }
+    }
+
+    private func stepPlayPauseCycle() {
+        let now = CACurrentMediaTime()
+        applyToolbar(toolbar.handle(.playPause(focusInToolbar: isToolbarFocused), now: now))
     }
 
     /// The Remote Controls Guide is on top, with nothing over it.
@@ -1146,11 +1163,11 @@ final class BrowserViewController: UIViewController {
             "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
                 + (isMediaPlaying ? "yes" : "no"))
         guard gesture.state == .began, presentedViewController == nil else { return }
-        // The Remote Controls Guide says both cases from the same rule (`ControlsGuide`).
+        // The Remote Controls Guide says both cases from the same rule (`ControlsGuide`). The
+        // toolbar is not presented, so the media plays on under it.
         if PlayPauseHold.action(isMediaPlaying: isMediaPlaying) == .menuOverMedia {
             cancelGrab()
-            menuKeepsMediaPlaying = true
-            presentMenu()
+            if !toolbar.state.isExpanded { stepPlayPauseCycle() }
             return
         }
         guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return }
@@ -1159,15 +1176,13 @@ final class BrowserViewController: UIViewController {
         playPageVideo(in: tab, at: point)
     }
 
-    /// The phone's held Play/Pause (`RemoteCommand.Button.menuHold`): the menu, with page media
-    /// playing on under it, as the remote's held Play/Pause over playing media. With nothing
-    /// playing it is the menu a tap opens; unlike the remote's hold it starts no video, since the
-    /// phone has Now Playing for that.
+    /// The phone's held Play/Pause (`RemoteCommand.Button.menuHold`): the toolbar, with page media
+    /// playing on under it, as the remote's held Play/Pause over playing media. Unlike the remote's
+    /// hold it starts no video, since the phone has Now Playing for that.
     func openMenuKeepingMedia() {
         guard presentedViewController == nil else { return }
         cancelGrab()
-        menuKeepsMediaPlaying = isMediaPlaying
-        presentMenu()
+        if !toolbar.state.isExpanded { stepPlayPauseCycle() }
     }
 
     /// Media plays in the page on screen or a tab behind it (Keep Playing), or a video plays in
@@ -1189,7 +1204,7 @@ final class BrowserViewController: UIViewController {
         var unhandled = Set<UIPress>()
         for press in presses {
             // A thumb that slides while it presses the clickpad must not move the click off target.
-            if press.type == .select, !isPageCovered, mode != .scroll {
+            if press.type == .select, !isPageCovered, !isToolbarRaisedOverPage, mode != .scroll {
                 pointerFreeze.freeze(at: CACurrentMediaTime())
             }
             if handlePress(press) {
@@ -1232,21 +1247,17 @@ final class BrowserViewController: UIViewController {
                 break
             }
         }
+        // The toolbar has focus: the focus engine moves along it, and Down takes focus back to the
+        // page (on the start page the focus engine takes it into the shelves).
+        if isToolbarFocused, type != .menu {
+            guard type == .downArrow, !isStartPageVisible else { return false }
+            applyToolbar(toolbar.handle(.down, now: CACurrentMediaTime()))
+            return true
+        }
         switch type {
         case .menu:
-            // On the start page with nothing to go back to, tvOS leaves the app.
-            let handled = back(in: tab)
-            if handled || isStartPageVisible { return handled }
-            if tabManager.tabs.count > 1 {
-                tabManager.close(tab)
-                toast.show(String(localized: "Closed Tab"))
-                return true
-            }
-            if !tab.isStartPage {
-                tab.showStartPage()
-                return true
-            }
-            return false
+            if back(in: tab) { return true }
+            return backOnFirstPage(of: tab)
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
             guard !isPageCovered, let scrollView = tab.webView?.scrollView else { return false }
             // Arrow buttons move the pointer only where nothing else can (Clicks Only) and the
@@ -1262,6 +1273,19 @@ final class BrowserViewController: UIViewController {
             }
             if arrow == .moveRing, let direction = Self.linkDirection(of: type) {
                 beginLinkArrow(press, direction: direction)
+                return true
+            }
+            // Up, with the page already at its top, raises the toolbar instead of jumping
+            // (DESIGN.md, When the toolbar shows); a jump that reaches the top raises nothing.
+            if type == .upArrow, isPageViewAtTop {
+                let page = scrollView.bounds.size
+                Task {
+                    if await isScrollerAtTop() {
+                        raiseToolbarFromUp()
+                    } else {
+                        jumpScroll(share: CGPoint(x: 0, y: -0.6), page: page)
+                    }
+                }
                 return true
             }
             // The jump is a share of what scrolls: the screen for the page, the element's box for a
@@ -1283,11 +1307,16 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Back over a page, up to the tab's first page: what Back on the Siri Remote does before it
-    /// closes the tab, shows the start page or lets tvOS leave the app. The phone's Back stops
-    /// here, so it never leaves the app (owner, 2026-11-07). False when there was nothing to do.
+    /// Back over a page, up to the tab's first page: what Back on the Siri Remote does before
+    /// `backOnFirstPage`. The expanded toolbar collapses first, unless Back itself raised it. The
+    /// phone's Back stops here, so it never closes a tab or leaves the app (owner, 2026-11-07).
+    /// False when there was nothing to do.
     @discardableResult
     func back(in tab: BrowserTab) -> Bool {
+        if isToolbarRaisedOverPage, toolbar.raisedBy != .back {
+            applyToolbar(toolbar.handle(.back, now: CACurrentMediaTime()))
+            return true
+        }
         if isPicking {
             stopElementPicker()
             toast.show(String(localized: "Hide an Element stopped"))
@@ -1324,6 +1353,45 @@ final class BrowserViewController: UIViewController {
             return true
         }
         return false
+    }
+
+    /// The phone's Back over the page: the raised toolbar goes whatever raised it, since the phone's
+    /// Back never leaves the app; then as `back(in:)`.
+    @discardableResult
+    func phoneBack(in tab: BrowserTab) -> Bool {
+        if isToolbarRaisedOverPage {
+            applyToolbar(toolbar.handle(.down, now: CACurrentMediaTime()))
+            return true
+        }
+        return back(in: tab)
+    }
+
+    /// The Siri Remote's Back once nothing in the page took it (`BackPress`): the tab that opened
+    /// this one, the toolbar, the previous tab for an empty one, or tvOS, which leaves the app.
+    private func backOnFirstPage(of tab: BrowserTab) -> Bool {
+        let opener = tabManager.opener(of: tab)
+        let press = BackPress.action(
+            toolbar: toolbar.state, raisedBy: toolbar.raisedBy, isEmptyTab: tab.isStartPage,
+            canGoBack: tab.canGoBack || tab.webView?.canGoBack == true, hasOpener: opener != nil,
+            hasOtherTabs: tabManager.tabs.count > 1)
+        PressLog.note("Back on a first page: \(press)")
+        let now = CACurrentMediaTime()
+        switch press {
+        case .closeSidebar, .collapseToolbar:
+            applyToolbar(toolbar.handle(.back, now: now))
+        case .goBack:
+            tab.goBack()
+        case .returnToOpener:
+            guard let opener else { return false }
+            tabManager.close(tab, returningTo: opener)
+        case .raiseToolbar:
+            applyToolbar(toolbar.handle(.backOnFirstPage, now: now))
+        case .closeTab:
+            tabManager.closeReturningToPrevious(tab)
+        case .leaveApp:
+            return false
+        }
+        return true
     }
 
     /// Select came up. Its tap fires around now; if no click has started a moment later (a hold,
@@ -1642,7 +1710,8 @@ final class BrowserViewController: UIViewController {
     // MARK: Remote input — touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first, !isPageCovered, presentedViewController == nil else {
+        guard let touch = touches.first, !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage
+        else {
             super.touchesBegan(touches, with: event)
             return
         }
@@ -1652,6 +1721,26 @@ final class BrowserViewController: UIViewController {
         lastTouchPoint = touch.location(in: view)
         lastTouchTimestamp = touch.timestamp
         scrollVelocity = .zero
+        beginUpSwipe()
+    }
+
+    /// In Scroll mode a fresh swipe up, begun with the page at its top, raises the toolbar
+    /// (`UpSwipe`). The page is asked about the scroller under the anchor at once; its answer and
+    /// the swipe's travel may come in either order.
+    private func beginUpSwipe() {
+        guard mode == .scroll else {
+            upSwipe.began(atTop: false)
+            return
+        }
+        guard isPageViewAtTop else {
+            upSwipe.began(atTop: false)
+            return
+        }
+        upSwipe.began(atTop: nil)
+        Task {
+            let atTop = await isScrollerAtTop()
+            if upSwipe.answered(atTop: atTop) { raiseToolbarFromUp() }
+        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -1698,6 +1787,10 @@ final class BrowserViewController: UIViewController {
                 arrowTouchGuard.recordTouchMove(move, at: now)
             }
         case .scroll:
+            if upSwipe.moved(dy: Double(delta.y)) {
+                raiseToolbarFromUp()
+                return
+            }
             let factor = settings.scrollSpeed * 1.6
             let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
             scroll(by: scrollDelta, animated: false)
@@ -1726,6 +1819,7 @@ final class BrowserViewController: UIViewController {
 
     private func endTouch() {
         isTouching = false
+        upSwipe.ended()
         lastTouchPoint = nil
         // A finger that stopped before lifting shouldn't fling the page.
         if CACurrentMediaTime() - lastMoveTime > 0.06 { scrollVelocity = .zero }
@@ -2319,6 +2413,208 @@ final class BrowserViewController: UIViewController {
         present(sheet, animated: true)
     }
 
+    // MARK: The toolbar
+
+    /// The expanded toolbar holds focus over a page (not the start page, where it always shows and
+    /// shares focus with the shelves). The phone lists its controls then, and the pointer rests.
+    var isToolbarRaisedOverPage: Bool { toolbar.state.isExpanded && !isStartPageVisible }
+
+    /// Focus is on one of the toolbar's controls.
+    private var isToolbarFocused: Bool {
+        guard !toolbarHost.view.isHidden, let item = UIFocusSystem.focusSystem(for: view)?.focusedItem else {
+            return false
+        }
+        return Self.environment(item, isInside: toolbarHost.view)
+    }
+
+    /// Tells the toolbar and the pill what the shown tab is doing, and the state machine what
+    /// changed: the start page coming or going, a load starting or ending, another site, a video
+    /// playing, page full screen.
+    private func updateToolbar(for tab: BrowserTab) {
+        let now = CACurrentMediaTime()
+        let focus = toolbar.handle(.startPage(isStartPageVisible), now: now)
+        if tab.isLoading != pillSawLoading {
+            pillSawLoading = tab.isLoading
+            toolbar.handle(tab.isLoading ? .loadStarted : .loadFinished, now: now)
+        }
+        // A site is the tab and its host: another tab shown is a change too.
+        if let url = tab.url, !tab.isStartPage {
+            let site = "\(tab.id)|\(url.host ?? url.absoluteString)"
+            if site != pillSite {
+                pillSite = site
+                toolbar.handle(.siteChanged, now: now)
+            }
+        }
+        toolbar.handle(.videoPlaying(tab.media.isPlayingVideo), now: now)
+        let fullScreen = (tab.webView?.fullscreenState ?? 0) != 0 || inPageVideoTab === tab
+        toolbar.handle(.fullScreen(fullScreen), now: now)
+
+        let context = ToolbarContext(
+            isStartPage: tab.isStartPage, canGoBack: tab.canGoBack || tab.webView?.canGoBack == true,
+            canGoForward: tab.canGoForward, hasSite: BlockingOffSites.site(of: tab.url) != nil,
+            offer: tab.isStartPage ? nil : toolbarModel.context.offer)
+        if context != toolbarModel.context { toolbarModel.context = context }
+        let host = tab.isStartPage ? nil : tab.url.map { URLResolver.displayHost($0) }
+        if host != toolbarModel.host { toolbarModel.host = host }
+        let isSecure = tab.url?.scheme == "https"
+        if isSecure != toolbarModel.isSecure { toolbarModel.isSecure = isSecure }
+        if tab.isPrivate != toolbarModel.isPrivate { toolbarModel.isPrivate = tab.isPrivate }
+        if tab.isLoading != toolbarModel.isLoading { toolbarModel.isLoading = tab.isLoading }
+        if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
+        pill.update(
+            url: tab.isStartPage ? nil : tab.url, isPrivate: tab.isPrivate,
+            progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor)
+        applyToolbar(focus)
+    }
+
+    /// Shows what the state machine says, and moves focus where it says.
+    private func applyToolbar(_ focus: ToolbarFocus?) {
+        let expanded = toolbar.state.isExpanded
+        if expanded == toolbarHost.view.isHidden {
+            // A cross-fade of the whole view, which keeps its alpha: the focus engine skips a
+            // transparent view, so a fade from 0 would leave the address unfocused while it ran.
+            UIView.transition(
+                with: toolbarHost.view, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction],
+                animations: { self.toolbarHost.view.isHidden = !expanded })
+        }
+        surface.isUnderToolbar = isToolbarRaisedOverPage
+        cursor.isHidden = isPageCovered || mode == .scroll || isToolbarRaisedOverPage
+        pill.setShown(toolbar.state == .pill && !isPageCovered)
+        schedulePillTimeout()
+        switch focus {
+        case .address?:
+            refreshOffer()
+            toolbarModel.focusTarget = .address
+            // Focus is inside the browser, so its own update moves it: to the toolbar, which it
+            // prefers while the toolbar is raised over a page, and here for this update on the
+            // start page. (A request for the toolbar's controller from outside it moved nothing.)
+            prefersToolbarFocus = true
+            setNeedsFocusUpdate()
+            updateFocusIfNeeded()
+            prefersToolbarFocus = false
+            toolbarModel.focusRequest += 1
+        case .page?:
+            setNeedsFocusUpdate()
+            updateFocusIfNeeded()
+        case .sidebar?, nil:
+            break
+        }
+        PhoneRemote.shared.screenMayHaveChanged()
+    }
+
+    /// The pill's 4 s: a deadline the state machine keeps, checked when it is due.
+    private func schedulePillTimeout() {
+        pillTimer?.cancel()
+        pillTimer = nil
+        guard toolbar.state == .pill, let deadline = toolbar.pillDeadline else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.toolbar.handle(.pillTimeout, now: CACurrentMediaTime())
+            self.applyToolbar(nil)
+        }
+        pillTimer = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, deadline - CACurrentMediaTime()) + 0.05, execute: item)
+    }
+
+    /// What the page offers in the address field's slot, asked each time the toolbar comes up: the
+    /// field being typed into (Send Enter), else a video (Play Video), as the menu's context slot.
+    private func refreshOffer() {
+        guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else {
+            if toolbarModel.context.offer != nil { toolbarModel.context.offer = nil }
+            return
+        }
+        Task { [weak self, weak tab] in
+            guard let tab else { return }
+            let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
+            let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
+            guard let self, tab === self.currentTab else { return }
+            let offer = MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
+            if offer != self.toolbarModel.context.offer { self.toolbarModel.context.offer = offer }
+        }
+    }
+
+    /// A toolbar control was pressed. Back, Forward and Reload keep the toolbar up; a screen opened
+    /// from it closes back to the control that opened it.
+    private func toolbarPressed(_ control: ToolbarControl) {
+        guard let tab = currentTab else { return }
+        PressLog.note("Toolbar: \(control.rawValue)")
+        switch control {
+        case .sidebar, .share:
+            // Stage 6b; dimmed until then.
+            break
+        case .back: run(.back)
+        case .forward: run(.forward)
+        case .pageMenu: presentPageMenu()
+        case .address: presentSearch()
+        case .pageOffer:
+            switch toolbarModel.context.offer {
+            case .playVideo?: run(.playVideo)
+            case .sendEnter?: run(.sendEnter)
+            case nil: break
+            }
+        case .reload: run(tab.isLoading ? .stop : .reload)
+        case .newTab: run(.newTab)
+        case .allTabs: run(.tabs)
+        case .more:
+            // The old menu, until stage 6d, as Play/Pause opened it from the page: the toolbar goes
+            // first, so closing the menu comes back to the page as it did. Media that plays under
+            // the toolbar plays on under it, as under the menu a held Play/Pause opened.
+            menuKeepsMediaPlaying = isMediaPlaying
+            applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+            presentMenu()
+        }
+    }
+
+    /// All Tabs' held menu: Close Other Tabs, on the current tab's side of the switch.
+    private func closeOtherTabs() {
+        guard let tab = currentTab else { return }
+        for other in tabManager.tabs where other !== tab && other.isPrivate == tab.isPrivate {
+            tabManager.close(other)
+        }
+    }
+
+    /// A fresh Up at the top of the page: the toolbar, focus on the address.
+    private func raiseToolbarFromUp() {
+        guard presentedViewController == nil, !isPageCovered, !toolbar.state.isExpanded else { return }
+        isTouching = false
+        scrollVelocity = .zero
+        PressLog.note("Up at the top: the toolbar")
+        applyToolbar(toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
+    }
+
+    /// A page was chosen from a screen the toolbar opened: focus goes to the page.
+    private func pageChosen() {
+        applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+    }
+
+    /// The page's own scroll view is at its top.
+    private var isPageViewAtTop: Bool {
+        guard let scrollView = currentTab?.webView?.scrollView else { return false }
+        let inset = scrollView.adjustedContentInset
+        let range = PageGeometry.scrollRange(
+            contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
+            inset: (inset.top, inset.left, inset.bottom, inset.right))
+        return scrollView.contentOffset.y <= range.min.y + 0.5
+    }
+
+    /// Whether the scroller under the pointer (Scroll Mode's anchor) is at its top, the page's own
+    /// scroll view included (DESIGN.md: "at the top" is not only the document). The lookup is the
+    /// one a scroll makes, and is kept for the scrolls that follow.
+    private func isScrollerAtTop() async -> Bool {
+        guard let tab = currentTab, let webView = tab.webView, !isPageCovered else { return false }
+        let point = scrollAnchorPoint
+        let page = pagePoint(for: point, in: webView)
+        let url = tab.url
+        let holder = await tab.lookUpScrollAnchor(x: Double(page.x), y: Double(page.y))
+        guard tab === currentTab else { return false }
+        scrollLookup = (tab, url, point, holder)
+        isScrollLookupStale = false
+        if case .page = holder { return isPageViewAtTop }
+        let answer = await tab.runScroll(PageScripts.scrollChainAtTop, in: holder)
+        guard tab === currentTab else { return false }
+        return answer == "1" && isPageViewAtTop
+    }
+
     // MARK: Menu & panels
 
     private func presentMenu() {
@@ -2547,10 +2843,16 @@ final class BrowserViewController: UIViewController {
             initialText: address?.absoluteString,
             page: page,
             onSubmit: { [weak self] text in
-                self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
+                self?.dismiss(animated: true) {
+                    self?.currentTab?.load(input: text)
+                    self?.pageChosen()
+                }
             },
             onOpen: { [weak self] url in
-                self?.dismiss(animated: true) { self?.currentTab?.load(url) }
+                self?.dismiss(animated: true) {
+                    self?.currentTab?.load(url)
+                    self?.pageChosen()
+                }
             },
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
@@ -2615,7 +2917,8 @@ final class BrowserViewController: UIViewController {
             presentSearch()
         case .newTab:
             // A new tab shows the start page (DESIGN.md, The start page), with focus on its first item.
-            tabManager.newTab(url: settings.homePageURL, select: true, after: tab)
+            // It counts as opened by this tab until it loads a page (`TabOpeners`).
+            tabManager.newTab(url: settings.homePageURL, select: true, after: tab, openedBy: (tab, .newTab))
         case .closeTab:
             tabManager.close(tab)
         case .reopenTab:
@@ -2633,9 +2936,11 @@ final class BrowserViewController: UIViewController {
                         self?.tabManager.select(selected)
                         self?.dismiss(animated: true)
                     },
-                    onNewTab: { [weak self] isPrivate in
+                    onNewTab: { [weak self, weak tab] isPrivate in
                         guard let self else { return }
-                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: isPrivate)
+                        self.tabManager.newTab(
+                            url: self.settings.homePageURL, select: true, isPrivate: isPrivate,
+                            openedBy: tab.map { ($0, .newTab) })
                         self.dismiss(animated: true)
                     },
                     onReopen: { [weak self] in
@@ -2655,7 +2960,7 @@ final class BrowserViewController: UIViewController {
                 toast.show(String(localized: "★ Added to Favorites"))
                 tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
-            case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
+            case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
             }
         case .bookmarks:
             presentPanel(
@@ -2728,7 +3033,7 @@ final class BrowserViewController: UIViewController {
                 switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
                 case "sent": toast.show(String(localized: "Sent Enter"))
-                default: toast.show(String(localized: "Click a text field first"), duration: 2.4)
+                default: toast.show(String(localized: "Click a text field first"))
                 }
             }
         case .zoomIn:
@@ -2745,7 +3050,8 @@ final class BrowserViewController: UIViewController {
         case .toggleMobile:
             settings.userAgentMode = settings.userAgentMode.toggledMobile
         case .newPrivateTab:
-            tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
+            tabManager.newTab(
+                url: settings.homePageURL, select: true, after: tab, isPrivate: true, openedBy: (tab, .newTab))
         case .controls:
             presentControlsGuide(from: .help)
         case .toggleSiteBlocking:
@@ -3006,7 +3312,7 @@ final class BrowserViewController: UIViewController {
             // may have been captured.
             guard video != nil || tab.streams.preferred != nil else {
                 Diagnostics.log(.video, "Play Video found no video on the page")
-                toast.show(String(localized: "No video on this page"), duration: 2.4)
+                toast.show(String(localized: "No video on this page"))
                 return
             }
             await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
@@ -3091,13 +3397,13 @@ final class BrowserViewController: UIViewController {
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
             guard frame == nil || frame?.isMainFrame == true else {
-                toast.show(String(localized: "This video plays only in its frame on the page"), duration: 3)
+                toast.show(String(localized: "This video plays only in its frame on the page"))
                 return
             }
             tab.webView?.reachesScreenEdges = true
             if await tab.evaluate(PageScripts.fillVideo(id: video.id)) == "1" {
                 inPageVideoTab = tab
-                toast.show(String(localized: "Playing in the page. Press Back to return."), duration: 3)
+                toast.show(String(localized: "Playing in the page. Press Back to return."))
             } else {
                 Diagnostics.log(.video, "The page's video could not be enlarged")
                 tab.webView?.reachesScreenEdges = false
@@ -3108,7 +3414,7 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
             if pageGoesFullscreen { return }
-            toast.show(String(localized: "This video has no source the player can open"), duration: 2.4)
+            toast.show(String(localized: "This video has no source the player can open"))
             return
         }
         let pageURL = tab.webView?.url ?? tab.url
@@ -3368,10 +3674,10 @@ final class BrowserViewController: UIViewController {
             if result.hidden > 0 {
                 toast.show(
                     String(
-                        localized: "Cleared \(result.hidden) overlays. This Site > Hide an Element hides one for good."),
-                    duration: 3.5)
+                        localized: "Cleared \(result.hidden) overlays. This Site > Hide an Element hides one for good.")
+                )
             } else if result.unlocked {
-                toast.show(String(localized: "No overlays found. Scrolling unlocked."), duration: 2.4)
+                toast.show(String(localized: "No overlays found. Scrolling unlocked."))
             } else {
                 toast.show(String(localized: "No overlays found"))
             }
@@ -3386,8 +3692,7 @@ final class BrowserViewController: UIViewController {
         if mode != .cursor { setMode(.cursor, announce: false) }
         isPicking = true
         toast.show(
-            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."),
-            duration: 5)
+            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."))
         updateHover()
     }
 
@@ -3439,8 +3744,7 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(
-                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."),
-                duration: 3)
+                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."))
         case .invalid:
             toast.show(String(localized: "That element can't be hidden with a rule"))
         }
@@ -3465,12 +3769,14 @@ final class BrowserViewController: UIViewController {
 extension BrowserViewController: BrowserTabDelegate {
     /// A link a private tab opens in a new tab stays private.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool) {
-        tabManager.newTab(url: url, select: !inBackground, after: tab, isPrivate: tab.isPrivate)
+        tabManager.newTab(
+            url: url, select: !inBackground, after: tab, isPrivate: tab.isPrivate, openedBy: (tab, .link))
         toast.show(String(localized: "Opened in New Tab"))
     }
 
     func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab? {
-        let opened = tabManager.newTab(url: url, select: active, after: insert ? tab : nil, isPrivate: tab.isPrivate)
+        let opened = tabManager.newTab(
+            url: url, select: active, after: insert ? tab : nil, isPrivate: tab.isPrivate, openedBy: (tab, .link))
         if !active { toast.show(String(localized: "Opened in New Tab")) }
         return opened
     }
@@ -3552,6 +3858,8 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabDidUpdate(_ tab: BrowserTab) {
         // A tab's newest page reaches the saved session soon, not only when tabs change.
         tabManager.scheduleSave()
+        // A New Tab that has a page now is no longer its opener's (`TabOpeners`).
+        if tab.url != nil { tabManager.tabLoadedPage(tab) }
         // A background tab that was loading when it fell past the live-engine limit can go now.
         if !tab.isLoading, tab !== currentTab { tabManager.suspendSurplusEngines() }
         guard tab === currentTab else { return }
@@ -3618,6 +3926,7 @@ extension BrowserViewController: BrowserTabDelegate {
         }
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
+        if tab === currentTab { syncContent() }
     }
 
     /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown
@@ -3640,6 +3949,7 @@ extension BrowserViewController: BrowserTabDelegate {
             return
         }
         followPageFullscreen()
+        syncContent()
     }
 
     /// While the page is full screen, other windows may become key after the browser's took it
@@ -3771,7 +4081,7 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, offersSearchFor text: String) {
         let failed = String(localized: "“\(text)” could not be reached.")
         guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
-            toast.show(failed, duration: 3)
+            toast.show(failed)
             return
         }
         let engine = settings.searchEngine
@@ -3792,7 +4102,7 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, refusesInsecure url: URL) {
         let host = URLResolver.displayHost(url)
         guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
-            toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."), duration: 3)
+            toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."))
             return
         }
         let alert = UIAlertController(
@@ -3812,6 +4122,6 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tab(_ tab: BrowserTab, showsNotice message: String) {
         guard tab === currentTab else { return }
-        toast.show(message, duration: 3)
+        toast.show(message)
     }
 }
