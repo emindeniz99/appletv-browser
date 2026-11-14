@@ -315,14 +315,16 @@ const pairing = { v: 2, a: '127.0.0.1', w: webPort, p: secure.port, c: secure.ce
 const isOpen = "document.documentElement.dataset.transport && window.tvRemote && window.tvRemote.status === 'open'";
 const bootText = "return (document.getElementById('boot') || {}).textContent || '';";
 
-/** Whether the TV's toolbar has focus (design stage 6a: Menu raises it on the address): the phone's
- *  screen list holds All Tabs, and its focused control is the address. */
-/** The sidebar beside the toolbar (stage 6b): its pinned rows are listed. */
+/** The sidebar beside the toolbar (stage 6b): its switch's "N Tabs" segment and its pinned rows are
+ *  listed. The old menu lists Bookmarks and History too, but no switch: taken for the sidebar, it
+ *  drew extra Menu presses that left the toolbar raised without focus. */
 const sidebarOpen = (s: State | null) => {
   const labels = (s?.screen?.sections || []).flatMap((section) => section.controls).map((control) => control.l);
-  return labels.includes('Bookmarks') && labels.includes('History') && labels.includes('All Tabs');
+  return labels.some((label) => /^\d+ Tabs?$/.test(label)) && labels.includes('Bookmarks');
 };
 
+/** Whether the TV's toolbar has focus (design stage 6a: Menu raises it on the address): the phone's
+ *  screen list holds All Tabs, and its focused control is the address. */
 const toolbarFocused = (s: State | null) => {
   const controls = (s?.screen?.sections || []).flatMap((section) => section.controls);
   const focused = controls.find((control) => control.f)?.l || '';
