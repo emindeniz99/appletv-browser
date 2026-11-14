@@ -168,10 +168,12 @@ public struct ToolbarContext: Equatable, Sendable {
     /// The sidebar exists (stage 6b) and so does the Share menu (6b).
     public var hasSidebar: Bool
     public var hasShare: Bool
+    /// Another open tab opened this one: on its first page Back returns there (`BackPress`).
+    public var hasOpener: Bool
 
     public init(
         isStartPage: Bool, canGoBack: Bool, canGoForward: Bool, hasSite: Bool, offer: MenuContext? = nil,
-        hasSidebar: Bool = false, hasShare: Bool = false
+        hasSidebar: Bool = false, hasShare: Bool = false, hasOpener: Bool = false
     ) {
         self.isStartPage = isStartPage
         self.canGoBack = canGoBack
@@ -180,6 +182,7 @@ public struct ToolbarContext: Equatable, Sendable {
         self.offer = offer
         self.hasSidebar = hasSidebar
         self.hasShare = hasShare
+        self.hasOpener = hasOpener
     }
 }
 
@@ -195,7 +198,7 @@ public enum ToolbarLayout {
     public static func isEnabled(_ control: ToolbarControl, in context: ToolbarContext) -> Bool {
         switch control {
         case .sidebar: context.hasSidebar
-        case .back: context.canGoBack
+        case .back: context.canGoBack || (context.hasOpener && !context.isStartPage)
         case .forward: context.canGoForward
         case .pageMenu: !context.isStartPage && context.hasSite
         case .address, .newTab, .allTabs, .more: true

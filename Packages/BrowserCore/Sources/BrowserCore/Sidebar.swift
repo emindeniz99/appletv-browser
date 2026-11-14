@@ -90,6 +90,18 @@ public enum SidebarWidth: String, CaseIterable, Sendable {
 
     /// The padding inside the panel, on each side of the content.
     public var inset: Double { (panel - content) / 2 }
+
+    /// Where the toolbar goes beside the open sidebar (DESIGN.md, The toolbar): half a gutter past
+    /// the panel, to the trailing safe area, never wider than it is alone; its address field gives up
+    /// what the toolbar loses, down to `addressWidthMin`. Beside the wide sidebar: 1140 pt from x
+    /// 700, `toolbarWidthBesideSidebar`, with a 616 pt field.
+    public var toolbarBeside: (leading: Double, width: Double, addressWidth: Double) {
+        let leading = Self.panelLeading + panel + SpacingToken.gutter.value / 2
+        let alone = ToolbarLayout.width
+        let width = min(alone, SpacingToken.canvasWidth.value - SpacingToken.safeSide.value - leading)
+        let address = max(SpacingToken.addressWidthMin.value, SpacingToken.addressWidth.value - (alone - width))
+        return (leading, width, address)
+    }
 }
 
 /// Move on a tab row (DESIGN.md, The sidebar): the row lifts, Up and Down carry it one place at a

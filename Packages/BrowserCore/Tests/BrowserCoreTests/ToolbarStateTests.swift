@@ -37,6 +37,54 @@ import Testing
         #expect(machine.state == .hidden)
     }
 
+    @Test("The toolbar's Sidebar button opens the sidebar on the current tab and closes it again")
+    func sidebarButton() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        machine.handle(.playPause(focusInToolbar: false), now: 1)
+        #expect(machine.handle(.sidebarButton, now: 2) == .sidebar)
+        #expect(machine.state == .expandedWithSidebar)
+        // Closed again from the button, focus stays on it in the toolbar.
+        #expect(machine.handle(.sidebarButton, now: 3) == nil)
+        #expect(machine.state == .expanded)
+    }
+
+    @Test(
+        "Left at the page's leading edge opens the sidebar beside the toolbar; Back steps back to the toolbar, then the page"
+    )
+    func leftAtEdge() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        #expect(machine.handle(.leftAtEdge, now: 1) == .sidebar)
+        #expect(machine.state == .expandedWithSidebar)
+        #expect(machine.raisedBy == .leftAtEdge)
+        #expect(machine.handle(.back, now: 2) == .address)
+        #expect(machine.handle(.back, now: 3) == .page)
+        #expect(machine.state == .hidden)
+        // Not while the toolbar is up (Left moves along it), and not on the start page.
+        machine.handle(.playPause(focusInToolbar: false), now: 4)
+        #expect(machine.handle(.leftAtEdge, now: 5) == nil)
+        var start = ToolbarMachine(hasSidebar: true)
+        start.handle(.startPage(true), now: 0)
+        #expect(start.handle(.leftAtEdge, now: 1) == nil)
+    }
+
+    @Test("A tab chosen in the sidebar closes it: on a page with the toolbar, on the start page to the shelves")
+    func tabChosenClosesSidebar() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        machine.handle(.playPause(focusInToolbar: false), now: 1)
+        machine.handle(.playPause(focusInToolbar: true), now: 2)
+        #expect(machine.handle(.pageChosen, now: 3) == .page)
+        #expect(machine.state == .hidden)
+        var start = ToolbarMachine(hasSidebar: true)
+        start.handle(.startPage(true), now: 0)
+        start.handle(.playPause(focusInToolbar: true), now: 1)
+        #expect(start.state == .expandedWithSidebar)
+        #expect(start.handle(.pageChosen, now: 2) == .page)
+        #expect(start.state == .expanded)
+    }
+
     @Test("No timer: the expanded toolbar outlives any wait, and only Down, Back or the cycle end it")
     func noIdleCollapse() {
         var machine = page()

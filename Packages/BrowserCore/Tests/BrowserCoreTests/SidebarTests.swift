@@ -89,6 +89,22 @@ import Testing
         #expect(SidebarWidth.panelTop == SpacingToken.safeTop.value / 2)
     }
 
+    @Test("Beside the sidebar the toolbar takes the width left, and its address field never goes under 560 pt")
+    func toolbarBesideSidebar() {
+        let wide = SidebarWidth.wide.toolbarBeside
+        #expect(wide.leading == 700)
+        #expect(wide.width == SpacingToken.toolbarWidthBesideSidebar.value)
+        #expect(wide.addressWidth == 616)
+        // The toolbar ends on the trailing safe area.
+        #expect(wide.leading + wide.width == SpacingToken.canvasWidth.value - SpacingToken.safeSide.value)
+        let narrow = SidebarWidth.narrow.toolbarBeside
+        #expect(narrow.leading > SidebarWidth.panelLeading + SidebarWidth.narrow.panel)
+        #expect(narrow.width <= ToolbarLayout.width)
+        for width in SidebarWidth.allCases {
+            #expect(width.toolbarBeside.addressWidth >= SpacingToken.addressWidthMin.value)
+        }
+    }
+
     @Test("Move carries a row one place at a time within its side and stops at the ends")
     func moveCarries() {
         var move = TabMove(id: a, origin: 1)
