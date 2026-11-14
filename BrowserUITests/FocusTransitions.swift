@@ -654,11 +654,10 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Smart focus is the default, and the pointer is one held Select away, for this page only
-    /// (DESIGN.md, "Hold Select for the pointer"): a hold shows the pointer with a toast naming it,
-    /// a second hold returns to smart focus with no toast (the default is named nowhere), and
-    /// the profile's choice is not written. A new document starts in smart focus again: before
-    /// stage 6c the switch lasted until the tab moved to another site. The hold fires at 0.55 s
-    /// and its toast fades 1.6 s later; an accessibility query takes about a second.
+    /// (DESIGN.md, "Hold Select for the pointer"): a hold shows the pointer and names it, a
+    /// second hold returns to smart focus with no toast (the default is named nowhere), and the
+    /// profile's choice is not written. A new document starts in smart focus again: before stage
+    /// 6c the switch lasted until the tab moved to another site.
     @MainActor
     func testHoldSelectSwitchesThisPageToThePointerAndBack() {
         // Smart focus, what a new profile gets (`launch` gives the other tests the pointer).
@@ -668,8 +667,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "the page opened without smart focus's highlight")
         XCTAssertFalse(surface.label.contains("mode"), "smart focus is named on screen: \(surface.label)")
 
+        // The status capsule names the pointer and keeps naming it. The toast that says it too
+        // fades 1.6 s after the hold fires, about when the first accessibility query answers, so
+        // the test does not wait for it (it missed the toast once in two runs).
         XCUIRemote.shared.press(.select, forDuration: 0.7)
-        XCTAssertTrue(app.staticTexts["Pointer"].waitForExistence(timeout: 3), "no toast for the pointer")
         XCTAssertTrue(
             waitFor(surface, "label CONTAINS 'Pointer mode'"), "the page is not in the pointer: \(surface.label)")
         XCTAssertTrue(waitFor(ring, "exists == false"), "the highlight stayed with the pointer")
