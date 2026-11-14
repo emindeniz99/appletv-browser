@@ -619,6 +619,7 @@ final class BrowserViewController: UIViewController {
                 .input,
                 "Focus was \(holder == .none ? "on nothing" : "on a covered view"); handed back to \(type(of: top))")
         }
+        releaseFocusFromSurface()
         Self.requestFocus(into: homes.first?.controller ?? top)
     }
 
@@ -2618,6 +2619,7 @@ final class BrowserViewController: UIViewController {
             prefersToolbarFocus = true
             setNeedsFocusUpdate()
             updateFocusIfNeeded()
+            releaseFocusFromSurface()
             prefersToolbarFocus = false
             toolbarModel.focusRequest += 1
         case .page?:
@@ -4201,6 +4203,21 @@ extension BrowserViewController: BrowserTabDelegate {
     /// (docs/bugs/2026-11-08-menu-unfocused-after-full-screen.md). Hiding the surface for one focus
     /// update moves focus off it, which makes the window forget it; focus then goes to the screen
     /// on top.
+    /// Focus stayed on the page's surface although it may not take focus now (it is covered, or under
+    /// the raised toolbar): the window holds on to it, as after a window lost the key status
+    /// (`takeFocusBack`), and no request moves it. Seen with the phone remote's Menu after the
+    /// Phone Remote screen closed: the toolbar came up, focus stayed on the surface, and the focus
+    /// guard asked the toolbar for it twice a second to no avail (e2e-secure, 2026-11-15, on main
+    /// too). Hiding the surface for one focus update makes the window let go.
+    private func releaseFocusFromSurface() {
+        guard !surface.canBecomeFocused, UIFocusSystem.focusSystem(for: view)?.focusedItem === surface else { return }
+        Diagnostics.log(.input, "Focus held on the page's surface; released it")
+        surface.isHidden = true
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        surface.isHidden = false
+    }
+
     private func takeFocusBack() {
         surface.isHidden = true
         Self.requestFocus(into: self)
