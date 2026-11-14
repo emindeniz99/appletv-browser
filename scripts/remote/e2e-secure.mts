@@ -44,6 +44,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
+import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
@@ -146,16 +147,14 @@ timing.section('launch');
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
-try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
   '-WBProfile', 'default',
   // Half time: the auto-answers come after 2.5 s instead of 5, and the code on screen still lasts
   // 30 s, longer than a check takes from reading it to using it.
-  '-WBTestTimeScale', '0.5'],
-  { stdio: 'ignore' });
+  '-WBTestTimeScale', '0.5']);
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : `no answer on ${ports.join('/')}`);
@@ -945,11 +944,9 @@ if (!quick) await checkBackupRestore();
 async function checkBackupRestore() {
   watcher.close();
   const launch = (profile: string) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim!, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+    relaunch(sim!, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`,
-      '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5'],
-      { stdio: 'ignore' });
+      '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5']);
   };
   const connect = async () => {
     const port = (await findPort('127.0.0.1', 20000, token)) ?? webPort!;
@@ -1110,9 +1107,8 @@ timing.section('PIN lock');
 {
   watcher.close();
   const launchIn = (...extra: string[]) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
-      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra], { stdio: 'ignore' });
+    relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra]);
   };
   launchIn('-WBProfile', 'e2e5ec00', '-WBProfilePIN', '1234');
   const port = await findPort('127.0.0.1', 20000, token);
@@ -1184,10 +1180,9 @@ timing.section('delete the open profile');
 //     locks, so it can read the TV's screen.
 {
   const launchIn = (...extra: string[]) => {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+    relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, '-WBAgentAccess', 'YES',
-      '-WBPhoneRemoteSessionUnlocked', 'YES', ...extra], { stdio: 'ignore' });
+      '-WBPhoneRemoteSessionUnlocked', 'YES', ...extra]);
   };
   const doomed = 'e2ede1e0';
   launchIn('-WBProfile', 'default', '-WBProfilePIN', '4321');

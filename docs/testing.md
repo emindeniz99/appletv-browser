@@ -1814,7 +1814,12 @@ Things that misled checks on 2026-11-07:
 
 - `xcrun simctl launch --terminate-running-process` left the new instance
   in the background, so its server stopped at once. `simctl terminate` and
-  then `simctl launch` works; the script does that. On the Apple TV,
+  then `simctl launch` has the same race, lost now and then: tvOS opens its
+  Home screen "for reason: App died" after the old copy ends, and when the
+  launch reached tvOS first, the Home screen covered the new copy a second
+  or two later (2026-11-14, [`bugs/2026-11-08-e2e-failed-under-load.md`](bugs/2026-11-08-e2e-failed-under-load.md)).
+  The scripts relaunch through `scripts/sim/relaunch.mts`, which waits for
+  that Home screen request in the simulator's log before it launches. On the Apple TV,
   `devicectl process launch --terminate-existing` over the app in front did
   the same (tvOS 27.2); the script terminates the running copy by pid first.
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as

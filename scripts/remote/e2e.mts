@@ -34,6 +34,7 @@ import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, ports, PROTOCOL, raw as rawRequest, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { simulatorPortBase } from '../sim/ports.mts';
+import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { bundleID } from '../bundle-id.mts';
 
@@ -88,12 +89,11 @@ function launch(extra: string[] = []) {
   const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code),
     '-WBPhoneRemoteTransferSeconds', '4', ...portArgs, ...extra];
   if (sim) {
-    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
     // In a simulator, the default profile unless the call names one: a profile with a PIN that
     // an interrupted run left as the last one would open on the picker, where the remote does not
-    // run yet.
+    // run yet. relaunch() keeps tvOS's Home screen from opening over the new copy.
     const profile = extra.includes('-WBProfile') ? [] : ['-WBProfile', 'default'];
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs, ...profile], { stdio: 'ignore' });
+    relaunch(sim, bundle, [...appArgs, ...profile]);
   } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
     // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
