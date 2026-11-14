@@ -516,3 +516,8 @@ The owner accepted all eight suggestions and set the page zoom to 175%.
   zoom or Fit to Width covers it.
 - **Loading:** a thin progress line runs inside the reading pill, as in
   Safari's address bar.
+- **Back on an empty tab** that no tab opened (the start page, such as
+  the only tab): with other tabs open, Back closes this tab and returns to
+  the previous one; as the only tab, Back leaves the app, as it does on
+  the main screen of any tvOS app. This settles the empty-tab point under
+  What is uncertain.
