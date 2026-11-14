@@ -317,6 +317,12 @@ const bootText = "return (document.getElementById('boot') || {}).textContent || 
 
 /** Whether the TV's toolbar has focus (design stage 6a: Menu raises it on the address): the phone's
  *  screen list holds All Tabs, and its focused control is the address. */
+/** The sidebar beside the toolbar (stage 6b): its pinned rows are listed. */
+const sidebarOpen = (s: State | null) => {
+  const labels = (s?.screen?.sections || []).flatMap((section) => section.controls).map((control) => control.l);
+  return labels.includes('Bookmarks') && labels.includes('History') && labels.includes('All Tabs');
+};
+
 const toolbarFocused = (s: State | null) => {
   const controls = (s?.screen?.sections || []).flatMap((section) => section.controls);
   const focused = controls.find((control) => control.f)?.l || '';
@@ -357,11 +363,8 @@ async function closeGuide(page: Page) {
  *  browser (the guide, an alert) keeps Play/Pause from reaching the toolbar. */
 async function pressMenu(page: Page, transport: string) {
   // On the start page the toolbar always shows, and focus may already be on it (a screen opened
-  // from it closed back onto it): one press first ends the cycle on the shelves.
-  if (toolbarFocused(watcher.state)) {
-    await page.run("document.getElementById('keyMenu').click(); return true;");
-    await watcher.until((s) => !toolbarFocused(s));
-  }
+  // from it closed back onto it): the rest of the cycle first, to the shelves.
+  await endCycle(page);
   const before = toolbarFocused(watcher.state);
   const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
@@ -370,8 +373,17 @@ async function pressMenu(page: Page, transport: string) {
   const tv = opened ? '' : `; the TV: ${(await act({ t: 'ui' })).text.split('\n').slice(0, 3).join(' | ')}`;
   check(`a press in the panel reaches the TV over the ${transport} (Menu raises the toolbar)`, !before && !!opened,
     `toolbar focused before: ${before}, after: ${toolbarFocused(watcher.state)}; before the press ${screenBefore}${tv}`);
-  await page.run("document.getElementById('keyMenu').click(); return true;");
-  await watcher.until((s) => !toolbarFocused(s));
+  await endCycle(page);
+}
+
+/** Menu until neither the toolbar nor the sidebar beside it has focus: from the toolbar the cycle
+ *  goes on to the sidebar (stage 6b), and from there to the page. */
+async function endCycle(page: Page) {
+  for (let step = 0; step < 3 && (toolbarFocused(watcher.state) || sidebarOpen(watcher.state)); step++) {
+    const wasSidebar = sidebarOpen(watcher.state);
+    await page.run("document.getElementById('keyMenu').click(); return true;");
+    await watcher.until((s) => (wasSidebar ? !sidebarOpen(s) : !toolbarFocused(s)));
+  }
 }
 
 /** The old menu, behind the toolbar's More until design stage 6d. */
