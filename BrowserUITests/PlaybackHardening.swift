@@ -191,7 +191,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         moveFocus(app, to: reset)
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertEqual(try cueNumber(app), delayed - 2, "the remembered delay was not applied, or Reset did not undo it")
+        XCTAssertEqual(
+            try cueNumber(app), delayed - 2, "the remembered delay was not applied, or Reset did not undo it")
         pressMenu(app, until: [Self.surface])
     }
 
@@ -311,7 +312,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     /// would pause it instead).
     @MainActor
     private func openNativePlayer(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
+        ToolbarPath.openMenu(app)
         let slot = app.buttons["menu.context"].firstMatch
         XCTAssertTrue(slot.waitForExistence(timeout: 5), "no Play Video in the menu")
         moveFocus(app, to: slot)

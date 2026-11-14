@@ -252,7 +252,7 @@ nonisolated final class ProfileTests: XCTestCase {
 
         expectFocus(app, on: "profiles.card.default", "the locked picker, on the default profile's card", timeout: 15)
         // The default profile opens on its start page (no tabs come back: `-settings.restoreTabs NO`).
-        let startPage = app.descendants(matching: .any)["start.search"]
+        let startPage = app.descendants(matching: .any)["start.first"]
         XCTAssertFalse(startPage.isHittable, "the default profile's start page shows without its PIN")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.descendants(matching: .any)["pin.pad"].waitForExistence(timeout: 5), "no PIN pad")
@@ -367,14 +367,10 @@ nonisolated final class ProfileTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
     }
 
-    /// Opens the menu with Play/Pause and waits for `focus` (nil: anything in the menu).
+    /// Opens the menu through the toolbar and waits for `focus` (nil: anything in the menu).
     @MainActor
     func openMenu(_ app: XCUIApplication, focus: String? = "menu.address") {
-        XCUIRemote.shared.press(.playPause)
-        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
-            XCUIRemote.shared.press(.playPause)
-        }
-        XCTAssertTrue(app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 5), "no menu")
+        ToolbarPath.openMenu(app)
         if let focus { expectFocus(app, on: focus, "the menu") }
     }
 

@@ -246,10 +246,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
 
     @MainActor
     private func openMenu(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.playPause)
-        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
-            XCUIRemote.shared.press(.playPause)
-        }
+        ToolbarPath.openMenu(app)
         expectFocus(app, on: "menu.address", "the menu")
     }
 

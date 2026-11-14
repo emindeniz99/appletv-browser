@@ -198,7 +198,7 @@ nonisolated final class LinkModeTests: XCTestCase {
     /// and its panel's. The menu stays open; Menu closes it.
     @MainActor
     private func pageState(_ app: XCUIApplication) -> (clicked: String, page: Int, list: Int) {
-        XCUIRemote.shared.press(.playPause)
+        ToolbarPath.openMenu(app)
         let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Links clicked='")).firstMatch
         guard title.waitForExistence(timeout: 4) else { return ("", -1, -1) }
         var clicked = ""
