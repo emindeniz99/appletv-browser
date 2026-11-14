@@ -39,7 +39,7 @@ struct ProfileEditView: View {
             Section {
                 // The avatar and the name show on the leading half (`PanelPicture.profile`), and
                 // follow every change here.
-                TextField(
+                FormTextField(
                     String(localized: "profiles.name", defaultValue: "Name"), text: $name,
                     // A new profile's field says what goes in it; an empty white field was a bug
                     // (DESIGN.md, Profiles).
@@ -53,10 +53,12 @@ struct ProfileEditView: View {
                 .onSubmit(saveName)
                 .accessibilityIdentifier("profiles.edit.name")
             } footer: {
-                if let problem { Text(verbatim: problem).foregroundStyle(Theme.color(.destructive)) }
+                FormNote {
+                    if let problem { Text(verbatim: problem).foregroundStyle(Theme.color(.destructive)) }
+                }
             }
 
-            Section(String(localized: "profiles.avatar", defaultValue: "Picture")) {
+            Section {
                 // Rows that wrap: in the list panel's 780 pt a sideways row ran past the safe area.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 20)], spacing: 20) {
                     ForEach(ProfileAvatar.symbols.indices, id: \.self) { index in
@@ -91,6 +93,10 @@ struct ProfileEditView: View {
                     }
                 }
                 .padding(.vertical, 12)
+            } header: {
+                FormNote {
+                    Text(String(localized: "profiles.avatar", defaultValue: "Picture"))
+                }
             }
 
             if let profile {
@@ -111,12 +117,14 @@ struct ProfileEditView: View {
                         .accessibilityIdentifier("profiles.edit.setPIN")
                     }
                 } footer: {
-                    Text(
-                        String(
-                            localized: "profiles.pin.footer",
-                            defaultValue:
-                                "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
-                        ))
+                    FormNote {
+                        Text(
+                            String(
+                                localized: "profiles.pin.footer",
+                                defaultValue:
+                                    "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+                            ))
+                    }
                 }
                 if !profile.isDefault {
                     Section {
@@ -136,11 +144,13 @@ struct ProfileEditView: View {
                     Button(String(localized: "profiles.add", defaultValue: "Add Profile"), action: add)
                         .accessibilityIdentifier("profiles.edit.save")
                 } footer: {
-                    if !profiles.list.canAdd {
-                        Text(
-                            String(
-                                localized: "profiles.limit",
-                                defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles."))
+                    FormNote {
+                        if !profiles.list.canAdd {
+                            Text(
+                                String(
+                                    localized: "profiles.limit",
+                                    defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles."))
+                        }
                     }
                 }
             }

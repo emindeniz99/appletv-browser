@@ -45,11 +45,13 @@ struct ICloudSection: View {
             .disabled(service.availability != .available)
             .accessibilityIdentifier("settings.iCloudRemove.destructive")
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if let message {
-                    Text(message).foregroundStyle(Theme.color(.positive))
+            FormNote {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let message {
+                        Text(message).foregroundStyle(Theme.color(.positive))
+                    }
+                    ForEach(lines, id: \.self) { Text($0) }
                 }
-                ForEach(lines, id: \.self) { Text($0) }
             }
         }
         .alert("Remove from iCloud?", isPresented: $confirmingRemove) {

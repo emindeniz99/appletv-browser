@@ -91,7 +91,7 @@ struct RenamePhoneView: View {
         VStack(spacing: 30) {
             Text("Rename Phone")
                 .font(.title2.bold())
-            TextField("Name", text: $name, prompt: Text(phone.displayName))
+            FormTextField("Name", text: $name, prompt: Text(phone.displayName))
                 .accessibilityIdentifier("settings.pairedPhone.name")
                 .frame(maxWidth: 900)
             Text("A name for the list, at most 40 characters.")

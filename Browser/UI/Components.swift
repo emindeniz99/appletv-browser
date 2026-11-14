@@ -276,6 +276,8 @@ struct SiteTile: View {
     /// The icon's side (DESIGN.md: "icon 132").
     static let iconSize: CGFloat = 132
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: StartPageGrid.tileTitleGap) {
@@ -305,9 +307,11 @@ struct SiteTile: View {
                     }
                 }
                 VStack(spacing: 2) {
+                    // Two lines at the accessibility sizes, where one held only a few letters.
                     Text(title)
                         .font(.caption)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .multilineTextAlignment(.center)
                     if let subtitle {
                         Text(subtitle)
                             .font(.caption2)
@@ -546,17 +550,26 @@ struct PanelLayout<Content: View, Accessory: View>: View {
     var width = PanelWidth.full
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(SpacingToken.lg.value)) {
-            HStack(alignment: .center) {
+            // At the accessibility text sizes the title and the header buttons no longer share a
+            // line: the buttons go on their own row under it (All Tabs in Turkish truncated and
+            // wrapped them; design stage 7 review).
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CGFloat(SpacingToken.lg.value)))
+                : AnyLayout(HStackLayout(alignment: .center))
+            layout {
                 title
                     .font(.title2)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 accessory()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // The header spans the full width, so as a focus section it catches
             // Up from content anywhere below and hands focus to the buttons.
             .focusSection()
@@ -912,6 +925,51 @@ struct PrivatePill: View {
             .padding(.vertical, 6)
             .background(Color.purple, in: Capsule())
             .accessibilityLabel("Private Tab")
+    }
+}
+
+/// A `Form` section's header or footer: the system's own text (uppercase headers, plain footers) in
+/// `secondary`. The system's grey there measured 2.6:1 in Dark and 2.8:1 in Light (stage 7 review).
+/// `scripts/lint/design-tokens.py` fails on a header or footer drawn without it. A line inside that
+/// sets its own colour (a warning, a result) keeps it.
+struct FormNote<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content().foregroundStyle(Theme.color(.secondary))
+    }
+}
+
+/// A text field in a `Form` whose placeholder reads (design stage 7 review): the system drew it at
+/// 2.85:1 at rest and 1.68:1 on the focused field. At rest it is `secondary`; the focused field is a
+/// white platter in both appearances, so there it takes `secondary`'s Light value (5.6:1 on white).
+struct FormTextField: View {
+    let label: Text
+    @Binding var text: String
+    /// What the empty field shows; the label when nil.
+    var prompt: Text? = nil
+    @FocusState private var isFocused: Bool
+
+    init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) {
+        self.label = Text(titleKey)
+        self._text = text
+        self.prompt = prompt
+    }
+
+    @_disfavoredOverload
+    init(_ title: String, text: Binding<String>, prompt: Text? = nil) {
+        self.label = Text(verbatim: title)
+        self._text = text
+        self.prompt = prompt
+    }
+
+    var body: some View {
+        TextField(
+            text: $text,
+            prompt: (prompt ?? label)
+                .foregroundStyle(isFocused ? Theme.color(.secondary, in: .light) : Theme.color(.secondary))
+        ) { label }
+        .focused($isFocused)
     }
 }
 

@@ -991,6 +991,16 @@
         }
       }
     },
+    ".crx, .xpi or .zip file" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".crx, .xpi veya .zip dosyası"
+          }
+        }
+      }
+    },
     "1 rule" : {
       "localizations" : {
         "tr" : {
@@ -1436,6 +1446,7 @@
       }
     },
     "Address of a .crx, .xpi or .zip file" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3566,7 +3577,19 @@
         }
       }
     },
+    "Except" : {
+      "comment" : "Install Userscript, Runs On: the caption over a pattern it does not run on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hariç"
+          }
+        }
+      }
+    },
     "Except %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4592,6 +4615,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ adresinden kur"
+          }
+        }
+      }
+    },
+    "Install from an Address" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Adresten Yükle"
           }
         }
       }

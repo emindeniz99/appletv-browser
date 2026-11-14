@@ -61,12 +61,14 @@ struct ProfilesSection: View {
             )
             .accessibilityIdentifier("settings.lockAfter")
         } footer: {
-            Text(
-                String(
-                    localized: "profiles.section.footer",
-                    defaultValue:
-                        "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN."
-                ))
+            FormNote {
+                Text(
+                    String(
+                        localized: "profiles.section.footer",
+                        defaultValue:
+                            "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN."
+                    ))
+            }
         }
     }
 }
@@ -112,17 +114,21 @@ private struct RecentlyDeletedSection: View {
                 .accessibilityIdentifier("settings.deletedProfile.\(entry.id)")
             }
         } header: {
-            Text(String(localized: "profiles.recentlyDeleted", defaultValue: "Recently Deleted"))
+            FormNote {
+                Text(String(localized: "profiles.recentlyDeleted", defaultValue: "Recently Deleted"))
+            }
         } footer: {
-            if let message = status.message {
-                Text(verbatim: message).foregroundStyle(Theme.color(.positive))
-            } else {
-                Text(
-                    String(
-                        localized: "profiles.recentlyDeleted.footer",
-                        defaultValue:
-                            "Profiles deleted on this Apple TV stay here for 30 days, with their sign-ins, history and bookmarks, unless the room is needed for a new profile. Other Apple TVs keep nothing."
-                    ))
+            FormNote {
+                if let message = status.message {
+                    Text(verbatim: message).foregroundStyle(Theme.color(.positive))
+                } else {
+                    Text(
+                        String(
+                            localized: "profiles.recentlyDeleted.footer",
+                            defaultValue:
+                                "Profiles deleted on this Apple TV stay here for 30 days, with their sign-ins, history and bookmarks, unless the room is needed for a new profile. Other Apple TVs keep nothing."
+                        ))
+                }
             }
         }
         .confirmationDialog(
