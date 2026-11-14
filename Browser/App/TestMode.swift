@@ -59,6 +59,11 @@ enum TestMode {
         return removed
     }
 
+    /// `-WBTestSidebar wide|narrow`: the menu's All Tabs opens the sidebar at that width instead
+    /// (DESIGN.md, The sidebar), until part B of design stage 6b reaches it from the toolbar and
+    /// Play/Pause. For the sidebar's UI tests and screenshots; Show All Tabs in it still opens All Tabs.
+    static let sidebar = UserDefaults.standard.string(forKey: "WBTestSidebar").flatMap(SidebarWidth.init(rawValue:))
+
     /// `-WBLogPresses YES`: every remote press the window sees, the Siri Remote's Play/Pause and
     /// Select as GameController reports them, and what the browser did with Play/Pause, go to the
     /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.
