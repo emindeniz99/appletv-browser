@@ -27,7 +27,7 @@ struct WatchCard: View {
 
     var body: some View {
         Button(action: onResume) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: StartPageGrid.cardTitleGap) {
                 art
                     .frame(width: StartPageGrid.pageCardWidth, height: StartPageGrid.pageCardHeight)
                     .clipShape(RadiusToken.md.shape)

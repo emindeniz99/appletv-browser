@@ -829,7 +829,8 @@ ROADMAP's Later list.
   has a page, and the toolbar has no Home button: Favorites are on the
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
-  on the address.
+  on the address. Until stage 4, focus starts on the search field, because
+  a new tab still opens the search screen first.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.

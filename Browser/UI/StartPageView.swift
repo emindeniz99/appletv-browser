@@ -24,6 +24,12 @@ enum StartPageGrid {
     /// A page card is 16:9 (DESIGN.md, Layout: 410 × 231).
     static let pageCardHeight = (pageCardWidth * 9 / 16).rounded()
     static let textCellWidth = CGFloat(SpacingToken.col3.value)
+    /// The gap between a picture and its title. The system's lift grows a 132-point icon by about 20
+    /// points a side and a 410 × 231 card by about 12 downward, and adds a shadow; a smaller gap put
+    /// the lifted picture on its own title (measured in the simulator, 2026-11-14). Plain constants:
+    /// no other screen has a lifted picture over a title yet.
+    static let tileTitleGap: CGFloat = 34
+    static let cardTitleGap: CGFloat = 28
     /// A text cell's height.
     static let textCellHeight: CGFloat = 96
 

@@ -199,7 +199,7 @@ struct SiteTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 14) {
+            VStack(spacing: StartPageGrid.tileTitleGap) {
                 FaviconView(url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon)
                     // The system's lift and highlight on the icon alone, whatever it holds (an image
                     // or a letter); the title stays put.
@@ -232,7 +232,6 @@ struct SiteTile: View {
                 .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
         }
         .buttonStyle(.borderless)
         .accessibilityElement(children: .combine)
