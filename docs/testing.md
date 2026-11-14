@@ -71,8 +71,12 @@ The only dependency is type declarations for `bun check`, which has no Bun
 or Node types built in: `scripts/package.json` lists `@types/bun`,
 `bun-types`, `@types/node` and `undici-types` at exact versions, and
 `scripts/bun.lock` holds them. They are `.d.ts` files only, with no install
-scripts. `mise run lint` installs them with `--frozen-lockfile` into
-`scripts/node_modules` (ignored by git); nothing else needs them.
+scripts. The one other package is Google's `@google/design.md` linter
+(0.4.0, for `mise run lint:design`); its bundled `dist/index.js` imports
+only Node's built-in modules, so the nine packages installed with it are
+never loaded. `mise run deps:scripts` (a step of `mise run lint`) installs
+them all with `--frozen-lockfile` into `scripts/node_modules` (ignored by
+git); nothing else needs them.
 `scripts/bunfig.toml` refuses a package younger than seven days
 (`minimumReleaseAge = 604800`, in seconds; it refused a three-day-old
 `undici-types` when tried), never runs lifecycle scripts (`ignoreScripts`)

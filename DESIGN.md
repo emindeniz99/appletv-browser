@@ -1179,9 +1179,14 @@ The result was 0 errors, 70 warnings and 1 info:
 
 The front matter has four groups the spec may not know (`focus`, `motion`,
 `pointer` and `zoom`; `pointer` came after that run) and uses `rgba()`
-values. The package is not installed in the repository: that run was by
-hand, and it needs the owner's decision to become a pinned dev dependency
-(it has nine runtime dependencies, which a package manager would install).
+values. Since the same day (owner's decision) the package is a pinned dev
+dependency in `scripts/package.json`, and `mise run lint:design`, part of
+`mise run lint`, runs it and fails on its errors only. With the pointer
+group it reports 0 errors, 77 warnings and 1 info: six more unreferenced
+colours (the pointer's) and `pointer` as a key the spec does not know.
+Its nine runtime
+dependencies are installed with it, but its bundled `dist/index.js` imports
+only Node's built-in modules, so none of them is loaded.
 
 ## Do's and Don'ts
 
