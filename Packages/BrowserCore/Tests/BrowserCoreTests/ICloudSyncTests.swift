@@ -66,6 +66,27 @@ final class MemoryICloud: ICloudStore {
     }
     func didApply(_ unit: ICloudUnit, to id: String, report: SectionReport?) { applied.append((unit, id)) }
     func reopenOpenProfile() { reopened += 1 }
+    var recentlyDeleted: [DeletedProfile] = []
+    /// What another TV's deletion deleted here.
+    var deletedForGood: [String] = []
+    func deleteProfile(_ id: String) {
+        deletedForGood.append(id)
+        list.removeAll { $0.id == id }
+        places[id] = nil
+    }
+    /// Deletes `id` as Settings does: it leaves the list and waits under Recently Deleted.
+    func delete(_ id: String, at time: Int) {
+        guard let profile = list.first(where: { $0.id == id }) else { return }
+        list.removeAll { $0.id == id }
+        recentlyDeleted.append(DeletedProfile(profile: profile, deleted: time))
+    }
+    /// Restore, as Settings does it.
+    func restore(_ id: String, sync: ICloudSync) {
+        guard let entry = recentlyDeleted.first(where: { $0.id == id }) else { return }
+        recentlyDeleted.removeAll { $0.id == id }
+        list.append(entry.profile)
+        sync.profileRestored(id)
+    }
     func loadState() -> ICloudSyncState { state }
     func saveState(_ state: ICloudSyncState) { self.state = state }
     func log(_ line: String) { lines.append(line) }
@@ -499,8 +520,8 @@ struct ICloudSyncTests {
         #expect(cloud.values.keys.sorted() == ["another.app.key"])
     }
 
-    @Test("A profile deleted on this TV takes its copy out of iCloud")
-    func deletedHere() {
+    @Test("A profile deleted on this TV takes its copy out of iCloud and leaves only a marker without its name")
+    func deletedHere() throws {
         let cloud = MemoryICloud()
         let kids = Profile(id: "0000000a", name: "Kids", avatar: ProfileAvatar(symbol: 1, color: 2))
         let tv = MemoryTV(profiles: [MemoryTV().list[0], kids])
@@ -508,7 +529,130 @@ struct ICloudSyncTests {
         sync.sync()
         tv.list.removeLast()
         sync.sync()
-        #expect(!cloud.values.keys.contains { ICloudKeys.parse($0)?.id == kids.id })
+        let left = cloud.values.keys.filter { ICloudKeys.parse($0)?.id == kids.id }
+        // The units go: the data must not outlive the profile in iCloud. Only the marker stays,
+        // so the other TVs learn of the deletion; it must not carry the name either.
+        #expect(left == [ICloudKeys.key(kids.id, .profile)!])
+        let key = left[0]
+        let text = String(decoding: try CompactBlob.decode(cloud.values[key]!, key: key), as: UTF8.self)
+        #expect(!text.contains("Kids"))
+    }
+
+    // MARK: Deleting everywhere, Recently Deleted
+
+    private static let kids = Profile(id: "0000000a", name: "Kids", avatar: ProfileAvatar(symbol: 1, color: 2))
+
+    /// Two TVs that both have Kids, synced.
+    private func twoTVs() -> (MemoryICloud, MemoryTV, ICloudSync, MemoryTV, ICloudSync) {
+        let cloud = MemoryICloud()
+        let first = MemoryTV(profiles: [MemoryTV().list[0], Self.kids])
+        setBookmarks([bookmark(1, "https://cartoons.example/")], in: first.places[Self.kids.id]!)
+        let one = engine(first, cloud, at: 1_000)
+        one.sync()
+        let second = MemoryTV()
+        let two = engine(second, cloud, at: 1_000)
+        two.sync()
+        return (cloud, first, one, second, two)
+    }
+
+    @Test("Deleting a synced profile deletes it on every Apple TV that syncs, keeping nothing there")
+    func deletedEverywhere() {
+        let (_, first, one, second, two) = twoTVs()
+        #expect(second.list.map(\.id).contains(Self.kids.id))
+        first.delete(Self.kids.id, at: 2_000)
+        one.sync()
+        two.sync()
+        // The owner's rule (2026-11-13): the profile goes from every TV, not "only on this TV".
+        #expect(second.deletedForGood == [Self.kids.id])
+        #expect(!second.list.contains { $0.id == Self.kids.id })
+        #expect(second.state.localOnly.isEmpty, "it is deleted, not kept on that TV alone")
+        // And it does not come back from iCloud at the next pass.
+        two.sync()
+        #expect(!second.list.contains { $0.id == Self.kids.id })
+    }
+
+    @Test("A profile deleted while sync was off still goes from the other TVs once sync is on again")
+    func deletedWhileOff() {
+        let (_, first, one, second, two) = twoTVs()
+        one.forget()  // Sync with iCloud off
+        first.delete(Self.kids.id, at: 2_000)
+        one.sync()  // on again: a first contact
+        two.sync()
+        #expect(second.deletedForGood == [Self.kids.id])
+        #expect(!first.list.contains { $0.id == Self.kids.id }, "iCloud's copy does not make it again here")
+    }
+
+    @Test("The deleting TV keeps the data; Restore brings the profile back and it syncs again everywhere")
+    func restoreSyncsAgain() {
+        let (cloud, first, one, second, two) = twoTVs()
+        first.delete(Self.kids.id, at: 2_000)
+        one.sync()
+        two.sync()
+        #expect(bookmarks(of: first.places[Self.kids.id]!) == ["https://cartoons.example/"], "kept for 30 days")
+        first.restore(Self.kids.id, sync: one)
+        one.sync()
+        #expect(cloud.values[ICloudKeys.key(Self.kids.id, .bookmarks)!] != nil, "its units are copied again")
+        #expect(first.list.contains { $0.id == Self.kids.id }, "its own marker never deletes it")
+        two.sync()
+        #expect(second.list.contains { $0.id == Self.kids.id }, "the other TV makes it again")
+        #expect(bookmarks(of: second.places[Self.kids.id]!) == ["https://cartoons.example/"])
+    }
+
+    @Test("A Restore made while sync is off wins once sync is on again, over its own marker")
+    func restoreWhileOff() {
+        let (_, first, one, _, _) = twoTVs()
+        first.delete(Self.kids.id, at: 2_000)
+        one.sync()
+        one.forget()  // off
+        first.restore(Self.kids.id, sync: one)
+        one.forget()  // on again: a first contact, and the marker is still in iCloud
+        one.sync()
+        #expect(first.list.contains { $0.id == Self.kids.id })
+        #expect(first.deletedForGood.isEmpty)
+    }
+
+    @Test("Profiles with a PIN never sync, so a deletion never reaches them and leaves no marker")
+    func pinUntouched() {
+        let (cloud, first, one, second, two) = twoTVs()
+        // The second TV locks its copy: it stops syncing it.
+        second.list[1].hasPIN = true
+        two.sync()
+        first.delete(Self.kids.id, at: 2_000)
+        one.sync()
+        two.sync()
+        #expect(second.deletedForGood.isEmpty)
+        #expect(second.list.contains { $0.id == Self.kids.id })
+
+        // A locked profile deleted here sends nothing at all.
+        let locked = Profile(id: "0000000b", name: "Mine", avatar: ProfileAvatar(symbol: 0, color: 1), hasPIN: true)
+        first.list.append(locked)
+        one.sync()
+        first.delete(locked.id, at: 3_000)
+        one.sync()
+        #expect(!cloud.values.keys.contains { ICloudKeys.parse($0)?.id == locked.id })
+    }
+
+    @Test("A marker is never made into a profile, and a profile this TV keeps deleted is not made again")
+    func markerNotAProfile() {
+        // A TV joining later finds only the marker: no profile is made of it.
+        let store = MemoryICloud()
+        let key = ICloudKeys.key(Self.kids.id, .profile)!
+        store.values[key] = ICloudRecords.tombstone(key: key, time: 2_000)
+        let joining = MemoryTV()
+        engine(joining, store).sync()
+        #expect(joining.list.count == 1)
+
+        // The other TV renamed Kids after this TV deleted it with sync off: its record is newer
+        // than the deletion, so it stays in iCloud, and this TV, which keeps Kids under Recently
+        // Deleted, does not make a second Kids from it.
+        let (cloud, first, one, second, _) = twoTVs()
+        one.forget()
+        first.delete(Self.kids.id, at: 2_000)
+        second.list[1].name = "Kids Room"
+        engine(second, cloud, at: 3_000).sync()
+        one.sync()
+        #expect(!first.list.contains { $0.id == Self.kids.id })
+        #expect(second.deletedForGood.isEmpty)
     }
 
     @Test("A profile in iCloud without room in this TV's list waits")
