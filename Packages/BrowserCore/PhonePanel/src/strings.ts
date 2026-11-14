@@ -26,7 +26,7 @@ const en = {
   renamePhone: 'Rename This Phone',
   unpairHint: 'To unpair, remove this phone on the TV: Settings > Phone Remote.',
   pointerSpeed: 'Pointer speed',
-  thisSiteButton: 'This Site',
+  thisSiteButton: 'Website Settings',
   // Naming the phone
   nameLabel: 'Name this phone',
   nameHelp: 'The TV lists phones by this name in Settings > Phone Remote.',
@@ -726,7 +726,7 @@ const tr: Record<Key, string> = {
   renamePhone: 'Bu Telefonu Yeniden Adlandır',
   unpairHint: 'Eşleşmeyi kaldırmak için bu telefonu TV’de kaldırın: Ayarlar > Telefon Kumandası.',
   pointerSpeed: 'İmleç hızı',
-  thisSiteButton: 'Bu Site',
+  thisSiteButton: 'Web Sitesi Ayarları',
   nameLabel: 'Bu telefona bir ad verin',
   nameHelp: 'TV, telefonları Ayarlar > Telefon Kumandası’nda bu adla listeler.',
   nameSave: 'Kaydet',

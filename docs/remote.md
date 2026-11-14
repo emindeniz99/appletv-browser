@@ -1599,7 +1599,8 @@ and the reader follows the viewer's place back through each such line.
 ## This Site on the phone
 
 The sheet the status pill's aA opens (the Page tab before the React
-panel) shows the page on screen: its site, Zoom Out, the zoom
+panel), titled Website Settings as the TV's panel is since stage 5 (This
+Site before), shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
