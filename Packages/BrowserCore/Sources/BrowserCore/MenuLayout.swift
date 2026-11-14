@@ -208,6 +208,13 @@ public enum ToolbarLayout {
         }
     }
 
+    /// Whether `control` shows its screen open: the one whose menu is up (the page menu, Share), and
+    /// the Sidebar button the whole time the sidebar is beside the toolbar, a menu opened from the
+    /// toolbar then included.
+    public static func isOpen(_ control: ToolbarControl, openControl: ToolbarControl?, sidebarOpen: Bool) -> Bool {
+        control == openControl || (control == .sidebar && sidebarOpen)
+    }
+
     /// The controls focus stops on, leading to trailing.
     public static func stops(in context: ToolbarContext) -> [ToolbarControl] {
         ToolbarControl.allCases.filter { isEnabled($0, in: context) }

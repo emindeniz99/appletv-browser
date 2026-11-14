@@ -225,13 +225,17 @@ struct ToolbarView: View {
                 .font(.body.weight(.semibold))
                 .frame(width: size, height: size)
         }
-        .buttonStyle(ToolbarButtonStyle(isOpen: model.openControl == control))
+        .buttonStyle(ToolbarButtonStyle(isOpen: isOpen(control)))
         .disabled(!ToolbarLayout.isEnabled(control, in: model.context))
         .focused($focus, equals: control)
         .modifier(Reports(control: control, frames: $frames))
         .accessibilityLabel(Self.name(of: control, model: model))
-        .accessibilityAddTraits(model.openControl == control ? .isSelected : [])
+        .accessibilityAddTraits(isOpen(control) ? .isSelected : [])
         .accessibilityIdentifier(control.identifier)
+    }
+
+    private func isOpen(_ control: ToolbarControl) -> Bool {
+        ToolbarLayout.isOpen(control, openControl: model.openControl, sidebarOpen: model.besideSidebar != nil)
     }
 
     /// Back and Forward: held, Tab History, as a held Back does in a desktop browser (the remote's

@@ -172,6 +172,15 @@ import Testing
         #expect(ToolbarLayout.stops(in: start) == [.sidebar, .address, .newTab, .allTabs, .more])
     }
 
+    @Test("A menu opened beside the open sidebar keeps the Sidebar button open too; otherwise one control is open")
+    func openControls() {
+        #expect(ToolbarLayout.isOpen(.sidebar, openControl: .pageMenu, sidebarOpen: true))
+        #expect(ToolbarLayout.isOpen(.pageMenu, openControl: .pageMenu, sidebarOpen: true))
+        #expect(!ToolbarLayout.isOpen(.share, openControl: .pageMenu, sidebarOpen: true))
+        #expect(!ToolbarLayout.isOpen(.sidebar, openControl: .share, sidebarOpen: false))
+        #expect(ToolbarLayout.isOpen(.share, openControl: .share, sidebarOpen: false))
+    }
+
     @Test("On the start page what needs a page is dimmed: Back, Forward, the page menu, the offer, Reload")
     func startPage() {
         let context = ToolbarContext(

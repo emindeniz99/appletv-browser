@@ -137,6 +137,9 @@ struct SidebarView: View {
             }
         }
         .padding(.vertical, SidebarWidth.panelTop)
+        // The first row (the switch, or the profile) on the toolbar's centre line, as iPadOS's
+        // Safari keeps its sidebar's top controls: 66 pt from y 72, like the toolbar's controls.
+        .padding(.top, SpacingToken.md.value)
         .frame(
             width: width.panel, height: SpacingToken.canvasHeight.value - 2 * SidebarWidth.panelTop, alignment: .top
         )
