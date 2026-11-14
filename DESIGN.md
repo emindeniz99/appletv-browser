@@ -1,48 +1,88 @@
 ---
 version: alpha
 name: Web Browser for Apple TV
-description: The page first. One floating glass toolbar, a sidebar and shelves, in tvOS's own design language.
+description: The page first. One floating glass toolbar, a sidebar that lists the tabs, and shelves, in tvOS's own design language, in Light and Dark.
 colors:
-  primary: "#FFFFFF"
-  secondary: "rgba(235, 235, 245, 0.60)"
-  tertiary: "#0A85FF"
-  neutral: "#0B0B0D"
-  label-disabled: "rgba(235, 235, 245, 0.30)"
-  label-on-light: "#000000"
-  surface-raised: "#1C1C1E"
-  surface-raised-2: "#2C2C2E"
-  surface-private: "#242426"
-  chrome-tint: "rgba(0, 0, 0, 0.60)"
-  chrome-tint-private: "rgba(44, 44, 46, 0.72)"
-  chrome-opaque: "#1C1C1E"
-  field-well: "rgba(0, 0, 0, 0.28)"
-  hairline: "rgba(255, 255, 255, 0.16)"
-  hairline-contrast: "rgba(255, 255, 255, 0.60)"
+  primary: "#000000"
+  primary-dark: "#FFFFFF"
+  secondary: "rgba(60, 60, 67, 0.78)"
+  secondary-dark: "rgba(235, 235, 245, 0.60)"
+  tertiary: "#0066D6"
+  tertiary-dark: "#0A85FF"
+  neutral: "#F2F2F7"
+  neutral-dark: "#0B0B0D"
+  label-disabled: "rgba(60, 60, 67, 0.30)"
+  label-disabled-dark: "rgba(235, 235, 245, 0.30)"
+  label-on-focus: "#000000"
+  label-on-focus-dark: "#000000"
+  surface-raised: "#FFFFFF"
+  surface-raised-dark: "#1C1C1E"
+  surface-raised-2: "#E5E5EA"
+  surface-raised-2-dark: "#2C2C2E"
+  surface-private: "#DCDCE0"
+  surface-private-dark: "#242426"
+  chrome-tint: "rgba(255, 255, 255, 0.60)"
+  chrome-tint-dark: "rgba(0, 0, 0, 0.60)"
+  chrome-tint-private: "rgba(209, 209, 214, 0.72)"
+  chrome-tint-private-dark: "rgba(44, 44, 46, 0.72)"
+  chrome-opaque: "#FFFFFF"
+  chrome-opaque-dark: "#1C1C1E"
+  field-well: "rgba(0, 0, 0, 0.06)"
+  field-well-dark: "rgba(0, 0, 0, 0.28)"
+  hairline: "rgba(0, 0, 0, 0.12)"
+  hairline-dark: "rgba(255, 255, 255, 0.16)"
+  hairline-contrast: "rgba(0, 0, 0, 0.60)"
+  hairline-contrast-dark: "rgba(255, 255, 255, 0.60)"
   scrim-media: "rgba(0, 0, 0, 0.35)"
+  scrim-media-dark: "rgba(0, 0, 0, 0.35)"
   scrim-modal: "rgba(0, 0, 0, 0.45)"
-  destructive: "#FF453A"
-  warning: "#FF9F0A"
-  favorite: "#FFD60A"
-  positive: "#30D158"
-  accent-ocean: "#0A85FF"
-  accent-nebula: "#7A6BDE"
-  accent-emerald: "#30D159"
-  accent-sunset: "#FF9E0A"
-  accent-rose: "#FF2E91"
-  accent-lavender: "#BF59F2"
-  accent-classic: "#FFFFFF"
-  accent-crimson: "#FF453A"
-  accent-sky: "#64D2FF"
-  accent-gold: "#FFD60A"
+  scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
+  destructive: "#D70015"
+  destructive-dark: "#FF453A"
+  warning: "#C93400"
+  warning-dark: "#FF9F0A"
+  favorite: "#B25000"
+  favorite-dark: "#FFD60A"
+  positive: "#1F7F36"
+  positive-dark: "#30D158"
+  accent-ocean: "#0066D6"
+  accent-ocean-dark: "#0A85FF"
+  accent-nebula: "#5856D6"
+  accent-nebula-dark: "#7A6BDE"
+  accent-emerald: "#1F7F36"
+  accent-emerald-dark: "#30D159"
+  accent-sunset: "#B85000"
+  accent-sunset-dark: "#FF9E0A"
+  accent-rose: "#CF176B"
+  accent-rose-dark: "#FF2E91"
+  accent-lavender: "#9B38D1"
+  accent-lavender-dark: "#BF59F2"
+  accent-classic: "#000000"
+  accent-classic-dark: "#FFFFFF"
+  accent-crimson: "#D70015"
+  accent-crimson-dark: "#FF453A"
+  accent-sky: "#0071A4"
+  accent-sky-dark: "#64D2FF"
+  accent-gold: "#A05A00"
+  accent-gold-dark: "#FFD60A"
   monogram-1: "#F2544F"
+  monogram-1-dark: "#F2544F"
   monogram-2: "#FF9E33"
+  monogram-2-dark: "#FF9E33"
   monogram-3: "#33C773"
+  monogram-3-dark: "#33C773"
   monogram-4: "#29A6F2"
+  monogram-4-dark: "#29A6F2"
   monogram-5: "#8C6BFA"
+  monogram-5-dark: "#8C6BFA"
   monogram-6: "#ED5CAD"
+  monogram-6-dark: "#ED5CAD"
   monogram-7: "#1ABDBD"
+  monogram-7-dark: "#1ABDBD"
   monogram-8: "#FAC733"
-  monogram-neutral: "#48484A"
+  monogram-8-dark: "#FAC733"
+  monogram-neutral: "#8E8E93"
+  monogram-neutral-dark: "#48484A"
 typography:
   title-1:
     fontFamily: SF Pro
@@ -115,8 +155,14 @@ spacing:
   address-width: 720px
   group-gap: 28px
   reading-pill-height: 48px
-  sidebar-width: 410px
-  sidebar-panel-width: 490px
+  sidebar-width: 560px
+  sidebar-panel-width: 640px
+  sidebar-width-narrow: 410px
+  sidebar-panel-width-narrow: 490px
+  toolbar-width-beside-sidebar: 1140px
+  address-width-min: 560px
+  favicon-row: 40px
+  reading-pill-progress: 3px
   list-column: 1160px
   menu-width: 560px
   row-height: 66px
@@ -134,13 +180,19 @@ focus:
   selected-wash: 0.18
   disabled-opacity: 0.35
 motion:
-  toolbar-idle: 10s
+  reading-pill-visible: 4s
   toast-visible: 2.5s
   page-menu-memory: 300s
+  hint-visible: 6s
+zoom:
+  default-page-zoom: 1.75
 components:
   page-backdrop:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
+  page-backdrop-dark:
+    backgroundColor: "{colors.neutral-dark}"
+    textColor: "{colors.primary-dark}"
   page-backdrop-private:
     backgroundColor: "{colors.surface-private}"
     textColor: "{colors.primary}"
@@ -183,6 +235,19 @@ components:
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
     height: "{spacing.row-height}"
+  sidebar-tab-row:
+    textColor: "{colors.primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.lg}"
+    height: "{spacing.row-height}"
+  tab-switch:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.full}"
+    height: "{spacing.row-height}"
+  focus-highlight:
+    textColor: "{colors.tertiary}"
   glass-menu:
     backgroundColor: "{colors.chrome-tint}"
     textColor: "{colors.primary}"
@@ -244,9 +309,10 @@ components:
 
 # Web Browser for Apple TV: design
 
-Status: agreed with the owner on 2026-11-12, not built. The owner's
-answers to the six open questions are in the rules below, each marked
-"owner, 2026-11-12". The reasoning, the sources and the build plan are in
+Status: agreed with the owner, not built. The owner decided in three
+rounds, on 2026-11-12, 2026-11-13 and 2026-11-14; where they differ, the
+later one stands, and this file holds only the standing rules. The
+decision log, the reasons, the sources and the build plan are in
 [`docs/design/2026-11-12-safari-for-tvos.md`](docs/design/2026-11-12-safari-for-tvos.md);
 the drawn screens are in
 [`docs/design/2026-11-12-safari-for-tvos-concept.html`](docs/design/2026-11-12-safari-for-tvos-concept.html).
@@ -277,9 +343,9 @@ Five principles, each with its reason:
 - **One toolbar, in one place.** Every browser control starts from one
   floating glass toolbar at the top. People find a control by its place,
   so places never change.
-- **Focus is the pointer of the chrome.** Everything outside the web page
-  is reached with focus, as in any tvOS app. The pointer and Links mode
-  belong to the page only.
+- **Focus everywhere, the page included.** The chrome is reached with
+  focus, as in any tvOS app, and so is the page: smart focus moves from
+  link to link. The pointer stays for the pages that need one.
 - **Glass on chrome, solid on content.** Apple's rule, and this repo's
   ([`docs/TARGET.md`](docs/TARGET.md)): glass tells you "this is a control
   above the content".
@@ -288,54 +354,67 @@ Five principles, each with its reason:
 
 ## Colors
 
-The interface is dark only. A TV sits in a dim room, the TV app is dark,
-and one appearance halves the screens to check. The web page keeps its own
-colours.
+The app follows the system's Light and Dark appearance from stage 1
+(owner, 2026-11-13). Every colour token has two values: the plain name is
+the Light value and `-dark` the Dark one. Reason: Apple's apps follow the
+system, and a dark-only app beside a Light Home Screen and Light alerts
+looks foreign. The web page keeps its own colours and is told the
+system's appearance, as WebKit does by itself.
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `primary` | `#FFFFFF` | Text and glyphs on dark surfaces and on chrome |
-| `secondary` | white-lilac at 60% | Second lines, values, captions |
-| `label-disabled` | white-lilac at 30% | Glyphs of unavailable controls, separators. Never text you must read |
-| `label-on-light` | `#000000` | Text on a focused (light) platter and on a light accent |
-| `neutral` | `#0B0B0D` | The backdrop of every native screen |
-| `surface-raised`, `surface-raised-2` | `#1C1C1E`, `#2C2C2E` | Cards and rows at rest; a row inside a card |
-| `surface-private` | `#242426` | The backdrop of native screens in a private tab |
-| `chrome-tint`, `chrome-tint-private` | black 60%, grey 72% | The tint given to the system's glass over a page |
-| `chrome-opaque` | `#1C1C1E` | Chrome under Reduce Transparency |
-| `field-well` | black 28% | The address field's inset inside the toolbar |
-| `scrim-media`, `scrim-modal` | black 35%, 45% | Dimming behind glass over a bright page; behind the sidebar and menus |
-| `destructive`, `warning`, `favorite`, `positive` | system red, orange, yellow, green (dark) | Their meaning only, always with a word or a glyph |
-| `accent-*` | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
-| `monogram-*` | eight colours and a grey | A site tile without an icon |
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `primary` | `#000000` | `#FFFFFF` | Text and glyphs |
+| `secondary` | dark grey 78% | white-lilac 60% | Second lines, values, captions |
+| `label-disabled` | dark grey 30% | white-lilac 30% | Glyphs of unavailable controls, separators. Never text you must read |
+| `label-on-focus` | `#000000` | `#000000` | Text on the focused (light) platter |
+| `neutral` | `#F2F2F7` | `#0B0B0D` | The backdrop of every native screen |
+| `surface-raised`, `surface-raised-2` | `#FFFFFF`, `#E5E5EA` | `#1C1C1E`, `#2C2C2E` | Cards and rows at rest; a row inside a card |
+| `surface-private` | `#DCDCE0` | `#242426` | The backdrop of native screens in a private tab |
+| `chrome-tint`, `chrome-tint-private` | white 60%, grey 72% | black 60%, grey 72% | The tint for the system's glass over a page, used only if untinted glass fails on the TV |
+| `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
+| `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
+| `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
+| `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
+| `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
+| `monogram-*` | eight colours and a grey | the same eight, a darker grey | A site tile without an icon |
 
 Rules:
 
 - **The accent marks "on" and "current", nothing else.** A switch that is
-  on, the current tab, the chosen item of a list, a profile's ring. It is
-  never the focus colour, never a background for a whole screen, and never
-  body text. Reason: focus already uses brightness and lift; if the accent
-  meant focus too, "selected" and "focused" would look alike.
-- **A label on the accent is black on a light accent** (Classic, Sky,
-  Gold, Sunset, Emerald) and white on the others. The rule exists in
-  `AccentTheme.labelIsDark`; it stays.
+  on, the current tab, the chosen item of a list, a profile's ring, the
+  smart-focus highlight on a page. It is never the focus colour of the
+  chrome, never a background for a whole screen, and never body text.
+  Reason: chrome focus already uses brightness and lift; if the accent
+  meant focus there too, "selected" and "focused" would look alike.
+- **Each accent has a Light value dark enough to read.** The Dark values
+  are today's ten. On the Light backdrop Sky, Gold, Emerald and Sunset
+  would vanish, so Light uses darker ones, and Classic is black in Light
+  and white in Dark.
+- **A label on the accent is black on a light accent and white on a dark
+  one**, by contrast (`AccentTheme.labelIsDark` today, extended to the
+  Light values).
 - **Selected uses a wash, not a fill**: the accent at 18% behind an
-  accent-coloured glyph, or a checkmark. With the Classic (white) accent a
-  full white fill would be the focus look.
+  accent-coloured glyph, or a checkmark. With the Classic accent a full
+  fill would be the focus look.
 - **Private is grey, with the word "Private"** (owner, 2026-11-12).
-  Purple is retired. Reasons:
-  Apple's private look is a darker or greyer chrome, not a hue (visionOS:
-  the background turns grey; an inference for tvOS). Purple also sat next
-  to the Nebula and Lavender accents. Colour alone must not carry a state,
-  so the address field always says "Private".
+  Purple is retired. Reasons: Apple's private look is a greyer chrome,
+  not a hue (visionOS: the background turns grey; an inference for
+  tvOS). Purple also sat next to the Nebula and Lavender accents. Colour
+  alone must not carry a state, so the address field and the reading pill
+  say "Private".
 - **Text contrast: at least 4.5:1 for Body and smaller, 3:1 for Headline
-  and larger and for glyphs.** Computed: `secondary` on `neutral` is
-  6.3:1, on `surface-raised` 5.9:1, on `surface-private` 5.6:1. White on
-  `chrome-tint` over a white page is 5.7:1 and on `chrome-tint-private`
-  5.6:1; the old menu's black 50% tint gave 4.0:1, which is why it looked
-  muddy. Every accent on `neutral` is at least 4.6:1. The glass adds its
-  own light, so stage 6 measures both tints on the TV before they are
-  final.
+  and larger and for glyphs.** Computed for Dark: `secondary` on `neutral`
+  6.3:1, on `surface-raised` 5.9:1, on `surface-private` 5.6:1; every
+  accent on `neutral` at least 4.6:1. For Light: `secondary` on `neutral`
+  5.3:1, on `surface-raised` 5.6:1; every accent on `neutral` at least
+  4.5:1. Apple's own Light secondary label (60%) gives 3.3:1 there, which
+  is why ours is 78%.
+- **Untinted system glass first** (owner, 2026-11-13). The glass adapts to
+  what is under it. `chrome-tint` is the fallback: white labels on black
+  60% over a white page compute to 5.7:1, black labels on white 60% over a
+  black page to 7.4:1. Stage 7 measures the untinted glass on the TV and
+  adds the tint only where it fails 4.5:1.
 - **A monogram's letter follows the same black-or-white rule** as an
   accent label. Today a white letter sits on the yellow `monogram-8`.
 - **A host that is not a name** (an IP address, `localhost`) gets a globe
@@ -389,10 +468,10 @@ The canvas is 1920 × 1080 points.
 | Content | Columns | Cell |
 | --- | --- | --- |
 | Site tiles: Favorites, Frequently Visited, Bookmarks | 6 | 260 wide, icon 132, title under |
-| Page cards: tab overview, Continue Watching | 4 | 410 × 231 (16:9), title under |
+| Page cards: All Tabs, Continue Watching | 4 | 410 × 231 (16:9), title under |
 | Text cells: Recently Closed | 3 | 560 × 96 |
 | Lists: Settings, Website Settings, History, search results | 1 | A 1160 pt column, leading edge on the safe area |
-| Sidebar | 1 | 410 pt of content in a 490 pt panel |
+| Sidebar | 1 | 560 pt of content in a 640 pt panel (410 in 490 as the narrow one to compare) |
 
 - **One object, one cell.** A site is the same tile on the start page, in
   Bookmarks and on the address screen; a page is the same card in the tab
@@ -409,7 +488,8 @@ Three layers, back to front:
 1. **Content**: the web page, or a native screen's solid backdrop with its
    cards and rows. Solid colours only.
 2. **Chrome**: the toolbar, the reading pill, the sidebar, menus, toasts,
-   the Find bar. The system's glass, tinted with `chrome-tint`.
+   the Find bar. The system's glass, untinted unless the TV shows it must
+   be tinted.
 3. **System**: alerts, the keyboard, AVKit's player. Drawn by tvOS.
 
 Rules:
@@ -424,17 +504,18 @@ Rules:
   contract's "system components only", because tvOS has no window toolbar
   or ornament API (an inference from the SDK; `ornament` is visionOS
   only).
-- **Never glass on glass.** The toolbar is one glass surface; its buttons
-  have no glass of their own, and the address field is a darker well, not
-  a second sheet. Besides Apple's rule, this repo has a measured reason:
+- **Never glass on glass.** A toolbar surface holds plain buttons with no
+  glass of their own, and the address field is a darker well, not a
+  second sheet. Besides Apple's rule, this repo has a measured reason:
   glass buttons inside a `GlassEffectContainer` flashed white on focus
   moves (docs/bugs/2026-11-08-menu-flash.md), and `lint:glass` forbids
   the pattern.
 - **Never glass in the content layer.** Cards, rows, tiles and backdrops
   are solid.
-- **The tint is for web pages.** Over a page of any colour the glass
-  takes `chrome-tint` so white labels read. Over the app's own dark
-  screens (the start page) the glass is the system's, untinted.
+- **A tint is the exception.** The glass is the system's, untinted, over
+  pages and over the app's own screens. If stage 7 measures labels below
+  4.5:1 over a page, that surface takes `chrome-tint`; the app's own
+  screens never need it.
 - **Dim what is behind.** A menu or the sidebar over a page puts
   `scrim-modal` on the page. Glass over a start-page background image
   gets `scrim-media` (35%) on the image, Apple's figure for the clear
@@ -466,12 +547,12 @@ keyboard keep the system's shapes.
 
 ### The toolbar
 
-A floating glass capsule above the page, 1244 × 90 pt, centred, its top on
+A floating glass toolbar above the page, 1244 × 90 pt, centred, its top on
 the safe area (y 60). One focus row. Leading to trailing:
 
 | # | Control | Select | Hold Select |
 | --- | --- | --- | --- |
-| 1 | Sidebar | Opens the sidebar | |
+| 1 | Sidebar | Opens or closes the sidebar | |
 | 2 | Back | Back in this tab | Tab History |
 | 3 | Forward | Forward in this tab | Tab History |
 | 4 | Page menu (inside the field, leading) | Opens the page menu | |
@@ -480,11 +561,16 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
 | 8 | Share | Menu: Add Bookmark, Add to Favorites, Send to Phone, QR Code | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
-| 10 | Tabs | The tab overview | Menu: Close This Tab, Close Other Tabs, New Private Tab |
+| 10 | All Tabs | The grid of all tabs | Menu: Close This Tab, Close Other Tabs, New Private Tab |
 
 - **Icon only, 66 pt circles, 12 pt apart; groups 28 pt apart.** Three
   groups: navigation, the address field (720 pt), actions. This is the
   visionOS toolbar's order with its headset-only button removed.
+- **One capsule or three is not decided** (owner, 2026-11-13). Drawing A
+  is one glass capsule around all three groups, as on visionOS. Drawing B
+  is three glass groups side by side, as tvOS 26 draws its player. The
+  controls, their order and their sizes are the same. Stage 7 puts both on
+  the TV and the owner picks.
 - **The focused control's name shows under the toolbar** in Caption 1.
   visionOS reveals a label when you look at a button; on a TV something
   always has focus, so one name is always on screen. VoiceOver reads
@@ -495,29 +581,39 @@ the safe area (y 60). One focus row. Leading to trailing:
   empty when the page offers nothing and keeps its width.
 - **Nine or ten stops.** Focus starts in the middle, on the address, so
   the farthest control is four moves away.
-- **Loading** draws a thin `primary` line along the bottom of the address
+- **Loading** draws a thin accent line along the bottom of the address
   field, and Reload becomes Stop.
+- **Beside the open sidebar** the toolbar moves into the width that is
+  left and its address field narrows, to no less than 560 pt. Every
+  control stays on screen.
 
 ### When the toolbar shows
 
 | State | Looks like | When |
 | --- | --- | --- |
-| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Play/Pause, after Back on a tab's first page that no other tab opened, after Up past the top of the page |
-| Reading pill | A 48 pt glass capsule, top centre: lock or warning, host, "Private" | While the page is at its top, and from the moment you scroll up |
-| Hidden | Nothing | From the moment you scroll down, until you scroll up or reach the top again. Always in the native player and in page full screen |
+| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Up at the top of the page, after Play/Pause, after Back on a tab's first page that no other tab opened |
+| Reading pill | A 48 pt glass capsule, top centre: lock or warning, "Private" in a private tab, the host, and a thin progress line while loading | While a page loads, and for 4 s after the load ends or the site changes |
+| Hidden | Nothing | The rest of the time. Always over a playing video, in the native player and in page full screen |
 
-- **Expanded lasts while it has focus.** Down, Back or Play/Pause send
-  focus back to the page and the toolbar becomes the pill. After 10 s
-  without input it does the same by itself, as the player's controls do.
-  On the start page the toolbar stays.
-- **The pill follows the scroll, not a timer** (owner, 2026-11-12): down
-  hides it, up or the top of the page shows it, as Safari's bar does. A
-  page that never scrolls keeps it.
-- **The pill is not focusable.** It tells you where you are, as iOS 26's
-  collapsed address bar does. The pointer passes under it.
-- **The pill takes the site's colour** (60%, only where white text reads
-  on it), as today's capsule does. The mode name leaves the pill; a mode
-  change already shows a toast.
+- **Up at the top of the page is the main way to the toolbar** (owner,
+  2026-11-14), and Play/Pause is the shortcut. Up also works while a
+  video plays, when tvOS gives Play/Pause to the video.
+- **"At the top" means the scroller under the pointer or the highlight is
+  at its top**, not only the document (owner, 2026-11-13). A page that
+  scrolls inside an inner area must not raise the toolbar while that area
+  can still scroll up. Check on the TV before it ships.
+- **Expanded lasts until you leave it.** Down, Back or the end of the
+  Play/Pause cycle send focus back to the page. No timer collapses it
+  (owner, 2026-11-13). On the start page the toolbar stays.
+- **The pill shows on a site change and while loading, then hides**
+  (owner, 2026-11-13). No scroll logic: pages with inner scrollers made
+  it unreliable. The site's name matters at the moment the site changes.
+- **The progress line runs inside the pill** (owner, 2026-11-14), 3 pt, in
+  the accent, as in Safari's address bar.
+- **The pill is not focusable.** It tells you where you are. The page's
+  focus passes under it.
+- **The pill takes the site's colour** (60%, only where its text reads on
+  it), as today's capsule does. The mode name leaves the pill.
 
 ### The page menu
 
@@ -534,18 +630,27 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 7. Top and Bottom, in one row
 8. Block Ads on This Site, with the page's blocked count
 9. Request Desktop Website
-10. Website Settings (opens the full panel: pointer mode, pop-ups,
-    autoplay, JavaScript, the player, site data)
+10. Pointer Mode for this site: Smart Focus, Pointer, Clicks Only
+11. Website Settings (opens the full panel: pop-ups, autoplay,
+    JavaScript, the player, site data)
 
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
+- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% today). The
+  owner's sites fit at that size. Each site keeps its own zoom. A page
+  with a fixed width over about 1,100 px scrolls sideways at 175%; its
+  own zoom or Fit to Width covers it.
+- **Pointer Mode is how you ask for the pointer** (owner, 2026-11-13). The
+  choice is kept per site, as the per-site Pointer Mode is today.
 - **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this
   menu).
-- **No Translate and no Summarize.** tvOS has no translation API
-  ([`docs/ROADMAP.md`](docs/ROADMAP.md)); nothing here summarizes.
+- **Translate waits on a test.** The Translation framework is in the tvOS
+  27.2 SDK and not marked unavailable, so the roadmap's "not possible" may
+  be wrong. If it works on the TV, Translate joins this menu after Find
+  on Page. Nothing here summarizes.
 - **Use the system `Menu` only if it can hold the Zoom row and the phone
   remote can press its items; otherwise one panel on the system's
   glass.** Stage 5 probes both. The same test applies to every held-Select
@@ -554,48 +659,81 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 ### The sidebar
 
-A glass panel on the leading edge, 490 pt wide with 410 pt of content,
-opened with the toolbar's first button. The page under it is dimmed with
-`scrim-modal` and does not reflow.
+A glass panel on the leading edge that lists the open tabs (owner,
+2026-11-13). It opens from the toolbar's first button and as the second
+step of the Play/Pause cycle. The page under it is dimmed with
+`scrim-modal` and does not reflow; the toolbar stays, beside it.
 
-1. The profile: its picture and name. Select opens the profile menu
-   (other profiles, Guest, Manage Profiles).
-2. Tabs, with the count
-3. Private, with the count when there are private tabs
-4. Bookmarks
-5. History
-6. Settings, at the bottom
+Top to bottom:
 
-- **Rows are 66 pt, Body, a symbol then the name.** The place you are in
-  shows the accent wash (selected); the focused row shows the system's
-  highlight.
-- **Reading List and tab groups have no row** until the app has them. A
-  row that opens nothing is worse than no row.
+1. The profile: its picture and name. Select opens the profile menu.
+   Hidden until a second profile exists (owner, 2026-11-14).
+2. A segmented switch, "7 Tabs | Private 2": the same control as All
+   Tabs' header, built so tab groups can join it later.
+3. New Tab ("New Private Tab" on the Private side). It never scrolls
+   away.
+4. The tab rows, scrolling.
+5. Bookmarks, History and Settings, pinned at the bottom.
+
+- **Width: 640 pt, with 560 pt of content**, a third of the screen. A
+  narrow one (490 and 410 pt) is compared on the TV in stage 7. At 560 pt
+  a title gets about 29 characters, at 410 pt about 19 (arithmetic).
+- **A tab row** is 66 pt: the site's icon at 40 pt, the title in Body on
+  one line (the host when there is no title), and a trailing glyph only
+  for sound or loading. No close button and no picture. An empty tab's
+  row reads "Start Page".
+- **A long title scrolls sideways while its row has focus**, if tvOS
+  offers that for a label; otherwise it truncates.
+- **About eight rows fit with one profile, seven with the profile row**
+  (arithmetic on 960 pt of safe height). A row cut off at the pinned block
+  says the list scrolls.
+- **Focus lands on the current tab's row.** It carries the accent wash.
+- **The focused tab's saved picture shows large behind the sidebar**, in
+  the dimmed area, so a title can be checked against its page. A tab
+  without a picture changes nothing there.
+- **Private titles never show on the normal side.** The sidebar opens on
+  the side of the current tab. The Private side takes the private chrome.
+  An empty Private side shows only New Private Tab.
+- **Hold Select on a tab row:** Close Tab, Close Other Tabs, Move, Add
+  Bookmark, Show All Tabs. After a close, focus goes to the next row and
+  the sidebar stays open. Move lifts the row; Up and Down carry it, Select
+  drops it, Back cancels.
+- **One tab order** for this list and for All Tabs.
+- **Select on a tab row** shows that tab and closes the sidebar and the
+  toolbar.
+- **Bookmarks, History and Settings** rows are 66 pt, a symbol then the
+  name. A screen opened from them closes back to the sidebar.
+- **Reading List and tab groups have no place yet.** A row that opens
+  nothing is worse than no row.
 - **Private uses the hand symbol**, Apple's sign for privacy features,
   instead of the crossed eye.
-- **The sidebar is the top layer.** It covers the toolbar's leading end,
-  and the toolbar dims with the page until the sidebar closes.
-- **Back closes the sidebar.** A screen opened from it closes back to it.
+- **Left at the leading edge may open the sidebar**, as in the TV app. To
+  try in stage 7.
 
-### The tab overview
+### All Tabs
 
-A full-screen native screen: a header, then a grid of 16:9 page cards,
-four to a row.
+The grid of page pictures stays beside the sidebar's list (owner,
+2026-11-13). Pictures tell similar tabs apart, and Close All and Reopen
+Closed live here. It opens from the toolbar's last button and from Show
+All Tabs.
 
-- **Header:** "Tabs" in Title 2; a segmented control, "N Tabs" and
-  "Private"; then New Tab and a More menu (Reopen Closed Tab, Close All
-  Tabs).
+- **Header:** "All Tabs" in Title 2; the "7 Tabs | Private 2" switch;
+  then New Tab and a More menu (Reopen Closed Tab, Close All Tabs).
+- **Grid:** 16:9 page cards, four to a row.
 - **Focus opens on the current tab's card.** Today it opens on the first.
 - **The current tab** has an accent dot before its title. It does not
   grow and has no outline.
-- **Close:** Play/Pause on the focused card, or hold Select for the menu
-  (Close Tab, Close Other Tabs, Add Bookmark). No close button appears on
-  focus: visionOS added a two-stage reveal because people closed tabs by
+- **Close:** hold Select on a card; Close Tab is the first item, then
+  Close Other Tabs and Add Bookmark. No close button appears on focus:
+  visionOS added a two-stage reveal because people closed tabs by
   accident, and a TV has no hover to stage it with.
+- **Play/Pause returns to the page** (owner, 2026-11-13), as everywhere in
+  the cycle. It does not close a tab; a slip there would cost one.
 - **A swipe up does not close a card** (owner, 2026-11-12). Up must
   reach the header.
-- **Private tabs live in their own segment**, on `surface-private`. A
-  card needs no Private badge and its picture is not tinted.
+- **Private tabs live on their own side of the switch**, on
+  `surface-private`. A card needs no Private badge and its picture is not
+  tinted.
 
 ### The search screen
 
@@ -605,7 +743,8 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent Searches.
+2. Before you type: Favorites as site tiles, then Recent Searches. This
+   is what lets the toolbar go without a Home button (owner, 2026-11-13).
 3. While you type, in this order: a Quick Website Search row when the
    first word is a keyword; the top hit (a site: icon, title, host);
    Bookmarks and History; the search engine's suggestions; "Find on This
@@ -619,25 +758,30 @@ address. Top to bottom:
 
 ### The start page
 
-What a new tab shows: the toolbar, expanded, over shelves.
+What an empty or new tab shows: the toolbar, expanded, over shelves.
 
-1. Favorites (site tiles, up to two rows)
-2. Continue Watching (page cards with a progress bar; never in a private
-   tab)
+1. Continue Watching, first when it holds anything (page cards with a
+   progress bar; never in a private tab)
+2. Favorites (site tiles, up to two rows)
 3. Frequently Visited (site tiles, one row)
 4. Recently Closed (text cells)
 
 Privacy Report is not on the start page (owner, 2026-11-12); it waits in
 ROADMAP's Later list.
 
+- **Continue Watching comes first** (owner, 2026-11-14). On a TV the
+  video you left is the likeliest reason to open the browser.
+- **The app opens on the last tab**, where you left it (owner,
+  2026-11-14). The start page shows only in a new tab.
 - **The wordmark, the greeting, the clock, the search card and the Browse
   row go.** The toolbar now holds search and every destination, and Apple
   TV shows the time itself.
 - **The start page is what an empty or new tab shows**, as in Safari
   (owner, 2026-11-12). It is no longer a second home laid over a tab that
-  has a page, and the toolbar has no Home button: favourites are one
-  Select away on the search screen, and New Tab opens the start page.
-- **Focus starts on the first favourite**; with none, on the address.
+  has a page, and the toolbar has no Home button: Favorites are on the
+  search screen before you type, and New Tab opens the start page.
+- **Focus starts on the first item of the first shelf**; with no shelf,
+  on the address.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.
@@ -693,12 +837,13 @@ Where focus starts, and where it returns:
 
 | Event | Focus goes to |
 | --- | --- |
-| Launch, a new tab | The first favourite; with none, the address |
-| A page finishes opening | The page (the pointer or the link ring) |
+| Launch | The last tab's page |
+| A new tab | The first item of the first shelf; with none, the address |
+| A page finishes opening | The page: smart focus's highlight, or the pointer |
 | The toolbar expands on a page | The address |
 | Up from the start page's first shelf | The control straight above |
-| The sidebar opens | The row of the place you are in |
-| The tab overview opens | The current tab's card |
+| The sidebar opens | The current tab's row |
+| All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |
 | The search screen opens | The keyboard |
 | A panel opens | Its first row; a list of choices opens on the chosen one |
@@ -707,49 +852,87 @@ Where focus starts, and where it returns:
 
 ### The remote
 
-The page's inputs (the pointer, Links mode, Scroll and Drag mode, the
-held-Select mode cycle, clicks) do not change. What changes is what
-opens the chrome.
+| Input | On a page | In the toolbar | Start page | Sidebar | All Tabs | Menus, panels |
+| --- | --- | --- | --- | --- | --- | --- |
+| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls | Moves focus | Moves focus | Moves focus | Moves focus | Moves focus |
+| Up, at the top | Raises the toolbar | | To the toolbar | | To the header | |
+| Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
+| Hold Select | Open: settled by the trial (see below) | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
+| Play/Pause | To the toolbar, focus on the address | To the sidebar | To the toolbar | To the page | To the page | To the page |
+| Hold Play/Pause | The focused video in the native player (as today) | | | | | |
+| Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To the toolbar | Closes it | One level back |
+| Down | Next link below, or scrolls | Back to the page | Into the shelves | Moves focus | Moves focus | Moves focus |
+| Siri button | System | System | System | System | System | Dictates into the search field |
+| TV button | System (Picture in Picture's options while a small window plays) | System | System | System | System | System |
 
-| Input | On a page | In the toolbar | Start page | Tab overview | Sidebar, menus, panels |
-| --- | --- | --- | --- | --- | --- |
-| Select | Click (as today) | Activates | Activates | Opens the tab | Activates |
-| Hold Select | Mode cycle, or grab (as today) | The control's menu (table above) | The tile's menu | The card's menu | A row's menu where it has one |
-| Back | Back a page; on a tab's first page closes the tab if another tab opened it, else expands the toolbar | Focus back to the page; on the start page, closes the empty tab if there are others, else tvOS leaves the app | Focus to the toolbar | Closes it | One level back |
-| Play/Pause | Expands the toolbar, focus on the address | Collapses it | Focus to the address | Closes the focused tab | Free (Tab History: open in a new tab) |
-| Hold Play/Pause | The video under the pointer in the native player (as today) | | | | |
-| Up, past the page's top | Expands the toolbar | | To the toolbar | To the header | |
-| Down | (the pointer) | Focus back to the page | Into the shelves | | |
-| Siri button | System | System | System | System | Dictates into the search field |
-| TV button | System (Picture in Picture's options while a small window plays) | System | System | System | System |
-
-- **Play/Pause is "show the browser's controls"**, as it is "show the
-  menu" today, so nobody relearns the button.
-- **Back peels one layer**, and on a page it still means "back a page".
-  tvOS's own rule (Back returns focus to the tab bar) applies where the
-  screen is native: the start page.
-- **Back on a tab's first page does what Safari does** (owner,
-  2026-11-12): a tab that another tab opened (a link in a new tab, a
-  page's `window.open`) closes, and you are back on the tab that opened
-  it. Any other tab stays, and Back shows the toolbar. Today Back closes
-  the tab whenever other tabs exist, or goes to the start page.
-- **"Up past the top"** means: the page is scrolled to its top, the
-  pointer (or the ring, or Scroll mode) is already at the top edge, and
-  you push up again by at least one Links-mode step (260 touch points).
-  tvOS apps reveal the tab bar the same way.
+- **Play/Pause cycles** (owner, 2026-11-13): the page, then the toolbar
+  with focus on the address, then the sidebar with the toolbar still
+  there, then the page again. Back steps the other way, one step at a
+  time. From any other screen Play/Pause returns to the page.
 - **While page media plays, tvOS gives Play/Pause to the media**
-  (docs/bugs/2026-11-08-held-play-pause-missed.md). Back on a first page
-  and Up past the top still reach the toolbar, which the old menu could
-  not offer.
-- **Back in the toolbar of an empty tab** closes that tab when there are
-  others, else tvOS leaves the app. The owner's answer covers a tab with
-  a page; this case is our reading of it.
+  (docs/bugs/2026-11-08-held-play-pause-missed.md). Up at the top and
+  Back on a first page still reach the toolbar.
+- **Back on a page is "back a page".** On a tab's first page (owner,
+  2026-11-12 and 2026-11-13):
+  - a tab that another tab opened closes, and you are back on the tab
+    that opened it. A New Tab counts as opened by the tab you were on
+    until it loads a page;
+  - any other tab stays, and Back raises the toolbar. A second Back right
+    after it leaves the app, as Back does at the top level of any tvOS
+    app;
+  - which tab opened which is not kept across a relaunch.
+- **Back in the toolbar collapses it** when Up or Play/Pause raised it.
+- **Back on an empty tab that no tab opened** (owner, 2026-11-14): with
+  other tabs open it closes this tab and returns to the previous one; as
+  the only tab it leaves the app.
+- **Tab History keeps its own Play/Pause** (open the focused page in a
+  new tab, owner 2026-11-09) until the owner says otherwise; it is the one
+  screen where Play/Pause does not return to the page.
 - The phone remote's Menu button does what Play/Pause does.
+
+### Smart focus and the pointer
+
+Smart focus is the default way to use a page (owner, 2026-11-13). It is
+Links mode refined, and it replaces the pointer as what a new profile
+gets.
+
+- **A swipe or an arrow moves focus to the next link, button, field or
+  video in that direction.** When nothing is on screen that way, the page
+  scrolls. Select clicks. Scroll mode folds into this.
+- **No mode is shown.** There is no mode name on screen and no toast for
+  the default.
+- **The highlight slides** from one element to the next and takes its
+  shape (owner, 2026-11-14): an accent outline with the element's own
+  corner radius. Under Reduce Motion it cross-fades.
+- **Each move plays the tvOS focus click**, if tvOS lets an app play that
+  sound. Check first; without it the highlight moves in silence.
+- **The pointer and Clicks Only are entered on purpose**: Pointer Mode in
+  the page menu, kept per site. They are for pages smart focus cannot
+  serve, such as a map or a canvas.
+- **What held Select does on a page is not settled.** Today it steps
+  through the modes. A trial on the owner's own sites on the TV settles
+  it, with long text without links, custom video players, overlays and
+  iframes. The current modes stay in the code until then.
+- **Research, not design yet:** where a page offers nothing to focus (a
+  canvas, a player drawn as one picture), a screenshot read by Apple's
+  Vision framework on the TV could offer text and button-like areas as
+  targets. Nothing would leave the TV.
+- **The pointer disc, the link ring and the scroll anchor** keep their
+  current drawing; stage 1 moves their sizes and colours into the token
+  module and adds them here.
+
+### Teaching
+
+- **No tutorial screen** (owner, 2026-11-14). The Remote Controls Guide
+  no longer opens at a profile's first launch; it stays in Settings.
+- **One hint, once:** a toast such as "Swipe up for the toolbar", shown
+  for 6 s on the first page a profile opens.
 
 ### Private browsing
 
-- Chrome uses `chrome-tint-private`; native screens use
-  `surface-private`.
+- Native screens use `surface-private`. Chrome is the system's glass; if
+  the tint is needed, private chrome takes `chrome-tint-private`.
+- The sidebar's and All Tabs' Private side take the same look.
 - The address field and the reading pill show the hand symbol and
   "Private" before the host.
 - No purple pill, no purple tint on thumbnails.
@@ -758,8 +941,14 @@ opens the chrome.
 
 ### Profiles
 
+- **With one profile, nothing about profiles shows** (owner, 2026-11-14):
+  no row in the sidebar, no switcher, no picker. Settings keeps Add
+  Profile.
 - The profile's picture is a circle with its accent as a 4 pt ring; the
   sidebar's first row and the profile picker use the same picture.
+- **Deleting a synced profile deletes it on every Apple TV** (owner,
+  2026-11-13), and the question says so: "This deletes the profile on all
+  your Apple TVs". Profiles with a PIN do not sync.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
 - The PIN pad's keys sit on one grid, bottom row included.
@@ -777,8 +966,8 @@ opens the chrome.
 - **The phone remote must be able to press them.** By itself a phone
   press does nothing on a system alert
   (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md). A private
-  trigger, checked at run time, runs the pressed button's action; it is
-  being built on another branch.
+  trigger, checked at run time, runs the pressed button's action; it
+  landed with merge `04d06f6`.
 - **`TVDialog` is the fallback only.** Where the trigger is missing at run
   time, the app shows its own SwiftUI dialog, which copies the alert's
   size and order (`DialogLayout` in BrowserCore). This file does not
@@ -789,7 +978,8 @@ opens the chrome.
   phone?", trusted rules) keeps `tvOnly.` identifiers, so no phone lists
   or presses its buttons.
 - **Toasts** are one glass capsule, bottom centre, Callout, 2.5 s, one at
-  a time. They report a mode change or a result; they never ask.
+  a time. They report a result or give the one-time hint; they never
+  ask.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next.
 - **A page that cannot load gets a native error screen**: a symbol, the
@@ -813,12 +1003,6 @@ its title; a video in Continue Watching is a 16:9 card with a progress
 bar. Guest, PIN profiles and private tabs put nothing there. The layouts
 are being built separately.
 
-### The pointer and the ring
-
-The pointer disc, the link ring and the scroll anchor keep their current
-drawing; stage 1 moves their sizes and colours into the token module and
-adds them here. The ring uses the accent.
-
 ## Accessibility
 
 - **Larger Text (tvOS 27).** All text uses text styles. At the
@@ -826,22 +1010,25 @@ adds them here. The ring uses the accent.
   4 → 3, text cells 3 → 2. A row whose value no longer fits puts the value
   under the label. The toolbar keeps its size and truncates the host.
   Below tvOS 27 the sizes are the table's.
+- **Light and Dark.** Every screen is checked in both, with each setting
+  below.
 - **Reduce Transparency.** The system draws its glass frosted or opaque.
-  Our tinted surfaces use `chrome-opaque` with a `hairline` edge.
+  A surface we tint uses `chrome-opaque` with a `hairline` edge.
 - **Increase Contrast.** Chrome gets a `hairline-contrast` edge,
-  `secondary` text becomes 80% white, and the selected wash gains a 2 pt
-  accent outline.
+  `secondary` text becomes 80% of `primary`, and the selected wash gains
+  a 2 pt accent outline.
 - **Reduce Motion.** No lift or growth: focus cross-fades to the
   highlighted look. The toolbar and the pill fade in and out and do not
-  morph. Shelves do not ease.
+  morph. Shelves do not ease. The smart-focus highlight cross-fades.
 - **VoiceOver.** Every toolbar control has a name and, for a switch, a
-  value. On a page VoiceOver uses Links mode, as today.
+  value. On a page VoiceOver uses smart focus and speaks the focused
+  element's name, as Links mode does today.
 - **Colour is never the only sign**: on is a wash and a filled symbol,
   private is a word, destructive is a word and a glyph, loading is a line
   and the Stop symbol.
-- **Hold gestures always have a second way**: every held-Select menu
-  item is also reachable by pressing (the tab overview, the sidebar, the
-  page menu).
+- **Hold gestures have a second way where one exists**: New Private Tab,
+  Reopen Closed Tab and Tab History are also reachable by pressing. Close
+  Tab is the exception the owner chose: it needs the held menu.
 
 ## What we do not copy
 
@@ -849,13 +1036,13 @@ adds them here. The ring uses the accent.
 | --- | --- | --- |
 | visionOS | Highlight by gaze, with no focus | tvOS always has one focused item; the focus engine is the platform |
 | visionOS | Curved windows, depth between toolbar and window | A TV is flat; depth here would be decoration |
-| visionOS | Controls that appear on hover (the tab's close button, labels, the expanding tab bar) | No hover on a TV; hidden controls cannot be found. Close is Play/Pause or the held menu |
+| visionOS | Controls that appear on hover (the tab's close button, labels, the expanding tab bar) | No hover on a TV; hidden controls cannot be found. Close is in the held menu |
 | visionOS | White circle for a toggled button | It is tvOS's focus look |
 | visionOS | Spatial browsing, 3D models, environments, drag a tab out to a window | No such hardware or windows |
 | iPadOS | Tabs in the toolbar (the compact tab bar) | A row of tabs adds focus stops between you and the page |
 | iPadOS | Pull to refresh, pinch, drag and drop | No touch screen |
-| iPadOS | Light appearance | A TV in a dim room; one appearance to verify |
-| iPadOS, visionOS | Tab groups, Reading List, iCloud Tabs, Shared with You, Translate, Summarize | Not in the app, or not possible on tvOS. They get a place when they exist |
+| iPadOS, macOS | A collapsed, icon-only rail of tabs | It would take about 100 pt from every page and video; the sidebar here is an overlay that closes |
+| iPadOS, visionOS | Tab groups, Reading List, iCloud Tabs, Shared with You, Summarize | Not in the app. They get a place when they exist; the tab switch is built so groups can join it |
 | Safari | The name, the compass, Apple's artwork | The app is "Web Browser" |
 
 ## Tokens in code
@@ -863,7 +1050,7 @@ adds them here. The ring uses the accent.
 Not built yet; this is the contract stage 1 implements.
 
 - One dependency-free file in `Packages/BrowserCore` transcribes this
-  front matter. The app, the Top Shelf extension and the UIKit host read
+  front matter, with the Light and the Dark value of every colour. The app, the Top Shelf extension and the UIKit host read
   it. `Browser/UI/Components.swift`'s `Theme` becomes a thin SwiftUI
   mapping over it.
 - A BrowserCore test parses this file's front matter and compares it with
@@ -879,12 +1066,13 @@ Not built yet; this is the contract stage 1 implements.
 
 Linter: `@google/design.md` has not been run on this file; the repo does
 not have it installed. The front matter adds two groups the spec may not
-know, `focus` and `motion`, and uses `rgba()` values. Stage 1 runs the
+know, `focus`, `motion` and `zoom`, and uses `rgba()` values. Stage 1 runs the
 linter and records its version, date and warnings here.
 
 ## Do's and Don'ts
 
 - Do keep the page full screen and bring chrome only on request.
+- Do check every screen in Light and in Dark.
 - Do put every control in its fixed place, and dim it when it does not
   apply.
 - Do take glass, focus effects, alerts, menus, the keyboard and the
