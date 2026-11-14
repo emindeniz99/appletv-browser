@@ -1076,7 +1076,9 @@ struct ControlsGuideView: View {
 
     var body: some View {
         PanelContainer(title: "Siri Remote Controls", dismiss: dismiss) {
-            VStack(alignment: .leading, spacing: 30) {
+            // Inside the safe area in English and Turkish: the panel draws the
+            // safe area, so no padding of its own above or below.
+            VStack(alignment: .leading, spacing: CGFloat(SpacingToken.lg.value)) {
                 ForEach(rows.indices, id: \.self) { index in
                     let row = rows[index]
                     HStack(alignment: .firstTextBaseline, spacing: 36) {
@@ -1102,9 +1104,7 @@ struct ControlsGuideView: View {
                     .accessibilityIdentifier("controlsGuide.start")
                     Spacer()
                 }
-                .padding(.bottom, 60)
             }
-            .padding(.top, 20)
         }
         .onPlayPauseCommand(perform: openMenu)
     }

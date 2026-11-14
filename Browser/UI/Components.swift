@@ -411,7 +411,9 @@ struct PanelLayout<Content: View, Accessory: View>: View {
             // Up from content anywhere below and hands focus to the buttons.
             .focusSection()
             if let column = width.points {
-                content().frame(maxWidth: column, alignment: .topLeading)
+                // A focused row grows past the column on both sides, with its shadow; the list
+                // must not cut its trailing end at the column's edge.
+                content().frame(maxWidth: column, alignment: .topLeading).scrollClipDisabled()
             } else {
                 content()
             }

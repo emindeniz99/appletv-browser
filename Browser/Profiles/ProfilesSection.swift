@@ -128,6 +128,8 @@ private struct RecentlyDeletedSection: View {
         .confirmationDialog(
             Text(verbatim: chosen?.profile.name ?? ""),
             isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+            // The dialog names the profile it acts on.
+            titleVisibility: .visible,
             presenting: chosen
         ) { entry in
             Button(String(localized: "profiles.restore", defaultValue: "Restore")) {
