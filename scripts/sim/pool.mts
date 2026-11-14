@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
-  tv: ['WB-Pool-tv1', 'WB-Pool-tv2', 'WB-Pool-tv3'],
+  tv: ['WB-Pool-tv1', 'WB-Pool-tv2', 'WB-Pool-tv3', 'WB-Pool-tv4'],
   ios: ['WB-Pool-ios1'],
 };
 /** Each pool simulator's phone-remote ports: n, n + 1 and n + 2 over TCP and UDP (`RemotePorts` in
@@ -36,7 +36,11 @@ export const portBases: Record<string, number> = {
   'WB-Pool-tv2': 47821,
   'WB-Pool-ios1': 47831,
   'WB-Pool-tv3': 47841,
+  'WB-Pool-tv4': 47851,
 };
+/** The Apple TV simulators run slim (docs/testing.md#slim-simulators): this SimSlim profile keeps
+ * off the background services the browser's tests never use, which halves a simulator's memory. */
+export const slimProfile = new URL('./slim-tv.json', import.meta.url).pathname;
 const device: Record<Kind, [type: string, runtime: string]> = {
   tv: ['Apple TV 4K (2nd generation)', 'com.apple.CoreSimulator.SimRuntime.tvOS-27-2'],
   ios: ['iPhone 17 Pro', 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'],
@@ -153,6 +157,7 @@ export class Pool {
         this.tools.log(`created ${name} (${udid})`);
         sim = { name, udid, state: 'Shutdown' };
       }
+      if (kind === 'tv') this.slim(sim);
       this.xcrun('simctl', 'bootstatus', sim.udid, '-b');
       // A holder that never released (its session ended) left its apps behind.
       if (!renewal) this.clean(sim.udid);
@@ -163,6 +168,25 @@ export class Pool {
     } catch (error) {
       if (!renewal) this.devlock('release', lock(name));
       throw error;
+    }
+  }
+
+  /** Makes an Apple TV simulator slim with `slimProfile`. A shut-down one gets the profile before it
+   * boots, so its first boot already starts none of those services; a booted one is only checked,
+   * and slimmed again (a reboot) if it drifted, as after an erase. Without simslim, or if slimming
+   * fails, the simulator runs stock: the pool must not stop working over memory. */
+  private slim(sim: Simulator): void {
+    if (this.tools.run('simslim', ['--version']).status !== 0) {
+      this.tools.log('simslim is not installed: the simulator runs stock (docs/testing.md#slim-simulators)');
+      return;
+    }
+    const booted = sim.state === 'Booted';
+    if (booted && this.tools.run('simslim', ['verify', sim.udid, '--profile', slimProfile]).status === 0) return;
+    this.tools.log(`slimming ${sim.name}${booted ? ' (it reboots)' : ''}`);
+    const args = ['on', sim.udid, '--profile', slimProfile, ...(booted ? [] : ['--preserve-boot-state'])];
+    const result = this.tools.run('simslim', args);
+    if (result.status !== 0) {
+      this.tools.log(`simslim on failed, the simulator runs stock: ${(result.stderr || result.stdout).trim()}`);
     }
   }
 
