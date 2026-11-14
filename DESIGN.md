@@ -1114,6 +1114,15 @@ gets.
 - **A swipe or an arrow moves focus to the next link, button, field or
   video in that direction.** When nothing is on screen that way, the page
   scrolls. Select clicks. Scroll mode folds into this.
+- **Select acts only on what is highlighted** (owner's trial, 2026-11-14).
+  With no highlight on screen, Select brings the highlight back and clicks
+  nothing.
+- **A dialog keeps the highlight.** While a modal covers the page, the
+  arrows move only among the modal's own controls, its close button
+  included, even when the button sits inside a larger link.
+- **A player is one stop.** A play poster, a player in a frame and a video
+  under its own controls are each one element for the highlight, and
+  Select starts it.
 - **No mode is shown.** There is no mode name on screen and no toast for
   the default.
 - **The highlight slides** from one element to the next and takes its
