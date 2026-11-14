@@ -176,6 +176,12 @@ nonisolated final class LinkModeTests: XCTestCase {
         for _ in 0..<presses {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.5)
+            // Up with nothing above the highlight and the page at its top raises the toolbar
+            // (design stage 6a); Down from it is the page again, the highlight where it was.
+            if button == .up, ToolbarPath.focusedControl(app).exists {
+                XCUIRemote.shared.press(.down)
+                Thread.sleep(forTimeInterval: 0.5)
+            }
             let label = ringLabel(app)
             if labels.contains(label) { return true }
             seen.append(label)

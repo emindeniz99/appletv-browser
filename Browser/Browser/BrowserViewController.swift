@@ -99,6 +99,7 @@ final class BrowserViewController: UIViewController {
     /// toolbar control the screen was opened from, which UIKit puts focus back on
     /// (`focusShownTabIfLeftInToolbar`).
     private var focusShownTabAfterScreen = false
+    private var isCheckingLeftFocus = false
     /// What the pill last saw of the shown tab, to tell a new site and a load's start and end.
     private var pillSite: String?
     private var pillSawLoading = false
@@ -2551,11 +2552,16 @@ final class BrowserViewController: UIViewController {
     /// has put focus back (a request made as the dismissal ended was undone, simulator), focus left
     /// on the start page's toolbar goes to the shelves.
     private func focusShownTabIfLeftInToolbar() {
-        guard focusShownTabAfterScreen, presentedViewController == nil else { return }
-        focusShownTabAfterScreen = false
+        guard focusShownTabAfterScreen, presentedViewController == nil, !isCheckingLeftFocus else { return }
+        isCheckingLeftFocus = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let self, self.presentedViewController == nil, self.isStartPageVisible, self.isToolbarFocused
-            else { return }
+            guard let self else { return }
+            self.isCheckingLeftFocus = false
+            // Another screen came up meanwhile (the menu opens the next one as it closes): wait
+            // for that one to close too.
+            guard self.presentedViewController == nil else { return }
+            self.focusShownTabAfterScreen = false
+            guard self.isStartPageVisible, self.isToolbarFocused else { return }
             self.focusShelves()
         }
     }
@@ -2630,6 +2636,9 @@ final class BrowserViewController: UIViewController {
             // the toolbar plays on under it, as under the menu a held Play/Pause opened.
             menuKeepsMediaPlaying = isMediaPlaying
             applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+            // On the start page the toolbar stays; the screens the menu leads to still close back
+            // to the page, as they did when Play/Pause opened the menu from it.
+            focusShownTabAfterScreen = true
             presentMenu()
         }
     }
