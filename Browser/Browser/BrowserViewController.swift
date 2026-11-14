@@ -85,6 +85,10 @@ final class BrowserViewController: UIViewController {
     private let cursor = CursorView()
     /// The reading pill: while a page loads and for 4 s after a site change (`ToolbarMachine`).
     private let pill = ReadingPillView()
+    /// Tell UIKit that the toolbar and the pill float over the shown page's top edge, for the
+    /// scroll edge effect (`applyScrollEdgeEffect`).
+    private let toolbarEdge = UIScrollEdgeElementContainerInteraction()
+    private let pillEdge = UIScrollEdgeElementContainerInteraction()
     let toast = ToastView()
     /// The toolbar, in a hosting controller over the page and not presented, so the page's media
     /// plays on under it (DESIGN.md, The toolbar). When it shows is `toolbar`.
@@ -333,6 +337,12 @@ final class BrowserViewController: UIViewController {
         view.addSubview(host.view)
         host.didMove(toParent: self)
         toolbarHost = host
+        if TestMode.scrollEdgeEffect {
+            toolbarEdge.edge = .top
+            pillEdge.edge = .top
+            host.view.addInteraction(toolbarEdge)
+            pill.addInteraction(pillEdge)
+        }
 
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
@@ -784,6 +794,14 @@ final class BrowserViewController: UIViewController {
         syncContent()
     }
 
+    /// tvOS 26's scroll edge effect: the page fades softly under the toolbar and the pill.
+    private func applyScrollEdgeEffect(to scrollView: UIScrollView) {
+        guard TestMode.scrollEdgeEffect else { return }
+        scrollView.topEdgeEffect.style = .soft
+        toolbarEdge.scrollView = scrollView
+        pillEdge.scrollView = scrollView
+    }
+
     /// Reconciles what's on screen (engine vs. start page, chrome) with the current tab's state.
     private func syncContent() {
         guard let tab = currentTab else { return }
@@ -795,6 +813,7 @@ final class BrowserViewController: UIViewController {
                 for subview in webContainer.subviews { subview.removeFromSuperview() }
                 webView.frame = webContainer.bounds
                 webContainer.addSubview(webView)
+                applyScrollEdgeEffect(to: webView.scrollView)
             }
             setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
         }
