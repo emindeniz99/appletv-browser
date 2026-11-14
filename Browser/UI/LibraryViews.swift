@@ -58,12 +58,9 @@ struct TabSwitcherView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             (isPrivateSide ? Theme.color(.surfacePrivate) : Theme.backdrop).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: StartPageGrid.titleGap) {
-                header
-                content
-            }
-            .padding(.horizontal, StartPageGrid.safeSide)
-            .padding(.top, StartPageGrid.safeTop)
+            // The one panel style: the title on the safe area's top leading corner, the controls
+            // trailing on its line, the grid under it on the full 1760 pt.
+            PanelLayout(title: Text("All Tabs"), width: .full, accessory: { headerControls }, content: { content })
             HintToast(
                 text: "Hold Select to close a tab", spoken: String(localized: "Hold Select to close a tab"),
                 isShown: $hintShown
@@ -90,10 +87,8 @@ struct TabSwitcherView: View {
 
     // MARK: Header
 
-    private var header: some View {
+    private var headerControls: some View {
         HStack(spacing: 30) {
-            Text("All Tabs").font(.title2)
-            Spacer(minLength: 0)
             SegmentSwitch(
                 segments: [
                     SwitchSegment(
@@ -103,7 +98,6 @@ struct TabSwitcherView: View {
                         id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
                         identifier: "tabs.side.private"),
                 ], selection: $side)
-            Spacer(minLength: 0)
             Button {
                 onNewTab(isPrivateSide)
             } label: {
@@ -139,9 +133,6 @@ struct TabSwitcherView: View {
             )
             .accessibilityIdentifier("tabs.more")
         }
-        // The header spans the full width, so as a focus section it catches Up from the cards and
-        // hands focus to its controls.
-        .focusSection()
     }
 
     /// What Close All closes, said in the button: "Close All 2 Tabs", or "Close All Private Tabs" on the
@@ -325,18 +316,22 @@ struct BookmarksView: View {
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(250), spacing: 40), count: 6)
-
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
             if library.bookmarks.isEmpty {
                 emptyState(icon: "star", text: "Press Play/Pause on any page and choose Favorite to save it here.")
             } else {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 50) {
+                    // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
+                    LazyVGrid(
+                        columns: StartPageGrid.columns(
+                            StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                        alignment: .leading, spacing: StartPageGrid.gutter
+                    ) {
                         ForEach(library.bookmarks) { bookmark in
                             SiteTile(
                                 title: bookmark.tileTitle, url: bookmark.url,
+                                subtitle: URLResolver.displayHost(bookmark.url),
                                 badge: bookmark.isFavorite ? "star.fill" : nil, icon: bookmark.icon
                             ) { onOpen(bookmark.url) }
                             .contextMenu {
@@ -360,7 +355,7 @@ struct BookmarksView: View {
                             }
                         }
                     }
-                    .padding(.vertical, 40)
+                    .padding(.vertical, StartPageGrid.titleGap)
                 }
                 .scrollClipDisabled()
                 Text("Press and hold a bookmark for more options.")
@@ -393,7 +388,8 @@ struct HistoryView: View {
     private static let readAllFrom = 40
 
     var body: some View {
-        PanelContainer(title: "History", width: .list, dismiss: dismiss) {
+        // The list keeps the leading 1160 pt column; nothing to list centres on the screen.
+        PanelContainer(title: "History", width: entries.isEmpty ? .full : .list, dismiss: dismiss) {
             if !entries.isEmpty {
                 Button {
                     confirmClear = true

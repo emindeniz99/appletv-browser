@@ -116,6 +116,49 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["menu.tab.1"].exists, "Play/Pause closed a tab")
     }
 
+    /// Bookmarks are site tiles, the start page's cell, and the star badge marks a favourite
+    /// (DESIGN.md, Layout: one object, one cell). Focus opens on the first tile.
+    @MainActor
+    func testBookmarksAreSiteTiles() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.bookmarks")
+        expectFocus(app, notOn: Self.surface, "Bookmarks")
+        // A favourite carries the star badge, which reads "On Start Page" ahead of the title and host.
+        let tile = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'Google, google.com'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Bookmarks has no tile with the title and its host under it")
+        XCTAssertTrue(tile.hasFocus, "focus did not open on the first tile")
+        XCTAssertGreaterThanOrEqual(tile.frame.width, 132, "the tile is narrower than the shared 132 pt icon")
+        XCTAssertLessThanOrEqual(tile.frame.width, 260 + 4, "the tile is wider than the shared 260 pt cell")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after leaving Bookmarks")
+    }
+
+    /// History is a list in the 1160 pt column, and with nothing to list its message centres on the
+    /// screen, not in the column.
+    @MainActor
+    func testHistoryColumnAndEmptyState() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.history")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find on Page'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "History lists no page")
+        XCTAssertLessThanOrEqual(row.frame.width, 1160 + 4, "History rows are wider than the 1160 pt column")
+        // The system's list insets its rows by 20 points inside the column.
+        XCTAssertEqual(row.frame.minX, 100, accuracy: 24, "the column's leading edge is not on the safe area")
+        XCTAssertLessThanOrEqual(row.frame.maxX, 80 + 1160 + 4, "a row runs past the 1160 pt column")
+        let clear = app.descendants(matching: .any)["history.clear.destructive"].firstMatch
+        moveFocus(app, to: clear)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Clear History asked nothing")
+        let confirm = app.alerts.buttons["Clear"].firstMatch
+        moveFocus(app, to: confirm)
+        XCUIRemote.shared.press(.select)
+        let empty = app.staticTexts["Pages you visit will appear here."].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5), "an empty History says nothing")
+        XCTAssertEqual(empty.frame.midX, 960, accuracy: 40, "the empty message is not centred on the screen")
+    }
+
     /// New Tab opens the start page, not the search screen, with focus on the first item of the first
     /// shelf (DESIGN.md, The start page).
     @MainActor

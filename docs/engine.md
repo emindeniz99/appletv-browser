@@ -844,6 +844,15 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   are accessibility custom actions on the card, in the menu's order, so
   VoiceOver lists them and a paired phone, which cannot hold Select, presses
   them as rows under the card ([`remote.md`](remote.md#the-screen-list)).
+  All Tabs draws its header through `PanelLayout`, stage 2's one panel style (the
+  title on the safe area's top leading corner, the controls trailing on its line,
+  the grid on the full 1760 pt), on its own background so the private side can
+  take `surface-private`; Tab History, Bookmarks and History use `PanelContainer`,
+  so every panel has one header position and one inset. Bookmarks is the start
+  page's site tile on the shared cell (six 260 pt columns, host under the title),
+  and the star on a favourite sits on `badge-disc`, a token (black 60%) in place
+  of a typed literal. History is a list in the 1160 pt column; with nothing to
+  list, its message centres on the screen, not in the column.
   The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
   list of segments, so the sidebar of stage 6 uses the same control and a tab
   group can join it), New Tab (a private one on the Private side) and a More
