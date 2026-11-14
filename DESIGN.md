@@ -487,7 +487,10 @@ points and 18 uses of a text style.
   app's shelf titles are plain. A list's section headers in Settings and
   the other panels are the system's own `Form` headers, uppercase and
   grey, as in tvOS's own Settings (checked in the tvOS 27.2 simulator,
-  2026-11-14: General > LANGUAGE & REGION); the app does not draw them.
+  2026-11-14: General > LANGUAGE & REGION); the app does not draw them. History's
+  list is the one exception: a plain `List` draws a large header, so History
+  gives it the same look by hand (uppercase, `secondary`, 29 pt, 24 pt above
+  its first row).
 - **One line, truncated in the middle for hosts and at the end for
   titles.** A host's registrable part is what people check.
 

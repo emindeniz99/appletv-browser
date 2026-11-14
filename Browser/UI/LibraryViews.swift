@@ -388,8 +388,9 @@ struct HistoryView: View {
     private static let readAllFrom = 40
 
     var body: some View {
-        // The list keeps the leading 1160 pt column; nothing to list centres on the screen.
-        PanelContainer(title: "History", width: entries.isEmpty ? .full : .list, dismiss: dismiss) {
+        // The list keeps the leading 1160 pt column; nothing to list centres on the screen, so its
+        // message is drawn over the whole panel, not under the header.
+        PanelContainer(title: "History", width: .list, dismiss: dismiss) {
             if !entries.isEmpty {
                 Button {
                     confirmClear = true
@@ -399,12 +400,10 @@ struct HistoryView: View {
                 .accessibilityIdentifier("history.clear.destructive")
             }
         } content: {
-            if entries.isEmpty {
-                emptyState(icon: "clock", text: "Pages you visit will appear here.")
-            } else {
+            if !entries.isEmpty {
                 List {
                     ForEach(groups, id: \.title) { group in
-                        Section(group.title) {
+                        Section {
                             ForEach(group.entries) { entry in
                                 Button {
                                     onOpen(entry.url)
@@ -424,6 +423,8 @@ struct HistoryView: View {
                                     }
                                 }
                             }
+                        } header: {
+                            groupHeader(group.title)
                         }
                     }
                     if entries.count == limit {
@@ -433,6 +434,11 @@ struct HistoryView: View {
                         }
                     }
                 }
+            }
+        }
+        .overlay {
+            if entries.isEmpty {
+                emptyState(icon: "clock", text: "Pages you visit will appear here.")
             }
         }
         .onAppear(perform: reload)
@@ -447,6 +453,17 @@ struct HistoryView: View {
     private func reload() {
         entries = library.history(limit: limit)
         readAllIDs = Set(entries.dropFirst(min(Self.readAllFrom, max(0, entries.count - 1))).map(\.id))
+    }
+
+    /// The look of Settings' list headers (uppercase, secondary, 29 pt) with room above the first
+    /// row, so the focus platter never touches a descender. A `List` draws its own header large.
+    private func groupHeader(_ title: String) -> some View {
+        Text(title)
+            .textCase(.uppercase)
+            .font(.subheadline)
+            .foregroundStyle(Theme.color(.secondary))
+            .padding(.bottom, 24)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func row(_ entry: HistoryEntry) -> some View {

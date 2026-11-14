@@ -851,8 +851,9 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   so every panel has one header position and one inset. Bookmarks is the start
   page's site tile on the shared cell (six 260 pt columns, host under the title),
   and the star on a favourite sits on `badge-disc`, a token (black 60%) in place
-  of a typed literal. History is a list in the 1160 pt column; with nothing to
-  list, its message centres on the screen, not in the column.
+  of a typed literal. History is a list in the 1160 pt column, its group headers in Settings' look
+  (uppercase, secondary, 29 pt, room above the first row); with nothing to
+  list, its message is drawn over the whole panel and centres on the screen.
   The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
   list of segments, so the sidebar of stage 6 uses the same control and a tab
   group can join it), New Tab (a private one on the Private side) and a More

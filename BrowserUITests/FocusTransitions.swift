@@ -157,6 +157,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         let empty = app.staticTexts["Pages you visit will appear here."].firstMatch
         XCTAssertTrue(empty.waitForExistence(timeout: 5), "an empty History says nothing")
         XCTAssertEqual(empty.frame.midX, 960, accuracy: 40, "the empty message is not centred on the screen")
+        // The icon and message together centre on the screen (540), so the message sits 70 below it.
+        XCTAssertEqual(empty.frame.midY, 610, accuracy: 20, "the empty message is centred under the header, not on the screen")
     }
 
     /// New Tab opens the start page, not the search screen, with focus on the first item of the first
