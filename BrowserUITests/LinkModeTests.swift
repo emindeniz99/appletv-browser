@@ -91,10 +91,10 @@ nonisolated final class LinkModeTests: XCTestCase {
         let app = launch(page: "/links?kind=form")
         // The form's row is at the top, above the pointer's starting place in the middle; Up lands
         // on whichever of its elements is nearest the middle, which depends on the zoom (Send at
-        // 100%, the select at 175%), and Left walks the row to the field. The select's name is the
-        // text of its options (`PageFunctions.linkName`), "One Two".
+        // 100%, the select at 175%), and Left walks the row to the field. The select's name is its
+        // chosen option (`PageFunctions.linkName`), "One", not every option's text.
         XCTAssertTrue(
-            press(.up, app, until: ["Your name", "One Two", "Agree", "Send"], presses: 10), "Up never reached the form")
+            press(.up, app, until: ["Your name", "One", "Agree", "Send"], presses: 10), "Up never reached the form")
         XCTAssertTrue(press(.left, app, until: ["Your name"], presses: 5), "Left never reached the field")
         var seen: Set<String> = []
         for _ in 0..<4 {
@@ -126,6 +126,88 @@ nonisolated final class LinkModeTests: XCTestCase {
             XCUIRemote.shared.press(.down)
             expectRing(app, "After the frame", "Down out of the frame on \(page)")
         }
+    }
+
+    // MARK: The owner's site trial, 2026-11-14
+
+    /// Down with nothing that way scrolls the page, and the ring's element with it, off screen.
+    /// Select then shows the ring instead of clicking: it used to click where the element had
+    /// been, on whatever the scroll had brought there (here a paragraph, which reports itself).
+    @MainActor
+    func testSelectWithNoRingOnScreenDoesNotClick() {
+        let app = launch(page: "/links?kind=gap")
+        expectRing(app, "Top link", "the ring starts on the page's first link")
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 0.8)
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "none", "Select clicked with no ring on screen")
+    }
+
+    /// A display: none menu of 7,000 items before the content used up the scan's budget, and
+    /// Down never reached a tile, only scrolled.
+    @MainActor
+    func testRingReachesContentAfterALargeHiddenMenu() {
+        let app = launch(page: "/links?kind=hidden-menu")
+        expectRing(app, "Logo", "the ring starts on the logo")
+        XCTAssertTrue(press(.down, app, until: ["Tile 1", "Tile 2", "Tile 3"], presses: 3), "Down never reached a tile")
+    }
+
+    /// The three player shapes are each one target, reached from above and below, and Select
+    /// starts each: a click-to-play poster, a frame from another origin that is all play layer,
+    /// and a video under its own controls layer (the click lands on the layer).
+    @MainActor
+    func testPlayersAreTargetsAndSelectStartsThem() {
+        let app = launch(page: "/links?kind=player")
+        expectRing(app, "Above the players", "the ring starts above the players")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Play poster", "Down onto the poster")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Play in frame", "Down onto the player frame")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Video C", "Down onto the video")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "layer", "Select did not reach the video's controls layer")
+        closeMenu(app)
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Play in frame", "Up onto the player frame")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "frame-play", "Select did not start the framed player")
+        closeMenu(app)
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Play poster", "Up onto the poster")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "poster", "Select did not click the poster")
+    }
+
+    /// A modal that lets clicks through round its panel: the ring stays in the modal whatever
+    /// the arrows, reaches the close button in the corner of the panel's one big link, and once
+    /// the modal is closed, the page.
+    @MainActor
+    func testRingStaysInAModalAndReachesItsCloseButton() {
+        let app = launch(page: "/links?kind=modal")
+        expectRing(app, "Promo", "the ring starts on the modal's link")
+        var seen: Set<String> = []
+        for button in [XCUIRemote.Button.down, .down, .left, .up, .up, .right] {
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.6)
+            seen.insert(ringLabel(app))
+        }
+        XCTAssertTrue(seen.isSubset(of: ["Promo", "Close"]), "the ring left the modal: \(seen)")
+        XCTAssertTrue(press(.down, app, until: ["Promo"], presses: 3), "Down from Close never got back to Promo")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Close", "Up from the big link onto its close button")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "close", "Select did not click Close")
+        closeMenu(app)
+        XCTAssertTrue(
+            press(.down, app, until: Set((1...18).map { "Card \($0)" }), presses: 4), "the page after the modal")
     }
 
     // MARK: Helpers

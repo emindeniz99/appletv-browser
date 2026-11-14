@@ -481,15 +481,41 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   out: disabled and `inert` elements, ones not drawn (`visibility: hidden`,
   an opacity under 0.05 on them or an ancestor, no box of 2 by 2 pixels),
   ones an `overflow: hidden` ancestor clips away entirely (a closed menu, a
-  carousel's other slides), a `<label>` whose control is drawn, `onclick`
-  and pointer-cursor elements larger than 60% of the screen, and elements
-  on screen that something else covers. Covered by a fixed or sticky bar
-  under 40% of the screen's height (a header, a cookie bar) does not count:
-  a scroll brings the element out. A dialog's full-screen backdrop does, so
-  the ring stays in the dialog. Elements in a box that scrolls on its own
-  but scrolled out of it are kept, as are elements off screen. Only two
-  screens above and three below are listed, at most 6,000 elements looked
-  at.
+  carousel's other slides), a `<label>` whose control is drawn, elements
+  with `pointer-events: none` (a click goes through them; a `<video>` is
+  kept, since its controls layer takes the click), and elements on screen
+  that something else covers. Covered by a fixed or sticky bar under 40% of
+  the screen's height (a header, a cookie bar) does not count: a scroll
+  brings the element out. A `<video>` under a layer that lies within its
+  own box (its controls) does not count either. Elements in a box that
+  scrolls on its own but scrolled out of it are kept, as are elements off
+  screen. Only two screens above and three below are listed.
+- **The scan's cost.** At most 6,000 elements are looked at, in document
+  order, so a long page costs about the same as a short one. A `display:
+  none` subtree counts as one, however large: it draws nothing and is
+  skipped whole (`display: contents` has no box either but draws its
+  children, so the style decides). Before the owner's trial (2026-11-14)
+  the walk was `querySelectorAll('*')`, and on a page with a hidden menu of
+  about 4,900 items the budget ran out before the first content tile.
+- **Large elements.** An `onclick`, `tabindex` or pointer-cursor element
+  larger than 60% of the screen is a page wrapper when it holds other
+  targets (or a frame), and stays out; one that holds none is a play
+  surface and is a target: a click-to-play poster over a player, or a
+  player frame from another origin whose whole frame is the play layer,
+  where the frame's own scan measures it against the frame's viewport.
+  Before the trial every such element was left out, so Down jumped past a
+  full-width player.
+- **Under a modal** only the modal's targets are listed, on screen and off:
+  the page round it is under it, and the page below would scroll under it
+  (Down used to go to cards below the screen, and Select then clicked the
+  modal's link there). The modal is an open modal `<dialog>`, else the
+  nearest `position: fixed` element round the element at the screen's
+  middle that covers 85% of the screen, or a third of it clear of every
+  edge. It is found by that hit test, so a layer that lets clicks through
+  round its panel (`pointer-events: none`) is found by the panel, and a
+  fixed layer drawn under the page's content (a background) is not. A
+  fixed layer that holds no target is no modal; a sheet fixed to the
+  bottom edge, such as a large cookie bar, is not one either.
 - **Frames from other origins.** The main frame lists each one near the
   screen with its path and content box; the tab asks up to six of them for
   their own list in their client world (`frameLinkTargets`, through the
@@ -504,7 +530,13 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   moving up or down. Left and Right leave out elements more than a quarter
   of the screen's height above or below (`LinkNavigation.sideReach`): on a
   comments page Right at the end of a line went to the login link at the
-  top and scrolled the page up to it (stage 6c trial). Nothing that way, or the best more than half a screen
+  top and scrolled the page up to it (stage 6c trial). With nothing else
+  that way, a target nested with the ring's element (inside its box, or
+  holding it) is next when its middle lies that way from the element's
+  middle (`LinkNavigation.nestedStep`): a modal's close button in the
+  corner of the panel's one big link was out of reach of every arrow. A
+  target outside still comes first, so on a grid of cards with links
+  inside them Down goes to the next card. Nothing that way, or the best more than half a screen
   past the edge: the page jumps as Scroll mode's arrows do (`jumpScroll`),
   so text between distant links is shown on the way. With no ring yet, or
   the ring's element off screen, the move starts from the hidden pointer,
@@ -537,12 +569,21 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   (0.18 s); under Reduce Motion the old one fades out where it was while the
   new one fades in. It is drawn by the browser over the page, so no page
   style hides it and it reaches frames from other origins. Its
-  accessibility label is the element's name (`PageFunctions.linkName`);
+  accessibility label is the element's name (`PageFunctions.linkName`; a
+  `<select>`'s is its chosen option, not every option's text);
   under VoiceOver each move also posts it as an announcement. It follows
   its element when the page reports a change (the bootstrap's `changed`
   message), goes when the element does, and hides when the element is
   scrolled off screen.
-- **Select** checks where the element is now and clicks the middle of its
+- **Select** acts only on a ring the viewer can see. With no ring on
+  screen, or when the ring's element has scrolled off screen since, it only
+  shows the ring on the element nearest the hidden pointer. An arrow with
+  nothing that way scrolls the page and can take the ring's element off
+  screen; the next Select used to click where that element had been, on
+  whatever the scroll had brought there, with no ring drawn (owner's trial,
+  2026-11-14). Keeping the ring on its element while it stays on screen
+  was already the rule (`refreshLinkRing`); the gap was Select ignoring
+  that the ring had gone. Otherwise Select checks where the element is now and clicks the middle of its
   first line box through the pointer's click (`performClick`), so a text
   field opens the keyboard prompt, a `<select>` its sheet, and a frame from
   another origin gets the click by its path. The hidden pointer sits on

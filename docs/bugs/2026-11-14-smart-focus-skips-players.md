@@ -1,6 +1,6 @@
 # Smart focus never lands on a video player
 
-Status: open
+Status: fixed (7fa95f0)
 
 Found in the owner's site trial (2026-11-14, tvOS 27.2 simulator, main
 `2648f83`), on three sites. A full-width 16:9 player is never a ring
@@ -26,3 +26,24 @@ overlay covers 100% of it.
 Next: a big element should count as a wrapper only when it holds other
 targets; a big element with none (a play surface) is a target. Test the
 three shapes, and make Select on the player start it.
+
+## Cause and fix
+
+Confirmed for all three shapes in fixtures. The poster and the frame's
+play layer were dropped by the 60% rule; inside the frame the rule
+measured against the frame's own viewport. The video was dropped as
+covered: its controls layer, a sibling, was what the hit test found at
+its middle.
+
+Now an element larger than 60% of the screen stays out only when it
+holds other targets or a frame (a page wrapper); one that holds none is a
+target, and the ring is drawn round it, the player's frame. A `<video>`
+whose cover lies within its own box is not covered, and Select clicks its
+middle, which reaches the layer that starts it. An element with
+`pointer-events: none` is no target, except a video (sites often set it
+on the video under the layer).
+
+Tests: `LinkTargetsTrialTests` `playSurface` and `videoUnderControls`
+(both failed before); `LinkModeTests.testPlayersAreTargetsAndSelectStartsThem`
+on `/links?kind=player`: Down and Up reach each player and Select reaches
+each one's play handler (failed before). Not checked on the trial's sites.

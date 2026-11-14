@@ -1664,9 +1664,14 @@ final class BrowserViewController: UIViewController {
 
     /// Select in link mode: clicks the ring's element where it is now (it may have moved since
     /// the ring did), through the click the pointer uses, so fields open the keyboard prompt and
-    /// frames from other origins get the click. With no ring yet it only shows the ring.
+    /// frames from other origins get the click. With no ring on screen it only shows the ring:
+    /// Select never acts on what the viewer cannot see highlighted. An arrow with nothing that
+    /// way scrolls the page and the ring's element off screen; the next Select clicked where that
+    /// element had been, on something else, with no ring drawn (owner's trial, 2026-11-14).
     private func activateLink() {
-        guard let focus = linkFocus, let tab = currentTab, focus.tab === tab, let webView = tab.webView else {
+        guard let focus = linkFocus, linkRing.isShown, let tab = currentTab, focus.tab === tab,
+            let webView = tab.webView
+        else {
             moveLinkFocus(nil)
             return
         }
@@ -1683,10 +1688,14 @@ final class BrowserViewController: UIViewController {
                 return
             }
             let ring = screenRect(forPage: now.pageRect, in: webView)
-            if view.bounds.intersects(ring) {
-                linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
-                placeLinkPointer(on: ring)
+            guard view.bounds.intersects(ring) else {
+                // Scrolled off screen since: the ring goes to what is there instead of a blind click.
+                linkRing.hide()
+                moveLinkFocus(nil)
+                return
             }
+            linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
+            placeLinkPointer(on: ring)
             performClick()
         }
     }

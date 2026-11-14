@@ -119,18 +119,23 @@ extension PageFunctions {
     /// not drawn (no box of 2 × 2 pixels, `visibility: hidden`, an opacity under 0.05 on them or
     /// an ancestor); elements clipped away entirely by an `overflow: hidden` or `clip` ancestor (a
     /// closed menu, a carousel's hidden slides) unless a `position: fixed` element between them
-    /// escapes the clip; a `<label>` whose control is drawn (the control is the target); weak
-    /// and pointer-cursor elements covering more than 60% of the screen (a page wrapper with a
-    /// click handler); and elements on screen covered by something else, unless what covers
-    /// them is a fixed or sticky bar under 40% of the screen's height (a header, a cookie bar):
-    /// those are kept with `o: 1`, as are elements off screen, since a scroll brings them out.
-    /// A full-screen dialog's backdrop covers the page under it, so the ring stays in the dialog.
-    /// Only elements within two screens above and three below are listed, and at most 6,000
-    /// elements are looked at, so a long page costs about the same as a short one.
+    /// escapes the clip; a `<label>` whose control is drawn (the control is the target); elements
+    /// with `pointer-events: none`, except a `<video>`; weak and pointer-cursor elements covering
+    /// more than 60% of the screen that hold other targets or a frame (a page wrapper with a click
+    /// handler; one that holds none is a play surface and is kept); and elements on screen
+    /// covered by something else, unless what covers them is a fixed or sticky bar under 40% of
+    /// the screen's height (a header, a cookie bar), or, for a `<video>`, a layer within its own
+    /// box (its controls). Under a bar they are kept with `o: 1`, as are elements off screen,
+    /// since a scroll brings them out. Under a modal (`modalLayer`) only what the modal holds is
+    /// listed, frames included: the page round it is covered, and the page below would scroll
+    /// under it. Only elements within two screens above and three below are listed, and at most
+    /// 6,000 elements are looked at, so a long page costs about the same as a short one; a
+    /// `display: none` subtree counts as one, since it draws nothing (a hidden menu of thousands
+    /// of items used up the budget before the content, owner's trial, 2026-11-14).
     public static let linkTargets = """
         function(win, strong, weak, framePath) {
           var doc = win.document, vw = win.innerWidth || 0, vh = win.innerHeight || 0;
-          var items = [], els = [], frames = [], seen = 0, limit = 6000;
+          var items = [], els = [], frames = [], frameEls = [], bigs = [], seen = 0, limit = 6000;
           var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;
           var clipping = /^(hidden|clip)$/, scrolling = /^(auto|scroll|overlay)$/;
           var cache = new Map();
@@ -188,7 +193,7 @@ extension PageFunctions {
           }
           // '' when the middle of the visible part v of el is el's own, 'off' when none of it is on
           // screen, 'bar' under a fixed or sticky bar, 'gone' under anything else.
-          function covered(el, v, lvw, lvh) {
+          function covered(el, v, lvw, lvh, own) {
             var x0 = Math.max(v.l, 0), x1 = Math.min(v.r, lvw), y0 = Math.max(v.t, 0), y1 = Math.min(v.b, lvh);
             if (x1 - x0 < 1 || y1 - y0 < 1) { return 'off'; }
             var root = el.getRootNode ? el.getRootNode() : null;
@@ -196,6 +201,12 @@ extension PageFunctions {
             var hit = null;
             try { hit = root.elementFromPoint((x0 + x1) / 2, (y0 + y1) / 2); } catch (err) { hit = null; }
             if (!hit || hit === el || el.contains(hit) || hit.contains(el)) { return ''; }
+            // A video's own controls layer lies within the video's box: the video shows through it,
+            // and a click on its middle reaches the layer, which plays it.
+            if (own) {
+              var hb = hit.getBoundingClientRect();
+              if (hb.left >= own.left - 2 && hb.top >= own.top - 2 && hb.right <= own.right + 2 && hb.bottom <= own.bottom + 2) { return ''; }
+            }
             for (var p = hit, d = 0; p && d < 32; p = parentOf(p), d++) {
               var ps = style(p);
               if (ps && (ps.position === 'fixed' || ps.position === 'sticky')) {
@@ -244,13 +255,22 @@ extension PageFunctions {
             var base = framePath(w);
             frames.push({path: (base ? base + '.' : '') + index, l: ox + (r.left + bl * z2) * s, t: oy + (r.top + bt * z2) * s,
                          w: (r.width - bw * z2) * s, h: (r.height - bh * z2) * s});
+            frameEls.push(el);
           }
           function walk(root, w, ox, oy, s, depth) {
             var lvw = w.innerWidth || vw, lvh = w.innerHeight || vh;
-            var all = root.querySelectorAll ? root.querySelectorAll('*') : [];
-            for (var i = 0; i < all.length && seen < limit; i++) {
-              var el = all[i], tag = (el.tagName || '').toUpperCase();
+            var stack = [], kids = root.children || [], j;
+            for (j = kids.length - 1; j >= 0; j--) { stack.push(kids[j]); }
+            while (stack.length && seen < limit) {
+              var el = stack.pop(), tag = (el.tagName || '').toUpperCase();
               seen++;
+              // A display: none subtree draws nothing, however large (a hidden menu of thousands
+              // of items): it is skipped whole. display: contents has no box either but draws
+              // its children, so only the style says which.
+              var rects = el.getClientRects ? el.getClientRects() : [];
+              if (!rects.length) { var ds = style(el); if (ds && ds.display === 'none') { continue; } }
+              var sub = el.children;
+              if (sub) { for (j = sub.length - 1; j >= 0; j--) { stack.push(sub[j]); } }
               if (el.shadowRoot && el.shadowRoot.querySelectorAll && depth < 8 && (tag.indexOf('-') > 0 || hosts.test(tag))) {
                 walk(el.shadowRoot, w, ox, oy, s, depth + 1);
               }
@@ -268,20 +288,86 @@ extension PageFunctions {
                 var cs = style(el), parent = parentOf(el), ps = parent ? style(parent) : null;
                 if (!cs || cs.cursor !== 'pointer' || (ps && ps.cursor === 'pointer')) { continue; }
               }
-              if (!isStrong && (m.r - m.l) * (m.b - m.t) > vw * vh * 0.6) { continue; }
+              var big = !isStrong && (m.r - m.l) * (m.b - m.t) > vw * vh * 0.6;
               if (tag === 'LABEL' && el.control && firstBox(el.control)) { continue; }
               if (disabled(el)) { continue; }
+              // pointer-events: none (inherited) lets a click through to what lies under: such an
+              // element is no target. A video is, whatever its own: its controls layer takes the click.
+              var es = style(el);
+              if (es && es.pointerEvents === 'none' && tag !== 'VIDEO') { continue; }
               var v = shown(el, b);
               if (!v) { continue; }
-              var c = m.r > 0 && m.l < vw && m.b > 0 && m.t < vh ? covered(el, v, lvw, lvh) : 'off';
+              var c = m.r > 0 && m.l < vw && m.b > 0 && m.t < vh ? covered(el, v, lvw, lvh, tag === 'VIDEO' ? b : null) : 'off';
               if (c === 'gone') { continue; }
               if (c) { m.o = 1; }
               m.k = kind(el, tag);
+              if (big) { bigs.push({m: m, el: el}); continue; }
               items.push(m);
               els.push(el);
             }
           }
+          // Whether element a holds el, through shadow roots and out of same-origin frames.
+          function within(a, el) {
+            for (var p = el, d = 0; p && d < 256; d++) {
+              if (p === a) { return true; }
+              var q = parentOf(p);
+              if (!q && p.ownerDocument) {
+                var pv = p.ownerDocument.defaultView;
+                try { q = pv && pv !== win ? pv.frameElement : null; } catch (err) { q = null; }
+              }
+              p = q;
+            }
+            return false;
+          }
+          function holdsAny(a, list) {
+            for (var k = 0; k < list.length; k++) { if (list[k] !== a && within(a, list[k])) { return true; } }
+            return false;
+          }
+          // The modal on screen, if any: an open modal <dialog> (the rest of the page is inert), else
+          // the nearest fixed element round the screen's middle that covers 85% of the screen (a
+          // dialog's layer), or a third of it clear of every edge (a dialog's panel; a sheet
+          // fixed to the bottom edge, such as a large cookie bar, is not one). Hit-tested, so a layer the page draws under its content
+          // (a fixed background) is not taken; one that lets clicks through still is, by what
+          // the middle hit inside it.
+          function modalLayer() {
+            var dlg = null;
+            try { dlg = doc.querySelector ? doc.querySelector('dialog:modal') : null; } catch (err) { dlg = null; }
+            if (dlg) { return {el: dlg, sure: true}; }
+            var hit = null;
+            try { hit = doc.elementFromPoint(vw / 2, vh / 2); } catch (err) { hit = null; }
+            for (var p = hit, d = 0; p && d < 64; p = parentOf(p), d++) {
+              var ps = style(p);
+              if (!ps || ps.position !== 'fixed') { continue; }
+              var r = p.getBoundingClientRect();
+              var w0 = Math.min(r.right, vw) - Math.max(r.left, 0), h0 = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+              var area = w0 > 0 && h0 > 0 ? w0 * h0 : 0;
+              var floats = r.left > 1 && r.top > 1 && r.right < vw - 1 && r.bottom < vh - 1;
+              if (area >= vw * vh * 0.85 || (floats && area >= vw * vh / 3)) { return {el: p, sure: false}; }
+            }
+            return null;
+          }
           walk(doc, win, 0, 0, 1, 0);
+          // An element larger than 60% of the screen that holds other targets is a page wrapper
+          // with a click handler, and stays out; one that holds none is a play surface (a poster
+          // over a player, a frame's whole-frame play layer) and is a target.
+          var bigEls = bigs.map(function(g) { return g.el; });
+          for (var g = 0; g < bigs.length; g++) {
+            var gel = bigs[g].el;
+            if (holdsAny(gel, els) || holdsAny(gel, bigEls) || holdsAny(gel, frameEls)) { continue; }
+            items.push(bigs[g].m);
+            els.push(gel);
+          }
+          // Under a modal, only what it holds can be used: the page round it, on screen or below,
+          // is under the modal or would scroll under it. A fixed layer holding nothing is no modal.
+          var modal = modalLayer();
+          if (modal && (modal.sure || holdsAny(modal.el, els) || holdsAny(modal.el, frameEls))) {
+            var keptItems = [], keptEls = [], keptFrames = [];
+            for (var n = 0; n < els.length; n++) {
+              if (within(modal.el, els[n])) { keptItems.push(items[n]); keptEls.push(els[n]); }
+            }
+            for (var f = 0; f < frames.length; f++) { if (within(modal.el, frameEls[f])) { keptFrames.push(frames[f]); } }
+            items = keptItems; els = keptEls; frames = keptFrames;
+          }
           return {vw: vw, vh: vh, items: items, els: els, frames: frames};
         }
         """
@@ -331,7 +417,12 @@ extension PageFunctions {
         function(el) {
           function clean(s) { return String(s || '').replace(/\\s+/g, ' ').trim(); }
           var get = function(n) { return el.getAttribute ? el.getAttribute(n) : null; };
-          var name = clean(get('aria-label')) || clean(el.innerText || el.textContent) || clean(get('title'));
+          var text = el.innerText || el.textContent;
+          if (el.tagName === 'SELECT') {
+            var opt = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
+            text = opt ? opt.text : '';
+          }
+          var name = clean(get('aria-label')) || clean(text) || clean(get('title'));
           if (!name && el.querySelector) { var img = el.querySelector('img[alt]'); if (img) { name = clean(img.getAttribute('alt')); } }
           if (!name) { name = clean(get('placeholder')) || clean(get('value')) || clean(get('name')); }
           return name.slice(0, 80);

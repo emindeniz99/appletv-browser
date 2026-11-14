@@ -21,6 +21,26 @@ import Testing
         LinkNavigation.step(from: from, direction: direction, candidates: candidates, viewport: screen, skip: skip)
     }
 
+    @Test("A target inside the ring's element is reached by the arrow toward it, when nothing outside lies that way")
+    func nestedTarget() {
+        // A modal's panel is one big link with a small close button in its top-right corner, inside
+        // the link's box (owner's trial, 2026-11-14): no arrow ever reached the button.
+        let panel = CGRect(x: 160, y: 90, width: 636, height: 360)
+        let close = CGRect(x: 760, y: 95, width: 23, height: 23)
+        #expect(step(panel, .up, [panel, close], skip: 0) == .focus(1))
+        #expect(step(panel, .right, [panel, close], skip: 0) == .focus(1))
+        #expect(step(panel, .down, [panel, close], skip: 0) == .scroll, "the button is not below the panel's middle")
+        #expect(step(panel, .left, [panel, close], skip: 0) == .scroll)
+        // And back: the panel lies down and left of the button's middle.
+        #expect(step(close, .down, [panel, close], skip: 1) == .focus(0))
+        #expect(step(close, .left, [panel, close], skip: 1) == .focus(0))
+        // Something outside the panel that way still comes first: on a grid of cards with links
+        // inside them, Down goes to the next card, not into this one.
+        let below = CGRect(x: 160, y: 470, width: 300, height: 60)
+        let inner = CGRect(x: 200, y: 400, width: 100, height: 30)
+        #expect(step(panel, .down, [panel, inner, below], skip: 0) == .focus(2))
+    }
+
     @Test("In a grid each arrow goes to the neighbour on that side")
     func gridNeighbours() {
         let cells = grid
@@ -79,11 +99,17 @@ import Testing
         #expect(step(origin, .down, [beside, straight]) == .focus(1))
     }
 
-    @Test("A card that holds the ring's link is not 'below' it")
+    @Test("A card that holds the ring's link is not 'below' it; it is reached only when nothing else is that way")
     func containerIsNotBelow() {
         let link = CGRect(x: 120, y: 120, width: 60, height: 20)
         let card = CGRect(x: 100, y: 100, width: 300, height: 200)
-        #expect(step(link, .down, [card]) == .scroll)
+        #expect(LinkNavigation.distance(from: link, to: card, .down) == nil)
+        let next = CGRect(x: 100, y: 320, width: 300, height: 200)
+        #expect(step(link, .down, [card, next]) == .focus(1), "Down went into the card, not to the next one")
+        // Nothing else below: the card's middle lies below the link's (`nestedStep`), and Up from
+        // the card's middle does not lead back into it.
+        #expect(step(link, .down, [card]) == .focus(0))
+        #expect(step(link, .up, [card]) == .scroll)
     }
 
     @Test("From the hidden pointer's point (no ring yet) the arrows still find the nearest box that way")
