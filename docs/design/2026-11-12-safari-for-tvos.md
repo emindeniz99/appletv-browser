@@ -62,7 +62,7 @@ research led to it, and what in today's app it fixes.
 | 15 | Light and Dark, following the system: both values in the tokens from stage 1, Light turned on in stage 7 | Apple's apps follow the system's appearance. The first proposal was dark only, to halve the checking; the owner chose both, then chose to check Light once, on the finished screens | Dark only today |
 | 16 | Tokens in one module, with a parity test | The Stack design contract | `Theme` holds three things; the backdrop is duplicated; literals in most views |
 | 17 | Dialogs are tvOS's own alerts, unstyled; the app's `TVDialog` is only the fallback | The owner's choice (2026-11-12): the exact system look. The phone remote cannot press a system alert by itself (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), so a private trigger, checked at run time, runs the pressed button (landed with merge `04d06f6`), and `TVDialog` stays for when it is missing. This design changed twice on the day: system alerts, then `TVDialog`, then system alerts again | Nothing to restyle |
-| 18 | Smart focus is the default way to use a page if the owner's seven most-used sites pass a trial; held Select switches a page to the pointer and back, and Pointer Mode keeps a site's choice | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
+| 18 | Smart focus is the default way to use a page, and a trial on twelve sites turns each failure into a fix; held Select switches a page to the pointer and back, and Pointer Mode keeps a site's choice | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
 | 19 | Default Page Zoom 175%, with a page too wide for it fitted once and remembered | Text sized for three metres (the report's ninth principle: body text near 29 pt). The owner's sites fit at that size | 100% |
 
 ## What each of today's 46 menu buttons becomes
@@ -218,8 +218,9 @@ Still open:
   reach 4.5:1; nobody sees them on a TV before stage 7, and the app stays
   Dark only until then. The Light accents are new values, not the ones
   the app has.
-- **The pass mark, dragging, Recently Deleted and the fit's floor** were
-  settled on 2026-11-14; see "Open points settled" at the end.
+- **Dragging, Recently Deleted and the fit's floor** were settled on
+  2026-11-14; see "Open points settled" near the end. The pass mark was
+  dropped the same day; see the last section.
 - **Untinted glass over a page.** Whether labels on the system's glass
   reach 4.5:1 over a white page in Dark and a black page in Light needs
   the TV. The tint tokens are the fallback.
@@ -230,7 +231,7 @@ Still open:
   A sticky header or an unusual scroller may fool it. Play/Pause is the
   main way, so a misfire costs less than before.
 - **Smart focus.** Long text without links, custom video players,
-  overlays and iframes are settled by a trial on the owner's sites. Whether tvOS lets an app play the focus click is
+  overlays and iframes are settled by the trial on twelve sites. Whether tvOS lets an app play the focus click is
   unchecked. Whether a highlight can slide and take an element's shape
   smoothly inside a web view is unchecked.
 - **The marquee on a focused tab row.** UIKit has it for a label; whether
@@ -429,15 +430,18 @@ The large one. Four branches, each merged on its own:
   to the next row after a close; the one-time hint "Hold Select to close a
   tab" the first time it opens. The toolbar moves beside it. Play/Pause
   takes the second and third steps of its cycle. The Share menu.
-- **6c, smart focus.** First the trial on the owner's sites on the TV,
-  with the current modes still in the code: long text, custom players,
-  overlays, iframes. The pass mark: the owner's seven most-used sites work
-  without the pointer. Held Select switches a page to the pointer and
-  back in either outcome; a new page starts in smart focus unless the
-  site's Pointer Mode says otherwise. If the trial passes, smart focus
-  becomes what a new profile gets: the sliding highlight, the focus click if tvOS
-  allows it, scrolling when no link lies that way, Scroll mode folded in,
-  the pointer and Clicks Only through Pointer Mode per site.
+- **6c, smart focus.** Smart focus becomes what a new profile gets: the
+  sliding highlight, the focus click if tvOS allows it, scrolling when no
+  link lies that way, Scroll mode folded in, the pointer and Clicks Only
+  through Pointer Mode per site. Held Select switches a page to the
+  pointer and back; a new page starts in smart focus unless the site's
+  Pointer Mode says otherwise. Then the trial on the TV, with the current
+  modes still in the code: the owner's seven most-used sites and the five
+  public sites in `docs/test-pages.md`, for long text, custom players,
+  overlays and iframes. No site blocks the default; a failure gets a fix
+  or a Pointer Mode choice for that site. The owner gets one row per site
+  and decides once whether smart focus stays the default, and the current
+  modes leave the code after that decision.
 - **6d, remove the menu.** `BrowserMenuView.swift` goes, with `MenuRows`,
   `RecentTabs` and the menu's part of `MenuFocusMemory`. The Remote
   Controls Guide is rewritten, stops opening at first launch and stays in
@@ -711,3 +715,25 @@ The owner took the four suggestions; the last two bullets are ours.
 - **A restored profile whose name is taken** gets a number ("Kids 2").
 - **Recently Deleted counts against the TV's storage;** when space runs
   out, the oldest deleted profile goes first.
+
+## The trial without a pass mark, 2026-11-14
+
+Later the same day the owner dropped the pass mark, and we agreed: held
+Select and a site's Pointer Mode already cover a site where smart focus
+fails, so a failure costs one hold and one menu choice, not a worse
+default. This replaces the pass mark above.
+
+- **Smart focus is the default from stage 6c,** and no site holds it
+  back.
+- **The trial checks twelve sites:** the owner's seven most-used, still
+  written nowhere, and five public sites in `docs/test-pages.md`, rows 40
+  to 44: Wikipedia, Reddit, the Internet Archive, IMDb and Hacker News.
+  None of the five has an official Apple TV app (checked on the App
+  Store on 2026-11-14). A site that fails gets a fix, or a Pointer Mode
+  choice for that site.
+- **One decision after the trial.** The owner gets one row per site
+  (works, needs the pointer, fixed) and decides once whether smart focus
+  stays the default. The current modes leave the code only after that
+  decision.
+- **No setting for it.** Putting the pointer back as the default is a
+  one-line change in the code.

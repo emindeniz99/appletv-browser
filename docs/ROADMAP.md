@@ -290,10 +290,12 @@ Apple TV and pushed before the next starts. Open bugs
    which tab opened it, in memory). The sidebar: the tab list with the
    switch, New Tab, the pinned Bookmarks, History and Settings, the
    focused tab's picture behind it, the same one-time hint, and the
-   Play/Pause cycle page, toolbar, sidebar, page. Smart focus: a trial on
-   the TV, and it becomes the default only if the owner's seven most-used
-   sites work without the pointer; held Select switches a page to the
-   pointer and back, and Pointer Mode keeps a site's choice. Then the
+   Play/Pause cycle page, toolbar, sidebar, page. Smart focus: the
+   default from this stage; held Select switches a page to the pointer
+   and back, and Pointer Mode keeps a site's choice. Then a trial on the
+   TV over the owner's seven most-used sites and five public ones, which
+   blocks nothing: a failure gets a fix or a site's Pointer Mode, and the
+   owner then decides once whether smart focus stays the default. Then the
    menu's removal, the guide moved to Settings and a one-time hint,
    "Press Play/Pause for the toolbar".
    `engine.md`'s "The menu" and `remote-controls.md` change here.
