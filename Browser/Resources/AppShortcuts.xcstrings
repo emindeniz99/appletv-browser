@@ -76,7 +76,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "${applicationName} ile yeni gizli sekme"
+            "value" : "${applicationName} ile yeni özel sekme"
           }
         }
       }
@@ -124,7 +124,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "${applicationName} ile gizli sekme aç"
+            "value" : "${applicationName} ile özel sekme aç"
           }
         }
       }

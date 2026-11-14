@@ -422,7 +422,7 @@ system's appearance, as WebKit does by itself.
 | `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
-| `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar and menus |
+| `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar (a menu that hangs from the toolbar takes none) |
 | `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
@@ -590,10 +590,11 @@ Rules:
 - **Over a page the glass is tinted.** The glass is the system's, with
   `chrome-tint` over a web page, which can be any colour; on the app's own
   solid backdrops it is untinted (Colors).
-- **Dim what is behind.** A menu or the sidebar over a page puts
-  `scrim-modal` on the page. Glass over a start-page background image
-  gets `scrim-media` (35%) on the image, Apple's figure for the clear
-  glass over bright media.
+- **Dim what is behind.** The sidebar over a page puts `scrim-modal` on
+  the page. A menu that hangs from the toolbar (the page menu, Share)
+  takes none, as a system `Menu` does: the page stays in view under it.
+  Glass over a start-page background image gets `scrim-media` (35%) on
+  the image, Apple's figure for the clear glass over bright media.
 - **Depth is focus.** The only things that rise are the focused item
   (the system's lift) and a layer above another. Nothing floats for
   decoration, and there is no parallax between the toolbar and the page.
@@ -627,7 +628,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | # | Control | Select | Hold Select |
 | --- | --- | --- | --- |
 | 1 | Sidebar | Opens or closes the sidebar | |
-| 2 | Back | Back in this tab | Tab History |
+| 2 | Back | Back in this tab; on a first page another tab opened, back to that tab | Tab History |
 | 3 | Forward | Forward in this tab | Tab History |
 | 4 | Page menu (inside the field, leading) | Opens the page menu | |
 | 5 | Address (the field's middle: lock or warning, host, "Private") | Opens the search screen | |
@@ -653,13 +654,30 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **Places never change.** A control that does not apply is dimmed and
   skipped by focus, never removed (owner's rule, 2026-11-07). Slot 6 is
   empty when the page offers nothing and keeps its width.
+- **What dims, and how much** (design check, stage 6b). Back dims only
+  when it would do nothing: with no page to go back to and no tab that
+  opened this one, where the remote's Back returns too. Share, the page
+  menu, the offer and Reload dim on the start page; the Sidebar button
+  never does. A dimmed glyph is the label at 35%: over the tinted glass it
+  computes to about 2:1 over a white page and 3:1 over a black one, enough
+  to show the place and not enough to read as a working control, which is
+  the point. Stage 7 checks it on the TV.
+- **A control whose screen is open shows it** (design check, stage 6b):
+  the Sidebar button while the sidebar is open, the page menu's button and
+  Share while their menus are, in the selected look, the accent on its
+  wash.
 - **Nine or ten stops.** Focus starts in the middle, on the address, so
   the farthest control is four moves away.
 - **Loading** draws a thin accent line along the bottom of the address
   field, and Reload becomes Stop.
 - **Beside the open sidebar** the toolbar moves into the width that is
-  left and its address field narrows, to no less than 560 pt. Every
-  control stays on screen.
+  left and its address field narrows, to no less than 560 pt: 1140 pt from
+  x 700, with a 616 pt field, beside the wide sidebar. Every control stays
+  on screen, and the page menu and Share hang from it where it is.
+- **Share** is one glass menu under the toolbar's trailing end, drawn as
+  the page menu is and for its reasons (a phone cannot press a system
+  menu's items): Add Bookmark, Add to Favorites, Send to Phone, QR Code. A
+  row that does not apply is dimmed.
 
 ### When the toolbar shows
 
@@ -761,9 +779,11 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 ### The sidebar
 
 A glass panel on the leading edge that lists the open tabs (owner,
-2026-11-13). It opens from the toolbar's first button and as the second
-step of the Play/Pause cycle. The page under it is dimmed with
-`scrim-modal` and does not reflow; the toolbar stays, beside it.
+2026-11-13). It opens from the toolbar's first button, as the second
+step of the Play/Pause cycle, and with Left at the page's leading edge.
+The page under it is dimmed with `scrim-modal` and does not reflow; the
+toolbar stays, beside it. It is not a screen presented over the page: the
+page's media plays on under it, as under the toolbar.
 
 Top to bottom:
 
@@ -810,8 +830,11 @@ Top to bottom:
   nothing is worse than no row.
 - **Private uses the hand symbol**, Apple's sign for privacy features,
   instead of the crossed eye.
-- **Left at the leading edge may open the sidebar**, as in the TV app. To
-  try in stage 7.
+- **Left at the leading edge opens the sidebar**, as in the TV app: a Left
+  with nothing further left, pressed or swiped with the page at its
+  leading edge. A Left that moved on the way stops there, as Up does at
+  the top. Back from the sidebar goes to the toolbar. The owner tries it
+  on the TV in stage 7.
 
 ### All Tabs
 
@@ -1046,7 +1069,7 @@ Where focus starts, and where it returns:
 | A new tab | The first item of the first shelf; with none, the address |
 | A page finishes opening | The page: smart focus's highlight, or the pointer |
 | The toolbar expands on a page | The address |
-| Up from the start page's first shelf | The control straight above |
+| Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
 | The sidebar opens | The current tab's row |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |

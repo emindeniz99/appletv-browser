@@ -108,6 +108,16 @@ import Testing
         #expect(FocusGuard.layers(isPresenting: false, toolbar: .expanded, cover: .startPage) == [.cover, .toolbar])
     }
 
+    @Test("The open sidebar holds focus first, then the toolbar beside it, then the start page's shelves")
+    func sidebar() {
+        #expect(
+            FocusGuard.layers(isPresenting: false, toolbar: .expandedWithSidebar, cover: nil) == [.sidebar, .toolbar])
+        #expect(
+            FocusGuard.layers(isPresenting: false, toolbar: .expandedWithSidebar, cover: .startPage)
+                == [.sidebar, .toolbar, .cover])
+        #expect(FocusGuard.layers(isPresenting: true, toolbar: .expandedWithSidebar, cover: nil) == [.presented])
+    }
+
     @Test("Without the toolbar: the cover, else the page's surface; the pill never takes focus")
     func page() {
         #expect(FocusGuard.layers(isPresenting: false, toolbar: .pill, cover: nil) == [.surface])
@@ -142,15 +152,33 @@ import Testing
         #expect(stops.firstIndex(of: .address) == 4, "four moves from the sidebar")
     }
 
-    @Test("In stage 6a the sidebar and Share are dimmed: they come in 6b, and keep their places")
-    func notYetBuilt() {
-        let context = ToolbarContext(isStartPage: false, canGoBack: true, canGoForward: true, hasSite: true)
-        #expect(!ToolbarLayout.isEnabled(.sidebar, in: context))
-        #expect(!ToolbarLayout.isEnabled(.share, in: context))
-        #expect(
-            ToolbarLayout.stops(in: context) == [
-                .back, .forward, .pageMenu, .address, .reload, .newTab, .allTabs, .more,
-            ])
+    @Test("The sidebar is always a stop; Share needs a page; Back needs history or the tab that opened this one")
+    func sidebarShareAndBack() {
+        // A tab a link opened, on its first page: Back returns to the tab that opened it, as the
+        // remote's Back does (`BackPress.returnToOpener`), so the toolbar's Back is not dimmed there.
+        let opened = ToolbarContext(
+            isStartPage: false, canGoBack: false, canGoForward: false, hasSite: true, hasSidebar: true,
+            hasShare: true, hasOpener: true)
+        #expect(ToolbarLayout.isEnabled(.back, in: opened))
+        #expect(ToolbarLayout.isEnabled(.sidebar, in: opened))
+        #expect(ToolbarLayout.isEnabled(.share, in: opened))
+        let alone = ToolbarContext(
+            isStartPage: false, canGoBack: false, canGoForward: false, hasSite: true, hasSidebar: true,
+            hasShare: true)
+        #expect(!ToolbarLayout.isEnabled(.back, in: alone))
+        let start = ToolbarContext(
+            isStartPage: true, canGoBack: false, canGoForward: false, hasSite: false, hasSidebar: true,
+            hasShare: false)
+        #expect(ToolbarLayout.stops(in: start) == [.sidebar, .address, .newTab, .allTabs, .more])
+    }
+
+    @Test("A menu opened beside the open sidebar keeps the Sidebar button open too; otherwise one control is open")
+    func openControls() {
+        #expect(ToolbarLayout.isOpen(.sidebar, openControl: .pageMenu, sidebarOpen: true))
+        #expect(ToolbarLayout.isOpen(.pageMenu, openControl: .pageMenu, sidebarOpen: true))
+        #expect(!ToolbarLayout.isOpen(.share, openControl: .pageMenu, sidebarOpen: true))
+        #expect(!ToolbarLayout.isOpen(.sidebar, openControl: .share, sidebarOpen: false))
+        #expect(ToolbarLayout.isOpen(.share, openControl: .share, sidebarOpen: false))
     }
 
     @Test("On the start page what needs a page is dimmed: Back, Forward, the page menu, the offer, Reload")

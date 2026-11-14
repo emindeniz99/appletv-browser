@@ -72,9 +72,8 @@ enum TestMode {
         return removed
     }
 
-    /// `-WBTestSidebar wide|narrow`: the menu's All Tabs opens the sidebar at that width instead
-    /// (DESIGN.md, The sidebar), until part B of design stage 6b reaches it from the toolbar and
-    /// Play/Pause. For the sidebar's UI tests and screenshots; Show All Tabs in it still opens All Tabs.
+    /// `-WBTestSidebar narrow`: the sidebar opens at the narrow width, to compare with the wide one
+    /// on the TV in stage 7 (DESIGN.md, Layout); `wide` is the default anyway.
     static let sidebar = UserDefaults.standard.string(forKey: "WBTestSidebar").flatMap(SidebarWidth.init(rawValue:))
 
     /// `-WBLogPresses YES`: every remote press the window sees, the Siri Remote's Play/Pause and

@@ -60,6 +60,8 @@ struct PageMenuView: View {
     let model: PageMenuModel
     let onAction: (BrowserAction) -> Void
     let onDismiss: () -> Void
+    /// The toolbar's leading edge: it moves beside the open sidebar (stage 6b).
+    var toolbarLeading = (SpacingToken.canvasWidth.value - SpacingToken.toolbarWidth.value) / 2
 
     @FocusState private var focus: PageMenuFocus?
     /// Pointer Mode's three choices are open beside the menu, as a system submenu opens.
@@ -74,12 +76,14 @@ struct PageMenuView: View {
 
     private var state: PageMenuState { model.state }
 
-    /// Under the leading end of the toolbar's address field (DESIGN.md, The toolbar): the
-    /// toolbar is centred, and the field comes after its padding and the navigation group.
-    static let origin = CGPoint(
-        x: (SpacingToken.canvasWidth.value - SpacingToken.toolbarWidth.value) / 2 + SpacingToken.md.value + 3
-            * SpacingToken.control.value + 2 * SpacingToken.md.value + SpacingToken.groupGap.value,
-        y: SpacingToken.safeTop.value + SpacingToken.toolbarHeight.value + SpacingToken.sm.value)
+    /// Under the leading end of the toolbar's address field (DESIGN.md, The toolbar): the field comes
+    /// after the toolbar's padding and the navigation group.
+    private var origin: CGPoint {
+        CGPoint(
+            x: toolbarLeading + SpacingToken.md.value + 3 * SpacingToken.control.value + 2 * SpacingToken.md.value
+                + SpacingToken.groupGap.value,
+            y: SpacingToken.safeTop.value + SpacingToken.toolbarHeight.value + SpacingToken.sm.value)
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -91,7 +95,7 @@ struct PageMenuView: View {
                 .disabled(showsPointerChoices)
                 .environment(\.pageMenuBehindSubmenu, showsPointerChoices)
                 .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.menuWidth.value))
-                .offset(x: Self.origin.x, y: Self.origin.y)
+                .offset(x: origin.x, y: origin.y)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.isPrivate ? Text("Page Menu, Private") : Text("Page Menu"))
             if showsPointerChoices {
@@ -101,7 +105,7 @@ struct PageMenuView: View {
                     // Beside the menu, 8 points from its trailing edge, level with the row that
                     // opened it, as a system submenu opens (it overlapped the menu by 24 points).
                     .offset(
-                        x: Self.origin.x + SpacingToken.menuWidth.value + SpacingToken.sm.value,
+                        x: origin.x + SpacingToken.menuWidth.value + SpacingToken.sm.value,
                         y: min(
                             pointerRowFrame.minY - SpacingToken.md.value,
                             SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)
@@ -410,7 +414,7 @@ struct PageMenuRowStyle: ButtonStyle {
 }
 
 /// The menu's platter: the system's glass, tinted as the toolbar is (grey in a private tab).
-private struct PageMenuPlatter: ViewModifier {
+struct PageMenuPlatter: ViewModifier {
     let isPrivate: Bool
     let width: Double
 

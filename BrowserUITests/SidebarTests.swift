@@ -2,11 +2,12 @@
 //  SidebarTests.swift
 //  BrowserUITests
 //
-//  The sidebar (DESIGN.md, The sidebar; design stage 6b), reached until part B through the test
-//  route: with `-WBTestSidebar wide|narrow` the menu's All Tabs opens it (`TestMode.sidebar`).
-//  These check what the owner decided and a simulator can show: focus on the current tab's row,
-//  the rows for one and two profiles, each side of the switch, the hint, the widths, and that
-//  Play/Pause returns to the page without closing anything.
+//  The sidebar (DESIGN.md, The sidebar; design stage 6b), beside the toolbar: the Play/Pause
+//  cycle's third step, the toolbar's Sidebar button, and Left at the page's leading edge. These
+//  check what the owner decided and a simulator can show: the cycle and Back, focus on the current
+//  tab's row, the toolbar moved beside it, the rows for one and two profiles, each side of the
+//  switch, the hint, the widths (`-WBTestSidebar narrow`), and the Share menu and page menu's open
+//  state on the toolbar.
 //
 //  The held menu (Close Tab, Move) is not pressed here: XCUIRemote's long press does not open a
 //  context menu (FocusTransitions, 2026-11-07). The phone presses its items as accessibility
@@ -58,6 +59,66 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "start.first", "the current tab's start page, after Play/Pause in the sidebar")
         openSidebar(app)
         XCTAssertEqual(rows.count, 2, "Play/Pause closed a tab")
+    }
+
+    /// The cycle (DESIGN.md, The remote): Play/Pause on the page raises the toolbar, the next opens
+    /// the sidebar with the toolbar moved beside it and its Sidebar button marked open, the next
+    /// returns to the page. Back steps the other way: from the sidebar to the toolbar, then the page.
+    @MainActor
+    func testPlayPauseCycleAndBack() {
+        let app = launch(page: "/find")
+        let toolbar = app.buttons["toolbar.sidebar"]
+        ToolbarPath.raise(app)
+        let alone = toolbar.frame.minX
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: "sidebar.tab", "the sidebar, the cycle's third step")
+        XCTAssertTrue(toolbar.isSelected, "the toolbar's Sidebar button does not show the sidebar open")
+        // The capsule starts 700 pt in, half a gutter past the 640 pt panel; alone it is centred.
+        XCTAssertEqual(toolbar.frame.minX - alone, 700 - 338, accuracy: 4, "the toolbar did not move beside it")
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: Self.surface, "the page, the cycle's end")
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "the sidebar stayed")
+
+        openSidebar(app)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Back in the sidebar")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
+    }
+
+    /// Left with nothing further left, pressed at the page's leading edge, opens the sidebar, as in
+    /// the TV app (DESIGN.md, The sidebar). `/find` has no link left of its highlight.
+    @MainActor
+    func testLeftAtTheLeadingEdgeOpensTheSidebar() {
+        let app = launch(page: "/find")
+        let row = app.buttons["sidebar.newTab"]
+        for _ in 0..<3 where !row.exists {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        expectFocus(app, on: "sidebar.tab", "the sidebar after Left at the leading edge")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+    }
+
+    /// Share is a menu under the toolbar's trailing end, like the page menu; while it or the page
+    /// menu is open, its button carries the selected look, and Back returns to the button.
+    @MainActor
+    func testShareMenuAndOpenButtons() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.share")
+        expectFocus(app, on: "share.addBookmark", "the Share menu's first row")
+        for id in ["share.addToFavorites", "share.sendToPhone", "share.qrCode"] {
+            XCTAssertTrue(app.buttons[id].exists, "\(id) is not in the Share menu")
+        }
+        XCTAssertTrue(app.buttons["toolbar.share"].isSelected, "Share does not show its menu open")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.share", "Share after Back in its menu")
+        XCTAssertFalse(app.buttons["toolbar.share"].isSelected)
+        choose(app, "toolbar.pageMenu")
+        expectFocus(app, onAnyOf: ["page.zoomIn", "page.zoomOut"], "the page menu")
+        XCTAssertTrue(app.buttons["toolbar.pageMenu"].isSelected, "the page menu's button does not show it open")
     }
 
     /// Down from the last tab row reaches the pinned rows, and Select on History opens History.
@@ -148,21 +209,18 @@ nonisolated final class SidebarTests: XCTestCase {
         return app
     }
 
-    /// The menu (the toolbar's More), then its All Tabs, which the test route sends to the sidebar.
+    /// The Play/Pause cycle's second and third steps: the toolbar, then the sidebar.
     @MainActor
     private func openSidebar(_ app: XCUIApplication) {
-        // Play/Pause raises the toolbar since stage 6a; the old menu is behind its More.
-        ToolbarPath.openMenu(app)
-        expectFocus(app, on: "menu.address", "the menu")
-        choose(app, "menu.tabs")
+        ToolbarPath.raise(app)
+        XCUIRemote.shared.press(.playPause)
         expectFocus(app, onAnyOf: ["sidebar.tab", "sidebar.newTab"], "the sidebar")
     }
 
     @MainActor
     private func openNewTab(_ app: XCUIApplication) {
-        ToolbarPath.openMenu(app)
-        expectFocus(app, on: "menu.address", "the menu")
-        choose(app, "menu.newTab")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
         expectFocus(app, on: "start.first", "the start page of a new tab")
     }
 

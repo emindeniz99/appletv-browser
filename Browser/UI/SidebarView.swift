@@ -36,23 +36,21 @@ struct SidebarView: View {
     /// Closes the sidebar and opens Bookmarks, History, Settings, the profile menu (`.profiles`)
     /// or All Tabs (`.tabs`).
     let onOpen: (BrowserAction) -> Void
-    let dismiss: () -> Void
+    /// Back: the sidebar closes and focus goes to the toolbar beside it (DESIGN.md, The remote).
+    let onBack: () -> Void
 
     @State private var side: TabSide
     @FocusState private var focus: SidebarRow?
     /// The row Move lifted, while it is carried.
     @State private var moving: TabMove?
     @State private var hintShown = false
-    /// The phone remote's Back closes the sidebar through the dismiss registered under this
-    /// (`PanelDismissals`).
-    @State private var dismissalID = UUID()
     /// Where focus starts.
     private let openingFocus: SidebarRow
 
     init(
         tabManager: TabManager, library: LibraryStore, width: SidebarWidth, profile: Profile?, showsProfile: Bool,
         onSelect: @escaping (BrowserTab) -> Void, onNewTab: @escaping (_ isPrivate: Bool) -> Void,
-        onOpen: @escaping (BrowserAction) -> Void, dismiss: @escaping () -> Void
+        onOpen: @escaping (BrowserAction) -> Void, onBack: @escaping () -> Void
     ) {
         self.tabManager = tabManager
         self.library = library
@@ -62,7 +60,7 @@ struct SidebarView: View {
         self.onSelect = onSelect
         self.onNewTab = onNewTab
         self.onOpen = onOpen
-        self.dismiss = dismiss
+        self.onBack = onBack
         let opening = SidebarRows.opening(order: tabManager.order, current: tabManager.selectedTab?.id)
         _side = State(initialValue: opening.side)
         openingFocus = opening.focus
@@ -92,20 +90,14 @@ struct SidebarView: View {
         }
         .frame(width: SpacingToken.canvasWidth.value, height: SpacingToken.canvasHeight.value, alignment: .topLeading)
         .ignoresSafeArea()
-        .onExitCommand(perform: back)
-        // The cycle's last step: Play/Pause returns to the page (DESIGN.md, The remote). A row being
+        // Play/Pause is the browser's: the cycle's last step returns to the page, and a row being
         // carried stays where it was carried to.
-        .onPlayPauseCommand {
-            moving = nil
-            dismiss()
-        }
+        .onExitCommand(perform: back)
         .onMoveCommand(perform: carry)
         .onAppear {
-            PanelDismissals.add(dismissalID, back)
             focus = openingFocus
             if TeachingHintStore.takeFirstTime(.holdToCloseInSidebar) { withAnimation { hintShown = true } }
         }
-        .onDisappear { PanelDismissals.remove(dismissalID) }
     }
 
     /// Back puts a carried row back where it was lifted; otherwise it closes the sidebar.
@@ -115,7 +107,7 @@ struct SidebarView: View {
             moving = nil
             focus = .tab(move.id)
         } else {
-            dismiss()
+            onBack()
         }
     }
 
@@ -145,6 +137,9 @@ struct SidebarView: View {
             }
         }
         .padding(.vertical, SidebarWidth.panelTop)
+        // The first row (the switch, or the profile) on the toolbar's centre line, as iPadOS's
+        // Safari keeps its sidebar's top controls: 66 pt from y 72, like the toolbar's controls.
+        .padding(.top, SpacingToken.md.value)
         .frame(
             width: width.panel, height: SpacingToken.canvasHeight.value - 2 * SidebarWidth.panelTop, alignment: .top
         )

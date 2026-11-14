@@ -120,6 +120,18 @@ final class LibraryStore {
         return .added
     }
 
+    /// Adds the page as a bookmark that is not a favourite (Share's Add Bookmark); nothing when it is
+    /// one already (nil). Refused past the bookmarks' share of the defaults budget.
+    func addBookmark(title: String, url: URL) -> BookmarkChange? {
+        guard !isBookmarked(url) else { return nil }
+        let bookmark = Bookmark(
+            title: title.isEmpty ? URLResolver.displayHost(url) : title, url: url, isFavorite: false)
+        guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
+        bookmarks.insert(bookmark, at: 0)
+        scheduleSave()
+        return .added
+    }
+
     func toggleFavorite(_ bookmark: Bookmark) {
         guard let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else { return }
         bookmarks[index].isFavorite.toggle()

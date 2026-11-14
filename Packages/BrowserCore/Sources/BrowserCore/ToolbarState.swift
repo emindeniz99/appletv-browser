@@ -34,6 +34,8 @@ public enum ToolbarRaise: Equatable, Sendable {
     case back
     /// The start page, where the toolbar stays.
     case startPage
+    /// Left at the page's leading edge opened the sidebar, the toolbar beside it (stage 6b).
+    case leftAtEdge
 }
 
 /// Where focus goes after an event.
@@ -56,6 +58,11 @@ public enum ToolbarEvent: Equatable, Sendable {
     case backOnFirstPage
     /// Back while the toolbar or the sidebar has focus (`BackPress.collapseToolbar`, `closeSidebar`).
     case back
+    /// The toolbar's Sidebar button: opens the sidebar, or closes it when it is open.
+    case sidebarButton
+    /// Left with nothing more to the left and the page at its leading edge: the sidebar, as in the
+    /// TV app (DESIGN.md, The sidebar).
+    case leftAtEdge
     /// Down from the toolbar on a page.
     case down
     /// A page was chosen from the toolbar's screens (the search screen, a shelf): focus to the page.
@@ -84,7 +91,8 @@ public struct ToolbarMachine: Equatable, Sendable {
     public private(set) var pillDeadline: TimeInterval?
     public private(set) var isStartPage = false
     public private(set) var isLoading = false
-    /// The sidebar exists: false until stage 6b builds it, so the cycle is page, toolbar, page.
+    /// The sidebar exists (stage 6b): the cycle is page, toolbar, sidebar, page; without it, page,
+    /// toolbar, page.
     public let hasSidebar: Bool
     private var isVideoPlaying = false
     private var isFullScreen = false
@@ -119,6 +127,22 @@ public struct ToolbarMachine: Equatable, Sendable {
         case .upAtTop:
             guard !state.isExpanded, !isStartPage else { return nil }
             return raise(.upAtTop)
+        case .sidebarButton:
+            switch state {
+            case .expanded where hasSidebar:
+                state = .expandedWithSidebar
+                return .sidebar
+            case .expandedWithSidebar:
+                state = .expanded
+                return nil
+            default:
+                return nil
+            }
+        case .leftAtEdge:
+            guard hasSidebar, !state.isExpanded, !isStartPage else { return nil }
+            state = .expandedWithSidebar
+            raisedBy = .leftAtEdge
+            return .sidebar
         case .backOnFirstPage:
             guard !state.isExpanded else { return nil }
             return raise(.back)
@@ -132,7 +156,16 @@ public struct ToolbarMachine: Equatable, Sendable {
             default:
                 return nil
             }
-        case .down, .pageChosen:
+        case .down:
+            guard state.isExpanded, !isStartPage else { return nil }
+            return collapse(now: now)
+        case .pageChosen:
+            // A tab or a page chosen from the sidebar closes it. On the start page the toolbar
+            // stays, and focus goes to the shelves.
+            if state == .expandedWithSidebar, isStartPage {
+                state = .expanded
+                return .page
+            }
             guard state.isExpanded, !isStartPage else { return nil }
             return collapse(now: now)
         case .startPage(let shown):
