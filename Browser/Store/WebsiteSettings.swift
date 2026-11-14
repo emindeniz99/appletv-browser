@@ -31,7 +31,7 @@ enum WebsiteSettings {
         guard let url = WebsiteSettingsIndex.url(forSite: site) else { return }
         let settings = BrowserSettings.shared
         settings.removeSitePreferences(covering: site)
-        settings.setZoom(settings.defaultZoom, for: url, isPrivate: false)
+        settings.setZoom(nil, for: url, isPrivate: false)
         if ContentBlocker.isBlockingOff(for: url, isPrivate: false) {
             ContentBlocker.setBlocking(true, for: url, isPrivate: false)
         }
@@ -66,7 +66,7 @@ enum WebsiteSettings {
         let settings = BrowserSettings.shared
         switch kind {
         case .zoom:
-            settings.setZoom(settings.defaultZoom, for: url, isPrivate: false)
+            settings.setZoom(nil, for: url, isPrivate: false)
         case .blockingOff:
             if ContentBlocker.isBlockingOff(for: url, isPrivate: false) {
                 ContentBlocker.setBlocking(true, for: url, isPrivate: false)

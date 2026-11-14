@@ -673,15 +673,16 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
-- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% today). The
+- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
   owner's sites fit at that size. Each site keeps its own zoom.
-- **A page too wide for 175% is fitted once** (owner, 2026-11-14). When a
-  page at the default zoom is wider than the screen, the app lowers the
-  zoom to fit the width, once, after the page loads, and remembers that
-  as the site's zoom. In a private tab it remembers it for the private
-  session only. A site whose zoom the owner set is left alone. The fit
-  never goes below 100%: a page that needs less stays at 100% and
-  scrolls sideways.
+- **A page too wide for 175% is fitted for that page each time it loads;
+  the site does not keep it** (owner's choice, 2026-11-14, after the
+  comparison-table case). When a page at the default zoom is wider than
+  the screen, the app lowers the zoom to fit the width after the page
+  loads. Nothing is remembered, in a normal or a private tab, so the
+  site's other pages open at 175%. A site whose zoom the owner set is
+  left alone. The fit never goes below 100%: a page that needs less stays
+  at 100% and scrolls sideways.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.

@@ -23,8 +23,8 @@ struct SitePageActions {
     let fitToWidth: () -> Void
     /// Starts Hide an Element on the page.
     let hideElement: () -> Void
-    /// Zooms the page now, and keeps the zoom for the site (the default zoom forgets it).
-    let applyZoom: (Double) -> Void
+    /// Zooms the page now, and keeps the zoom for the site (nil is Default, which forgets it).
+    let applyZoom: (Double?) -> Void
     /// The page's userscripts' menu commands, and what runs one.
     var scriptCommands: [UserscriptHost.Command] = []
     var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
@@ -247,9 +247,8 @@ struct SiteSettingsForm: View {
 
     /// Zooms the page now and keeps the zoom for the site; nil is Default, which forgets it.
     private func setZoom(_ value: Double?) {
-        let zoom = value ?? settings.defaultZoom
-        model.zoom = abs(zoom - settings.defaultZoom) < 0.01 ? nil : zoom
-        if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url, isPrivate: isPrivate) }
+        model.zoom = value
+        if let page { page.applyZoom(value) } else { settings.setZoom(value, for: url, isPrivate: isPrivate) }
     }
 
     private static func percent(_ zoom: Double) -> String {
@@ -557,7 +556,7 @@ struct SiteSettingsForm: View {
 
     private func reset() {
         model.reset()
-        page?.applyZoom(settings.defaultZoom)
+        page?.applyZoom(nil)
         needsReload = true
         status = String(localized: "\(site) follows Settings again.")
         onReset?()

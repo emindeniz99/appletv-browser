@@ -253,8 +253,8 @@ Apple TV and pushed before the next starts. Open bugs
    values. Apple's text styles in place of fixed font sizes; colour, size
    and radius literals out of the views; a lint that keeps them out.
    Default Page Zoom becomes 175%, and a page too wide for it is fitted to
-   the width once and kept as the site's zoom. No screen changes its
-   structure.
+   the width each time it loads; the site does not keep it. No screen
+   changes its structure.
 6b. **Design stage 2: one panel style and the Settings Back fix.** Not
    started. Every full-screen panel gets the same title, safe area and
    list column. Settings becomes a list of pages with Advanced last, for
