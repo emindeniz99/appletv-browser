@@ -313,7 +313,9 @@ Apple TV and pushed before the next starts. Open bugs
    `engine.md`'s "The menu" and `remote-controls.md` change here.
    *Where it stands (2026-11-14):* smart focus is merged (`43e2159`); the
    sidebar's part A is merged without wiring (`6c73c3f`); the toolbar is
-   in its final tests. The owner's site trial ran on `2648f83` and found
+   merged (`fa9d7bd`, see
+   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md)).
+   The owner's site trial ran on `2648f83` and found
    five smart focus bugs, being fixed on `fix/smart-focus-trial`:
    [`bugs/2026-11-14-smart-focus-budget-hidden-menu.md`](bugs/2026-11-14-smart-focus-budget-hidden-menu.md),
    [`bugs/2026-11-14-smart-focus-skips-players.md`](bugs/2026-11-14-smart-focus-skips-players.md),
