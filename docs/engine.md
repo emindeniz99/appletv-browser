@@ -232,7 +232,7 @@ remote input against every screen, with the free slots.
   the pointer 118 points (the old curve gives about 360), and 250 units in
   0.3 s moved it about 1,000 points.
 - **Arrow buttons** (`PointerKeys`, after TV Bro; `ArrowPress`). With
-  Touch Surface > Move Pointer (the default) the thumb already moves the
+  Pointer Mode > Pointer the thumb already moves the
   pointer, so the clickpad's edges and a keyboard's arrows scroll instead
   (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
   panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
@@ -255,7 +255,7 @@ remote input against every screen, with the free slots.
   rolls before the press reaches the app); while an arrow is held, touch
   moves nothing; for 0.5 s after the last arrow comes up, touch must travel
   60 touch points (a fresh touch needs 8) before it moves the pointer.
-  Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
+  Settings > Siri Remote > Pointer Mode > Clicks Only stops touch moving
   the pointer at all, in Cursor and Drag mode: the clickpad still clicks,
   holding still switches to Scroll or Drag mode, the arrows move the
   pointer, and Scroll mode still scrolls with a swipe. A resting thumb
@@ -416,15 +416,60 @@ so the value was empty).
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
 
-### Link mode
+### Smart focus
 
-Settings > Siri Remote > Touch Surface > Links (candidate C1, owner's
-choice of 2026-11-09). The pointer is hidden; the arrows, and swipes on the
-touch surface, move a ring from one link, button, field or player to the
-next in that direction, as tvOS moves focus. Select clicks what the ring
-holds. A held Select reaches it from the pointer
-([`remote-controls.md`](remote-controls.md#link-mode)). While VoiceOver
-runs, the page is in link mode whatever the setting says.
+What a new profile gets since stage 6c (owner, 2026-11-13; DESIGN.md,
+"Smart focus and the pointer"). It is the link mode built on 2026-11-09
+(candidate C1), made the default; the code still calls it link mode
+(`isLinkMode`, `LinkNavigation`). The pointer is hidden; the arrows, and
+swipes on the touch surface, move a highlight from one link, button, field
+or player to the next in that direction, as tvOS moves focus. Where nothing
+lies that way the page scrolls. Select clicks what the highlight holds. No
+mode is named on screen: the status capsule shows no mode word and no
+toast says it. While VoiceOver runs, every page is in smart focus.
+
+- **Which mode a page is in** (`PageMode.resolve`, BrowserCore): what a
+  held Select switched this page to, else the site's Pointer Mode (the page
+  menu), else the profile's, Settings > Siri Remote > Pointer Mode (stored
+  under its old key, `settings.touchSurface`, with its old values: `links`
+  is Smart Focus). Its default is Smart Focus; putting the pointer back as
+  the default is the one line in `BrowserSettings.register`.
+- **Held Select switches this page** (`HeldSelect`): smart focus to the
+  pointer, which starts where the highlight was, with a toast naming it
+  ("Pointer", or "Clicks Only" when the site or the profile chose that);
+  from the pointer, a grab of what can be dragged under it, else back to
+  smart focus, with no toast. The switch lives in the tab
+  (`BrowserTab.pagePointer`), so each tab keeps its own, and every new
+  document forgets it: a link, Back, a reload. A same-document navigation
+  (`pushState`, a fragment) keeps it. Nothing is written to Settings or the
+  site. Back keeps its meaning in both. From Scroll mode a hold returns to
+  smart focus; in Drag mode it drops. Before stage 6c the hold walked
+  pointer, links, Clicks Only and Scroll mode and wrote the choice into
+  Touch Surface, or into the page while its site had a Pointer Mode until
+  the tab opened another site.
+- **Scroll mode folds into smart focus.** A move with nothing that way
+  jumps the page as Scroll mode's arrows do. Scroll mode itself stays in
+  the code until the owner's decision after the trial, reached only from
+  the menu's Scroll Mode and Settings > Switch Modes With > Double Click. A
+  new page ends it.
+- **Where the highlight starts.** When a page has finished loading, or
+  another tab comes up, the highlight goes to the element on screen nearest
+  the screen's top leading corner, where reading starts, and the page does
+  not scroll for it. (The middle band's corner was tried first: on Hacker
+  News it started on the third story's vote arrow.) Entering smart
+  focus from the pointer starts at the element nearest the pointer.
+- **The focus click.** tvOS plays its focus sound only for a focus update
+  of its own focus engine: an app chooses the sound for such an update
+  (`soundIdentifierForFocusUpdate(in:)`, `UIFocusSoundIdentifier.default`
+  or `.none`) or registers a file for one (`UIFocusSystem.register(_:
+  forSoundIdentifier:)`), and has no call that plays the sound by itself
+  (tvOS 27.2 SDK headers, `UIFocus.h` and `UIFocusSystem+UIKitAdditions.h`;
+  `UIDevice.playInputClick` plays only with an input view on screen). The
+  highlight is drawn by the browser over one focused view, the surface, so
+  no focus update happens and the highlight moves in silence. Moving real
+  focus between hidden views to get the sound was weighed and left out:
+  the surface's single focus is what `FocusGuard`, the press recognizers
+  and every focus UI test rely on.
 
 - **What the ring reaches** (`PageFunctions.linkTargets`, run in the
   pointer world on every move, so a page that changed is read afresh):
@@ -456,7 +501,10 @@ runs, the page is in link mode whatever the setting says.
   count, so a neighbour on the same line is not "below". The score is the
   CSS Spatial Navigation draft's distance with Chromium's weights: a
   sideways offset costs 30 times its size moving left or right, twice
-  moving up or down. Nothing that way, or the best more than half a screen
+  moving up or down. Left and Right leave out elements more than a quarter
+  of the screen's height above or below (`LinkNavigation.sideReach`): on a
+  comments page Right at the end of a line went to the login link at the
+  top and scrolled the page up to it (stage 6c trial). Nothing that way, or the best more than half a screen
   past the edge: the page jumps as Scroll mode's arrows do (`jumpScroll`),
   so text between distant links is shown on the way. With no ring yet, or
   the ring's element off screen, the move starts from the hidden pointer,
@@ -467,8 +515,15 @@ runs, the page is in link mode whatever the setting says.
   page so the ring sits in the middle band of the screen, a fifth of the
   height off the top and the bottom (`LinkNavigation.safeArea`), out from
   under sticky headers. A list then scrolls under a ring that stays put.
-- **The ring** (`LinkRingView`): a 6-point accent-coloured frame with a
-  dark outline and shadow, drawn by the browser over the page, so no page
+- **The highlight** (`LinkRingView`): a 6-point accent-coloured frame with a
+  dark outline and shadow, in the element's shape: its corner is the
+  element's own radius plus the 6-point room round it, concentric
+  (`PageFunctions.linkCorner` reads `border-top-left-radius` as a share of
+  the element's shorter side, `LinkNavigation.ringCorner` scales it to the
+  screen), so a square link gets a 6-point corner and a pill button a pill.
+  It slides from one element to the next and takes the new shape on the way
+  (0.18 s); under Reduce Motion the old one fades out where it was while the
+  new one fades in. It is drawn by the browser over the page, so no page
   style hides it and it reaches frames from other origins. Its
   accessibility label is the element's name (`PageFunctions.linkName`);
   under VoiceOver each move also posts it as an announcement. It follows
@@ -485,15 +540,17 @@ runs, the page is in link mode whatever the setting says.
   one move at a time; a swipe of 260 touch points along one axis (about a
   fifth of the surface) is one move (`LinkSwipe`).
 
-Arrow Buttons does not apply in link mode, and Snap to Links and the hover
+Arrow Buttons does not apply in smart focus, and Snap to Links and the hover
 test are off. With [Hover](#hover) on, the ring hovers its element: the
 hidden pointer sits in its middle and WebKit's mouse goes there, so a
 navigation link whose menu opens on `:hover` opens it, and the next arrow
 can move the ring into the menu (the simulator, `/hover`). A menu whose
-trigger is no link, button or field is not reachable this way. Not
-covered: the phone's touchpad still moves the hidden pointer (its click
-then clicks the ring's element), and the per-site choice of link mode that
-C1 suggests.
+trigger is no link, button or field is not reachable this way. The
+phone's touchpad shows the pointer for the page, as a held Select does
+(not under VoiceOver): moving the hidden pointer, its clicks landed on the
+highlighted element, since the pointer went back to the highlight
+whenever the page changed. The per-site choice C1 suggested is the page
+menu's Pointer Mode.
 
 ### Drag mode
 
@@ -510,8 +567,9 @@ A click or Menu drops it with pointerup and mouseup. A range input also gets
 its value from the pointer, with `input` and, on the drop, `change`: untrusted
 mouse events do not move a native slider. A navigation, a tab switch, the
 menu, Play Video and the app leaving the screen drop the grab; so does a page
-that no longer holds it. Holding anywhere else switches to Scroll mode, as
-before.
+that no longer holds it. With the pointer, holding anywhere else returns
+the page to smart focus; in smart focus a hold shows the pointer
+([Smart focus](#smart-focus)).
 
 Settings > Siri Remote > Switch Modes With > Double Click makes a double click cycle Cursor,
 Scroll and Drag (which grabs whatever is under the pointer), and holding
@@ -592,7 +650,7 @@ there with no button down, as for a real mouse.
   report was elsewhere (`hoverBeforeClick`), as a real mouse has moved before
   it presses. The click script's own over and move events still follow
   (untrusted); Trusted Clicks' WebKit click moves the mouse itself.
-- **Link mode**: the ring hovers its element ([Link mode](#link-mode)).
+- **Smart focus**: the highlight hovers its element ([Smart focus](#smart-focus)).
 - tvOS 26 has no hover action (WebKit's header says 27.0), so
   `WebKitRuntime.hoverInteraction` is nil there, the setting is hidden and
   pages get no hover, as before. A failing call is logged once per launch
@@ -796,10 +854,9 @@ A switch is one button whose tint changes (`ChromeButton`): with two
 buttons swapped on Select, focus left the one pressed, as it once did in
 This Site's quick row.
 
-Holding Select on a page with nothing to drag steps on through three, with
-a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
-Clicks Only, Scroll mode, then the pointer again (`ModeCycle`). Why this
-gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
+Holding Select on a page switches that page between smart focus and the
+pointer (`HeldSelect`; [Smart focus](#smart-focus)). Why this gesture:
+[`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
@@ -1248,7 +1305,7 @@ opens the three).
   (`SiteSwitches.toggled(requestDesktop:fallback:)`).
 - **Pointer Mode** opens Smart Focus, Pointer and Clicks Only beside the
   menu, focus on the site's one; Back returns to the row. A choice equal
-  to what Default gives (Touch Surface, or a parent site's choice) is
+  to what Default gives (the profile's Pointer Mode, or a parent site's choice) is
   stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
   below for what it does to a page.
 - **In a private tab** every row writes to `PrivateSession`, through
@@ -1337,14 +1394,14 @@ What each does:
   back to Default when it lands on what the site would get anyway (in a
   private tab, for private tabs only); on a page with no site it still
   switches Settings' Dark Pages. Pointer Mode: Default (naming what
-  Settings > Siri Remote > Touch Surface, or a parent site, gives), Smart
+  Settings > Siri Remote > Pointer Mode, or a parent site, gives), Smart
   Focus, Pointer or Clicks Only (owner, 2026-11-13; Cursor and Scroll
-  before). It stands in for Touch Surface on the site's pages
-  (`refreshSitePointer`: when the tab commits a page of another site, when
-  the tab is shown, when a choice changes) and ends Scroll mode there;
-  Drag mode is left alone. On such a page a held Select steps that page
-  only and the site keeps its choice; on any other page it still changes
-  Touch Surface. A record stored as "cursor" reads as Pointer; "scroll"
+  before). It stands in for the profile's Pointer Mode on the site's pages
+  (`refreshSitePointer`: when the tab commits a page, when the tab is
+  shown, when a choice changes); a new page also ends Scroll mode, and Drag
+  mode is left alone. A held Select switches only the page on screen and
+  writes nothing ([Smart focus](#smart-focus)); choosing in the page menu
+  also undoes that switch. A record stored as "cursor" reads as Pointer; "scroll"
   reads as Default. Any choice whose value the app does not know reads as
   Default for that field alone, and a record that cannot be read is left
   out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,
