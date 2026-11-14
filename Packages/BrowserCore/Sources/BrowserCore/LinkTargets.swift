@@ -124,15 +124,22 @@ public struct LinkReveal: Equatable, Sendable {
     public var scroll: CGPoint
     public var viewportWidth: CGFloat
     public var name: String
+    /// The element's corner as a share of its box's shorter side (`PageFunctions.linkCorner`),
+    /// nil when the answer had none.
+    public var cornerShare: CGFloat?
 
-    public init(rect: CGRect, scroll: CGPoint = .zero, viewportWidth: CGFloat = 0, name: String = "") {
+    public init(
+        rect: CGRect, scroll: CGPoint = .zero, viewportWidth: CGFloat = 0, name: String = "",
+        cornerShare: CGFloat? = nil
+    ) {
         self.rect = rect
         self.scroll = scroll
         self.viewportWidth = viewportWidth
         self.name = name
+        self.cornerShare = cornerShare
     }
 
-    /// Parses `{l, t, r, b, sx, sy, vw, n}`; nil for an empty answer (the element is gone).
+    /// Parses `{l, t, r, b, sx, sy, vw, n, rr}`; nil for an empty answer (the element is gone).
     public init?(json: String?) {
         guard let data = json?.data(using: .utf8),
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -145,5 +152,8 @@ public struct LinkReveal: Equatable, Sendable {
             x: (object["sx"] as? NSNumber)?.doubleValue ?? 0, y: (object["sy"] as? NSNumber)?.doubleValue ?? 0)
         viewportWidth = CGFloat((object["vw"] as? NSNumber)?.doubleValue ?? 0)
         name = String((object["n"] as? String ?? "").prefix(120))
+        cornerShare = (object["rr"] as? NSNumber).map { CGFloat($0.doubleValue) }.flatMap {
+            $0.isFinite && $0 >= 0 ? min($0, 0.5) : nil
+        }
     }
 }

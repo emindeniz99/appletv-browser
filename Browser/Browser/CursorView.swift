@@ -134,10 +134,17 @@ final class CursorView: UIView {
 /// it, and it reaches elements in frames from other origins. Its accessibility label is the
 /// element's name, which UI tests read and VoiceOver can speak.
 final class LinkRingView: UIView {
-    /// Room between the element's box and the ring's inner edge.
+    /// How far the ring's outer edge lies from the element's box: the ring's own width, drawn
+    /// right against the element.
     static let padding = CGFloat(PointerToken.linkRingPadding.value)
+    /// The white line's distance from the ring's outer edge: the accent's share of the ring.
+    private static let innerInset = CGFloat(PointerToken.linkRingWidth.value - PointerToken.linkRingInnerWidth.value)
 
     private let outline = UIView()
+    /// A white line on the ring's inner edge, so the ring stands apart from a button in the
+    /// accent colour (WebKit's default button on tvOS), where accent on accent read as a fatter
+    /// button (stage 6c review).
+    private let inner = UIView()
 
     var accentColor: UIColor = .systemBlue {
         didSet { layer.borderColor = accentColor.cgColor }
@@ -161,6 +168,12 @@ final class LinkRingView: UIView {
         outline.layer.borderColor = Theme.uiColor(.linkRingOutline).cgColor
         outline.isUserInteractionEnabled = false
         addSubview(outline)
+        inner.frame = bounds.insetBy(dx: Self.innerInset, dy: Self.innerInset)
+        inner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        inner.layer.borderWidth = CGFloat(PointerToken.linkRingInnerWidth.value)
+        inner.layer.borderColor = Theme.uiColor(.linkRingInner).cgColor
+        inner.isUserInteractionEnabled = false
+        addSubview(inner)
         isAccessibilityElement = true
         accessibilityIdentifier = "browser.linkRing"
         alpha = 0
@@ -168,21 +181,49 @@ final class LinkRingView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Shows the ring around `rect` (screen points), sliding from where it was; `animated` false
-    /// for a ring that was hidden, so it does not fly in from its old place.
-    func show(around rect: CGRect, name: String, animated: Bool) {
+    /// Shows the ring around `rect` (screen points) in the element's shape: its corner follows
+    /// the element's own (`corner`, a share of its shorter side; `LinkNavigation.ringCorner`).
+    /// It slides from where it was and takes the new shape on the way (owner, 2026-11-14);
+    /// under Reduce Motion the old ring fades out where it was while the new one fades in.
+    /// `animated` false, or a ring that was hidden, appears in place, so it does not fly in from
+    /// an old place.
+    func show(around rect: CGRect, corner: CGFloat? = nil, name: String, animated: Bool) {
         let target = rect.insetBy(dx: -Self.padding, dy: -Self.padding)
+        let radius = LinkNavigation.ringCorner(
+            share: corner, size: rect.size, padding: Self.padding, fallback: CGFloat(PointerToken.linkRingRadius.value))
         accessibilityLabel = name
         let wasHidden = alpha == 0
-        if animated, !wasHidden {
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-                self.frame = target
-                self.alpha = 1
-            }
-        } else {
-            frame = target
+        guard animated, !wasHidden, frame != target || layer.cornerRadius != radius else {
+            place(target, radius: radius)
             UIView.animate(withDuration: 0.12) { self.alpha = 1 }
+            return
         }
+        if UIAccessibility.isReduceMotionEnabled, let ghost = snapshotView(afterScreenUpdates: false) {
+            ghost.frame = frame
+            superview?.insertSubview(ghost, aboveSubview: self)
+            place(target, radius: radius)
+            alpha = 0
+            UIView.animate(withDuration: 0.2) {
+                ghost.alpha = 0
+                self.alpha = 1
+            } completion: { _ in
+                ghost.removeFromSuperview()
+            }
+            return
+        }
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+            self.place(target, radius: radius)
+            self.alpha = 1
+        }
+    }
+
+    /// The ring's box and corner, the dark outline's with it; inside an animation block both
+    /// animate.
+    private func place(_ target: CGRect, radius: CGFloat) {
+        frame = target
+        layer.cornerRadius = radius
+        outline.layer.cornerRadius = radius
+        inner.layer.cornerRadius = max(0, radius - Self.innerInset)
     }
 
     /// Moves the ring by the page's scroll, in step with the scroll's animation.
@@ -322,6 +363,8 @@ final class StatusHUDView: UIView {
         blockedLabel.isHidden = blocked == 0 || blockingOff
         blockedLabel.text = "\(blocked)"
         modeLabel.text = mode
+        // Smart focus, the default, is named nowhere (DESIGN.md): an empty mode hides the label.
+        modeLabel.isHidden = mode.isEmpty
         // One sentence for VoiceOver instead of separate icons and numbers.
         var parts: [String] = []
         if isPrivate { parts.append(String(localized: "Private Tab")) }
@@ -333,7 +376,7 @@ final class StatusHUDView: UIView {
         } else if blocked > 0 {
             parts.append(String(localized: "\(blocked) trackers blocked"))
         }
-        parts.append(String(localized: "\(mode) mode"))
+        if !mode.isEmpty { parts.append(String(localized: "\(mode) mode")) }
         accessibilityLabel = parts.joined(separator: ", ")
     }
 

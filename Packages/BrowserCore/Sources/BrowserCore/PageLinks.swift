@@ -61,6 +61,52 @@ extension PageFunctions {
         }
         """
 
+    /// `function(document, element) -> bool`: takes the page's focus off a text field, a select or
+    /// an editable element that is not `element`, the highlight's new element, and answers
+    /// whether it did. WebKit draws its own focus ring on a focused field, so a field the page
+    /// focused by itself (a sign-in page's `autofocus`) kept a second ring while the highlight
+    /// was on the button below it (stage 6c review). Buttons and links keep their focus: WebKit
+    /// draws no ring on them. The walk follows open shadow roots' focus.
+    public static let leaveField = """
+        function(doc, el) {
+          var a = doc && doc.activeElement;
+          for (var d = 0; a && a.shadowRoot && a.shadowRoot.activeElement && d < 16; d++) { a = a.shadowRoot.activeElement; }
+          if (!a || a === el || !a.blur) { return false; }
+          var type = String(a.type || '').toLowerCase();
+          var text = a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable === true
+            || (a.tagName === 'INPUT' && !/^(button|submit|reset|image|checkbox|radio|range|color|file)$/.test(type));
+          if (!text) { return false; }
+          a.blur();
+          return true;
+        }
+        """
+
+    /// `function(element) -> number`: the element's top-left corner radius as a share of the
+    /// shorter side of its first line box (else its bounding box), 0 to 0.5, so the browser can
+    /// draw the highlight in the element's shape at any zoom (`LinkNavigation.ringCorner`). A
+    /// percentage is of that side; an elliptical corner ("10px 20px") takes its first value. A
+    /// button the page left to WebKit's own look (`appearance` not `none`) reports no radius, yet
+    /// tvOS draws it as a capsule (a sign-in page's submit button, stage 6c review): it counts as
+    /// one.
+    public static let linkCorner = """
+        function(el) {
+          var st = null;
+          try { var v = el.ownerDocument && el.ownerDocument.defaultView; st = v ? v.getComputedStyle(el) : null; } catch (err) {}
+          if (!st) { return 0; }
+          var rects = el.getClientRects ? el.getClientRects() : [], b = rects.length ? rects[0] : el.getBoundingClientRect();
+          var side = b ? Math.min(b.width, b.height) : 0;
+          if (!(side > 0)) { return 0; }
+          var raw = String(st.borderTopLeftRadius || '0').trim().split(/\\s+/)[0];
+          var px = raw.indexOf('%') >= 0 ? parseFloat(raw) / 100 * side : parseFloat(raw);
+          if (!(px > 0)) {
+            var look = String(st.appearance || st.webkitAppearance || 'none');
+            var button = el.tagName === 'BUTTON' || (el.tagName === 'INPUT' && /^(button|submit|reset)$/i.test(String(el.type || '')));
+            return button && look !== 'none' ? 0.5 : 0;
+          }
+          return Math.min(px / side, 0.5);
+        }
+        """
+
     /// `function(window, strong, weak, framePath) -> {vw, vh, items, els, frames}`: every
     /// element of `window`'s page the ring can reach, in its viewport's CSS pixels: what matches
     /// `strong` (`linkSelector`); what matches `weak` (`linkWeakSelector`) unless its `tabindex` is

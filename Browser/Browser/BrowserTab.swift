@@ -40,8 +40,9 @@ protocol BrowserTabDelegate: AnyObject {
     /// A userscript wants to reach `host`, which it does not name. Reply true or false to keep
     /// the answer, nil when nobody could be asked.
     func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
-    /// A page of another site than the last one committed in the tab (This Site > Pointer Mode).
-    func tabDidOpenSite(_ tab: BrowserTab)
+    /// A new document in the tab: it starts in its site's Pointer Mode, or smart focus
+    /// (`pagePointer` is forgotten).
+    func tabDidOpenPage(_ tab: BrowserTab)
     /// The page entered or left element full screen, or is on its way.
     func tabFullscreenDidChange(_ tab: BrowserTab)
     /// HTTPS-Only: `url` has no https; offer to open it over http once
@@ -104,8 +105,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// When the user last clicked into the page or sent its media a command: media that starts
     /// soon after is theirs (This Site > Autoplay > Block, `AutoplayGuard`).
     @ObservationIgnored private var lastMediaGesture: Date?
-    /// The site of the page last committed, to tell when the tab opens another site.
-    @ObservationIgnored private var committedSite: String?
+    /// What a held Select switched this page to (smart focus or a pointer), over its site's
+    /// Pointer Mode; nil follows the site. A new document forgets it (DESIGN.md, "Hold Select for
+    /// the pointer": a new page starts in smart focus again, unless the site says otherwise).
+    @ObservationIgnored var pagePointer: SitePointerMode?
     /// The same click, for one window the page may open right after it (`PopupPolicy`).
     @ObservationIgnored private var popupActivation: Date?
     /// The click whose window the page already used. More windows from the same burst are
@@ -895,7 +898,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Puts the ring on `candidate`: its frame keeps it as the ring's element and scrolls its own
     /// scrolling boxes to show it. Answers its box in page coordinates and its name, or nil when
     /// it has gone.
-    func revealLink(_ candidate: LinkCandidate) async -> (pageRect: CGRect, name: String)? {
+    func revealLink(_ candidate: LinkCandidate) async -> (pageRect: CGRect, name: String, corner: CGFloat?)? {
         switch candidate.owner {
         case .main:
             let answer = await evaluatePointer(
@@ -909,7 +912,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The ring's element's box now, in page coordinates, or nil when it has gone.
-    func linkRect(of candidate: LinkCandidate) async -> (pageRect: CGRect, name: String)? {
+    func linkRect(of candidate: LinkCandidate) async -> (pageRect: CGRect, name: String, corner: CGFloat?)? {
         switch candidate.owner {
         case .main:
             return Self.pageRect(
@@ -924,13 +927,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A frame's answer in page coordinates: the main frame adds its scroll position; a frame
     /// from another origin is mapped through its box (`LinkTargets.map`).
     private static func pageRect(_ reveal: LinkReveal?, in candidate: LinkCandidate) -> (
-        pageRect: CGRect, name: String
+        pageRect: CGRect, name: String, corner: CGFloat?
     )? {
         guard let reveal else { return nil }
         guard let box = candidate.frameBox else {
-            return (reveal.rect.offsetBy(dx: reveal.scroll.x, dy: reveal.scroll.y), reveal.name)
+            return (reveal.rect.offsetBy(dx: reveal.scroll.x, dy: reveal.scroll.y), reveal.name, reveal.cornerShare)
         }
-        return (LinkTargets.map(reveal.rect, fromFrameOf: candidate.frameWidth, into: box), reveal.name)
+        return (
+            LinkTargets.map(reveal.rect, fromFrameOf: candidate.frameWidth, into: box), reveal.name, reveal.cornerShare
+        )
     }
 
     /// The tab's picture for the menu's TABS row, and Tab History's for the page on screen
@@ -1624,11 +1629,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
             webView.viewScale = zoom
         }
-        let site = BlockingOffSites.site(of: webView.url)
-        if site != committedSite {
-            committedSite = site
-            if site != nil { delegate?.tabDidOpenSite(self) }
-        }
+        pagePointer = nil
+        delegate?.tabDidOpenPage(self)
         httpFallback = nil
         httpsOnlyLoad = nil
         if let allowed = httpAllowedHost, webView.url?.host()?.lowercased() != allowed { httpAllowedHost = nil }
