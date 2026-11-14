@@ -1223,7 +1223,7 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 ```
 
 Each test launches the app afresh with `-settings.showHints NO`,
-`-settings.restoreTabs NO` (Settings > On Launch > Home Page) and `-WBOpenURL <address>`, which opens a page at
+`-settings.restoreTabs NO` (Settings > Tabs > On Launch > Home Page) and `-WBOpenURL <address>`, which opens a page at
 launch (XCUITest on tvOS cannot open a URL in the app).
 `TEST_RUNNER_WB_SERVER` changes the server's address and
 `TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the

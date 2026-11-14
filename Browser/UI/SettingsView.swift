@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var homeStatus: String?
     @State private var confirmClearAll = false
     @State private var confirmClearCache = false
+    @State private var confirmForgetPhones = false
     /// The paired phone Remove asks about.
     @State private var removingPhone: PairedPhone?
     /// The paired phone whose row was pressed: Rename or Remove.
@@ -32,6 +33,8 @@ struct SettingsView: View {
     /// The paired phone being renamed.
     @State private var renamingPhone: PairedPhone?
     @State private var choiceStepper = ChoiceStepper()
+    /// Settings > Profiles > Recently Deleted: a profile with a PIN waiting for it before Restore.
+    @State private var restoringWithPIN: DeletedProfile?
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
@@ -50,7 +53,6 @@ struct SettingsView: View {
             PanelBackground()
             form
         }
-        .onExitCommand(perform: dismiss)
         .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
             Button("Reset", role: .destructive) {
                 Task {
@@ -64,6 +66,16 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
+        }
+        .alert("Forget All Phones?", isPresented: $confirmForgetPhones) {
+            Button("Forget", role: .destructive) {
+                PhoneRemote.shared.forgetAllPhones()
+                phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
+            }
+            .accessibilityIdentifier("settings.forgetPairedPhonesConfirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every paired phone stops working until it scans the code on the TV again.")
         }
         .alert("Clear Cache?", isPresented: $confirmClearCache) {
             Button("Clear") {
@@ -126,7 +138,7 @@ struct SettingsView: View {
 
     private var guestForm: some View {
         NavigationStack {
-            Form {
+            settingsForm {
                 Section {
                     ChoiceRow(
                         "Search Engine", selection: $settings.searchEngine,
@@ -163,7 +175,62 @@ struct SettingsView: View {
                     Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
                 }
             }
-            .navigationTitle("Settings")
+            .panelPage("Settings")
+            // Back on the first page closes Settings; nothing is pushed in Guest's.
+            .onExitCommand(perform: dismiss)
+        }
+        .environment(choiceStepper)
+        .environment(\.drawsPanelPages, true)
+    }
+
+    /// Settings is a short list of pages, Advanced last (DESIGN.md, Panels and Settings).
+    ///
+    /// What Back does is decided here, once: only this first page has an exit command, and it
+    /// closes Settings. Every pushed page, and what it pushes, has none of its own, so Back pops
+    /// it as the navigation does; a page added later cannot miss that. The exit command used to sit
+    /// around the whole stack and closed Settings from any page
+    /// (docs/bugs/2026-11-12-settings-pushed-page-back.md).
+    private var fullForm: some View {
+        NavigationStack {
+            settingsForm {
+                Section {
+                    ForEach(SettingsPage.allCases) { page in
+                        NavigationLink(value: page) {
+                            HStack {
+                                Text(page.title)
+                                Spacer()
+                                if let value = value(of: page) {
+                                    Text(verbatim: value).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("settings.page.\(page.rawValue)")
+                    }
+                }
+            }
+            .panelPage("Settings")
+            .onExitCommand(perform: dismiss)
+            .navigationDestination(for: SettingsPage.self) { page in
+                settingsForm { content(of: page) }.panelPage(page.title)
+                    // Restore of a profile with a PIN: its pad, pushed as Edit Profile's is, so
+                    // Back cancels it.
+                    .navigationDestination(item: $restoringWithPIN) { entry in
+                        PinPadView(purpose: .restore, profileID: entry.id, profileName: entry.profile.name) {
+                            right in
+                            restoringWithPIN = nil
+                            if right { RestoreStatus.restore(entry) }
+                        }
+                    }
+            }
+            .task { logBytes = await Diagnostics.size() }
+        }
+        .environment(choiceStepper)
+        .environment(\.drawsPanelPages, true)
+    }
+
+    /// A page's form: Left and Right step the focused choice row (`ChoiceStepper`).
+    private func settingsForm<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        Form { content() }
             .onMoveCommand { direction in
                 switch direction {
                 case .left: choiceStepper.step?(-1)
@@ -171,415 +238,465 @@ struct SettingsView: View {
                 default: break
                 }
             }
-            .environment(choiceStepper)
+    }
+
+    /// The short value a page's row shows, where one says something at a glance.
+    private func value(of page: SettingsPage) -> String? {
+        switch page {
+        case .search: settings.searchEngine.name
+        case .appearance: settings.accentTheme.localizedName
+        case .profiles: Profiles.shared.list.profiles.count.formatted()
+        case .phoneRemote: settings.phoneRemote ? String(localized: "On") : String(localized: "Off")
+        case .iCloud:
+            ICloudService.shared.isOn ? String(localized: "On") : String(localized: "Off")
+        case .about: Self.shortVersion
+        default: nil
         }
     }
 
-    private var fullForm: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ChoiceRow(
-                        "Search Engine", selection: $settings.searchEngine,
-                        choices: settings.searchEngines.entries.map { ($0.name, $0) }
-                    )
-                    .accessibilityIdentifier("settings.searchEngine")
-                    NavigationLink {
-                        SearchEnginesView(settings: settings)
-                    } label: {
-                        HStack {
-                            Text("Search Engines")
-                            Spacer()
-                            Text(settings.searchEngines.entries.count.formatted()).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.searchEngines")
-                    Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
-                        .accessibilityIdentifier("settings.searchSuggestions")
-                        .disabled(!settings.searchEngine.offersSuggestions)
-                    TextField("Home Page (blank = Start Page)", text: $settings.homePage)
-                        .textContentType(.URL)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .accessibilityIdentifier("settings.homePage")
-                    Button("Set Current Page as Home Page") {
-                        guard let address = currentHomePage else { return }
-                        settings.homePage = address
-                        homeStatus = String(localized: "The home page is now \(address).")
-                    }
-                    .disabled(currentHomePage == nil)
-                    .accessibilityIdentifier("settings.setHomePage")
-                } header: {
-                    Text("Search")
-                } footer: {
-                    if let homeStatus {
-                        Text(homeStatus).foregroundStyle(.green)
-                    } else if currentPageIsPrivate, currentPage != nil {
-                        Text("A private tab's page can't be the home page: its address would be saved.")
-                    } else if settings.searchEngine.offersSuggestions {
-                        Text(
-                            "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
-                        )
-                    } else {
-                        Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
-                    }
-                }
-
-                Section("Appearance") {
-                    ChoiceRow(
-                        "Accent Color", selection: $settings.accentTheme,
-                        choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color }
-                    )
-                    .accessibilityIdentifier("settings.accentColor")
-                    ChoiceRow(
-                        "Top Shelf", selection: $settings.topShelf,
-                        choices: ShelfLayout.allCases.map { ($0.localizedName, $0) },
-                        about:
-                            "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there."
-                    )
-                    .accessibilityIdentifier("settings.topShelf")
-                }
-
-                Section {
-                    ChoiceRow(
-                        "Minimum Font Size", selection: $settings.minimumFontSize,
-                        choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
-                            value.map { (name, $0) }
-                        }, about: About.minimumFontSize
-                    )
-                    .accessibilityIdentifier("settings.minimumFontSize")
-                    ChoiceRow(
-                        "Text Size", selection: $settings.textSize,
-                        choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
-                            value.map { (name, $0) }
-                        }, about: About.textSize
-                    )
-                    .accessibilityIdentifier("settings.textSize")
-                    SettingToggle("Bolder Text", isOn: $settings.boldText, about: About.boldText)
-                        .accessibilityIdentifier("settings.boldText")
-                    SettingToggle("Hide Sticky Bars", isOn: $settings.hideStickyBars, about: About.hideStickyBars)
-                        .accessibilityIdentifier("settings.hideStickyBars")
-                } header: {
-                    Text("Reading")
-                } footer: {
-                    Text("This Site can choose differently for one site.")
-                }
-
-                Section("Browsing") {
-                    ChoiceRow(
-                        "Request Websites As", selection: $settings.userAgentMode,
-                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
-                        about: "The device sites are told this is. They send a page made for it."
-                    )
-                    .accessibilityIdentifier("settings.userAgent")
-                    NavigationLink {
-                        AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
-                    } label: {
-                        HStack {
-                            Text("Ad Blocking")
-                            Spacer()
-                            Text(adBlockingValue).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.adBlocking")
-                    Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
-                        .accessibilityIdentifier("settings.answerCookieBanners")
-                    NavigationLink {
-                        UserscriptsView(library: UserscriptLibrary.shared)
-                    } label: {
-                        HStack {
-                            Text("Userscripts")
-                            Spacer()
-                            Text(userscriptsValue).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.userscripts")
-                    NavigationLink {
-                        ExtensionsView(library: ExtensionLibrary.shared)
-                    } label: {
-                        HStack {
-                            Text("Extensions")
-                            Spacer()
-                            Text(extensionsValue).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.extensions")
-                    Toggle("Dark Pages", isOn: $settings.darkPages)
-                        .accessibilityIdentifier("settings.darkPages")
-                    Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
-                        .accessibilityIdentifier("settings.openPopupsInNewTab")
-                    ChoiceRow(
-                        "On Launch", selection: $settings.onLaunch,
-                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) }
-                    )
-                    .accessibilityIdentifier("settings.onLaunch")
-                    ChoiceRow(
-                        "Page Margins", selection: $settings.pageMargins,
-                        choices: PageMargins.allCases.map { ($0.localizedName, $0) },
-                        about: "Safe Area keeps pages clear of the edges a TV may cut off."
-                    )
-                    .accessibilityIdentifier("settings.pageMargins")
-                    ChoiceRow(
-                        "Default Page Zoom", selection: $settings.defaultZoom,
-                        choices: ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
-                    )
-                    .accessibilityIdentifier("settings.defaultZoom")
-                    SettingToggle(
-                        "Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages,
-                        about: "A page narrower than the screen is zoomed until it fills it."
-                    )
-                    .accessibilityIdentifier("settings.fitNarrowPages")
-                    ChoiceRow(
-                        "When You Switch Tabs", selection: $settings.tabSwitchMedia,
-                        choices: TabSwitchMedia.allCases.map { ($0.localizedName, $0) },
-                        about: "Keep Playing lets a tab's music or radio go on while you browse in another tab."
-                    )
-                    .accessibilityIdentifier("settings.tabSwitchMedia")
-                    ChoiceRow(
-                        "Full-Screen Player", selection: $settings.fullScreenPlayer,
-                        choices: FullScreenPlayer.allCases.map { ($0.localizedName, $0) },
-                        about:
-                            "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
-                    )
-                    .accessibilityIdentifier("settings.fullScreenPlayer")
-                    SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
-                        .accessibilityIdentifier("settings.clickThroughLayers")
-                    NavigationLink {
-                        WebsiteSettingsView()
-                    } label: {
-                        HStack {
-                            Text("Website Settings")
-                            Spacer()
-                            Text(websiteSettingsValue).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("settings.websiteSettings")
-                }
-
-                Section("Siri Remote") {
-                    ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
-                        .accessibilityIdentifier("settings.cursorSpeed")
-                    ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: Self.speeds)
-                        .accessibilityIdentifier("settings.scrollSpeed")
-                    ChoiceRow(
-                        "Arrow Buttons", selection: $settings.arrowButtons,
-                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
-                        about:
-                            "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
-                    )
-                    .accessibilityIdentifier("settings.arrowButtons")
-                    ChoiceRow(
-                        "Touch Surface", selection: $settings.touchSurface,
-                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
-                        about:
-                            "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
-                    )
-                    .accessibilityIdentifier("settings.touchSurface")
-                    SettingToggle(
-                        "Scroll at Screen Edges", isOn: $settings.edgeScrolling,
-                        about: "Push the pointer to an edge to scroll that way"
-                    )
-                    .accessibilityIdentifier("settings.edgeScrolling")
-                    SettingToggle(
-                        "Snap to Links", isOn: $settings.snapToLinks,
-                        about: "When the pointer stops near a link or button, it moves onto it."
-                    )
-                    .accessibilityIdentifier("settings.snapToLinks")
-                    ChoiceRow(
-                        "Switch Modes With", selection: $settings.modeSwitch,
-                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
-                        about: "How you switch between Cursor, Scroll and Drag mode."
-                    )
-                    .accessibilityIdentifier("settings.modeSwitch")
-                    if WebKitRuntime.hoverInteraction != nil {
-                        SettingToggle(
-                            "Hover", isOn: $settings.pageHover,
-                            about:
-                                "Pages see the pointer as a mouse: menus, tooltips and player controls open when it moves over them."
-                        )
-                        .accessibilityIdentifier("settings.pageHover")
-                    }
-                    if WebKitRuntime.clickInteraction != nil {
-                        SettingToggle(
-                            "Trusted Clicks", isOn: $settings.trustedClicks,
-                            about:
-                                "Clicks reach the page as your own, for sites that ignore the browser's clicks. Experimental: turn it off if clicks stop working."
-                        )
-                        .accessibilityIdentifier("settings.trustedClicks")
-                    }
-                    Button("Remote Controls Guide", action: onShowControls)
-                        .accessibilityIdentifier("settings.controlsGuide")
-                }
-
-                ProfilesSection()
-
-                ICloudSection()
-
-                Section {
-                    Toggle(
-                        "Phone Remote",
-                        isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) })
-                    )
-                    .accessibilityIdentifier("settings.phoneRemote")
-                    ChoiceRow(
-                        "This Network",
-                        selection: Binding(
-                            get: { PhoneRemote.shared.network }, set: { PhoneRemote.shared.setNetwork($0) }),
-                        choices: PhoneRemoteNetwork.allCases.map { ($0.localizedName, $0) },
-                        about: PhoneRemote.offersSharedNetwork
-                            ? PhoneRemote.shared.network.about : PhoneRemoteNetwork.noPublicPage
-                    )
-                    .disabled(!PhoneRemote.offersSharedNetwork)
-                    .accessibilityIdentifier("settings.phoneRemoteNetwork")
-                    SettingToggle(
-                        "Ask Before Opening Shared Links",
-                        isOn: Binding(
-                            get: { settings.askBeforeSharedLinks },
-                            set: { PhoneRemote.shared.setAskBeforeSharedLinks($0) }),
-                        about: "A link a phone shares with Open on TV waits until you accept it here."
-                    )
-                    .accessibilityIdentifier("settings.askBeforeSharedLinks")
-                    // Each paired phone; a press asks before removing it alone.
-                    ForEach(PhoneRemote.shared.pairedPhones) { phone in
-                        Button {
-                            choosingPhone = phone
-                        } label: {
-                            PairedPhoneRow(
-                                phone: phone, isConnected: PhoneRemote.shared.connectedPhones.contains(phone.id))
-                        }
-                        .accessibilityIdentifier("settings.pairedPhone")
-                    }
-                    Button("Forget All Phones") {
-                        PhoneRemote.shared.forgetAllPhones()
-                        phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
-                    }
-                    .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
-                } header: {
-                    Text("Phone Remote")
-                } footer: {
-                    if let phoneStatus {
-                        Text(phoneStatus).foregroundStyle(.green)
-                    } else {
-                        Text(
-                            "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
-                        )
-                    }
-                }
-
-                Section {
-                    Button {
-                        Task {
-                            await DataCleaner.clearWebsiteData()
-                            onClearData()
-                            status = String(localized: "Website data cleared.")
-                        }
-                    } label: {
-                        RowTitle(
-                            title: "Clear Cookies & Website Data",
-                            about: "Signs you out of every site and removes what sites stored.")
-                    }
-                    .aboutHint("Signs you out of every site and removes what sites stored.")
-                    .accessibilityIdentifier("settings.clearWebsiteData.destructive")
-                    Button {
-                        confirmClearCache = true
-                    } label: {
-                        RowTitle(title: "Clear Cache", about: "Removes cached pages and files. You stay signed in.")
-                    }
-                    .aboutHint("Removes cached pages and files. You stay signed in.")
-                    .accessibilityIdentifier("settings.clearCache")
-                    Button("Clear History") {
-                        onClearHistory()
-                        status = String(localized: "History cleared.")
-                    }
-                    .accessibilityIdentifier("settings.clearHistory.destructive")
-                    Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
-                        .accessibilityIdentifier("settings.clearHistoryOnExit")
-                    Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
-                        .accessibilityIdentifier("settings.httpsOnly")
-                    if WebKitRuntime.canSendGlobalPrivacyControl {
-                        Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
-                            .accessibilityIdentifier("settings.globalPrivacyControl")
-                    }
-                    SettingToggle(
-                        "Hide What's Playing from Other Devices",
-                        isOn: Binding(get: { settings.hidesNowPlaying }, set: { settings.hideNowPlaying = $0 }),
-                        about:
-                            "Phones and the TV's Control Center show no title, site or picture for what plays in this profile. On by default for a profile with a PIN."
-                    )
-                    .accessibilityIdentifier("settings.hideNowPlaying")
-                    SettingToggle(
-                        "Block All Cookies", isOn: $settings.blockAllCookies,
-                        about: "No site can set a cookie, so sign-ins stop working."
-                    )
-                    .disabled(!WebKitRuntime.canBlockCookies)
-                    .accessibilityIdentifier("settings.blockAllCookies")
-                    Button("Reset Everything", role: .destructive) { confirmClearAll = true }
-                        .accessibilityIdentifier("settings.resetEverything.destructive")
-                } header: {
-                    Text("Privacy")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let status {
-                            Text(status).foregroundStyle(.green)
-                        } else {
-                            if settings.clearHistoryOnExit {
-                                Text(
-                                    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
-                                )
-                            }
-                            if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
-                                Text(
-                                    "Sites are asked not to sell or share your data. Some laws make them honour it."
-                                )
-                            }
-                            if settings.httpsOnly {
-                                Text(
-                                    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
-                                )
-                            }
-                        }
-                        Text(
-                            "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
-                        )
-                    }
-                }
-
-                Section {
-                    LabeledContent("Version", value: Self.version)
-                    LabeledContent(
-                        "Engine",
-                        value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : String(localized: "Unavailable"))
-                    LabeledContent(
-                        "Diagnostics Log",
-                        value: logBytes.map { $0.formatted(.byteCount(style: .file)) }
-                            ?? String(localized: "Measuring…"))
-                    Button("Clear Log") {
-                        Task {
-                            await Diagnostics.clear()
-                            logBytes = await Diagnostics.size()
-                        }
-                    }
-                    .accessibilityIdentifier("settings.clearLog")
-                } header: {
-                    Text("About")
-                } footer: {
-                    Text(
-                        "Engine, page and video failures, kept on this Apple TV to help find problems. No private tab pages."
-                    )
-                }
-            }
-            .navigationTitle("Settings")
-            .onMoveCommand { direction in
-                switch direction {
-                case .left: choiceStepper.step?(-1)
-                case .right: choiceStepper.step?(1)
-                default: break
-                }
-            }
-            .environment(choiceStepper)
-            .task { logBytes = await Diagnostics.size() }
+    @ViewBuilder private func content(of page: SettingsPage) -> some View {
+        switch page {
+        case .general: generalPage
+        case .search: searchPage
+        case .appearance: appearancePage
+        case .reading: readingPage
+        case .tabs: tabsPage
+        case .siriRemote: siriRemotePage
+        case .profiles: ProfilesSection(askingPIN: $restoringWithPIN)
+        case .phoneRemote: phoneRemotePage
+        case .privacy: privacyPage
+        case .iCloud: ICloudSection()
+        case .about: aboutPage
+        case .advanced: advancedPage
         }
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder private var generalPage: some View {
+        Section {
+            ChoiceRow(
+                "Request Websites As", selection: $settings.userAgentMode,
+                choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
+                about: "The device sites are told this is. They send a page made for it."
+            )
+            .accessibilityIdentifier("settings.userAgent")
+            Toggle("Dark Pages", isOn: $settings.darkPages)
+                .accessibilityIdentifier("settings.darkPages")
+            Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
+                .accessibilityIdentifier("settings.openPopupsInNewTab")
+            ChoiceRow(
+                "Page Margins", selection: $settings.pageMargins,
+                choices: PageMargins.allCases.map { ($0.localizedName, $0) },
+                about: "Safe Area keeps pages clear of the edges a TV may cut off."
+            )
+            .accessibilityIdentifier("settings.pageMargins")
+            ChoiceRow(
+                "Default Page Zoom", selection: $settings.defaultZoom,
+                choices: ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
+            )
+            .accessibilityIdentifier("settings.defaultZoom")
+            SettingToggle(
+                "Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages,
+                about: "A page narrower than the screen is zoomed until it fills it."
+            )
+            .accessibilityIdentifier("settings.fitNarrowPages")
+            ChoiceRow(
+                "Full-Screen Player", selection: $settings.fullScreenPlayer,
+                choices: FullScreenPlayer.allCases.map { ($0.localizedName, $0) },
+                about:
+                    "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
+            )
+            .accessibilityIdentifier("settings.fullScreenPlayer")
+            SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
+                .accessibilityIdentifier("settings.clickThroughLayers")
+        }
+        Section {
+            NavigationLink {
+                AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Ad Blocking")
+                    Spacer()
+                    Text(adBlockingValue).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.adBlocking")
+            Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
+                .accessibilityIdentifier("settings.answerCookieBanners")
+            NavigationLink {
+                WebsiteSettingsView()
+            } label: {
+                HStack {
+                    Text("Website Settings")
+                    Spacer()
+                    Text(websiteSettingsValue).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.websiteSettings")
+            NavigationLink {
+                UserscriptsView(library: UserscriptLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Userscripts")
+                    Spacer()
+                    Text(userscriptsValue).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.userscripts")
+            NavigationLink {
+                ExtensionsView(library: ExtensionLibrary.shared)
+            } label: {
+                HStack {
+                    Text("Extensions")
+                    Spacer()
+                    Text(extensionsValue).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.extensions")
+        }
+    }
+
+    @ViewBuilder private var searchPage: some View {
+        Section {
+            ChoiceRow(
+                "Search Engine", selection: $settings.searchEngine,
+                choices: settings.searchEngines.entries.map { ($0.name, $0) }
+            )
+            .accessibilityIdentifier("settings.searchEngine")
+            NavigationLink {
+                SearchEnginesView(settings: settings)
+            } label: {
+                HStack {
+                    Text("Search Engines")
+                    Spacer()
+                    Text(settings.searchEngines.entries.count.formatted()).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("settings.searchEngines")
+            Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
+                .accessibilityIdentifier("settings.searchSuggestions")
+                .disabled(!settings.searchEngine.offersSuggestions)
+        } footer: {
+            if settings.searchEngine.offersSuggestions {
+                Text(
+                    "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                )
+            } else {
+                Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
+            }
+        }
+        Section {
+            TextField("Home Page (blank = Start Page)", text: $settings.homePage)
+                .textContentType(.URL)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("settings.homePage")
+            Button("Set Current Page as Home Page") {
+                guard let address = currentHomePage else { return }
+                settings.homePage = address
+                homeStatus = String(localized: "The home page is now \(address).")
+            }
+            .disabled(currentHomePage == nil)
+            .accessibilityIdentifier("settings.setHomePage")
+        } footer: {
+            if let homeStatus {
+                Text(homeStatus).foregroundStyle(Theme.color(.positive))
+            } else if currentPageIsPrivate, currentPage != nil {
+                Text("A private tab's page can't be the home page: its address would be saved.")
+            }
+        }
+    }
+
+    @ViewBuilder private var appearancePage: some View {
+        Section {
+            ChoiceRow(
+                "Accent Color", selection: $settings.accentTheme,
+                choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color }
+            )
+            .accessibilityIdentifier("settings.accentColor")
+            ChoiceRow(
+                "Top Shelf", selection: $settings.topShelf,
+                choices: ShelfLayout.allCases.map { ($0.localizedName, $0) },
+                about:
+                    "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there."
+            )
+            .accessibilityIdentifier("settings.topShelf")
+        }
+    }
+
+    @ViewBuilder private var readingPage: some View {
+        Section {
+            ChoiceRow(
+                "Minimum Font Size", selection: $settings.minimumFontSize,
+                choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
+                    value.map { (name, $0) }
+                }, about: About.minimumFontSize
+            )
+            .accessibilityIdentifier("settings.minimumFontSize")
+            ChoiceRow(
+                "Text Size", selection: $settings.textSize,
+                choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
+                    value.map { (name, $0) }
+                }, about: About.textSize
+            )
+            .accessibilityIdentifier("settings.textSize")
+            SettingToggle("Bolder Text", isOn: $settings.boldText, about: About.boldText)
+                .accessibilityIdentifier("settings.boldText")
+            SettingToggle("Hide Sticky Bars", isOn: $settings.hideStickyBars, about: About.hideStickyBars)
+                .accessibilityIdentifier("settings.hideStickyBars")
+        } footer: {
+            Text("This Site can choose differently for one site.")
+        }
+    }
+
+    @ViewBuilder private var tabsPage: some View {
+        Section {
+            ChoiceRow(
+                "On Launch", selection: $settings.onLaunch,
+                choices: OnLaunch.allCases.map { ($0.localizedName, $0) }
+            )
+            .accessibilityIdentifier("settings.onLaunch")
+            ChoiceRow(
+                "When You Switch Tabs", selection: $settings.tabSwitchMedia,
+                choices: TabSwitchMedia.allCases.map { ($0.localizedName, $0) },
+                about: "Keep Playing lets a tab's music or radio go on while you browse in another tab."
+            )
+            .accessibilityIdentifier("settings.tabSwitchMedia")
+        }
+    }
+
+    @ViewBuilder private var siriRemotePage: some View {
+        Section {
+            ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
+                .accessibilityIdentifier("settings.cursorSpeed")
+            ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: Self.speeds)
+                .accessibilityIdentifier("settings.scrollSpeed")
+            ChoiceRow(
+                "Arrow Buttons", selection: $settings.arrowButtons,
+                choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
+                about:
+                    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
+            )
+            .accessibilityIdentifier("settings.arrowButtons")
+            ChoiceRow(
+                "Touch Surface", selection: $settings.touchSurface,
+                choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
+                about:
+                    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
+            )
+            .accessibilityIdentifier("settings.touchSurface")
+            SettingToggle(
+                "Scroll at Screen Edges", isOn: $settings.edgeScrolling,
+                about: "Push the pointer to an edge to scroll that way"
+            )
+            .accessibilityIdentifier("settings.edgeScrolling")
+            SettingToggle(
+                "Snap to Links", isOn: $settings.snapToLinks,
+                about: "When the pointer stops near a link or button, it moves onto it."
+            )
+            .accessibilityIdentifier("settings.snapToLinks")
+            ChoiceRow(
+                "Switch Modes With", selection: $settings.modeSwitch,
+                choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
+                about: "How you switch between Cursor, Scroll and Drag mode."
+            )
+            .accessibilityIdentifier("settings.modeSwitch")
+            if WebKitRuntime.hoverInteraction != nil {
+                SettingToggle(
+                    "Hover", isOn: $settings.pageHover,
+                    about:
+                        "Pages see the pointer as a mouse: menus, tooltips and player controls open when it moves over them."
+                )
+                .accessibilityIdentifier("settings.pageHover")
+            }
+            if WebKitRuntime.clickInteraction != nil {
+                SettingToggle(
+                    "Trusted Clicks", isOn: $settings.trustedClicks,
+                    about:
+                        "Clicks reach the page as your own, for sites that ignore the browser's clicks. Experimental: turn it off if clicks stop working."
+                )
+                .accessibilityIdentifier("settings.trustedClicks")
+            }
+        }
+        Section {
+            Button("Remote Controls Guide", action: onShowControls)
+                .accessibilityIdentifier("settings.controlsGuide")
+        }
+    }
+
+    @ViewBuilder private var phoneRemotePage: some View {
+        Section {
+            Toggle(
+                "Phone Remote",
+                isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) })
+            )
+            .accessibilityIdentifier("settings.phoneRemote")
+            ChoiceRow(
+                "This Network",
+                selection: Binding(
+                    get: { PhoneRemote.shared.network }, set: { PhoneRemote.shared.setNetwork($0) }),
+                choices: PhoneRemoteNetwork.allCases.map { ($0.localizedName, $0) },
+                about: PhoneRemote.offersSharedNetwork
+                    ? PhoneRemote.shared.network.about : PhoneRemoteNetwork.noPublicPage
+            )
+            .disabled(!PhoneRemote.offersSharedNetwork)
+            .accessibilityIdentifier("settings.phoneRemoteNetwork")
+            SettingToggle(
+                "Ask Before Opening Shared Links",
+                isOn: Binding(
+                    get: { settings.askBeforeSharedLinks },
+                    set: { PhoneRemote.shared.setAskBeforeSharedLinks($0) }),
+                about: "A link a phone shares with Open on TV waits until you accept it here."
+            )
+            .accessibilityIdentifier("settings.askBeforeSharedLinks")
+        } footer: {
+            Text(
+                "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
+            )
+        }
+        Section {
+            // Each paired phone; a press asks before removing it alone.
+            ForEach(PhoneRemote.shared.pairedPhones) { phone in
+                Button {
+                    choosingPhone = phone
+                } label: {
+                    PairedPhoneRow(
+                        phone: phone, isConnected: PhoneRemote.shared.connectedPhones.contains(phone.id))
+                }
+                .accessibilityIdentifier("settings.pairedPhone")
+            }
+            // Destructive, so red, and it asks first (DESIGN.md, Panels and Settings).
+            Button(role: .destructive) {
+                confirmForgetPhones = true
+            } label: {
+                DestructiveLabel("Forget All Phones", systemImage: "iphone.slash")
+            }
+            .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
+        } header: {
+            Text("Paired Phones")
+        } footer: {
+            if let phoneStatus {
+                Text(phoneStatus).foregroundStyle(Theme.color(.positive))
+            }
+        }
+    }
+
+    @ViewBuilder private var privacyPage: some View {
+        Section {
+            Button {
+                Task {
+                    await DataCleaner.clearWebsiteData()
+                    onClearData()
+                    status = String(localized: "Website data cleared.")
+                }
+            } label: {
+                RowTitle(
+                    title: "Clear Cookies & Website Data",
+                    about: "Signs you out of every site and removes what sites stored.")
+            }
+            .aboutHint("Signs you out of every site and removes what sites stored.")
+            .accessibilityIdentifier("settings.clearWebsiteData.destructive")
+            Button {
+                confirmClearCache = true
+            } label: {
+                RowTitle(title: "Clear Cache", about: "Removes cached pages and files. You stay signed in.")
+            }
+            .aboutHint("Removes cached pages and files. You stay signed in.")
+            .accessibilityIdentifier("settings.clearCache")
+            Button("Clear History") {
+                onClearHistory()
+                status = String(localized: "History cleared.")
+            }
+            .accessibilityIdentifier("settings.clearHistory.destructive")
+            Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
+                .accessibilityIdentifier("settings.clearHistoryOnExit")
+        } footer: {
+            if let status {
+                Text(status).foregroundStyle(Theme.color(.positive))
+            } else if settings.clearHistoryOnExit {
+                Text(
+                    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                )
+            }
+        }
+        Section {
+            Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
+                .accessibilityIdentifier("settings.httpsOnly")
+            if WebKitRuntime.canSendGlobalPrivacyControl {
+                Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
+                    .accessibilityIdentifier("settings.globalPrivacyControl")
+            }
+            SettingToggle(
+                "Hide What's Playing from Other Devices",
+                isOn: Binding(get: { settings.hidesNowPlaying }, set: { settings.hideNowPlaying = $0 }),
+                about:
+                    "Phones and the TV's Control Center show no title, site or picture for what plays in this profile. On by default for a profile with a PIN."
+            )
+            .accessibilityIdentifier("settings.hideNowPlaying")
+            SettingToggle(
+                "Block All Cookies", isOn: $settings.blockAllCookies,
+                about: "No site can set a cookie, so sign-ins stop working."
+            )
+            .disabled(!WebKitRuntime.canBlockCookies)
+            .accessibilityIdentifier("settings.blockAllCookies")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
+                    Text("Sites are asked not to sell or share your data. Some laws make them honour it.")
+                }
+                if settings.httpsOnly {
+                    Text(
+                        "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                    )
+                }
+                Text(
+                    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
+                )
+            }
+        }
+        Section {
+            Button(role: .destructive) {
+                confirmClearAll = true
+            } label: {
+                DestructiveLabel("Reset Everything", systemImage: "exclamationmark.arrow.trianglehead.counterclockwise")
+            }
+            .accessibilityIdentifier("settings.resetEverything.destructive")
+        }
+    }
+
+    @ViewBuilder private var aboutPage: some View {
+        Section {
+            LabeledContent("Version", value: Self.version)
+            LabeledContent(
+                "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit" : String(localized: "Unavailable"))
+        }
+    }
+
+    /// What describes the engine and not a choice (DESIGN.md, Panels and Settings).
+    @ViewBuilder private var advancedPage: some View {
+        Section {
+            LabeledContent(
+                "Diagnostics Log",
+                value: logBytes.map { $0.formatted(.byteCount(style: .file)) } ?? String(localized: "Measuring…"))
+            Button("Clear Log") {
+                Task {
+                    await Diagnostics.clear()
+                    logBytes = await Diagnostics.size()
+                }
+            }
+            .accessibilityIdentifier("settings.clearLog")
+        } header: {
+            Text("Diagnostics")
+        } footer: {
+            Text(
+                "Engine, page and video failures, kept on this Apple TV to help find problems. No private tab pages."
+            )
+        }
+        .task { logBytes = await Diagnostics.size() }
+        BlockingInternals(settings: settings, library: BlocklistLibrary.shared)
+        AddOnInternals(scripts: UserscriptLibrary.shared, extensions: ExtensionLibrary.shared)
     }
 
     /// What Set Current Page as Home Page stores: nil over the start page and over a private tab.
@@ -605,11 +722,42 @@ struct SettingsView: View {
         return settings.blockAds ? String(localized: "On") : String(localized: "Off")
     }
 
+    /// The version alone, for the About row on the first page.
+    static var shortVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
+
     static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
         return AppInfo.buildID.map { "\(short) (\(build)), \($0)" } ?? "\(short) (\(build))"
+    }
+}
+
+/// Settings' pages, in the order the first page lists them, Advanced last (DESIGN.md, Panels and
+/// Settings).
+enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
+    case general, search, appearance, reading, tabs, siriRemote, profiles, phoneRemote, privacy, iCloud, about
+    case advanced
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .general: "General"
+        case .search: "Search"
+        case .appearance: "Appearance"
+        case .reading: "Reading"
+        case .tabs: "Tabs"
+        case .siriRemote: "Siri Remote"
+        case .profiles: "Profiles"
+        case .phoneRemote: "Phone Remote"
+        case .privacy: "Privacy"
+        case .iCloud: "iCloud"
+        case .about: "About"
+        case .advanced: "Advanced"
+        }
     }
 }
 
@@ -799,7 +947,7 @@ struct ChoiceList<Value: Hashable>: View {
                 .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
             }
         }
-        .navigationTitle(title)
+        .panelPage(title)
         // Menu goes back a page. In This Site it closed the whole panel instead
         // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
         // handler wins over the panel's own.
@@ -820,55 +968,144 @@ private struct ColorDot: View {
 // MARK: - Controls guide
 
 struct ControlsGuideView: View {
+    /// Who opened it: the button says Start Browsing only at a profile's first launch.
+    let opener: ControlsGuide.Opener
     let dismiss: () -> Void
     /// Play/Pause over the guide: it closes and the menu opens, as if the guide were not there.
     let openMenu: () -> Void
 
-    private let rows: [(String, LocalizedStringKey, LocalizedStringKey)] = [
-        ("hand.draw.fill", "Swipe", "Move the pointer — or scroll the page in Scroll mode"),
-        ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
-        (
-            "hand.point.up.left.fill", "Click & Hold",
-            "Drag a slider, map or canvas, or switch to Scroll mode"
-        ),
-        ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
-        ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),
-        ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
-        (
-            "arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges",
-            "Move the pointer a step, or hold to glide. In Scroll mode, jump a page"
-        ),
-        (
-            "rectangle.portrait.arrowtriangle.2.outward", "Screen Edges",
-            "Push the pointer to an edge to scroll that way"
-        ),
-    ]
+    /// The rows, in `ControlsGuide.Row`'s order. The held Select's and held Play/Pause's text is
+    /// built from `ControlsGuide`, so it follows `ModeCycle` and `PlayPauseHold`
+    /// (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
+    private var rows: [(symbol: String, name: String, text: String)] {
+        ControlsGuide.Row.allCases.map { row in
+            switch row {
+            case .swipe:
+                (
+                    "hand.draw.fill", String(localized: "Swipe", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized:
+                            "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page.",
+                        comment: "Remote Controls Guide: what a swipe does")
+                )
+            case .click:
+                (
+                    "hand.tap.fill", String(localized: "Click", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Click the link, button or text field under the pointer.",
+                        comment: "Remote Controls Guide: what a click does")
+                )
+            case .holdSelect:
+                (
+                    "hand.point.up.left.fill",
+                    String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized:
+                            "Drag a slider, map or canvas. Anywhere else, switch to the next of \(Self.holdSteps).",
+                        comment:
+                            "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”"
+                    )
+                )
+            case .playPause:
+                (
+                    "playpause.fill", String(localized: "Play / Pause", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Open the menu: the address bar, tabs, favorites and tools.",
+                        comment: "Remote Controls Guide: what Play/Pause does")
+                )
+            case .holdPlayPause:
+                (
+                    "play.rectangle.fill",
+                    String(localized: "Hold Play / Pause", comment: "Remote Controls Guide: an input"),
+                    ControlsGuide.holdPlayPause.map(Self.holdPlayPause).joined(separator: " ")
+                )
+            case .back:
+                (
+                    "arrow.uturn.backward",
+                    String(localized: "Back / Menu", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Go back a page. On the start page, return to your page.",
+                        comment: "Remote Controls Guide: what Back does")
+                )
+            case .arrows:
+                (
+                    "arrow.up.and.down.and.arrow.left.and.right",
+                    String(localized: "D-pad Edges", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Move the pointer a step, or hold to glide. In Scroll mode, jump a page.",
+                        comment: "Remote Controls Guide: what the clickpad's edges do")
+                )
+            case .screenEdges:
+                (
+                    "rectangle.portrait.arrowtriangle.2.outward",
+                    String(localized: "Screen Edges", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "Push the pointer to an edge to scroll that way.",
+                        comment: "Remote Controls Guide: what pushing the pointer at the screen's edge does")
+                )
+            }
+        }
+    }
+
+    /// "Pointer, Links, Clicks Only and Scroll", in the hold's order.
+    private static var holdSteps: String {
+        ControlsGuide.holdSelectSteps.map { step in
+            switch step {
+            case .pointer:
+                String(localized: "Pointer", comment: "Remote Controls Guide: a mode a held click switches to")
+            case .links: TouchSurface.links.localizedName
+            case .clicksOnly: TouchSurface.clicksOnly.localizedName
+            case .scroll: String(localized: "Scroll", comment: "Remote Controls Guide: a mode a held click switches to")
+            }
+        }
+        .formatted(.list(type: .and))
+    }
+
+    private static func holdPlayPause(_ hold: PlayPauseHold) -> String {
+        switch hold {
+        case .menuOverMedia:
+            String(
+                localized: "While something plays, open the menu; it plays on.",
+                comment: "Remote Controls Guide: a held Play/Pause while media plays")
+        case .playVideo:
+            String(
+                localized: "Otherwise, play the video under the pointer full screen.",
+                comment: "Remote Controls Guide: a held Play/Pause when nothing plays")
+        }
+    }
 
     var body: some View {
         PanelContainer(title: "Siri Remote Controls", dismiss: dismiss) {
-            VStack(alignment: .leading, spacing: 30) {
+            // Inside the safe area in English and Turkish, the button included: the panel draws
+            // the safe area, so no padding of its own above or below, and the button follows the
+            // rows instead of being pushed to the bottom edge, where its focus lift crossed it.
+            VStack(alignment: .leading, spacing: CGFloat(SpacingToken.md.value)) {
                 ForEach(rows.indices, id: \.self) { index in
                     let row = rows[index]
-                    HStack(spacing: 36) {
-                        Image(systemName: row.0)
+                    HStack(alignment: .firstTextBaseline, spacing: 36) {
+                        Image(systemName: row.symbol)
                             .font(.title3)
                             .foregroundStyle(Theme.accent)
                             .frame(width: 80)
-                        Text(row.1).font(.headline).frame(width: 300, alignment: .leading)
-                        Text(row.2).font(.callout).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text(verbatim: row.name).font(.headline).frame(width: 340, alignment: .leading)
+                        Text(verbatim: row.text).font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                Spacer()
                 HStack {
                     Spacer()
-                    Button("Start Browsing", action: dismiss)
-                        .font(.callout)
-                        .accessibilityIdentifier("controlsGuide.start")
+                    Button(
+                        opener.buttonIsDone ? String(localized: "Done") : String(localized: "Start Browsing"),
+                        action: dismiss
+                    )
+                    .font(.callout)
+                    .accessibilityIdentifier("controlsGuide.start")
                     Spacer()
                 }
-                .padding(.bottom, 60)
+                .padding(.top, CGFloat(SpacingToken.gutter.value))
             }
-            .padding(.top, 20)
         }
         .onPlayPauseCommand(perform: openMenu)
     }

@@ -66,7 +66,7 @@ struct MyFiltersView: View {
                 Text("Rules")
             }
         }
-        .navigationTitle("My Filters")
+        .panelPage("My Filters")
         .alert(editing == lines.count ? "Add Rule" : "Edit Rule", isPresented: isEditing) {
             TextField("Rule", text: $draft)
                 .autocorrectionDisabled()

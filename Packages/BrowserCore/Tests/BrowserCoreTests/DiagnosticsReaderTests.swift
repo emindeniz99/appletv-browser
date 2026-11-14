@@ -87,6 +87,18 @@ import Testing
         #expect(!newcomer[0].message.contains("deleted.example"))
     }
 
+    @Test("A deletion to Recently Deleted moves the places up the same: the profile left the list")
+    func keptDeletionMovesThePlaces() {
+        let lines = [
+            line(.navigation, "Load failed on https://viewer.example/old: x", profile: 3),
+            line(.storage, DiagnosticsLog.deletedProfileKept(2), profile: 2),
+            line(.navigation, "Load failed on https://viewer.example/new: x", profile: 2),
+        ]
+        let entries = read(lines, place: 2)
+        #expect(entries[0].message.contains("viewer.example/old"), "the viewer's older line, from place 3")
+        #expect(entries[2].message.contains("viewer.example/new"))
+    }
+
     @Test("Each line is sorted into the kind the phone filters by")
     func kinds() {
         let cases: [(String, DiagnosticsEntry.Kind)] = [

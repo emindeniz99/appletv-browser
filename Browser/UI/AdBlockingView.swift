@@ -2,9 +2,10 @@
 //  AdBlockingView.swift
 //  Browser
 //
-//  Settings > Ad Blocking: the global switch, the compiled lists with their rule counts and
-//  compile times on this Apple TV, and a switch for every list in uBlock Origin's and AdGuard's
-//  catalogs, grouped by what they block.
+//  Settings > General > Ad Blocking: the global switch and a switch for every list in uBlock
+//  Origin's and AdGuard's catalogs, grouped by what they block. What describes the engine, the
+//  compiled lists with their rule counts and compile times on this Apple TV, and My Filters, are
+//  in Settings > Advanced (`BlockingInternals`).
 //
 
 import BrowserCore
@@ -35,12 +36,6 @@ struct AdBlockingView: View {
                 }
             }
 
-            if settings.blockAds, ContentBlocker.isSupported {
-                compiledSection
-            }
-
-            myFiltersSection
-
             ForEach(BlocklistKind.allCases, id: \.self) { kind in
                 let lists = library.lists.filter { $0.kind == kind }
                 if !lists.isEmpty || kind == .custom {
@@ -59,7 +54,7 @@ struct AdBlockingView: View {
                 }
             }
         }
-        .navigationTitle("Ad Blocking")
+        .panelPage("Ad Blocking")
         .alert("Add a List by Address", isPresented: $addingList) {
             TextField("https://example.com/filters.txt", text: $listAddress)
                 .keyboardType(.URL)
@@ -79,7 +74,88 @@ struct AdBlockingView: View {
         }
     }
 
-    // MARK: My Filters and lists added by address
+    // MARK: Lists added by address
+
+    private var addListButton: some View {
+        Button("Add a List by Address…") {
+            listAddress = ""
+            listName = ""
+            addingList = true
+        }
+        .disabled(library.custom.lists.count >= CustomBlocklists.maxLists)
+        .accessibilityIdentifier("adBlocking.addList")
+    }
+
+    private func addList() {
+        listRefusal = library.addCustomList(address: listAddress, name: listName)
+    }
+
+    // MARK: Lists
+
+    private func row(_ list: Blocklist) -> some View {
+        Toggle(isOn: Binding(get: { library.isEnabled(list) }, set: { library.setEnabled($0, for: list) })) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(list.title)
+                Text(listDetail(list))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .disabled(!ContentBlocker.isSupported || !settings.blockAds)
+        .contextMenu {
+            if list.kind == .custom {
+                Button("Remove List", role: .destructive) { _ = library.removeCustomList(list.id) }
+            }
+        }
+    }
+
+    /// A list added by address: when it was fetched here, or what stopped it.
+    private func customDetail(_ list: Blocklist) -> String {
+        guard let custom = library.custom.lists.first(where: { $0.id == list.id }) else { return "" }
+        var parts: [String] = []
+        if let problem = library.customListProblem(custom) {
+            parts.append(problem)
+        } else if let date = library.lastFetch(of: custom) {
+            parts.append(String(localized: "fetched \(date.formatted(date: .abbreviated, time: .shortened))"))
+        } else {
+            parts.append(String(localized: "Not fetched yet"))
+        }
+        parts.append(list.url.host() ?? "")
+        return parts.joined(separator: " · ")
+    }
+
+    private func listDetail(_ list: Blocklist) -> String {
+        if list.kind == .custom { return customDetail(list) }
+        var parts: [String] = []
+        if let rules = library.ruleCount(for: list) {
+            parts.append(String(localized: "\(rules.formatted()) rules"))
+        } else if library.isConverted(list) {
+            parts.append(String(localized: "Converted on this Apple TV"))
+        } else {
+            parts.append(String(localized: "Not in this build"))
+        }
+        if let date = library.lastUpdate(for: list) {
+            parts.append(String(localized: "updated \(date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+        if list.isExceptionList { parts.append(String(localized: "exceptions for every list")) }
+        parts.append(list.url.host() ?? "")
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Settings > Advanced: what ad blocking does inside, not a choice (DESIGN.md, Panels and
+/// Settings): the compiled lists with their rule counts and compile times on this Apple TV, the
+/// engine's warnings, and My Filters, the rules written by hand.
+struct BlockingInternals: View {
+    @Bindable var settings: BrowserSettings
+    let library: BlocklistLibrary
+
+    var body: some View {
+        if settings.blockAds, ContentBlocker.isSupported {
+            compiledSection
+        }
+        myFiltersSection
+    }
 
     private var myFiltersSection: some View {
         Section {
@@ -97,20 +173,6 @@ struct AdBlockingView: View {
         if library.myFiltersFailure != nil { return String(localized: "Not converted") }
         guard mine.isEnabled else { return String(localized: "Off") }
         return mine.ruleCount == 1 ? String(localized: "1 rule") : String(localized: "\(mine.ruleCount) rules")
-    }
-
-    private var addListButton: some View {
-        Button("Add a List by Address…") {
-            listAddress = ""
-            listName = ""
-            addingList = true
-        }
-        .disabled(library.custom.lists.count >= CustomBlocklists.maxLists)
-        .accessibilityIdentifier("adBlocking.addList")
-    }
-
-    private func addList() {
-        listRefusal = library.addCustomList(address: listAddress, name: listName)
     }
 
     // MARK: Compiled lists
@@ -229,57 +291,6 @@ struct AdBlockingView: View {
         return result
     }
 
-    // MARK: Lists
-
-    private func row(_ list: Blocklist) -> some View {
-        Toggle(isOn: Binding(get: { library.isEnabled(list) }, set: { library.setEnabled($0, for: list) })) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(list.title)
-                Text(listDetail(list))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .disabled(!ContentBlocker.isSupported || !settings.blockAds)
-        .contextMenu {
-            if list.kind == .custom {
-                Button("Remove List", role: .destructive) { _ = library.removeCustomList(list.id) }
-            }
-        }
-    }
-
-    /// A list added by address: when it was fetched here, or what stopped it.
-    private func customDetail(_ list: Blocklist) -> String {
-        guard let custom = library.custom.lists.first(where: { $0.id == list.id }) else { return "" }
-        var parts: [String] = []
-        if let problem = library.customListProblem(custom) {
-            parts.append(problem)
-        } else if let date = library.lastFetch(of: custom) {
-            parts.append(String(localized: "fetched \(date.formatted(date: .abbreviated, time: .shortened))"))
-        } else {
-            parts.append(String(localized: "Not fetched yet"))
-        }
-        parts.append(list.url.host() ?? "")
-        return parts.joined(separator: " · ")
-    }
-
-    private func listDetail(_ list: Blocklist) -> String {
-        if list.kind == .custom { return customDetail(list) }
-        var parts: [String] = []
-        if let rules = library.ruleCount(for: list) {
-            parts.append(String(localized: "\(rules.formatted()) rules"))
-        } else if library.isConverted(list) {
-            parts.append(String(localized: "Converted on this Apple TV"))
-        } else {
-            parts.append(String(localized: "Not in this build"))
-        }
-        if let date = library.lastUpdate(for: list) {
-            parts.append(String(localized: "updated \(date.formatted(date: .abbreviated, time: .omitted))"))
-        }
-        if list.isExceptionList { parts.append(String(localized: "exceptions for every list")) }
-        parts.append(list.url.host() ?? "")
-        return parts.joined(separator: " · ")
-    }
 }
 
 extension BlocklistKind {
