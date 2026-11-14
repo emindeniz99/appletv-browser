@@ -489,3 +489,30 @@ updating to match; nothing here is built.
   keep it, marked "only on this TV"; that changes. Profiles with a PIN do
   not sync, so this never touches them. Settings > iCloud keeps its switch
   per TV and its separate, confirmed Remove from iCloud.
+
+## Answers of 2026-11-14, not yet worked into DESIGN.md or the concept page
+
+The owner accepted all eight suggestions and set the page zoom to 175%.
+
+- **Toolbar access:** Up at the top of the page is the main way to raise
+  the toolbar, and Play/Pause is a shortcut. Up also works while a video
+  plays, when Play/Pause belongs to the video.
+- **Start page:** Continue Watching comes first when it holds anything,
+  Favorites after it.
+- **Smart focus feel:** each move plays the tvOS focus click, and the
+  highlight slides from one element to the next and takes its shape. Check
+  first that tvOS lets an app play that sound; without it the highlight
+  moves in silence.
+- **Teaching:** no tutorial screen. The Remote Controls Guide stops opening
+  at a profile's first launch and stays in Settings; a short hint shows
+  once instead, such as "Swipe up for the toolbar".
+- **Launch:** the app opens on the last tab, where the owner left it. The
+  start page shows only in a new tab.
+- **Profiles:** the profile row and switcher stay hidden until a second
+  profile exists. Settings keeps Add Profile.
+- **Page zoom:** Default Page Zoom starts at 175% (100% today); the owner's
+  sites fit at that size. Each site keeps its own zoom, as now. A page with
+  a fixed width over about 1,100 px scrolls sideways at 175%, and its own
+  zoom or Fit to Width covers it.
+- **Loading:** a thin progress line runs inside the reading pill, as in
+  Safari's address bar.
