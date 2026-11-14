@@ -77,12 +77,21 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   });
   afterEach(() => rmSync(lockDir, { recursive: true, force: true }));
 
-  test('two tasks get two different simulators, and a third is told none is free instead of sharing one', async () => {
+  test('each task gets its own simulator, and one task more than the pool holds is told none is free instead of sharing one', async () => {
     const mac = fakeMac(lockDir);
-    const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
-    const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
-    expect(first).not.toBe(second);
-    await expect(new Pool('third-agent-task', mac.tools).claim('tv', 'three', undefined, false)).rejects.toThrow(PoolError);
+    const claimed: string[] = [];
+    for (const [i] of pool.tv.entries()) claimed.push(await new Pool(`agent-task-${i}`, mac.tools).claim('tv', `task ${i}`));
+    expect(new Set(claimed).size).toBe(pool.tv.length);
+    await expect(new Pool('one-task-too-many', mac.tools).claim('tv', 'extra', undefined, false)).rejects.toThrow(PoolError);
+  });
+
+  test('every pool simulator has a port range of its own', () => {
+    const names = [...pool.tv, ...pool.ios];
+    expect(names.every((name) => portBases[name] !== undefined)).toBe(true);
+    const bases = names.map((name) => portBases[name]!);
+    // Each range is three ports (n to n + 2), so bases closer than 3 apart would share one.
+    const sorted = [...bases].sort((a, b) => a - b);
+    expect(sorted.every((base, i) => i === 0 || base - sorted[i - 1]! >= 3)).toBe(true);
   });
 
   test('claiming again with the same token returns the same simulator, so one task never holds two', async () => {

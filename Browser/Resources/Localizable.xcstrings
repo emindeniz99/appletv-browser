@@ -910,6 +910,7 @@
       }
     },
     "@require" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1353,6 +1354,16 @@
         }
       }
     },
+    "Advanced" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelişmiş"
+          }
+        }
+      }
+    },
     "All Pop-ups" : {
       "localizations" : {
         "tr" : {
@@ -1668,6 +1679,7 @@
       }
     },
     "Back / Menu" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1961,6 +1973,7 @@
       }
     },
     "Browsing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2344,6 +2357,7 @@
       }
     },
     "Click" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2354,7 +2368,7 @@
       }
     },
     "Click & Hold" : {
-      "comment" : "Switch Modes With setting",
+      "comment" : "Remote Controls Guide: an input\nSwitch Modes With setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2375,11 +2389,23 @@
       }
     },
     "Click links, buttons and text fields under the pointer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmlecin altındaki bağlantılara, düğmelere ve metin alanlarına tıklar"
+          }
+        }
+      }
+    },
+    "Click the link, button or text field under the pointer." : {
+      "comment" : "Remote Controls Guide: what a click does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmlecin altındaki bağlantıya, düğmeye veya metin alanına tıklar."
           }
         }
       }
@@ -2718,6 +2744,7 @@
       }
     },
     "D-pad Edges" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3001,6 +3028,16 @@
         }
       }
     },
+    "Diagnostics" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanılama"
+          }
+        }
+      }
+    },
     "Diagnostics Log" : {
       "localizations" : {
         "tr" : {
@@ -3084,11 +3121,23 @@
       }
     },
     "Drag a slider, map or canvas, or switch to Scroll mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydırıcıyı, haritayı veya tuvali sürükler ya da Kaydırma moduna geçer"
+          }
+        }
+      }
+    },
+    "Drag a slider, map or canvas. Anywhere else, switch to the next of %@." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydırıcıyı, haritayı veya tuvali sürükler. Başka her yerde sıradakine geçer: %@."
           }
         }
       }
@@ -3200,6 +3249,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metin Girin"
+          }
+        }
+      }
+    },
+    "Every paired phone stops working until it scans the code on the TV again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşlenmiş her telefon, TV’deki kodu yeniden tarayana kadar çalışmaz."
           }
         }
       }
@@ -3479,12 +3538,32 @@
         }
       }
     },
+    "Forget" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unut"
+          }
+        }
+      }
+    },
     "Forget All Phones" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm Telefonları Unut"
+          }
+        }
+      }
+    },
+    "Forget All Phones?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Telefonlar Unutulsun mu?"
           }
         }
       }
@@ -3546,6 +3625,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tam Ekran Oynatıcı"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genel"
           }
         }
       }
@@ -3631,11 +3720,23 @@
       }
     },
     "Go back a page. On the start page, return to your page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir sayfa geri gider. Başlangıç sayfasında sayfanıza döner"
+          }
+        }
+      }
+    },
+    "Go back a page. On the start page, return to your page." : {
+      "comment" : "Remote Controls Guide: what Back does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfa geri gider. Başlangıç sayfasında sayfanıza döner."
           }
         }
       }
@@ -3935,6 +4036,7 @@
       }
     },
     "Hold Play / Pause" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4039,6 +4141,7 @@
       }
     },
     "ID" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4512,6 +4615,16 @@
         }
       }
     },
+    "Locked" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilitli"
+          }
+        }
+      }
+    },
     "Make Default" : {
       "localizations" : {
         "tr" : {
@@ -4657,6 +4770,7 @@
       }
     },
     "Move the pointer a step, or hold to glide. In Scroll mode, jump a page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4666,12 +4780,35 @@
         }
       }
     },
+    "Move the pointer a step, or hold to glide. In Scroll mode, jump a page." : {
+      "comment" : "Remote Controls Guide: what the clickpad's edges do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci bir adım taşır, basılı tutunca kayarak ilerletir. Kaydırma modunda bir sayfa atlar."
+          }
+        }
+      }
+    },
     "Move the pointer — or scroll the page in Scroll mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci hareket ettirir; Kaydırma modunda sayfayı kaydırır"
+          }
+        }
+      }
+    },
+    "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page." : {
+      "comment" : "Remote Controls Guide: what a swipe does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci hareket ettirir. Bağlantılar modunda bağlantılar arasında atlar, Kaydırma modunda sayfayı kaydırır."
           }
         }
       }
@@ -5373,11 +5510,23 @@
       }
     },
     "Open the menu: address bar, tabs, favorites & tools" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar"
+          }
+        }
+      }
+    },
+    "Open the menu: the address bar, tabs, favorites and tools." : {
+      "comment" : "Remote Controls Guide: what Play/Pause does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar."
           }
         }
       }
@@ -5558,6 +5707,17 @@
         }
       }
     },
+    "Otherwise, play the video under the pointer full screen." : {
+      "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aksi halde imlecin altındaki videoyu tam ekran oynatır."
+          }
+        }
+      }
+    },
     "Page" : {
       "localizations" : {
         "tr" : {
@@ -5699,6 +5859,16 @@
         }
       }
     },
+    "Paired Phones" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşlenmiş Telefonlar"
+          }
+        }
+      }
+    },
     "Paired phones forgotten. Scan the new code to pair again." : {
       "localizations" : {
         "tr" : {
@@ -5815,6 +5985,7 @@
       }
     },
     "Play / Pause" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5835,6 +6006,7 @@
       }
     },
     "Play the video under the pointer full screen" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6066,6 +6238,16 @@
         }
       }
     },
+    "Profiles" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiller"
+          }
+        }
+      }
+    },
     "Profiles in iCloud with no room on this Apple TV: %lld." : {
       "localizations" : {
         "tr" : {
@@ -6103,6 +6285,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci bir kenara iterek o yöne kaydırır"
+          }
+        }
+      }
+    },
+    "Push the pointer to an edge to scroll that way." : {
+      "comment" : "Remote Controls Guide: what pushing the pointer at the screen's edge does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci bir kenara iterek o yöne kaydırır."
           }
         }
       }
@@ -6718,6 +6911,7 @@
       }
     },
     "Screen Edges" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6738,7 +6932,7 @@
       }
     },
     "Scroll" : {
-      "comment" : "Input mode",
+      "comment" : "Input mode\nRemote Controls Guide: a mode a held click switches to",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7455,6 +7649,7 @@
       }
     },
     "Swipe" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8848,6 +9043,17 @@
         }
       }
     },
+    "While something plays, open the menu; it plays on." : {
+      "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir şey çalarken menüyü açar; çalmaya devam eder."
+          }
+        }
+      }
+    },
     "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
       "localizations" : {
         "tr" : {
@@ -9168,6 +9374,42 @@
         }
       }
     },
+    "profiles.dayLeft" : {
+      "comment" : "Recently Deleted: a deleted profile's data is kept one more day",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "1 day left"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 gün kaldı"
+          }
+        }
+      }
+    },
+    "profiles.daysLeft" : {
+      "comment" : "Recently Deleted: how many days a deleted profile's data is still kept",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%lld days left"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gün kaldı"
+          }
+        }
+      }
+    },
     "profiles.defaultName" : {
       "comment" : "The first profile's name until the user renames it",
       "extractionState" : "manual",
@@ -9222,6 +9464,40 @@
         }
       }
     },
+    "profiles.delete.everywhere" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This deletes the profile on all your Apple TVs."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu, profili tüm Apple TV’lerinizden siler."
+          }
+        }
+      }
+    },
+    "profiles.delete.kept" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Apple TV keeps its data for 30 days in Settings > Profiles > Recently Deleted."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV verilerini 30 gün boyunca Ayarlar > Profiller > Son Silinenler’de saklar."
+          }
+        }
+      }
+    },
     "profiles.delete.message" : {
       "comment" : "Delete Profile confirmation: what goes with the profile",
       "extractionState" : "manual",
@@ -9254,6 +9530,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ silinsin mi?"
+          }
+        }
+      }
+    },
+    "profiles.deleteNow" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete Now"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Sil"
+          }
+        }
+      }
+    },
+    "profiles.deleteNow.message" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Its sign-ins, history, bookmarks, tabs and settings go from this Apple TV. This can't be undone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oturum açma bilgileri, geçmişi, yer imleri, sekmeleri ve ayarları bu Apple TV’den silinir. Bu geri alınamaz."
+          }
+        }
+      }
+    },
+    "profiles.deleteNow.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %@ Now?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Şimdi Silinsin mi?"
           }
         }
       }
@@ -9506,6 +9833,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile bir ad verin."
+          }
+        }
+      }
+    },
+    "profiles.name.placeholder" : {
+      "comment" : "Add Profile: the empty name field's placeholder",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad"
           }
         }
       }
@@ -9776,6 +10121,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yanlış PIN"
+          }
+        }
+      }
+    },
+    "profiles.recentlyDeleted" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recently Deleted"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Silinenler"
+          }
+        }
+      }
+    },
+    "profiles.recentlyDeleted.footer" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Profiles deleted on this Apple TV stay here for 30 days, with their sign-ins, history and bookmarks, unless the room is needed for a new profile. Other Apple TVs keep nothing."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV’de silinen profiller, oturum açma bilgileri, geçmişleri ve yer imleriyle birlikte 30 gün burada kalır; yeni bir profil için yer gerekirse daha önce silinir. Diğer Apple TV’ler hiçbir şey saklamaz."
+          }
+        }
+      }
+    },
+    "profiles.restore" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Restore"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Yükle"
+          }
+        }
+      }
+    },
+    "profiles.restore.title" : {
+      "comment" : "PIN pad's title: the PIN of a deleted profile, before it is restored",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Restore Profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili Geri Yükle"
+          }
+        }
+      }
+    },
+    "profiles.restored" : {
+      "comment" : "Settings > Profiles after Restore; the argument is the profile's name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ is back."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ geri geldi."
           }
         }
       }

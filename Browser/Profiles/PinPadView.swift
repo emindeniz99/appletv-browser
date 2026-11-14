@@ -21,6 +21,8 @@ final class PinPadModel {
     enum Purpose: Hashable {
         /// Opens a profile.
         case unlock
+        /// Brings a profile with a PIN back from Recently Deleted: its PIN first.
+        case restore
         /// A new PIN, typed twice.
         case set
         /// The old PIN, then the new one twice.
@@ -115,7 +117,7 @@ final class PinPadModel {
             switch ProfilePIN.check(pin, for: profileID) {
             case .right:
                 switch purpose {
-                case .unlock: finish(true)
+                case .unlock, .restore: finish(true)
                 case .remove:
                     ProfilePIN.remove(for: profileID)
                     finish(true)
@@ -295,14 +297,16 @@ struct PinPadView: View {
         }
     }
 
+    /// The keys on one grid, the bottom row included: 0 under 8 and ⌫ under 9, so Up and Down go
+    /// straight between them (DESIGN.md, Profiles).
     private var keys: some View {
-        VStack(spacing: 22) {
+        Grid(horizontalSpacing: 30, verticalSpacing: 22) {
             ForEach([[1, 2, 3], [4, 5, 6], [7, 8, 9]], id: \.self) { row in
-                HStack(spacing: 30) {
+                GridRow {
                     ForEach(row, id: \.self) { digitKey($0) }
                 }
             }
-            HStack(spacing: 30) {
+            GridRow {
                 Color.clear.frame(width: Self.keySize, height: Self.keySize)
                 digitKey(0)
                 Button {
@@ -345,6 +349,10 @@ struct PinPadView: View {
     private var title: String? {
         switch model.purpose {
         case .unlock: nil
+        case .restore:
+            String(
+                localized: "profiles.restore.title", defaultValue: "Restore Profile",
+                comment: "PIN pad's title: the PIN of a deleted profile, before it is restored")
         case .set:
             String(
                 localized: "profiles.pin.set", defaultValue: "Set PIN",

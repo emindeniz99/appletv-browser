@@ -18,6 +18,10 @@
 //  remembered (first contact), a restore's Merge, then written back. Changes for the open profile
 //  wait for its next opening, since its libraries hold it in memory.
 //
+//  A profile deleted on this TV leaves a marker at its record's key (`deleted`), so every other TV
+//  that syncs deletes it too (owner, 2026-11-13); this TV keeps its data under Recently Deleted
+//  (`RecentlyDeleted`), and a Restore there takes the marker away so the profile syncs again.
+//
 
 import Foundation
 
@@ -115,6 +119,9 @@ public struct ICloudProfileRecord: Codable, Equatable, Sendable {
 /// that does not decode is dropped and counted (`unreadable`), never the unit.
 public struct ICloudContent: Codable, Sendable {
     public var profile: ICloudProfileRecord?
+    /// The marker a deleted profile leaves at its record's key: every TV that has the profile
+    /// deletes it. It holds nothing else, not even the name.
+    public var deleted: Bool?
     public var settings: [String: BackupValue]?
     /// The keep suite's own rows (`BookmarkRows`), read row by row.
     var bookmarks: StoredList<BookmarkRows.Row>?
@@ -131,7 +138,8 @@ public struct ICloudContent: Codable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case profile, settings, bookmarks, website, lists, myFilters, customLists, userscripts, extensions, siteRules
+        case profile, deleted, settings, bookmarks, website, lists, myFilters, customLists, userscripts, extensions
+        case siteRules
     }
 
     public init(from decoder: any Decoder) throws {
@@ -148,6 +156,7 @@ public struct ICloudContent: Codable, Sendable {
             return read.values
         }
         profile = try container.decodeIfPresent(ICloudProfileRecord.self, forKey: .profile)
+        deleted = try container.decodeIfPresent(Bool.self, forKey: .deleted)
         settings = try dictionary(.settings, BackupValue.self)
         bookmarks = try container.decodeIfPresent(StoredList<BookmarkRows.Row>.self, forKey: .bookmarks)
         dropped += bookmarks?.dropped ?? 0
@@ -165,6 +174,7 @@ public struct ICloudContent: Codable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(profile, forKey: .profile)
+        try container.encodeIfPresent(deleted, forKey: .deleted)
         try container.encodeIfPresent(settings, forKey: .settings)
         try container.encodeIfPresent(bookmarks, forKey: .bookmarks)
         try container.encodeIfPresent(website, forKey: .website)
@@ -238,6 +248,13 @@ public enum ICloudRecords {
 
     /// The record stored under `key`, checked as a keep blob is (docs/storage.md, Missing, damaged,
     /// newer).
+    /// The marker a profile deleted on some TV leaves at its record's key.
+    public static func tombstone(key: String, time: Int) -> Data {
+        var content = ICloudContent()
+        content.deleted = true
+        return encode(content, key: key, time: time)
+    }
+
     public static func decode(_ data: Data, key: String) -> Result<ICloudRecord, ICloudProblem> {
         let payload: Data
         do throws(CompactBlob.Failure) {
@@ -263,7 +280,7 @@ extension ICloudContent {
     /// Whether this has the part `unit` is made of.
     func holds(_ unit: ICloudUnit) -> Bool {
         switch unit {
-        case .profile: profile != nil
+        case .profile: profile != nil || deleted == true
         case .settings: settings != nil
         case .bookmarks: bookmarks != nil
         case .website: website != nil
@@ -620,6 +637,11 @@ public protocol ICloudStore: AnyObject {
     func didApply(_ unit: ICloudUnit, to id: String, report: SectionReport?)
     /// The open profile has iCloud's data for the first time: open it again so it reads it.
     func reopenOpenProfile()
+    /// Profiles deleted on this TV whose data it keeps (Recently Deleted).
+    var recentlyDeleted: [DeletedProfile] { get }
+    /// Another TV deleted profile `id`: it goes here too, for good, keeping nothing (the TV that
+    /// deleted it keeps the data). The open profile is left for another first.
+    func deleteProfile(_ id: String)
     func loadState() -> ICloudSyncState
     func saveState(_ state: ICloudSyncState)
     func log(_ line: String)
@@ -640,8 +662,21 @@ public struct ICloudSyncState: Codable, Equatable, Sendable {
     /// Profiles another TV removed from iCloud: kept here, copied no more until sync is turned
     /// off and on.
     public var localOnly: Set<String> = []
+    /// Profiles restored from Recently Deleted here whose marker in iCloud the next pass takes
+    /// away. Kept when sync is off or the account changes, so the marker can never delete a
+    /// profile the person just brought back.
+    public var restored: Set<String> = []
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case entries, localOnly, restored }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try container.decodeIfPresent([String: Entry].self, forKey: .entries) ?? [:]
+        localOnly = try container.decodeIfPresent(Set<String>.self, forKey: .localOnly) ?? []
+        restored = try container.decodeIfPresent(Set<String>.self, forKey: .restored) ?? []
+    }
 
     func hasEntries(of id: String) -> Bool { entries.keys.contains { ICloudKeys.parse($0)?.id == id } }
 
@@ -717,18 +752,22 @@ public enum ICloudAvailability: String, Sendable {
         }
         var status = ICloudStatus()
         var reopen = false
+        clearRestoredMarkers()
         // Deleted on this TV: their copy in iCloud goes with them, before anything arrives, or
-        // the copy would make the profile again.
-        let before = Set(host.profiles.map(\.id))
-        let gone = Set(state.entries.keys.compactMap { ICloudKeys.parse($0)?.id }).subtracting(before)
-        for id in gone.sorted() { removeKeys(of: id, why: "it was deleted on this TV") }
+        // the copy would make the profile again, and the marker left in its place deletes it on
+        // the other TVs.
+        deletedHere()
+        // Deleted on another TV: it goes here too.
+        let deletedElsewhere = deletionsFromElsewhere()
         arrivals(&status)
         let profiles = host.profiles
         let here = Set(profiles.map(\.id))
         state.localOnly.formIntersection(here)
         for profile in profiles {
             let id = profile.id
-            guard ICloudKeys.isSyncable(id), !state.localOnly.contains(id) else { continue }
+            guard ICloudKeys.isSyncable(id), !state.localOnly.contains(id), !deletedElsewhere.contains(id) else {
+                continue
+            }
             if profile.hasPIN {
                 if state.hasEntries(of: id) { removeKeys(of: id, why: "it has a PIN now") }
                 continue
@@ -869,14 +908,18 @@ public enum ICloudAvailability: String, Sendable {
     }
 
     /// Profile records in iCloud whose id this TV lacks: made into profiles while the list has
-    /// room. One that says it has a PIN never is.
+    /// room. One that says it has a PIN never is, nor a deleted profile's marker, nor a profile
+    /// this TV deleted and keeps.
     private func arrivals(_ status: inout ICloudStatus) {
+        let kept = Set(host.recentlyDeleted.map(\.id))
         for key in store.keys.sorted() {
             guard let (id, unit) = ICloudKeys.parse(key), unit == .profile, id != Profile.defaultID,
                 !host.profiles.contains(where: { $0.id == id }), !state.localOnly.contains(id),
-                let data = store.data(forKey: key)
+                !kept.contains(id), let data = store.data(forKey: key)
             else { continue }
-            guard case .success(let record) = ICloudRecords.decode(data, key: key), let theirs = record.c.profile
+            let decoded = ICloudRecords.decode(data, key: key)
+            if case .success(let record) = decoded, record.c.deleted == true { continue }
+            guard case .success(let record) = decoded, let theirs = record.c.profile
             else {
                 say("iCloud: a profile record does not read; not made here")
                 continue
@@ -894,6 +937,94 @@ public enum ICloudAvailability: String, Sendable {
         }
     }
 
+    // MARK: Deleting everywhere
+
+    /// What iCloud holds at profile `id`'s record: nothing, its marker, or the live record.
+    private enum Header {
+        case none, tombstone
+        case live(written: Int)
+        case unreadable
+    }
+
+    private func header(of id: String) -> Header {
+        guard let key = ICloudKeys.key(id, .profile), let data = store.data(forKey: key) else { return .none }
+        guard case .success(let record) = ICloudRecords.decode(data, key: key) else { return .unreadable }
+        return record.c.deleted == true ? .tombstone : .live(written: record.t)
+    }
+
+    /// A profile restored here takes its marker away, so the next comparison copies it again as
+    /// a first contact and every other TV makes it again.
+    private func clearRestoredMarkers() {
+        guard !state.restored.isEmpty else { return }
+        for id in state.restored.sorted() {
+            guard case .tombstone = header(of: id), let key = ICloudKeys.key(id, .profile) else { continue }
+            store.remove(forKey: key)
+            state.forget(id)
+            host.log("iCloud: a restored profile syncs again")
+        }
+        state.restored = []
+    }
+
+    /// Profiles deleted on this TV: the ones the last pass still compared, and the ones kept
+    /// under Recently Deleted (deleted while sync was off, too). Each one's keys go and its record
+    /// becomes the marker, unless iCloud's record was written after the deletion (another TV
+    /// made it live again since) or the profile has a PIN (it never synced).
+    private func deletedHere() {
+        let kept = Dictionary(host.recentlyDeleted.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let present = Set(host.profiles.map(\.id))
+        let compared = Set(state.entries.keys.compactMap { ICloudKeys.parse($0)?.id }).subtracting(present)
+        for id in compared.union(kept.keys).sorted() where ProfileList.isValidID(id) && !present.contains(id) {
+            if let entry = kept[id], entry.profile.hasPIN {
+                state.forget(id)
+                continue
+            }
+            switch header(of: id) {
+            case .tombstone, .unreadable:
+                break
+            case .none:
+                if compared.contains(id) { removeKeys(of: id, why: "it was deleted on this TV") }
+            case .live(let written):
+                if let entry = kept[id], written > entry.deleted { break }
+                writeTombstone(id)
+            }
+            state.forget(id)
+        }
+    }
+
+    private func writeTombstone(_ id: String) {
+        for unit in ICloudUnit.allCases where unit != .profile {
+            if let key = ICloudKeys.key(id, unit) { store.remove(forKey: key) }
+        }
+        guard let key = ICloudKeys.key(id, .profile) else { return }
+        store.set(ICloudRecords.tombstone(key: key, time: now()), forKey: key)
+        host.log("iCloud: a profile deleted on this TV goes from every Apple TV that syncs")
+    }
+
+    /// Profiles here whose record in iCloud is a marker: another TV deleted them, so they go here
+    /// too. Never the default profile (it is never deleted), a profile with a PIN (it never
+    /// synced) or one this TV copies no more.
+    private func deletionsFromElsewhere() -> Set<String> {
+        var deleted = Set<String>()
+        for profile in host.profiles where ProfileList.isValidID(profile.id) && !profile.hasPIN {
+            guard !state.localOnly.contains(profile.id), case .tombstone = header(of: profile.id) else { continue }
+            let place = place(of: profile.id)
+            state.forget(profile.id)
+            deleted.insert(profile.id)
+            host.log("iCloud: profile \(place) was deleted on another TV; it goes here too")
+            host.deleteProfile(profile.id)
+        }
+        return deleted
+    }
+
+    /// Restore brought profile `id` back from Recently Deleted: the next pass takes its marker
+    /// away and copies it again.
+    public func profileRestored(_ id: String) {
+        guard ProfileList.isValidID(id) else { return }
+        state.restored.insert(id)
+        state.forget(id)
+        host.saveState(state)
+    }
+
     // MARK: Removing
 
     /// Removes profile `id`'s keys from iCloud and forgets them (deleted here, a PIN set).
@@ -908,7 +1039,9 @@ public enum ICloudAvailability: String, Sendable {
     /// Sync turned off, or another iCloud account: nothing is remembered, so the next pass is a
     /// first contact. Nothing in iCloud changes.
     public func forget() {
+        let restored = state.restored
         state = ICloudSyncState()
+        state.restored = restored
         said = []
         status = ICloudStatus()
         host.saveState(state)

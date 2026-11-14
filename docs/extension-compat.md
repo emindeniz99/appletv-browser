@@ -29,7 +29,7 @@ style sheets). Pages: the test server's `/trackers`, `/article`, `/video`,
 `/readability`, `/cookie-banner`, `/tracking-links`, and
 `m.youtube.com/watch?v=aqz-KE-bpKQ`; for consent banners also bbc.com and
 theguardian.com, which showed none from this Mac's region. Every popup and
-options page was opened from Settings > Extensions and screenshotted.
+options page was opened from Settings > General > Extensions and screenshotted.
 
 - **Before**, batches 1 and 2: main at `33c4ce2` plus one change that went
   into `dfbf352`: the shim reports the first call of each API the browser

@@ -440,13 +440,16 @@ state = await phone.until((s) => s.page?.url === pageURL && s.site && s.page.tit
 check('the Page tab names the page\'s site, with its zoom and This Site\'s choices',
   !!state && state.site!.name === macAddress && state.site!.settings.length === 13 && state.site!.zoom > 0,
   JSON.stringify(phone.state?.site)?.slice(0, 160));
-const zoomBefore = site()?.zoom;
+// Pages open at Default Page Zoom, 175% since design stage 1; this page fits the screen, so the
+// automatic fit leaves it there. Zoom In goes one level up, and Default puts it back.
+const zoomBefore = site()?.zoom ?? NaN;
+check('the page opens at Default Page Zoom (175%)', Math.abs(zoomBefore - 1.75) < 0.01, `${zoomBefore}`);
 phone.send({ t: 'zoom', op: 'in' });
-state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - 1.1) < 0.01);
-check('Zoom In from the phone goes to the next zoom level (110%) on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
+state = await phone.until((s) => (s.site?.zoom ?? NaN) > zoomBefore + 0.01);
+check('Zoom In from the phone goes to the next zoom level on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
 phone.send({ t: 'zoom', op: 'reset' });
-state = await phone.until((s) => s.site?.zoom === 1);
-check('the zoom level resets to 100%', !!state, `${site()?.zoom}`);
+state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - zoomBefore) < 0.01);
+check('the zoom level resets to Default (175%)', !!state, `${site()?.zoom}`);
 phone.send({ t: 'site', key: 'dark', value: 'on' });
 phone.send({ t: 'site', key: 'requestAs', value: 'iPad' });
 phone.send({ t: 'site', key: 'textSize', value: '75' });
