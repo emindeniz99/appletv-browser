@@ -40,7 +40,9 @@ step package-tests mise run test
 
 sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no simulator from the pool" >&2; exit 1; }
 trap 'mise run sim -- release "$sim"' EXIT
-step ui-tests scripts/ui/only.sh --sim "$sim" --build --release FocusTransitions PlayerAndSignIn ProfileTests
+# FocusTransitions alone took 1720 s on 2026-11-14 and the three classes 2,100 s, past ui:only's
+# default 1800 s, which stopped the run in PlayerAndSignIn.
+WB_UI_TIMEOUT=3600 step ui-tests scripts/ui/only.sh --sim "$sim" --build --release FocusTransitions PlayerAndSignIn ProfileTests
 app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
 # A fresh install for the e2e suites, as in their own runs: ProfileTests leaves its test profiles
 # in the app.
