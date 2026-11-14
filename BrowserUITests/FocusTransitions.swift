@@ -822,11 +822,9 @@ nonisolated final class FocusTransitions: XCTestCase {
             XCUIRemote.shared.press(.up)
             expectFocus(app, notOn: Self.surface, "the start page after Up")
         }
-        // Up from the first shelf reaches the toolbar over the start page (DESIGN.md, Focus).
-        let top = waitForFocus(app, "the toolbar after Up to the top", timeout: 5, file: #filePath, line: #line) {
-            $0.hasPrefix("toolbar.")
-        }
-        XCTAssertTrue(top.hasPrefix("toolbar."), "Up to the top did not reach the toolbar: \(top)")
+        // Up from the first shelf reaches the toolbar's address, not the control straight above
+        // (design check of stage 6b; DESIGN.md, Focus): the address is what a new tab is for.
+        expectFocus(app, on: "toolbar.address", "the address after Up to the top")
     }
 
     /// A page that cannot load shows the native error screen (DESIGN.md, Dialogs, toasts, errors),
@@ -860,7 +858,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             XCTAssertTrue(
                 safe.contains(control.frame), "\(control.identifier) is outside the safe area: \(control.frame)")
         }
-        XCTAssertFalse(app.buttons["toolbar.sidebar"].isEnabled, "the sidebar comes in stage 6b; until then dimmed")
+        XCTAssertTrue(app.buttons["toolbar.sidebar"].isEnabled, "the sidebar is a stop since stage 6b")
         // Walk to the leading end, then count every stop to the trailing one.
         for _ in 0..<12 { XCUIRemote.shared.press(.left) }
         Thread.sleep(forTimeInterval: 0.5)
@@ -872,11 +870,14 @@ nonisolated final class FocusTransitions: XCTestCase {
             if now == stops.last { break }
             stops.append(now)
         }
-        // A first page has nothing to go back or forward to: focus starts at the page menu.
-        XCTAssertEqual(stops.first, "toolbar.pageMenu", "focus stopped on a dimmed control: \(stops)")
+        // A first page has nothing to go back or forward to: from the Sidebar button focus passes
+        // over Back and Forward to the page menu.
+        XCTAssertEqual(
+            Array(stops.prefix(2)), ["toolbar.sidebar", "toolbar.pageMenu"],
+            "focus stopped on a dimmed control: \(stops)")
         for id in stops { XCTAssertTrue(app.buttons[id].isEnabled, "focus stopped on dimmed \(id): \(stops)") }
         XCTAssertLessThanOrEqual(stops.count, 10, "more than ten stops: \(stops)")
-        XCTAssertFalse(stops.contains("toolbar.share"), "focus stopped on Share, dimmed until stage 6b")
+        XCTAssertTrue(stops.contains("toolbar.share"), "Share is a stop on a page since stage 6b: \(stops)")
     }
 
     /// Down and Back leave the toolbar for the page, and nothing collapses it by itself: the old
@@ -892,10 +893,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         ToolbarPath.raise(app)
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
-        // The cycle's end: Play/Pause again, without the sidebar of stage 6b, is the page.
+        // The cycle: Play/Pause again opens the sidebar (stage 6b), and once more is the page.
         ToolbarPath.raise(app)
         XCUIRemote.shared.press(.playPause)
-        expectFocus(app, on: Self.surface, "the page after the second Play/Pause")
+        // The sidebar's rows are list cells, which have no identifier; SidebarTests checks its focus.
+        XCTAssertTrue(
+            app.buttons["sidebar.newTab"].waitForExistence(timeout: 5), "the second Play/Pause opened no sidebar")
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: Self.surface, "the page after the third Play/Pause")
     }
 
     /// Back on a tab's first page that no tab opened raises the toolbar; a second Back right after

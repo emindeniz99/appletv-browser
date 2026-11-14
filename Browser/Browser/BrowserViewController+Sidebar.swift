@@ -2,44 +2,125 @@
 //  BrowserViewController+Sidebar.swift
 //  Browser
 //
-//  Shows the sidebar (`SidebarView`; DESIGN.md, The sidebar). Until part B of design stage 6b it
-//  is a panel over the page, which a test launch reaches from the menu's All Tabs
-//  (`TestMode.sidebar`); part B puts it beside the toolbar, as the second step of the Play/Pause
-//  cycle and from the toolbar's first button.
+//  The sidebar beside the toolbar (`SidebarView`; DESIGN.md, The sidebar; design stage 6b), and the
+//  toolbar's Share menu. The sidebar is not presented: like the toolbar it sits in a hosting
+//  controller over the page, under the toolbar, so the toolbar stays beside it and the page's media
+//  plays on. It shows while the toolbar's state is `expandedWithSidebar`: the Play/Pause cycle's
+//  third step, the toolbar's Sidebar button, and Left at the page's leading edge
+//  (`ToolbarMachine`). A screen opened from it closes back to it.
 //
 
 import BrowserCore
 import SwiftUI
 
 extension BrowserViewController {
-    func presentSidebar(width: SidebarWidth) {
+    /// The width the sidebar opens at: the wide one, or the narrow one to compare on the TV
+    /// (`-WBTestSidebar narrow`).
+    private var sidebarWidth: SidebarWidth { TestMode.sidebar ?? .wide }
+
+    /// Adds or removes the sidebar as the toolbar's state says, and moves the toolbar beside it.
+    func syncSidebar() {
+        let shown = toolbar.state == .expandedWithSidebar
+        if shown, sidebarHost == nil {
+            let host = UIHostingController(rootView: makeSidebar())
+            host.view.backgroundColor = .clear
+            host.view.frame = view.bounds
+            host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            // The view places everything from the screen's edges. Given the window's safe area,
+            // tvOS drew the list that stopped on its top edge dimmed (the profile row; tvOS 27.2
+            // simulator, 2026-11-14).
+            host.safeAreaRegions = []
+            addChild(host)
+            // Over the page and the start page, under the toolbar, which stays beside it.
+            view.insertSubview(host.view, belowSubview: toolbarHost.view)
+            host.didMove(toParent: self)
+            sidebarHost = host
+        } else if !shown, let host = sidebarHost {
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+            sidebarHost = nil
+        }
+        let beside: SidebarWidth? = shown ? sidebarWidth : nil
+        if toolbarModel.besideSidebar != beside {
+            // The toolbar's host covers only what is right of the panel while the sidebar is open.
+            let leading = beside.map { SidebarWidth.panelLeading + $0.panel } ?? 0
+            toolbarHost.view.frame = CGRect(
+                x: leading, y: 0, width: view.bounds.width - leading, height: toolbarHost.view.frame.height)
+            toolbarModel.hostLeading = leading
+            toolbarModel.besideSidebar = beside
+        }
+        if presentedViewController == nil { toolbarModel.openControl = shown ? .sidebar : nil }
+    }
+
+    private func makeSidebar() -> SidebarView {
         let profiles = Profiles.shared
-        let sidebar = SidebarView(
+        return SidebarView(
             tabManager: tabManager,
             library: LibraryStore.shared,
-            width: width,
+            width: sidebarWidth,
             profile: profiles.active,
             showsProfile: SidebarRows.showsProfile(
                 profileCount: profiles.list.profiles.count, isGuest: profiles.isGuest),
             onSelect: { [weak self] tab in
+                // Showing another tab is a page chosen; the current tab closes the sidebar too.
                 self?.tabManager.select(tab)
-                self?.dismiss(animated: true)
+                self?.pageChosen()
             },
             onNewTab: { [weak self] isPrivate in
                 guard let self else { return }
                 tabManager.newTab(url: BrowserSettings.shared.homePageURL, select: true, isPrivate: isPrivate)
-                dismiss(animated: true)
+                pageChosen()
+                // A new tab starts on the first item of its first shelf (DESIGN.md, Focus).
+                if isStartPageVisible { applyToolbar(.page) }
             },
             onOpen: { [weak self] action in
-                // Show All Tabs opens All Tabs itself, not the menu's route to this sidebar.
-                self?.dismiss(animated: true) {
-                    if action == .tabs { self?.presentAllTabs() } else { self?.run(action) }
-                }
+                guard let self else { return }
+                // All Tabs itself, not the sidebar; the rest as the toolbar and the menu open them.
+                if action == .tabs { presentAllTabs() } else { run(action) }
             },
-            dismiss: { [weak self] in self?.dismiss(animated: true) })
-        // The sidebar places everything itself, from the screen's edges, so it takes no safe area.
-        // Given the window's, tvOS dimmed the list that stopped on its top edge, the profile row
-        // (tvOS 27.2 simulator, 2026-11-14).
-        (presentPanel(sidebar) as? UIHostingController<SidebarView>)?.safeAreaRegions = []
+            onBack: { [weak self] in self?.handleToolbar(.back) })
+    }
+
+    // MARK: Share
+
+    /// The toolbar's Share menu, hanging from its trailing end; the Share button shows it open.
+    func presentShareMenu() {
+        guard let tab = currentTab, tab.url != nil else { return }
+        let library = LibraryStore.shared
+        let bookmark = library.bookmarks.first { $0.url.normalizedForComparison == tab.url?.normalizedForComparison }
+        let state = ShareMenuState(
+            isPrivate: tab.isPrivate, isBookmarked: bookmark != nil, isFavorite: bookmark?.isFavorite == true,
+            canSave: !ProfileContext.current.isGuest, hasAddress: PageQRCode.payload(for: tab.url) != nil)
+        let frame = toolbarModel.frame
+        let menu = ShareMenuView(
+            state: state, trailing: frame.leading + frame.width,
+            onAction: { [weak self] action in self?.dismiss(animated: true) { self?.share(action) } },
+            onDismiss: { [weak self] in self?.dismiss(animated: true) })
+        presentPanel(menu)
+        toolbarModel.openControl = .share
+    }
+
+    private func share(_ action: ShareAction) {
+        guard let tab = currentTab, let url = tab.url else { return }
+        let library = LibraryStore.shared
+        switch action {
+        case .addBookmark:
+            switch library.addBookmark(title: tab.displayTitle, url: url) {
+            case .added?: toast.show(String(localized: "Added to Bookmarks"))
+            case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
+            case .removed?, nil: break
+            }
+        case .addToFavorites:
+            switch library.addFavorite(title: tab.displayTitle, url: url) {
+            case .added, .madeFavorite:
+                toast.show(String(localized: "★ Added to Favorites"))
+                tab.pageBecameFavorite()
+            case .exists: break
+            case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
+            }
+        case .sendToPhone: run(.sendToPhone)
+        case .qrCode: run(.showQRCode)
+        }
     }
 }

@@ -1373,6 +1373,16 @@
         }
       }
     },
+    "Add to Favorites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilere Ekle"
+          }
+        }
+      }
+    },
     "Add-ons" : {
       "comment" : "A profile's unit in iCloud",
       "localizations" : {
@@ -1391,6 +1401,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresiyle Eklenenler"
+          }
+        }
+      }
+    },
+    "Added to Bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmlerine eklendi"
           }
         }
       }
@@ -2040,6 +2060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yer İmleri ve Geçmiş"
+          }
+        }
+      }
+    },
+    "Bookmarks are full. Remove one to add another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer imleri dolu. Yenisini eklemek için birini kaldırın."
           }
         }
       }

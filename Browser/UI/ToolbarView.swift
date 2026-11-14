@@ -29,6 +29,23 @@ final class ToolbarModel {
     /// Where focus should go; `focusRequest` changes each time it is asked for.
     var focusTarget: ToolbarControl = .address
     var focusRequest = 0
+    /// The sidebar is open beside the toolbar, at this width: the toolbar moves into the width that
+    /// is left (DESIGN.md, The toolbar). Nil: centred.
+    var besideSidebar: SidebarWidth?
+    /// The control whose screen is open (the sidebar, the page menu, Share): it shows the selected
+    /// look, the accent on its wash, while focus is elsewhere (DESIGN.md, Focus, selected and the
+    /// other states).
+    var openControl: ToolbarControl?
+    /// Where the toolbar's host view starts on the screen. Beside the sidebar it starts past the
+    /// panel: a host view over the panel, clear as it is, kept the focus engine from the sidebar's
+    /// switch under it (simulator, 2026-11-15).
+    var hostLeading = 0.0
+
+    /// The capsule's leading edge, its width and its address field's.
+    var frame: (leading: Double, width: Double, addressWidth: Double) {
+        besideSidebar?.toolbarBeside
+            ?? (ToolbarGeometry.leading, ToolbarGeometry.width, SpacingToken.addressWidth.value)
+    }
 }
 
 /// The geometry, from the tokens (DESIGN.md, The toolbar, Shapes).
@@ -68,9 +85,11 @@ struct ToolbarView: View {
             Color.clear
             HStack(spacing: ToolbarGeometry.padding) {
                 capsule
-                more
+                // Beside the sidebar the capsule reaches the trailing safe area: the temporary More
+                // would stand past it, so it waits until the sidebar closes (it goes in stage 6d).
+                if model.besideSidebar == nil { more }
             }
-            .offset(x: ToolbarGeometry.leading, y: ToolbarGeometry.top)
+            .offset(x: model.frame.leading - model.hostLeading, y: ToolbarGeometry.top)
             name
         }
         .coordinateSpace(.named(Self.space))
@@ -103,7 +122,7 @@ struct ToolbarView: View {
             }
         }
         .padding(.horizontal, ToolbarGeometry.padding)
-        .frame(width: ToolbarGeometry.width, height: ToolbarGeometry.height)
+        .frame(width: model.frame.width, height: ToolbarGeometry.height)
         .glassEffect(glass, in: .capsule)
         .focusSection()
         .accessibilityElement(children: .contain)
@@ -127,7 +146,7 @@ struct ToolbarView: View {
             button(.reload, model.isLoading ? "xmark" : "arrow.clockwise", size: ToolbarGeometry.inner)
         }
         .padding(.horizontal, (ToolbarGeometry.control - ToolbarGeometry.inner) / 2)
-        .frame(width: SpacingToken.addressWidth.value, height: ToolbarGeometry.control)
+        .frame(width: model.frame.addressWidth, height: ToolbarGeometry.control)
         .background(Capsule().fill(Theme.color(.fieldWell)))
         .overlay(alignment: .bottom) { loadingLine }
     }
@@ -206,11 +225,12 @@ struct ToolbarView: View {
                 .font(.body.weight(.semibold))
                 .frame(width: size, height: size)
         }
-        .buttonStyle(ToolbarButtonStyle())
+        .buttonStyle(ToolbarButtonStyle(isOpen: model.openControl == control))
         .disabled(!ToolbarLayout.isEnabled(control, in: model.context))
         .focused($focus, equals: control)
         .modifier(Reports(control: control, frames: $frames))
         .accessibilityLabel(Self.name(of: control, model: model))
+        .accessibilityAddTraits(model.openControl == control ? .isSelected : [])
         .accessibilityIdentifier(control.identifier)
     }
 
@@ -350,21 +370,30 @@ private struct Reports: ViewModifier {
 struct ToolbarButtonStyle: ButtonStyle {
     /// A round control grows a little with focus, as a focused square does (`FocusToken`).
     var grows = true
+    /// Its screen is open: the accent on its 18% wash while focus is elsewhere.
+    var isOpen = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Platter(configuration: configuration, grows: grows)
+        Platter(configuration: configuration, grows: grows, isOpen: isOpen)
     }
 
     private struct Platter: View {
         let configuration: ButtonStyleConfiguration
         let grows: Bool
+        let isOpen: Bool
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             configuration.label
-                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
-                .background(Capsule().fill(Color.white).opacity(isFocused ? 1 : 0))
+                .foregroundStyle(
+                    isFocused ? Theme.color(.labelOnFocus) : isOpen ? Theme.accent : Theme.color(.primary)
+                )
+                .background {
+                    Capsule().fill(Color.white).opacity(isFocused ? 1 : 0)
+                    Capsule().fill(Theme.accent.opacity(FocusToken.selectedWash.value)).opacity(
+                        isOpen && !isFocused ? 1 : 0)
+                }
                 .scaleEffect(configuration.isPressed ? 0.97 : (isFocused && grows ? FocusToken.scaleSquare.value : 1))
                 .opacity(isEnabled ? 1 : FocusToken.disabledOpacity.value)
                 .animation(.easeOut(duration: 0.12), value: isFocused)

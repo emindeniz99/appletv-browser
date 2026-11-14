@@ -88,9 +88,18 @@ final class BrowserViewController: UIViewController {
     let toast = ToastView()
     /// The toolbar, in a hosting controller over the page and not presented, so the page's media
     /// plays on under it (DESIGN.md, The toolbar). When it shows is `toolbar`.
-    private let toolbarModel = ToolbarModel()
-    private var toolbarHost: UIHostingController<ToolbarView>!
-    private(set) var toolbar = ToolbarMachine()
+    let toolbarModel = ToolbarModel()
+    private(set) var toolbarHost: UIHostingController<ToolbarView>!
+    private(set) var toolbar = ToolbarMachine(hasSidebar: true)
+    /// The sidebar beside the toolbar while it is open (`BrowserViewController+Sidebar`).
+    var sidebarHost: UIHostingController<SidebarView>?
+    /// For one focus update: the sidebar, as it opens.
+    var prefersSidebarFocus = false
+    /// Up from the start page's first shelf goes to the address, not to whichever control is
+    /// straight above it: a strip between the toolbar and the shelves that hands focus to the
+    /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
+    /// from the toolbar still reaches them.
+    private let shelvesToAddress = UIFocusGuide()
     private var pillTimer: DispatchWorkItem?
     /// For one focus update: the start page's toolbar before its shelves (Play/Pause there).
     private var prefersToolbarFocus = false
@@ -108,6 +117,9 @@ final class BrowserViewController: UIViewController {
     /// Smart focus: the arrow press or the swipe began with the page at its top, so an Up that
     /// finds nothing above raises the toolbar; one that scrolled first does not (fresh Up only).
     private var linkUpMayRaiseToolbar = false
+    /// The same for Left: the press or swipe began with the page at its leading edge, so a Left that
+    /// finds nothing that way opens the sidebar (DESIGN.md, The sidebar).
+    private var linkLeftMayOpenSidebar = false
     /// What covers the page: the start page of a tab with no page, or the error screen of a page
     /// that could not load or stopped working (`syncContent`).
     private enum Cover: Equatable {
@@ -334,6 +346,17 @@ final class BrowserViewController: UIViewController {
         host.didMove(toParent: self)
         toolbarHost = host
 
+        view.addLayoutGuide(shelvesToAddress)
+        let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
+        NSLayoutConstraint.activate([
+            shelvesToAddress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            shelvesToAddress.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            shelvesToAddress.topAnchor.constraint(equalTo: view.topAnchor, constant: toolbarFoot),
+            shelvesToAddress.heightAnchor.constraint(equalToConstant: SpacingToken.md.value),
+        ])
+        shelvesToAddress.preferredFocusEnvironments = [host.view]
+        shelvesToAddress.isEnabled = false
+
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
 
@@ -515,10 +538,26 @@ final class BrowserViewController: UIViewController {
         URLCache.shared.removeAllCachedResponses()
     }
 
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        // The strip to the address only while focus is on the start page's shelves.
+        let inShelves =
+            isStartPageVisible
+            && (context.nextFocusedItem.map { item in
+                coverHost.map { Self.environment(item, isInside: $0.view) } ?? false
+            }
+                ?? false)
+        if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+    }
+
     /// Where focus goes in the browser itself: the expanded toolbar over a page; the start page,
     /// then the toolbar when it has no shelf (DESIGN.md: a new tab starts on the first item of the
     /// first shelf, with none on the address); the error screen; else the page's surface.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebar.view] }
+        if toolbar.state == .expandedWithSidebar, let sidebar = sidebarHost {
+            return [sidebar.view, toolbarHost.view]
+        }
         if isToolbarRaisedOverPage || prefersToolbarFocus { return [toolbarHost.view] }
         if let host = coverHost { return isStartPageVisible ? [host.view, toolbarHost.view] : [host.view] }
         return [surface]
@@ -548,6 +587,7 @@ final class BrowserViewController: UIViewController {
             switch layer {
             case .presented: (top.view, top)
             case .toolbar: (toolbarHost.view, toolbarHost)
+            case .sidebar: sidebarHost.map { ($0.view, $0) }
             case .cover: coverHost.map { ($0.view, $0) }
             case .surface: (surface, self)
             }
@@ -1296,6 +1336,11 @@ final class BrowserViewController: UIViewController {
                 }
                 return true
             }
+            // Left with the page at its leading edge opens the sidebar, as in the TV app.
+            if type == .leftArrow, isPageViewAtLeft, toolbar.state == .hidden || toolbar.state == .pill {
+                openSidebarFromLeftEdge()
+                return true
+            }
             // The jump is a share of what scrolls: the screen for the page, the element's box for a
             // scrolling element under the anchor.
             let page = scrollView.bounds.size
@@ -1532,6 +1577,7 @@ final class BrowserViewController: UIViewController {
     private func beginLinkArrow(_ press: UIPress, direction: LinkDirection) {
         linkSwipe.begin()
         linkUpMayRaiseToolbar = isPageViewAtTop
+        linkLeftMayOpenSidebar = isPageViewAtLeft
         let now = CACurrentMediaTime()
         heldLinkArrow = (press, direction, now, now)
         moveLinkFocus(direction)
@@ -1609,6 +1655,7 @@ final class BrowserViewController: UIViewController {
             case .focus(let found):
                 // A move made: a held arrow or a long swipe that reaches the top later stops there.
                 linkUpMayRaiseToolbar = false
+                linkLeftMayOpenSidebar = false
                 index = found
             case .scroll:
                 // Nothing above, and the press or swipe began with the page and what scrolls under
@@ -1619,7 +1666,14 @@ final class BrowserViewController: UIViewController {
                     raiseToolbarFromUp()
                     return
                 }
+                // Left with nothing that way, begun at the page's leading edge: the sidebar.
+                if direction == .left, linkLeftMayOpenSidebar, isPageViewAtLeft {
+                    linkLeftMayOpenSidebar = false
+                    openSidebarFromLeftEdge()
+                    return
+                }
                 linkUpMayRaiseToolbar = false
+                linkLeftMayOpenSidebar = false
                 jumpScroll(share: LinkNavigation.scrollShare(direction), page: webView.scrollView.bounds.size)
                 scheduleLinkRefresh(after: 0.45)
                 return
@@ -1763,6 +1817,7 @@ final class BrowserViewController: UIViewController {
     /// the swipe's travel may come in either order.
     private func beginUpSwipe() {
         linkUpMayRaiseToolbar = isLinkMode && isPageViewAtTop
+        linkLeftMayOpenSidebar = isLinkMode && isPageViewAtLeft
         guard mode == .scroll else {
             upSwipe.began(atTop: false)
             return
@@ -2493,7 +2548,8 @@ final class BrowserViewController: UIViewController {
         let context = ToolbarContext(
             isStartPage: tab.isStartPage, canGoBack: tab.canGoBack || tab.webView?.canGoBack == true,
             canGoForward: tab.canGoForward, hasSite: BlockingOffSites.site(of: tab.url) != nil,
-            offer: tab.isStartPage ? nil : toolbarModel.context.offer)
+            offer: tab.isStartPage ? nil : toolbarModel.context.offer, hasSidebar: true, hasShare: tab.url != nil,
+            hasOpener: tabManager.opener(of: tab) != nil)
         if context != toolbarModel.context { toolbarModel.context = context }
         let host = tab.isStartPage ? nil : tab.url.map { URLResolver.displayHost($0) }
         if host != toolbarModel.host { toolbarModel.host = host }
@@ -2510,7 +2566,8 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Shows what the state machine says, and moves focus where it says.
-    private func applyToolbar(_ focus: ToolbarFocus?) {
+    func applyToolbar(_ focus: ToolbarFocus?) {
+        syncSidebar()
         let expanded = toolbar.state.isExpanded
         if expanded == toolbarHost.view.isHidden {
             // A cross-fade of the whole view, which keeps its alpha: the focus engine skips a
@@ -2542,7 +2599,20 @@ final class BrowserViewController: UIViewController {
                 setNeedsFocusUpdate()
                 updateFocusIfNeeded()
             }
-        case .sidebar?, nil:
+        case .sidebar?:
+            // As for the address: the browser's own focus update, which prefers the sidebar for it.
+            // Its view was just added; SwiftUI has its rows only after a layout pass, and an update
+            // made before then put focus on the toolbar beside it (simulator, 2026-11-15).
+            sidebarHost?.view.layoutIfNeeded()
+            prefersSidebarFocus = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                defer { prefersSidebarFocus = false }
+                guard toolbar.state == .expandedWithSidebar else { return }
+                setNeedsFocusUpdate()
+                updateFocusIfNeeded()
+            }
+        case nil:
             break
         }
         PhoneRemote.shared.screenMayHaveChanged()
@@ -2614,10 +2684,17 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         PressLog.note("Toolbar: \(control.rawValue)")
         switch control {
-        case .sidebar, .share:
-            // Stage 6b; dimmed until then.
-            break
-        case .back: run(.back)
+        case .sidebar:
+            applyToolbar(toolbar.handle(.sidebarButton, now: CACurrentMediaTime()))
+        case .share:
+            presentShareMenu()
+        case .back:
+            // On a first page that another tab opened, back to that tab, as the remote's Back.
+            if !(tab.canGoBack || tab.webView?.canGoBack == true), let opener = tabManager.opener(of: tab) {
+                tabManager.close(tab, returningTo: opener)
+            } else {
+                run(.back)
+            }
         case .forward: run(.forward)
         case .pageMenu: presentPageMenu()
         case .address: presentSearch()
@@ -2660,9 +2737,33 @@ final class BrowserViewController: UIViewController {
         applyToolbar(toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
     }
 
+    /// Gives the state machine `event` now, and shows what it says.
+    func handleToolbar(_ event: ToolbarEvent) {
+        applyToolbar(toolbar.handle(event, now: CACurrentMediaTime()))
+    }
+
     /// A page was chosen from a screen the toolbar opened: focus goes to the page.
-    private func pageChosen() {
+    func pageChosen() {
         applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+    }
+
+    /// The page's own scroll view is at its leading edge.
+    private var isPageViewAtLeft: Bool {
+        guard let scrollView = currentTab?.webView?.scrollView else { return false }
+        let inset = scrollView.adjustedContentInset
+        let range = PageGeometry.scrollRange(
+            contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
+            inset: (inset.top, inset.left, inset.bottom, inset.right))
+        return scrollView.contentOffset.x <= range.min.x + 0.5
+    }
+
+    /// Left at the page's leading edge: the sidebar, the toolbar beside it.
+    private func openSidebarFromLeftEdge() {
+        guard presentedViewController == nil, !isPageCovered else { return }
+        isTouching = false
+        scrollVelocity = .zero
+        PressLog.note("Left at the leading edge: the sidebar")
+        applyToolbar(toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
     }
 
     /// The page's own scroll view is at its top.
@@ -2777,9 +2878,11 @@ final class BrowserViewController: UIViewController {
         let menu = PageMenuView(
             model: model,
             onAction: { [weak self] action in self?.pageMenuPressed(action) },
-            onDismiss: { [weak self] in self?.dismiss(animated: true) })
+            onDismiss: { [weak self] in self?.dismiss(animated: true) },
+            toolbarLeading: toolbarModel.frame.leading)
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
+        toolbarModel.openControl = .pageMenu
     }
 
     /// What the page menu shows for `tab`, read again after each adjustment.
@@ -2888,7 +2991,8 @@ final class BrowserViewController: UIViewController {
         isCoveringScreenShown = covers
         if !covers {
             menuKeepsMediaPlaying = false
-
+            // The page menu or Share closed: the button that opened it is no longer open.
+            toolbarModel.openControl = toolbar.state == .expandedWithSidebar ? .sidebar : nil
             if let pending = reloadAfterMenu {
                 reloadAfterMenu = nil
                 if pending.tab.url == pending.url { applySiteSettings(to: pending.tab, reload: true) }
@@ -3035,7 +3139,7 @@ final class BrowserViewController: UIViewController {
         case .toggleDarkPages:
             toggleDarkPages(in: tab)
         case .tabs:
-            if let width = TestMode.sidebar { presentSidebar(width: width) } else { presentAllTabs() }
+            presentAllTabs()
         case .toggleBookmark:
             guard let url = tab.url else { return }
             guard !ProfileContext.current.isGuest else {
@@ -3053,14 +3157,24 @@ final class BrowserViewController: UIViewController {
             presentPanel(
                 BookmarksView(
                     library: library,
-                    onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
+                    onOpen: { [weak self] url in
+                        self?.dismiss(animated: true) {
+                            self?.currentTab?.load(url)
+                            self?.pageChosen()
+                        }
+                    },
                     dismiss: { [weak self] in self?.dismiss(animated: true) }
                 ))
         case .history:
             presentPanel(
                 HistoryView(
                     library: library,
-                    onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
+                    onOpen: { [weak self] url in
+                        self?.dismiss(animated: true) {
+                            self?.currentTab?.load(url)
+                            self?.pageChosen()
+                        }
+                    },
                     onClear: { [weak self] in self?.clearHistory() },
                     dismiss: { [weak self] in self?.dismiss(animated: true) }
                 ))
