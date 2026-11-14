@@ -361,15 +361,13 @@ Apple TV and pushed before the next starts. Open bugs
    2026-11-14: these go before stage 7 ends; the rest of the API list
    waits until after it). From
    [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md):
-   - Now, alongside stage 6: the generated-subtitles guard in the native
-     player (#1: when a page track shows, deselect any `machineGenerated`
-     option); `systemPrefersReducedResourceUsage` (#9: no sidebar
-     snapshots, idle extension pages or block-list recompiles while it is
-     true); what our own downloads do now that URLSession wants TLS 1.2
-     (block lists, userscripts, extensions); the native player's
-     `networkResourcePriority` over background downloads; buttons built
-     with the 27 SDK no longer take the accent colour (check the start
-     page and Settings once).
+   - Now, alongside stage 6: done 2026-11-15
+     ([`roadmap/done/2026-11-15-tvos-apis-shipped.md`](roadmap/done/2026-11-15-tvos-apis-shipped.md)):
+     the generated-subtitles guard, `systemPrefersReducedResourceUsage`,
+     plain words for a TLS 1.0 or 1.1 server, and the accent-colour check.
+     `networkResourcePriority` was left out: it ranks only players within
+     the app. Still for the TV in stage 7: whether generated subtitles
+     appear on top of a page's own.
    - After the toolbar merges and before stage 7's tint pick: the scroll
      edge effect under the toolbar and the reading pill (#2), since it may
      change how light the tint can go.

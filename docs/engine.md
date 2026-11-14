@@ -2001,6 +2001,16 @@ failure keeps the last good copy (`BlocklistRefresh`). The launch argument
 `-WBBlocklistExpiry <seconds>` shortens every interval: with `1`, the TV
 fetched both catalogs into `Caches/Blocklists`.
 
+While the system prefers reduced resource usage
+([Doing less when the system asks](#doing-less-when-the-system-asks)), a
+refresh still fetches, but a group with new text is not converted: its
+lists stay in `unconvertedLists`, the log says `Block list groups to
+convert left for later: the system prefers reduced resource usage
+(privacy)`, and the conversion runs when the preference ends or at the next
+refresh without it. A fetch refused because the server offers only TLS 1.0
+or 1.1 names that ([Our own downloads and TLS
+1.2](#our-own-downloads-and-tls-12)).
+
 Lists refresh the same way. Each due list's text is kept in
 `Caches/Blocklists/lists`; a group is converted again when it has a list
 with new text, or when nothing (converted here or bundled) was built from
@@ -2411,7 +2421,8 @@ their own, `custom`, with uBlock Unbreak as every group, so adding one
 converts only that group; the hosts group is not pruned against them, so
 the bundled hosts group still matches. The same address in two profiles is
 one list on the device. Settings shows when each was fetched, or what
-stopped it (`customListProblem`), and holding Select on one offers Remove.
+stopped it (`customListProblem`; a server with only TLS 1.0 or 1.1 is named
+as such, on the TV and the phone), and holding Select on one offers Remove.
 
 #### Trusted rules from a list added by address
 
@@ -2876,7 +2887,8 @@ the same extension installs over it, and it has no Check for Update.
   write into another's port. `disconnect()` fires `onDisconnect` on the
   other end. A port also closes, with `onDisconnect` on the end still
   there, when a tab commits a new document or closes (its frames' ports),
-  when the background stops (five idle minutes; a port message counts as
+  when the background stops (five idle minutes, half a minute while the
+  system prefers reduced resource usage; a port message counts as
   use, an idle open port does not, as for Chrome's MV3 workers) and when a
   page's panel closes. With no `onConnect` listener at the other end, or no
   other end, the opener's `onDisconnect` runs with `lastError` "Could not
@@ -3099,7 +3111,8 @@ private tabs only), off by default (C27, after jacknjill's Nebula
 branch). Some pages lay an invisible layer over the whole screen that
 takes the first click meant for the page and opens an ad. With the option
 on, `ClickCatchers.script` runs in the main frame in WebKit's client world
-from the end of the document, at once and every 1.5 s: it hit-tests five
+from the end of the document, at once and every 1.5 s (6 s for a page that
+loads while the system prefers reduced resource usage): it hit-tests five
 points of the viewport, and each positioned element found there or above
 it that covers 60% of the viewport gets `pointer-events: none !important`
 when `ClickCatchers.verdict` says it is a catcher. Nothing is hidden; the
@@ -3372,6 +3385,25 @@ own AVPlayerViewController
   over a bright picture. Page subtitles carry no styling of their own
   (WebVTT markup is removed), so the style's "use the content's value"
   choices fall back to the user's values.
+- Generated subtitles (tvOS 27, Settings > Accessibility > Subtitles and
+  Captioning > Show Generated Subtitles, on by default in the 27.2
+  simulator): the system may draw English subtitles of its own when it
+  thinks a video has none, and page subtitles are not a player track. While
+  one of our tracks shows, a legible option with
+  `AVMediaCharacteristic.machineGenerated` is turned off
+  (`GeneratedSubtitles` in BrowserCore); a stream's own track, and anything
+  with ours Off, is left to the system. The check runs when our track
+  changes, when the item is ready and on
+  `AVPlayerItem.mediaSelectionDidChangeNotification`, so a viewer who picks
+  a generated option in AVKit's menu while ours show loses it again: turn
+  ours Off first. Not gated on tvOS 27: a stream tagged as machine
+  generated would draw over ours on tvOS 26 too. The log says `Native
+  player: generated subtitles turned off under the page's own`, or `the
+  system shows generated subtitles` when ours are off. In the simulator
+  (2026-11-15, an MP4 of English speech made with `say`, served locally)
+  the player's clock stayed at 00:00 and its transport bar offered only
+  speed and audio: no generated subtitles and no log line. Whether they
+  reach a page's stream at all is the stage 7 TV check.
 - The box sits 90 points above the bottom of the picture and is lifted to
   340 points while the transport bar shows (about 300 points tall at
   1080p), in step with its animation. The lift is measured to the box's
@@ -4370,6 +4402,59 @@ position is kept in memory only, not in the saved session.
 In the simulator (2026-11-07): `/heavy` scrolled to row 79, four more tabs
 opened (so its engine was dropped and the page loaded again on return),
 and closing them brought it back at row 79.
+
+## Doing less when the system asks
+
+tvOS 27's `UIApplication.systemPrefersReducedResourceUsage` asks apps to
+defer work nobody waits for. `SystemResources` reads it at launch and on
+its change notification (false on tvOS 26); `ReducedResourceUse` in
+BrowserCore holds the rules, each applied where its work starts:
+
+- No tab snapshots (`BrowserTab.captureSnapshot`): the sidebar, the menu's
+  TABS row, Tab History and the Top Shelf keep the last ones.
+- An idle extension background page stops after half a minute instead of
+  five (`ExtensionBackground.idleLimit`); one waiting for its own answer
+  stays.
+- Let Clicks Through sweeps every 6 s instead of 1.5 s, for pages that load
+  while it holds; an open page keeps its pace until it loads again.
+- A block-list refresh fetches but leaves converting and compiling for
+  later ([Refreshing](#refreshing)). A list the app already has compiles at
+  once; one just turned on or added by address that must first be converted
+  waits too.
+
+The header does not say what turns it on for an Apple TV, and the tvOS 27.2
+simulator reported it off. `-WBReducedResourceUsage YES` holds it on for a
+launch; the log says `System prefers reduced resource usage: on
+(-WBReducedResourceUsage)`. In the simulator (2026-11-15) with the flag,
+two pages opened left no file in the profile's `TabSnapshots` (three
+without it), and a forced refresh (`-WBBlocklistExpiry 1`) fetched
+EasyPrivacy's new text and left the privacy group for later; the next
+launch without the flag converted and compiled it.
+
+## Our own downloads and TLS 1.2
+
+An app built with the tvOS 26 SDK gets TLS 1.2 as URLSession's lowest
+version, whatever `NSAllowsArbitraryLoads` says. Pages are not affected
+(WebKit loads them), but the app's own downloads are: block lists and their
+includes, userscripts with their `@require` and `@resource` files, and
+extensions. Against a local OpenSSL server limited to TLS 1.0, and one
+limited to TLS 1.1 (2026-11-15), URLSession failed with
+`NSURLErrorSecureConnectionFailed` (-1200) and SecureTransport's -9836
+(`errSSLPeerProtocolVersion`), and its only text was "A TLS error caused
+the secure connection to fail." Before this change the install sheets showed
+that sentence, and a list added by address showed "The list could not be
+fetched."
+
+`TLSFloor.isServerTooOld` in BrowserCore recognises that error and nothing
+else (an untrusted certificate keeps URLSession's text). The install
+sheets for a userscript or an extension now say "127.0.0.1 offers only TLS
+1.0 or 1.1, an old security protocol. The app needs TLS 1.2 or later." (seen
+in the simulator for both). A list added by address keeps the reason with
+its fetch state (`ListFetchState.oldTLS`), so Settings and the phone's My
+Filters say "Its server offers only TLS 1.0 or 1.1, and the app needs TLS
+1.2 or later."; the diagnostics log and an include's failure give the same
+reason in English. The phone gets no reason for an add-on install it asked
+for (it hears only that the sheet closed), as for any other install failure.
 
 ## What the simulator proved
 
