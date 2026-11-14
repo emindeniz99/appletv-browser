@@ -10,7 +10,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pool, Pool, PoolError, portBases, slimProfile, type Result, type Tools } from './pool.mts';
+import { pool, Pool, PoolError, portBases, slimProfiles, type Result, type Tools } from './pool.mts';
+
+const slimProfile = slimProfiles.tv;
 
 const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
 
@@ -145,10 +147,11 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.calls.some((call) => call.startsWith('simslim on'))).toBe(false);
   });
 
-  test('the iPhone simulator is never slimmed: the phone remote tests use its system apps', async () => {
+  test('the iPhone simulator is slimmed with its own profile, which keeps Safari working', async () => {
     const mac = fakeMac(lockDir);
-    await new Pool('first-agent-task', mac.tools).claim('ios', 'phone');
-    expect(mac.calls.some((call) => call.startsWith('simslim'))).toBe(false);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'phone');
+    expect(mac.calls).toContain(`simslim on ${udid} --profile ${slimProfiles.ios} --preserve-boot-state`);
+    expect(mac.calls.some((call) => call.includes(slimProfiles.tv))).toBe(false);
   });
 
   test('claiming again with the same token returns the same simulator, so one task never holds two', async () => {

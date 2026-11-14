@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
-  tv: ['WB-Pool-tv1', 'WB-Pool-tv2', 'WB-Pool-tv3', 'WB-Pool-tv4'],
+  tv: ['WB-Pool-tv1', 'WB-Pool-tv2', 'WB-Pool-tv3', 'WB-Pool-tv4', 'WB-Pool-tv5'],
   ios: ['WB-Pool-ios1'],
 };
 /** Each pool simulator's phone-remote ports: n, n + 1 and n + 2 over TCP and UDP (`RemotePorts` in
@@ -37,10 +37,14 @@ export const portBases: Record<string, number> = {
   'WB-Pool-ios1': 47831,
   'WB-Pool-tv3': 47841,
   'WB-Pool-tv4': 47851,
+  'WB-Pool-tv5': 47861,
 };
-/** The Apple TV simulators run slim (docs/testing.md#slim-simulators): this SimSlim profile keeps
- * off the background services the browser's tests never use, which halves a simulator's memory. */
-export const slimProfile = new URL('./slim-tv.json', import.meta.url).pathname;
+/** Every pool simulator runs slim (docs/testing.md#slim-simulators): these SimSlim profiles keep off
+ * the background services the browser's tests never use, which halves a simulator's memory. */
+export const slimProfiles: Record<Kind, string> = {
+  tv: new URL('./slim-tv.json', import.meta.url).pathname,
+  ios: new URL('./slim-ios.json', import.meta.url).pathname,
+};
 const device: Record<Kind, [type: string, runtime: string]> = {
   tv: ['Apple TV 4K (2nd generation)', 'com.apple.CoreSimulator.SimRuntime.tvOS-27-2'],
   ios: ['iPhone 17 Pro', 'com.apple.CoreSimulator.SimRuntime.iOS-27-2'],
@@ -157,7 +161,7 @@ export class Pool {
         this.tools.log(`created ${name} (${udid})`);
         sim = { name, udid, state: 'Shutdown' };
       }
-      if (kind === 'tv') this.slim(sim);
+      this.slim(sim, slimProfiles[kind]);
       this.xcrun('simctl', 'bootstatus', sim.udid, '-b');
       // A holder that never released (its session ended) left its apps behind.
       if (!renewal) this.clean(sim.udid);
@@ -171,11 +175,11 @@ export class Pool {
     }
   }
 
-  /** Makes an Apple TV simulator slim with `slimProfile`. A shut-down one gets the profile before it
-   * boots, so its first boot already starts none of those services; a booted one is only checked,
-   * and slimmed again (a reboot) if it drifted, as after an erase. Without simslim, or if slimming
-   * fails, the simulator runs stock: the pool must not stop working over memory. */
-  private slim(sim: Simulator): void {
+  /** Makes a simulator slim with `profile`. A shut-down one gets the profile before it boots, so its
+   * first boot already starts none of those services; a booted one is only checked, and slimmed
+   * again (a reboot) if it drifted, as after an erase. Without simslim, or if slimming fails, the
+   * simulator runs stock: the pool must not stop working over memory. */
+  private slim(sim: Simulator, slimProfile: string): void {
     if (this.tools.run('simslim', ['--version']).status !== 0) {
       this.tools.log('simslim is not installed: the simulator runs stock (docs/testing.md#slim-simulators)');
       return;
