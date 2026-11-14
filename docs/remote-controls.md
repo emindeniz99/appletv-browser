@@ -12,6 +12,7 @@ File names in the cells are short:
 | BVC | `Browser/Browser/BrowserViewController.swift` |
 | KB | `Browser/Browser/BrowserViewController+Keyboard.swift` |
 | Menu | `Browser/UI/BrowserMenuView.swift` |
+| TB | `Browser/UI/ToolbarView.swift` |
 | Lib | `Browser/UI/LibraryViews.swift` |
 | CW | `Browser/UI/ContinueWatchingRow.swift` |
 | Comp | `Browser/UI/Components.swift` (`PanelContainer`) |
@@ -33,7 +34,12 @@ File names in the cells are short:
   Select double (Settings > Siri Remote > Switch Modes With), Play/Pause tap and
   Play/Pause hold (0.6 s, BVC:187). Hide an Element's picker takes Back and
   Up/Down first (BVC:876).
-- **Menu**: the Play/Pause menu (`BrowserMenuView`).
+- **Toolbar**: the floating toolbar over the page (`ToolbarView`, design
+  stage 6a), with focus in it. Play/Pause, a fresh Up at the top of the page
+  and Back on a tab's first page raise it (`ToolbarMachine`, `BackPress`); on
+  the start page it always shows.
+- **Menu**: the old Play/Pause menu (`BrowserMenuView`), opened from the
+  toolbar's More until stage 6d removes it.
 - **Page menu**: the page's and its site's choices (`PageMenuView`, since
   stage 5), opened by the menu's This Site until stage 6 moves it to the
   toolbar. It is a menu, so in the table it behaves as the Menu column:
@@ -44,8 +50,8 @@ File names in the cells are short:
 - **Error screen**: the same cover for a page that could not load or
   stopped working ([`engine.md`](engine.md#the-error-screen)): Reload and
   Edit Address are its buttons. Back shows the page behind the failed
-  address, if the tab has one; else it goes back or closes the tab as on a
-  first page. Play/Pause opens the menu, as on the start page.
+  address, if the tab has one; else it does what it does on a first page.
+  Play/Pause raises the toolbar, as on a page.
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
 - **Panels**: Website Settings (This Site), Settings, Bookmarks, History, QR Code, Phone
   Remote, Help and the Remote Controls Guide (which a profile's first
@@ -72,26 +78,26 @@ File names in the cells are short:
 means tvOS keeps the input and the app never receives it. Double presses
 outside a page are worked out from the single press, not watched.
 
-| Input | Page: Cursor | Page: Scroll | Page: Drag | Menu | Start page | Tabs grid | Panels | Search | Native player | In-page full screen |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738). Link mode: clicks the ring's element (`activateLink`); with no ring, shows it | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row (a Favorites tile before anything is typed; Find on This Page) | AVKit | As Cursor |
-| **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → link mode → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | On Back or Forward: Tab History. Elsewhere free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move to Front and Remove from Start Page (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs and Add Bookmark (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
-| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Lib) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
-| **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
-| **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
-| **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778), over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it and opens the menu, as if it were not there (owner, 2026-11-12; `handlePlayPause`). Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
-| **Play/Pause double** | Menu, then closes it (free) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Returns to the page, then opens the menu | Free | Free | AVKit | Same as Cursor |
-| **Play/Pause hold** | While page media plays: opens the menu, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | While media plays: the menu. Otherwise plays the page's main video | Drops, then as Cursor | Unverified (SwiftUI's command) | While a tab plays behind it (Keep Playing): the menu. Otherwise free | Unverified | Free | Free | AVKit | As Cursor |
-| **Arrow press** | Touch Surface > Move Pointer (default): jumps what scrolls under the pointer, as in Scroll mode (`ArrowPress`, owner 2026-11-08: the thumb already moves the pointer). Clicks Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page). Link mode: moves the ring that way, or jumps the page when nothing is near (`LinkNavigation`) | Jumps what scrolls under the anchor: a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`jumpScroll`) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
-| **Arrow hold** | Move Pointer: one jump. Clicks Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179). Link mode: the ring moves on every 0.16 s from 0.45 s | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
-| **Touch swipe** | Move Pointer: moves it (BVC:1027). Clicks Only: nothing. Link mode: each 260 touch points along one axis moves the ring once (`LinkSwipe`) | Scrolls what is under the anchor (the pointer's place when Scroll mode began, marked by a ring), with inertia; at its end the page (`scroll(by:)`) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
-| **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
-| **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | AVKit | Nothing |
-| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
-| **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
-| **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
-| **Volume, Mute, Power** | System | System | System | System | System | System | System | System | System | System |
+| Input | Page: Cursor | Page: Scroll | Page: Drag | Toolbar | Menu | Start page | Tabs grid | Panels | Search | Native player | In-page full screen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738). Link mode: clicks the ring's element (`activateLink`); with no ring, shows it | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused control | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row (a Favorites tile before anything is typed; Find on This Page) | AVKit | As Cursor |
+| **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
+| **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → link mode → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Back or Forward: Tab History. New Tab: New Private Tab, Reopen Closed Tab. All Tabs: Close This Tab, Close Other Tabs, New Private Tab (TB) | On Back or Forward: Tab History. Elsewhere free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move to Front and Remove from Start Page (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs and Add Bookmark (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Back press** | Go back; on a tab's first page the tab that opened it, else the toolbar, and a Back right after leaves the app (`BackPress`); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Collapses it, focus to the page; when Back on a first page raised it, tvOS leaves the app (`BackPress`) | Closes the menu (Menu:88) | Back to the tab's page if it has one (the old menu's Home); else the tab that opened it, else closes to the tab used before, else tvOS leaves the app (`BackPress`) | Closes it (Lib) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
+| **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Collapses it, then Back on the page | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
+| **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System | System |
+| **Play/Pause press** | The toolbar, focus on the address (`ToolbarMachine`) | The toolbar | The toolbar; drops the grab | The page: the cycle's end (the sidebar's step comes in 6b) | Closes the menu (Menu:89) | Focus to the toolbar's address, and from it back to the shelves; over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it and raises the toolbar, as if it were not there (owner, 2026-11-12; `handlePlayPause`). Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | The toolbar |
+| **Play/Pause double** | The toolbar, then the page | Same | Same | The page, then the toolbar again | Closes the menu, then raises the toolbar | The address, then the shelves | Returns to the page, then raises the toolbar | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause hold** | While page media plays: raises the toolbar, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | While media plays: the toolbar. Otherwise plays the page's main video | Drops, then as Cursor | As on the page under it | Unverified (SwiftUI's command) | Free | Unverified | Free | Free | AVKit | As Cursor |
+| **Arrow press** | Touch Surface > Move Pointer (default): jumps what scrolls under the pointer, as in Scroll mode (`ArrowPress`, owner 2026-11-08: the thumb already moves the pointer). Clicks Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page). Link mode: moves the ring that way, or jumps the page when nothing is near (`LinkNavigation`). Up whose jump would go up, with the page and what scrolls under the pointer already at the top: the toolbar | Jumps what scrolls under the anchor: a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`jumpScroll`). Up with all of it already at the top: the toolbar | Moves the grab one step | Moves focus along it; Down: back to the page | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
+| **Arrow hold** | Move Pointer: one jump. Clicks Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179). Link mode: the ring moves on every 0.16 s from 0.45 s | One jump; the hold adds nothing | Glides the grab | Focus repeats | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
+| **Touch swipe** | Move Pointer: moves it (BVC:1027). Clicks Only: nothing. Link mode: each 260 touch points along one axis moves the ring once (`LinkSwipe`) | Scrolls what is under the anchor (the pointer's place when Scroll mode began, marked by a ring), with inertia; at its end the page (`scroll(by:)`). A fresh swipe up that began with all of it at the top: the toolbar (`UpSwipe`) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
+| **Touch click** | The clickpad's press is Select: see Select press | | |  | | | | | | | |
+| **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | System | AVKit | Nothing |
+| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | Nothing | As Cursor | System | System | System | System | System | System | AVKit | As Cursor |
+| **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
+| **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System | System |
+| **Volume, Mute, Power** | System | System | System | System | System | System | System | System | System | System | System |
 
 Sources for "system": Apple's guide to the Siri Remote
 ([support.apple.com/102337](https://support.apple.com/102337)) gives Back
@@ -111,11 +117,13 @@ While a page's video plays with sound, tvOS may send Play/Pause to the
 video instead of the app ([`device-checklist.md`](device-checklist.md),
 row 16); then the menu does not open. On the owner's TV (2026-11-08) a
 tap paused a page's radio this way, so the menu could not be reached
-without stopping the music. Holding Play/Pause now opens the menu while
-page media plays (the shown tab's, or a tab playing behind it), and the
-menu then does not suspend the media: it plays on under the menu and the
-panels opened from it. With nothing playing the hold still plays the page's
-video; the menu's context slot offers Play Video either way. Whether
+without stopping the music. Holding Play/Pause now raises the toolbar while
+page media plays (the shown tab's, or a tab playing behind it); the toolbar
+is not presented, so the media plays on under it (design stage 6a; before,
+the hold opened the menu, which then did not suspend it either). A fresh Up
+at the top of the page and Back on a first page reach the toolbar too. With
+nothing playing the hold still plays the page's video; the toolbar's offer
+slot shows Play Video either way. Whether
 tvOS also sends the hold's press-down to the media as a tap, pausing it,
 is unchecked on the TV (the simulator delivers every press to the app).
 
@@ -133,8 +141,8 @@ does comes from Apple's guide
 | Select, arrows, swipes, Back | As in the context under the small window (page, menu, panels); the small window takes none of them |
 | **TV button** | System: the small window's options, Move (next corner), Full Screen, Close. Full Screen presents the player again at its position, closing a menu or panel first; Close ends the session as Menu does in the player |
 | TV button held, double | System, as always (Control Center, App Switcher) |
-| **Play/Pause press** | Expected: tvOS gives it to the small window's player, which pauses or plays, as it does with a page's playing media; the menu opens only when the press reaches the app. Unverified |
-| **Play/Pause hold** | Opens the menu, the small window playing on (`isMediaPlaying`), when the press reaches the app. Unverified on the TV |
+| **Play/Pause press** | Expected: tvOS gives it to the small window's player, which pauses or plays, as it does with a page's playing media; the toolbar comes only when the press reaches the app. Unverified |
+| **Play/Pause hold** | Raises the toolbar, the small window playing on (`isMediaPlaying`), when the press reaches the app. Unverified on the TV |
 | Menu > Play Video, a page's full-screen button | The small window's video stops (position saved, handed back) and the new video opens full screen |
 | Phone: play, pause, skip, seek, Now Playing | Act on the small window's video (`browser.nativePlayer`); the title is the player's own, "Private Tab" for a private tab's video |
 | Phone: Back, Home | As on the screen under the small window; neither closes it |
@@ -170,8 +178,8 @@ and its Select the focused button.
 
 | Phone input | Page (any mode) | Menu | Start page | Tabs grid | Panels | Search | Native player |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Back** | As the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (BVC:947, Phone:297) | Closes the menu (PScreen:186) | Back to the tab's page if it has one, else nothing | Closes it | One level: an alert's Cancel, a pushed page, else the panel through its own dismiss (PScreen:186) | Closes it | Closes the player |
-| **Menu** | Opens the menu (Play/Pause without the double-press wait) | Closes the menu | Opens the menu | Nothing | Remote Controls Guide: closes it and opens the menu, as the remote's Play/Pause. Nothing in the others | Nothing | Nothing |
+| **Back** | Lowers the raised toolbar; then as the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (`phoneBack`, Phone:297) | Closes the menu (PScreen:186) | Back to the tab's page if it has one, else nothing | Closes it | One level: an alert's Cancel, a pushed page, else the panel through its own dismiss (PScreen:186) | Closes it | Closes the player |
+| **Menu** | Raises the toolbar; again, the page (Play/Pause without the double-press wait) | Closes the menu | Focus to the toolbar's address, and back | Nothing | Remote Controls Guide: closes it and raises the toolbar, as the remote's Play/Pause. Nothing in the others | Nothing | Nothing |
 | **Home** | Home page or start page, as the menu's Home | Closes the menu, then Home | Home | Closes it, then Home | Closes it, then Home | Closes it, then Home | Refused (`busy`) |
 | **Select** | As the remote's Select press (BVC:739) | Activates the focused button (PScreen:174) | Activates the focused item | Opens the focused tab | Activates the focused row | A focused result row (unverified); the keyboard's keys are not listed, so with focus there it answers `nothing-focused`: use the Type tab | Activates the player's focused control (unverified); Now Playing drives the player |
 | **List tap** | No list | Presses that button | Presses that item | Opens that tab; a card's held-menu actions are rows under it, pressed the same way | Presses that row | Presses that row | No list |
@@ -179,7 +187,7 @@ and its Select the focused button.
 ### Quick search by voice
 
 There is no hold-Back shortcut (tvOS keeps a held Back). The fastest way
-today: Play/Pause opens the menu with focus on the address bar, Select
+today: Play/Pause raises the toolbar with focus on the address, Select
 opens the search screen, then hold the Siri button and say the address or
 the search.
 
@@ -188,7 +196,7 @@ the search.
 Ranked by how natural each would be for a new action:
 
 1. **Play/Pause in a panel** (This Site, Settings, Bookmarks, History).
-   Free in panels but the Remote Controls Guide, where it opens the menu
+   Free in panels but the Remote Controls Guide, where it raises the toolbar
    (owner, 2026-11-12). In Tab History and the tabs grid it returns to the
    page (owner, 2026-11-13 and 2026-11-14), so it is spoken for in every
    screen that had a use for it.
@@ -201,8 +209,8 @@ Ranked by how natural each would be for a new action:
 4. **Select hold in the menu.** Taken on Back and Forward (Tab History,
    2026-11-08); free elsewhere. A long press on a tab thumbnail could close
    that tab.
-5. **Play/Pause hold on the start page.** Free, but the start page already
-   has focus on its search field, so voice search is one Select away.
+5. **Play/Pause hold on the start page.** Free, but Play/Pause there puts
+   focus on the toolbar's address, so voice search is two presses away.
 6. **`tvRemoteOneTwoThree`, `tvRemoteFourColors`.** Free, but only some
    other remotes have them (unverified which).
 
