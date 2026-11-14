@@ -2469,6 +2469,27 @@
         }
       }
     },
+    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıkla ve Basılı Tut: bir sayfada imlece geçip geri dönmek için Seç düğmesini basılı tutun. Çift Tıklama: imleçle çift tıklama sayfayı kaydırır ya da sürükler."
+          }
+        }
+      }
+    },
+    "Click Only" : {
+      "comment" : "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklama"
+          }
+        }
+      }
+    },
     "Click a text field first" : {
       "localizations" : {
         "tr" : {
@@ -2515,6 +2536,7 @@
     },
     "Clicks Only" : {
       "comment" : "Pointer Mode: the pointer shows, the surface only clicks",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4358,7 +4380,18 @@
         }
       }
     },
+    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Click Only moves it with the arrows." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumandanın bu sitenin sayfalarında nasıl çalıştığı: Akıllı Odak bağlantılar arasında gezer, İmleç başparmağınızla hareket eder, Yalnızca Tıklama imleci oklarla taşır."
+          }
+        }
+      }
+    },
     "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Clicks Only moves it with the arrows." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4369,6 +4402,7 @@
       }
     },
     "How you switch between Cursor, Scroll and Drag mode." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7740,7 +7774,18 @@
         }
       }
     },
+    "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odak, vurguyu bağlantılar, düğmeler ve alanlar arasında taşır; İmleç imleci başparmağınızla, Yalnızca Tıklama ise oklarla taşır. Bir sayfada imlece geçip geri dönmek için Seç düğmesini basılı tutun."
+          }
+        }
+      }
+    },
     "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9362,6 +9407,16 @@
         }
       }
     },
+    "With Click Only, step the pointer or jump the page. With Pointer, the arrows scroll." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklama ile imleci adım adım taşı ya da sayfayı atlat. İmleç ile yön tuşları kaydırır."
+          }
+        }
+      }
+    },
     "With JavaScript off, many sites stop working." : {
       "localizations" : {
         "tr" : {
@@ -9373,6 +9428,7 @@
       }
     },
     "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {

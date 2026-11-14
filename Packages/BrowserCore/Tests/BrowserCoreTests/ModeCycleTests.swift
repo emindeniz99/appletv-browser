@@ -39,7 +39,7 @@ import Testing
         #expect(fromClicksOnly == .grabElseSmartFocus)
     }
 
-    @Test("The pointer a hold brings is Clicks Only where the site or the profile chose it")
+    @Test("The pointer a hold brings is Click Only where the site or the profile chose it")
     func whichPointer() {
         #expect(PageMode.pointer(site: nil, profile: .smartFocus) == .pointer)
         #expect(PageMode.pointer(site: .clicksOnly, profile: .smartFocus) == .clicksOnly)

@@ -91,6 +91,8 @@ colors:
   pointer-edge-dark: "#FFFFFF"
   link-ring-outline: "rgba(0, 0, 0, 0.60)"
   link-ring-outline-dark: "rgba(0, 0, 0, 0.60)"
+  link-ring-inner: "#FFFFFF"
+  link-ring-inner-dark: "#FFFFFF"
 typography:
   title-1:
     fontFamily: SF Pro
@@ -213,6 +215,7 @@ pointer:
   link-ring-padding: 6px
   link-ring-radius: 12px
   link-ring-outline-width: 1.5px
+  link-ring-inner-width: 2px
   scroll-anchor-size: 34px
 zoom:
   default-page-zoom: 1.75
@@ -700,7 +703,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 7. Top and Bottom, in one row
 8. Block Ads on This Site, with the page's blocked count
 9. Request Desktop Website
-10. Pointer Mode for this site: Smart Focus, Pointer, Clicks Only
+10. Pointer Mode for this site: Smart Focus, Pointer, Click Only
 11. Website Settings (opens the full panel: pop-ups, autoplay,
     JavaScript, the player, site data)
 
@@ -1125,7 +1128,7 @@ gets.
   Reason: when smart focus fails on a page, the pointer must be one
   gesture away, not three menus away.
 - **Pointer Mode in the page menu** is the lasting choice for a site:
-  Smart Focus, Pointer or Clicks Only. Clicks Only is reached only there.
+  Smart Focus, Pointer or Click Only. Click Only is reached only there.
 - **The trial still settles the rest:** long text without links, custom
   video players, overlays and iframes. The current modes stay in the code
   until the owner's decision after it.
@@ -1135,12 +1138,16 @@ gets.
   targets. Nothing would leave the TV.
 - **The pointer disc, the link ring and the scroll anchor** keep their
   drawing. Their sizes are the `pointer` group of the front matter and
-  their colours `pointer-disc`, `pointer-edge` and `link-ring-outline`. The
-  disc is 34 pt in a 68 pt ring, both edged 3 pt; the link ring is 6 pt
-  wide with a 6 pt gap and a 1.5 pt dark outline, and its corner is the
-  element's own radius plus the gap, so it takes the element's shape (a
-  6 pt corner round a square link; 12 pt where the page gives no shape);
-  the scroll anchor is 34 pt. Pages are light or dark, so these do not change
+  their colours `pointer-disc`, `pointer-edge`, `link-ring-outline` and
+  `link-ring-inner`. The disc is 34 pt in a 68 pt ring, both edged 3 pt.
+  The link ring is 6 pt wide and drawn right against the element, with no
+  gap: accent outside, a 2 pt white line on its inner edge, a 1.5 pt dark
+  line on its outer edge and a shadow. The white line keeps it apart from a
+  button in the accent colour (WebKit's default button on tvOS), where
+  accent on accent read as a fatter button (stage 6c review). Its corner
+  is the element's own radius plus the ring's 6 pt, so it takes the
+  element's shape (a 6 pt corner round a square link; 12 pt where the
+  page gives no shape). The scroll anchor is 34 pt. Pages are light or dark, so these do not change
   with the appearance.
 
 ### Teaching

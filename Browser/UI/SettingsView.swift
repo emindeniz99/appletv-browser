@@ -477,14 +477,14 @@ struct SettingsView: View {
                 "Arrow Buttons", selection: $settings.arrowButtons,
                 choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
                 about:
-                    "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll."
+                    "With Click Only, step the pointer or jump the page. With Pointer, the arrows scroll."
             )
             .accessibilityIdentifier("settings.arrowButtons")
             ChoiceRow(
                 "Pointer Mode", selection: $settings.touchSurface,
                 choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
                 about:
-                    "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back."
+                    "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."
             )
             .accessibilityIdentifier("settings.touchSurface")
             SettingToggle(
@@ -500,7 +500,8 @@ struct SettingsView: View {
             ChoiceRow(
                 "Switch Modes With", selection: $settings.modeSwitch,
                 choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
-                about: "How you switch between Cursor, Scroll and Drag mode."
+                about:
+                    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags."
             )
             .accessibilityIdentifier("settings.modeSwitch")
             if WebKitRuntime.hoverInteraction != nil {

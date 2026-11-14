@@ -134,10 +134,17 @@ final class CursorView: UIView {
 /// it, and it reaches elements in frames from other origins. Its accessibility label is the
 /// element's name, which UI tests read and VoiceOver can speak.
 final class LinkRingView: UIView {
-    /// Room between the element's box and the ring's inner edge.
+    /// How far the ring's outer edge lies from the element's box: the ring's own width, drawn
+    /// right against the element.
     static let padding = CGFloat(PointerToken.linkRingPadding.value)
+    /// The white line's distance from the ring's outer edge: the accent's share of the ring.
+    private static let innerInset = CGFloat(PointerToken.linkRingWidth.value - PointerToken.linkRingInnerWidth.value)
 
     private let outline = UIView()
+    /// A white line on the ring's inner edge, so the ring stands apart from a button in the
+    /// accent colour (WebKit's default button on tvOS), where accent on accent read as a fatter
+    /// button (stage 6c review).
+    private let inner = UIView()
 
     var accentColor: UIColor = .systemBlue {
         didSet { layer.borderColor = accentColor.cgColor }
@@ -161,6 +168,12 @@ final class LinkRingView: UIView {
         outline.layer.borderColor = Theme.uiColor(.linkRingOutline).cgColor
         outline.isUserInteractionEnabled = false
         addSubview(outline)
+        inner.frame = bounds.insetBy(dx: Self.innerInset, dy: Self.innerInset)
+        inner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        inner.layer.borderWidth = CGFloat(PointerToken.linkRingInnerWidth.value)
+        inner.layer.borderColor = Theme.uiColor(.linkRingInner).cgColor
+        inner.isUserInteractionEnabled = false
+        addSubview(inner)
         isAccessibilityElement = true
         accessibilityIdentifier = "browser.linkRing"
         alpha = 0
@@ -210,6 +223,7 @@ final class LinkRingView: UIView {
         frame = target
         layer.cornerRadius = radius
         outline.layer.cornerRadius = radius
+        inner.layer.cornerRadius = max(0, radius - Self.innerInset)
     }
 
     /// Moves the ring by the page's scroll, in step with the scroll's animation.

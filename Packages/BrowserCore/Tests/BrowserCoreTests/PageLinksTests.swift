@@ -387,6 +387,32 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(name("El('a', {}, [El('img', {attrs: {alt: 'Logo'}})])") == "Logo")
     }
 
+    @Test("A field the page focused loses focus when the highlight goes elsewhere; a button keeps it")
+    func leaveField() throws {
+        let context = try context()
+        func run(_ active: String, highlight: String = "El('button', {rect: [0, 50, 80, 30]})") -> [Bool] {
+            let target = highlight == "same" ? "active" : highlight
+            let script = """
+                (function(){
+                  var active = \(active), blurred = false;
+                  active.blur = function() { blurred = true; };
+                  var doc = {activeElement: active};
+                  var left = (\(PageFunctions.leaveField))(doc, \(target));
+                  return [left, blurred];
+                })()
+                """
+            return context.evaluateScript(script)?.toArray() as? [Bool] ?? []
+        }
+        // A sign-in page's autofocused field kept WebKit's ring beside the highlight on its button.
+        #expect(run("El('input', {attrs: {type: 'text'}})") == [true, true])
+        #expect(run("El('textarea', {})") == [true, true])
+        // The highlight moving onto the focused field itself leaves it focused for its prompt.
+        #expect(run("El('input', {attrs: {type: 'email'}})", highlight: "same") == [false, false])
+        // WebKit draws no ring on a focused button or checkbox: their focus is the page's business.
+        #expect(run("El('button', {})") == [false, false])
+        #expect(run("(function(){ var e = El('input', {}); e.type = 'checkbox'; return e; })()") == [false, false])
+    }
+
     @Test("The corner is the element's own radius as a share of its side: pixels, percent, ellipse")
     func corner() throws {
         let context = try context()
@@ -406,5 +432,23 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(share("50%") == 0.5, "a percentage is of the side")
         #expect(share("10px 20px") == 0.25, "an elliptical corner takes its first value")
         #expect(share("") == 0)
+        // WebKit's own button look has no radius in its style, and tvOS draws it as a capsule.
+        func native(_ setup: String) -> Double {
+            context.evaluateScript(
+                "(function(){ var el = \(setup); Win(1000, 600, [el]); return (\(PageFunctions.linkCorner))(el); })()")?
+                .toDouble() ?? -1
+        }
+        #expect(
+            native("El('button', {rect: [0, 0, 80, 30], style: {borderTopLeftRadius: '0px', appearance: 'auto'}})")
+                == 0.5)
+        #expect(
+            native("El('button', {rect: [0, 0, 80, 30], style: {borderTopLeftRadius: '0px', appearance: 'none'}})") == 0
+        )
+        #expect(
+            native(
+                "(function(){ var e = El('input', {rect: [0, 0, 80, 30], style: {appearance: 'auto'}}); e.type = 'submit'; return e; })()"
+            )
+                == 0.5)
+        #expect(native("El('a', {rect: [0, 0, 80, 30], style: {borderTopLeftRadius: '0px', appearance: 'auto'}})") == 0)
     }
 }

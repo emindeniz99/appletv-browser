@@ -77,16 +77,16 @@ outside a page are worked out from the single press, not watched.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Select press** | Smart focus: clicks the highlighted element (`activateLink`); with no highlight, shows it. Pointer: click at the pointer. Either way it reloads a stopped page and hides the picked element while picking | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row (a Favorites tile before anything is typed; Find on This Page) | AVKit | As Cursor |
 | **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Click & Hold: smart focus switches this page to the pointer, with a toast ("Pointer", or "Clicks Only"); the pointer grabs a draggable thing, else returns this page to smart focus, no toast (`HeldSelect`, `switchPage`). A new page forgets it. Double Click: free | Click & Hold: back to smart focus. Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | On Back or Forward: Tab History. Elsewhere free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move to Front and Remove from Start Page (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs and Add Bookmark (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Select hold** | Click & Hold: smart focus switches this page to the pointer, with a toast ("Pointer", or "Click Only"); the pointer grabs a draggable thing, else returns this page to smart focus, no toast (`HeldSelect`, `switchPage`). A new page forgets it. Double Click: free | Click & Hold: back to smart focus. Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | On Back or Forward: Tab History. Elsewhere free | Continue Watching card: Remove (`WatchCard`); Favorites tile: Move to Front and Remove from Start Page (`StartPageView`); elsewhere free | Card: the held menu, Close Tab first, then Close Other Tabs and Add Bookmark (Lib; the first time All Tabs opens a hint says so) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Tab History: Open in New Tab (`TabHistoryView`); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
 | **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Lib) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778), over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it and opens the menu, as if it were not there (owner, 2026-11-12; `handlePlayPause`). Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
 | **Play/Pause double** | Menu, then closes it (free) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Returns to the page, then opens the menu | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | While page media plays: opens the menu, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | While media plays: the menu. Otherwise plays the page's main video | Drops, then as Cursor | Unverified (SwiftUI's command) | While a tab plays behind it (Keep Playing): the menu. Otherwise free | Unverified | Free | Free | AVKit | As Cursor |
-| **Arrow press** | Smart focus (default): moves the highlight that way, or jumps the page when nothing is near (`LinkNavigation`). Pointer: jumps what scrolls under the pointer, as in Scroll mode (`ArrowPress`, owner 2026-11-08: the thumb already moves the pointer). Clicks Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page) | Jumps what scrolls under the anchor: a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`jumpScroll`) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
-| **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Clicks Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
-| **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`). Pointer: moves it (BVC:1027). Clicks Only: nothing | Scrolls what is under the anchor (the pointer's place when Scroll mode began, marked by a ring), with inertia; at its end the page (`scroll(by:)`) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
+| **Arrow press** | Smart focus (default): moves the highlight that way, or jumps the page when nothing is near (`LinkNavigation`). Pointer: jumps what scrolls under the pointer, as in Scroll mode (`ArrowPress`, owner 2026-11-08: the thumb already moves the pointer). Click Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page) | Jumps what scrolls under the anchor: a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`jumpScroll`) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
+| **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Click Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
+| **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`). Pointer: moves it (BVC:1027). Click Only: nothing | Scrolls what is under the anchor (the pointer's place when Scroll mode began, marked by a ring), with inertia; at its end the page (`scroll(by:)`) | Move Pointer: drags. Click Only: nothing | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
 | **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | AVKit | Nothing |
 | **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
@@ -213,7 +213,7 @@ page (the page's own double click), and the Siri, TV and volume buttons
 (system).
 
 Taken on 2026-11-07: **Play/Pause double on a page** switches the touch
-surface between Move Pointer and Clicks Only.
+surface between Move Pointer and Click Only.
 
 ## The touch surface switch
 
@@ -234,7 +234,7 @@ opening Settings. Two places were weighed:
 - **Holding Select** (chosen, owner, 2026-11-07). It was already the mode
   switch (grab a draggable thing, else Scroll mode), so it now steps on
   through three: the pointer moving with the thumb (Touch Surface: Move
-  Pointer), Clicks Only, Scroll mode, then the pointer again (`ModeCycle` in
+  Pointer), Click Only, Scroll mode, then the pointer again (`ModeCycle` in
   BrowserCore, with tests; UI test `testHoldSelectCyclesModes`). Link mode
   joined the cycle on 2026-11-09, as the second step ([Smart focus](#smart-focus)). On a
   draggable thing it still grabs it. Play/Pause opens the menu at once
@@ -247,8 +247,8 @@ opening Settings. Two places were weighed:
   draggable (`HeldSelect` in BrowserCore, with tests; UI test
   `testHoldSelectSwitchesThisPageToThePointerAndBack`). It writes nothing:
   a site's lasting choice is the page menu's Pointer Mode, the profile's is
-  Settings > Siri Remote > Pointer Mode (Touch Surface before). Clicks Only
-  and Scroll mode left the hold; Clicks Only is reached in Pointer Mode,
+  Settings > Siri Remote > Pointer Mode (Touch Surface before). Click Only
+  and Scroll mode left the hold; Click Only is reached in Pointer Mode,
   Scroll mode only from the menu and Switch Modes With > Double Click.
 
 ## Smart focus
@@ -258,13 +258,13 @@ Built 2026-11-09 as link mode (candidate C1), the default since stage 6c
 
 - **A Pointer Mode choice, not a new switch.** Settings > Siri Remote >
   Pointer Mode (Touch Surface until stage 6c, the same key) says what the
-  thumb and the arrows do: Smart Focus, Pointer or Clicks Only, the same
+  thumb and the arrows do: Smart Focus, Pointer or Click Only, the same
   three as a site's Pointer Mode in the page menu. Scroll and Drag mode
   stay what they are and come back to the page's mode when they end
   (Select or Back out of Scroll mode, a drop out of Drag mode).
 - **Held Select switches the page** between smart focus and the pointer
   ([The touch surface switch](#the-touch-surface-switch)). No toast names
-  smart focus; the pointer's toast names it ("Pointer", "Clicks Only").
+  smart focus; the pointer's toast names it ("Pointer", "Click Only").
 - **VoiceOver.** The pointer is a picture; nobody using VoiceOver can aim
   it. While VoiceOver runs every page is in smart focus, whatever the site
   or a hold says, a hold does nothing but drop a grab, each move posts the

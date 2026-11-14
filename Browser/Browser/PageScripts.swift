@@ -606,6 +606,7 @@ enum PageScripts {
           var el = (window.__wbLinks || [])[i];
           if (!el || !el.isConnected) { return ''; }
           window.__wbLinkFocus = el;
+          try { (\(PageFunctions.leaveField))(document, el); } catch (err) {}
           try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
           \(linkAnswer)
         })(\(index), \(path.map(JavaScript.stringLiteral) ?? "null"));

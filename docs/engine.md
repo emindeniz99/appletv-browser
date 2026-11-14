@@ -236,7 +236,7 @@ remote input against every screen, with the free slots.
   pointer, so the clickpad's edges and a keyboard's arrows scroll instead
   (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
   panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
-  With Clicks Only they are the only way to move the pointer and move it
+  With Click Only they are the only way to move the pointer and move it
   while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
@@ -255,7 +255,7 @@ remote input against every screen, with the free slots.
   rolls before the press reaches the app); while an arrow is held, touch
   moves nothing; for 0.5 s after the last arrow comes up, touch must travel
   60 touch points (a fresh touch needs 8) before it moves the pointer.
-  Settings > Siri Remote > Pointer Mode > Clicks Only stops touch moving
+  Settings > Siri Remote > Pointer Mode > Click Only stops touch moving
   the pointer at all, in Cursor and Drag mode: the clickpad still clicks,
   holding still switches to Scroll or Drag mode, the arrows move the
   pointer, and Scroll mode still scrolls with a swipe. A resting thumb
@@ -436,7 +436,7 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   the default is the one line in `BrowserSettings.register`.
 - **Held Select switches this page** (`HeldSelect`): smart focus to the
   pointer, which starts where the highlight was, with a toast naming it
-  ("Pointer", or "Clicks Only" when the site or the profile chose that);
+  ("Pointer", or "Click Only" when the site or the profile chose that);
   from the pointer, a grab of what can be dragged under it, else back to
   smart focus, with no toast. The switch lives in the tab
   (`BrowserTab.pagePointer`), so each tab keeps its own, and every new
@@ -444,7 +444,7 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   (`pushState`, a fragment) keeps it. Nothing is written to Settings or the
   site. Back keeps its meaning in both. From Scroll mode a hold returns to
   smart focus; in Drag mode it drops. Before stage 6c the hold walked
-  pointer, links, Clicks Only and Scroll mode and wrote the choice into
+  pointer, links, Click Only and Scroll mode and wrote the choice into
   Touch Surface, or into the page while its site had a Pointer Mode until
   the tab opened another site.
 - **Scroll mode folds into smart focus.** A move with nothing that way
@@ -509,18 +509,30 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   so text between distant links is shown on the way. With no ring yet, or
   the ring's element off screen, the move starts from the hidden pointer,
   which stays where the ring was last.
+- **A field the page focused** (a sign-in page's `autofocus`) loses its
+  focus when the highlight moves to another element
+  (`PageFunctions.leaveField`, in the move's reveal): WebKit draws its own
+  ring on a focused field, and two rings showed at once. Buttons and links
+  keep their focus, since WebKit draws no ring on them; a field the
+  highlight lands on keeps its focus for its keyboard prompt.
 - **Keeping it in view.** The page's own scrolling boxes around the element
   scroll first, just enough to show it 24 pixels inside
   (`PageFunctions.revealInside`, instant); then the browser scrolls the
   page so the ring sits in the middle band of the screen, a fifth of the
   height off the top and the bottom (`LinkNavigation.safeArea`), out from
   under sticky headers. A list then scrolls under a ring that stays put.
-- **The highlight** (`LinkRingView`): a 6-point accent-coloured frame with a
-  dark outline and shadow, in the element's shape: its corner is the
-  element's own radius plus the 6-point room round it, concentric
-  (`PageFunctions.linkCorner` reads `border-top-left-radius` as a share of
-  the element's shorter side, `LinkNavigation.ringCorner` scales it to the
-  screen), so a square link gets a 6-point corner and a pill button a pill.
+- **The highlight** (`LinkRingView`): a 6-point frame drawn right against
+  the element, accent-coloured with a 2-point white line on its inner edge,
+  a dark line on its outer edge and a shadow. The white line keeps it apart
+  from a button in the accent colour, WebKit's default button on tvOS:
+  accent on accent read as a fatter button (stage 6c review). It takes the
+  element's shape: its corner is the element's own radius plus the ring's
+  6 points, concentric (`PageFunctions.linkCorner` reads
+  `border-top-left-radius` as a share of the element's shorter side,
+  `LinkNavigation.ringCorner` scales it to the screen), so a square link
+  gets a 6-point corner and a pill button a pill. A button left to WebKit's
+  own look has no radius in its style but is drawn as a capsule, so it
+  counts as one.
   It slides from one element to the next and takes the new shape on the way
   (0.18 s); under Reduce Motion the old one fades out where it was while the
   new one fades in. It is drawn by the browser over the page, so no page
@@ -1303,7 +1315,7 @@ opens the three).
   Default gives; when Default is the desktop agent too (Settings' Request
   Websites As, Desktop out of the box), off asks as an Apple TV
   (`SiteSwitches.toggled(requestDesktop:fallback:)`).
-- **Pointer Mode** opens Smart Focus, Pointer and Clicks Only beside the
+- **Pointer Mode** opens Smart Focus, Pointer and Click Only beside the
   menu, focus on the site's one; Back returns to the row. A choice equal
   to what Default gives (the profile's Pointer Mode, or a parent site's choice) is
   stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
@@ -1395,7 +1407,7 @@ What each does:
   private tab, for private tabs only); on a page with no site it still
   switches Settings' Dark Pages. Pointer Mode: Default (naming what
   Settings > Siri Remote > Pointer Mode, or a parent site, gives), Smart
-  Focus, Pointer or Clicks Only (owner, 2026-11-13; Cursor and Scroll
+  Focus, Pointer or Click Only (owner, 2026-11-13; Cursor and Scroll
   before). It stands in for the profile's Pointer Mode on the site's pages
   (`refreshSitePointer`: when the tab commits a page, when the tab is
   shown, when a choice changes); a new page also ends Scroll mode, and Drag

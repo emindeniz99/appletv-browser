@@ -589,7 +589,9 @@ extension SitePointerMode {
         case .smartFocus: String(localized: "Smart Focus", comment: "Pointer Mode: the arrows move between links")
         case .pointer: String(localized: "Pointer", comment: "Pointer Mode: the pointer moves with the thumb")
         case .clicksOnly:
-            String(localized: "Clicks Only", comment: "Pointer Mode: the pointer shows, the surface only clicks")
+            String(
+                localized: "Click Only",
+                comment: "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)")
         }
     }
 
