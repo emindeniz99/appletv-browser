@@ -25,7 +25,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@\n%2$@\n\n%3$@ ve alt alan adlarında, gizli sekmeler kapanana kadar gizli sekmelerde gizli kalır."
+            "value" : "%1$@\n%2$@\n\n%3$@ ve alt alan adlarında, özel sekmeler kapanana kadar özel sekmelerde gizli kalır."
           }
         }
       }
@@ -1157,7 +1157,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli sekmedeki sayfa ana sayfa olamaz: adresi kaydedilirdi."
+            "value" : "Özel sekmedeki sayfa ana sayfa olamaz: adresi kaydedilirdi."
           }
         }
       }
@@ -1662,7 +1662,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kodu okutan herkes, uygulama açıkken tarayıcıyı kontrol edebilir ve ekranlarındaki düğmeleri ve listeleri okuyabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
+            "value" : "Bu kodu okutan herkes, uygulama açıkken tarayıcıyı kontrol edebilir ve ekranlarındaki düğmeleri ve listeleri okuyabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }
@@ -1917,7 +1917,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve gizli sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+            "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve özel sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
           }
         }
       }
@@ -2008,7 +2008,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli sekmelerde %@ için engelleme kapalı"
+            "value" : "Özel sekmelerde %@ için engelleme kapalı"
           }
         }
       }
@@ -2039,7 +2039,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli sekmelerde %@ için engelleme açık"
+            "value" : "Özel sekmelerde %@ için engelleme açık"
           }
         }
       }
@@ -2079,7 +2079,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yer imleri dolu. Yenisini eklemek için birini kaldırın."
+            "value" : "Yer İmleri dolu. Yenisini eklemek için birini kaldırın."
           }
         }
       }
@@ -2404,7 +2404,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Site Verilerini Temizle, bu sitenin gizli sekmelerinizde tuttuklarını temizler. Bu Siteyi Sıfırla, burada gizli sekmelerde yapılan değişiklikleri unutur."
+            "value" : "Site Verilerini Temizle, bu sitenin özel sekmelerinizde tuttuklarını temizler. Bu Siteyi Sıfırla, burada özel sekmelerde yapılan değişiklikleri unutur."
           }
         }
       }
@@ -2675,7 +2675,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tüm Gizli Sekmeleri Kapat"
+            "value" : "Tüm Özel Sekmeleri Kapat"
           }
         }
       }
@@ -2715,7 +2715,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tüm gizli sekmeler kapatılsın mı?"
+            "value" : "Tüm özel sekmeler kapatılsın mı?"
           }
         }
       }
@@ -2874,7 +2874,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çerezler ve web sitesi verileri son gizli sekme kapandığında silinir."
+            "value" : "Çerezler ve web sitesi verileri son özel sekme kapandığında silinir."
           }
         }
       }
@@ -3511,7 +3511,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Motor, sayfa ve video hataları, sorunları bulmaya yardım etsin diye bu Apple TV'de tutulur. Gizli sekmelerin sayfaları yazılmaz."
+            "value" : "Motor, sayfa ve video hataları, sorunları bulmaya yardım etsin diye bu Apple TV'de tutulur. Özel sekmelerin sayfaları yazılmaz."
           }
         }
       }
@@ -3806,7 +3806,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu site için, gizli sekmeler kapanana kadar."
+            "value" : "Bu site için, özel sekmeler kapanana kadar."
           }
         }
       }
@@ -4262,7 +4262,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir sitenin menüsündeki Bir Öğeyi Gizle buraya bir kural ekler. Her kural kendi sitesinde ve alt alan adlarında, normal ve gizli sekmelerde geçerlidir."
+            "value" : "Bir sitenin menüsündeki Bir Öğeyi Gizle buraya bir kural ekler. Her kural kendi sitesinde ve alt alan adlarında, normal ve özel sekmelerde geçerlidir."
           }
         }
       }
@@ -4344,7 +4344,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Basılı tutun: Yeni Gizli Sekme"
+            "value" : "Basılı tutun: Yeni Özel Sekme"
           }
         }
       }
@@ -4491,7 +4491,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli Sekmelerde"
+            "value" : "Özel Sekmelerde"
           }
         }
       }
@@ -4501,7 +4501,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli sekmelerde sakladıklarını okuyabilir, ama orada sakladığı hiçbir şey korunmaz."
+            "value" : "Özel sekmelerde sakladıklarını okuyabilir, ama orada sakladığı hiçbir şey korunmaz."
           }
         }
       }
@@ -4511,7 +4511,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli sekmelerde buradaki değişiklikler gizli sekmeler kapanana kadar geçerlidir."
+            "value" : "Özel sekmelerde buradaki değişiklikler özel sekmeler kapanana kadar geçerlidir."
           }
         }
       }
@@ -5342,7 +5342,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni Gizli Sekme"
+            "value" : "Yeni Özel Sekme"
           }
         }
       }
@@ -6009,7 +6009,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geçmiş tutmayan bir gizli sekme açar."
+            "value" : "Geçmiş tutmayan bir özel sekme açar."
           }
         }
       }
@@ -6174,7 +6174,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sayfa Menüsü, Gizli"
+            "value" : "Sayfa Menüsü, Özel"
           }
         }
       }
@@ -6625,7 +6625,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli"
+            "value" : "Özel"
           }
         }
       }
@@ -6636,7 +6636,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli %lld"
+            "value" : "Özel %lld"
           }
         }
       }
@@ -6646,7 +6646,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli Gezinme"
+            "value" : "Özel Tarama"
           }
         }
       }
@@ -6656,7 +6656,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli Sekme"
+            "value" : "Özel Sekme"
           }
         }
       }
@@ -6666,7 +6666,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli Sekmeler"
+            "value" : "Özel Sekmeler"
           }
         }
       }
@@ -6676,7 +6676,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu tvOS sürümünde gizli sekmeler kullanılamıyor."
+            "value" : "Bu tvOS sürümünde özel sekmeler kullanılamıyor."
           }
         }
       }
@@ -6686,7 +6686,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gizli · kaydedilmez"
+            "value" : "Özel · kaydedilmez"
           }
         }
       }
@@ -7800,7 +7800,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kenar Çubuğu, Gizli"
+            "value" : "Kenar Çubuğu, Özel"
           }
         }
       }
@@ -8137,7 +8137,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öneriler, yazdıklarınızı siz yazarken %@ hizmetine gönderir. Gizli sekmeler hiç göndermez."
+            "value" : "Öneriler, yazdıklarınızı siz yazarken %@ hizmetine gönderir. Özel sekmeler hiç göndermez."
           }
         }
       }
@@ -9093,7 +9093,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Araç Çubuğu, Gizli"
+            "value" : "Araç Çubuğu, Özel"
           }
         }
       }
@@ -9608,7 +9608,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
+            "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }
@@ -9710,7 +9710,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu site için gizli sekmelerde yaptığınız değişiklikler unutulur ve site yeniden normal ayarlarını kullanır."
+            "value" : "Bu site için özel sekmelerde yaptığınız değişiklikler unutulur ve site yeniden normal ayarlarını kullanır."
           }
         }
       }
@@ -10205,7 +10205,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir gezintisi gizlidir. Ayrıldığınızda hiçbir şey kaydedilmez."
+            "value" : "Misafir taraması özeldir. Ayrıldığınızda hiçbir şey kaydedilmez."
           }
         }
       }
@@ -10223,7 +10223,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Misafir, gizli gezinti"
+            "value" : "Misafir, özel tarama"
           }
         }
       }
