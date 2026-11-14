@@ -34,13 +34,14 @@ struct ICloudSection: View {
                 }
                 .accessibilityIdentifier("settings.iCloudApply")
             }
-            Button {
+            Button(role: .destructive) {
                 confirmingRemove = true
             } label: {
-                RowTitle(
-                    title: "Remove from iCloud",
+                DestructiveLabel(
+                    "Remove from iCloud", systemImage: "icloud.slash",
                     about: "Deletes this app's copy in iCloud for every profile. This Apple TV keeps its data.")
             }
+            .aboutHint("Deletes this app's copy in iCloud for every profile. This Apple TV keeps its data.")
             .disabled(service.availability != .available)
             .accessibilityIdentifier("settings.iCloudRemove.destructive")
         } footer: {

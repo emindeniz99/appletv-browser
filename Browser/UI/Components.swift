@@ -345,23 +345,37 @@ struct MenuBackdrop: View {
     }
 }
 
-/// A button label for destructive actions. Only the icon is red: tvOS's destructive
-/// role draws red text on a light-red fill, which is hard to read.
+/// The one style of a destructive row or button (DESIGN.md, Panels and Settings): its glyph and
+/// its label in the `destructive` token, at rest and focused alike, so every destructive row reads
+/// the same. `about` is the row's "about this setting" line, shown under it while it has focus.
 struct DestructiveLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
+    var about: LocalizedStringKey?
 
-    init(_ title: LocalizedStringKey, systemImage: String) {
+    init(_ title: LocalizedStringKey, systemImage: String, about: LocalizedStringKey? = nil) {
         self.title = title
         self.systemImage = systemImage
+        self.about = about
     }
 
+    @Environment(\.isFocused) private var isFocused
+
     var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: systemImage).foregroundStyle(.red)
+        HStack(alignment: .firstTextBaseline, spacing: CGFloat(SpacingToken.md.value)) {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CGFloat(SpacingToken.xs.value)) {
+                Text(title)
+                if isFocused, let about {
+                    Text(about)
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true)
+                }
+            }
         }
+        .foregroundStyle(Theme.color(.destructive))
     }
 }
 
