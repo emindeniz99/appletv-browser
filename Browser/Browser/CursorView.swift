@@ -240,7 +240,7 @@ final class ReadingPillView: UIView {
         privateIcon.image = UIImage(systemName: "hand.raised.fill")
         privateIcon.tintColor = Theme.uiColor(.primary)
         privateLabel.text = String(localized: "Private")
-        privateLabel.textColor = Theme.uiColor(.secondary)
+        privateLabel.textColor = Theme.uiColor(.primary)
         privateLabel.font = .preferredFont(forTextStyle: .caption1)
         lockIcon.preferredSymbolConfiguration = symbol
         hostLabel.textColor = Theme.uiColor(.primary)
