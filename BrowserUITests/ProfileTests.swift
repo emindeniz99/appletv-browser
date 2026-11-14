@@ -83,7 +83,7 @@ nonisolated final class ProfileTests: XCTestCase {
         choose(app, "menu.profiles")
         expectFocus(app, on: "profiles.card.default", "the picker again")
         choose(app, "profiles.card.\(Self.alpha)")
-        expectFocus(app, onAnyOf: ["start.search", Self.surface], "the alpha profile's first screen", timeout: 15)
+        expectFocus(app, onAnyOf: ["start.first", Self.surface], "the alpha profile's first screen", timeout: 15)
         openMenu(app, focus: nil)
         let after = app.buttons["menu.profiles"].label
         XCTAssertTrue(after != before && after.contains("Test aaaa"), "the menu shows another profile: \(after)")
@@ -230,7 +230,7 @@ nonisolated final class ProfileTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pin.pad"].waitForExistence(timeout: 5), "no PIN pad")
         XCTAssertFalse(startPage.isHittable, "the start page shows under the pad")
         typePIN(app, "2468")
-        expectFocus(app, on: "start.search", "the default profile's start page after its PIN", timeout: 10)
+        expectFocus(app, on: "start.first", "the default profile's start page after its PIN", timeout: 10)
         app.terminate()
     }
 
