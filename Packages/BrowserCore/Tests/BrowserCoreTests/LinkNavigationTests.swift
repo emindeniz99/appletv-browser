@@ -55,6 +55,22 @@ import Testing
         #expect(step(origin, .right, [nextRowNear, sameRowFar]) == .focus(1))
     }
 
+    @Test("Right at the end of a line goes to the next row, never to a link half a screen up")
+    func sidewaysReach() {
+        // A reply's header line low on a 540-high screen, the site's login link at the top right.
+        let collapse = CGRect(x: 500, y: 400, width: 30, height: 16)
+        let login = CGRect(x: 900, y: 10, width: 50, height: 16)
+        #expect(step(collapse, .right, [login]) == .scroll, "Right scrolled the page up to the login link")
+        // A link in the row just below is still in reach.
+        let nextRow = CGRect(x: 600, y: 430, width: 80, height: 16)
+        #expect(step(collapse, .right, [login, nextRow]) == .focus(1))
+        // A quarter of the screen (135) is the reach: a gap of 130 is in, 140 out.
+        let tall = CGRect(x: 500, y: 0, width: 30, height: 270)
+        #expect(step(tall, .right, [CGRect(x: 600, y: 400, width: 80, height: 16)]) == .focus(0))
+        let far = CGRect(x: 600, y: 410, width: 80, height: 16)
+        #expect(step(tall, .right, [far]) == .scroll)
+    }
+
     @Test("Down prefers the box straight below over one beside it at the same height")
     func downPrefersStraight() {
         let origin = CGRect(x: 100, y: 100, width: 100, height: 40)

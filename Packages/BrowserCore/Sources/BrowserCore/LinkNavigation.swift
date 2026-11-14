@@ -38,6 +38,12 @@ public enum LinkNavigation {
     static let sidewaysWeightAcross: CGFloat = 30
     static let sidewaysWeightAlong: CGFloat = 2
 
+    /// Left and Right reach no further up or down than this share of the screen's height (the gap
+    /// between the two boxes): on a comments page Right at the end of a reply's header line went
+    /// to the site's login link at the top, scrolling the page up to it (stage 6c trial,
+    /// 2026-11-14). The next row's links stay in reach; a box half a screen away does not.
+    public static let sideReach: CGFloat = 0.25
+
     /// A candidate further past the screen's edge than this share of the screen is not jumped to:
     /// the page scrolls instead, so text between links is shown on the way rather than skipped.
     public static let farShare: CGFloat = 0.5
@@ -50,7 +56,9 @@ public enum LinkNavigation {
         from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil
     ) -> Step {
         var best: (index: Int, score: CGFloat)?
+        let reach = sideReach * viewport.height
         for (index, rect) in candidates.enumerated() where index != skip {
+            if direction.isHorizontal, max(rect.minY - origin.maxY, origin.minY - rect.maxY) > reach { continue }
             guard let score = distance(from: origin, to: rect, direction) else { continue }
             if score < best?.score ?? .infinity { best = (index, score) }
         }
