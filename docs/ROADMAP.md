@@ -232,57 +232,69 @@ Apple TV and pushed before the next starts. Open bugs
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-   *Designed and agreed with the owner (2026-11-12); not started.* The
-   app as the browser Apple would ship on Apple TV, after Safari on
-   visionOS and iPadOS: a floating glass toolbar and a sidebar in place
-   of the Play/Pause menu, shelves for the start page and the tabs, one
-   panel style. Rules and tokens: [`DESIGN.md`](../DESIGN.md). Drawn
-   screens:
+   *Designed and agreed with the owner (2026-11-12 to 2026-11-14); not
+   started.* The app as the browser Apple would ship on Apple TV, after
+   Safari on visionOS and iPadOS: a floating glass toolbar and a sidebar
+   that lists the tabs in place of the Play/Pause menu, smart focus on
+   the page, shelves for the start page, one panel style, Light and Dark.
+   Rules and tokens: [`DESIGN.md`](../DESIGN.md). Drawn screens:
    [`design/2026-11-12-safari-for-tvos-concept.html`](design/2026-11-12-safari-for-tvos-concept.html).
-   Reasons, the owner's answers, and each stage's files, risks, tests and
+   Reasons, the decision log, and each stage's files, risks, tests and
    docs:
    [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-12-safari-for-tvos.md#the-plan).
-
-   The stages, in this order. Each is its own branch through
+   The stages are 6a to 6g, in this order. Each is its own branch through
    `mise run gate` and leaves the app usable; the old menu stays until
-   stage 6 ends.
-
-   1. **Tokens.** Not started. One token module in BrowserCore that
-      transcribes `DESIGN.md`'s front matter, with a test that compares
-      the two in both directions. Apple's text styles in place of fixed
-      font sizes; colour, size and radius literals out of the views; a
-      lint that keeps them out. No screen changes its structure.
-   2. **One panel style and the Settings Back fix.** Not started. Every
-      full-screen panel gets the same title, safe area and list column.
-      Settings becomes a list of pages with Advanced last, for the engine's
-      internals. Back in a pushed page goes back one page
-      ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
-      and the Remote Controls Guide says what the remote does today
-      ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
-   3. **Start page and Top Shelf.** Not started. The start page as
-      shelves (Favorites, Continue Watching, Frequently Visited, Recently
-      Closed) without the wordmark, greeting, clock and Browse row; a
-      native screen for a page that cannot load; site tiles and Top Shelf
-      tiles on the same cell rules.
-   4. **Tabs, Bookmarks, History and the search screen.** Not started.
-      The tab overview with a Tabs and Private switch, focus on the
-      current tab, Play/Pause and the held menu to close, no swipe-up
-      close. Bookmarks and History on the shared cells. The search screen
-      with your own sites before the engine's suggestions and a private
-      look.
-   5. **This Site becomes the page menu and Website Settings.** Not
-      started. One ten-row menu with Zoom first, and the rest of This
-      Site as a panel in the stage 2 style.
-   6. **The toolbar and the sidebar replace the menu.** Not started.
-      Three branches: the toolbar with the reading pill that follows the
-      scroll, and Back on a tab's first page as Safari does it (a tab
-      records which tab opened it); the sidebar and the Share menu; then
-      the menu's removal and the guide rewritten. `engine.md`'s "The
-      menu" and `remote-controls.md` change here.
-   7. **Accessibility and the TV.** Not started. Larger Text, Reduce
-      Transparency, Increase Contrast and Reduce Motion on every screen;
-      contrast measured on the TV; the toolbar's timer and the pill tuned
-      with the owner's remote.
+   6f ends. Every screen a stage touches is checked in Light and in Dark.
+6a. **Design stage 1: tokens.** Not started. One token module in
+   BrowserCore that transcribes `DESIGN.md`'s front matter, with a Light
+   and a Dark value for every colour and a test that compares the two
+   files in both directions. The app follows the system's appearance.
+   Apple's text styles in place of fixed font sizes; colour, size and
+   radius literals out of the views; a lint that keeps them out. Default
+   Page Zoom becomes 175%. No screen changes its structure.
+6b. **Design stage 2: one panel style and the Settings Back fix.** Not
+   started. Every full-screen panel gets the same title, safe area and
+   list column. Settings becomes a list of pages with Advanced last, for
+   the engine's internals. Back in a pushed page goes back one page
+   ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
+   and the Remote Controls Guide says what the remote does today
+   ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
+6c. **Design stage 3: start page and Top Shelf.** Not started. The start
+   page as shelves, Continue Watching first, then Favorites, Frequently
+   Visited and Recently Closed, without the wordmark, greeting, clock and
+   Browse row. The app opens on the last tab; the start page shows only
+   in a new tab. A native screen for a page that cannot load; site tiles
+   and Top Shelf tiles on the same cell rules.
+6d. **Design stage 4: tabs, Bookmarks, History and the search screen.**
+   Not started. All Tabs with the "N Tabs | Private N" switch, focus on
+   the current tab, Close Tab in the held menu, Play/Pause back to the
+   page, no swipe-up close; one tab order for the grid and the coming
+   list. Bookmarks and History on the shared cells. The search screen
+   with Favorites before anything is typed, your own sites before the
+   engine's suggestions, and a private look. First: check that the phone
+   remote can press a held menu's items.
+6e. **Design stage 5: This Site becomes the page menu and Website
+   Settings.** Not started. One eleven-row menu with Zoom first and
+   Pointer Mode for the site, and the rest of This Site as a panel in the
+   stage 2 style. Translate joins the menu if the Translation framework
+   works on the TV.
+6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
+   started. Four branches. The toolbar: raised by Up at the top of the
+   page and by Play/Pause, the reading pill on a site change and while
+   loading, Back on a tab's first page as Safari does it (a tab records
+   which tab opened it, in memory). The sidebar: the tab list with the
+   switch, New Tab, the pinned Bookmarks, History and Settings, the
+   focused tab's picture behind it, and the Play/Pause cycle page,
+   toolbar, sidebar, page. Smart focus as the default, after a trial on
+   the owner's sites, with the pointer asked for per site. Then the
+   menu's removal, the guide moved to Settings and a one-time hint.
+   `engine.md`'s "The menu" and `remote-controls.md` change here.
+6g. **Design stage 7: accessibility and the TV.** Not started. Larger
+   Text, Reduce Transparency, Increase Contrast and Reduce Motion on
+   every screen, in Light and in Dark. With the owner on the TV: untinted
+   glass measured and tinted only where it fails; one toolbar capsule
+   against three groups; the wide sidebar against the narrow one; Left at
+   the leading edge opening the sidebar; Up at the top on the owner's sites.
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
@@ -457,7 +469,10 @@ under one top-level name of its own, the key prefix `webbrowser.`, so
 another app given the same App ID later does not clash with it (owner,
 2026-11-12). History, tabs, positions and add-on code and data stay on the
 TV (owner, same day). Left: the check on two TVs and a reinstall (device
-checklist 64).
+checklist 64), and deleting a profile everywhere: a profile deleted on
+one Apple TV goes from every Apple TV that syncs, and the confirmation
+says so (owner, 2026-11-13). Today the other TVs keep it, marked "only
+on this TV". Profiles with a PIN never sync.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
