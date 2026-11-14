@@ -210,8 +210,8 @@ session's scratchpad.
   Extensions, and a shorter placeholder.
 - R-3. PIN pad keys white on white in Light (1.12:1), and at XXXL the
   bottom key ended 8 pt past the safe area. Fixed: the system's bordered
-  keys (grey at rest, white focused) and tighter gaps at the accessibility
-  sizes.
+  keys (grey at rest, white focused), and at the accessibility sizes
+  104 pt faces and tighter gaps (the bottom row now ends at 1016 pt).
 - R-4. All Tabs' header at XXXL in Turkish: labels truncated, "Yeni
   Sekme" wrapped. Fixed: at the accessibility sizes a panel's header
   buttons go on their own row; New Tab and More keep one line. The

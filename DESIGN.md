@@ -1221,6 +1221,8 @@ gets.
 - The PIN pad's keys sit on one grid, bottom row included. They are the
   system's bordered buttons, as the error screen's: a grey fill at rest and
   the white platter when focused. Glass keys were white on white in Light.
+  At the accessibility text sizes the keys' faces are 104 pt, not 120, and
+  the gaps tighter, so the bottom row stays inside the safe area.
 - A new profile's name field has a placeholder; an empty white field is a
   bug.
 

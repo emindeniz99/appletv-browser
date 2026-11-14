@@ -187,7 +187,7 @@ struct PinPadView: View {
             PanelBackground()
             // At the accessibility text sizes the header grows; tighter gaps keep the bottom row of
             // keys inside the safe area (it ended 8 pt past it at XXXL).
-            VStack(spacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 28) {
+            VStack(spacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.sm.value) : 28) {
                 header
                 dots
                 messageLine
@@ -304,14 +304,16 @@ struct PinPadView: View {
     /// The keys on one grid, the bottom row included: 0 under 8 and ⌫ under 9, so Up and Down go
     /// straight between them (DESIGN.md, Profiles).
     private var keys: some View {
-        Grid(horizontalSpacing: 30, verticalSpacing: 22) {
+        Grid(horizontalSpacing: 30, verticalSpacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 22)
+        {
             ForEach([[1, 2, 3], [4, 5, 6], [7, 8, 9]], id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { digitKey($0) }
                 }
             }
             GridRow {
-                Color.clear.frame(width: Self.keySize, height: Self.keySize)
+                Color.clear.frame(
+                    width: PinKeyLabel<EmptyView>.side(typeSize), height: PinKeyLabel<EmptyView>.side(typeSize))
                 digitKey(0)
                 Button {
                     model.deleteLast()
@@ -332,8 +334,6 @@ struct PinPadView: View {
         }
         .disabled(model.isFinished)
     }
-
-    private static let keySize: CGFloat = 120
 
     private func digitKey(_ digit: Int) -> some View {
         Button {
@@ -425,12 +425,17 @@ struct PinPadView: View {
 private struct PinKeyLabel<Content: View>: View {
     let content: Content
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A key's face, points: smaller at the accessibility text sizes, where the header grows and the
+    /// pad must still fit the safe area with its bottom row (design stage 7 review).
+    static func side(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 104 : 120 }
 
     var body: some View {
         content
             .font(.title3.monospacedDigit())
             .foregroundStyle(Theme.color(isFocused ? .labelOnFocus : .primary))
-            .frame(width: 120, height: 120)
+            .frame(width: Self.side(typeSize), height: Self.side(typeSize))
             .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
     }
 }
