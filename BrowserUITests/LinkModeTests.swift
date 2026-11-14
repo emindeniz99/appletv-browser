@@ -2,8 +2,9 @@
 //  LinkModeTests.swift
 //  BrowserUITests
 //
-//  Link mode (Settings > Siri Remote > Touch Surface > Links): the arrows move a ring between the
-//  page's links, buttons and fields, and Select clicks what it holds. The ring is a view of the
+//  Smart focus (the code's link mode), what a new profile gets since stage 6c: the arrows move a
+//  highlight between the page's links, buttons and fields, and Select clicks what it holds. The
+//  tests launch with no Pointer Mode setting, so they check the default itself. The ring is a view of the
 //  browser whose accessibility label is its element's name (`browser.linkRing`), so these tests
 //  read where it is; the `/links` pages put the last click and their scroll positions in their
 //  title, which the menu's header shows.
@@ -24,7 +25,8 @@ nonisolated final class LinkModeTests: XCTestCase {
     @MainActor
     func testArrowsMoveTheRingAcrossAGridAndSelectClicks() {
         let app = launch(page: "/links")
-        // The pointer starts in the middle of the screen; Up walks to the bar at the top.
+        // The highlight starts on the page's first element, in the bar; Up keeps it there or walks
+        // to it.
         XCTAssertTrue(press(.up, app, until: ["Home", "News", "Help"]), "Up never reached the sticky bar")
         XCTAssertTrue(press(.left, app, until: ["Home"]), "Left did not reach Home")
         XCUIRemote.shared.press(.down)
@@ -128,13 +130,12 @@ nonisolated final class LinkModeTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
-    /// Launches the app afresh in link mode on `page`.
+    /// Launches the app afresh on `page`, in the default, smart focus.
     @MainActor
     private func launch(page: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "links",
-            "-WBOpenURL", server + page,
+            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page,
         ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

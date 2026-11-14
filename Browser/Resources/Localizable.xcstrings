@@ -499,6 +499,7 @@
       }
     },
     "%lld Tabs" : {
+      "comment" : "The first side of All Tabs' switch: how many tabs are open",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2489,8 +2490,20 @@
         }
       }
     },
+    "Click the highlighted link, button or text field, or the one under the pointer." : {
+      "comment" : "Remote Controls Guide: what a click does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vurgulanan bağlantıya, düğmeye veya metin alanına ya da imlecin altındakine tıklar."
+          }
+        }
+      }
+    },
     "Click the link, button or text field under the pointer." : {
       "comment" : "Remote Controls Guide: what a click does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2501,7 +2514,7 @@
       }
     },
     "Clicks Only" : {
-      "comment" : "Touch Surface setting",
+      "comment" : "Pointer Mode: the pointer shows, the surface only clicks",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2512,6 +2525,7 @@
       }
     },
     "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2542,6 +2556,7 @@
       }
     },
     "Close All" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2884,6 +2899,7 @@
     },
     "Cursor" : {
       "comment" : "Input mode",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2894,6 +2910,7 @@
       }
     },
     "Cursor Mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3313,6 +3330,7 @@
     },
     "Drag a slider, map or canvas. Anywhere else, switch to the next of %@." : {
       "comment" : "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4785,6 +4803,7 @@
       }
     },
     "Link Mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4796,6 +4815,7 @@
     },
     "Links" : {
       "comment" : "Input mode\nTouch Surface setting: the arrows jump between links",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4989,12 +5009,23 @@
       }
     },
     "Move Pointer" : {
-      "comment" : "Arrow Buttons setting\nTouch Surface setting",
+      "comment" : "Arrow Buttons setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move the highlight, or scroll where there is nothing that way. With the pointer, scroll the page under it." : {
+      "comment" : "Remote Controls Guide: what the clickpad's edges do",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vurguyu taşır; o yönde bir şey yoksa sayfayı kaydırır. İmleçle, altındaki sayfayı kaydırır."
           }
         }
       }
@@ -5012,6 +5043,7 @@
     },
     "Move the pointer a step, or hold to glide. In Scroll mode, jump a page." : {
       "comment" : "Remote Controls Guide: what the clickpad's edges do",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5034,6 +5066,7 @@
     },
     "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page." : {
       "comment" : "Remote Controls Guide: what a swipe does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5049,6 +5082,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başa Taşı"
+          }
+        }
+      }
+    },
+    "Move to the next link, button or field that way; where there is none, scroll the page. With the pointer, move it." : {
+      "comment" : "Remote Controls Guide: what a swipe does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O yöndeki sonraki bağlantıya, düğmeye veya alana geçer; yoksa sayfayı kaydırır. İmleçle, imleci hareket ettirir."
           }
         }
       }
@@ -6297,7 +6341,7 @@
       }
     },
     "Pointer" : {
-      "comment" : "Pointer Mode: the pointer moves with the thumb\nRemote Controls Guide: a mode a held click switches to",
+      "comment" : "Input mode\nPointer Mode: the pointer moves with the thumb",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6419,6 +6463,7 @@
       }
     },
     "Private %lld" : {
+      "comment" : "The private side of All Tabs' switch, with its tab count",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7172,7 +7217,7 @@
       }
     },
     "Scroll" : {
-      "comment" : "Input mode\nRemote Controls Guide: a mode a held click switches to",
+      "comment" : "Input mode",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7695,6 +7740,16 @@
         }
       }
     },
+    "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odak, vurguyu sonraki bağlantıya, düğmeye veya alana taşır; hiçbiri yoksa sayfayı kaydırır. İmleç, imleci başparmağınızla hareket ettirir. Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır. Bir sayfada imlece geçip geri dönmek için Seç düğmesini basılı tutun."
+          }
+        }
+      }
+    },
     "Snap to Links" : {
       "localizations" : {
         "tr" : {
@@ -7925,6 +7980,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mod Geçişi"
+          }
+        }
+      }
+    },
+    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler."
           }
         }
       }
@@ -8812,6 +8878,7 @@
       }
     },
     "Touch Surface" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8822,6 +8889,7 @@
       }
     },
     "Touch Surface: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9304,7 +9372,18 @@
         }
       }
     },
+    "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç Modu Yalnızca Tıklama iken: imleci adım adım taşı ya da sayfayı atlat. İmleç iken yön tuşları kaydırır."
+          }
+        }
+      }
+    },
     "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {

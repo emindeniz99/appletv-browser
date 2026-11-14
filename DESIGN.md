@@ -1137,8 +1137,10 @@ gets.
   drawing. Their sizes are the `pointer` group of the front matter and
   their colours `pointer-disc`, `pointer-edge` and `link-ring-outline`. The
   disc is 34 pt in a 68 pt ring, both edged 3 pt; the link ring is 6 pt
-  wide with a 6 pt gap, a 12 pt corner and a 1.5 pt dark outline; the
-  scroll anchor is 34 pt. Pages are light or dark, so these do not change
+  wide with a 6 pt gap and a 1.5 pt dark outline, and its corner is the
+  element's own radius plus the gap, so it takes the element's shape (a
+  6 pt corner round a square link; 12 pt where the page gives no shape);
+  the scroll anchor is 34 pt. Pages are light or dark, so these do not change
   with the appearance.
 
 ### Teaching

@@ -239,16 +239,16 @@ enum SettingsDescription {
                 ArrowButtons.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
-                    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
+                    "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll."
             )
             return item
         case .touchSurface:
             var item = choice(
-                id, String(localized: "Touch Surface"), s, \.touchSurface,
+                id, String(localized: "Pointer Mode"), s, \.touchSurface,
                 TouchSurface.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
-                    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
+                    "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back."
             )
             return item
         case .edgeScrolling:

@@ -70,7 +70,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         }
         XCTAssertEqual(trail.last?.hasPrefix("tabs.newTab"), true, "Right did not walk the header to More: \(trail)")
         XCUIRemote.shared.press(.select)
-        let closeAll = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Close All'")).firstMatch
+        let closeAll = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Close All'"))
+            .firstMatch
         if !closeAll.waitForExistence(timeout: 3) { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
         XCTAssertTrue(closeAll.exists, "More has no Close All item")
         // Reopen Closed Tab is dimmed with nothing closed, so focus opens on Close All Tabs.
@@ -158,7 +159,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout: 5), "an empty History says nothing")
         XCTAssertEqual(empty.frame.midX, 960, accuracy: 40, "the empty message is not centred on the screen")
         // The icon and message together centre on the screen (540), so the message sits 70 below it.
-        XCTAssertEqual(empty.frame.midY, 610, accuracy: 20, "the empty message is centred under the header, not on the screen")
+        XCTAssertEqual(
+            empty.frame.midY, 610, accuracy: 20, "the empty message is centred under the header, not on the screen")
     }
 
     /// New Tab opens the start page, not the search screen, with focus on the first item of the first
@@ -651,36 +653,50 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the menu")
     }
 
-    /// Holding Select on a page with nothing to drag walks pointer, link mode, Clicks Only, Scroll
-    /// mode and back to the pointer; Play/Pause still opens the menu at once. The hold fires at 0.55 s and
-    /// its toast fades 1.6 s later, while an accessibility query takes about a second; a longer
-    /// press leaves the toast gone before the test looks for it.
+    /// Smart focus is the default, and the pointer is one held Select away, for this page only
+    /// (DESIGN.md, "Hold Select for the pointer"): a hold shows the pointer with a toast naming it,
+    /// a second hold returns to smart focus with no toast (the default is named nowhere), and
+    /// the profile's choice is not written. A new document starts in smart focus again: before
+    /// stage 6c the switch lasted until the tab moved to another site. The hold fires at 0.55 s
+    /// and its toast fades 1.6 s later; an accessibility query takes about a second.
     @MainActor
-    func testHoldSelectCyclesModes() {
-        let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
+    func testHoldSelectSwitchesThisPageToThePointerAndBack() {
+        // Smart focus, what a new profile gets (`launch` gives the other tests the pointer).
+        let app = launch(page: "/links", arguments: ["-settings.touchSurface", "links"])
+        let surface = app.descendants(matching: .any)[Self.surface]
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "the page opened without smart focus's highlight")
+        XCTAssertFalse(surface.label.contains("mode"), "smart focus is named on screen: \(surface.label)")
+
         XCUIRemote.shared.press(.select, forDuration: 0.7)
+        XCTAssertTrue(app.staticTexts["Pointer"].waitForExistence(timeout: 3), "no toast for the pointer")
         XCTAssertTrue(
-            app.staticTexts["Touch Surface: Links"].waitForExistence(timeout: 3),
-            "no toast for the switch to link mode")
-        expectFocus(app, on: Self.surface, "the page in link mode")
-        Thread.sleep(forTimeInterval: 1)
+            waitFor(surface, "label CONTAINS 'Pointer mode'"), "the page is not in the pointer: \(surface.label)")
+        XCTAssertTrue(waitFor(ring, "exists == false"), "the highlight stayed with the pointer")
+        expectFocus(app, on: Self.surface, "the page with the pointer")
+        Thread.sleep(forTimeInterval: 2)
+
         XCUIRemote.shared.press(.select, forDuration: 0.7)
-        XCTAssertTrue(
-            app.staticTexts["Touch Surface: Clicks Only"].waitForExistence(timeout: 3),
-            "no toast for the switch to Clicks Only")
-        expectFocus(app, on: Self.surface, "the page after the switch")
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "a second hold did not bring smart focus back")
+        XCTAssertFalse(app.staticTexts["Smart Focus"].exists, "a toast named the default")
+        XCTAssertFalse(surface.label.contains("mode"), "smart focus is named on screen: \(surface.label)")
+        Thread.sleep(forTimeInterval: 2)
+
+        // The pointer again, then the same address loads anew: the new document is in smart focus.
         XCUIRemote.shared.press(.select, forDuration: 0.7)
-        XCTAssertTrue(
-            app.staticTexts["Scroll Mode — swipe to scroll"].waitForExistence(timeout: 3),
-            "no toast for the switch to Scroll mode")
-        Thread.sleep(forTimeInterval: 1)
-        XCUIRemote.shared.press(.select, forDuration: 0.7)
-        XCTAssertTrue(
-            app.staticTexts["Touch Surface: Move Pointer"].waitForExistence(timeout: 3),
-            "no toast for the switch back to the pointer")
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(waitFor(surface, "label CONTAINS 'Pointer mode'"), "the page is not in the pointer")
         openMenu(app)
+        choose(app, "menu.reload")
+        expectFocus(app, on: Self.surface, "the page after Reload")
+        XCTAssertTrue(ring.waitForExistence(timeout: 8), "the reloaded page kept the pointer of the one before")
+        XCTAssertFalse(surface.label.contains("mode"), "the new page is not in smart focus: \(surface.label)")
+    }
+
+    /// Waits up to 5 s for `predicate` to hold for `element`.
+    @MainActor
+    private func waitFor(_ element: XCUIElement, _ predicate: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: 5) == .completed
     }
 
     @MainActor
@@ -1493,9 +1509,12 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func launch(page: String?, hints: Bool = false, arguments: [String] = []) -> XCUIApplication {
         if page != nil { expectServer() }
         let app = XCUIApplication()
+        // Most of these tests aim with the pointer, which starts in the middle of the screen. A
+        // test of smart focus, the default since stage 6c, passes its own Pointer Mode.
+        let surface = arguments.contains("-settings.touchSurface") ? [] : ["-settings.touchSurface", "movePointer"]
         app.launchArguments =
-            ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments
-            + arguments
+            ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + surface
+            + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)

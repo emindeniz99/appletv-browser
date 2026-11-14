@@ -477,14 +477,14 @@ struct SettingsView: View {
                 "Arrow Buttons", selection: $settings.arrowButtons,
                 choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
                 about:
-                    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
+                    "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll."
             )
             .accessibilityIdentifier("settings.arrowButtons")
             ChoiceRow(
-                "Touch Surface", selection: $settings.touchSurface,
+                "Pointer Mode", selection: $settings.touchSurface,
                 choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
                 about:
-                    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
+                    "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back."
             )
             .accessibilityIdentifier("settings.touchSurface")
             SettingToggle(
@@ -1028,7 +1028,7 @@ struct ControlsGuideView: View {
     let openMenu: () -> Void
 
     /// The rows, in `ControlsGuide.Row`'s order. The held Select's and held Play/Pause's text is
-    /// built from `ControlsGuide`, so it follows `ModeCycle` and `PlayPauseHold`
+    /// built from `ControlsGuide`, so it follows `HeldSelect` and `PlayPauseHold`
     /// (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
     private var rows: [(symbol: String, name: String, text: String)] {
         ControlsGuide.Row.allCases.map { row in
@@ -1038,14 +1038,14 @@ struct ControlsGuideView: View {
                     "hand.draw.fill", String(localized: "Swipe", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page.",
+                            "Move to the next link, button or field that way; where there is none, scroll the page. With the pointer, move it.",
                         comment: "Remote Controls Guide: what a swipe does")
                 )
             case .click:
                 (
                     "hand.tap.fill", String(localized: "Click", comment: "Remote Controls Guide: an input"),
                     String(
-                        localized: "Click the link, button or text field under the pointer.",
+                        localized: "Click the highlighted link, button or text field, or the one under the pointer.",
                         comment: "Remote Controls Guide: what a click does")
                 )
             case .holdSelect:
@@ -1054,9 +1054,9 @@ struct ControlsGuideView: View {
                     String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Drag a slider, map or canvas. Anywhere else, switch to the next of \(Self.holdSteps).",
+                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it.",
                         comment:
-                            "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”"
+                            "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”"
                     )
                 )
             case .playPause:
@@ -1085,7 +1085,8 @@ struct ControlsGuideView: View {
                     "arrow.up.and.down.and.arrow.left.and.right",
                     String(localized: "D-pad Edges", comment: "Remote Controls Guide: an input"),
                     String(
-                        localized: "Move the pointer a step, or hold to glide. In Scroll mode, jump a page.",
+                        localized:
+                            "Move the highlight, or scroll where there is nothing that way. With the pointer, scroll the page under it.",
                         comment: "Remote Controls Guide: what the clickpad's edges do")
                 )
             case .screenEdges:
@@ -1100,18 +1101,9 @@ struct ControlsGuideView: View {
         }
     }
 
-    /// "Pointer, Links, Clicks Only and Scroll", in the hold's order.
-    private static var holdSteps: String {
-        ControlsGuide.holdSelectSteps.map { step in
-            switch step {
-            case .pointer:
-                String(localized: "Pointer", comment: "Remote Controls Guide: a mode a held click switches to")
-            case .links: TouchSurface.links.localizedName
-            case .clicksOnly: TouchSurface.clicksOnly.localizedName
-            case .scroll: String(localized: "Scroll", comment: "Remote Controls Guide: a mode a held click switches to")
-            }
-        }
-        .formatted(.list(type: .and))
+    /// "Smart Focus and Pointer", in the hold's order.
+    private static var holdModes: String {
+        ControlsGuide.holdSelectModes.map(\.localizedName).formatted(.list(type: .and))
     }
 
     private static func holdPlayPause(_ hold: PlayPauseHold) -> String {

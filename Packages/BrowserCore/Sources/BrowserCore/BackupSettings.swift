@@ -108,7 +108,7 @@ public enum BackupSettings {
     /// The raw values of the app target's setting enums, which this library cannot see.
     public static let appChoices: [String: [String]] = [
         "settings.arrowButtons": ["movePointer", "scrollPage"],
-        "settings.touchSurface": ["movePointer", "clicksOnly", "links"],
+        "settings.touchSurface": ["links", "movePointer", "clicksOnly"],
         "settings.modeSwitch": ["clickAndHold", "doubleClick"],
         "settings.pageMargins": ["fullScreen", "safeArea"],
     ]

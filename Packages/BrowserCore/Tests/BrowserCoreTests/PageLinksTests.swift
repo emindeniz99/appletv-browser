@@ -386,4 +386,25 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(name("El('a', {text: '  Row 2,\\n   column 3 '})") == "Row 2, column 3")
         #expect(name("El('a', {}, [El('img', {attrs: {alt: 'Logo'}})])") == "Logo")
     }
+
+    @Test("The corner is the element's own radius as a share of its side: pixels, percent, ellipse")
+    func corner() throws {
+        let context = try context()
+        func share(_ radius: String, rect: String = "[0, 0, 200, 40]") -> Double {
+            let script = """
+                (function(){
+                  var el = El('button', {rect: \(rect), style: {borderTopLeftRadius: '\(radius)'}});
+                  Win(1000, 600, [el]);
+                  return (\(PageFunctions.linkCorner))(el);
+                })()
+                """
+            return context.evaluateScript(script)?.toDouble() ?? -1
+        }
+        #expect(share("0px") == 0, "a square link stays square")
+        #expect(share("8px") == 0.2, "8 of a 40-point side")
+        #expect(share("9999px") == 0.5, "a pill's huge radius is half its side")
+        #expect(share("50%") == 0.5, "a percentage is of the side")
+        #expect(share("10px 20px") == 0.25, "an elliptical corner takes its first value")
+        #expect(share("") == 0)
+    }
 }

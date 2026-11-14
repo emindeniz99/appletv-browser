@@ -138,6 +138,30 @@ public enum LinkNavigation {
             y: axisDelta(low: rect.minY, high: rect.maxY, safeLow: safe.minY, safeHigh: safe.maxY))
     }
 
+    /// The share of the screen a move with nothing that way scrolls: 0.6 of its height up or
+    /// down, half its width sideways, the same jump as Scroll mode's arrows (`jumpScroll`), so
+    /// text between distant links is shown on the way rather than skipped.
+    public static func scrollShare(_ direction: LinkDirection) -> CGPoint {
+        switch direction {
+        case .up: CGPoint(x: 0, y: -0.6)
+        case .down: CGPoint(x: 0, y: 0.6)
+        case .left: CGPoint(x: -0.5, y: 0)
+        case .right: CGPoint(x: 0.5, y: 0)
+        }
+    }
+
+    /// The highlight's corner radius, in screen points, around an element `size` big on screen
+    /// whose own corner is `share` of its shorter side (`PageFunctions.linkCorner`): the element's
+    /// corner grown by the room the ring leaves round it (`padding`), so the ring is concentric
+    /// with the element's shape (owner, 2026-11-14: "takes its shape"). A square link gets a
+    /// ring as round as the room; a pill-shaped button a pill. Nil `share`, a page that gave no
+    /// shape, keeps `fallback`.
+    public static func ringCorner(share: CGFloat?, size: CGSize, padding: CGFloat, fallback: CGFloat) -> CGFloat {
+        guard let share, share.isFinite, share >= 0 else { return fallback }
+        let side = max(0, min(size.width, size.height))
+        return min(share, 0.5) * side + padding
+    }
+
     private static func axisDelta(low: CGFloat, high: CGFloat, safeLow: CGFloat, safeHigh: CGFloat) -> CGFloat {
         if low < safeLow { return low - safeLow }
         if high > safeHigh { return min(high - safeHigh, low - safeLow) }

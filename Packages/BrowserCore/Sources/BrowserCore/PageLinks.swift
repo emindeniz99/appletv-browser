@@ -61,6 +61,25 @@ extension PageFunctions {
         }
         """
 
+    /// `function(element) -> number`: the element's top-left corner radius as a share of the
+    /// shorter side of its first line box (else its bounding box), 0 to 0.5, so the browser can
+    /// draw the highlight in the element's shape at any zoom (`LinkNavigation.ringCorner`). A
+    /// percentage is of that side; an elliptical corner ("10px 20px") takes its first value.
+    public static let linkCorner = """
+        function(el) {
+          var st = null;
+          try { var v = el.ownerDocument && el.ownerDocument.defaultView; st = v ? v.getComputedStyle(el) : null; } catch (err) {}
+          if (!st) { return 0; }
+          var rects = el.getClientRects ? el.getClientRects() : [], b = rects.length ? rects[0] : el.getBoundingClientRect();
+          var side = b ? Math.min(b.width, b.height) : 0;
+          if (!(side > 0)) { return 0; }
+          var raw = String(st.borderTopLeftRadius || '0').trim().split(/\\s+/)[0];
+          var px = raw.indexOf('%') >= 0 ? parseFloat(raw) / 100 * side : parseFloat(raw);
+          if (!(px > 0)) { return 0; }
+          return Math.min(px / side, 0.5);
+        }
+        """
+
     /// `function(window, strong, weak, framePath) -> {vw, vh, items, els, frames}`: every
     /// element of `window`'s page the ring can reach, in its viewport's CSS pixels: what matches
     /// `strong` (`linkSelector`); what matches `weak` (`linkWeakSelector`) unless its `tabindex` is
