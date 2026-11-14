@@ -92,6 +92,11 @@ final class BrowserViewController: UIViewController {
     private var pillTimer: DispatchWorkItem?
     /// For one focus update: the start page's toolbar before its shelves (Play/Pause there).
     private var prefersToolbarFocus = false
+    /// Another tab came up, maybe under a screen (All Tabs' Close All, say): once nothing is over
+    /// it, a new tab's start page gets focus on its first shelf (DESIGN.md, Focus), not the
+    /// toolbar control the screen was opened from, which UIKit puts focus back on
+    /// (`focusShownTabIfLeftInToolbar`).
+    private var focusShownTabAfterScreen = false
     /// What the pill last saw of the shown tab, to tell a new site and a load's start and end.
     private var pillSite: String?
     private var pillSawLoading = false
@@ -749,6 +754,7 @@ final class BrowserViewController: UIViewController {
             for subview in webContainer.subviews where subview !== tab.webView {
                 subview.removeFromSuperview()
             }
+            focusShownTabAfterScreen = true
             // Another tab shown is a page chosen: the toolbar goes, and the pill says where you are.
             pillSite = nil
             pillSawLoading = false
@@ -2073,6 +2079,7 @@ final class BrowserViewController: UIViewController {
         }
         if isOverPageFullscreen { keepWindowOverPageFullscreen() }
         followCoveringScreen()
+        focusShownTabIfLeftInToolbar()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isPageCovered)
         repeatHeldLinkArrow(at: link.timestamp)
@@ -2494,12 +2501,40 @@ final class BrowserViewController: UIViewController {
             prefersToolbarFocus = false
             toolbarModel.focusRequest += 1
         case .page?:
-            setNeedsFocusUpdate()
-            updateFocusIfNeeded()
+            if isStartPageVisible {
+                focusShelves()
+            } else {
+                setNeedsFocusUpdate()
+                updateFocusIfNeeded()
+            }
         case .sidebar?, nil:
             break
         }
         PhoneRemote.shared.screenMayHaveChanged()
+    }
+
+    /// A tab shown while a screen was up, or just as it closed: once the screen has gone and UIKit
+    /// has put focus back (a request made as the dismissal ended was undone, simulator), focus left
+    /// on the start page's toolbar goes to the shelves.
+    private func focusShownTabIfLeftInToolbar() {
+        guard focusShownTabAfterScreen, presentedViewController == nil else { return }
+        focusShownTabAfterScreen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, self.presentedViewController == nil, self.isStartPageVisible, self.isToolbarFocused
+            else { return }
+            self.focusShelves()
+        }
+    }
+
+    /// Focus from the start page's toolbar to its shelves. A focus update alone left it in the
+    /// toolbar after a screen had closed over it (the window keeps sending updates to the item it
+    /// remembers, as `takeFocusBack` found for page full screen), so the toolbar sits out of one
+    /// update; nothing is drawn in between.
+    private func focusShelves() {
+        toolbarHost.view.isHidden = true
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        toolbarHost.view.isHidden = false
     }
 
     /// The pill's 4 s: a deadline the state machine keeps, checked when it is due.
@@ -2808,6 +2843,7 @@ final class BrowserViewController: UIViewController {
         isCoveringScreenShown = covers
         if !covers {
             menuKeepsMediaPlaying = false
+
             if let pending = reloadAfterMenu {
                 reloadAfterMenu = nil
                 if pending.tab.url == pending.url { applySiteSettings(to: pending.tab, reload: true) }

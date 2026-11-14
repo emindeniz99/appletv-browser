@@ -29,8 +29,6 @@ final class ToolbarModel {
     /// Where focus should go; `focusRequest` changes each time it is asked for.
     var focusTarget: ToolbarControl = .address
     var focusRequest = 0
-    /// The control with focus, as the view last saw it; nil when focus is elsewhere.
-    var focused: ToolbarControl?
 }
 
 /// The geometry, from the tokens (DESIGN.md, The toolbar, Shapes).
@@ -78,7 +76,6 @@ struct ToolbarView: View {
         .coordinateSpace(.named(Self.space))
         .ignoresSafeArea()
         .defaultFocus($focus, model.focusTarget)
-        .onChange(of: focus) { _, now in model.focused = now }
         .onChange(of: model.focusRequest) {
             // Asked once focus has entered the host: a request made as it lands elsewhere is dropped.
             Task { @MainActor in focus = model.focusTarget }
