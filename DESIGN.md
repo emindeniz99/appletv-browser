@@ -690,16 +690,31 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this
-  menu).
-- **Translate waits on a test.** The Translation framework is in the tvOS
-  27.2 SDK and not marked unavailable, so the roadmap's "not possible" may
-  be wrong. If it works on the TV, Translate joins this menu after Find
-  on Page. Nothing here summarizes.
-- **Use the system `Menu` only if it can hold the Zoom row and the phone
-  remote can press its items; otherwise one panel on the system's
-  glass.** Stage 5 probes both. The same test applies to every held-Select
-  menu (`contextMenu`): a system alert needed a private trigger to pass
-  it.
+  menu). On Zoom it is the larger button: Select on the level resets the
+  zoom, and a stray Select should not.
+- **The Zoom row shows the level the page is drawn at,** with "This
+  Site", "Default" or "Fitted" under it, so a page the fit lowered does
+  not read as Default.
+- **Request Desktop Website is checked while the site gets the desktop
+  agent,** which out of the box is every site (Settings' Request Websites
+  As is Desktop); off then asks as an Apple TV.
+- **No Translate** (stage 5's test, 2026-11-14). The Translation
+  framework ships in the tvOS 27.2 SDK, but its interface marks
+  `TranslationSession`, `LanguageAvailability` and `TranslationError`
+  `@available(tvOS, unavailable)`, in the device SDK and the simulator's,
+  and SwiftUI has no `translationTask` for tvOS. A public API cannot
+  reach it, so the roadmap's "not possible" stands. Check again with each
+  new tvOS SDK. Nothing here summarizes.
+- **One panel on the system's glass, not the system `Menu`** (stage 5's
+  probe, tvOS 27.2 simulator, 2026-11-14; docs/engine.md, The page
+  menu). tvOS turns a `ControlGroup` in a menu into a submenu, so Zoom
+  cannot be one row; a menu cannot open on a chosen row; and the phone
+  remote's screen list can neither open a system menu nor see its rows.
+  The panel copies the system menu's drawing: a checkmark column, the
+  symbol, the name, a white capsule on the focused row, and Pointer
+  Mode's choices opening beside it as a submenu does. The same test
+  applies to every held-Select menu (`contextMenu`): a system alert
+  needed a private trigger to pass it.
 
 ### The sidebar
 

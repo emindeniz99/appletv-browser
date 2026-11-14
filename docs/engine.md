@@ -747,12 +747,10 @@ table in BrowserCore (`BrowserAction.menuBehavior`, tested):
   blocking) reloads it when the menu closes, as This Site does.
 - Everything that goes somewhere closes the menu: Back, Forward, Home,
   the tabs, Bookmarks, History, Tab History, Settings, Help and the rest.
-- When the menu opens it puts focus on the last button pressed if that
-  button is an adjustment, it was pressed in the same tab on the same page
-  (the fragment aside), and at most five minutes ago
-  (`MenuFocusMemory`); otherwise on the address bar. Pressing a button
-  that goes somewhere forgets it, so after Home or Bookmarks the menu
-  opens at the address bar.
+- The menu opens on the address bar. Until 2026-11-14 it reopened on the
+  last adjustment pressed; that memory (`MenuFocusMemory`) now belongs to
+  the page menu alone ([The page menu](#the-page-menu)), as DESIGN.md
+  narrows it.
 
 A switch is one button whose tint changes (`ChromeButton`): with two
 buttons swapped on Select, focus left the one pressed, as it once did in
@@ -765,7 +763,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
-  (everything that can differ per site, see [This Site](#this-site)) and
+  (the page menu since stage 5, see [The page menu](#the-page-menu);
+  `menu.pageMenu`) and
   the context slot at the right. The slot shows Send Enter when a text field is
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
@@ -815,7 +814,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
   Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off),
   Site's Player (lit while the site's own full-screen request keeps the
-  site's player; [Video](#video)) and More…, which opens This Site. All are dimmed on a page without a
+  site's player; [Video](#video)) and More…, which opens Website Settings
+  (`menu.siteMore`; This Site's full panel). All are dimmed on a page without a
   site. A change that needs a reload (blocking, the agent, JavaScript)
   reloads the page when the menu closes. The zoom buttons stay in PAGE, so
   they are not repeated here.
@@ -1103,10 +1103,90 @@ diagnostics log. `/narrow` fits to 155% (`narrow-width=1239`) while
 `/find` on the same host stays at 175%; Zoom In to 175% on `/narrow`
 survives a relaunch (`FocusTransitions`).
 
+### The page menu
+
+The page menu (design stage 5; DESIGN.md, The page menu) holds what can
+be changed about the page on screen and its site, in eleven rows: Zoom
+(smaller, the level, larger), Show or Hide Reader, Dark, Hide Distracting
+Items (Show Hidden Items once the site has some), Clear Overlays, Find on
+Page, Top and Bottom, Block Ads on This Site (with the page's blocked
+count), Request Desktop Website, Pointer Mode and Website Settings
+([This Site](#this-site)). The rows and their order are `PageMenuRow`
+in BrowserCore; `PageMenuView` draws them. Until stage 6 puts it in the
+toolbar, the menu's This Site opens it (`menu.pageMenu`). Every button
+has an identifier, `page.<action>` (`page.zoomIn`,
+`page.sitePointerMode.smartFocus`, `page.pointerMode` for the row that
+opens the three).
+
+- **What stays open.** Zoom, Reader, Dark, Block Ads and Request Desktop
+  Website keep the menu open with focus on the button; the rest close it
+  (`BrowserAction.menuBehavior`, tested over every row). A change that
+  needs a reload (blocking, the agent, Show Hidden Items) reloads the page
+  when the menu closes, as the Play/Pause menu's do.
+- **Where it opens.** On Zoom's larger, or on the button last pressed on
+  the page menu if it adjusts, in the same tab on the same page (the
+  fragment aside), at most five minutes ago (`MenuFocusMemory`,
+  `MotionToken.pageMenuMemory`). A row that goes somewhere forgets it.
+  Only the page menu remembers. Zoom's larger, not the level, is where it
+  opens with nothing remembered: Select on the level resets the zoom, and
+  a stray Select should not.
+- **The Zoom row shows the page's own level** (`PageZoomLevel`): the
+  site's zoom ("This Site"), Default Page Zoom ("Default", the level then
+  dimmed) or the level the automatic fit drew this load at ("Fitted").
+  Before, This Site read the site's zoom only and said "Default (175%)"
+  over a page fitted to 100%.
+- **Request Desktop Website** is checked while the site gets the desktop
+  agent. Pressing it switches the site between the desktop agent and what
+  Default gives; when Default is the desktop agent too (Settings' Request
+  Websites As, Desktop out of the box), off asks as an Apple TV
+  (`SiteSwitches.toggled(requestDesktop:fallback:)`).
+- **Pointer Mode** opens Smart Focus, Pointer and Clicks Only beside the
+  menu, focus on the site's one; Back returns to the row. A choice equal
+  to what Default gives (Touch Surface, or a parent site's choice) is
+  stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
+  below for what it does to a page.
+- **In a private tab** every row writes to `PrivateSession`, through
+  `SiteSettingsModel`, and the menu's glass is the private grey
+  (`chromeTintPrivate`).
+- **The phone.** The phone's screen list lists the menu's buttons and
+  presses them (in the simulator agent access, which takes the same
+  path, read all of them and pressed Zoom, Dark, Pointer Mode and its
+  choices); its Back closes the choices first, then the menu
+  (`PanelDismissals`).
+
+**Why not the system `Menu`.** Probed in the tvOS 27.2 simulator
+(2026-11-14) with a SwiftUI `Menu` holding a `ControlGroup` (smaller,
+level, larger), a `Toggle`, a menu-style `Picker` and buttons, with
+`menuActionDismissBehavior(.disabled)`:
+
+- tvOS draws the `ControlGroup` as one row, "Smaller / 175% / Larger",
+  that opens a submenu of three rows. The styles that keep a group in one
+  row (`.palette`, `.compactMenu`) are marked unavailable on tvOS in the
+  27.2 SDK. A zoom step took two presses, and the submenu closed after
+  each.
+- With dismissal disabled the menu stayed open and its labels followed
+  the state (175% became 150%), but a press inside a submenu went back to
+  the parent row.
+- There is no way to choose which row a system menu opens on, so it
+  cannot open on the row last adjusted.
+- Agent access, which reads and presses the screen the way the phone's
+  screen list does (`AgentInspector`), could not open the menu
+  (`not-pressed` on the `Menu` button) and listed none of its rows once
+  it was open (`_UIContextMenuCell`s, no elements). The phone remote could
+  not use it.
+
+So the page menu is the app's own, on the system's glass, drawn as the
+probe showed tvOS 27 draws a menu: a checkmark column, the symbol, the
+name, a chevron for a row that opens more, a white capsule on the focused
+row and a grey one on the row whose choices are open beside it.
+
 ### This Site
 
-This Site in the menu's header holds everything that can differ for one
-site, as Safari's Website Settings does (owner, 2026-11-07). The owner
+This Site is the full panel of a site's choices: Website Settings in the
+page menu, and More… in the menu's THIS SITE row (the menu's header
+button opened it until stage 5 and opens the page menu now). It holds
+everything that can differ for one site, as Safari's Website Settings
+does (owner, 2026-11-07). The owner
 found the long list hard to scroll (2026-11-08), so it opens on a row of
 seven buttons in the menu's glass style, with focus on the first: Block
 Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
@@ -1134,7 +1214,10 @@ choice, and the row names what that is ("Default (Off)"). Choice rows step
 with Left and Right like Settings' (`ChoiceStep`); Select opens the list.
 Every control has an identifier (`site.zoom`, `site.requestAs`, …). A
 choice is written at once; the page reloads when the panel closes if one
-needs it, and every open tab takes a new agent or Dark Pages then.
+needs it, and every open tab takes a new agent or Dark Pages then. The
+quick row's zoom shows the page's own level ("Fitted (100%)" over a page
+the automatic fit lowered), as the page menu's Zoom row does
+([The page menu](#the-page-menu)).
 
 What each does:
 
@@ -1147,9 +1230,18 @@ What each does:
   Off. The menu's Dark button now sets this for the page's site and goes
   back to Default when it lands on what the site would get anyway (in a
   private tab, for private tabs only); on a page with no site it still
-  switches Settings' Dark Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
-  pointer switches to when the tab commits a page of another site
-  (`tabDidOpenSite`); Drag mode is left alone. Minimum Font Size, Text
+  switches Settings' Dark Pages. Pointer Mode: Default (naming what
+  Settings > Siri Remote > Touch Surface, or a parent site, gives), Smart
+  Focus, Pointer or Clicks Only (owner, 2026-11-13; Cursor and Scroll
+  before). It stands in for Touch Surface on the site's pages
+  (`refreshSitePointer`: when the tab commits a page of another site, when
+  the tab is shown, when a choice changes) and ends Scroll mode there;
+  Drag mode is left alone. On such a page a held Select steps that page
+  only and the site keeps its choice; on any other page it still changes
+  Touch Surface. A record stored as "cursor" reads as Pointer; one stored
+  as "scroll" no longer decodes, and the stored list then reads as empty,
+  so every site's choices are lost once (the app is unreleased: no
+  migration). Minimum Font Size, Text
   Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
   site's own (see [Reading](#reading)); they change the page on screen
   when the panel closes, without a reload.

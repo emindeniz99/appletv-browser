@@ -1068,7 +1068,7 @@ screen: BrowserViewController > BrowserMenuView
 page: "Start Page" (start page)
 focus: [menu.address] button "Search or enter website" @62,208 1796x70
 elements (28):
-  [menu.siteSettings] button,disabled "This Site" @1358,109 187x66
+  [menu.pageMenu] button,disabled "This Site" @1358,109 187x66
 * [menu.address] button "Search or enter website" @62,208 1796x70
   [menu.tabs] button "All Tabs" @1406,320 184x130
 ```
