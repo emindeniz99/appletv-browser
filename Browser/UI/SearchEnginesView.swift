@@ -77,7 +77,7 @@ struct SearchEnginesView: View {
                 }
             }
         }
-        .navigationTitle("Search Engines")
+        .panelPage("Search Engines")
         .confirmationDialog(
             Text(choosing?.name ?? ""),
             isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
@@ -215,7 +215,7 @@ private struct EngineEditView: View {
                     Button("Cancel", role: .cancel, action: cancel)
                 }
             }
-            .navigationTitle(
+            .panelPage(
                 builtIn != nil
                     ? String(localized: "Change Keyword")
                     : name.isEmpty ? String(localized: "Add Search Engine") : name)

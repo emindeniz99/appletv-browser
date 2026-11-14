@@ -249,7 +249,7 @@ struct ExtensionsView: View {
                 )
             }
         }
-        .navigationTitle("Extensions")
+        .panelPage("Extensions")
     }
 
     private var installURL: URL? {
@@ -268,7 +268,7 @@ private struct ExtensionInstallPage: View {
 
     var body: some View {
         ExtensionInstallView(url: url) { _ in dismiss() }
-            .navigationTitle("Install Extension")
+            .panelPage("Install Extension")
     }
 }
 
@@ -306,8 +306,6 @@ private struct ExtensionDetailView: View {
                         value: item.fileName.map { String(localized: "A file from the phone: \($0)") } ?? item.sourceURL
                     )
                     LabeledContent("Size", value: item.bytes.formatted(.byteCount(style: .file)))
-                    LabeledContent("SHA-256", value: item.sha256)
-                    LabeledContent("ID", value: item.id)
                 }
                 Section {
                     if let url = URL(string: item.sourceURL) {
@@ -324,7 +322,7 @@ private struct ExtensionDetailView: View {
                     Text("Deleting it also deletes what it stored. Updates are only fetched when you install it again.")
                 }
             }
-            .navigationTitle(item.name)
+            .panelPage(item.name)
         }
     }
 }

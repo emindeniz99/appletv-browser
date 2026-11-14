@@ -3563,7 +3563,7 @@ extension BrowserViewController: BrowserTabDelegate {
         }
         let present = { [weak self] () -> Void in
             self?.installSheet = self?.presentPanel(
-                PanelContainer(title: sheet.title, dismiss: { close(nil) }) { sheet.content(done: close) }
+                PanelContainer(title: sheet.title, width: .list, dismiss: { close(nil) }) { sheet.content(done: close) }
             )
         }
         if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }

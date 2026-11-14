@@ -43,12 +43,10 @@ struct ICloudSection: View {
             }
             .disabled(service.availability != .available)
             .accessibilityIdentifier("settings.iCloudRemove.destructive")
-        } header: {
-            Text("iCloud")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if let message {
-                    Text(message).foregroundStyle(.green)
+                    Text(message).foregroundStyle(Theme.color(.positive))
                 }
                 ForEach(lines, id: \.self) { Text($0) }
             }

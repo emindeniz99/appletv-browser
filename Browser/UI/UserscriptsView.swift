@@ -115,7 +115,7 @@ struct UserscriptsView: View {
                 )
             }
         }
-        .navigationTitle("Userscripts")
+        .panelPage("Userscripts")
         .onAppear { siteRules = PageAddOns.siteRules }
     }
 
@@ -137,7 +137,7 @@ private struct InstallPage: View {
 
     var body: some View {
         UserscriptInstallView(url: url, updating: updating) { _ in dismiss() }
-            .navigationTitle(updating == nil ? "Install Userscript" : "Check for Updates")
+            .panelPage(updating == nil ? "Install Userscript" : "Check for Updates")
     }
 }
 
@@ -173,10 +173,6 @@ struct UserscriptDetailView: View {
                     if !script.namespace.isEmpty { LabeledContent("Namespace", value: script.namespace) }
                     if let source = script.sourceURL { LabeledContent("From", value: source) }
                     LabeledContent("Size", value: script.totalBytes.formatted(.byteCount(style: .file)))
-                    LabeledContent("SHA-256", value: script.sha256)
-                    ForEach(script.requires, id: \.url) { pin in
-                        LabeledContent("@require", value: "\(pin.url) (\(pin.sha256.prefix(12))…)")
-                    }
                     LabeledContent("Stored Data", value: storedBytes.formatted(.byteCount(style: .file)))
                 }
                 if !script.isBuiltIn {
@@ -202,7 +198,7 @@ struct UserscriptDetailView: View {
                     }
                 }
             }
-            .navigationTitle(script.name)
+            .panelPage(script.name)
             .onAppear { storedBytes = library.storedBytes(script.id) }
         }
     }
@@ -231,7 +227,7 @@ private struct SiteCSSEditor: View {
                 if let message { Text(message).foregroundStyle(.orange) }
             }
         }
-        .navigationTitle("Add CSS for a Site")
+        .panelPage("Add CSS for a Site")
     }
 
     private func add() {
@@ -248,6 +244,55 @@ private struct SiteCSSEditor: View {
             dismiss()
         case .full: message = String(localized: "There's no room for more site rules. Delete one first.")
         case .invalid: message = String(localized: "Type the CSS to add.")
+        }
+    }
+}
+
+/// Settings > Advanced: each installed userscript's and extension's digests and id, what the app
+/// checks its code against, not a choice (DESIGN.md, Panels and Settings).
+struct AddOnInternals: View {
+    let scripts: UserscriptLibrary
+    let extensions: ExtensionLibrary
+
+    var body: some View {
+        let installed = scripts.scripts.filter { !$0.isBuiltIn }
+        if !installed.isEmpty {
+            Section("Userscripts") {
+                ForEach(installed, id: \.id) { script in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: script.name)
+                        Group {
+                            Text(verbatim: "SHA-256 \(script.sha256)")
+                            ForEach(script.requires, id: \.url) { pin in
+                                Text(verbatim: "@require \(pin.url) \(pin.sha256.prefix(12))…")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    }
+                    .focusable()
+                }
+            }
+        }
+        if !extensions.extensions.isEmpty {
+            Section("Extensions") {
+                ForEach(extensions.extensions, id: \.id) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: item.name)
+                        Group {
+                            Text(verbatim: "ID \(item.id)")
+                            Text(verbatim: "SHA-256 \(item.sha256)")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    }
+                    .focusable()
+                }
+            }
         }
     }
 }
