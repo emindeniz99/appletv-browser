@@ -367,8 +367,10 @@ async function pressMenu(page: Page, transport: string) {
   const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
   const opened = await watcher.until(toolbarFocused);
+  // What agent access reads on the TV, for a check that failed.
+  const tv = opened ? '' : `; the TV: ${(await act({ t: 'ui' })).text.split('\n').slice(0, 3).join(' | ')}`;
   check(`a press in the panel reaches the TV over the ${transport} (Menu raises the toolbar)`, !before && !!opened,
-    `toolbar focused before: ${before}, after: ${toolbarFocused(watcher.state)}; before the press ${screenBefore}`);
+    `toolbar focused before: ${before}, after: ${toolbarFocused(watcher.state)}; before the press ${screenBefore}${tv}`);
   await page.run("document.getElementById('keyMenu').click(); return true;");
   await watcher.until((s) => !toolbarFocused(s));
 }
