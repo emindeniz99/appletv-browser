@@ -1,0 +1,118 @@
+//
+//  Sidebar.swift
+//  BrowserCore
+//
+//  The sidebar's rules (DESIGN.md, The sidebar; design stage 6b): which rows it shows, top to
+//  bottom, for one side of the "N Tabs | Private N" switch; where focus starts and where it goes
+//  after a close; its two widths; and Move, which lifts a tab row and carries it. The view draws
+//  them (`SidebarView` in the app); the order of the tabs is `TabOrder`, which All Tabs shares.
+//
+
+import Foundation
+
+/// One row of the sidebar, top to bottom.
+public enum SidebarRow: Hashable, Sendable {
+    /// The profile's picture and name; only from the second profile on.
+    case profile
+    /// The "N Tabs | Private N" switch.
+    case sideSwitch
+    /// New Tab, "New Private Tab" on the Private side. It never scrolls away.
+    case newTab
+    /// A tab of the side shown.
+    case tab(UUID)
+    /// The pinned rows at the bottom.
+    case bookmarks, history, settings
+}
+
+public enum SidebarRows {
+    /// Bookmarks, History and Settings, pinned under the tabs in this order.
+    public static let pinned: [SidebarRow] = [.bookmarks, .history, .settings]
+
+    /// Whether the profile row shows: with one profile nothing about profiles shows (owner,
+    /// 2026-11-14; DESIGN.md, Profiles), so it needs a second one. Guest keeps it, since its picture
+    /// is the way back to a profile, as in the menu today.
+    public static func showsProfile(profileCount: Int, isGuest: Bool) -> Bool {
+        isGuest || profileCount > 1
+    }
+
+    /// Every row for `side`, top to bottom. Only that side's tabs are listed, so a private title
+    /// never shows on the normal side; an empty side shows New Tab and nothing else above the pinned
+    /// rows.
+    public static func rows(order: TabOrder, side: TabSide, showsProfile: Bool) -> [SidebarRow] {
+        (showsProfile ? [.profile] : []) + [.sideSwitch, .newTab] + order.ids(on: side).map(SidebarRow.tab) + pinned
+    }
+
+    /// Where the sidebar opens: on the side of the current tab, with focus on its row (DESIGN.md,
+    /// Focus: "The sidebar opens: the current tab's row"). With no current tab, the normal side's
+    /// first tab, else New Tab.
+    public static func opening(order: TabOrder, current: UUID?) -> (side: TabSide, focus: SidebarRow) {
+        let side = order.openingSide(current: current)
+        let ids = order.ids(on: side)
+        if let current, ids.contains(current) { return (side, .tab(current)) }
+        return (side, ids.first.map(SidebarRow.tab) ?? .newTab)
+    }
+
+    /// Where focus goes after the tab at `index` of the side was closed, given the side's tabs
+    /// now: the row that took its place (the next one), the last row when it was the last, and New
+    /// Tab when the side is empty. The sidebar stays open either way.
+    public static func focusAfterClose(at index: Int, remaining: [UUID]) -> SidebarRow {
+        guard !remaining.isEmpty else { return .newTab }
+        return .tab(remaining[min(max(0, index), remaining.count - 1)])
+    }
+}
+
+/// The sidebar's two widths (DESIGN.md, Layout): the wide one by default, the narrow one to compare
+/// on the TV in stage 7. In both the panel sits a gutter in from the screen's leading edge, and its
+/// content starts on the safe area.
+public enum SidebarWidth: String, CaseIterable, Sendable {
+    case wide, narrow
+
+    /// The glass panel's width.
+    public var panel: Double {
+        switch self {
+        case .wide: SpacingToken.sidebarPanelWidth.value
+        case .narrow: SpacingToken.sidebarPanelWidthNarrow.value
+        }
+    }
+
+    /// The width of what the panel holds: icons, titles, the switch.
+    public var content: Double {
+        switch self {
+        case .wide: SpacingToken.sidebarWidth.value
+        case .narrow: SpacingToken.sidebarWidthNarrow.value
+        }
+    }
+
+    /// The panel's leading edge on the screen, and its top: half the safe area in from the edge,
+    /// so the panel's padding brings its content to the safe area.
+    public static let panelLeading = SpacingToken.safeSide.value / 2
+    public static let panelTop = SpacingToken.safeTop.value / 2
+
+    /// The padding inside the panel, on each side of the content.
+    public var inset: Double { (panel - content) / 2 }
+}
+
+/// Move on a tab row (DESIGN.md, The sidebar): the row lifts, Up and Down carry it one place at a
+/// time within its side, Select drops it where it is, and Back puts it back where it was lifted.
+public struct TabMove: Equatable, Sendable {
+    public let id: UUID
+    /// The place it was lifted from, among its side's tabs.
+    public let origin: Int
+    /// Where it is now.
+    public private(set) var position: Int
+
+    public init(id: UUID, origin: Int) {
+        self.id = id
+        self.origin = origin
+        position = origin
+    }
+
+    /// Carries the row `delta` places (Up is -1), within the `count` tabs of its side. False when it
+    /// is already at that end, so nothing moves.
+    public mutating func carry(_ delta: Int, count: Int) -> Bool {
+        let next = min(max(0, position + delta), max(0, count - 1))
+        guard next != position else { return false }
+        position = next
+        return true
+    }
+}
