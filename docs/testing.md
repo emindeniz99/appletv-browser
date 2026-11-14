@@ -532,12 +532,12 @@ minutes.
 ## The simulator pool
 
 Agents take a simulator from a small pool instead of creating one per task:
-`WB-Pool-tv1` to `WB-Pool-tv4` (Apple TV 4K (2nd generation), tvOS 27.2)
+`WB-Pool-tv1` to `WB-Pool-tv5` (Apple TV 4K (2nd generation), tvOS 27.2)
 and `WB-Pool-ios1` (iPhone 17 Pro, iOS 27.2). `scripts/sim/pool.mts`
 creates each the first time it is claimed. The third Apple TV came on
 2026-11-14, when three agents building design stages side by side kept
-waiting for two (owner's decision); the fourth the same day, once the Apple
-TVs ran [slim](#slim-simulators) at half the memory.
+waiting for two (owner's decision); the fourth and fifth the same day, once
+the simulators ran [slim](#slim-simulators) at half the memory.
 
 ```bash
 export DEVLOCK_TOKEN=<your-task>                       # one per agent, see below
@@ -568,7 +568,8 @@ mise run sim -- release "$udid"                         # when done; --erase wip
 - **Its own phone-remote ports.** Simulators share the Mac's loopback, so
   each pool simulator has a range of its own: WB-Pool-tv1 47811 to 47813,
   WB-Pool-tv2 47821 to 47823, WB-Pool-ios1 47831 to 47833, WB-Pool-tv3
-  47841 to 47843, WB-Pool-tv4 47851 to 47853 (`portBases` in
+  47841 to 47843, WB-Pool-tv4 47851 to 47853, WB-Pool-tv5 47861 to 47863
+  (`portBases` in
   `scripts/sim/pool.mts`; TCP for the page and the WebSocket, UDP for the
   secure transport). A claim writes the base into the simulator's global
   defaults (`simctl spawn <udid> defaults write -g WBRemotePortBase -int
@@ -625,23 +626,26 @@ after the task, and deletes it afterwards.
 
 ### Slim simulators
 
-The pool's Apple TV simulators run slim: [SimSlim](https://github.com/MobAI-App/simslim)
+The pool's simulators run slim: [SimSlim](https://github.com/MobAI-App/simslim)
 keeps off the background services inside the simulator that the browser's
 tests never use (Siri, Spotlight, iCloud account, App Store, AirDrop, Wallet,
 Photos, Health, News and the like). The Mac itself is not changed: SimSlim
 writes the simulator's own launchd overrides, in
 `/private/var/tmp/com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist`.
 
-- **The profile** is [`scripts/sim/slim-tv.json`](../scripts/sim/slim-tv.json):
-  every category off but `web` (WebKit's ad attribution and web privacy
-  services), plus `com.apple.syncdefaultsd` (the iCloud key-value store the
-  app syncs through). Change the profile, not the simulators, and say why
+- **The profiles.** The Apple TVs use
+  [`scripts/sim/slim-tv.json`](../scripts/sim/slim-tv.json): every category
+  off but `web` (WebKit's ad attribution and web privacy services), plus
+  `com.apple.syncdefaultsd` (the iCloud key-value store the app syncs
+  through). The iPhone, which opens the phone remote's panel in Safari, uses
+  [`scripts/sim/slim-ios.json`](../scripts/sim/slim-ios.json): every
+  category off but `web`. Change a profile, not the simulators, and say why
   in it.
-- **A claim applies it.** A shut-down Apple TV gets the profile before it
+- **A claim applies it.** A shut-down simulator gets its profile before it
   boots; a booted one is checked with `simslim verify` and slimmed again
-  (a reboot) only if it drifted, as an erase makes it stock. The iPhone
-  stays stock: the phone tests use its system apps. Without `simslim`, or if
-  it fails, the claim goes on with a stock simulator and says so.
+  (a reboot) only if it drifted, as an erase makes it stock. Without
+  `simslim`, or if it fails, the claim goes on with a stock simulator and
+  says so.
 - **Install:** `brew install mobai-app/tap/simslim` (0.14.0, released
   2026-11-04, was the first; its source tarball's SHA-256 matched the tap's
   formula). `brew pin simslim` holds it until a new release is seven days
