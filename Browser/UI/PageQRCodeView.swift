@@ -34,18 +34,18 @@ struct PageQRCodeView: View {
                     // A white margin of three more modules, which with the generator's own makes
                     // the four-module quiet zone a camera needs over a dark panel.
                     .padding(moduleSize * 3)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .background(.white, in: RadiusToken.lg.shape)
                     .accessibilityLabel(Text("QR code of \(address)"))
                 VStack(alignment: .leading, spacing: 30) {
                     Text("Point your phone's camera at the code.")
-                        .font(.system(size: 34, weight: .semibold))
+                        .font(.headline)
                     Text(address)
-                        .font(.system(size: 28))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                         .lineLimit(4)
                         .truncationMode(.middle)
                     Button("Done", action: dismiss)
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(.callout)
                 }
                 .frame(maxWidth: 900, alignment: .leading)
             }

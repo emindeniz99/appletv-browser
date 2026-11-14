@@ -52,7 +52,7 @@ TV before we depend on it.
 | | XCTest | old | | fallback |
 | Toolchain | Xcode 27.2, tvOS 27.2 SDK, Swift 6 language mode | new | pinned in `.xcode-version` | **pick** |
 | Concurrency defaults | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + approachable concurrency (Swift 6.2+) | new | UI code is main-actor by default; background work opts out explicitly | **pick** |
-| Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick**, in use: glass on controls and chrome, solid panels |
+| Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick**, in use: glass on controls and chrome, solid panels. The rules, colours and radii are in [`DESIGN.md`](../DESIGN.md) (Elevation & Depth, Shapes) |
 | Deployment target | tvOS 26.0, tvOS 27 APIs behind `#available` | current | adds Apple TV HD and 4K 1st gen; no tvOS 26 device or simulator to test on | **pick** (owner, 2026-11-06) |
 | Project layout | thin app + local Swift packages in Xcode synchronized folders | new | replaces Webby's XcodeGen `project.yml` | **pick** (Stack `apple.md`) |
 

@@ -10,6 +10,7 @@
 //  press them, and while it is open the app refuses the phones' commands (`PhoneRemote.perform`).
 //
 
+import BrowserCore
 import SwiftUI
 
 struct PhoneApprovalView: View {
@@ -22,15 +23,15 @@ struct PhoneApprovalView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Allow a new phone?")
-                    .font(.system(size: 48, weight: .bold))
+                    .font(.title3)
                 Text(
                     "\(name.isEmpty ? String(localized: "A phone") : name) wants to use this browser as a remote. Allow it only if the phone shows \(match)."
                 )
-                .font(.system(size: 30))
+                .font(.callout)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 Text(match)
-                    .font(.system(size: 96, weight: .bold).monospacedDigit())
+                    .font(.title.monospacedDigit())
                     .accessibilityHidden(true)
                 HStack(spacing: 40) {
                     Button("Deny") { answer(false) }
@@ -38,11 +39,11 @@ struct PhoneApprovalView: View {
                     Button("Allow") { answer(true) }
                         .accessibilityIdentifier("tvOnly.approval.allow")
                 }
-                .font(.system(size: 32, weight: .semibold))
+                .font(.callout)
             }
             .padding(60)
             .frame(maxWidth: 1100)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .background(.regularMaterial, in: RadiusToken.xl.shape)
         }
         .onExitCommand { answer(false) }
     }

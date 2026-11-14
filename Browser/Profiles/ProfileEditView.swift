@@ -56,7 +56,7 @@ struct ProfileEditView: View {
                                 setAvatar(ProfileAvatar(symbol: index, color: avatar.color))
                             } label: {
                                 Image(systemName: ProfileAvatar.symbols[index])
-                                    .font(.system(size: 34, weight: .semibold))
+                                    .font(.headline)
                                     .frame(width: 70, height: 70)
                             }
                             .accessibilityIdentifier("profiles.edit.symbol.\(index)")

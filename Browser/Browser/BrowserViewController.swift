@@ -291,22 +291,23 @@ final class BrowserViewController: UIViewController {
 
         stoppedNotice.translatesAutoresizingMaskIntoConstraints = false
         stoppedNotice.text = String(localized: "This page stopped working. Click to reload it.")
-        stoppedNotice.font = .systemFont(ofSize: 34, weight: .semibold)
-        stoppedNotice.textColor = .white
+        stoppedNotice.font = .preferredFont(forTextStyle: .headline)
+        stoppedNotice.textColor = Theme.uiColor(.primary)
         stoppedNotice.textAlignment = .center
         stoppedNotice.numberOfLines = 0
-        stoppedNotice.backgroundColor = UIColor(white: 0.1, alpha: 0.92)
-        stoppedNotice.layer.cornerRadius = 26
+        stoppedNotice.backgroundColor = Theme.uiColor(.surfaceRaised)
+        stoppedNotice.layer.cornerRadius = RadiusToken.lg.radius
         stoppedNotice.clipsToBounds = true
         stoppedNotice.isHidden = true
         view.addSubview(stoppedNotice)
 
         // A hollow ring, unlike the filled pointer, with a dark edge so it shows on light and dark
         // pages alike.
-        scrollAnchorMarker.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
-        scrollAnchorMarker.layer.cornerRadius = 17
-        scrollAnchorMarker.layer.borderWidth = 3
-        scrollAnchorMarker.layer.borderColor = UIColor.white.cgColor
+        let anchorSize = CGFloat(PointerToken.scrollAnchorSize.value)
+        scrollAnchorMarker.bounds = CGRect(x: 0, y: 0, width: anchorSize, height: anchorSize)
+        scrollAnchorMarker.layer.cornerRadius = anchorSize / 2
+        scrollAnchorMarker.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
+        scrollAnchorMarker.layer.borderColor = Theme.uiColor(.pointerEdge).cgColor
         scrollAnchorMarker.backgroundColor = .clear
         scrollAnchorMarker.layer.shadowColor = UIColor.black.cgColor
         scrollAnchorMarker.layer.shadowOpacity = 0.9

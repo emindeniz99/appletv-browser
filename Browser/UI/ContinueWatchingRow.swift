@@ -67,10 +67,10 @@ private struct WatchTile: View {
                     FaviconView(url: entry.page, size: 64)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.title.isEmpty ? URLResolver.displayHost(entry.page) : entry.title)
-                            .font(.system(size: 24, weight: .semibold))
+                            .font(.caption)
                             .lineLimit(2)
                         Text(URLResolver.displayHost(entry.page))
-                            .font(.system(size: 18))
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -81,7 +81,7 @@ private struct WatchTile: View {
                     .tint(Theme.accent)
                     .accessibilityHidden(true)
                 Text("\(entry.minutesLeft) min left")
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
             .padding(24)

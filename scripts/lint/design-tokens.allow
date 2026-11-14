@@ -1,0 +1,17 @@
+# Fixed font sizes the design-tokens lint would refuse, kept on purpose; checked by
+# scripts/lint/design-tokens.py: path | the line, trimmed. Each entry covers one occurrence; the
+# comment above it says why.
+
+# Icon art: the letter or symbol is drawn at a fraction of its tile (the size is computed, not typed),
+# so it is part of the picture and is not text that Larger Text should grow.
+Browser/UI/Components.swift | .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
+Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
+Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
+
+# The Top Shelf tile is rendered to a picture at the system's pixel size (ImageRenderer), and the
+# system scales that picture; text styles do not apply to it. Stage 3 rebuilds these layouts
+# (docs/design/2026-11-12-safari-for-tvos.md) and takes them from the tokens then.
+Browser/Store/TopShelfPublisher.swift | .font(.system(size: 76, weight: .bold))
+Browser/Store/TopShelfPublisher.swift | .font(.system(size: 40, weight: .medium))
+Browser/Store/TopShelfPublisher.swift | Text("\(minutes) min left").font(.system(size: 34, weight: .medium)).opacity(0.85)
+Browser/Store/TopShelfPublisher.swift | .font(.system(size: side * 0.54, weight: .bold, design: .rounded))

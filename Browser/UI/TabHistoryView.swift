@@ -82,7 +82,7 @@ struct TabHistoryView: View {
         } content: {
             if tree.nodes.isEmpty {
                 Text("Pages this tab opens will appear here.")
-                    .font(.system(size: 28)).foregroundStyle(.secondary)
+                    .font(.body).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .leading, spacing: 20) {
                     mapArea.frame(height: 540)
@@ -110,12 +110,12 @@ struct TabHistoryView: View {
     private var header: some View {
         HStack(spacing: 24) {
             Text(summary)
-                .font(.system(size: 27)).foregroundStyle(.secondary).lineLimit(1)
+                .font(.body).foregroundStyle(.secondary).lineLimit(1)
                 .fixedSize()
                 .accessibilityIdentifier("tabHistory.summary")
             if isPrivate {
                 Text("Private · not saved")
-                    .font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                    .font(.caption).foregroundStyle(.white)
                     .padding(.horizontal, 18).padding(.vertical, 6)
                     .background(Color.purple, in: Capsule())
             }
@@ -163,7 +163,7 @@ struct TabHistoryView: View {
                 }
                 ForEach(marks, id: \.column) { mark in
                     Text(Self.dayName(mark.date))
-                        .font(.system(size: 22)).foregroundStyle(.tertiary)
+                        .font(.caption2).foregroundStyle(.tertiary)
                         .fixedSize()
                         .offset(x: camera.x(mark.column) - Self.columnWidth / 2 + 12, y: 4)
                         .accessibilityHidden(true)
@@ -251,7 +251,7 @@ struct TabHistoryView: View {
             .offset(bumpOffset(isFocused))
             .overlay {
                 Text(item.isPill ? (node.map { URLResolver.displayHost($0.url) } ?? "") : (node.map(Self.title) ?? ""))
-                    .font(.system(size: 22))
+                    .font(.caption2)
                     .foregroundStyle(isCurrent || layout.forks.contains(item.node) ? .secondary : .tertiary)
                     .lineLimit(1)
                     .frame(width: item.isPill ? 200 : 150)
@@ -261,7 +261,7 @@ struct TabHistoryView: View {
             .overlay {
                 if isCurrent {
                     Text("Now")
-                        .font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                        .font(.caption2).foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 4)
                         .background(accent, in: Capsule())
                         .fixedSize()
@@ -290,13 +290,13 @@ struct TabHistoryView: View {
         if item.isPill {
             ZStack {
                 Capsule()
-                    .fill(Color(white: 0.1))
+                    .fill(Theme.color(.surfaceRaised))
                     .overlay(
                         Capsule().strokeBorder(
                             isFocused ? Color.white : .white.opacity(0.4),
                             style: StrokeStyle(lineWidth: 3, dash: [6, 6])))
                 Text(verbatim: "··· \(item.ids.count)")
-                    .font(.system(size: 26, weight: .bold)).foregroundStyle(isFocused ? .primary : .secondary)
+                    .font(.caption).foregroundStyle(isFocused ? .primary : .secondary)
             }
             .frame(width: 120, height: 72)
             .shadow(color: .black.opacity(isFocused ? 0.6 : 0), radius: 18, y: 12)
@@ -304,7 +304,7 @@ struct TabHistoryView: View {
             let border: Color =
                 isFocused ? .white : isCurrent ? accent : onMain ? accent.opacity(0.75) : .white.opacity(0.28)
             ZStack {
-                Circle().fill(Color(red: 0.11, green: 0.12, blue: 0.16))
+                Circle().fill(Theme.color(.surfaceRaised))
                 if let node {
                     FaviconView(url: node.url, size: onMain ? 40 : 34, allowsNetwork: !isPrivate)
                 }
@@ -333,7 +333,7 @@ struct TabHistoryView: View {
             if let focused {
                 picture(focused.node)
                     .frame(width: 220, height: 124)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .clipShape(RadiusToken.md.shape)
                 if focused.isPill {
                     pillDetail(focused)
                 } else if let node = tree.node(focused.node) {
@@ -344,7 +344,7 @@ struct TabHistoryView: View {
         }
         .padding(.horizontal, 34)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(Theme.color(.surfaceRaised), in: RadiusToken.lg.shape)
     }
 
     /// The page's snapshot, else its site's colour and letter.
@@ -359,7 +359,7 @@ struct TabHistoryView: View {
             ZStack {
                 Rectangle().fill(Theme.color(for: host).gradient)
                 Text(String(host.first ?? "W").uppercased())
-                    .font(.system(size: 64, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    .font(.title2).foregroundStyle(.white)
             }
             .accessibilityHidden(true)
         }
@@ -367,8 +367,8 @@ struct TabHistoryView: View {
 
     private func pageDetail(_ node: NavigationTree.Node) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Self.title(node)).font(.system(size: 34, weight: .bold)).lineLimit(1)
-            Text(node.url.absoluteString).font(.system(size: 22)).foregroundStyle(.secondary).lineLimit(1)
+            Text(Self.title(node)).font(.headline).lineLimit(1)
+            Text(node.url.absoluteString).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             HStack(spacing: 14) {
                 relationChip(node.id)
                 relationText(node.id)
@@ -379,7 +379,7 @@ struct TabHistoryView: View {
                     Text("\(node.revisits.count + 1) visits, last \(Self.when(node.lastVisited))")
                 }
             }
-            .font(.system(size: 24)).foregroundStyle(.secondary).lineLimit(1)
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tabHistory.detail")
@@ -389,12 +389,12 @@ struct TabHistoryView: View {
         let first = tree.node(item.ids[0])
         let last = tree.node(item.ids[item.ids.count - 1])
         return VStack(alignment: .leading, spacing: 8) {
-            Text(pillTitle(item)).font(.system(size: 34, weight: .bold)).lineLimit(1)
+            Text(pillTitle(item)).font(.headline).lineLimit(1)
             Text(verbatim: "\(first.map(Self.title) ?? "")  →  \(last.map(Self.title) ?? "")")
-                .font(.system(size: 22)).foregroundStyle(.secondary).lineLimit(1)
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             if let first, let last {
                 Text(verbatim: "\(Self.when(first.opened)) – \(Self.when(last.opened))")
-                    .font(.system(size: 24)).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -421,7 +421,7 @@ struct TabHistoryView: View {
     }
 
     private func chip(_ label: Text, fill: Color, text: Color) -> some View {
-        label.font(.system(size: 22, weight: .semibold)).foregroundStyle(text)
+        label.font(.caption2).foregroundStyle(text)
             .padding(.horizontal, 14).padding(.vertical, 4)
             .background(fill, in: Capsule())
     }
@@ -451,7 +451,7 @@ struct TabHistoryView: View {
             }
             hint("‹", query.isEmpty ? Text("Close") : Text("Clear Search"))
         }
-        .font(.system(size: 25)).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tabHistory.hints")
     }
@@ -486,7 +486,7 @@ struct TabHistoryView: View {
 
     private func hint(_ glyph: String, _ label: Text) -> some View {
         HStack(spacing: 12) {
-            key(Text(verbatim: glyph).font(.system(size: 21, weight: .semibold)))
+            key(Text(verbatim: glyph).font(.caption2))
             label
         }
     }

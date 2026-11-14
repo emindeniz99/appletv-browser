@@ -55,8 +55,8 @@ Once per clone: the String Catalog merge driver
 
 Run scripts through `mise run` or `mise exec`, not a bare `bun`: another Bun
 earlier on `PATH` would win. The scripts are TypeScript (`.mts`) with no
-runtime dependencies; the only packages are type declarations for
-`bun check`. Details: [`docs/testing.md`](docs/testing.md#toolchain).
+runtime dependencies; the packages are type declarations for `bun check`
+and Google's DESIGN.md linter. Details: [`docs/testing.md`](docs/testing.md#toolchain).
 
 ## Iterating
 

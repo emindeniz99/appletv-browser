@@ -65,9 +65,7 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     override func viewDidLoad() {
         super.viewDidLoad()
         // Solid like the other panels; the page does not show through.
-        let backdrop = PanelBackdropView(frame: view.bounds)
-        backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.insertSubview(backdrop, at: 0)
+        view.backgroundColor = Theme.uiColor(.neutral)
     }
 
     func updateSearchResults(for searchController: UISearchController) {
@@ -164,12 +162,12 @@ struct AddressSearchResults: View {
     {
         Button(action: action) {
             HStack(spacing: 24) {
-                Image(systemName: icon).font(.system(size: 28, weight: .semibold)).frame(width: 40)
+                Image(systemName: icon).font(.body).frame(width: 40)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 30, weight: .medium)).lineLimit(1)
+                    Text(title).font(.callout).lineLimit(1)
                     if let subtitle {
-                        Text(subtitle).font(.system(size: 22)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer()

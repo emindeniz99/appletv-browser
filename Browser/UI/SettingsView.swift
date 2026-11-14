@@ -851,18 +851,18 @@ struct ControlsGuideView: View {
                     let row = rows[index]
                     HStack(spacing: 36) {
                         Image(systemName: row.0)
-                            .font(.system(size: 44, weight: .semibold))
+                            .font(.title3)
                             .foregroundStyle(Theme.accent)
                             .frame(width: 80)
-                        Text(row.1).font(.system(size: 34, weight: .bold)).frame(width: 300, alignment: .leading)
-                        Text(row.2).font(.system(size: 30)).foregroundStyle(.secondary)
+                        Text(row.1).font(.headline).frame(width: 300, alignment: .leading)
+                        Text(row.2).font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 HStack {
                     Spacer()
                     Button("Start Browsing", action: dismiss)
-                        .font(.system(size: 32, weight: .semibold))
+                        .font(.callout)
                         .accessibilityIdentifier("controlsGuide.start")
                     Spacer()
                 }

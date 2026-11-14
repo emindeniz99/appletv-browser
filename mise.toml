@@ -44,8 +44,8 @@ description = "The milestone check: lint, every package test, the UI test classe
 run = "scripts/full-check.sh"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the system alerts lint, the project file order, the bundle id lint, the Turkish strings, the scripts' types, the built loader and the docs lint"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the design tokens lint, Google's DESIGN.md linter, the system alerts lint, the project file order, the bundle id lint, the Turkish strings, the scripts' types, the built loader and the docs lint"
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -58,6 +58,19 @@ run = "python -I scripts/lint/concurrency-callbacks.py"
 [tasks."lint:glass"]
 description = "Glass patterns that flash focusable buttons white (scripts/lint/glass-focus.py, docs/bugs/2026-11-08-menu-flash.md)"
 run = "python -I scripts/lint/glass-focus.py"
+
+[tasks."lint:tokens"]
+description = "No colour, font size or corner radius typed into a view: they come from the tokens of DESIGN.md (scripts/lint/design-tokens.py)"
+run = "python -I scripts/lint/design-tokens.py"
+
+[tasks."lint:design"]
+description = "Google's design.md linter on DESIGN.md, failing on its errors only (scripts/lint/design-md.mts; the warnings are explained in DESIGN.md)"
+depends = ["deps:scripts"]
+run = "bun scripts/lint/design-md.mts"
+
+[tasks."deps:scripts"]
+description = "Install the scripts' packages from scripts/bun.lock"
+run = "bun install --cwd scripts --frozen-lockfile --silent"
 
 [tasks."lint:alerts"]
 description = "System alerts the phone can press safely: no tvOnly question as one, page words marked (scripts/lint/alerts.py, docs/remote.md)"
@@ -89,8 +102,8 @@ run = "python -I scripts/docs/entries.py roadmap"
 
 [tasks."lint:ts"]
 description = "Type-check the Bun scripts, the loader and the phone panel; installs their packages from bun.lock"
+depends = ["deps:scripts"]
 run = [
-  "bun install --cwd scripts --frozen-lockfile --silent",
   "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
   "bun check -p scripts",
   "bun check -p Packages/BrowserCore/Loader",
@@ -176,7 +189,7 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver, the docs lint, the project file order, the bundle id lint, the Turkish strings lint and the system alerts lint (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver, the docs lint, the project file order, the bundle id lint, the Turkish strings lint, the design tokens lint and the system alerts lint (unittest)"
 run = [
   "bun test scripts/blocklists scripts/sim",
   "python -I -m unittest discover -s scripts/device",

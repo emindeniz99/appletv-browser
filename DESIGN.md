@@ -51,7 +51,7 @@ colors:
   accent-nebula-dark: "#7A6BDE"
   accent-emerald: "#1F7F36"
   accent-emerald-dark: "#30D159"
-  accent-sunset: "#B85000"
+  accent-sunset: "#B75000"
   accent-sunset-dark: "#FF9E0A"
   accent-rose: "#CF176B"
   accent-rose-dark: "#FF2E91"
@@ -83,6 +83,12 @@ colors:
   monogram-8-dark: "#FAC733"
   monogram-neutral: "#8E8E93"
   monogram-neutral-dark: "#48484A"
+  pointer-disc: "rgba(38, 38, 38, 0.55)"
+  pointer-disc-dark: "rgba(38, 38, 38, 0.55)"
+  pointer-edge: "#FFFFFF"
+  pointer-edge-dark: "#FFFFFF"
+  link-ring-outline: "rgba(0, 0, 0, 0.60)"
+  link-ring-outline-dark: "rgba(0, 0, 0, 0.60)"
 typography:
   title-1:
     fontFamily: SF Pro
@@ -184,6 +190,16 @@ motion:
   toast-visible: 2.5s
   page-menu-memory: 300s
   hint-visible: 6s
+pointer:
+  disc-size: 34px
+  ring-size: 68px
+  border-width: 3px
+  grab-icon-size: 16px
+  link-ring-width: 6px
+  link-ring-padding: 6px
+  link-ring-radius: 12px
+  link-ring-outline-width: 1.5px
+  scroll-anchor-size: 34px
 zoom:
   default-page-zoom: 1.75
 components:
@@ -316,8 +332,9 @@ decision log, the reasons, the sources and the build plan are in
 [`docs/design/2026-11-12-safari-for-tvos.md`](docs/design/2026-11-12-safari-for-tvos.md);
 the drawn screens are in
 [`docs/design/2026-11-12-safari-for-tvos-concept.html`](docs/design/2026-11-12-safari-for-tvos-concept.html).
-Until stage 1 of that plan lands, the code still draws the screens the
-audit describes.
+Stage 1 of that plan (the tokens) has landed: colours, text styles and
+radii come from this file. The screens are still the ones the audit
+describes, until the later stages rebuild them.
 
 ## Overview
 
@@ -393,7 +410,8 @@ Rules:
 - **Each accent has a Light value dark enough to read.** The Dark values
   are today's ten. On the Light backdrop Sky, Gold, Emerald and Sunset
   would vanish, so Light uses darker ones, and Classic is black in Light
-  and white in Dark.
+  and white in Dark. A test holds the claim: Sunset's Light value is
+  `#B75000`, because the first draft, `#B85000`, measured 4.496:1 on `neutral`.
 - **A label on the accent is black on a light accent and white on a dark
   one**, by contrast (`AccentTheme.labelIsDark` today, extended to the
   Light values).
@@ -449,6 +467,16 @@ points and 18 uses of a text style.
 
 - **Nothing is smaller than Caption 2 (23 pt).** Apple's minimum for a
   screen three metres away. Today's 18 to 22 point lines go up or go away.
+- **The sizes and the Medium weight were measured** on the tvOS 27.2
+  simulator (2026-11-14): `UIFont.preferredFont(forTextStyle:)` gives 76,
+  57, 48, 38, 31, 29, 25 and 23 pt in SF Medium for `title1`, `title2`,
+  `title3`, `headline`, `callout`, `body`, `caption1` and `caption2`. SwiftUI's `.title`, `.title2`, `.title3`,
+  `.headline`, `.callout`, `.body`, `.caption` and `.caption2` are meant to
+  be the same styles; that was not measured separately. Two things differ.
+  Subtitle 1 has no system style: `.subheadline` is 29 pt Medium, not 38
+  Regular, so use Headline with a Regular weight where Subtitle 1 is
+  wanted. The line heights are Apple's leading; `UIFont.lineHeight` of the
+  same styles is smaller (Body 34.6, not 36).
 - **No Ultralight, Thin or Light**, and no rounded or heavy display faces.
   The start page's 76-point heavy rounded wordmark goes.
 - **Section titles are sentence case in Callout, primary colour.** The
@@ -958,8 +986,12 @@ gets.
   Vision framework on the TV could offer text and button-like areas as
   targets. Nothing would leave the TV.
 - **The pointer disc, the link ring and the scroll anchor** keep their
-  current drawing; stage 1 moves their sizes and colours into the token
-  module and adds them here.
+  drawing. Their sizes are the `pointer` group of the front matter and
+  their colours `pointer-disc`, `pointer-edge` and `link-ring-outline`. The
+  disc is 34 pt in a 68 pt ring, both edged 3 pt; the link ring is 6 pt
+  wide with a 6 pt gap, a 12 pt corner and a 1.5 pt dark outline; the
+  scroll anchor is 34 pt. Pages are light or dark, so these do not change
+  with the appearance.
 
 ### Teaching
 
@@ -1099,16 +1131,27 @@ are being built separately.
 
 ## Tokens in code
 
-Not built yet; this is the contract stage 1 implements.
+Built in stage 1.
 
-- One dependency-free file in `Packages/BrowserCore` transcribes this
-  front matter, with the Light and the Dark value of every colour. The app, the Top Shelf extension and the UIKit host read
-  it. `Browser/UI/Components.swift`'s `Theme` becomes a thin SwiftUI
-  mapping over it.
-- A BrowserCore test parses this file's front matter and compares it with
-  the module in both directions.
-- A lint fails on `Color(red:`, `UIColor(red:`, `.system(size:` and
-  `cornerRadius:` literals outside the token module.
+- `Packages/BrowserCore/Sources/BrowserCore/DesignTokens.swift`, one
+  dependency-free file, transcribes this front matter, with the Light and
+  the Dark value of every colour. The app and the UIKit host read it.
+  `Browser/UI/Components.swift`'s `Theme` is a thin SwiftUI and UIKit
+  mapping over it, and is the one place that says which appearance the app
+  draws (Dark until stage 7). The Top Shelf extension does not read it yet:
+  its tile layouts are rebuilt in stage 3.
+- `DesignTokensTests` parses this file's front matter and compares it with
+  the module in both directions. `zoom.default-page-zoom` is the exception:
+  it lives in `ZoomSteps`, beside the zoom levels it must be one of.
+- `mise run lint:tokens` (`scripts/lint/design-tokens.py`) fails on a
+  colour literal (`Color(red:`, `UIColor(white:`…), a fixed font size
+  (`.system(size:`, `systemFont(ofSize:`) and a typed corner radius
+  (`cornerRadius: 24`) in `Browser/` and `TopShelf/`. The few uses that
+  stay (icon art drawn at a fraction of its tile, the Top Shelf pictures)
+  are listed, with the reason, in `scripts/lint/design-tokens.allow`.
+- Not covered by that lint: named system colours (`.white`, `.purple`) and
+  the system's `.secondary`. The screens that still use them are restyled
+  in the stages that rebuild them.
 - A change that needs a new colour, size or radius edits this file in the
   same commit.
 - Copies: `Browser/UI/TVDialog.swift` keeps its own numbers, because it
@@ -1116,10 +1159,34 @@ Not built yet; this is the contract stage 1 implements.
   used. The phone remote's panel (HTML) has its own design and is not
   covered here.
 
-Linter: `@google/design.md` has not been run on this file; the repo does
-not have it installed. The front matter adds two groups the spec may not
-know, `focus`, `motion` and `zoom`, and uses `rgba()` values. Stage 1 runs the
-linter and records its version, date and warnings here.
+Linter: `@google/design.md` 0.4.0 (published 2026-07-27 by Google's
+release account, repository google-labs-code/design.md, Apache-2.0; the
+tarball's sha512 matched the registry's) was run by hand on 2026-11-14,
+with Node 24, in a macOS sandbox with network and file writes denied:
+`lint --format json DESIGN.md`, on the file as it was in commit `9841225`.
+The result was 0 errors, 70 warnings and 1 info:
+
+- 68 warnings said a colour is "defined but never referenced by any
+  component": the accents, the monograms, every `-dark` value and the other
+  colours the code reads directly. Expected: the spec has no Dark mode, and
+  the components name the Light tokens.
+- 1 warning, on `address-field`: `#000000` on `#0000000f` is 1.00:1. The
+  linter does not composite a translucent fill over the glass under it, so
+  the number is not the real contrast. Glass contrast is checked on the TV
+  in stage 7.
+- 1 warning on `motion`: it is not a key the spec knows, so the linter's
+  export commands ignore it. `focus` and `zoom` were not flagged.
+
+The front matter has four groups the spec may not know (`focus`, `motion`,
+`pointer` and `zoom`; `pointer` came after that run) and uses `rgba()`
+values. Since the same day (owner's decision) the package is a pinned dev
+dependency in `scripts/package.json`, and `mise run lint:design`, part of
+`mise run lint`, runs it and fails on its errors only. With the pointer
+group it reports 0 errors, 77 warnings and 1 info: six more unreferenced
+colours (the pointer's) and `pointer` as a key the spec does not know.
+Its nine runtime
+dependencies are installed with it, but its bundled `dist/index.js` imports
+only Node's built-in modules, so none of them is loaded.
 
 ## Do's and Don'ts
 

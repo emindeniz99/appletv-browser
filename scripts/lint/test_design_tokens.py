@@ -1,0 +1,85 @@
+"""Tests for design-tokens.py: a colour, font size or corner radius typed into a view must fail, and
+the tokens' own use must not. A lint that passes everything would let the values drift from DESIGN.md
+unseen, so each rule has a line it must refuse and a line it must accept."""
+
+import importlib.util
+import pathlib
+import unittest
+
+spec = importlib.util.spec_from_file_location("design_tokens", pathlib.Path(__file__).with_name("design-tokens.py"))
+tokens = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tokens)
+
+
+def check(source: str, allow: str = "", path: str = "Browser/UI/Test.swift") -> list[str]:
+    return tokens.problems({path: source}, allow)
+
+
+class DesignTokensLintTests(unittest.TestCase):
+    def test_colour_literals_fail(self):
+        for line in (
+            "Color(red: 0.05, green: 0.06, blue: 0.11)",
+            "UIColor(red: 1, green: 0, blue: 0, alpha: 1)",
+            "UIColor(white: 0.15, alpha: 0.55)",
+            "Color(white: 0.1)",
+            "Color(.sRGB, red: 0.1, green: 0.2, blue: 0.3)",
+        ):
+            self.assertEqual(len(check(line + "\n")), 1, line)
+
+    def test_colours_read_from_a_value_pass(self):
+        # SiteColor is data read from a page, and the tokens' own conversion passes numbers by name.
+        for line in (
+            "Color(red: red, green: green, blue: blue)",
+            "UIColor(red: components.red, green: components.green, blue: components.blue, alpha: alpha)",
+            "Color(.sRGB, red: components.red, green: components.green, blue: components.blue, opacity: alpha)",
+            "Theme.color(.neutral)",
+            ".foregroundStyle(.white)",
+        ):
+            self.assertEqual(check(line + "\n"), [], line)
+
+    def test_fixed_font_sizes_fail(self):
+        for line in (
+            ".font(.system(size: 24, weight: .semibold))",
+            ".font(.system(size: size * 0.48))",
+            "label.font = .systemFont(ofSize: 30, weight: .semibold)",
+            "label.font = UIFont.boldSystemFont(ofSize: 30)",
+        ):
+            self.assertEqual(len(check(line + "\n")), 1, line)
+
+    def test_text_styles_pass(self):
+        for line in (".font(.body)", "label.font = .preferredFont(forTextStyle: .callout)", ".font(.body.monospaced())"):
+            self.assertEqual(check(line + "\n"), [], line)
+
+    def test_typed_radii_fail(self):
+        for line in (
+            "RoundedRectangle(cornerRadius: 24, style: .continuous)",
+            "layer.cornerRadius = 12",
+            ".buttonBorderShape(.roundedRectangle(radius: 24))",
+        ):
+            self.assertEqual(len(check(line + "\n")), 1, line)
+
+    def test_radii_from_a_value_pass(self):
+        for line in (
+            "RoundedRectangle(cornerRadius: RadiusToken.lg.radius, style: .continuous)",
+            "layer.cornerRadius = bounds.height / 2",
+            "RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous)",
+            ".buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))",
+        ):
+            self.assertEqual(check(line + "\n"), [], line)
+
+    def test_a_comment_naming_the_pattern_passes(self):
+        self.assertEqual(check("let x = 1  // never .system(size: 24) or Color(red: 1)\n"), [])
+
+    def test_the_system_alert_imitation_is_exempt(self):
+        self.assertEqual(check(".font(.system(size: 38))\n", path="Browser/UI/TVDialog.swift"), [])
+
+    def test_an_allow_entry_covers_one_line_and_an_unused_one_fails(self):
+        line = ".font(.system(size: size * 0.48))"
+        allow = f"Browser/UI/Test.swift | {line}\n"
+        self.assertEqual(check(line + "\n", allow), [])
+        self.assertEqual(len(check(line + "\n" + line + "\n", allow)), 1)
+        self.assertEqual(len(check("let x = 1\n", allow)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -184,7 +184,7 @@ private struct TabCard: View {
                         FaviconView(url: url, size: 90, allowsNetwork: !tab.isPrivate)
                     } else {
                         Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
-                            .font(.system(size: 60)).foregroundStyle(.secondary)
+                            .font(.title2).foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
                     // Private cards sit a few shades darker, with a purple wash.
@@ -195,13 +195,13 @@ private struct TabCard: View {
                     }
                 }
                 .overlay(alignment: .topLeading) {
-                    if tab.isPrivate { PrivatePill(fontSize: 18).padding(12) }
+                    if tab.isPrivate { PrivatePill(font: .caption2).padding(12) }
                 }
                 .frame(width: 380, height: 214)
                 .clipped()
                 HStack(spacing: 12) {
                     if isSelected { Circle().fill(Theme.accent).frame(width: 12, height: 12) }
-                    Text(tab.displayTitle).font(.system(size: 22, weight: .semibold)).lineLimit(1)
+                    Text(tab.displayTitle).font(.caption2).lineLimit(1)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 14)
@@ -260,7 +260,7 @@ struct BookmarksView: View {
                 }
                 .scrollClipDisabled()
                 Text("Press and hold a bookmark for more options.")
-                    .font(.system(size: 22))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 40)
             }
@@ -354,11 +354,11 @@ struct HistoryView: View {
             FaviconView(url: entry.url, size: 56)
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title)
-                    .font(.system(size: 28, weight: .medium)).lineLimit(1)
-                Text(entry.url.absoluteString).font(.system(size: 20)).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.body).lineLimit(1)
+                Text(entry.url.absoluteString).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text(entry.lastVisited, style: .time).font(.system(size: 22)).foregroundStyle(.secondary)
+            Text(entry.lastVisited, style: .time).font(.caption2).foregroundStyle(.secondary)
         }
         .padding(.vertical, 6)
     }
@@ -400,8 +400,8 @@ struct HistoryView: View {
 func emptyState(icon: String, text: LocalizedStringKey) -> some View {
     VStack(spacing: 26) {
         Spacer()
-        Image(systemName: icon).font(.system(size: 90)).foregroundStyle(.secondary)
-        Text(text).font(.system(size: 30)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Image(systemName: icon).font(.title).imageScale(.large).foregroundStyle(.secondary)
+        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
         Spacer()
     }
     .frame(maxWidth: .infinity)

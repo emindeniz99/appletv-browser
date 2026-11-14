@@ -64,26 +64,26 @@ struct StartPageView: View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(AppInfo.displayName)
-                    .font(.system(size: 76, weight: .heavy, design: .rounded))
+                    .font(.title)
                     .foregroundStyle(
                         LinearGradient(colors: [.white, Theme.accent], startPoint: .leading, endPoint: .trailing))
                 if isPrivate {
                     HStack(spacing: 16) {
-                        PrivatePill(fontSize: 24)
+                        PrivatePill(font: .caption)
                         Text("Pages in this tab leave no history, cookies or saved tabs.")
-                            .font(.system(size: 26, weight: .medium))
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 } else {
                     Text(greeting)
-                        .font(.system(size: 28, weight: .medium))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                 }
             }
             Spacer()
             TimelineView(.periodic(from: .now, by: 15)) { context in
                 Text(context.date, style: .time)
-                    .font(.system(size: 54, weight: .semibold, design: .rounded))
+                    .font(.title2)
                     .monospacedDigit()
             }
         }
@@ -101,12 +101,12 @@ struct StartPageView: View {
     private var searchButton: some View {
         Button(action: onSearch) {
             HStack(spacing: 24) {
-                Image(systemName: "magnifyingglass").font(.system(size: 34, weight: .semibold))
+                Image(systemName: "magnifyingglass").font(.headline)
                     .accessibilityHidden(true)
                 Text("Search \(settings.searchEngine.name) or enter a website")
-                    .font(.system(size: 32, weight: .medium))
+                    .font(.callout)
                 Spacer()
-                Image(systemName: "mic.fill").font(.system(size: 28)).foregroundStyle(.secondary)
+                Image(systemName: "mic.fill").font(.body).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 40)

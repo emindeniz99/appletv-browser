@@ -58,7 +58,7 @@ struct GuestAvatarView: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(white: 0.32))
+            Circle().fill(Theme.color(.monogramNeutral))
             Image(systemName: "questionmark")
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(.white)
@@ -110,7 +110,7 @@ struct ProfilePickerView: View {
             PanelBackground()
             VStack(spacing: 70) {
                 Text(String(localized: "profiles.picker.title", defaultValue: "Who's browsing?"))
-                    .font(.system(size: 64, weight: .bold))
+                    .font(.title3)
                 HStack(alignment: .top, spacing: 50) {
                     ForEach(profiles.list.profiles) { profile in
                         card(profile)
@@ -206,7 +206,7 @@ struct ProfilePickerView: View {
             ProfileCardLabel(name: String(localized: "profiles.add", defaultValue: "Add Profile"), hasPIN: false) {
                 ZStack {
                     Circle().strokeBorder(.white.opacity(0.6), lineWidth: 4)
-                    Image(systemName: "plus").font(.system(size: 64, weight: .semibold))
+                    Image(systemName: "plus").font(.title2)
                 }
                 .frame(width: 160, height: 160)
             }
@@ -242,14 +242,14 @@ private struct ProfileCardLabel<Avatar: View>: View {
                 .overlay(alignment: .bottomTrailing) {
                     if hasPIN {
                         Image(systemName: "lock.fill")
-                            .font(.system(size: 28, weight: .bold))
+                            .font(.body)
                             .foregroundStyle(.white)
                             .padding(12)
                             .background(.black.opacity(0.7), in: Circle())
                     }
                 }
             Text(verbatim: name)
-                .font(.system(size: 30, weight: .semibold))
+                .font(.callout)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .frame(width: 220)
