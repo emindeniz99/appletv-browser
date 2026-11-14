@@ -246,7 +246,9 @@ Apple TV and pushed before the next starts. Open bugs
    `mise run gate` and leaves the app usable; the old menu stays until
    6f ends. Stages 6a to 6f build and check Dark only; 6g turns Light on
    and checks it once (owner, 2026-11-14).
-6a. **Design stage 1: tokens.** Not started. One token module in
+6a. **Design stage 1: tokens.** Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-1.md`](roadmap/done/2026-11-14-design-stage-1.md).
+   One token module in
    BrowserCore that transcribes `DESIGN.md`'s front matter, with a Light
    and a Dark value for every colour and a test that compares the two
    files in both directions. The app stays Dark only and reads the Dark
