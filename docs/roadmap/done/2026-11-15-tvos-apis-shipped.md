@@ -29,6 +29,11 @@ built on 2026-11-14 and 15 on `feat/tvos-apis-shipped`. Described in
   downloads. If playback must win over them, the lever is the block-list
   session's `networkServiceType` (`.background`), which may also slow a
   refresh the owner starts; not done without the owner's say.
+- **Scroll edge effect (#2, added by the coordinator):** probed behind
+  `-WBScrollEdgeEffect YES`, off by default. It draws over WebKit's tiles
+  and looks right on a white and a dark page, but washes out a page's fixed
+  header and shows its words through the toolbar. It does not let
+  `chrome-tint` go lighter. Stage 7 decides whether it ships.
 - **Accent colour (27 SDK):** the asset catalog has none. The start page,
   the menu and Settings showed white and grey labels in the 27.2
   simulator; nothing to fix.
@@ -39,5 +44,5 @@ Tests: `GeneratedSubtitlesTests`, `ReducedResourceUseTests`,
 (only the launch flag), and the held conversion running on the change
 notification rather than at the next launch.
 
-Commits: `ae449d6`, `a81fe4d`, `3ce9d44` and the docs commit that adds
-this file.
+Commits: `ae449d6`, `a81fe4d`, `3ce9d44`, the docs commit that adds this
+file (`6234983`), and after main was merged in, `356f846` and its docs commit.

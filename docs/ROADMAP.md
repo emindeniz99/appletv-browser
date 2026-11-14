@@ -371,8 +371,11 @@ Apple TV and pushed before the next starts. Open bugs
      the app. Still for the TV in stage 7: whether generated subtitles
      appear on top of a page's own.
    - After the toolbar merges and before stage 7's tint pick: the scroll
-     edge effect under the toolbar and the reading pill (#2), since it may
-     change how light the tint can go.
+     edge effect under the toolbar and the reading pill (#2). Probed
+     2026-11-15, behind `-WBScrollEdgeEffect YES`
+     ([`engine.md`](engine.md#the-scroll-edge-effect-under-the-toolbar)):
+     right on plain pages, wrong on a page's fixed header, and no change to
+     how light the tint can go. Stage 7 decides whether it ships.
    - With the Control Center bug: a bare app with only a `MediaSession`
      (#7) beside the bare `AVPlayerViewController` app its next step
      already plans

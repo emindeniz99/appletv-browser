@@ -4549,6 +4549,33 @@ Filters say "Its server offers only TLS 1.0 or 1.1, and the app needs TLS
 reason in English. The phone gets no reason for an add-on install it asked
 for (it hears only that the sheet closed), as for any other install failure.
 
+## The scroll edge effect under the toolbar
+
+tvOS 26's `UIScrollView.topEdgeEffect` with the soft style, and a
+`UIScrollEdgeElementContainerInteraction` on the toolbar's host view and
+on the reading pill so UIKit knows what floats over the shown web view's
+scroll view (`BrowserViewController.applyScrollEdgeEffect`). Off unless
+the launch flag `-WBScrollEdgeEffect YES` asks for it.
+
+In the simulator (tvOS 27.2, 2026-11-15, `-WBScrollEdgeEffect YES`,
+pages scrolled 600 points so text sits under the bar): the effect draws
+over WebKit's tiles. On a white and on a dark page of text the lines under
+the toolbar and under the reading pill blur and fade into the page's own
+background, as in the system's apps. On a page with its own fixed header
+(a red bar 120 points tall) it looks wrong: the top of the header washes
+out to pink, and the header's own words show through the toolbar's glass,
+which without the effect hides them. UIKit treats the fixed header as
+content scrolled under the edge. With the toolbar and the pill hidden the
+effect is gone, so it never blurs a page nobody covers.
+
+For the tint (DESIGN.md, `chrome-tint`): the effect fades what is under
+the bar into the page's background colour; it does not change that colour.
+A white label over a white page is the case the tint is measured for, and
+it stays as it was, so the effect does not let the tint go lighter. It does
+take the page's text out from behind the labels. Whether it ships, and
+what to do about fixed headers, is the owner's pick in stage 7; the
+comparison shots are outside the repository.
+
 ## What the simulator proved
 
 On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime

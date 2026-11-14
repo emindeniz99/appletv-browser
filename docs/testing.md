@@ -1028,6 +1028,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBHistoryMergeAt <n>` | history merges hot into cold when hot holds n pages instead of 250, and keeps a fifth of n as copies (50 of 250), for that launch; logs `Store: history merged` with the times ([`storage.md`](storage.md#history-hot-and-cold)) |
 | `-WBTestPurgeCaches YES` | empties `Library/Caches` and `tmp` at launch, before anything opens a file there, as tvOS may while the app is not running; logs `Test purge: removed <n> items` (`StorageSurvivalTests`). On the TV it also takes the owner's site storage, compiled block lists and any add-on marked Only in Cache |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
+| `-WBScrollEdgeEffect YES` | the scroll edge effect under the toolbar and the reading pill, a probe left off by default ([`engine.md`](engine.md#the-scroll-edge-effect-under-the-toolbar)) |
 | `-WBReducedResourceUsage YES` | the app behaves as while tvOS 27 prefers reduced resource usage: no tab snapshots, idle extension pages stop sooner, a slower Let Clicks Through sweep, block-list conversions held ([`engine.md`](engine.md#doing-less-when-the-system-asks)) |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 
