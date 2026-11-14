@@ -1,8 +1,8 @@
 # A browser Apple would ship on Apple TV: reasoning and plan
 
-Proposed 2026-11-12 and agreed with the owner in three rounds, on
-2026-11-12, 2026-11-13 and 2026-11-14. Where the rounds differ, the later
-one stands; the two dated sections at the end are the decision log.
+Proposed 2026-11-12 and agreed with the owner in four rounds, on
+2026-11-12, 2026-11-13 and twice on 2026-11-14. Where the rounds differ, the later
+one stands; the three dated sections at the end are the decision log.
 Nothing here is built. The rules are in [`DESIGN.md`](../../DESIGN.md); this page says
 why each was chosen, what was rejected, what the owner decided, and in
 which order to build it. The drawn screens are in
@@ -40,7 +40,7 @@ measured.
 
 ## Decisions
 
-Each row: the decision as it stands after all three rounds, what in the
+Each row: the decision as it stands after all four rounds, what in the
 research led to it, and what in today's app it fixes.
 
 | # | Decision | Research | Fixes today |
@@ -48,7 +48,7 @@ research led to it, and what in today's app it fixes.
 | 1 | One floating glass toolbar: Sidebar, Back, Forward, the address field (page menu, host, page offer, Reload), Share, New Tab, Tabs | visionOS 27's toolbar has this order, with three groups in one capsule [V1, V2]. iPadOS 26's Separate layout has the same groups [I1] | No persistent chrome; address, tabs and navigation sit in a full-screen menu of 46 buttons |
 | 2 | Icon-only controls; the focused one's name shows under the toolbar | visionOS shows a symbol's label when you look at it [H-eyes]; tvOS always has a focused item | The owner's rule "every button has a text label" (2026-11-07) made 124 × 100 pt tiles, which is why the menu fills the screen |
 | 3 | On a page the toolbar shrinks to a pill with the site's name. It shows while a page loads and when the site changes, then hides | iOS 26 collapses the address bar to a host pill while you read [I2]. tvOS's tab bar scrolls away with content [H-tab]. The player hides its controls when idle | The status capsule exists but also carries the mode name and the blocked count |
-| 4 | Up at the top of the page raises the toolbar; Play/Pause is the shortcut and cycles page, toolbar, sidebar, page; Back on a tab's first page raises it too when no other tab opened the tab | tvOS: Back returns focus to the tab bar, and moving up at the top reaches it [H-tab, H-remote]. Play/Pause already opens the menu here | While page media plays tvOS keeps Play/Pause, so the menu cannot open (docs/bugs/2026-11-08-held-play-pause-missed.md). Two of the three ways do not need that button |
+| 4 | Play/Pause raises the toolbar and cycles page, toolbar, sidebar, page; a fresh swipe up at the top of the page raises it too, and so does Back on a tab's first page when no other tab opened the tab | tvOS: Back returns focus to the tab bar, and moving up at the top reaches it [H-tab, H-remote]. Play/Pause already opens the menu here | While page media plays tvOS keeps Play/Pause, so the menu cannot open (docs/bugs/2026-11-08-held-play-pause-missed.md). Two of the three ways do not need that button |
 | 5 | Glass surfaces with plain buttons on them and a darker well for the address; one capsule or three groups is compared on the TV; untinted system glass first | "Never glass on glass", glass only on controls [H-mat]. visionOS: don't stack lighter materials [H-mat] | Glass buttons in a `GlassEffectContainer` flashed white on focus moves (docs/bugs/2026-11-08-menu-flash.md) |
 | 6 | A sidebar on the leading edge that lists the open tabs: profile (from the second profile on), a Tabs and Private switch, New Tab, the tab rows, then Bookmarks, History, Settings | visionOS and iPadOS Safari sidebars [V1, I3]; the TV, Music and Podcasts apps on tvOS [T1]. Profiles switch from the top-left name on iPadOS [I4] | No sidebar; destinations are ten LIBRARY buttons in the menu and a Browse row on the start page |
 | 7 | All Tabs: four 16:9 cards a row, focus on the current tab, the same switch in the header, close from the held menu, Play/Pause returns to the page | visionOS 1's row of large thumbnails with a header [V3]; iPadOS 27's grid with a segmented switch [I3]; tvOS shelves [T2]. visionOS staged its close button after accidental closes [W303] | All Tabs opens on the first card; private cards are tinted purple; the swipe-up close fights Up |
@@ -59,11 +59,11 @@ research led to it, and what in today's app it fixes.
 | 12 | Focus is the system's lift and light platter; selected is an accent wash, a checkmark or a dot | tvOS focus states: unfocused, focused, highlighted, selected, unavailable [H-focus]. visionOS shows "toggled" as a white circle [H-btn], which is tvOS's focus look | A switch that is on is a full accent tile; with the Classic (white) accent it is close to a focused tile |
 | 13 | Private is grey chrome and the word "Private", no purple | visionOS: the Private group turns the background grey [V5]. No source for iPadOS 26/27's private tint; for tvOS this is an **inference** | Purple pill, purple capsule, purple-tinted thumbnails; the search screen has no private look at all |
 | 14 | Apple's tvOS text styles, nothing under 23 pt, text styles in code | The published sizes; tvOS 27's Larger Text and Apple's example of shelves going from six to four columns [T5, T6] | Fixed sizes from 18 to 140 pt; much 18 to 22 pt text |
-| 15 | Light and Dark, following the system, from stage 1 | Apple's apps follow the system's appearance. The first proposal was dark only, to halve the checking; the owner chose both | Dark only today |
+| 15 | Light and Dark, following the system: both values in the tokens from stage 1, Light turned on in stage 7 | Apple's apps follow the system's appearance. The first proposal was dark only, to halve the checking; the owner chose both, then chose to check Light once, on the finished screens | Dark only today |
 | 16 | Tokens in one module, with a parity test | The Stack design contract | `Theme` holds three things; the backdrop is duplicated; literals in most views |
 | 17 | Dialogs are tvOS's own alerts, unstyled; the app's `TVDialog` is only the fallback | The owner's choice (2026-11-12): the exact system look. The phone remote cannot press a system alert by itself (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), so a private trigger, checked at run time, runs the pressed button (landed with merge `04d06f6`), and `TVDialog` stays for when it is missing. This design changed twice on the day: system alerts, then `TVDialog`, then system alerts again | Nothing to restyle |
-| 18 | Smart focus is the default way to use a page; the pointer is asked for, per site | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
-| 19 | Default Page Zoom 175% | Text sized for three metres (the report's ninth principle: body text near 29 pt). The owner's sites fit at that size | 100% |
+| 18 | Smart focus is the default way to use a page if the owner's ten most-used sites pass a trial; held Select switches a page to the pointer and back, and Pointer Mode keeps a site's choice | Apple's guidance prefers focus to a pointer [H-focus]; visionOS turns a page's links and buttons into regions to look at [V1] | The pointer is the default and Links mode one of four modes behind a held Select |
+| 19 | Default Page Zoom 175%, with a page too wide for it fitted once and remembered | Text sized for three metres (the report's ninth principle: body text near 29 pt). The owner's sites fit at that size | 100% |
 
 ## What each of today's 46 menu buttons becomes
 
@@ -146,6 +146,20 @@ Bookmarks, History and Settings.
   moves toward the page, so a press meant to leave the grid would close a
   tab.
 - **Dark only.** See decision 15.
+- **Up at the top as the main way to the toolbar.** The owner chose it on
+  2026-11-14 and reversed it the same day: it rests on knowing the page is
+  at its top, and a scroll that reaches the top would raise the toolbar by
+  accident. Play/Pause is the main way; Up needs a fresh swipe.
+- **Light checked from stage 1.** Every screen would be checked twice
+  while it still changes. The tokens carry both values; Light turns on in
+  stage 7.
+- **A visible Close row in All Tabs.** The holds stay; a one-time hint
+  teaches "Hold Select to close a tab".
+- **The pointer only through the page menu.** When smart focus fails on a
+  page the pointer was three menus away; held Select now switches the page.
+- **Deleting a profile everywhere with no way back.** One slip on one TV
+  would lose the profile on all of them; the TV that deleted it keeps it
+  for 30 days.
 - **Back closes the tab whenever other tabs exist**, as today. The owner
   chose Safari's rule: only a tab that another tab opened (answer 2).
 - **The Left edge opens the sidebar**, as in the TV app. Not rejected:
@@ -189,6 +203,9 @@ Settled since the first version of this list:
 - **The 10 s toolbar timer** is gone.
 - **Back on an empty tab** is decided: it closes the tab when there are
   others and leaves the app when it is the only one.
+- **Held Select on a page** switches that page to the pointer and back.
+- **Which is the main way to the toolbar:** Play/Pause. Up needs a fresh
+  swipe at the top, so a scroll cannot raise the toolbar.
 
 Still open:
 
@@ -198,20 +215,32 @@ Still open:
   every corner radius and the focus scale factors are ours
   (**inference**), derived from those numbers and the concentric rule.
 - **The Light values.** The Light colours are chosen by arithmetic to
-  reach 4.5:1; nobody has seen them on a TV. The Light accents are new
-  values, not the ones the app has.
+  reach 4.5:1; nobody sees them on a TV before stage 7, and the app stays
+  Dark only until then. The Light accents are new values, not the ones
+  the app has.
+- **The pass mark.** "The owner's ten most-used sites work without the
+  pointer" needs the list of ten and what counts as working; the owner
+  sets both at the trial.
+- **Dragging.** Held Select grabs a draggable thing today. With held
+  Select switching to the pointer and back, how a slider or a map is
+  dragged in the pointer is not decided.
+- **Recently Deleted.** Whether a profile with a PIN goes there too and
+  asks for its PIN on Restore, and what happens when a restored profile's
+  name is taken, are not decided. The data kept for 30 days counts
+  against the storage limits in [`storage.md`](../storage.md).
+- **How far the automatic fit goes.** A very wide page would be fitted
+  to a small zoom; no lower limit is set.
 - **Untinted glass over a page.** Whether labels on the system's glass
   reach 4.5:1 over a white page in Dark and a black page in Light needs
   the TV. The tint tokens are the fallback.
 - **One capsule or three groups, and the wide or the narrow sidebar.**
   The owner picks on the TV.
 - **"Up at the top".** It depends on knowing that the scroller under the
-  pointer or the highlight is at its top. A sticky header or an unusual
-  scroller may fool it. It is now the main way to the toolbar, so a
-  misfire matters more than before; Play/Pause and Back remain.
-- **Smart focus.** What held Select does, long text without links, custom
-  video players, overlays and iframes are settled by a trial on the
-  owner's sites. Whether tvOS lets an app play the focus click is
+  pointer or the highlight is at its top, and that the swipe began there.
+  A sticky header or an unusual scroller may fool it. Play/Pause is the
+  main way, so a misfire costs less than before.
+- **Smart focus.** Long text without links, custom video players,
+  overlays and iframes are settled by a trial on the owner's sites. Whether tvOS lets an app play the focus click is
   unchecked. Whether a highlight can slide and take an element's shape
   smoothly inside a web view is unchecked.
 - **The marquee on a focused tab row.** UIKit has it for a label; whether
@@ -245,20 +274,25 @@ in [`ROADMAP.md`](../ROADMAP.md) as entries 6a to 6g of Next, which is the
 plan of record; this section adds the files, the risks and the docs and
 tests each stage changes.
 
-Light and Dark run through every stage: each screen a stage touches is
-checked in both.
+Stages 1 to 6 build and check Dark only. The tokens carry a Light value
+from stage 1; stage 7 turns Light on and checks it once.
 
 ### Stage 1: tokens
 
 - **Scope.** The token module with a Light and a Dark value for every
-  colour, and its parity test. The app stops forcing Dark and follows the
-  system. Text styles in place of fixed sizes; the radius and colour
+  colour, and its parity test. The app stays Dark only and reads the Dark
+  values. Text styles in place of fixed sizes; the radius and colour
   literals replaced; the duplicate backdrop removed. No screen changes its
   structure. Screens will shift a little: 18 to 22 pt text becomes 23 or
   25 pt.
-- **One line of behaviour.** Default Page Zoom goes from 1.0 to 1.75 in
-  `BrowserSettings`' registered defaults; 1.75 is already a `ZoomSteps`
-  level. A profile that never changed the setting gets the new default.
+- **Page zoom.** Default Page Zoom goes from 1.0 to 1.75 in
+  `BrowserSettings`' registered defaults, one line; 1.75 is already a
+  `ZoomSteps` level. A profile that never changed the setting gets the new
+  default. With it comes the automatic fit: a page wider than the screen
+  at the default zoom is fitted to the width once, after it loads, and the
+  result is kept as the site's zoom (`FitToWidth` and `SiteZooms` in
+  BrowserCore, tested there; a private tab keeps it in `PrivateSession`).
+  A site whose zoom the owner set is left alone.
 - **Files.** New `Packages/BrowserCore/Sources/BrowserCore/DesignTokens.swift`
   and its test (parses `DESIGN.md`'s front matter, both directions).
   `AccentTheme` gains the Light values. `Browser/UI/Components.swift`
@@ -274,9 +308,10 @@ checked in both.
   `mise run lint`. The first run of `@google/design.md`, by hand, its
   version and warnings recorded in `DESIGN.md` (a pinned dev dependency
   only after its release is seven days old).
-- **Risk.** Medium, up from low: every screen now has a Light look nobody
-  has seen, and views that assumed white text will show it. Text that
-  grows can truncate: check Turkish.
+- **Risk.** Low again. Only Dark is on screen, so the Light values cannot
+  break a view yet. Text that grows can truncate: check Turkish. The
+  automatic fit is the part to watch: it must not fight a zoom the owner
+  chose, and it must run once.
 - **Docs.** `DESIGN.md` gains the pointer's tokens. `TARGET.md`'s Liquid
   Glass row links to `DESIGN.md`. `engine.md` (Page zoom) for the new
   default.
@@ -291,9 +326,10 @@ checked in both.
   red; the Profiles header matches the others; the new profile's name
   field gets a placeholder; the PIN pad's bottom row joins the grid.
   Deleting a synced profile asks with "This deletes the profile on all
-  your Apple TVs". Making the deletion reach the other TVs is storage
-  work; this plan does not schedule it, and the roadmap has no entry for
-  it yet.
+  your Apple TVs", and Settings gains the Recently Deleted list with
+  Restore. This stage draws them; the deletion reaching the other TVs and
+  the 30 days of kept data are storage work, in the roadmap's iCloud
+  paragraph.
 - **Files.** `Browser/UI/Components.swift`, `SettingsView.swift`,
   `AdBlockingView.swift`, `SearchEnginesView.swift`,
   `UserscriptsView.swift`, `ExtensionsView.swift`, `MyFiltersView.swift`,
@@ -337,7 +373,8 @@ checked in both.
 
 - **Scope.** All Tabs: the header with the "N Tabs | Private N" switch,
   focus on the current tab, Close Tab first in the held menu, Play/Pause
-  returns to the page, no swipe-up close. The switch is one control,
+  returns to the page, no swipe-up close, and the one-time hint "Hold
+  Select to close a tab" the first time it opens. The switch is one control,
   written so the sidebar reuses it in stage 6 and tab groups can join it
   later. One tab order, kept in BrowserCore, that the sidebar will share.
   Bookmarks as site tiles on the shared cell; History as a list in the
@@ -383,10 +420,11 @@ The large one. Four branches, each merged on its own:
   controller over the page, not presented modally, so page media plays on
   under it. A state machine in BrowserCore (`hidden`, `pill`, `expanded`,
   `expanded with the sidebar`, with the inputs as events and no idle
-  timer) and a pure "what does Back do" function, both tested there. Up
-  at the top raises the toolbar when the scroller under the pointer or
-  the highlight is at its top (`PageScroll`). Play/Pause takes the first
-  step of its cycle. A tab records which tab opened it (a link in a new
+  timer) and a pure "what does Back do" function, both tested there. Play/Pause
+  raises the toolbar and takes the first step of its cycle. Up raises it
+  too, only for a swipe that starts while the scroller under the pointer
+  or the highlight is already at its top (`PageScroll`); a swipe that
+  scrolls to the top raises nothing. A tab records which tab opened it (a link in a new
   tab, `window.open`, New Tab until the tab loads a page), in memory
   only; Back on a first page returns there, else raises the toolbar, and a
   consecutive Back leaves the app. The status capsule becomes the pill:
@@ -398,18 +436,23 @@ The large one. Four branches, each merged on its own:
   the tab rows, the pinned Bookmarks, History and Settings; the profile
   row only from the second profile on; focus on the current tab; the
   focused tab's saved picture behind it; the held menu with Move; focus
-  to the next row after a close. The toolbar moves beside it. Play/Pause
+  to the next row after a close; the one-time hint "Hold Select to close a
+  tab" the first time it opens. The toolbar moves beside it. Play/Pause
   takes the second and third steps of its cycle. The Share menu.
 - **6c, smart focus.** First the trial on the owner's sites on the TV,
-  with the current modes still in the code: what held Select does, long
-  text, custom players, overlays, iframes. Then smart focus becomes what
-  a new profile gets: the sliding highlight, the focus click if tvOS
+  with the current modes still in the code: long text, custom players,
+  overlays, iframes. The pass mark: the owner's ten most-used sites work
+  without the pointer. Held Select switches a page to the pointer and
+  back in either outcome; a new page starts in smart focus unless the
+  site's Pointer Mode says otherwise. If the trial passes, smart focus
+  becomes what a new profile gets: the sliding highlight, the focus click if tvOS
   allows it, scrolling when no link lies that way, Scroll mode folded in,
   the pointer and Clicks Only through Pointer Mode per site.
 - **6d, remove the menu.** `BrowserMenuView.swift` goes, with `MenuRows`,
   `RecentTabs` and the menu's part of `MenuFocusMemory`. The Remote
   Controls Guide is rewritten, stops opening at first launch and stays in
-  Settings; the one-time hint replaces it. The temporary button goes.
+  Settings; the one-time hint "Press Play/Pause for the toolbar" replaces
+  it. The temporary button goes.
 
 - **Files.** `Browser/Browser/BrowserViewController.swift`
   (`handlePlayPause`, `handlePlayPauseHold`, the Back chain in
@@ -444,8 +487,10 @@ The large one. Four branches, each merged on its own:
 
 ### Stage 7: accessibility and the TV
 
-- **Scope.** Larger Text column drops, Reduce Transparency, Increase
-  Contrast and Reduce Motion on every screen, in Light and in Dark;
+- **Scope.** Light turns on: the app follows the system's appearance,
+  and every screen is checked in Light once. Larger Text column drops,
+  Reduce Transparency, Increase Contrast and Reduce Motion on every
+  screen, in Light and in Dark;
   VoiceOver names for the toolbar and the tab rows. On the TV, with the
   owner: untinted glass measured over a white and a black page, and the
   tint added only where it fails; one capsule against three groups; the
@@ -453,7 +498,9 @@ The large one. Four branches, each merged on its own:
   the sidebar; Up at the top on the owner's sites; the pill's 4 s.
 - **Research that may follow.** The Vision fallback for pages with
   nothing to focus.
-- **Risk.** Low, but it is the stage that proves the others.
+- **Risk.** Medium, up from low: Light arrives here in one piece, with
+  values nobody has seen on a screen, and it is the stage that proves the
+  others.
 - **Docs.** A done entry in `docs/roadmap/done/`; `DESIGN.md` records
   the picks.
 
@@ -545,7 +592,8 @@ carry them; nothing here is built.
   TV fails. One capsule or three glass groups: compare both on the TV.
 - **Left at the leading edge opens the sidebar:** to try in stage 7.
 - **Light and Dark:** follow the system's appearance from stage 1; tokens get
-  light and dark values.
+  light and dark values. *Changed on 2026-11-14: the tokens get both in
+  stage 1, the app turns Light on in stage 7.*
 - **Tabs in the sidebar:** the sidebar lists the open tabs. Top to bottom:
   profile; a segmented switch "N Tabs | Private N" (the same control as the
   All Tabs header, built so tab groups can join it later); New Tab; the tab
@@ -586,7 +634,8 @@ The owner accepted all eight suggestions and set the page zoom to 175%.
 
 - **Toolbar access:** Up at the top of the page is the main way to raise
   the toolbar, and Play/Pause is a shortcut. Up also works while a video
-  plays, when Play/Pause belongs to the video.
+  plays, when Play/Pause belongs to the video. *Reversed later the same
+  day: Play/Pause is the main way; see the next section.*
 - **Start page:** Continue Watching comes first when it holds anything,
   Favorites after it.
 - **Smart focus feel:** each move plays the tvOS focus click, and the
@@ -595,7 +644,8 @@ The owner accepted all eight suggestions and set the page zoom to 175%.
   moves in silence.
 - **Teaching:** no tutorial screen. The Remote Controls Guide stops opening
   at a profile's first launch and stays in Settings; a short hint shows
-  once instead, such as "Swipe up for the toolbar".
+  once instead, such as "Swipe up for the toolbar". *The hint now
+  teaches Play/Pause; see the next section.*
 - **Launch:** the app opens on the last tab, where the owner left it. The
   start page shows only in a new tab.
 - **Profiles:** the profile row and switcher stay hidden until a second
@@ -615,3 +665,39 @@ The owner accepted all eight suggestions and set the page zoom to 175%.
   else. The owner left this to us: one meaning per button beats a hidden
   shortcut on one screen. Open in New Tab, Play/Pause's job there since
   2026-11-09, moves to held Select on an entry.
+
+## Answers to the critiques, 2026-11-14
+
+After the first answers of the day the owner asked which decisions
+deserved criticism, heard six, and took the suggested answer to each.
+`DESIGN.md` and the plan above carry them.
+
+- **Pointer on request.** Held Select on a page switches that page to the
+  pointer, and held Select again returns it to smart focus. Back keeps its
+  meaning. A new page starts in smart focus again, unless the site's
+  Pointer Mode says otherwise. The trial has a pass mark: smart focus
+  becomes the default only if the owner's ten most-used sites work without
+  the pointer. This settles what held Select does on a page.
+- **Light later.** The stage 1 tokens still carry a Light and a Dark
+  value. The app stays Dark only through stages 1 to 6, which check Dark
+  only. Stage 7 turns Light on and checks it once, on the finished
+  screens.
+- **Recently Deleted for profiles.** Deleting a profile still deletes it
+  on every Apple TV that syncs. The Apple TV where it was deleted keeps
+  the profile's data for 30 days under Recently Deleted, in Settings with
+  the profiles, and it can be restored from there. A restored profile
+  syncs again.
+- **Play/Pause is the main way to the toolbar.** The first-time hint
+  teaches Play/Pause. Up at the top still raises the toolbar, but only
+  with a fresh swipe once the page is already at its top; a swipe that
+  scrolls the page to the top does not raise it. This reverses the answer
+  of earlier the same day that made Up the main way.
+- **Holds stay, taught in context.** There is no visible Close row. The
+  first time All Tabs opens, and the first time the sidebar opens, a
+  one-time hint says "Hold Select to close a tab", the same 6 s toast as
+  the first-page hint.
+- **Automatic fit at 175%.** When a page at the default zoom is wider than
+  the screen, the app lowers the zoom to fit the width once, after the
+  page loads, and remembers that as the site's zoom; in a private tab,
+  for the private session only. A site whose zoom the owner set is left
+  alone.
