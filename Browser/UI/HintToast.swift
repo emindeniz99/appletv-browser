@@ -42,7 +42,11 @@ struct HintToast: View {
                 .foregroundStyle(Theme.color(.primary))
                 .padding(.horizontal, 40)
                 .padding(.vertical, 22)
-                .glassEffect(.regular.tint(Theme.color(.chromeTint)), in: .capsule)
+                // Untinted, with an edge: the hint shows over the app's own screens, and the tint
+                // (black 60% in Dark) on their solid backdrop gave it no visible body. The app's
+                // screens never need the tint (DESIGN.md, Elevation & Depth).
+                .glassEffect(.regular, in: .capsule)
+                .overlay(Capsule().strokeBorder(Theme.color(.hairline), lineWidth: 1))
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 .accessibilityIdentifier("hint.toast")
                 .task {
