@@ -311,6 +311,23 @@ Apple TV and pushed before the next starts. Open bugs
    menu's removal, the guide moved to Settings and a one-time hint,
    "Press Play/Pause for the toolbar".
    `engine.md`'s "The menu" and `remote-controls.md` change here.
+   *Where it stands (2026-11-14):* smart focus is merged (`43e2159`); the
+   sidebar's part A is merged without wiring (`6c73c3f`); the toolbar is
+   in its final tests. The owner's site trial ran on `2648f83` and found
+   five smart focus bugs, being fixed on `fix/smart-focus-trial`:
+   [`bugs/2026-11-14-smart-focus-budget-hidden-menu.md`](bugs/2026-11-14-smart-focus-budget-hidden-menu.md),
+   [`bugs/2026-11-14-smart-focus-skips-players.md`](bugs/2026-11-14-smart-focus-skips-players.md),
+   [`bugs/2026-11-14-select-clicks-hidden-ring.md`](bugs/2026-11-14-select-clicks-hidden-ring.md),
+   [`bugs/2026-11-14-smart-focus-behind-modal.md`](bugs/2026-11-14-smart-focus-behind-modal.md),
+   [`bugs/2026-11-14-hover-menu-traps-down.md`](bugs/2026-11-14-hover-menu-traps-down.md).
+   Two of the owner's sites stop at an entry gate the trial has not
+   pressed yet. Left for the sidebar's part B: the sidebar beside the
+   toolbar, not modal; Play/Pause steps 2 and 3; Left at the leading edge;
+   Share; Up from a new tab's first shelf lands on the address; the page
+   menu button's open state; another look at the dimmed controls. Left for
+   the last branch: remove `BrowserMenuView`, `MenuRows` and `RecentTabs`;
+   the guide and the hint; the add-ons e2e path that opens
+   `menu.pageMenu`; the Settings copy that names the menu.
 6g. **Design stage 7: Light, accessibility and the TV.** Not started.
    Light turns on: the app follows the system's appearance, and every
    finished screen is checked in Light once. Larger Text, Reduce
@@ -319,6 +336,47 @@ Apple TV and pushed before the next starts. Open bugs
    tint over a page can go; one toolbar capsule
    against three groups; the wide sidebar against the narrow one; Left at
    the leading edge opening the sidebar; Up at the top on the owner's sites.
+   - **The audit to work through:** 27 findings in Light, Larger Text,
+     Increase Contrast, Reduce Transparency, Reduce Motion and VoiceOver,
+     the worst first:
+     [`audits/2026-11-14-stage7-light-accessibility.md`](audits/2026-11-14-stage7-light-accessibility.md).
+   - **Carried from the design checks of stages 4 to 6:** three greys over
+     a page; the More circle has no body on the start page; the reading
+     pill's progress line (1.25:1) and the start page's toolbar body
+     (1.17:1) are too faint; the pill turning into the toolbar (optional);
+     History rows and search cards in one style; the Bookmarks hint line
+     shown once; Favorites and Bookmarks as sections instead of the star;
+     History's inset follows Settings'. VoiceOver starts on the current
+     tab in the sidebar and All Tabs (`accessibilityDefaultFocus`).
+   - **The three TV picks** start from the owner's lean: the wide sidebar,
+     the darker glass, the toolbar in three groups. A temporary Design
+     Options section in Settings > Advanced (toolbar one bar or three
+     groups; sidebar wide or narrow; glass darker or lighter) lets the
+     owner try the others on the TV; it leaves the code once the owner
+     settles.
+   - **On the TV:** the tint, the groups, the sidebar width, the Left edge,
+     Up at the top, the pill's 4 seconds, and whether tvOS 27's generated
+     subtitles appear on top of a page's own in the native player.
+6h. **tvOS 26 and 27 APIs that touch what already ships** (owner,
+   2026-11-14: these go before stage 7 ends; the rest of the API list
+   waits until after it). From
+   [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md):
+   - Now, alongside stage 6: the generated-subtitles guard in the native
+     player (#1: when a page track shows, deselect any `machineGenerated`
+     option); `systemPrefersReducedResourceUsage` (#9: no sidebar
+     snapshots, idle extension pages or block-list recompiles while it is
+     true); what our own downloads do now that URLSession wants TLS 1.2
+     (block lists, userscripts, extensions); the native player's
+     `networkResourcePriority` over background downloads; buttons built
+     with the 27 SDK no longer take the accent colour (check the start
+     page and Settings once).
+   - After the toolbar merges and before stage 7's tint pick: the scroll
+     edge effect under the toolbar and the reading pill (#2), since it may
+     change how light the tint can go.
+   - With the Control Center bug: a bare app with only a `MediaSession`
+     (#7) beside the bare `AVPlayerViewController` app its next step
+     already plans
+     ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)).
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
@@ -549,8 +607,14 @@ close it, and what was ruled out:
   opened over plain HTTP has no `crypto.subtle`, so it cannot check a hash
   with the browser's own SHA-256.
 
-**tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14; the owner picks):
+**tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14):
 [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
+The ones that touch what already ships are 6h under Next. The rest come
+after stage 7 (owner, 2026-11-14: first make it usable), in this order:
+AVMetrics in the diagnostics log (#6), the PDFKit probe (#10), the
+super-resolution probe on the TV (#8), Vision text recognition for smart
+focus (#3), our own Turkish subtitles (#4), and the subtitle style row
+(#5) if tvOS 27's player menu does not already offer one.
 
 ## Ongoing
 
@@ -558,3 +622,7 @@ close it, and what was ruled out:
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
+- The full check leaves out five UI test classes (`LinkModeTests`,
+  `PlaybackHardening`, `StorageSurvivalTests`, `TabHistoryTests`,
+  `TrustedClickTests`); adding them costs about 12 minutes a run. Decide before
+  the full check after stage 6.
