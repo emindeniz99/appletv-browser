@@ -1947,16 +1947,6 @@
         }
       }
     },
-    "Browse" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Göz At"
-          }
-        }
-      }
-    },
     "Browsing" : {
       "localizations" : {
         "tr" : {
@@ -2013,6 +2003,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her web sitesini okuyabilir ve her siteye istek gönderebilir"
+          }
+        }
+      }
+    },
+    "Can't Connect to the Server" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucuya Bağlanılamıyor"
+          }
+        }
+      }
+    },
+    "Can't Find the Server" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu Bulunamıyor"
+          }
+        }
+      }
+    },
+    "Can't Open the Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Açılamıyor"
+          }
+        }
+      }
+    },
+    "Can't Open the Page Securely" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Güvenli Şekilde Açılamıyor"
           }
         }
       }
@@ -2535,6 +2565,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çerez uyarıları, izleme parametreleri, JavaScript, Sıkı Güvenlik ve Yönlendiren."
+          }
+        }
+      }
+    },
+    "Cookies and website data are erased when the last private tab closes." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerezler ve web sitesi verileri son gizli sekme kapandığında silinir."
           }
         }
       }
@@ -3100,6 +3140,16 @@
         }
       }
     },
+    "Edit Address" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresi Düzenle"
+          }
+        }
+      }
+    },
     "Edit Rule" : {
       "localizations" : {
         "tr" : {
@@ -3643,36 +3693,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altın"
-          }
-        }
-      }
-    },
-    "Good afternoon" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tünaydın"
-          }
-        }
-      }
-    },
-    "Good evening" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İyi akşamlar"
-          }
-        }
-      }
-    },
-    "Good morning" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Günaydın"
           }
         }
       }
@@ -5880,6 +5900,16 @@
         }
       }
     },
+    "Private Browsing" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli Gezinme"
+          }
+        }
+      }
+    },
     "Private Tab" : {
       "localizations" : {
         "tr" : {
@@ -6027,6 +6057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son Kullanılanlar"
+          }
+        }
+      }
+    },
+    "Recently Closed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Kapatılanlar"
           }
         }
       }
@@ -7327,16 +7367,6 @@
         }
       }
     },
-    "Tabs (%lld)" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sekmeler (%lld)"
-          }
-        }
-      }
-    },
     "Takes tracking codes out of the site's addresses." : {
       "localizations" : {
         "tr" : {
@@ -7429,12 +7459,42 @@
         }
       }
     },
+    "The Address Isn't Valid" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres Geçerli Değil"
+          }
+        }
+      }
+    },
     "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken Apple TV, ağınızdaki telefonlara bir sayfa sunar. Telefona hiçbir şey yüklenmez."
+          }
+        }
+      }
+    },
+    "The Connection Timed Out" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı Zaman Aşımına Uğradı"
+          }
+        }
+      }
+    },
+    "The Connection Was Lost" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı Kesildi"
           }
         }
       }
@@ -7859,6 +7919,16 @@
         }
       }
     },
+    "This Page Stopped Working" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sayfa Çalışmayı Durdurdu"
+          }
+        }
+      }
+    },
     "This Site" : {
       "localizations" : {
         "tr" : {
@@ -7995,16 +8065,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfanın paylaşılacak bir adresi yok"
-          }
-        }
-      }
-    },
-    "This page stopped working. Click to reload it." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfa çalışmayı durdurdu. Yeniden yüklemek için tıklayın."
           }
         }
       }
@@ -8697,6 +8757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dün %@"
+          }
+        }
+      }
+    },
+    "You Are Not Connected to the Internet" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternete Bağlı Değilsiniz"
           }
         }
       }

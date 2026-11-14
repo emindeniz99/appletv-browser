@@ -2,185 +2,266 @@
 //  StartPageView.swift
 //  Browser
 //
-//  Native start page: instant to show, fully focus-engine driven.
+//  What a new tab shows (DESIGN.md, The start page): shelves on the grid over a solid backdrop,
+//  Continue Watching first, then Favorites, Frequently Visited and Recently Closed. A shelf with
+//  nothing in it is not drawn (`StartPageShelf`). Until the toolbar replaces the menu (stage 6) the
+//  page keeps one search field at the top, in the toolbar's place.
 //
 
 import BrowserCore
+import BrowserStore
 import SwiftUI
+
+/// The grid's numbers (DESIGN.md, Layout), read from the tokens.
+enum StartPageGrid {
+    static let safeSide = CGFloat(SpacingToken.safeSide.value)
+    static let gutter = CGFloat(SpacingToken.gutter.value)
+    static let shelfGap = CGFloat(SpacingToken.shelfGap.value)
+    /// Between a shelf's title and its first row.
+    static let titleGap = CGFloat(SpacingToken.lg.value)
+    static let siteTileWidth = CGFloat(SpacingToken.col6.value)
+    static let pageCardWidth = CGFloat(SpacingToken.col4.value)
+    /// A page card is 16:9 (DESIGN.md, Layout: 410 × 231).
+    static let pageCardHeight = (pageCardWidth * 9 / 16).rounded()
+    static let textCellWidth = CGFloat(SpacingToken.col3.value)
+    /// A text cell's height.
+    static let textCellHeight: CGFloat = 96
+
+    static func columns(_ count: Int, width: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.fixed(width), spacing: gutter), count: count)
+    }
+}
 
 struct StartPageView: View {
     let library: LibraryStore
     let settings: BrowserSettings
-    /// The start page of a private tab: purple, no Frequently Visited, no icon requests.
+    /// The start page of a private tab: Favorites only, on the private backdrop, no icon requests.
     let isPrivate: Bool
-    let tabCount: Int
+    /// What Recently Closed lists, newest first (`TabManager.recentlyClosed`); never for a private tab.
+    var recentlyClosed: [TabManager.ClosedTab] = []
     let onOpen: (URL) -> Void
     let onSearch: () -> Void
-    let onAction: (BrowserAction) -> Void
     /// A Continue Watching video was chosen: open its page and play it from where it stopped.
     var onResume: (URL) -> Void = { _ in }
+    /// A closed tab was chosen: open it again.
+    var onReopen: (TabManager.ClosedTab) -> Void = { _ in }
+    /// The picture of a page an open tab still holds, for a Continue Watching card.
+    var pageImage: (URL) -> UIImage? = { _ in nil }
 
-    /// The search button is where focus lands whenever the page gets it without a choice.
+    /// Read when the page is made: it is made again each time it shows. (A shelf with nothing to
+    /// show has no view, so it would never get an `onAppear` to read them in.)
+    @State private var watching: [WatchEntry] = BrowserStore.shared.continueWatching(
+        limit: StartPageShelf.continueWatching.limit)
+
+    /// The search field is where focus lands whenever the page gets it without a choice.
     @FocusState private var searchFocused: Bool
+
+    private var frequentlyVisited: [HistoryEntry] {
+        isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
+    }
+
+    private var shelves: [StartPageShelf] {
+        StartPageShelf.shelves(
+            isPrivate: isPrivate, continueWatching: watching.count, favorites: library.favorites.count,
+            frequentlyVisited: frequentlyVisited.count, recentlyClosed: recentlyClosed.count)
+    }
 
     var body: some View {
         ZStack {
-            Theme.backdrop.ignoresSafeArea()
-            RadialGradient(
-                colors: [(isPrivate ? Color.purple : Theme.accent).opacity(0.28), .clear], center: .topTrailing,
-                startRadius: 40, endRadius: 1100
-            )
-            .ignoresSafeArea()
+            // Solid: the content layer has no glow or gradient (DESIGN.md, Elevation & Depth).
+            (isPrivate ? Theme.color(.surfacePrivate) : Theme.backdrop).ignoresSafeArea()
 
+            // The scroll view starts inside the safe area's 60 points at the top and bottom.
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 56) {
-                    header
-                    searchButton
-                    if !isPrivate {
-                        ContinueWatchingRow(onResume: onResume)
+                VStack(alignment: .leading, spacing: StartPageGrid.shelfGap) {
+                    VStack(alignment: .leading, spacing: StartPageGrid.shelfGap) {
+                        searchField
+                        if isPrivate { privateNotice }
                     }
-                    if !library.favorites.isEmpty {
-                        favoritesGrid
+                    .padding(.horizontal, StartPageGrid.safeSide)
+                    ForEach(shelves, id: \.self) { shelf in
+                        switch shelf {
+                        case .continueWatching: continueWatchingShelf
+                        case .favorites: favoritesShelf
+                        case .frequentlyVisited: frequentlyVisitedShelf
+                        case .recentlyClosed: recentlyClosedShelf
+                        }
                     }
-                    if !library.topSites.isEmpty && !isPrivate {
-                        tileRow(
-                            title: "Frequently Visited",
-                            items: library.topSites.map {
-                                SiteItem(
-                                    id: $0.id, title: $0.title.isEmpty ? URLResolver.displayHost($0.url) : $0.title,
-                                    url: $0.url)
-                            })
-                    }
-                    quickActions
                 }
-                .padding(.horizontal, 90)
-                .padding(.vertical, 70)
             }
         }
         .defaultFocus($searchFocused, true)
     }
 
-    private var header: some View {
-        HStack(alignment: .lastTextBaseline) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(AppInfo.displayName)
-                    .font(.title)
-                    .foregroundStyle(
-                        LinearGradient(colors: [.white, Theme.accent], startPoint: .leading, endPoint: .trailing))
-                if isPrivate {
-                    HStack(spacing: 16) {
-                        PrivatePill(font: .caption)
-                        Text("Pages in this tab leave no history, cookies or saved tabs.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text(greeting)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            TimelineView(.periodic(from: .now, by: 15)) { context in
-                Text(context.date, style: .time)
-                    .font(.title2)
-                    .monospacedDigit()
-            }
-        }
-    }
+    // MARK: Top
 
-    private var greeting: LocalizedStringKey {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        default: return "Good evening"
-        }
-    }
-
-    private var searchButton: some View {
+    /// The toolbar's stand-in: the one control at the top, centred on the toolbar's width.
+    private var searchField: some View {
         Button(action: onSearch) {
-            HStack(spacing: 24) {
-                Image(systemName: "magnifyingglass").font(.headline)
+            HStack(spacing: 20) {
+                Image(systemName: "magnifyingglass")
                     .accessibilityHidden(true)
                 Text("Search \(settings.searchEngine.name) or enter a website")
-                    .font(.callout)
-                Spacer()
-                Image(systemName: "mic.fill").font(.body).foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 40)
-            .padding(.vertical, 30)
-            .frame(maxWidth: .infinity)
+            .font(.body)
+            .padding(.horizontal, 36)
+            .frame(width: CGFloat(SpacingToken.toolbarWidth.value))
         }
-        .buttonStyle(.card)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
         .focused($searchFocused)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("start.search")
     }
 
-    /// Every favorite at once, five to a row, so the focus engine moves in both directions and
-    /// nothing hides off screen. Layout modelled on Nebula's favorites home grid
-    /// (alan-maldonado/appletv-nebula-browser at 0185dba): icon, title and the site's domain on
-    /// each card. It replaces Webby's sideways Favorites row; the start page stays the
-    /// only home screen.
-    private var favoritesGrid: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Favorites")
-            LazyVGrid(columns: favoriteColumns, alignment: .leading, spacing: 50) {
-                ForEach(library.favorites) { favorite in
+    /// Say what a private tab keeps and what it does not, in words (DESIGN.md, Private browsing).
+    private var privateNotice: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Private Browsing", systemImage: "hand.raised.fill")
+                .font(.title3)
+            Text("Pages in this tab leave no history, cookies or saved tabs.")
+                .font(.body)
+                .foregroundStyle(Theme.color(.secondary))
+            Text("Cookies and website data are erased when the last private tab closes.")
+                .font(.body)
+                .foregroundStyle(Theme.color(.secondary))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Shelves
+
+    /// A shelf: its title on the safe area's edge, then its cells.
+    private func shelf<Cells: View>(_ title: LocalizedStringKey, @ViewBuilder cells: () -> Cells) -> some View {
+        VStack(alignment: .leading, spacing: StartPageGrid.titleGap) {
+            SectionHeader(title: title)
+                .padding(.horizontal, StartPageGrid.safeSide)
+            cells()
+        }
+    }
+
+    /// A row that scrolls sideways. It starts on the safe area and runs to the screen's edge, so an
+    /// item cut off at the trailing edge says "this shelf scrolls" (DESIGN.md, Layout).
+    private func scrollingRow<Cells: View>(@ViewBuilder cells: () -> Cells) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: StartPageGrid.gutter) { cells() }
+                .padding(.vertical, StartPageGrid.titleGap)
+        }
+        .contentMargins(.horizontal, StartPageGrid.safeSide, for: .scrollContent)
+        .scrollClipDisabled()
+        .focusSection()
+    }
+
+    private var continueWatchingShelf: some View {
+        shelf("Continue Watching") {
+            scrollingRow {
+                ForEach(watching) { entry in
+                    WatchCard(entry: entry, loadImage: pageImage, onResume: { onResume(entry.page) }) {
+                        BrowserStore.shared.removeFromContinueWatching(page: entry.page)
+                        withAnimation {
+                            watching = BrowserStore.shared.continueWatching(
+                                limit: StartPageShelf.continueWatching.limit)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var favoritesShelf: some View {
+        shelf("Favorites") {
+            LazyVGrid(
+                columns: StartPageGrid.columns(StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                alignment: .leading, spacing: StartPageGrid.gutter
+            ) {
+                ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in
                     SiteTile(
                         title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
                         allowsNetwork: !isPrivate, icon: favorite.icon
                     ) {
                         onOpen(favorite.url)
                     }
-                }
-            }
-            .padding(.vertical, 30)
-            .padding(.horizontal, 6)
-        }
-    }
-
-    /// Five 250-point tiles fit inside the TV's safe area with room for the focus lift.
-    private let favoriteColumns = Array(repeating: GridItem(.fixed(250), spacing: 50), count: 5)
-
-    private func tileRow(title: LocalizedStringKey, items: [SiteItem]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: title)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 40) {
-                    ForEach(items) { item in
-                        SiteTile(title: item.title, url: item.url, allowsNetwork: !isPrivate) {
-                            onOpen(item.url)
+                    .contextMenu {
+                        Button {
+                            library.moveToFront(favorite)
+                        } label: {
+                            Label("Move to Front", systemImage: "arrow.left.to.line")
+                        }
+                        Button(role: .destructive) {
+                            library.toggleFavorite(favorite)
+                        } label: {
+                            Label("Remove from Start Page", systemImage: "star.slash")
                         }
                     }
                 }
-                .padding(.vertical, 30)
-                .padding(.horizontal, 6)
+            }
+            .padding(.vertical, StartPageGrid.titleGap)
+            .padding(.horizontal, StartPageGrid.safeSide)
+        }
+    }
+
+    private var frequentlyVisitedShelf: some View {
+        shelf("Frequently Visited") {
+            scrollingRow {
+                ForEach(frequentlyVisited) { entry in
+                    SiteTile(
+                        title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title, url: entry.url,
+                        subtitle: URLResolver.displayHost(entry.url), allowsNetwork: !isPrivate
+                    ) {
+                        onOpen(entry.url)
+                    }
+                    .frame(width: StartPageGrid.siteTileWidth)
+                }
             }
         }
     }
 
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Browse")
-            HStack(spacing: 26) {
-                ChromeButton(title: "Tabs (\(tabCount))", systemImage: "square.on.square") { onAction(.tabs) }
-                ChromeButton(title: "Bookmarks", systemImage: "book.fill") { onAction(.bookmarks) }
-                ChromeButton(title: "History", systemImage: "clock.fill") { onAction(.history) }
-                ChromeButton(title: "Private Tab", systemImage: "eye.slash.fill", tint: .purple) {
-                    onAction(.newPrivateTab)
+    private var recentlyClosedShelf: some View {
+        shelf("Recently Closed") {
+            LazyVGrid(
+                columns: StartPageGrid.columns(StartPageShelf.textCellColumns, width: StartPageGrid.textCellWidth),
+                alignment: .leading, spacing: StartPageGrid.gutter
+            ) {
+                ForEach(recentlyClosed.prefix(StartPageShelf.recentlyClosed.limit)) { closed in
+                    TextCell(
+                        title: closed.title.isEmpty ? URLResolver.displayHost(closed.url) : closed.title,
+                        detail: URLResolver.displayHost(closed.url)
+                    ) {
+                        onReopen(closed)
+                    }
                 }
-                ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }
-                ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }
             }
-            .padding(.vertical, 24)
+            .padding(.vertical, StartPageGrid.titleGap)
+            .padding(.horizontal, StartPageGrid.safeSide)
         }
     }
 }
 
-struct SiteItem: Identifiable {
-    let id: UUID
+/// A text cell (DESIGN.md, Layout): a title and the host under it, 560 × 96, solid.
+private struct TextCell: View {
     let title: String
-    let url: URL
+    let detail: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body)
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.color(.secondary))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .padding(.horizontal, 28)
+            .frame(
+                width: StartPageGrid.textCellWidth, height: StartPageGrid.textCellHeight, alignment: .leading)
+        }
+        .buttonStyle(.card)
+        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.md.radius))
+        .accessibilityElement(children: .combine)
+    }
 }

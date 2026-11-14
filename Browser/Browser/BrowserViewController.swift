@@ -80,9 +80,14 @@ final class BrowserViewController: UIViewController {
     private let hud = StatusHUDView()
     let toast = ToastView()
     private let progressBar = UIProgressView(progressViewStyle: .default)
-    /// Over a page whose web content process ended twice in a short time.
-    private let stoppedNotice = UILabel()
-    private var startPageHost: UIHostingController<StartPageView>?
+    /// What covers the page: the start page of a tab with no page, or the error screen of a page
+    /// that could not load or stopped working (`syncContent`).
+    private enum Cover: Equatable {
+        case startPage
+        case loadFailure(PageFailure, isPrivate: Bool)
+    }
+    private var coverHost: UIViewController?
+    private var cover: Cover?
 
     private(set) var mode: InputMode = .cursor
     /// Watches the selected tab's chrome state; replaced whenever another tab is shown.
@@ -119,7 +124,7 @@ final class BrowserViewController: UIViewController {
     /// is on screen the page's media is suspended, and it plays on when it closes.
     private weak var coveringScreen: UIViewController?
     /// Whether the covering screen is on screen, as last seen.
-    private var isPageCovered = false
+    private var isCoveringScreenShown = false
     /// The tab whose media the covering screen suspended.
     private weak var coveredTab: BrowserTab?
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
@@ -250,7 +255,10 @@ final class BrowserViewController: UIViewController {
     }()
 
     var currentTab: BrowserTab? { tabManager.selectedTab }
-    var isStartPageVisible: Bool { startPageHost != nil }
+    /// A native screen covers the page, so the pointer, the page's presses and the page commands rest.
+    var isPageCovered: Bool { cover != nil }
+    /// The start page is the one that covers it.
+    var isStartPageVisible: Bool { cover == .startPage }
     /// The pointer's tip in window points while it shows (agent access, `AgentInspector`).
     var pointerTip: CGPoint? { cursor.isHidden ? nil : view.convert(cursor.hotspot, to: nil) }
 
@@ -289,18 +297,6 @@ final class BrowserViewController: UIViewController {
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
 
-        stoppedNotice.translatesAutoresizingMaskIntoConstraints = false
-        stoppedNotice.text = String(localized: "This page stopped working. Click to reload it.")
-        stoppedNotice.font = .preferredFont(forTextStyle: .headline)
-        stoppedNotice.textColor = Theme.uiColor(.primary)
-        stoppedNotice.textAlignment = .center
-        stoppedNotice.numberOfLines = 0
-        stoppedNotice.backgroundColor = Theme.uiColor(.surfaceRaised)
-        stoppedNotice.layer.cornerRadius = RadiusToken.lg.radius
-        stoppedNotice.clipsToBounds = true
-        stoppedNotice.isHidden = true
-        view.addSubview(stoppedNotice)
-
         // A hollow ring, unlike the filled pointer, with a dark edge so it shows on light and dark
         // pages alike.
         let anchorSize = CGFloat(PointerToken.scrollAnchorSize.value)
@@ -331,10 +327,6 @@ final class BrowserViewController: UIViewController {
             hud.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.7),
             toast.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             toast.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -110),
-            stoppedNotice.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stoppedNotice.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            stoppedNotice.widthAnchor.constraint(equalToConstant: 1000),
-            stoppedNotice.heightAnchor.constraint(equalToConstant: 160),
         ])
 
         surface.addGestureRecognizer(selectTap)
@@ -487,7 +479,7 @@ final class BrowserViewController: UIViewController {
     }
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        if let host = startPageHost { return [host.view] }
+        if let host = coverHost { return [host.view] }
         return [surface]
     }
 
@@ -509,7 +501,7 @@ final class BrowserViewController: UIViewController {
     /// elsewhere for `FocusGuard.grace`, focus is handed back to that screen.
     private func restoreFocusIfLost() {
         let top = topController
-        let home: UIView = top === self ? (startPageHost?.view ?? surface) : top.view
+        let home: UIView = top === self ? (coverHost?.view ?? surface) : top.view
         // The native player, presented full screen, takes the browser's view out of the window.
         let focusSystem = UIFocusSystem.focusSystem(for: view.window == nil ? top.view : view)
         let holder: FocusGuard.Holder
@@ -725,7 +717,7 @@ final class BrowserViewController: UIViewController {
             // Another page is under the pointer now.
             hoverNeedsCheck = true
             // Moving between two start pages keeps the host; give it the new tab's look.
-            startPageHost?.rootView = makeStartPage(for: tab)
+            (coverHost as? UIHostingController<StartPageView>)?.rootView = makeStartPage(for: tab)
             // A new root view can drop the focused button with it; check once SwiftUI is done.
             DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
             updateMedia()
@@ -739,14 +731,14 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
 
         if tab.isStartPage {
-            setStartPageVisible(true)
+            setCover(.startPage)
         } else if isEngineReady, let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
                 for subview in webContainer.subviews { subview.removeFromSuperview() }
                 webView.frame = webContainer.bounds
                 webContainer.addSubview(webView)
             }
-            setStartPageVisible(false)
+            setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
         }
 
         // Progress bar
@@ -785,12 +777,11 @@ final class BrowserViewController: UIViewController {
             surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
         }
         let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)|\(isLinkMode)"
-        if key != lastHUDKey, !isStartPageVisible {
+        if key != lastHUDKey, !isPageCovered {
             lastHUDKey = key
             hud.flash(keepVisible: tab.isLoading)
         }
-        if isStartPageVisible { hud.alpha = 0 }
-        stoppedNotice.isHidden = !tab.isPageStopped || isStartPageVisible
+        if isPageCovered { hud.alpha = 0 }
 
         if let error = tab.lastError, error != lastShownError {
             lastShownError = error
@@ -801,27 +792,65 @@ final class BrowserViewController: UIViewController {
     }
 
     private func makeStartPage(for tab: BrowserTab?) -> StartPageView {
-        StartPageView(
+        let isPrivate = tab?.isPrivate ?? false
+        return StartPageView(
             library: library,
             settings: settings,
-            isPrivate: tab?.isPrivate ?? false,
-            tabCount: tabManager.tabs.count,
+            isPrivate: isPrivate,
+            recentlyClosed: isPrivate ? [] : tabManager.recentlyClosed,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
             onSearch: { [weak self] in self?.presentSearch() },
-            onAction: { [weak self] action in self?.run(action) },
             onResume: { [weak self] url in
                 guard let self, let tab = self.currentTab else { return }
                 self.resumeTab = tab
                 self.resumeTabStartedLoading = false
                 tab.load(url)
-            }
+            },
+            onReopen: { [weak self] closed in
+                guard let self else { return }
+                self.tabManager.forgetClosed(closed)
+                self.currentTab?.load(closed.url)
+            },
+            pageImage: { [weak self] page in self?.pageSnapshot(for: page) }
         )
     }
 
-    private func setStartPageVisible(_ visible: Bool) {
-        guard visible != isStartPageVisible else { return }
-        if visible {
-            let host = UIHostingController(rootView: makeStartPage(for: currentTab))
+    /// The picture an open tab holds of `page`, for a Continue Watching card (as the Top Shelf's).
+    private func pageSnapshot(for page: URL) -> UIImage? {
+        let tabs = tabManager.tabs.map {
+            ShelfSnapshot.Tab(id: $0.id, isPrivate: $0.isPrivate, nodes: $0.navigationTree.nodes)
+        }
+        guard let key = ShelfSnapshot.key(for: page, in: tabs),
+            let data = ProfileStorage.current.pageSnapshots.snapshot(tab: key.tab, node: key.node)
+        else { return nil }
+        return UIImage(data: data)
+    }
+
+    private func makeLoadFailureScreen(_ failure: PageFailure, isPrivate: Bool) -> UIHostingController<LoadFailureView>
+    {
+        UIHostingController(
+            rootView: LoadFailureView(
+                failure: failure, isPrivate: isPrivate,
+                onReload: { [weak self] in self?.currentTab?.retryAfterFailure() },
+                onEditAddress: { [weak self] in
+                    self?.presentSearch(editing: self?.currentTab?.failure?.address)
+                }))
+    }
+
+    /// Puts `new` over the page, or takes the cover off for nil. The screen fades in from alpha 0,
+    /// and the focus engine skips a transparent view, so focus is asked for again once it shows.
+    private func setCover(_ new: Cover?) {
+        guard new != cover else { return }
+        let previous = coverHost
+        coverHost = nil
+        cover = new
+        switch new {
+        case .some(let kind):
+            let host: UIViewController
+            switch kind {
+            case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
+            case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
+            }
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
             host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -830,7 +859,7 @@ final class BrowserViewController: UIViewController {
             host.didMove(toParent: self)
             host.view.alpha = 0
             // The focus engine skips a fully transparent view, so the update at the end of this
-            // method finds nothing to focus while the page is fading in (seen on the TV after
+            // method finds nothing to focus while the screen is fading in (seen on the TV after
             // Home in the menu: nothing focused, no press moved). Ask again once it is visible.
             UIView.animate(
                 withDuration: 0.25, animations: { host.view.alpha = 1 },
@@ -838,27 +867,29 @@ final class BrowserViewController: UIViewController {
                     self?.setNeedsFocusUpdate()
                     self?.updateFocusIfNeeded()
                 })
-            startPageHost = host
+            coverHost = host
             surface.isCovered = true
             cursor.isHidden = true
             linkRing.hide()
             hud.alpha = 0
-        } else if let host = startPageHost {
-            startPageHost = nil
+        case .none:
             surface.isCovered = false
-            host.willMove(toParent: nil)
-            UIView.animate(
-                withDuration: 0.2, animations: { host.view.alpha = 0 },
-                completion: { _ in
-                    host.view.removeFromSuperview()
-                    host.removeFromParent()
-                })
             cursor.isHidden = mode == .scroll
         }
+        if let previous {
+            previous.willMove(toParent: nil)
+            UIView.animate(
+                withDuration: 0.2, animations: { previous.view.alpha = 0 },
+                completion: { _ in
+                    previous.view.removeFromSuperview()
+                    previous.removeFromParent()
+                })
+        }
+        let covered = new != nil
         showScrollAnchorMarker()
-        selectTap.isEnabled = !visible
-        selectHold.isEnabled = !visible && settings.modeSwitch == .clickAndHold
-        selectDoubleTap.isEnabled = !visible && settings.modeSwitch == .doubleClick
+        selectTap.isEnabled = !covered
+        selectHold.isEnabled = !covered && settings.modeSwitch == .clickAndHold
+        selectDoubleTap.isEnabled = !covered && settings.modeSwitch == .doubleClick
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
     }
@@ -876,7 +907,7 @@ final class BrowserViewController: UIViewController {
         showScrollAnchorMarker()
         if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
-        cursor.isHidden = isStartPageVisible
+        cursor.isHidden = isPageCovered
         cursor.isGrabbing = newMode == .drag
         applyLinkMode()
         if announce {
@@ -913,8 +944,8 @@ final class BrowserViewController: UIViewController {
         selectTap = makeSelectTap()
         selectTap.isEnabled = enabled
         surface.addGestureRecognizer(selectTap)
-        selectHold.isEnabled = !isStartPageVisible && settings.modeSwitch == .clickAndHold
-        selectDoubleTap.isEnabled = !isStartPageVisible && settings.modeSwitch == .doubleClick
+        selectHold.isEnabled = !isPageCovered && settings.modeSwitch == .clickAndHold
+        selectDoubleTap.isEnabled = !isPageCovered && settings.modeSwitch == .doubleClick
         clickCounter.reset()
     }
 
@@ -923,7 +954,7 @@ final class BrowserViewController: UIViewController {
     /// Grabs what is under the pointer and enters Drag mode. Without `force`, only something that
     /// is dragged is grabbed (`PageFunctions.grabKind`), and anything else calls `otherwise`.
     private func beginGrab(force: Bool, otherwise: @escaping () -> Void) {
-        guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else { return }
+        guard let tab = currentTab, let webView = tab.webView, !isPageCovered else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
             let kind = await tab.evaluatePointer(
@@ -991,7 +1022,7 @@ final class BrowserViewController: UIViewController {
 
     /// Also the phone's Select over a page (`PhoneRemote`).
     @objc func handleSelectTap() {
-        guard !isStartPageVisible else { return }
+        guard !isPageCovered else { return }
         switch mode {
         case .scroll:
             setMode(.cursor)
@@ -1003,10 +1034,6 @@ final class BrowserViewController: UIViewController {
         case .cursor:
             break
         }
-        if let tab = currentTab, tab.isPageStopped {
-            tab.reload()
-            return
-        }
         if isLinkMode {
             activateLink()
             return
@@ -1015,7 +1042,7 @@ final class BrowserViewController: UIViewController {
     }
 
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, !isStartPageVisible else { return }
+        guard gesture.state == .began, !isPageCovered else { return }
         pointerFreeze.release()
         switch mode {
         case .cursor: beginGrab(force: false) { [weak self] in self?.cycleMode() }
@@ -1027,7 +1054,7 @@ final class BrowserViewController: UIViewController {
     /// Double Click mode: Cursor, then Scroll, then Drag (whatever is under the pointer), then
     /// Cursor again. The double click is the mode switch, so the page gets no click from it.
     @objc private func handleSelectDoubleTap() {
-        guard !isStartPageVisible else { return }
+        guard !isPageCovered else { return }
         pointerFreeze.release()
         switch mode {
         case .cursor: setMode(.scroll)
@@ -1112,7 +1139,7 @@ final class BrowserViewController: UIViewController {
             presentMenu()
             return
         }
-        guard !isStartPageVisible, let tab = currentTab, let webView = tab.webView else { return }
+        guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return }
         cancelGrab()
         let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
@@ -1148,7 +1175,7 @@ final class BrowserViewController: UIViewController {
         var unhandled = Set<UIPress>()
         for press in presses {
             // A thumb that slides while it presses the clickpad must not move the click off target.
-            if press.type == .select, !isStartPageVisible, mode != .scroll {
+            if press.type == .select, !isPageCovered, mode != .scroll {
                 pointerFreeze.freeze(at: CACurrentMediaTime())
             }
             if handlePress(press) {
@@ -1207,7 +1234,7 @@ final class BrowserViewController: UIViewController {
             }
             return false
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
-            guard !isStartPageVisible, let scrollView = tab.webView?.scrollView else { return false }
+            guard !isPageCovered, let scrollView = tab.webView?.scrollView else { return false }
             // Arrow buttons move the pointer only where nothing else can (Clicks Only) and the
             // grab in Drag mode; with the thumb moving the pointer they scroll what is under it
             // (`ArrowPress`, owner 2026-11-08). Page Up and Page Down always jump.
@@ -1260,6 +1287,11 @@ final class BrowserViewController: UIViewController {
             inPageVideoTab = nil
             tab.webView?.reachesScreenEdges = false
             tab.run(PageScripts.unfillVideo)
+            return true
+        }
+        if let failure = tab.failure, !failure.isStopped, tab.hasPageBehindFailure {
+            // The error screen is over the page the tab showed before the address that failed.
+            tab.dismissLoadFailure()
             return true
         }
         if isStartPageVisible {
@@ -1364,7 +1396,7 @@ final class BrowserViewController: UIViewController {
     /// goes, and the ring comes onto the element nearest where the pointer was; leaving link
     /// mode hides the ring and brings the pointer back where the ring was.
     private func applyLinkMode() {
-        let on = isLinkMode && !isStartPageVisible
+        let on = isLinkMode && !isPageCovered
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = self.mode == .scroll || on ? 0 : 1
         }
@@ -1401,7 +1433,7 @@ final class BrowserViewController: UIViewController {
     /// lets go of it, as `releaseLostArrows` does for the pointer.
     private func repeatHeldLinkArrow(at now: CFTimeInterval) {
         guard let held = heldLinkArrow else { return }
-        if presentedViewController != nil || isStartPageVisible || !isLinkMode || held.press.phase == .ended
+        if presentedViewController != nil || isPageCovered || !isLinkMode || held.press.phase == .ended
             || held.press.phase == .cancelled
         {
             heldLinkArrow = nil
@@ -1418,7 +1450,7 @@ final class BrowserViewController: UIViewController {
     /// pointer (entering link mode, or Select with no ring). The page is asked for what can be
     /// reached each time, so a page that changed since is read afresh. One move at a time.
     private func moveLinkFocus(_ direction: LinkDirection?) {
-        guard isLinkMode, !isStartPageVisible, presentedViewController == nil, let tab = currentTab,
+        guard isLinkMode, !isPageCovered, presentedViewController == nil, let tab = currentTab,
             let webView = tab.webView
         else { return }
         guard !isLinkMoveInFlight else {
@@ -1543,13 +1575,13 @@ final class BrowserViewController: UIViewController {
     /// `changed` message), a scroll, or a jump. An element that went away takes the ring with
     /// it; one scrolled off screen hides the ring, and the next arrow starts where it was.
     private func refreshLinkRing() {
-        guard isLinkMode, !isStartPageVisible, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
+        guard isLinkMode, !isPageCovered, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
             let webView = tab.webView
         else { return }
         let serial = linkFocusSerial
         Task {
             let now = await tab.linkRect(of: focus.candidate)
-            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, !isStartPageVisible else { return }
+            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, !isPageCovered else { return }
             guard let now else {
                 clearLinkFocus()
                 return
@@ -1592,7 +1624,7 @@ final class BrowserViewController: UIViewController {
     // MARK: Remote input — touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first, !isStartPageVisible, presentedViewController == nil else {
+        guard let touch = touches.first, !isPageCovered, presentedViewController == nil else {
             super.touchesBegan(touches, with: event)
             return
         }
@@ -1756,7 +1788,7 @@ final class BrowserViewController: UIViewController {
     /// Asks the page what scrolls under the anchor (`BrowserTab.lookUpScrollAnchor`); scrolls
     /// that come meanwhile wait, and go once it answers.
     private func lookUpScrollAnchor() {
-        guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else {
+        guard let tab = currentTab, let webView = tab.webView, !isPageCovered else {
             scrollLookup = nil
             return
         }
@@ -1869,7 +1901,7 @@ final class BrowserViewController: UIViewController {
 
     /// Shows Scroll Mode's anchor ring at the anchor while the mode is on over a page.
     private func showScrollAnchorMarker() {
-        let visible = mode == .scroll && !isStartPageVisible && scrollModeAnchor != nil
+        let visible = mode == .scroll && !isPageCovered && scrollModeAnchor != nil
         if let anchor = scrollModeAnchor { scrollAnchorMarker.center = anchor }
         UIView.animate(withDuration: 0.2) { self.scrollAnchorMarker.alpha = visible ? 0.8 : 0 }
     }
@@ -1930,9 +1962,9 @@ final class BrowserViewController: UIViewController {
         if isOverPageFullscreen { keepWindowOverPageFullscreen() }
         followCoveringScreen()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
-        releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
+        releaseLostArrows(all: presentedViewController != nil || isPageCovered)
         repeatHeldLinkArrow(at: link.timestamp)
-        guard presentedViewController == nil, !isStartPageVisible else { return }
+        guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
         // Inertial scrolling after a flick in Scroll mode.
@@ -2002,7 +2034,7 @@ final class BrowserViewController: UIViewController {
     /// Where Send to Phone looks for a link: link mode's ring, else the pointer's point on the page;
     /// nil without a pointer over a page (Scroll mode, the start page).
     var sendToPhoneTarget: SendToPhone.Target? {
-        guard !isStartPageVisible, let webView = currentTab?.webView else { return nil }
+        guard !isPageCovered, let webView = currentTab?.webView else { return nil }
         if isLinkMode { return .ring }
         guard mode != .scroll else { return nil }
         return .point(pagePoint(for: cursor.hotspot, in: webView))
@@ -2067,7 +2099,7 @@ final class BrowserViewController: UIViewController {
     /// pointer in Cursor mode, and in link mode the ring's element (the hidden pointer sits at
     /// its middle, `placeLinkPointer`) while the ring shows.
     private func hoverPoint(in webView: BrowserWebView) -> CGPoint? {
-        guard settings.pageHover, WebKitRuntime.hoverInteraction != nil, mode == .cursor, !isStartPageVisible,
+        guard settings.pageHover, WebKitRuntime.hoverInteraction != nil, mode == .cursor, !isPageCovered,
             !cursor.isHidden, !isLinkMode || linkRing.isShown
         else { return nil }
         return convert(cursor.hotspot, from: view, to: webView)
@@ -2390,8 +2422,8 @@ final class BrowserViewController: UIViewController {
     /// way a screen closes is covered.
     private func followCoveringScreen() {
         let covers = coveringScreen?.presentingViewController != nil
-        guard covers != isPageCovered else { return }
-        isPageCovered = covers
+        guard covers != isCoveringScreenShown else { return }
+        isCoveringScreenShown = covers
         if !covers {
             menuKeepsMediaPlaying = false
             if let pending = reloadAfterMenu {
@@ -2408,11 +2440,13 @@ final class BrowserViewController: UIViewController {
         updateMedia()
     }
 
-    private func presentSearch() {
+    /// `address` fills the field, to edit an address that did not open (the error screen).
+    private func presentSearch(editing address: URL? = nil) {
         let search = AddressSearchController(
             library: library,
             settings: settings,
             isPrivate: currentTab?.isPrivate ?? false,
+            initialText: address?.absoluteString,
             onSubmit: { [weak self] text in
                 self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
             },
@@ -2561,11 +2595,11 @@ final class BrowserViewController: UIViewController {
                         for tab in self?.tabManager.tabs ?? [] { tab.applySiteSettings() }
                         self?.dismiss(animated: true)
                     },
-                    currentPage: isStartPageVisible ? nil : tab.url,
+                    currentPage: isPageCovered ? nil : tab.url,
                     currentPageIsPrivate: tab.isPrivate,
                     onClearCache: { [weak self] in
                         // A private tab's store has no disk cache to lose; its page stays as it is.
-                        guard let self, let tab = self.currentTab, !tab.isPrivate, !self.isStartPageVisible else {
+                        guard let self, let tab = self.currentTab, !tab.isPrivate, !self.isPageCovered else {
                             return
                         }
                         tab.reload()
@@ -3333,7 +3367,7 @@ extension BrowserViewController: BrowserTabDelegate {
     /// A userscript wants to reach a host it does not name (`ConnectPolicy`): asked only while
     /// its tab is on screen and nothing else is, like a page's dialogs.
     func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>) {
-        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+        guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
             answer.reply(nil)
             return
         }
@@ -3364,7 +3398,7 @@ extension BrowserViewController: BrowserTabDelegate {
         _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
         answer: OnceReply<JavaScriptDialog.Answer>
     ) {
-        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+        guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
             answer.reply(.dismissed)
             return
         }
@@ -3606,7 +3640,7 @@ extension BrowserViewController: BrowserTabDelegate {
     /// the search engine from Settings.
     func tab(_ tab: BrowserTab, offersSearchFor text: String) {
         let failed = String(localized: "“\(text)” could not be reached.")
-        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+        guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
             toast.show(failed, duration: 3)
             return
         }
@@ -3627,7 +3661,7 @@ extension BrowserViewController: BrowserTabDelegate {
     /// A tab in the background, or with something on screen, gets a toast.
     func tab(_ tab: BrowserTab, refusesInsecure url: URL) {
         let host = URLResolver.displayHost(url)
-        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+        guard tab === currentTab, !isPageCovered, presentedViewController == nil, view.window != nil else {
             toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."), duration: 3)
             return
         }

@@ -2,92 +2,97 @@
 //  ContinueWatchingRow.swift
 //  Browser
 //
-//  The start page's Continue Watching row: the newest videos the native player stopped before
-//  their end (resume positions, `BrowserStore.continueWatching`), with the page's title, the
-//  site's icon, a progress bar and the time left. Choosing one opens its page and plays the
-//  video from where it stopped. Play/Pause on a card, or Remove in its menu (hold Select),
-//  takes the page off the row until a video on it is watched again. Normal tabs only; the row
-//  hides when there is nothing to show.
+//  The start page's Continue Watching card (DESIGN.md, Layout: a page card, 410 × 231 with its title
+//  under it): the newest videos the native player stopped before their end (resume positions,
+//  `BrowserStore.continueWatching`). The card shows the page's picture when an open tab still holds
+//  one, else the site's tile; a progress bar runs along its foot, and under it the page's title,
+//  the site and the time left. Choosing one opens its page and plays the video from where it
+//  stopped; Remove in its menu (hold Select) takes the page off the shelf until a video on it is
+//  watched again. Normal tabs only; the shelf is not drawn when there is nothing to show.
 //
 
 import BrowserCore
-import BrowserStore
 import SwiftUI
 
-struct ContinueWatchingRow: View {
-    let onResume: (URL) -> Void
+struct WatchCard: View {
+    let entry: WatchEntry
+    /// The page's picture an open tab holds, if any; else the card shows the site's tile.
+    let loadImage: (URL) -> UIImage?
+    let onResume: () -> Void
+    let onRemove: () -> Void
 
-    /// Read when the row is made: the start page is made again each time it shows. (An empty
-    /// row has no view, so it would never get an `onAppear` to read them in.)
-    @State private var entries: [WatchEntry] = BrowserStore.shared.continueWatching(limit: 10)
+    @State private var image: UIImage?
+
+    private var title: String { entry.title.isEmpty ? URLResolver.displayHost(entry.page) : entry.title }
 
     var body: some View {
-        Group {
-            if !entries.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionHeader(title: "Continue Watching")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 40) {
-                            ForEach(entries) { entry in
-                                WatchTile(entry: entry) { onResume(entry.page) }
-                                    .onPlayPauseCommand { remove(entry) }
-                                    .contextMenu {
-                                        Button(role: .destructive) {
-                                            remove(entry)
-                                        } label: {
-                                            Label("Remove from Continue Watching", systemImage: "xmark")
-                                        }
-                                    }
-                                    .transition(.opacity)
-                            }
-                        }
-                        .padding(.vertical, 30)
-                        .padding(.horizontal, 6)
-                    }
-                    .focusSection()
+        Button(action: onResume) {
+            VStack(alignment: .leading, spacing: 12) {
+                art
+                    .frame(width: StartPageGrid.pageCardWidth, height: StartPageGrid.pageCardHeight)
+                    .clipShape(RadiusToken.md.shape)
+                    // The system's lift and highlight on the card alone; the title stays put.
+                    .contentShape(.hoverEffect, RadiusToken.md.shape)
+                    .hoverEffectDisabled()
+                    .hoverEffect(.highlight)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.caption)
+                        .lineLimit(1)
+                    (Text(URLResolver.displayHost(entry.page)) + Text(" · ") + Text("\(entry.minutesLeft) min left"))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .lineLimit(1)
                 }
+                .frame(width: StartPageGrid.pageCardWidth, alignment: .leading)
             }
         }
+        .buttonStyle(.borderless)
+        .contextMenu {
+            Button(role: .destructive) {
+                onRemove()
+            } label: {
+                Label("Remove from Continue Watching", systemImage: "xmark")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .transition(.opacity)
+        .task { image = loadImage(entry.page) }
     }
 
-    private func remove(_ entry: WatchEntry) {
-        BrowserStore.shared.removeFromContinueWatching(page: entry.page)
-        withAnimation { entries = BrowserStore.shared.continueWatching(limit: 10) }
+    /// The card: a picture or the site's colour with its icon, the progress bar over the foot.
+    private var art: some View {
+        ZStack(alignment: .bottom) {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
+                // The bar is white; a white page would hide it.
+                LinearGradient(
+                    colors: [.clear, Theme.color(.scrimModal)], startPoint: .center, endPoint: .bottom)
+            } else {
+                Theme.color(SiteMonogram.of(host: URLResolver.displayHost(entry.page)).background)
+                FaviconView(url: entry.page, size: 96)
+                    .frame(maxHeight: .infinity)
+            }
+            ProgressBar(value: entry.progress)
+                .padding(16)
+        }
     }
 }
 
-private struct WatchTile: View {
-    let entry: WatchEntry
-    let action: () -> Void
+/// A thin white bar on a lighter track, drawn by hand: a `ProgressView` takes the accent, and the
+/// accent marks "on" and "current" only (DESIGN.md, Colors).
+private struct ProgressBar: View {
+    let value: Double
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 18) {
-                    FaviconView(url: entry.page, size: 64)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.title.isEmpty ? URLResolver.displayHost(entry.page) : entry.title)
-                            .font(.caption)
-                            .lineLimit(2)
-                        Text(URLResolver.displayHost(entry.page))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                Spacer(minLength: 0)
-                ProgressView(value: entry.progress)
-                    .tint(Theme.accent)
-                    .accessibilityHidden(true)
-                Text("\(entry.minutesLeft) min left")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                RadiusToken.sm.shape.fill(Theme.color(.primary).opacity(0.35))
+                RadiusToken.sm.shape.fill(Theme.color(.primary))
+                    .frame(width: proxy.size.width * min(1, max(0, value)))
             }
-            .padding(24)
-            .frame(width: 420, height: 210, alignment: .topLeading)
         }
-        .buttonStyle(.card)
-        .accessibilityElement(children: .combine)
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 }

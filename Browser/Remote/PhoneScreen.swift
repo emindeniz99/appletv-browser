@@ -128,7 +128,7 @@ final class PhoneScreen {
         if let presented = browser.presentedViewController {
             return presented !== browser.nativePlayer?.controller
         }
-        return browser.isStartPageVisible || browser.currentTab?.webView == nil
+        return browser.isPageCovered || browser.currentTab?.webView == nil
     }
 
     /// What would tell the phone about a private tab: its page's and its history's titles,

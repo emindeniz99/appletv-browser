@@ -2,9 +2,10 @@
 # scripts/lint/design-tokens.py: path | the line, trimmed. Each entry covers one occurrence; the
 # comment above it says why.
 
-# Icon art: the letter or symbol is drawn at a fraction of its tile (the size is computed, not typed),
-# so it is part of the picture and is not text that Larger Text should grow.
-Browser/UI/Components.swift | .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
+# Icon art: the letter is drawn at a fraction of its tile (the size is computed, not typed), so it is
+# part of the picture and is not text that Larger Text should grow. The start page's tiles and the
+# Top Shelf's pictures share this one (`MonogramGlyph`).
+Browser/UI/Components.swift | .font(.system(size: size * 0.48, weight: .semibold))
 Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
 Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
 

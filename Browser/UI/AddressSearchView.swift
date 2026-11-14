@@ -33,10 +33,11 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
     private let onDismiss: () -> Void
 
     init(
-        library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, onSubmit: @escaping (String) -> Void,
-        onOpen: @escaping (URL) -> Void, dismiss: @escaping () -> Void
+        library: LibraryStore, settings: BrowserSettings, isPrivate: Bool, initialText: String? = nil,
+        onSubmit: @escaping (String) -> Void, onOpen: @escaping (URL) -> Void, dismiss: @escaping () -> Void
     ) {
         let query = AddressQuery()
+        if let initialText { query.text = initialText }
         let results = UIHostingController(
             rootView: AddressSearchResults(
                 query: query, library: library, settings: settings, isPrivate: isPrivate, onSubmit: onSubmit,
@@ -49,6 +50,8 @@ final class AddressSearchController: UISearchContainerViewController, UISearchRe
         search.searchBar.autocorrectionType = .no
         search.searchBar.spellCheckingType = .no
         search.searchBar.keyboardType = .webSearch
+        // The field starts with the text (Edit Address); after this only the field writes it.
+        if let initialText { search.searchBar.text = initialText }
         self.query = query
         self.onSubmit = onSubmit
         self.onDismiss = dismiss

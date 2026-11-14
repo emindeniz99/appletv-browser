@@ -598,6 +598,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "start.search", "the search field after Up to the top")
     }
 
+    /// A page that cannot load shows the native error screen (DESIGN.md, Dialogs, toasts, errors),
+    /// not a blank page, and focus is on it: before, the tab showed nothing and a toast named the
+    /// system's error. Edit Address opens the search screen, and Menu comes back to it.
+    @MainActor
+    func testErrorScreenHoldsFocus() {
+        // Nothing listens on this port of the Mac: the load fails with "cannot connect".
+        let app = launch(page: nil, arguments: ["-WBOpenURL", "http://127.0.0.1:8399/"])
+        expectFocus(app, on: "error.reload", "the error screen's Reload", timeout: 15)
+        XCTAssertTrue(app.buttons["error.editAddress"].exists, "the error screen has no Edit Address")
+        choose(app, "error.editAddress")
+        Thread.sleep(forTimeInterval: 1)
+        // Focus goes back to the control that opened the search screen (DESIGN.md, Focus).
+        pressMenu(app, until: ["error.editAddress"])
+    }
+
     // MARK: The menu
 
     @MainActor

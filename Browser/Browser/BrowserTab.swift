@@ -76,9 +76,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var blockedLoads = BlockedLoadCounter()
     private(set) var isReaderActive = false
     private(set) var lastError: String?
-    /// The page's web content process ended twice in a short time; the tab waits for the user
-    /// to reload it (`CrashRecovery`).
-    private(set) var isPageStopped = false
+    /// Why the page is not on screen: a load that failed, or a web content process that ended
+    /// twice in a short time (`CrashRecovery`), after which the tab waits for the user to reload
+    /// it. The browser covers the page with the error screen while it is set
+    /// (`BrowserViewController.syncContent`).
+    private(set) var failure: PageFailure?
     /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
@@ -192,14 +194,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var progress: Double
         var blockedCount: Int
         var lastError: String?
-        var isPageStopped: Bool
+        var failure: PageFailure?
         var siteColor: SiteColor?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, isPageStopped: isPageStopped, siteColor: siteColor)
+            lastError: lastError, failure: failure, siteColor: siteColor)
     }
 
     var displayTitle: String {
@@ -484,7 +486,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         httpFallback = nil
         typedInput = nil
         lastError = nil
-        isPageStopped = false
+        failure = nil
         isReaderActive = false
         self.url = url
         if let webView {
@@ -590,7 +592,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func reload() {
-        isPageStopped = false
+        failure = nil
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return
@@ -653,11 +655,39 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         captureSnapshot()
         webView?.stopLoading()
         resetProgress()
+        failure = nil
         url = nil
         title = ""
         pendingURL = nil
         isReaderActive = false
         delegate?.tabDidUpdate(self)
+    }
+
+    /// Back on the error screen: the page the tab showed before the address that failed, or the
+    /// start page when it had none (the same step as an intercepted load, `showPageAfterIntercept`).
+    /// A page that stopped working goes back to its own address, so it is not left blank.
+    func dismissLoadFailure() {
+        guard let failed = failure else { return }
+        failure = nil
+        if failed.isStopped {
+            delegate?.tabDidUpdate(self)
+            return
+        }
+        showPageAfterIntercept()
+    }
+
+    /// Reload on the error screen: the address that failed, which is not always the page the
+    /// engine holds (a failed load leaves the page before it there), or the page that stopped.
+    func retryAfterFailure() {
+        guard let failed = failure else { return reload() }
+        if failed.isStopped { return reload() }
+        if let address = failed.address { load(address) } else { reload() }
+    }
+
+    /// Whether the engine still holds a page the error screen covers, so Back can show it again.
+    var hasPageBehindFailure: Bool {
+        guard let current = webView?.url, let scheme = current.scheme?.lowercased() else { return false }
+        return (scheme == "http" || scheme == "https") && current != failure?.address
     }
 
     /// Returns from the start page to whatever the engine was last showing.
@@ -1238,7 +1268,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidStartLoad(_ webView: BrowserWebView) {
         lastError = nil
-        isPageStopped = false
+        failure = nil
         syncFromEngine()
     }
 
@@ -1337,7 +1367,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         typedInput = nil
-        lastError = nsError.localizedDescription
+        failure = PageFailure(
+            domain: nsError.domain, code: nsError.code,
+            address: nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? pendingURL ?? url)
         delegate?.tabDidUpdate(self)
     }
 
@@ -1411,7 +1443,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             Diagnostics.log(.engine, "Web content process ended again on \(page); stopped until the user reloads")
             webView.stopLoading()
             resetProgress()
-            isPageStopped = true
+            failure = .stopped(address: webView.url ?? url)
             delegate?.tabDidUpdate(self)
         case .suspend:
             Diagnostics.log(.engine, "Web content process ended on \(page) in a background tab; suspended")
