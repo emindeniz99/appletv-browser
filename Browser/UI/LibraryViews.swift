@@ -79,7 +79,7 @@ struct TabSwitcherView: View {
         }
         .onDisappear { PanelDismissals.remove(dismissalID) }
         .alert(closeAllTitle, isPresented: $confirmCloseAll) {
-            Button("Close All Tabs", role: .destructive) {
+            Button(closeAllName, role: .destructive) {
                 tabManager.closeAll(on: side)
                 dismiss()
             }
@@ -120,7 +120,7 @@ struct TabSwitcherView: View {
                 Button(role: .destructive) {
                     confirmCloseAll = true
                 } label: {
-                    Label("Close All Tabs", systemImage: "xmark")
+                    Label(closeAllName, systemImage: "xmark")
                 }
                 .disabled(shown.isEmpty)
             } label: {
@@ -130,11 +130,11 @@ struct TabSwitcherView: View {
             // A phone cannot open the system's menu (activating it does nothing), so its two items are
             // accessibility actions too, which the phone lists under More (docs/remote.md).
             .modifier(
-                OptionalAction(title: "Close All Tabs", isOn: !shown.isEmpty) { confirmCloseAll = true }
+                OptionalAction(title: Text(closeAllName), isOn: !shown.isEmpty) { confirmCloseAll = true }
             )
             .modifier(
                 OptionalAction(
-                    title: "Reopen Closed Tab", isOn: !isPrivateSide && !tabManager.recentlyClosed.isEmpty,
+                    title: Text("Reopen Closed Tab"), isOn: !isPrivateSide && !tabManager.recentlyClosed.isEmpty,
                     action: onReopen)
             )
             .accessibilityIdentifier("tabs.more")
@@ -142,6 +142,13 @@ struct TabSwitcherView: View {
         // The header spans the full width, so as a focus section it catches Up from the cards and
         // hands focus to its controls.
         .focusSection()
+    }
+
+    /// What Close All closes, said in the button: "Close All 2 Tabs", or "Close All Private Tabs" on the
+    /// private side.
+    private var closeAllName: String {
+        isPrivateSide
+            ? String(localized: "Close All Private Tabs") : String(localized: "Close All \(shown.count) Tabs")
     }
 
     private var closeAllTitle: LocalizedStringKey {
@@ -274,7 +281,7 @@ private struct TabCard: View {
         // ...and the same as accessibility actions, which VoiceOver lists and the phone remote
         // presses: a phone cannot hold Select (docs/remote.md, The screen list).
         // SwiftUI lists the last one first, so these are declared in the menu's order backwards.
-        .modifier(OptionalAction(title: "Add Bookmark", isOn: canBookmark, action: onBookmark))
+        .modifier(OptionalAction(title: Text("Add Bookmark"), isOn: canBookmark, action: onBookmark))
         .accessibilityAction(named: Text("Close Other Tabs"), onCloseOthers)
         .accessibilityAction(named: Text("Close Tab"), onClose)
         .accessibilityElement(children: .combine)
@@ -301,13 +308,13 @@ private struct TabCard: View {
 
 /// An accessibility action that is there only while it applies.
 private struct OptionalAction: ViewModifier {
-    let title: LocalizedStringKey
+    let title: Text
     let isOn: Bool
     let action: () -> Void
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if isOn { content.accessibilityAction(named: Text(title), action) } else { content }
+        if isOn { content.accessibilityAction(named: title, action) } else { content }
     }
 }
 

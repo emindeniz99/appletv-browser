@@ -34,24 +34,54 @@ struct SegmentSwitch<ID: Hashable>: View {
         HStack(spacing: 8) {
             ForEach(segments) { segment in
                 let isSelected = segment.id == selection
-                Button {
+                Button(segment.title) {
                     selection = segment.id
-                } label: {
-                    Text(segment.title)
-                        .font(.callout)
-                        .foregroundStyle(isSelected ? Theme.accent : Theme.color(.primary))
-                        .padding(.horizontal, 30)
-                        .frame(height: CGFloat(SpacingToken.controlMin.value))
-                        .background(
-                            isSelected ? Theme.accent.opacity(FocusToken.selectedWash.value) : Color.clear,
-                            in: RadiusToken.full.shape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SegmentButtonStyle(isSelected: isSelected))
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .focusSection()
+    }
+}
+
+/// A segment's look, drawn here because the system's plain and borderless styles give a platter taller
+/// than the 66 pt controls beside the switch (93 pt, measured). Selected and not focused: the accent
+/// on its 18% wash. Focused: a light platter that is the segment's own capsule, `label-on-focus` and no
+/// wash (the accent on its wash inside the platter was 2.44:1, and a capsule inside a capsule). The
+/// lift is small and follows Reduce Motion.
+private struct SegmentButtonStyle: ButtonStyle {
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, isSelected: isSelected)
+    }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        let isSelected: Bool
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .font(.callout)
+                .foregroundStyle(
+                    isFocused ? Theme.color(.labelOnFocus) : isSelected ? Theme.accent : Theme.color(.primary)
+                )
+                .padding(.horizontal, 30)
+                .frame(height: CGFloat(SpacingToken.controlMin.value))
+                .background(
+                    isFocused
+                        ? Theme.color(.primary)
+                        : isSelected ? Theme.accent.opacity(FocusToken.selectedWash.value) : Color.clear,
+                    in: RadiusToken.full.shape
+                )
+                .shadow(color: isFocused ? Theme.color(.scrimModal) : .clear, radius: 12, y: 8)
+                .scaleEffect(configuration.isPressed ? 0.97 : isFocused && !reduceMotion ? 1.06 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFocused)
+        }
     }
 }
 

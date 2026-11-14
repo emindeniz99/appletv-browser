@@ -70,14 +70,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         }
         XCTAssertEqual(trail.last?.hasPrefix("tabs.newTab"), true, "Right did not walk the header to More: \(trail)")
         XCUIRemote.shared.press(.select)
-        let closeAll = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Close All Tabs'")).firstMatch
+        let closeAll = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Close All'")).firstMatch
         if !closeAll.waitForExistence(timeout: 3) { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
-        XCTAssertTrue(closeAll.exists, "More has no Close All Tabs")
+        XCTAssertTrue(closeAll.exists, "More has no Close All item")
         // Reopen Closed Tab is dimmed with nothing closed, so focus opens on Close All Tabs.
         // The system's menu reports no named focus, so the press goes by that.
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Close All Tabs asked nothing")
-        let confirm = app.buttons["Close All Tabs"].firstMatch
+        let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close All'")).firstMatch
         moveFocus(app, to: confirm)
         XCUIRemote.shared.press(.select)
         expectFocus(app, on: "start.first", "the new start page after Close All Tabs")

@@ -658,8 +658,9 @@ white by contrast; an address that is not a name (an IP address,
 BrowserCore). Before, the letter was always white (1.6:1 on the yellow), a
 digit stood for an address, and the tile was a gradient. A small favicon is no
 longer enlarged onto the white plate (stage 4): the tile draws it at its own
-size at most, on a plate that fits it, and one under 64 pixels gives way to the
-monogram, as the Top Shelf does (`FaviconView.smallIconsGiveWay`,
+size at most in the middle of a white plate that is the whole tile (a fitted plate left
+a frame of the host's unrelated monogram colour), and one under 64 pixels gives way to the
+monogram, as the Top Shelf does with its own plate rule (`FaviconView.smallIconsGiveWay`,
 `SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
 
 **Launch.** The app opens on the last tab; the start page shows only in a new
@@ -846,11 +847,15 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
   list of segments, so the sidebar of stage 6 uses the same control and a tab
   group can join it), New Tab (a private one on the Private side) and a More
-  menu: Reopen Closed Tab, and Close All Tabs, which asks first and closes only
+  menu: Reopen Closed Tab, and Close All 2 Tabs ("Close All Private Tabs" on the private
+  side), which names what it closes, asks first and closes only
   the side on screen. The switch is not the system's segmented picker: on tvOS
   that selects as focus moves over a segment (simulator, 2026-11-14), so Right
   from the switch to New Tab flipped the side on the way and New Tab opened a
-  private tab. Here Select chooses and the selected segment is the accent wash.
+  private tab. Here Select chooses and the selected segment is the accent wash. A
+  focused segment takes the system's light platter on its own 66 pt capsule with
+  `label-on-focus` and no wash (the accent on its wash inside the platter was
+  2.44:1).
   The system's More menu cannot be pressed by the phone (activating it does
   nothing), so its two items are accessibility actions on More as well. Private
   shows no count while no private tab is open. The grid shows one side at a

@@ -683,8 +683,8 @@ timing.section('held menu');
     closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
     rows().map((c) => c.l).join(' | '));
   // The system's More menu cannot be pressed from the phone, so its items are actions under More.
-  check('the phone lists More\'s items (Close All Tabs) as rows under it',
-    rows().some((c) => c.l === 'Close All Tabs' && c.h === 'More'), rows().map((c) => `${c.l}/${c.h}`).join(' | '));
+  check('the phone lists More\'s items (Close All) as rows under it',
+    rows().some((c) => c.l.startsWith('Close All') && c.h === 'More'), rows().map((c) => `${c.l}/${c.h}`).join(' | '));
   agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: closeOfNewTab() });
   state = await agent.until((s) => s.tabs.length === before, 8000);
   check('pressing a listed Close Tab on the phone closes that tab on the TV', !!state,

@@ -156,11 +156,10 @@ struct FaviconView: View {
         let pixels = Double(max(icon.size.width, icon.size.height) * icon.scale)
         let side = smallIconsGiveWay ? SiteMonogram.iconSide(pixels: pixels, room: room, isLarge: false) : room
         if let side {
-            // On a tile the plate fits the icon, as on the Top Shelf: the site's colour shows round it.
-            let plate = smallIconsGiveWay ? min(side + 32, size) : size
+            // The plate is the whole tile: a fitted plate left a frame of the host's monogram colour
+            // round the logo, which is unrelated to it. The icon sits at its own size in the middle.
             ZStack {
-                RoundedRectangle(cornerRadius: Theme.iconCorner(plate), style: .continuous).fill(.white)
-                    .frame(width: plate, height: plate)
+                RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(.white)
                 Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: side, height: side)
             }
         }

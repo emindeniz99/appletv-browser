@@ -2512,12 +2512,52 @@
         }
       }
     },
-    "Close All Tabs" : {
+    "Close All %lld Tabs" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Close All %lld Tab"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Close All %lld Tabs"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sekmeyi Kapat"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tüm %lld Sekmeyi Kapat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Close All Private Tabs" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tüm Sekmeleri Kapat"
+            "value" : "Tüm Gizli Sekmeleri Kapat"
           }
         }
       }

@@ -792,18 +792,20 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent Searches. This
-   is what lets the toolbar go without a Home button (owner, 2026-11-13).
-3. While you type, in this order: a Quick Website Search row when the
-   first word is a keyword; the top hit (a site: icon, title, host);
-   Bookmarks and History; the search engine's suggestions; "Find on This
-   Page" with the match count, when a page is open.
+2. Before you type: Favorites as site tiles, then Recent: the last pages
+   visited. Searches are not stored. This is what lets the toolbar go
+   without a Home button (owner, 2026-11-13).
+3. While you type, in this order: a row that does exactly what you typed
+   (opens the address, or searches for the words); a Quick Website Search
+   row; the top hit (a site: icon, title, host); Bookmarks and History;
+   the search engine's suggestions; "Find on This Page" with the match
+   count, when a page is open.
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
 - **Every row lifts on focus** like any other list row.
 - **In a private tab** the screen is on `surface-private`, says
-  "Private", and shows no Recent Searches.
+  "Private", and shows no Recent.
 
 ### The start page
 
