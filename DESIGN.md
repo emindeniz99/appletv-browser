@@ -645,7 +645,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
-- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% today). The
+- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
   owner's sites fit at that size. Each site keeps its own zoom.
 - **A page too wide for 175% is fitted once** (owner, 2026-11-14). When a
   page at the default zoom is wider than the screen, the app lowers the

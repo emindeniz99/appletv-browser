@@ -2608,7 +2608,7 @@ final class BrowserViewController: UIViewController {
             if let next = ZoomSteps.step(from: tab.zoom, direction: -1) { tab.applyZoom(next) }
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .zoomReset:
-            tab.applyZoom(1.0)
+            tab.applyZoom(nil)
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .toggleMode:
             if mode == .drag { endGrab() } else { setMode(mode == .cursor ? .scroll : .cursor) }

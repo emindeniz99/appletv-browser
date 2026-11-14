@@ -717,7 +717,7 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
   every site: Settings' Request Websites As), Zoom Out, the zoom level
-  (resets to 100%), Zoom In.
+  (sets the site back to Default), Zoom In.
 - LIBRARY, on two rows: Favorite, Bookmarks, History, Tab History
   ([Tab History](#tab-history)), Private Tab; QR Code, Phone Remote,
   Settings, Help (the remote's controls).
@@ -979,6 +979,41 @@ to a saved zoom when a page loads and to Fit to Width): WebKit clamps
 neither mechanism. `ZoomSteps.levels` is the one list the menu, This Site,
 the phone and Settings' Default Page Zoom use, 120% included since
 2026-11-08. At 1000% a page is 192 CSS pixels wide.
+
+Default Page Zoom is 175% (owner, 2026-11-14; 100% before), text sized for
+three metres. It is `ZoomSteps.defaultPageZoom`, registered in
+`BrowserSettings`, so a profile that never chose a zoom gets it and one that
+chose 100% keeps 100%. At 175% the 1,920-point screen is 1,097 CSS pixels
+wide.
+
+Each site keeps its own zoom (`SiteZooms`, by host without `www.`), at any
+level: Zoom In or Out back to 175% keeps 175% as the site's zoom. Default
+(Select on the level in the menu, This Site or the phone, Reset This Site,
+Website Settings) forgets it, and the site follows Settings again.
+
+**The automatic fit.** Half a second after a page loads, for a site with no
+zoom of its own, the tab measures it (`PageScripts.layoutBoxes`, as Fit to
+Width does). If its content is more than 2% wider than the screen at the
+zoom it loaded at, the zoom goes down to fit it, in 5% steps, but never
+below 100%: a page that needs less stays at 100% and scrolls sideways. The
+result is kept as the site's zoom, so the fit runs once per site; in a
+private tab it is kept in `PrivateSession` only, and goes with the last
+private tab. A site with a zoom of its own, the owner's or an earlier fit's,
+is not measured, and a zoom the owner changes before the measurement wins
+(`FitToWidth.afterLoad`). At Default Page Zoom 100% or below it does
+nothing. Under the CSS zoom fallback a page keeps its desktop width, so only
+a fixed column wider than the screen at the zoom is fitted, not a full-width
+page that overflows.
+
+In the tvOS 27.2 simulator (2026-11-14), `/narrow` went from 175% to 155%
+after it loaded, its column inside the screen (`narrow-width=1239`); Zoom
+In to 175% survived a relaunch; Default and a reload fitted it to 155%
+again. `/reflow` and `/find` stayed at 175% (`/reflow` reads `medium fits`,
+`innerWidth` 1,097). Wikipedia's "Comparison of web browsers", wider than
+the screen at 175%, went to the 100% floor in a normal and in a private
+tab; the private one left the saved zoom list empty. Because the zoom is
+kept per site, that one article put every Wikipedia page at 100% until
+Default was chosen.
 
 ### This Site
 
@@ -3735,7 +3770,10 @@ steps, between 50% and 300% (`FitToWidth`).
 - Settings > Browsing > Fit Narrow Pages to Width (off by default) fits
   every page that would grow by 15% or more, half a second after it loads,
   unless its site has a zoom of its own. It never shrinks a page and is not
-  remembered, so the page is measured on every load.
+  remembered, so the page is measured on every load. It shares that
+  measurement with the automatic fit of a page too wide for its zoom (Page
+  zoom), which runs with the setting on or off: a wide page is fitted and
+  kept, a narrow one grows for that load only.
 
 In the simulator (2026-11-07), `/narrow` (a 1,000-pixel column in a body
 with margins) went to 155% automatically and its column ended inside the

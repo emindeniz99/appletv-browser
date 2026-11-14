@@ -2,8 +2,9 @@
 //  SiteZooms.swift
 //  BrowserCore
 //
-//  The zoom the user chose for each site, kept most recently set first so that, once the list
-//  reaches its share of the defaults budget, a new site pushes out the one set longest ago.
+//  The zoom each site keeps (the owner's, or the automatic fit's), most recently set first so
+//  that, once the list reaches its share of the defaults budget, a new site pushes out the one
+//  set longest ago.
 //
 
 import Foundation
@@ -35,11 +36,13 @@ public struct SiteZooms: Codable, Equatable, Sendable {
         entries.first { $0.host == host }?.zoom
     }
 
-    /// Remembers `zoom` for `host` as the newest entry. Going back to the default zoom forgets
-    /// the site. Past the budget the entries set longest ago go.
-    public mutating func set(_ zoom: Double, for host: String, defaultZoom: Double) {
+    /// Remembers `zoom` for `host` as the newest entry; nil is Default, which forgets the site.
+    /// A zoom at Default Page Zoom's level is kept too: the owner chose it, and a site with no
+    /// zoom of its own gets the automatic fit (`FitToWidth.afterLoad`). Past the budget the
+    /// entries set longest ago go.
+    public mutating func set(_ zoom: Double?, for host: String) {
         entries.removeAll { $0.host == host }
-        if abs(zoom - defaultZoom) >= 0.01 { entries.insert(Entry(host: host, zoom: zoom), at: 0) }
+        if let zoom { entries.insert(Entry(host: host, zoom: zoom), at: 0) }
         entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.siteZooms)
     }
 }
@@ -55,6 +58,23 @@ public enum ZoomSteps {
     ]
     /// The smallest and largest zoom a page gets.
     public static let range = 0.25...10.0
+    /// Default Page Zoom until a profile picks another (owner, 2026-11-14; DESIGN.md, `zoom`):
+    /// text sized for three metres.
+    public static let defaultPageZoom = 1.75
+
+    /// The Default Page Zoom a profile's settings hold: `stored` (a number, or the string a
+    /// launch argument gives) at the nearest level, or `defaultPageZoom` when the profile never
+    /// set one or the value cannot be read.
+    public static func defaultPageZoom(stored: Any?) -> Double {
+        let value: Double? =
+            switch stored {
+            case let number as NSNumber: number.doubleValue
+            case let text as String: Double(text)
+            default: nil
+            }
+        guard let value, value.isFinite, value > 0 else { return defaultPageZoom }
+        return nearest(value)
+    }
 
     /// The zoom after `current` going `direction` (below 0 out, above 0 in), or nil at that end.
     /// A zoom between two steps (Fit to Width's 155%) goes to the nearest step that way, never

@@ -106,9 +106,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(address.hasSuffix("/") && !address.contains("/find"), "not the site's root: \(address)")
     }
 
+    /// At 100% the automatic fit does nothing (it never goes below 100%), so the zoom it reads
+    /// afterwards is Fit to Width's own.
     @MainActor
     func testFitToWidthInThisSite() {
-        let app = launch(page: "/narrow")
+        let app = launch(page: "/narrow", arguments: ["-settings.defaultZoom", "1"])
         openMenu(app)
         choose(app, "menu.siteSettings")
         expectQuickRow(app)
@@ -122,8 +124,32 @@ nonisolated final class FocusTransitions: XCTestCase {
         let zoom = app.buttons["menu.zoomReset"].label
         // The 1000-pixel column on a 1920-point screen, less the body's margins: about 155%.
         XCTAssertNotEqual(zoom, "100%", "Fit to Width left the zoom at 100%")
-        // The zoom is kept for the test server's host; reset it so other tests load at 100%.
+        // The zoom is kept for the test server's host; reset it so other tests load at Default.
         choose(app, "menu.zoomReset")
+    }
+
+    /// Default Page Zoom is 175%, where `/narrow` (a 1,000-pixel column in a body with margins)
+    /// is wider than the screen's 1,097 CSS pixels. After it loads it is fitted once, to 155%,
+    /// and keeps that as the site's zoom (DESIGN.md, The page menu). A zoom the owner then
+    /// chooses, even the default level, must survive a relaunch: the fit must not undo it.
+    @MainActor
+    func testWidePageIsFittedOnceAndOwnerZoomWins() {
+        let app = launch(page: "/narrow")
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(app)
+        let zoom = app.buttons["menu.zoomReset"]
+        XCTAssertTrue(waitForLabel(zoom, "155%"), "the wide page was not fitted to 155%: \(zoom.label)")
+        choose(app, "menu.zoomIn")
+        XCTAssertTrue(waitForLabel(zoom, "175%"), "Zoom In did not reach 175%: \(zoom.label)")
+        XCUIRemote.shared.press(.menu)
+        // The site's zoom is written at once; the relaunch loads the page afresh.
+        let again = launch(page: "/narrow")
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(again)
+        let kept = again.buttons["menu.zoomReset"]
+        XCTAssertEqual(kept.label, "175%", "the automatic fit undid the owner's zoom")
+        // Default forgets the site's zoom, so other tests load at Default.
+        choose(again, "menu.zoomReset")
     }
 
     /// Page zoom reflows the page (docs/engine.md, Page zoom): at 200% `/reflow` must take its
@@ -151,8 +177,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Reflow medium fits"].waitForExistence(timeout: 3),
             "Zoom Out did not reflow the page on screen to its two-column layout")
-        // Back to the default, which forgets the site's zoom.
-        choose(app, "menu.zoomIn")
+        // Back to Default, which forgets the site's zoom.
+        choose(app, "menu.zoomReset")
     }
 
     /// Scroll Mode scrolls what is under the pointer when it begins (`PageScroll.swift`): on the
@@ -312,7 +338,8 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// The quick row works in a private tab too, for private tabs only: Zoom In there zooms the
-    /// private page, and after a relaunch the site's page in a normal tab is at 100% again.
+    /// private page, and after a relaunch the site's page in a normal tab is at Default (175%)
+    /// again.
     @MainActor
     func testThisSiteQuickRowInPrivateTab() {
         let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
@@ -322,18 +349,18 @@ nonisolated final class FocusTransitions: XCTestCase {
         let zoomIn = NSPredicate(format: "hasFocus == true AND label == 'Zoom In'")
         XCTAssertTrue(press(.right, privateApp, until: zoomIn), "Zoom In is not in the quick row")
         XCUIRemote.shared.press(.select)
-        let zoomed = NSPredicate(format: "label == 'Page Zoom' AND value == '110%'")
+        let zoomed = NSPredicate(format: "label == 'Page Zoom' AND value == '200%'")
         XCTAssertTrue(
             privateApp.descendants(matching: .any).matching(zoomed).firstMatch.waitForExistence(timeout: 3),
-            "Zoom In did not zoom the private page to 110%")
+            "Zoom In did not zoom the private page to 200%")
         XCUIRemote.shared.press(.menu)
         expectFocus(privateApp, on: Self.surface, "the private page after This Site")
         openMenu(privateApp)
-        XCTAssertEqual(privateApp.buttons["menu.zoomReset"].label, "110%")
+        XCTAssertEqual(privateApp.buttons["menu.zoomReset"].label, "200%")
         let app = launch(page: "/find")
         openMenu(app)
         XCTAssertEqual(
-            app.buttons["menu.zoomReset"].label, "100%", "a private tab's zoom reached a normal tab or outlived the app"
+            app.buttons["menu.zoomReset"].label, "175%", "a private tab's zoom reached a normal tab or outlived the app"
         )
     }
 
@@ -663,19 +690,19 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/find")
         openMenu(app)
         let zoom = app.buttons["menu.zoomReset"]
-        XCTAssertEqual(zoom.label, "100%")
+        XCTAssertEqual(zoom.label, "175%")
         choose(app, "menu.zoomIn")
-        for expected in ["110%", "120%", "125%"] {
+        for expected in ["200%", "250%", "300%"] {
             XCTAssertTrue(waitForLabel(zoom, expected), "the zoom did not reach \(expected): \(zoom.label)")
             expectFocus(app, on: "menu.zoomIn", "Zoom In at \(expected)")
-            if expected != "125%" { XCUIRemote.shared.press(.select) }
+            if expected != "300%" { XCUIRemote.shared.press(.select) }
         }
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after the menu")
         openMenu(app, focus: "menu.zoomIn")
-        // Back to 100% for the other tests: the zoom is kept for the test server's host.
+        // Back to Default for the other tests: the zoom is kept for the test server's host.
         choose(app, "menu.zoomReset")
-        XCTAssertTrue(waitForLabel(zoom, "100%"))
+        XCTAssertTrue(waitForLabel(zoom, "175%"))
         expectFocus(app, on: "menu.zoomReset", "the zoom after resetting it")
     }
 

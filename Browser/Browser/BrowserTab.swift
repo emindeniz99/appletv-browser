@@ -925,10 +925,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     // MARK: Features
 
-    func applyZoom(_ value: Double) {
-        zoom = ZoomSteps.clamped(value)
+    /// Zooms the page and keeps the zoom for the site; nil is Default, which forgets the site's
+    /// zoom and shows Default Page Zoom.
+    func applyZoom(_ value: Double?) {
+        zoom = ZoomSteps.clamped(value ?? settings.defaultZoom)
         showZoom(cssEvenAt100: true)
-        settings.setZoom(zoom, for: url, isPrivate: isPrivate)
+        settings.setZoom(value == nil ? nil : zoom, for: url, isPrivate: isPrivate)
     }
 
     /// Puts `zoom` on the page the way this web view draws zoom (`ZoomStyle`): WebKit's view
@@ -953,20 +955,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return (layout, webView?.zoomStyle == .reflow ? zoom : 1)
     }
 
-    /// Settings' Fit Narrow Pages: once the page has settled, zooms a narrow fixed-width page to
-    /// fill the screen (`FitToWidth.automaticZoom`). Not remembered for the site, so the page is
-    /// measured again on every load.
-    private func fitNarrowPage(in webView: BrowserWebView) {
+    /// The automatic fit (`FitToWidth.afterLoad`), once the page has settled, for a site with no
+    /// zoom of its own. A page too wide for its zoom is fitted to the width, never below 100%,
+    /// and the fit is kept as the site's zoom (in a private tab in `PrivateSession` only), so it
+    /// runs once per site. With Settings' Fit Narrow Pages on, a narrow page grows for this load
+    /// only, measured again on every load. A zoom the owner set since the load wins.
+    private func fitAfterLoad(in webView: BrowserWebView) {
         let loaded = webView.url
+        let loadedZoom = zoom
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
             Task { @MainActor in
                 guard let self, let webView, webView === self.webView, webView.url == loaded,
                     let measured = await self.measureLayout(),
-                    let fit = FitToWidth.automaticZoom(
-                        for: measured.layout, current: self.zoom, measuredAt: measured.measuredAt)
+                    let fit = FitToWidth.afterLoad(
+                        measured.layout, measuredAt: measured.measuredAt, loadedAt: loadedZoom,
+                        current: self.zoom,
+                        siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate),
+                        fitNarrowPages: self.settings.fitNarrowPages)
                 else { return }
-                self.zoom = fit
-                self.showZoom(cssEvenAt100: false)
+                switch fit {
+                case .siteZoom(let fitted): self.applyZoom(fitted)
+                case .thisLoad(let fitted):
+                    self.zoom = fitted
+                    self.showZoom(cssEvenAt100: false)
+                }
             }
         }
     }
@@ -1248,9 +1260,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
         applyReading()
-        if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) {
-            fitNarrowPage(in: webView)
-        }
+        if !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) { fitAfterLoad(in: webView) }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)

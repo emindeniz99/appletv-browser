@@ -96,7 +96,8 @@ final class BrowserSettings {
     var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     /// Fit Narrow Pages: a page with a centred column much narrower than the screen is zoomed to
-    /// fill its width when it loads, unless its site has a zoom of its own (`FitToWidth`).
+    /// fill its width when it loads, unless its site has a zoom of its own (`FitToWidth`). A page
+    /// too wide for its zoom is fitted whether this is on or not (`FitToWidth.afterLoad`).
     var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
@@ -262,7 +263,7 @@ final class BrowserSettings {
             Keys.touchSurface: TouchSurface.movePointer.rawValue,
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
-            Keys.defaultZoom: 1.0,
+            Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
             Keys.darkPages: false,
@@ -303,7 +304,7 @@ final class BrowserSettings {
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
-        defaultZoom = ZoomSteps.nearest(defaults.double(forKey: Keys.defaultZoom))
+        defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
@@ -429,20 +430,21 @@ final class BrowserSettings {
         siteZoom(for: url, isPrivate: isPrivate) ?? defaultZoom
     }
 
-    /// Whether the user chose a zoom for this site (Zoom In or Out, or Fit to Width in This Site).
+    /// Whether the site has a zoom of its own: one the owner chose (Zoom In or Out, Fit to Width),
+    /// or the automatic fit's.
     func hasSiteZoom(for url: URL?, isPrivate: Bool) -> Bool {
         siteZoom(for: url, isPrivate: isPrivate) != nil
     }
 
-    /// Remembers a site's zoom; going back to the default forgets it. From a private tab it is
-    /// kept in memory for private tabs only.
-    func setZoom(_ zoom: Double, for url: URL?, isPrivate: Bool) {
+    /// Remembers a site's zoom, at any level; nil is Default, which forgets it. From a private tab
+    /// it is kept in memory for private tabs only (`PrivateSession`).
+    func setZoom(_ zoom: Double?, for url: URL?, isPrivate: Bool) {
         guard let url, url.host != nil else { return }
         let host = URLResolver.displayHost(url)
         if isPrivate {
-            PrivateSession.choices.setZoom(abs(zoom - defaultZoom) < 0.01 ? nil : zoom, forHost: host)
+            PrivateSession.choices.setZoom(zoom, forHost: host)
         } else {
-            siteZooms.set(zoom, for: host, defaultZoom: defaultZoom)
+            siteZooms.set(zoom, for: host)
         }
     }
 

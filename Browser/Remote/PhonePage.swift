@@ -138,7 +138,7 @@ enum PhonePage {
         case .reset:
             guard model.canReset else { return done("dimmed") }
             model.reset()
-            tab.applyZoom(BrowserSettings.shared.defaultZoom)
+            tab.applyZoom(nil)
             browser.applySiteSettings(to: tab, reload: true)
             done("reset")
         case .setHomePage:

@@ -100,4 +100,45 @@ public enum FitToWidth {
         guard let fit = zoom(for: layout, measuredAt: measuredAt), fit >= current * automaticMinGain else { return nil }
         return fit
     }
+
+    /// The lowest zoom the fit of a wide page gives (owner, 2026-11-14): text smaller than 100% is
+    /// too small to read from across the room, so a page that needs less scrolls sideways.
+    public static let wideFloor = 1.0
+
+    /// The zoom that fits a page wider than the screen at `current`: lower than `current`, never
+    /// below `wideFloor`; nil for a page that fits, or at `wideFloor` or below. Wider means its
+    /// content passes the screen's width at `current` by more than 2%, the margin
+    /// `contentWidth(of:)` allows: the 5% steps alone would take a page that only nearly fills
+    /// the screen down a step. `measuredAt` as for `zoom(for:measuredAt:)`.
+    public static func wideZoom(for layout: Layout, current: Double, measuredAt: Double = 1) -> Double? {
+        guard current > wideFloor + 0.005, measuredAt > 0, let content = contentWidth(of: layout),
+            content > layout.viewportWidth * measuredAt / current * 1.02,
+            let fit = zoom(for: layout, measuredAt: measuredAt), fit < current - 0.005
+        else { return nil }
+        return max(wideFloor, fit)
+    }
+
+    /// What happens to a page once it has settled after a load (DESIGN.md, The page menu).
+    public enum AutomaticFit: Equatable, Sendable {
+        /// A page too wide for the zoom it loaded at: the fit, kept as the site's zoom so that it
+        /// runs once per site.
+        case siteZoom(Double)
+        /// Settings' Fit Narrow Pages to Width: a narrow page grows for this load only.
+        case thisLoad(Double)
+    }
+
+    /// The automatic fit for a page that loaded at `loadedAt` and is at `current` now, or nil to
+    /// leave it. It never touches a site with a zoom of its own (`siteHasZoom`: the owner's, or an
+    /// earlier fit's), nor a page the owner zoomed since it loaded; the owner's zoom always wins.
+    public static func afterLoad(
+        _ layout: Layout, measuredAt: Double, loadedAt: Double, current: Double, siteHasZoom: Bool,
+        fitNarrowPages: Bool
+    ) -> AutomaticFit? {
+        guard !siteHasZoom, abs(current - loadedAt) < 0.005 else { return nil }
+        if let fit = wideZoom(for: layout, current: current, measuredAt: measuredAt) { return .siteZoom(fit) }
+        if fitNarrowPages, let fit = automaticZoom(for: layout, current: current, measuredAt: measuredAt) {
+            return .thisLoad(fit)
+        }
+        return nil
+    }
 }
