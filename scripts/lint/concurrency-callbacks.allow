@@ -12,6 +12,8 @@ Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolat
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
 # AVPlayerItem.mediaSelectionDidChangeNotification observer, queue: .main.
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated { self?.keepGeneratedSubtitlesOff() }
+# systemPrefersReducedResourceUsageDidChangeNotification observer, queue: .main.
+Browser/App/SystemResources.swift | assume-isolated | MainActor.assumeIsolated { update() }
 # Timer.scheduledTimer from main-actor code: the main run loop fires it.
 Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assumeIsolated { self?.checkIdle() }
 # didEnterBackground observer, queue: .main.
