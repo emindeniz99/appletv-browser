@@ -439,6 +439,12 @@ def menu_row(x, y, w, title, lead, trailing=None, check=False, chev=False):
     return out
 
 
+def toast(s):
+    """A one-time hint: a glass capsule at the bottom centre."""
+    w = tw(s, 31) + 96
+    return rect(960 - w / 2, 938, w, 72, 36, "var(--tv-chrome)", HAIR + ' filter="url(#soft)"') + text(960, 974, s, "t-callout", LABEL, "middle")
+
+
 def note(x, y, s):
     """A drawing's own label: not part of the TV screen."""
     w = tw(s, 25) + 44
@@ -463,7 +469,7 @@ def m_cycle():
     xs, w, y = [80, 690, 1300], 540, 330
     for i, (body, name) in enumerate([(page, "1  The page"), (bar, "2  The toolbar"), (side, "3  The sidebar")]):
         b += mini(body, xs[i], y, w) + text(xs[i], y + w * 9 / 16 + 44, name, "t-callout")
-    for i, words in enumerate(["Up at the top, or Play/Pause", "Play/Pause"]):
+    for i, words in enumerate(["Play/Pause, or a fresh swipe up at the top", "Play/Pause"]):
         x1, x2 = xs[i] + w + 14, xs[i + 1] - 22
         b += f'<path d="M{x1} {y + 150} H{x2}" stroke="{LABEL}" stroke-width="5" stroke-linecap="round" fill="none"/>'
         b += f'<path d="M{x2 + 16} {y + 150} l-16 -11 v22 z" fill="{LABEL}"/>'
@@ -475,7 +481,7 @@ def m_cycle():
     )
     b += text(960, y + 512, "Play/Pause again: back to the page", "t-cap1", LABEL, "middle")
     b += text(960, 150, "Play/Pause steps forward. Back steps the other way, one step at a time.", "t-headline", LABEL, "middle")
-    b += text(960, 950, "While a video plays, tvOS keeps Play/Pause for the video. Up at the top still raises the toolbar.", "t-body", SECOND, "middle")
+    b += text(960, 950, "While a video plays, tvOS keeps Play/Pause for the video. A fresh swipe up at the top still raises the toolbar.", "t-body", SECOND, "middle")
     return svg(b, "The Play/Pause cycle: the page, the toolbar, the sidebar, and the page again")
 
 
@@ -523,7 +529,7 @@ def m_tabs():
     for i, k in enumerate(["recipes", "news", "films", "maps"]):
         b += page_card(xs[i], 230, k, focus=(i == 1), current=(i == 1))
     b += page_card(80, 605, "weather")
-    b += text(960, 1010, "Hold Select: Close Tab  ·  Play/Pause: back to the page", "t-cap2", SECOND, "middle")
+    b += toast("Hold Select to close a tab")
     return svg(b, "All Tabs: a grid of page pictures with the same switch in its header")
 
 
@@ -843,7 +849,7 @@ def table(head, rows, wide=False):
 def build():
     shots = [
         ("The page, with the toolbar", "Dark", m_toolbar(), [
-            "Up at the top of the page raises the toolbar. Play/Pause is the shortcut. Focus starts on the address.",
+            "Play/Pause raises the toolbar from anywhere on a page. A fresh swipe up at the top of the page does too. Focus starts on the address.",
             "Left to right: Sidebar, Back, Forward, then the address field (page menu, site, Reload), then Share, New Tab, All Tabs.",
             "Buttons are icons. The focused one's name shows under the toolbar.",
             "Down or Back sends you back to the page. No timer hides the toolbar. Forward is dimmed here: it keeps its place when it does not apply.",
@@ -851,13 +857,15 @@ def build():
         ("Play/Pause steps through three places", "Dark", m_cycle(), [
             "The page, then the toolbar, then the sidebar with the toolbar still there, then the page again.",
             "Back goes the other way, one step at a time.",
-            "Up at the top of the page is the main way to the toolbar. It also works while a video plays, when tvOS keeps Play/Pause for the video.",
+            "Play/Pause is the main way to the toolbar. The first time a profile opens a page, a hint says so.",
+            "Up works too, with a fresh swipe once the page is already at its top. A swipe that scrolls to the top raises nothing. It is the way in while a video plays, when tvOS keeps Play/Pause for the video.",
         ]),
         ("Smart focus, and the pill while a page loads", "Dark", m_focus(), [
             "A swipe moves the highlight to the next link in that direction. It slides there and takes the link's shape. Select clicks.",
             "When nothing lies that way on screen, the page scrolls. No pointer and no mode name by default.",
             "The pill shows the site while the page loads and when the site changes, with a thin progress line. Then it hides.",
-            "The pointer is still there for pages that need one: Pointer Mode in the page menu, remembered per site.",
+            "Hold Select switches this page to the pointer, and again switches back. A new page starts in smart focus. Pointer Mode in the page menu keeps the choice for a site.",
+            "Smart focus becomes the default only if your ten most-used sites work without the pointer, in a trial on the TV.",
         ]),
         ("The pill in a private tab", "Dark", m_pill_private(), [
             "The pill carries the word Private. Grey, not purple.",
@@ -868,7 +876,8 @@ def build():
             "A row is the site's icon and the title. A glyph at the end only for sound or loading.",
             "Blue wash: the tab you are on. White: the row with focus. Its saved picture shows large behind the sidebar.",
             "No profile row here: with one profile, nothing about profiles shows.",
-            "Hold Select on a row: Close Tab, Close Other Tabs, Move, Add Bookmark, Show All Tabs. The toolbar stays, beside the sidebar.",
+            "Hold Select on a row: Close Tab, Close Other Tabs, Move, Add Bookmark, Show All Tabs. A hint says so the first time the sidebar opens.",
+            "The toolbar stays, beside the sidebar.",
         ]),
         ("The Private side, and a second profile", "Dark", m_sidebar_private(), [
             "The other side of the switch. Private titles never show on the normal side.",
@@ -878,12 +887,13 @@ def build():
         ("The narrow sidebar, to compare", "Light", m_sidebar_narrow(), [
             "490 points wide. The wide one is 640, a third of the screen. You pick on the TV.",
             "Narrow leaves about 19 characters for a title; wide about 29.",
-            "This is the Light appearance. The app follows the system's Light and Dark.",
+            "This is the Light appearance. It turns on in the last stage; until then the app is Dark only.",
         ]),
         ("All Tabs", "Dark", m_tabs(), [
             "The grid of page pictures stays, for telling similar tabs apart, Close All and Reopen Closed.",
             "The same switch in its header. Focus opens on the tab you came from (the blue dot).",
-            "Hold Select to close a tab. Play/Pause returns to the page; it does not close anything.",
+            "Hold Select to close a tab. The first time you open All Tabs, the hint at the bottom says so. No visible Close button.",
+            "Play/Pause returns to the page; it does not close anything.",
         ]),
         ("The start page", "Light", m_start(), [
             "What an empty or new tab shows. Continue Watching comes first when it holds anything, then Favorites, Frequently Visited, Recently Closed.",
@@ -897,8 +907,8 @@ def build():
         ]),
         ("The page menu", "Dark", m_pagemenu(), [
             "One menu from the left end of the address field. Zoom is first.",
-            "Pages open at 175% by default. Each site keeps its own zoom.",
-            "Pointer Mode is where you ask for the pointer on a site that needs it.",
+            "Pages open at 175% by default. A page too wide for that is fitted to the screen once, after it loads, and the site keeps that zoom. A zoom you set yourself is left alone.",
+            "Pointer Mode keeps the pointer for a site that needs it. For one page, hold Select.",
             "Translate joins this menu if Apple's Translation framework works on the TV. That is not tested yet.",
         ]),
         ("One capsule or three groups", "Light", m_variants(), [
@@ -926,10 +936,10 @@ def build():
         ["Button", "On a page", "In the toolbar", "Start page", "Sidebar", "All Tabs", "Menus, panels"],
         [
             ["Swipe or arrow", "Moves focus to the next link that way; with none on screen, scrolls", "Moves focus", "Moves focus", "Moves focus", "Moves focus", "Moves focus"],
-            ["Up, at the top", "Raises the toolbar", "", "To the toolbar", "", "To the header", ""],
             ["Select", "Clicks the focused element", "Activates", "Activates", "Shows the tab", "Shows the tab", "Activates"],
-            ["Hold Select", "Open: a trial on the TV settles it", "That button's menu", "The tile's menu", "The tab's menu (Close Tab first)", "The card's menu (Close Tab first)", "A row's menu"],
+            ["Hold Select", "Switches this page to the pointer; again, back to smart focus", "That button's menu", "The tile's menu", "The tab's menu (Close Tab first)", "The card's menu (Close Tab first)", "A row's menu"],
             ["Play/Pause", "To the toolbar, focus on the address", "To the sidebar", "To the toolbar", "To the page", "To the page", "To the page"],
+            ["Up, a fresh swipe at the top", "Raises the toolbar", "", "To the toolbar", "", "To the header", ""],
             ["Back", "Back a page. On a tab's first page: closes the tab if another tab opened it and returns there, else raises the toolbar; a second Back right after leaves the app", "Collapses it", "An empty tab closes if there are others; the only tab leaves the app", "To the toolbar", "Closes it", "One level back"],
             ["Hold Play/Pause", "Plays the focused video in the native player (as today)", "", "", "", "", ""],
             ["Siri button", "tvOS", "tvOS", "tvOS", "tvOS", "tvOS", "Dictates into the search field"],
@@ -958,7 +968,7 @@ def build():
         ["Screen", "Today", "Agreed"],
         [
             ["Browser controls", "Play/Pause opens a full-screen menu over the page: a header, an address bar and 46 labelled buttons in five sections. It scrolls.", "One toolbar with ten controls, an eleven-row page menu, a four-item Share menu and a sidebar."],
-            ["Using a page", "A pointer you steer with the thumb. Links mode is one of four modes behind a held Select.", "Smart focus: the highlight moves from link to link and the page scrolls when there is none. The pointer is asked for, per site."],
+            ["Using a page", "A pointer you steer with the thumb. Links mode is one of four modes behind a held Select.", "Smart focus: the highlight moves from link to link and the page scrolls when there is none. Hold Select for the pointer on a page."],
             ["On a page", "A glass capsule at the top shows the site and the pointer mode, then fades.", "The same idea, smaller: the site's name, on a site change and while loading."],
             ["Switching tabs", "The menu, then All Tabs, then the grid.", "Play/Pause twice, Down, Select: four presses to the next tab."],
             ["Start page", "A large “Web Browser” wordmark, a greeting, a clock, a search card, a favourites grid and a row of six shortcut buttons.", "The toolbar and shelves: videos to continue, favourites, sites you visit often."],
@@ -966,10 +976,10 @@ def build():
             ["This Site", "A full-screen panel: a row of seven buttons, then grouped rows.", "The page menu for the common things; Website Settings for the rest."],
             ["Settings", "One long list. Rule counts, compile times and SHA-256 values sit between choices. Back in a pushed page closes all of Settings (a bug, now filed).", "A short list of pages. Engine details move to Advanced. Back goes back one page."],
             ["Private", "Purple pill, purple capsule, purple-tinted thumbnails. The search screen shows no sign.", "Grey chrome and the word Private, on every screen."],
-            ["Appearance", "Dark only.", "Light and Dark, following the system."],
-            ["Page zoom", "100% by default.", "175% by default."],
+            ["Appearance", "Dark only.", "Light and Dark, following the system. Light arrives in the last stage."],
+            ["Page zoom", "100% by default.", "175% by default. A page too wide for it is fitted once."],
             ["Type", "Fixed sizes from 18 to 140 points; much text at 18 to 22.", "Apple's tvOS text styles. Nothing under 23 points."],
-            ["First launch", "The Remote Controls Guide opens over the browser.", "No tutorial. One short hint, once. The guide stays in Settings."],
+            ["First launch", "The Remote Controls Guide opens over the browser.", "No tutorial. Three short hints, each once, where they apply. The guide stays in Settings."],
             ["An address that cannot load", "A blank white page.", "A native screen with the reason, Reload and Edit Address."],
         ],
         wide=True,
@@ -978,13 +988,13 @@ def build():
     stages = table(
         ["Stage", "What", "Risk"],
         [
-            ["1", "Tokens with Light and Dark values, text styles, a test that keeps code and DESIGN.md equal; the 175% default zoom", "Medium"],
+            ["1", "Tokens with Light and Dark values (the app stays Dark), text styles, a test that keeps code and DESIGN.md equal; the 175% default zoom with the automatic fit", "Low"],
             ["2", "One panel style; Settings as pages with Advanced; the Back fix; the Remote Controls Guide corrected", "Medium"],
             ["3", "Start page as shelves with Continue Watching first; the app opens on the last tab; native error screen; Top Shelf look", "Low"],
-            ["4", "All Tabs with the switch, closing in the held menu; Bookmarks, History; the search screen with Favorites first", "Medium"],
+            ["4", "All Tabs with the switch, closing in the held menu, and its hint; Bookmarks, History; the search screen with Favorites first", "Medium"],
             ["5", "This Site becomes the page menu (with Pointer Mode) and Website Settings; the Translate test", "Medium"],
-            ["6", "The toolbar and the pill; the sidebar with the tab list and the Play/Pause cycle; smart focus as the default after a trial; then the menu goes", "High"],
-            ["7", "Accessibility in both appearances; on the TV: untinted glass, one capsule or three, wide or narrow sidebar", "Low"],
+            ["6", "The toolbar and the pill; the sidebar with the tab list and the Play/Pause cycle; held Select for the pointer; smart focus as the default if the trial passes; then the menu goes", "High"],
+            ["7", "Light turned on and checked once; accessibility in both appearances; on the TV: untinted glass, one capsule or three, wide or narrow sidebar", "Medium"],
         ],
     )
 
@@ -1012,34 +1022,35 @@ def build():
 
 <h2>What the remote does</h2>
 {remote}
-<p class="small" style="margin-top:10px">While a page's audio or video plays, tvOS gives Play/Pause to the media, so the app never sees it. Up at the top and Back on a tab's first page still reach the toolbar.</p>
+<p class="small" style="margin-top:10px">While a page's audio or video plays, tvOS gives Play/Pause to the media, so the app never sees it. A fresh swipe up at the top and Back on a tab's first page still reach the toolbar.</p>
 
 <h2>Today and agreed</h2>
 <p>Described, not shown. The audit's 98 screenshots of today's app stay out of this page.</p>
 {today}
 
 <h2>What you decided</h2>
-<p>Three rounds, 12 to 14 November 2026. Where they differ, the later one stands.</p>
+<p>Four rounds, 12 to 14 November 2026. Where they differ, the later one stands.</p>
 <ol class="q">
 <li><strong>Private is grey, with the word “Private”.</strong> No purple.</li>
-<li><strong>Up at the top of the page raises the toolbar; Play/Pause is the shortcut</strong> and steps page, toolbar, sidebar, page. No timer hides the toolbar.</li>
+<li><strong>Play/Pause is the main way to the toolbar</strong> and steps page, toolbar, sidebar, page. Up raises it too, with a fresh swipe once the page is at its top. No timer hides the toolbar. This replaced “Up is the main way” of earlier on 14 November.</li>
 <li><strong>Back on a tab's first page works as in Safari.</strong> A tab that another tab opened closes and you return to it. Any other tab shows the toolbar, and a second Back right after leaves the app. An empty tab closes if there are others; the only tab leaves the app.</li>
 <li><strong>The pill shows on a site change and while loading, then hides.</strong> It has a thin progress line and says Private in a private tab. This replaced the scroll-following pill of 12 November.</li>
 <li><strong>Toolbar buttons are icons</strong>, with the focused one's name under the toolbar.</li>
-<li><strong>Smart focus is the default</strong>; the pointer is asked for, per site. The details wait for a trial on your sites.</li>
+<li><strong>Smart focus is the default if it passes a trial</strong>: your ten most-used sites must work without the pointer. Hold Select switches a page to the pointer and back; Pointer Mode keeps a site's choice.</li>
 <li><strong>The sidebar lists the tabs</strong>, wide by default, with the Tabs and Private switch. All Tabs stays for pictures, Close All and Reopen Closed.</li>
-<li><strong>In All Tabs, Play/Pause returns to the page</strong> and a tab closes from the held menu. This replaced “Play/Pause closes the tab” of 12 November. No swipe-up close.</li>
-<li><strong>Light and Dark</strong>, following the system, from the first stage.</li>
+<li><strong>In All Tabs, Play/Pause returns to the page</strong> and a tab closes from the held menu. This replaced “Play/Pause closes the tab” of 12 November. No swipe-up close, and no visible Close button: a one-time hint teaches the hold.</li>
+<li><strong>Light and Dark</strong>, following the system. The colours carry both from the first stage; Light is turned on and checked in the last one.</li>
 <li><strong>Continue Watching first</strong> on the start page; the app opens on the last tab; no Home button.</li>
-<li><strong>Pages open at 175%.</strong></li>
-<li><strong>No tutorial.</strong> One hint, once; the guide stays in Settings.</li>
+<li><strong>Pages open at 175%.</strong> A page too wide for it is fitted once and the site keeps that zoom.</li>
+<li><strong>No tutorial.</strong> Three hints, each once: Play/Pause for the toolbar, and Hold Select to close a tab in All Tabs and in the sidebar. The guide stays in Settings.</li>
+<li><strong>A deleted profile can come back.</strong> Deleting still removes it from every Apple TV that syncs; the TV that deleted it keeps it for 30 days under Recently Deleted in Settings.</li>
 <li><strong>With one profile, nothing about profiles shows.</strong></li>
 <li><strong>No Privacy Report shelf for now.</strong></li>
 </ol>
 
 <h2>Build order</h2>
 {stages}
-<p class="small" style="margin-top:10px">None has started. Each stage is its own branch and leaves the app usable. The old menu stays until stage 6 is finished.</p>
+<p class="small" style="margin-top:10px">None has started. Each stage is its own branch and leaves the app usable. Stages 1 to 6 are built and checked in Dark only. The old menu stays until stage 6 is finished.</p>
 
 <h2>What is not certain</h2>
 <ul>
@@ -1047,8 +1058,8 @@ def build():
 <li><span class="inf">Inferred:</span> the toolbar's size, the sidebar's widths, every corner radius, how much a focused card grows, and every Light colour. Apple publishes the safe area, the grid, the text sizes and the 66-point control; the rest is derived.</li>
 <li><span class="inf">Our drawing:</span> “the toolbar stays” beside the open sidebar is drawn as the toolbar moving into the room that is left, with a narrower address field.</li>
 <li><span class="inf">Not measured:</span> how readable text on the system's untinted glass is over a white or a black page. That needs the TV.</li>
-<li><span class="inf">Not tried:</span> “Up at the top” on pages with their own scrolling areas; the sliding highlight inside a web page; whether tvOS lets an app play the focus click; whether the phone remote can press a held menu's items.</li>
-<li><span class="inf">Open:</span> what a held Select does on a page under smart focus.</li>
+<li><span class="inf">Not tried:</span> the fresh swipe up at the top on pages with their own scrolling areas; the sliding highlight inside a web page; whether tvOS lets an app play the focus click; whether the phone remote can press a held menu's items.</li>
+<li><span class="inf">Not decided:</span> how a slider or a map is dragged once held Select switches to the pointer and back; whether a profile with a PIN goes to Recently Deleted; how small the automatic fit may make a very wide page.</li>
 <li>Nothing was run on a simulator or the Apple TV for this design.</li>
 </ul>
 
