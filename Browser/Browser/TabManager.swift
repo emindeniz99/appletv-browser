@@ -76,6 +76,25 @@ final class TabManager {
         return tabs.firstIndex { $0 === selectedTab }
     }
 
+    /// The one tab order (`TabOrder`): All Tabs and the sidebar list the same tabs in the same order,
+    /// one side of the switch at a time.
+    var order: TabOrder { TabOrder(tabs.map { ($0.id, $0.isPrivate) }) }
+
+    /// The tabs of one side of the switch, in order.
+    func tabs(on side: TabSide) -> [BrowserTab] {
+        tabs.filter { $0.isPrivate == (side == .private) }
+    }
+
+    /// Moves `tab` to `position` among the tabs of its own side. A private tab's move writes
+    /// nothing: the saved session leaves private tabs out (`PrivateTabs`).
+    func move(_ tab: BrowserTab, toPosition position: Int) {
+        var order = order
+        guard order.move(tab.id, toPosition: position) else { return }
+        let byID = Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, $0) })
+        tabs = order.entries.compactMap { byID[$0.id] }
+        if !tab.isPrivate { saveSession() }
+    }
+
     // MARK: Session
 
     /// Brings back the tabs from the store, or from the fallback in UserDefaults when the store
@@ -235,18 +254,37 @@ final class TabManager {
     }
 
     func closeAll() {
-        tabs.reversed().forEach(remember)
-        for tab in tabs {
+        closeTabs(tabs)
+    }
+
+    /// Closes the tabs of one side of All Tabs' switch: "Close All Tabs" on the private side leaves
+    /// the normal tabs alone, and the other way round.
+    func closeAll(on side: TabSide) {
+        closeTabs(tabs(on: side))
+    }
+
+    private func closeTabs(_ closing: [BrowserTab]) {
+        guard !closing.isEmpty else { return }
+        let selectedWasClosed = closing.contains { $0.id == selectedID }
+        let ids = Set(closing.map(\.id))
+        closing.reversed().forEach(remember)
+        for tab in closing {
             onClose?(tab)
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
             tab.webView?.removeFromSuperview()
         }
-        tabs.removeAll()
-        liveEngines.removeAll()
-        playingBehind.removeAll()
+        tabs.removeAll { ids.contains($0.id) }
+        for id in ids { liveEngines.remove(id) }
+        playingBehind.removeAll { ids.contains($0) }
         endPrivateSessionIfUnused()
-        newTab(url: nil, select: true)
+        if tabs.isEmpty {
+            newTab(url: nil, select: true)
+        } else if selectedWasClosed {
+            select(tabs[0])
+        } else {
+            saveSession()
+        }
     }
 
     /// A profile switch: every tab goes, private ones included, without a new one and without a
