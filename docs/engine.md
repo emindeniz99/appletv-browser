@@ -866,8 +866,8 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
   and the page's changes are its events, each giving the next state and
   where focus goes. No idle timer. Play/Pause raises it on the address; the
-  next Play/Pause ends the cycle on the page (the sidebar's step comes in
-  6b). Down or Back takes focus back to the page. On the start page it always
+  next opens the sidebar beside it ([The sidebar](#the-sidebar)); the next
+  ends the cycle on the page. Down or Back takes focus back to the page. On the start page it always
   shows: Down goes into the shelves, and Play/Pause moves focus between the
   shelves and the address.
 - **Up at the top** raises it only when the page is already at its top: in
@@ -894,6 +894,17 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   page, a New Tab only until it loads a page. Before, Back on a first page
   closed the tab whenever another was open. The phone's Back lowers the
   toolbar, then stops at the tab's first page as before.
+- **Stage 6b's additions.** Share opens a glass menu under the toolbar's
+  trailing end, drawn as the page menu (`ShareMenuView`: Add Bookmark, a
+  bookmark that is not a favourite; Add to Favorites; Send to Phone; QR
+  Code), each row `share.<name>`. The control whose screen is open (the
+  sidebar, the page menu, Share) shows the selected look and the
+  accessibility trait (`ToolbarModel.openControl`). Back is a stop on a
+  first page another tab opened, and returns there, as the remote's Back
+  does. Up from the start page's first shelf goes to the address: a focus
+  guide (`shelvesToAddress`) in the strip under the toolbar hands focus to
+  the toolbar's host, whose default is the address, and is on only while
+  focus is in the shelves, so Down from the toolbar still reaches them.
 - **Held Select:** Back and Forward, Tab History; New Tab, New Private Tab and
   Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
   Private Tab. Each is also an accessibility action, so VoiceOver lists it and
@@ -1457,12 +1468,22 @@ there. Top to bottom: the profile row, the "N Tabs | Private N" switch, New
 Tab ("New Private Tab" on the Private side), the tab rows, then Bookmarks,
 History and Settings pinned at the bottom.
 
-- **Until part B reaches it from the toolbar,** a test launch opens it:
-  with `-WBTestSidebar wide` (or `narrow`) the menu's All Tabs opens the
-  sidebar instead (`TestMode.sidebar`), and its Show All Tabs opens All
-  Tabs. It is a panel over the page (`presentPanel`), so the page's media
-  is suspended under it, as under any panel. Part B moves it beside the
-  toolbar, as the second step of the Play/Pause cycle.
+- **Beside the toolbar, not presented** (part B). Like the toolbar it is
+  a hosting controller added to the browser's view, under the toolbar's,
+  and shows while `ToolbarMachine`'s state is `expandedWithSidebar`: the
+  Play/Pause cycle's third step, the toolbar's Sidebar button
+  (`.sidebarButton`), and Left at the page's leading edge (`.leftAtEdge`:
+  smart focus's Left that finds nothing that way, when the press or swipe
+  began with the page at its leading edge, as Up at the top; or a Left
+  arrow that would jump the page). The toolbar moves beside it
+  (`SidebarWidth.toolbarBeside`: 1140 pt from x 700, a 616 pt field), and
+  the old menu's More waits until it closes. Focus goes to the current
+  tab's row once SwiftUI has laid the new view out; an update made before
+  then put focus on the toolbar. The focus guard knows the sidebar as a
+  layer (`FocusLayer.sidebar`). Back goes to the toolbar; Play/Pause, the
+  browser's, ends the cycle; a tab chosen in it, or New Tab, is a page
+  chosen and closes it. The page's media plays on under it.
+  `-WBTestSidebar narrow` opens it at the narrow width, to compare.
 - **Rows.** The profile row shows only from the second profile on, and for
   Guest, whose picture is the way back to a profile
   (`SidebarRows.showsProfile`). A side lists only its own tabs, in All
@@ -1506,10 +1527,9 @@ History and Settings pinned at the bottom.
   the same order, with Move as Move Up and Move Down: the phone's screen
   list presses a control and cannot press arrows on a screen
   ([`remote.md`](remote.md#the-screen-list)).
-- **Bookmarks, History, Settings and the profile row** close the sidebar
-  and open their screen, which closes back to the page. DESIGN.md has them
-  close back to the sidebar; that needs the sidebar beside the toolbar
-  rather than presented, so it comes with part B.
+- **Bookmarks, History, Settings and the profile row** open their screen
+  over the sidebar, which closes back to it; a page opened from Bookmarks
+  or History is a page chosen, and the toolbar and the sidebar go.
 - **The hint.** The first time the sidebar opens in a profile, a 6 s hint
   says "Hold Select to close a tab" (`TeachingHint.holdToCloseInSidebar`).
 - **Checked in the tvOS 27.2 simulator** (2026-11-14, `axe` presses): the
