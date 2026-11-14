@@ -232,11 +232,11 @@ remote input against every screen, with the free slots.
   the pointer 118 points (the old curve gives about 360), and 250 units in
   0.3 s moved it about 1,000 points.
 - **Arrow buttons** (`PointerKeys`, after TV Bro; `ArrowPress`). With
-  Touch Surface > Move Pointer (the default) the thumb already moves the
+  Pointer Mode > Pointer the thumb already moves the
   pointer, so the clickpad's edges and a keyboard's arrows scroll instead
   (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
   panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
-  With Clicks Only they are the only way to move the pointer and move it
+  With Click Only they are the only way to move the pointer and move it
   while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
@@ -255,7 +255,7 @@ remote input against every screen, with the free slots.
   rolls before the press reaches the app); while an arrow is held, touch
   moves nothing; for 0.5 s after the last arrow comes up, touch must travel
   60 touch points (a fresh touch needs 8) before it moves the pointer.
-  Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
+  Settings > Siri Remote > Pointer Mode > Click Only stops touch moving
   the pointer at all, in Cursor and Drag mode: the clickpad still clicks,
   holding still switches to Scroll or Drag mode, the arrows move the
   pointer, and Scroll mode still scrolls with a swipe. A resting thumb
@@ -416,15 +416,60 @@ so the value was empty).
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
 
-### Link mode
+### Smart focus
 
-Settings > Siri Remote > Touch Surface > Links (candidate C1, owner's
-choice of 2026-11-09). The pointer is hidden; the arrows, and swipes on the
-touch surface, move a ring from one link, button, field or player to the
-next in that direction, as tvOS moves focus. Select clicks what the ring
-holds. A held Select reaches it from the pointer
-([`remote-controls.md`](remote-controls.md#link-mode)). While VoiceOver
-runs, the page is in link mode whatever the setting says.
+What a new profile gets since stage 6c (owner, 2026-11-13; DESIGN.md,
+"Smart focus and the pointer"). It is the link mode built on 2026-11-09
+(candidate C1), made the default; the code still calls it link mode
+(`isLinkMode`, `LinkNavigation`). The pointer is hidden; the arrows, and
+swipes on the touch surface, move a highlight from one link, button, field
+or player to the next in that direction, as tvOS moves focus. Where nothing
+lies that way the page scrolls. Select clicks what the highlight holds. No
+mode is named on screen: the status capsule shows no mode word and no
+toast says it. While VoiceOver runs, every page is in smart focus.
+
+- **Which mode a page is in** (`PageMode.resolve`, BrowserCore): what a
+  held Select switched this page to, else the site's Pointer Mode (the page
+  menu), else the profile's, Settings > Siri Remote > Pointer Mode (stored
+  under its old key, `settings.touchSurface`, with its old values: `links`
+  is Smart Focus). Its default is Smart Focus; putting the pointer back as
+  the default is the one line in `BrowserSettings.register`.
+- **Held Select switches this page** (`HeldSelect`): smart focus to the
+  pointer, which starts where the highlight was, with a toast naming it
+  ("Pointer", or "Click Only" when the site or the profile chose that);
+  from the pointer, a grab of what can be dragged under it, else back to
+  smart focus, with no toast. The switch lives in the tab
+  (`BrowserTab.pagePointer`), so each tab keeps its own, and every new
+  document forgets it: a link, Back, a reload. A same-document navigation
+  (`pushState`, a fragment) keeps it. Nothing is written to Settings or the
+  site. Back keeps its meaning in both. From Scroll mode a hold returns to
+  smart focus; in Drag mode it drops. Before stage 6c the hold walked
+  pointer, links, Click Only and Scroll mode and wrote the choice into
+  Touch Surface, or into the page while its site had a Pointer Mode until
+  the tab opened another site.
+- **Scroll mode folds into smart focus.** A move with nothing that way
+  jumps the page as Scroll mode's arrows do. Scroll mode itself stays in
+  the code until the owner's decision after the trial, reached only from
+  the menu's Scroll Mode and Settings > Switch Modes With > Double Click. A
+  new page ends it.
+- **Where the highlight starts.** When a page has finished loading, or
+  another tab comes up, the highlight goes to the element on screen nearest
+  the screen's top leading corner, where reading starts, and the page does
+  not scroll for it. (The middle band's corner was tried first: on Hacker
+  News it started on the third story's vote arrow.) Entering smart
+  focus from the pointer starts at the element nearest the pointer.
+- **The focus click.** tvOS plays its focus sound only for a focus update
+  of its own focus engine: an app chooses the sound for such an update
+  (`soundIdentifierForFocusUpdate(in:)`, `UIFocusSoundIdentifier.default`
+  or `.none`) or registers a file for one (`UIFocusSystem.register(_:
+  forSoundIdentifier:)`), and has no call that plays the sound by itself
+  (tvOS 27.2 SDK headers, `UIFocus.h` and `UIFocusSystem+UIKitAdditions.h`;
+  `UIDevice.playInputClick` plays only with an input view on screen). The
+  highlight is drawn by the browser over one focused view, the surface, so
+  no focus update happens and the highlight moves in silence. Moving real
+  focus between hidden views to get the sound was weighed and left out:
+  the surface's single focus is what `FocusGuard`, the press recognizers
+  and every focus UI test rely on.
 
 - **What the ring reaches** (`PageFunctions.linkTargets`, run in the
   pointer world on every move, so a page that changed is read afresh):
@@ -456,19 +501,41 @@ runs, the page is in link mode whatever the setting says.
   count, so a neighbour on the same line is not "below". The score is the
   CSS Spatial Navigation draft's distance with Chromium's weights: a
   sideways offset costs 30 times its size moving left or right, twice
-  moving up or down. Nothing that way, or the best more than half a screen
+  moving up or down. Left and Right leave out elements more than a quarter
+  of the screen's height above or below (`LinkNavigation.sideReach`): on a
+  comments page Right at the end of a line went to the login link at the
+  top and scrolled the page up to it (stage 6c trial). Nothing that way, or the best more than half a screen
   past the edge: the page jumps as Scroll mode's arrows do (`jumpScroll`),
   so text between distant links is shown on the way. With no ring yet, or
   the ring's element off screen, the move starts from the hidden pointer,
   which stays where the ring was last.
+- **A field the page focused** (a sign-in page's `autofocus`) loses its
+  focus when the highlight moves to another element
+  (`PageFunctions.leaveField`, in the move's reveal): WebKit draws its own
+  ring on a focused field, and two rings showed at once. Buttons and links
+  keep their focus, since WebKit draws no ring on them; a field the
+  highlight lands on keeps its focus for its keyboard prompt.
 - **Keeping it in view.** The page's own scrolling boxes around the element
   scroll first, just enough to show it 24 pixels inside
   (`PageFunctions.revealInside`, instant); then the browser scrolls the
   page so the ring sits in the middle band of the screen, a fifth of the
   height off the top and the bottom (`LinkNavigation.safeArea`), out from
   under sticky headers. A list then scrolls under a ring that stays put.
-- **The ring** (`LinkRingView`): a 6-point accent-coloured frame with a
-  dark outline and shadow, drawn by the browser over the page, so no page
+- **The highlight** (`LinkRingView`): a 6-point frame drawn right against
+  the element, accent-coloured with a 2-point white line on its inner edge,
+  a dark line on its outer edge and a shadow. The white line keeps it apart
+  from a button in the accent colour, WebKit's default button on tvOS:
+  accent on accent read as a fatter button (stage 6c review). It takes the
+  element's shape: its corner is the element's own radius plus the ring's
+  6 points, concentric (`PageFunctions.linkCorner` reads
+  `border-top-left-radius` as a share of the element's shorter side,
+  `LinkNavigation.ringCorner` scales it to the screen), so a square link
+  gets a 6-point corner and a pill button a pill. A button left to WebKit's
+  own look has no radius in its style but is drawn as a capsule, so it
+  counts as one.
+  It slides from one element to the next and takes the new shape on the way
+  (0.18 s); under Reduce Motion the old one fades out where it was while the
+  new one fades in. It is drawn by the browser over the page, so no page
   style hides it and it reaches frames from other origins. Its
   accessibility label is the element's name (`PageFunctions.linkName`);
   under VoiceOver each move also posts it as an announcement. It follows
@@ -485,15 +552,17 @@ runs, the page is in link mode whatever the setting says.
   one move at a time; a swipe of 260 touch points along one axis (about a
   fifth of the surface) is one move (`LinkSwipe`).
 
-Arrow Buttons does not apply in link mode, and Snap to Links and the hover
+Arrow Buttons does not apply in smart focus, and Snap to Links and the hover
 test are off. With [Hover](#hover) on, the ring hovers its element: the
 hidden pointer sits in its middle and WebKit's mouse goes there, so a
 navigation link whose menu opens on `:hover` opens it, and the next arrow
 can move the ring into the menu (the simulator, `/hover`). A menu whose
-trigger is no link, button or field is not reachable this way. Not
-covered: the phone's touchpad still moves the hidden pointer (its click
-then clicks the ring's element), and the per-site choice of link mode that
-C1 suggests.
+trigger is no link, button or field is not reachable this way. The
+phone's touchpad shows the pointer for the page, as a held Select does
+(not under VoiceOver): moving the hidden pointer, its clicks landed on the
+highlighted element, since the pointer went back to the highlight
+whenever the page changed. The per-site choice C1 suggested is the page
+menu's Pointer Mode.
 
 ### Drag mode
 
@@ -510,8 +579,9 @@ A click or Menu drops it with pointerup and mouseup. A range input also gets
 its value from the pointer, with `input` and, on the drop, `change`: untrusted
 mouse events do not move a native slider. A navigation, a tab switch, the
 menu, Play Video and the app leaving the screen drop the grab; so does a page
-that no longer holds it. Holding anywhere else switches to Scroll mode, as
-before.
+that no longer holds it. With the pointer, holding anywhere else returns
+the page to smart focus; in smart focus a hold shows the pointer
+([Smart focus](#smart-focus)).
 
 Settings > Siri Remote > Switch Modes With > Double Click makes a double click cycle Cursor,
 Scroll and Drag (which grabs whatever is under the pointer), and holding
@@ -592,7 +662,7 @@ there with no button down, as for a real mouse.
   report was elsewhere (`hoverBeforeClick`), as a real mouse has moved before
   it presses. The click script's own over and move events still follow
   (untrusted); Trusted Clicks' WebKit click moves the mouse itself.
-- **Link mode**: the ring hovers its element ([Link mode](#link-mode)).
+- **Smart focus**: the highlight hovers its element ([Smart focus](#smart-focus)).
 - tvOS 26 has no hover action (WebKit's header says 27.0), so
   `WebKitRuntime.hoverInteraction` is nil there, the setting is hidden and
   pages get no hover, as before. A failing call is logged once per launch
@@ -800,14 +870,18 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   6b). Down or Back takes focus back to the page. On the start page it always
   shows: Down goes into the shelves, and Play/Pause moves focus between the
   shelves and the address.
-- **Up at the top** raises it only when the page is already at its top: an
-  Up arrow whose jump would go up (Touch Surface: Move Pointer, or Scroll
-  mode), or in Scroll mode a fresh swipe up of 120 touch points (`UpSwipe`).
+- **Up at the top** raises it only when the page is already at its top: in
+  smart focus an Up (arrow or swipe) that finds nothing above the highlight,
+  when the press or swipe began at the top and no move came before it in the
+  same press; with the pointer an Up arrow whose jump would go up, or in
+  Scroll mode a fresh swipe up of 120 touch points (`UpSwipe`).
   "The top" is the page's scroll view and every element under the pointer
   that scrolls up and down (`PageFunctions.scrollAtTop` over the anchor's
-  chain, the lookup a scroll makes, kept for the scrolls after it). An Up
-  that scrolls the page to its top stops there. Link mode's arrows and the
-  pointer's swipe are not wired to it yet (6c owns link mode).
+  chain, the lookup a scroll makes, kept for the scrolls after it); in smart
+  focus the pointer sits on the highlight, so it is the highlight's scroller.
+  An Up that scrolls the page to its top stops there, and so does a held Up
+  that walks links to the top. The pointer's own swipe (which moves the
+  pointer) raises nothing.
 - **Back** (`BackPress`, tested): the page's own layers first (the element
   picker, page full screen, an enlarged video, an error screen over an older
   page, Scroll and Drag mode); then the raised toolbar collapses; then back a
@@ -836,7 +910,10 @@ capsule, top centre with its top on the safe area (the capsule sat at 36,
 above it), with the lock or the warning, "Private" with the hand symbol in a
 private tab (grey glass, no purple), the host, and a 3-point accent line
 inside it while the page loads; the full-width progress bar at the top of the
-screen went with it. The blocked count and the mode name left it. It shows
+screen went with it. The blocked count and the mode name left it; VoiceOver,
+which reads the pill's sentence on the page's surface, still hears a mode other
+than smart focus ("Pointer mode"), as stage 6c's rule names the default
+nowhere. It shows
 while a page loads and for 4 s (`MotionToken.readingPillVisible`) after the
 load ends or the site changes (another host, or another tab shown), never
 over a playing video (`PageMediaSession.isPlayingVideo`, a muted loop does not
@@ -875,10 +952,9 @@ A switch is one button whose tint changes (`ChromeButton`): with two
 buttons swapped on Select, focus left the one pressed, as it once did in
 This Site's quick row.
 
-Holding Select on a page with nothing to drag steps on through three, with
-a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
-Clicks Only, Scroll mode, then the pointer again (`ModeCycle`). Why this
-gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
+Holding Select on a page switches that page between smart focus and the
+pointer (`HeldSelect`; [Smart focus](#smart-focus)). Why this gesture:
+[`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
@@ -1328,15 +1404,15 @@ opens the three).
   Default gives; when Default is the desktop agent too (Settings' Request
   Websites As, Desktop out of the box), off asks as an Apple TV
   (`SiteSwitches.toggled(requestDesktop:fallback:)`).
-- **Pointer Mode** opens Smart Focus, Pointer and Clicks Only beside the
+- **Pointer Mode** opens Smart Focus, Pointer and Click Only beside the
   menu, 8 points from its trailing edge (they overlapped it by 24 until stage
-  6a), focus on the site's one; Back returns to the row.
-- **Top and Bottom** share a row, each glyph in the menu's icon column after
-  the checkmark column, as every row's is (a centred label put Top's 15
-  points off it until stage 6a). A choice equal
-  to what Default gives (Touch Surface, or a parent site's choice) is
+  6a), focus on the site's one; Back returns to the row. A choice equal
+  to what Default gives (the profile's Pointer Mode, or a parent site's choice) is
   stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
   below for what it does to a page.
+- **Top and Bottom** share a row, each glyph in the menu's icon column after
+  the checkmark column, as every row's is (a centred label put Top's 15
+  points off it until stage 6a).
 - **In a private tab** every row writes to `PrivateSession`, through
   `SiteSettingsModel`, and the menu's glass is the private grey
   (`chromeTintPrivate`).
@@ -1371,6 +1447,94 @@ So the page menu is the app's own, on the system's glass, drawn as the
 probe showed tvOS 27 draws a menu: a checkmark column, the symbol, the
 name, a chevron for a row that opens more, a white capsule on the focused
 row and a grey one on the row whose choices are open beside it.
+
+### The sidebar
+
+The sidebar (design stage 6b; DESIGN.md, The sidebar) is a glass panel on
+the leading edge that lists the open tabs. `SidebarView` draws it; its rules
+are `SidebarRows`, `SidebarWidth` and `TabMove` in BrowserCore, tested
+there. Top to bottom: the profile row, the "N Tabs | Private N" switch, New
+Tab ("New Private Tab" on the Private side), the tab rows, then Bookmarks,
+History and Settings pinned at the bottom.
+
+- **Until part B reaches it from the toolbar,** a test launch opens it:
+  with `-WBTestSidebar wide` (or `narrow`) the menu's All Tabs opens the
+  sidebar instead (`TestMode.sidebar`), and its Show All Tabs opens All
+  Tabs. It is a panel over the page (`presentPanel`), so the page's media
+  is suspended under it, as under any panel. Part B moves it beside the
+  toolbar, as the second step of the Play/Pause cycle.
+- **Rows.** The profile row shows only from the second profile on, and for
+  Guest, whose picture is the way back to a profile
+  (`SidebarRows.showsProfile`). A side lists only its own tabs, in All
+  Tabs' order (`TabOrder`), so a private title never shows on the normal
+  side; an empty side shows New Tab alone. A tab row is 66 pt: the site's
+  icon at 40 pt, the title on one line (the host without one, "Start
+  Page" for an empty tab), and a glyph only while it loads or plays sound.
+  A long title truncates: SwiftUI's `Text` has no marquee on tvOS.
+- **Size.** The panel is 640 pt wide at x 40 and y 30, its content 560 pt
+  from the 80 pt safe area; the narrow one is 490 and 410
+  (`SidebarWidth`). The rows are the system's own list rows (`SystemRows`),
+  66 pt high and 14 pt apart: the system draws the focus platter, a
+  capsule, and the app only the resting content and the current tab's
+  accent wash. A list row puts its content 20 pt inside it, so the lists
+  sit 20 pt outside the content: rows are 600 pt from x 60, and every icon
+  starts on the 80 pt safe area.
+  With one profile eight tab rows fit above the pinned block, seven with
+  the profile row; one cut off there says the list scrolls.
+- **The switch** is All Tabs' `SegmentSwitch`, now on one capsule track
+  (`surface-raised`, 66 pt) with each segment a 54 pt capsule inside it,
+  and the hand before "Private". In the sidebar the segments share the
+  width. Select picks a side; focus stays on the segment.
+- **Focus** opens on the current tab's row, which carries the accent wash,
+  on the current tab's side (`SidebarRows.opening`). After a close it goes
+  to the row that took the tab's place, the last row when it was last, and
+  New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
+  sidebar stays open.
+- **The picture behind.** The focused tab's saved picture
+  (`BrowserTab.snapshot`) shows large in the dimmed area, from x 700 to the
+  trailing safe area, under where the toolbar will sit. The current tab
+  shows none, since its page is the one under the sidebar, and a tab
+  without a picture shows nothing there.
+- **The held menu** on a tab row: Close Tab, Close Other Tabs, Move (with
+  two tabs or more on the side), Add Bookmark (a normal tab with a page
+  that is not a bookmark yet) and Show All Tabs. Move lifts the row: every
+  other control stops taking focus, so Up and Down reach `onMoveCommand`
+  and carry it one place (`TabMove`, `TabManager.move`), Select drops it
+  and Back puts it back where it was lifted. Play/Pause leaves it where it
+  was carried and returns to the page.
+- **The phone and VoiceOver** get the held menu as accessibility actions in
+  the same order, with Move as Move Up and Move Down: the phone's screen
+  list presses a control and cannot press arrows on a screen
+  ([`remote.md`](remote.md#the-screen-list)).
+- **Bookmarks, History, Settings and the profile row** close the sidebar
+  and open their screen, which closes back to the page. DESIGN.md has them
+  close back to the sidebar; that needs the sidebar beside the toolbar
+  rather than presented, so it comes with part B.
+- **The hint.** The first time the sidebar opens in a profile, a 6 s hint
+  says "Hold Select to close a tab" (`TeachingHint.holdToCloseInSidebar`).
+- **Checked in the tvOS 27.2 simulator** (2026-11-14, `axe` presses): the
+  held menu opens on a row with Close Tab first; Close Tab kept the
+  sidebar open with focus on the next row; Move carried a row two places
+  down. A paired phone's session listed every row's items under it and
+  its press of a row's Close Tab closed that tab, the sidebar still open.
+  The first Select after a held menu closes is lost, in All Tabs too
+  ([`2026-11-14-select-lost-after-held-menu.md`](bugs/2026-11-14-select-lost-after-held-menu.md)).
+- **The glass is a layer behind the rows.** With `glassEffect` on the
+  panel itself, its rows inside the glass, a held menu lifted the system's
+  copy of a row and left the row drawn as well, so its title showed twice,
+  a little apart. With rows the app drew itself and with the system's list
+  rows alike; History's rows, on a solid backdrop, never did it. Drawn as a
+  background shape (`Color.clear.glassEffect(…)`) with the rows above it,
+  the held row is the system's one lifted copy.
+- **The rows at the screen's top and bottom.** Two more things the
+  simulator showed, whose cause is not known. With the window's safe area
+  passed down, the profile row's list, stopping on the top of the safe
+  area, was drawn dimmed; the sidebar's host takes no safe area
+  (`safeAreaRegions = []`), since the view places everything from the
+  screen's edges anyway. And the pinned block's list, ending on the bottom
+  of the safe area, dimmed Settings and cut its focus platter off; its list
+  now reaches 60 pt past Settings, over the safe area. Each fixed group of
+  rows reaches 7 pt past its rows for the platter's lift.
 
 ### This Site
 
@@ -1423,14 +1587,14 @@ What each does:
   back to Default when it lands on what the site would get anyway (in a
   private tab, for private tabs only); on a page with no site it still
   switches Settings' Dark Pages. Pointer Mode: Default (naming what
-  Settings > Siri Remote > Touch Surface, or a parent site, gives), Smart
-  Focus, Pointer or Clicks Only (owner, 2026-11-13; Cursor and Scroll
-  before). It stands in for Touch Surface on the site's pages
-  (`refreshSitePointer`: when the tab commits a page of another site, when
-  the tab is shown, when a choice changes) and ends Scroll mode there;
-  Drag mode is left alone. On such a page a held Select steps that page
-  only and the site keeps its choice; on any other page it still changes
-  Touch Surface. A record stored as "cursor" reads as Pointer; "scroll"
+  Settings > Siri Remote > Pointer Mode, or a parent site, gives), Smart
+  Focus, Pointer or Click Only (owner, 2026-11-13; Cursor and Scroll
+  before). It stands in for the profile's Pointer Mode on the site's pages
+  (`refreshSitePointer`: when the tab commits a page, when the tab is
+  shown, when a choice changes); a new page also ends Scroll mode, and Drag
+  mode is left alone. A held Select switches only the page on screen and
+  writes nothing ([Smart focus](#smart-focus)); choosing in the page menu
+  also undoes that switch. A record stored as "cursor" reads as Pointer; "scroll"
   reads as Default. Any choice whose value the app does not know reads as
   Default for that field alone, and a record that cannot be read is left
   out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,

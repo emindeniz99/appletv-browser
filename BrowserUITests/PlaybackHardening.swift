@@ -299,8 +299,13 @@ nonisolated final class PlaybackHardening: XCTestCase {
     private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
+        // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
+        // the default since stage 6c, has its own tests (LinkModeTests).
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + arguments
+            [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer",
+                "-WBOpenURL", server + page,
+            ] + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)

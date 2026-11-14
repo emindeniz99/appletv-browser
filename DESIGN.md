@@ -91,6 +91,8 @@ colors:
   pointer-edge-dark: "#FFFFFF"
   link-ring-outline: "rgba(0, 0, 0, 0.60)"
   link-ring-outline-dark: "rgba(0, 0, 0, 0.60)"
+  link-ring-inner: "#FFFFFF"
+  link-ring-inner-dark: "#FFFFFF"
 typography:
   title-1:
     fontFamily: SF Pro
@@ -213,6 +215,7 @@ pointer:
   link-ring-padding: 6px
   link-ring-radius: 12px
   link-ring-outline-width: 1.5px
+  link-ring-inner-width: 2px
   scroll-anchor-size: 34px
 zoom:
   default-page-zoom: 1.75
@@ -415,7 +418,7 @@ system's appearance, as WebKit does by itself.
 | `neutral` | `#F2F2F7` | `#0B0B0D` | The backdrop of every native screen |
 | `surface-raised`, `surface-raised-2` | `#FFFFFF`, `#E5E5EA` | `#1C1C1E`, `#2C2C2E` | Cards and rows at rest; a row inside a card |
 | `surface-private` | `#DCDCE0` | `#242426` | The backdrop of native screens in a private tab |
-| `chrome-tint`, `chrome-tint-private` | white 60%, grey 72% | black 60%, grey 72% | The tint for the system's glass over a page, used only if untinted glass fails on the TV |
+| `chrome-tint`, `chrome-tint-private` | white 60%, grey 72% | black 60%, grey 72% | The tint of the system's glass over a web page, and in a private tab |
 | `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
@@ -458,11 +461,15 @@ Rules:
   4.5:1. Apple's own Light secondary label (60%) gives 3.3:1 there, which
   is why ours is 78%. Nobody sees the Light values on a screen before
   stage 7; expect them to change there.
-- **Untinted system glass first** (owner, 2026-11-13). The glass adapts to
-  what is under it. `chrome-tint` is the fallback: white labels on black
-  60% over a white page compute to 5.7:1, black labels on white 60% over a
-  black page to 7.4:1. Stage 7 measures the untinted glass on the TV and
-  adds the tint only where it fails 4.5:1.
+- **Chrome over a web page is system glass with `chrome-tint`
+  (`chrome-tint-private` in a private tab).** A page can be any colour, so
+  untinted glass cannot hold a label's contrast. Controls on the app's own
+  solid backdrops use the system's untinted glass (design check,
+  2026-11-14; it replaces "untinted system glass first" of 2026-11-13).
+  White labels on black 60% over a white page compute to 5.7:1, black
+  labels on white 60% over a black page to 7.4:1. Stage 7 checks on the TV
+  how light the tint can go while a white label holds 4.5:1 over a white
+  page.
 - **A monogram's letter follows the same black-or-white rule** as an
   accent label. Today a white letter sits on the yellow `monogram-8`.
 - **A host that is not a name** (an IP address, `localhost`) gets a globe
@@ -553,8 +560,8 @@ Three layers, back to front:
 1. **Content**: the web page, or a native screen's solid backdrop with its
    cards and rows. Solid colours only.
 2. **Chrome**: the toolbar, the reading pill, the sidebar, menus, toasts,
-   the Find bar. The system's glass, untinted unless the TV shows it must
-   be tinted.
+   the Find bar. The system's glass, with `chrome-tint` over a web page,
+   untinted over the app's own solid backdrops.
 3. **System**: alerts, the keyboard, AVKit's player. Drawn by tvOS.
 
 Rules:
@@ -577,10 +584,9 @@ Rules:
   the pattern.
 - **Never glass in the content layer.** Cards, rows, tiles and backdrops
   are solid.
-- **A tint is the exception.** The glass is the system's, untinted, over
-  pages and over the app's own screens. If stage 7 measures labels below
-  4.5:1 over a page, that surface takes `chrome-tint`; the app's own
-  screens never need it.
+- **Over a page the glass is tinted.** The glass is the system's, with
+  `chrome-tint` over a web page, which can be any colour; on the app's own
+  solid backdrops it is untinted (Colors).
 - **Dim what is behind.** A menu or the sidebar over a page puts
   `scrim-modal` on the page. Glass over a start-page background image
   gets `scrim-media` (35%) on the image, Apple's figure for the clear
@@ -700,7 +706,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 7. Top and Bottom, in one row
 8. Block Ads on This Site, with the page's blocked count
 9. Request Desktop Website
-10. Pointer Mode for this site: Smart Focus, Pointer, Clicks Only
+10. Pointer Mode for this site: Smart Focus, Pointer, Click Only
 11. Website Settings (opens the full panel: pop-ups, autoplay,
     JavaScript, the player, site data)
 
@@ -1125,7 +1131,7 @@ gets.
   Reason: when smart focus fails on a page, the pointer must be one
   gesture away, not three menus away.
 - **Pointer Mode in the page menu** is the lasting choice for a site:
-  Smart Focus, Pointer or Clicks Only. Clicks Only is reached only there.
+  Smart Focus, Pointer or Click Only. Click Only is reached only there.
 - **The trial still settles the rest:** long text without links, custom
   video players, overlays and iframes. The current modes stay in the code
   until the owner's decision after it.
@@ -1135,10 +1141,16 @@ gets.
   targets. Nothing would leave the TV.
 - **The pointer disc, the link ring and the scroll anchor** keep their
   drawing. Their sizes are the `pointer` group of the front matter and
-  their colours `pointer-disc`, `pointer-edge` and `link-ring-outline`. The
-  disc is 34 pt in a 68 pt ring, both edged 3 pt; the link ring is 6 pt
-  wide with a 6 pt gap, a 12 pt corner and a 1.5 pt dark outline; the
-  scroll anchor is 34 pt. Pages are light or dark, so these do not change
+  their colours `pointer-disc`, `pointer-edge`, `link-ring-outline` and
+  `link-ring-inner`. The disc is 34 pt in a 68 pt ring, both edged 3 pt.
+  The link ring is 6 pt wide and drawn right against the element, with no
+  gap: accent outside, a 2 pt white line on its inner edge, a 1.5 pt dark
+  line on its outer edge and a shadow. The white line keeps it apart from a
+  button in the accent colour (WebKit's default button on tvOS), where
+  accent on accent read as a fatter button (stage 6c review). Its corner
+  is the element's own radius plus the ring's 6 pt, so it takes the
+  element's shape (a 6 pt corner round a square link; 12 pt where the
+  page gives no shape). The scroll anchor is 34 pt. Pages are light or dark, so these do not change
   with the appearance.
 
 ### Teaching
@@ -1153,8 +1165,8 @@ gets.
 
 ### Private browsing
 
-- Native screens use `surface-private`. Chrome is the system's glass; if
-  the tint is needed, private chrome takes `chrome-tint-private`.
+- Native screens use `surface-private`. Chrome is the system's glass;
+  over a page, private chrome takes `chrome-tint-private`.
 - The sidebar's and All Tabs' Private side take the same look.
 - The address field and the reading pill show the hand symbol and
   "Private" before the host.

@@ -6,13 +6,15 @@
 //  into a pointer or inertial scrolling, and presents the SwiftUI chrome.
 //
 //  Remote controls
-//    • Swipe            move the pointer (Cursor mode) or scroll (Scroll mode)
-//    • Click            click whatever is under the pointer
-//    • Click & hold     on a slider, map, canvas or other draggable thing: grab it (Drag mode;
-//                       moves drag it, a click or Menu drops it); elsewhere step on: pointer,
-//                       Clicks Only, Scroll mode, pointer. Settings > Switch Modes With > Double
-//                       Click: a double click
-//                       cycles Cursor → Scroll → Drag instead, and holding does nothing
+//    • Swipe            smart focus (the default): move the highlight to the next link, button,
+//                       field or player that way, or scroll where there is none; with the
+//                       pointer, move it (Cursor mode) or scroll (Scroll mode)
+//    • Click            click what the highlight or the pointer is on
+//    • Click & hold     smart focus: switch this page to the pointer. The pointer: on a slider,
+//                       map, canvas or other draggable thing grab it (Drag mode; moves drag it, a
+//                       click or Menu drops it), elsewhere back to smart focus (`HeldSelect`).
+//                       Settings > Switch Modes With > Double Click: a double click cycles
+//                       Cursor → Scroll → Drag instead, and holding does nothing
 //    • Play/Pause       raise the toolbar; again, back to the page (`ToolbarMachine`)
 //    • Hold Play/Pause  play the video under the pointer in the native player
 //    • Menu / Back      go back; on a tab's first page see `BackPress` (the opener, the toolbar)
@@ -38,7 +40,7 @@ enum InputMode {
 
     var label: String {
         switch self {
-        case .cursor: String(localized: "Cursor", comment: "Input mode")
+        case .cursor: String(localized: "Pointer", comment: "Input mode")
         case .scroll: String(localized: "Scroll", comment: "Input mode")
         case .drag: String(localized: "Drag", comment: "Input mode")
         }
@@ -102,6 +104,9 @@ final class BrowserViewController: UIViewController {
     private var pillSawLoading = false
     /// A swipe in Scroll mode that may raise the toolbar (`UpSwipe`).
     private var upSwipe = UpSwipe()
+    /// Smart focus: the arrow press or the swipe began with the page at its top, so an Up that
+    /// finds nothing above raises the toolbar; one that scrolled first does not (fresh Up only).
+    private var linkUpMayRaiseToolbar = false
     /// What covers the page: the start page of a tab with no page, or the error screen of a page
     /// that could not load or stopped working (`syncContent`).
     private enum Cover: Equatable {
@@ -244,6 +249,9 @@ final class BrowserViewController: UIViewController {
     /// One move asks the page at a time; presses that come meanwhile wait here, two at most.
     private var isLinkMoveInFlight = false
     private var pendingLinkMoves: [LinkDirection?] = []
+    /// A page opened or another tab came up: once it has loaded, smart focus puts the highlight
+    /// on its first element on screen (`syncContent`).
+    private var needsFirstHighlight = false
     /// Swipes on the touch surface in link mode, counted into moves.
     private var linkSwipe = LinkSwipe()
     /// The arrow held in link mode: past `linkRepeatDelay` it moves the ring again every
@@ -745,7 +753,10 @@ final class BrowserViewController: UIViewController {
             observedTab = tab
             cancelGrab()
             clearLinkFocus()
+            needsFirstHighlight = true
             refreshSitePointer()
+            // Each tab keeps what a held Select did on its page (`BrowserTab.pagePointer`).
+            applyLinkMode()
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
             tabObservation?.cancel()
@@ -803,6 +814,13 @@ final class BrowserViewController: UIViewController {
         case .drag:
             surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
         }
+        // A page that finished opening in smart focus gets its highlight (DESIGN.md: focus goes
+        // to the page, on smart focus's highlight).
+        if needsFirstHighlight, !tab.isLoading, !isPageCovered, presentedViewController == nil {
+            needsFirstHighlight = false
+            if isLinkMode, !linkRing.isShown { moveLinkFocus(nil, first: true) }
+        }
+
         if let error = tab.lastError, error != lastShownError {
             lastShownError = error
             toast.show(error)
@@ -930,8 +948,9 @@ final class BrowserViewController: UIViewController {
         applyLinkMode()
         if announce {
             switch newMode {
-            case .cursor where isLinkMode: toast.show(String(localized: "Link Mode"))
-            case .cursor: toast.show(String(localized: "Cursor Mode"))
+            // No toast for smart focus, the default (DESIGN.md): the highlight shows it.
+            case .cursor where isLinkMode: break
+            case .cursor: toast.show(pageMode.localizedName)
             case .scroll: toast.show(String(localized: "Scroll Mode — swipe to scroll"))
             case .drag: toast.show(String(localized: "Dragging — click to drop"))
             }
@@ -1059,13 +1078,21 @@ final class BrowserViewController: UIViewController {
         performClick()
     }
 
+    /// Held Select on a page (`HeldSelect`): smart focus switches this page to the pointer; the
+    /// pointer grabs what can be dragged under it, or switches the page back to smart focus.
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, !isPageCovered else { return }
+        guard gesture.state == .began, !isPageCovered, let tab = currentTab else { return }
         pointerFreeze.release()
-        switch mode {
-        case .cursor: beginGrab(force: false) { [weak self] in self?.cycleMode() }
-        case .scroll: cycleMode()
-        case .drag: endGrab()
+        let hold = HeldSelect.action(
+            mode: pageMode, isScrolling: mode == .scroll, isDragging: mode == .drag, site: sitePointer,
+            profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
+        switch hold {
+        case .drop: endGrab()
+        case .nothing: break
+        case .smartFocus: switchPage(tab, to: .smartFocus)
+        case .showPointer(let pointer): switchPage(tab, to: pointer)
+        case .grabElseSmartFocus:
+            beginGrab(force: false) { [weak self] in self?.switchPage(tab, to: .smartFocus) }
         }
     }
 
@@ -1078,7 +1105,10 @@ final class BrowserViewController: UIViewController {
         case .cursor: setMode(.scroll)
         case .scroll:
             setMode(.cursor, announce: false)
-            beginGrab(force: true) { [weak self] in self?.toast.show(String(localized: "Cursor Mode")) }
+            beginGrab(force: true) { [weak self] in
+                guard let self, !self.isLinkMode else { return }
+                self.toast.show(self.pageMode.localizedName)
+            }
         case .drag: endGrab(announce: true)
         }
     }
@@ -1121,43 +1151,14 @@ final class BrowserViewController: UIViewController {
                 openMenu: { [weak self] in self?.handlePlayPause() }))
     }
 
-    /// A held Select on a page with nothing to drag: pointer, then link mode, then Clicks Only,
-    /// then Scroll mode, then the pointer again (`ModeCycle`). The touch setting is Settings >
-    /// Siri Remote > Touch Surface.
-    private func cycleMode() {
-        let voiceOver = UIAccessibility.isVoiceOverRunning
-        let now = ModeCycle.current(isScrolling: mode == .scroll, surface: surfaceStep)
-        switch now.next(voiceOver: voiceOver) {
-        case .pointer:
-            setSurface(.movePointer)
-            setMode(.cursor, announce: false)
-            toast.show(String(localized: "Touch Surface: \(TouchSurface.movePointer.localizedName)"))
-        case .links:
-            if mode == .drag { endGrab() }
-            // VoiceOver is in link mode whatever the setting says; the setting stays the user's.
-            if !voiceOver { setSurface(.links) }
-            setMode(.cursor, announce: false)
-            applyLinkMode()
-            toast.show(String(localized: "Touch Surface: \(TouchSurface.links.localizedName)"))
-        case .clicksOnly:
-            if mode == .drag { endGrab() }
-            setSurface(.clicksOnly)
-            setMode(.cursor, announce: false)
-            toast.show(String(localized: "Touch Surface: \(TouchSurface.clicksOnly.localizedName)"))
-        case .scroll:
-            setMode(.scroll)
-        }
-    }
-
-    /// The held-Select cycle's step: on a page whose site has a Pointer Mode, for this page only
-    /// (the site keeps its choice, DESIGN.md); elsewhere Settings > Touch Surface, as before.
-    private func setSurface(_ surface: TouchSurface) {
-        if pageSurface != nil {
-            pageSurface = surface
-            applyLinkMode()
-        } else {
-            settings.touchSurface = surface
-        }
+    /// Held Select's switch: this page only, in its tab (`BrowserTab.pagePointer`); the site's
+    /// Pointer Mode and the profile's setting stay as they are, and the tab's next page forgets
+    /// it. The pointer starts where the highlight was. Smart focus, the default, has no toast.
+    private func switchPage(_ tab: BrowserTab, to target: SitePointerMode) {
+        guard tab === currentTab, !isPageCovered else { return }
+        tab.pagePointer = target
+        if mode == .cursor { applyLinkMode() } else { setMode(.cursor, announce: false) }
+        if target != .smartFocus { toast.show(target.localizedName) }
     }
 
     /// Holding Play/Pause plays the video under the pointer, or the page's main video. While page
@@ -1451,9 +1452,9 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.input, "An arrow's release never arrived\(all ? " (a screen came up)" : ""); let go of it")
     }
 
-    /// Whether a swipe moves the pointer (Settings > Touch Surface). Scroll mode scrolls anyway.
-    /// Never under VoiceOver, which gets link mode.
-    private var touchMovesPointer: Bool { surfaceStep == .pointer }
+    /// Whether a swipe moves the pointer (the page's mode is Pointer). Scroll mode scrolls
+    /// anyway. Never under VoiceOver, which gets smart focus.
+    private var touchMovesPointer: Bool { pageMode == .pointer }
 
     /// Cursor Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
@@ -1470,30 +1471,44 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Link mode
 
-    /// Where Touch Surface puts the page in the held-Select cycle; link mode while VoiceOver runs,
-    /// whatever the setting says.
-    private var surfaceStep: ModeCycle {
-        UIAccessibility.isVoiceOverRunning ? .links : (pageSurface ?? settings.touchSurface).cycleStep
+    /// The page's mode (`PageMode.resolve`): smart focus under VoiceOver; else what a held Select
+    /// switched this page to, its site's Pointer Mode, or the profile's (Settings > Siri Remote >
+    /// Pointer Mode, smart focus unless changed).
+    private var pageMode: SitePointerMode {
+        PageMode.resolve(
+            voiceOver: UIAccessibility.isVoiceOverRunning, page: currentTab?.pagePointer, site: sitePointer,
+            profile: settings.touchSurface.pointerMode)
     }
 
-    /// The Touch Surface the page on screen uses instead of the setting: its site's Pointer Mode
-    /// (`refreshSitePointer`), or what a held Select switched this page to while it had one.
-    private var pageSurface: TouchSurface?
+    /// The Pointer Mode of the page's site, nil when it has none (`refreshSitePointer`).
+    private var sitePointer: SitePointerMode?
 
-    /// Link mode: the pointer is hidden and the arrows and swipes move the ring
-    /// (`LinkNavigation`). Scroll and Drag mode are not link mode, whatever Touch Surface says.
-    private var isLinkMode: Bool { mode == .cursor && surfaceStep == .links }
+    /// The mode VoiceOver hears with the page (the pill draws none): nothing for smart focus, the
+    /// default (DESIGN.md: no mode is shown), else the same names as Pointer Mode's, Scroll and
+    /// Drag.
+    private var modeName: String {
+        switch mode {
+        case .cursor: pageMode == .smartFocus ? "" : pageMode.localizedName
+        case .scroll, .drag: mode.label
+        }
+    }
+
+    /// Smart focus (the code's link mode): the pointer is hidden and the arrows and swipes move
+    /// the highlight (`LinkNavigation`). Scroll and Drag mode are not, whatever the page's mode.
+    private var isLinkMode: Bool { mode == .cursor && pageMode == .smartFocus }
 
     /// Shows or hides what link mode draws after the mode or the setting changed: the pointer
     /// goes, and the ring comes onto the element nearest where the pointer was; leaving link
     /// mode hides the ring and brings the pointer back where the ring was.
-    private func applyLinkMode() {
+    /// `placeRing` false leaves the ring for later: a page that has just committed has nothing to
+    /// put it on yet (`needsFirstHighlight`).
+    private func applyLinkMode(placeRing: Bool = true) {
         let on = isLinkMode && !isPageCovered
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = self.mode == .scroll || on ? 0 : 1
         }
         if on {
-            if !linkRing.isShown { moveLinkFocus(nil) }
+            if placeRing, !linkRing.isShown { moveLinkFocus(nil) }
         } else {
             linkRing.hide()
             heldLinkArrow = nil
@@ -1515,6 +1530,7 @@ final class BrowserViewController: UIViewController {
     /// An arrow in link mode: the ring moves at once; held, it moves on (`repeatHeldLinkArrow`).
     private func beginLinkArrow(_ press: UIPress, direction: LinkDirection) {
         linkSwipe.begin()
+        linkUpMayRaiseToolbar = isPageViewAtTop
         let now = CACurrentMediaTime()
         heldLinkArrow = (press, direction, now, now)
         moveLinkFocus(direction)
@@ -1539,9 +1555,12 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Moves the ring `direction`, or with nil onto the element on screen nearest the hidden
-    /// pointer (entering link mode, or Select with no ring). The page is asked for what can be
-    /// reached each time, so a page that changed since is read afresh. One move at a time.
-    private func moveLinkFocus(_ direction: LinkDirection?) {
+    /// pointer (entering link mode, or Select with no ring). With `first` (a page that just
+    /// opened) it goes to the element on screen nearest the screen's top leading corner instead,
+    /// where reading starts (on a news list the site's logo, not the third story), and the page
+    /// does not scroll for it. The page is asked for what can be reached each time, so a page
+    /// that changed since is read afresh. One move at a time.
+    private func moveLinkFocus(_ direction: LinkDirection?, first: Bool = false) {
         guard isLinkMode, !isPageCovered, presentedViewController == nil, let tab = currentTab,
             let webView = tab.webView
         else { return }
@@ -1551,12 +1570,13 @@ final class BrowserViewController: UIViewController {
         }
         isLinkMoveInFlight = true
         let url = tab.url
-        let pointer = cursor.hotspot
+        let pointer = first ? CGPoint(x: view.bounds.minX, y: view.bounds.minY) : cursor.hotspot
         Task { [weak self] in
             let scan = await tab.scanLinks()
             guard let self else { return }
             if let scan, tab === self.currentTab, tab.url == url, self.isLinkMode, self.presentedViewController == nil {
-                await self.applyLinkMove(direction, scan: scan, tab: tab, webView: webView, pointer: pointer)
+                await self.applyLinkMove(
+                    direction, scan: scan, tab: tab, webView: webView, pointer: pointer, scrolls: !first)
             }
             self.isLinkMoveInFlight = false
             if !self.pendingLinkMoves.isEmpty { self.moveLinkFocus(self.pendingLinkMoves.removeFirst()) }
@@ -1565,7 +1585,7 @@ final class BrowserViewController: UIViewController {
 
     private func applyLinkMove(
         _ direction: LinkDirection?, scan: (candidates: [BrowserTab.LinkCandidate], viewport: CGSize, scroll: CGPoint),
-        tab: BrowserTab, webView: BrowserWebView, pointer: CGPoint
+        tab: BrowserTab, webView: BrowserWebView, pointer: CGPoint, scrolls: Bool
     ) async {
         let viewport = CGRect(origin: .zero, size: scan.viewport)
         let rects = scan.candidates.map(\.rect)
@@ -1586,16 +1606,20 @@ final class BrowserViewController: UIViewController {
                 from: origin, direction: direction, candidates: rects, viewport: viewport, skip: current)
             {
             case .focus(let found):
+                // A move made: a held arrow or a long swipe that reaches the top later stops there.
+                linkUpMayRaiseToolbar = false
                 index = found
             case .scroll:
-                let share: CGPoint =
-                    switch direction {
-                    case .up: CGPoint(x: 0, y: -0.6)
-                    case .down: CGPoint(x: 0, y: 0.6)
-                    case .left: CGPoint(x: -0.5, y: 0)
-                    case .right: CGPoint(x: 0.5, y: 0)
-                    }
-                jumpScroll(share: share, page: webView.scrollView.bounds.size)
+                // Nothing above, and the press or swipe began with the page and what scrolls under
+                // the highlight already at the top: Up raises the toolbar (DESIGN.md, When the
+                // toolbar shows). A move that scrolled to the top on the way stops there.
+                if direction == .up, linkUpMayRaiseToolbar, isPageViewAtTop, await isScrollerAtTop() {
+                    linkUpMayRaiseToolbar = false
+                    raiseToolbarFromUp()
+                    return
+                }
+                linkUpMayRaiseToolbar = false
+                jumpScroll(share: LinkNavigation.scrollShare(direction), page: webView.scrollView.bounds.size)
                 scheduleLinkRefresh(after: 0.45)
                 return
             }
@@ -1604,7 +1628,7 @@ final class BrowserViewController: UIViewController {
                 to: pointerInViewport, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
         }
         guard let index else { return }
-        await focusLink(scan.candidates[index], tab: tab, webView: webView)
+        await focusLink(scan.candidates[index], tab: tab, webView: webView, scrolls: scrolls)
     }
 
     private static func sameOwner(_ a: BrowserTab.LinkOwner, _ b: BrowserTab.LinkOwner) -> Bool {
@@ -1618,15 +1642,18 @@ final class BrowserViewController: UIViewController {
     /// Puts the ring on `candidate`: the page scrolls its own boxes to show it, then the browser
     /// scrolls the page so it sits in the middle band (`LinkNavigation.safeArea`), and the ring and
     /// the hidden pointer go to it. Select then clicks there, through the usual click.
-    private func focusLink(_ candidate: BrowserTab.LinkCandidate, tab: BrowserTab, webView: BrowserWebView) async {
+    private func focusLink(
+        _ candidate: BrowserTab.LinkCandidate, tab: BrowserTab, webView: BrowserWebView, scrolls: Bool = true
+    ) async {
         guard let shown = await tab.revealLink(candidate), tab === currentTab, isLinkMode else { return }
         linkFocus = (tab, tab.url, candidate)
         linkFocusSerial += 1
         let screen = screenRect(forPage: shown.pageRect, in: webView)
-        let delta = LinkNavigation.revealDelta(rect: screen, safe: LinkNavigation.safeArea(in: view.bounds))
+        let delta =
+            scrolls ? LinkNavigation.revealDelta(rect: screen, safe: LinkNavigation.safeArea(in: view.bounds)) : .zero
         let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
         let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)
-        linkRing.show(around: ring, name: shown.name, animated: true)
+        linkRing.show(around: ring, corner: shown.corner, name: shown.name, animated: true)
         placeLinkPointer(on: ring)
         if UIAccessibility.isVoiceOverRunning, !shown.name.isEmpty {
             UIAccessibility.post(notification: .announcement, argument: shown.name)
@@ -1656,7 +1683,7 @@ final class BrowserViewController: UIViewController {
             }
             let ring = screenRect(forPage: now.pageRect, in: webView)
             if view.bounds.intersects(ring) {
-                linkRing.show(around: ring, name: now.name, animated: true)
+                linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
                 placeLinkPointer(on: ring)
             }
             performClick()
@@ -1680,7 +1707,7 @@ final class BrowserViewController: UIViewController {
             }
             let ring = screenRect(forPage: now.pageRect, in: webView)
             if view.bounds.intersects(ring) {
-                linkRing.show(around: ring, name: now.name, animated: true)
+                linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
                 placeLinkPointer(on: ring)
             } else {
                 linkRing.hide()
@@ -1734,6 +1761,7 @@ final class BrowserViewController: UIViewController {
     /// (`UpSwipe`). The page is asked about the scroller under the anchor at once; its answer and
     /// the swipe's travel may come in either order.
     private func beginUpSwipe() {
+        linkUpMayRaiseToolbar = isLinkMode && isPageViewAtTop
         guard mode == .scroll else {
             upSwipe.began(atTop: false)
             return
@@ -1834,8 +1862,13 @@ final class BrowserViewController: UIViewController {
     }
 
     /// A pointer move from the phone's touchpad: as `moveCursor`, and a push against an edge
-    /// scrolls the page there while pushes keep coming (`EdgePush`, Scroll at Screen Edges).
+    /// scrolls the page there while pushes keep coming (`EdgePush`, Scroll at Screen Edges). On a
+    /// page in smart focus it first shows the pointer for this page, as a held Select does: the
+    /// touchpad is a pointer, and in smart focus the hidden pointer went back to the highlight
+    /// each time the page changed, so the phone's next click landed on the highlighted element
+    /// rather than where the phone had moved (the phone's e2e double click, stage 6c).
     func movePointerFromPhone(by delta: CGPoint) {
+        if isLinkMode, !UIAccessibility.isVoiceOverRunning, let tab = currentTab { switchPage(tab, to: .pointer) }
         if settings.edgeScrolling {
             phoneEdgePush.move(
                 from: cursor.hotspot, by: CGVector(dx: delta.x, dy: delta.y), in: view.bounds, at: CACurrentMediaTime())
@@ -2470,7 +2503,8 @@ final class BrowserViewController: UIViewController {
         if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
         pill.update(
             url: tab.isStartPage ? nil : tab.url, isPrivate: tab.isPrivate,
-            progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor)
+            progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor,
+            spokenMode: modeName)
         applyToolbar(focus)
     }
 
@@ -2784,6 +2818,8 @@ final class BrowserViewController: UIViewController {
     private func chooseSitePointer(_ mode: SitePointerMode, in tab: BrowserTab) {
         guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
         model.set(\.pointer, to: SiteSwitches.chosen(pointer: mode, fallback: model.pointerFallback))
+        // The menu's choice applies at once, over what a held Select did on this page.
+        tab.pagePointer = nil
         refreshSitePointer()
         toast.show(String(localized: "Pointer Mode: \(mode.localizedName)"))
     }
@@ -2822,7 +2858,7 @@ final class BrowserViewController: UIViewController {
     }
 
     @discardableResult
-    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
+    func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
@@ -2940,6 +2976,32 @@ final class BrowserViewController: UIViewController {
         if presentedViewController != nil { dismiss(animated: false, completion: run) } else { run() }
     }
 
+    /// All Tabs (DESIGN.md, All Tabs).
+    func presentAllTabs() {
+        presentPanel(
+            TabSwitcherView(
+                tabManager: tabManager,
+                library: library,
+                onSelect: { [weak self] selected in
+                    self?.tabManager.select(selected)
+                    self?.dismiss(animated: true)
+                },
+                onNewTab: { [weak self] isPrivate in
+                    guard let self else { return }
+                    // Counts as opened by the tab that was shown until it loads a page (`TabOpeners`).
+                    self.tabManager.newTab(
+                        url: self.settings.homePageURL, select: true, isPrivate: isPrivate,
+                        openedBy: self.currentTab.map { ($0, .newTab) })
+                    self.dismiss(animated: true)
+                },
+                onReopen: { [weak self] in
+                    self?.tabManager.reopenClosedTab()
+                    self?.dismiss(animated: true)
+                },
+                dismiss: { [weak self] in self?.dismiss(animated: true) }
+            ))
+    }
+
     func run(_ action: BrowserAction) {
         guard let tab = currentTab else { return }
         switch action {
@@ -2964,27 +3026,7 @@ final class BrowserViewController: UIViewController {
         case .toggleDarkPages:
             toggleDarkPages(in: tab)
         case .tabs:
-            presentPanel(
-                TabSwitcherView(
-                    tabManager: tabManager,
-                    library: library,
-                    onSelect: { [weak self] selected in
-                        self?.tabManager.select(selected)
-                        self?.dismiss(animated: true)
-                    },
-                    onNewTab: { [weak self, weak tab] isPrivate in
-                        guard let self else { return }
-                        self.tabManager.newTab(
-                            url: self.settings.homePageURL, select: true, isPrivate: isPrivate,
-                            openedBy: tab.map { ($0, .newTab) })
-                        self.dismiss(animated: true)
-                    },
-                    onReopen: { [weak self] in
-                        self?.tabManager.reopenClosedTab()
-                        self?.dismiss(animated: true)
-                    },
-                    dismiss: { [weak self] in self?.dismiss(animated: true) }
-                ))
+            if let width = TestMode.sidebar { presentSidebar(width: width) } else { presentAllTabs() }
         case .toggleBookmark:
             guard let url = tab.url else { return }
             guard !ProfileContext.current.isGuest else {
@@ -3931,26 +3973,28 @@ extension BrowserViewController: BrowserTabDelegate {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
     }
 
-    /// A page of another site: its Pointer Mode, or Touch Surface without one, applies.
-    func tabDidOpenSite(_ tab: BrowserTab) {
+    /// A new page starts in its site's Pointer Mode, or the profile's (smart focus unless
+    /// changed): Scroll mode ends, the old page's highlight goes, and once the page has loaded
+    /// smart focus puts the highlight on it (`syncContent`). Drag mode is left alone: something
+    /// is held, and its own checks end it.
+    func tabDidOpenPage(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
+        clearLinkFocus()
+        needsFirstHighlight = true
+        if mode == .scroll { setMode(.cursor, announce: false) }
         refreshSitePointer()
+        // The tab forgot what a held Select did before this call, so `refreshSitePointer` cannot
+        // see the change: a page left with the pointer would keep showing it.
+        applyLinkMode(placeRing: false)
     }
 
-    /// Reads the current page's site Pointer Mode again (`pageSurface`). A site with a mode of
-    /// its own also ends Scroll mode, as its pages open in that mode; Drag mode is left alone,
-    /// something is held.
+    /// Reads the current page's site Pointer Mode again (`sitePointer`), and shows the page in
+    /// its mode when that changed.
     func refreshSitePointer() {
         let tab = currentTab
-        let pointer = tab.flatMap { settings.sitePreferences(for: $0.url, isPrivate: $0.isPrivate).pointer }
-        let surface = pointer.map(TouchSurface.init)
-        let changed = surface != pageSurface
-        pageSurface = surface
-        if surface != nil, mode == .scroll {
-            setMode(.cursor, announce: false)
-        } else if changed {
-            applyLinkMode()
-        }
+        let before = pageMode
+        sitePointer = tab.flatMap { settings.sitePreferences(for: $0.url, isPrivate: $0.isPrivate).pointer }
+        if pageMode != before { applyLinkMode() }
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {

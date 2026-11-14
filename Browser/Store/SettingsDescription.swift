@@ -239,16 +239,16 @@ enum SettingsDescription {
                 ArrowButtons.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
-                    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
+                    "With Click Only, step the pointer or jump the page. With Pointer, the arrows scroll."
             )
             return item
         case .touchSurface:
             var item = choice(
-                id, String(localized: "Touch Surface"), s, \.touchSurface,
+                id, String(localized: "Pointer Mode"), s, \.touchSurface,
                 TouchSurface.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
-                    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
+                    "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."
             )
             return item
         case .edgeScrolling:
@@ -263,7 +263,10 @@ enum SettingsDescription {
             var item = choice(
                 id, String(localized: "Switch Modes With"), s, \.modeSwitch,
                 ModeSwitch.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
-            item.about = String(localized: "How you switch between Cursor, Scroll and Drag mode.")
+            item.about = String(
+                localized:
+                    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags."
+            )
             return item
         case .pageHover:
             var item = toggle(

@@ -221,9 +221,10 @@ Still open:
 - **Dragging, Recently Deleted and the fit's floor** were settled on
   2026-11-14; see "Open points settled" near the end. The pass mark was
   dropped the same day; see the last section.
-- **Untinted glass over a page.** Whether labels on the system's glass
-  reach 4.5:1 over a white page in Dark and a black page in Light needs
-  the TV. The tint tokens are the fallback.
+- **How light the tint over a page can go.** Chrome over a web page is
+  tinted (`chrome-tint`; design check, 2026-11-14), since a page can be any
+  colour. How light the tint can go while a white label holds 4.5:1 over a
+  white page needs the TV.
 - **One capsule or three groups, and the wide or the narrow sidebar.**
   The owner picks on the TV.
 - **"Up at the top".** It depends on knowing that the scroller under the
@@ -437,8 +438,9 @@ The large one. Four branches, each merged on its own:
   the focused control's name sits on a small capsule of the same glass,
   since bare white text did not read over a white page; the address does
   not grow with focus, or it would cover the page menu beside it. Up at the
-  top is wired to the Up arrow and Scroll mode's swipe; link mode's arrows
-  and the pointer's swipe wait for 6c. Back on the start page still returns
+  top is wired to smart focus's Up (arrow or swipe, nothing above the
+  highlight), the pointer's Up arrow and Scroll mode's swipe; the pointer's
+  own swipe, which moves the pointer, raises nothing. Back on the start page still returns
   to a page the old menu's Home covered, until 6d.
 - **6b, the sidebar.** The tab list: the switch from stage 4, New Tab,
   the tab rows, the pinned Bookmarks, History and Settings; the profile
@@ -503,8 +505,8 @@ The large one. Four branches, each merged on its own:
   Reduce Transparency, Increase Contrast and Reduce Motion on every
   screen, in Light and in Dark;
   VoiceOver names for the toolbar and the tab rows. On the TV, with the
-  owner: untinted glass measured over a white and a black page, and the
-  tint added only where it fails; one capsule against three groups; the
+  owner: how light the tint over a page can go while a white label holds
+  4.5:1 over a white page; one capsule against three groups; the
   wide sidebar against the narrow one; Left at the leading edge opening
   the sidebar; Up at the top on the owner's sites; the pill's 4 s.
 - **Research that may follow.** The Vision fallback for pages with

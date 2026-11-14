@@ -8,15 +8,13 @@ import Testing
 /// video" when over playing media it opens the menu. Its rows were literal strings nothing checked.
 /// Now they come from the code that handles the input, and these hold them to it.
 @Suite struct ControlsGuideTests {
-    @Test("The held Select's row lists every mode the hold steps through, in the hold's order")
-    func holdSelectFollowsTheCycle() {
-        let steps = ControlsGuide.holdSelectSteps
-        // Link mode was the step the old guide never named.
-        #expect(steps == [.pointer, .links, .clicksOnly, .scroll])
-        for (step, next) in zip(steps, steps.dropFirst()) {
-            #expect(step.next == next, "the guide's order is the order a hold goes")
-        }
-        #expect(steps.last?.next == .pointer, "the last step goes round to the pointer, so none is missing")
+    @Test("The held Select's row names the two modes a hold switches between, from the default")
+    func holdSelectFollowsTheRule() {
+        // It listed four modes in a cycle until the hold became a switch (2026-11-14).
+        #expect(ControlsGuide.holdSelectModes == [.smartFocus, .pointer])
+        let back = HeldSelect.action(
+            mode: .pointer, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+        #expect(back == .grabElseSmartFocus, "a second hold leads back to the first mode, so none is missing")
     }
 
     @Test("The held Play/Pause's row says both of its cases, and the browser acts by the same rule")

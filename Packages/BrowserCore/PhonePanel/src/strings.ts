@@ -268,7 +268,7 @@ const en = {
   afterClick: 'After a Click',
   smartFocus: 'Smart Focus',
   cursor: 'Pointer',
-  clicksOnly: 'Clicks Only',
+  clicksOnly: 'Click Only',
   iPhone: 'iPhone',
   iPad: 'iPad',
   desktop: 'Desktop',

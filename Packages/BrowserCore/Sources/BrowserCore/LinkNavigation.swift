@@ -38,6 +38,12 @@ public enum LinkNavigation {
     static let sidewaysWeightAcross: CGFloat = 30
     static let sidewaysWeightAlong: CGFloat = 2
 
+    /// Left and Right reach no further up or down than this share of the screen's height (the gap
+    /// between the two boxes): on a comments page Right at the end of a reply's header line went
+    /// to the site's login link at the top, scrolling the page up to it (stage 6c trial,
+    /// 2026-11-14). The next row's links stay in reach; a box half a screen away does not.
+    public static let sideReach: CGFloat = 0.25
+
     /// A candidate further past the screen's edge than this share of the screen is not jumped to:
     /// the page scrolls instead, so text between links is shown on the way rather than skipped.
     public static let farShare: CGFloat = 0.5
@@ -50,7 +56,9 @@ public enum LinkNavigation {
         from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil
     ) -> Step {
         var best: (index: Int, score: CGFloat)?
+        let reach = sideReach * viewport.height
         for (index, rect) in candidates.enumerated() where index != skip {
+            if direction.isHorizontal, max(rect.minY - origin.maxY, origin.minY - rect.maxY) > reach { continue }
             guard let score = distance(from: origin, to: rect, direction) else { continue }
             if score < best?.score ?? .infinity { best = (index, score) }
         }
@@ -136,6 +144,30 @@ public enum LinkNavigation {
         CGPoint(
             x: axisDelta(low: rect.minX, high: rect.maxX, safeLow: safe.minX, safeHigh: safe.maxX),
             y: axisDelta(low: rect.minY, high: rect.maxY, safeLow: safe.minY, safeHigh: safe.maxY))
+    }
+
+    /// The share of the screen a move with nothing that way scrolls: 0.6 of its height up or
+    /// down, half its width sideways, the same jump as Scroll mode's arrows (`jumpScroll`), so
+    /// text between distant links is shown on the way rather than skipped.
+    public static func scrollShare(_ direction: LinkDirection) -> CGPoint {
+        switch direction {
+        case .up: CGPoint(x: 0, y: -0.6)
+        case .down: CGPoint(x: 0, y: 0.6)
+        case .left: CGPoint(x: -0.5, y: 0)
+        case .right: CGPoint(x: 0.5, y: 0)
+        }
+    }
+
+    /// The highlight's corner radius, in screen points, around an element `size` big on screen
+    /// whose own corner is `share` of its shorter side (`PageFunctions.linkCorner`): the element's
+    /// corner grown by the room the ring leaves round it (`padding`), so the ring is concentric
+    /// with the element's shape (owner, 2026-11-14: "takes its shape"). A square link gets a
+    /// ring as round as the room; a pill-shaped button a pill. Nil `share`, a page that gave no
+    /// shape, keeps `fallback`.
+    public static func ringCorner(share: CGFloat?, size: CGSize, padding: CGFloat, fallback: CGFloat) -> CGFloat {
+        guard let share, share.isFinite, share >= 0 else { return fallback }
+        let side = max(0, min(size.width, size.height))
+        return min(share, 0.5) * side + padding
     }
 
     private static func axisDelta(low: CGFloat, high: CGFloat, safeLow: CGFloat, safeHigh: CGFloat) -> CGFloat {

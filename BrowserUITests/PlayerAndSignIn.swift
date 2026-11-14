@@ -154,8 +154,11 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
     ) -> XCUIApplication {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
+        // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
+        // the default since stage 6c, has its own tests (LinkModeTests).
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer"]
+            + PhoneClient.portArguments + arguments
         if let target = address ?? page.map({ server + $0 }) { app.launchArguments += ["-WBOpenURL", target] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

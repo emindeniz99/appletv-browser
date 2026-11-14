@@ -91,8 +91,9 @@ final class BrowserSettings {
     /// What switches between Cursor, Scroll and Drag mode.
     var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
-    /// Whether a swipe on the touch surface moves the pointer, the surface only clicks, or the
-    /// arrows and swipes move the link ring (link mode).
+    /// The profile's Pointer Mode (Settings > Siri Remote): smart focus (the default since stage
+    /// 6c, owner 2026-11-13), the pointer moving with the thumb, or Clicks Only. A site's own
+    /// Pointer Mode and a held Select on a page go over it (`PageMode`).
     var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     /// Fit Narrow Pages: a page with a centred column much narrower than the screen is zoomed to
@@ -260,7 +261,9 @@ final class BrowserSettings {
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
-            Keys.touchSurface: TouchSurface.movePointer.rawValue,
+            // Smart focus is what a new profile gets (DESIGN.md, "Smart focus and the pointer").
+            // Putting the pointer back as the default is this one line.
+            Keys.touchSurface: TouchSurface.links.rawValue,
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
@@ -302,7 +305,7 @@ final class BrowserSettings {
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
-        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
+        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .links
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
@@ -554,45 +557,23 @@ enum ArrowButtons: String, CaseIterable {
     }
 }
 
-/// What a swipe on the Siri Remote's touch surface does in Cursor and Drag mode. Scroll mode
-/// scrolls with it either way.
+/// The profile's Pointer Mode, stored under its old name, Touch Surface (`settings.touchSurface`),
+/// with its old values. The same three choices, in the same order and with the same names, as a
+/// site's Pointer Mode in the page menu (`SitePointerMode`).
 enum TouchSurface: String, CaseIterable {
+    /// Smart focus (the code's link mode): no pointer; the arrows and swipes move a highlight
+    /// between the page's links, buttons and fields, and a click opens what it holds
+    /// (`LinkNavigation`).
+    case links
     /// A swipe moves the pointer.
     case movePointer
     /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
     /// move the pointer. For a thumb that brushes the surface while pressing the edges.
     case clicksOnly
-    /// Link mode: no pointer; the arrows and swipes move a ring between the page's links,
-    /// buttons and fields, and a click opens what it holds (`LinkNavigation`).
-    case links
 
-    var localizedName: String {
-        switch self {
-        case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
-        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
-        case .links: String(localized: "Links", comment: "Touch Surface setting: the arrows jump between links")
-        }
-    }
+    var localizedName: String { pointerMode.localizedName }
 
-    /// The step of the held-Select cycle this setting is (`ModeCycle`).
-    var cycleStep: ModeCycle {
-        switch self {
-        case .movePointer: .pointer
-        case .clicksOnly: .clicksOnly
-        case .links: .links
-        }
-    }
-
-    /// The Touch Surface a site's Pointer Mode stands for.
-    init(_ mode: SitePointerMode) {
-        switch mode {
-        case .smartFocus: self = .links
-        case .pointer: self = .movePointer
-        case .clicksOnly: self = .clicksOnly
-        }
-    }
-
-    /// The Pointer Mode this Touch Surface is, for what a site's Default gives.
+    /// The Pointer Mode this setting is.
     var pointerMode: SitePointerMode {
         switch self {
         case .links: .smartFocus
@@ -607,7 +588,10 @@ extension SitePointerMode {
         switch self {
         case .smartFocus: String(localized: "Smart Focus", comment: "Pointer Mode: the arrows move between links")
         case .pointer: String(localized: "Pointer", comment: "Pointer Mode: the pointer moves with the thumb")
-        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        case .clicksOnly:
+            String(
+                localized: "Click Only",
+                comment: "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)")
         }
     }
 
