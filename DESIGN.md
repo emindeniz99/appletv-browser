@@ -913,15 +913,21 @@ Where focus starts, and where it returns:
 
 ### Smart focus and the pointer
 
-Smart focus is meant to be the default way to use a page (owner,
-2026-11-13). It is Links mode refined, and it replaces the pointer as
-what a new profile gets, if it passes its trial.
+Smart focus is the default way to use a page (owner, 2026-11-13). It is
+Links mode refined, and it replaces the pointer as what a new profile
+gets.
 
-- **The pass mark** (owner, 2026-11-14): smart focus becomes the default
-  only if the owner's seven most-used sites work without the pointer,
-  on the TV: every link and control the owner normally uses there is
-  reachable without it. If they do not, the pointer stays the default and smart focus a
-  choice.
+- **No pass mark** (owner, 2026-11-14). Smart focus is the default from
+  stage 6c, and no site holds it back. The trial on the TV checks the
+  owner's seven most-used sites and the five public sites in
+  `docs/test-pages.md` (rows 40 to 44). A site that fails gets a fix, or
+  a Pointer Mode choice for that site.
+  Reason: held Select and Pointer Mode already cover a failing site, so
+  a failure costs one hold and one menu choice, not a worse default.
+- **One decision after the trial.** The owner gets one row per site
+  (works, needs the pointer, fixed) and decides once whether smart focus
+  stays the default. Putting the pointer back is a one-line change in the
+  code, not a setting.
 
 - **A swipe or an arrow moves focus to the next link, button, field or
   video in that direction.** When nothing is on screen that way, the page
@@ -946,7 +952,7 @@ what a new profile gets, if it passes its trial.
   Smart Focus, Pointer or Clicks Only. Clicks Only is reached only there.
 - **The trial still settles the rest:** long text without links, custom
   video players, overlays and iframes. The current modes stay in the code
-  until then.
+  until the owner's decision after it.
 - **Research, not design yet:** where a page offers nothing to focus (a
   canvas, a player drawn as one picture), a screenshot read by Apple's
   Vision framework on the TV could offer text and button-like areas as

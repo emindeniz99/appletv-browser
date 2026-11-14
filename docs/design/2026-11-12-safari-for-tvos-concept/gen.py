@@ -865,7 +865,7 @@ def build():
             "When nothing lies that way on screen, the page scrolls. No pointer and no mode name by default.",
             "The pill shows the site while the page loads and when the site changes, with a thin progress line. Then it hides.",
             "Hold Select switches this page to the pointer, and again switches back. A new page starts in smart focus. Pointer Mode in the page menu keeps the choice for a site.",
-            "Smart focus becomes the default only if your seven most-used sites work without the pointer, in a trial on the TV.",
+            "Smart focus is the default from the start. A trial on the TV checks your seven most-used sites and five public ones; a site that fails gets a fix or its own Pointer Mode. Then you decide once whether smart focus stays.",
         ]),
         ("The pill in a private tab", "Dark", m_pill_private(), [
             "The pill carries the word Private. Grey, not purple.",
@@ -993,7 +993,7 @@ def build():
             ["3", "Start page as shelves with Continue Watching first; the app opens on the last tab; native error screen; Top Shelf look", "Low"],
             ["4", "All Tabs with the switch, closing in the held menu, and its hint; Bookmarks, History; the search screen with Favorites first", "Medium"],
             ["5", "This Site becomes the page menu (with Pointer Mode) and Website Settings; the Translate test", "Medium"],
-            ["6", "The toolbar and the pill; the sidebar with the tab list and the Play/Pause cycle; held Select for the pointer; smart focus as the default if the trial passes; then the menu goes", "High"],
+            ["6", "The toolbar and the pill; the sidebar with the tab list and the Play/Pause cycle; held Select for the pointer; smart focus as the default, then its trial and your decision; then the menu goes", "High"],
             ["7", "Light turned on and checked once; accessibility in both appearances; on the TV: untinted glass, one capsule or three, wide or narrow sidebar", "Medium"],
         ],
     )
@@ -1036,7 +1036,7 @@ def build():
 <li><strong>Back on a tab's first page works as in Safari.</strong> A tab that another tab opened closes and you return to it. Any other tab shows the toolbar, and a second Back right after leaves the app. An empty tab closes if there are others; the only tab leaves the app.</li>
 <li><strong>The pill shows on a site change and while loading, then hides.</strong> It has a thin progress line and says Private in a private tab. This replaced the scroll-following pill of 12 November.</li>
 <li><strong>Toolbar buttons are icons</strong>, with the focused one's name under the toolbar.</li>
-<li><strong>Smart focus is the default if it passes a trial</strong>: your seven most-used sites must work without the pointer. Hold Select switches a page to the pointer and back; Pointer Mode keeps a site's choice.</li>
+<li><strong>Smart focus is the default.</strong> A trial on your seven most-used sites and five public ones blocks nothing: a site that fails gets a fix or its own Pointer Mode, and afterwards you decide once whether smart focus stays. This replaced the pass mark of earlier on 14 November. Hold Select switches a page to the pointer and back; Pointer Mode keeps a site's choice.</li>
 <li><strong>The sidebar lists the tabs</strong>, wide by default, with the Tabs and Private switch. All Tabs stays for pictures, Close All and Reopen Closed.</li>
 <li><strong>In All Tabs, Play/Pause returns to the page</strong> and a tab closes from the held menu. This replaced “Play/Pause closes the tab” of 12 November. No swipe-up close, and no visible Close button: a one-time hint teaches the hold.</li>
 <li><strong>Light and Dark</strong>, following the system. The colours carry both from the first stage; Light is turned on and checked in the last one.</li>
@@ -1059,7 +1059,7 @@ def build():
 <li><span class="inf">Our drawing:</span> “the toolbar stays” beside the open sidebar is drawn as the toolbar moving into the room that is left, with a narrower address field.</li>
 <li><span class="inf">Not measured:</span> how readable text on the system's untinted glass is over a white or a black page. That needs the TV.</li>
 <li><span class="inf">Not tried:</span> the fresh swipe up at the top on pages with their own scrolling areas; the sliding highlight inside a web page; whether tvOS lets an app play the focus click; whether the phone remote can press a held menu's items.</li>
-<li><span class="inf">Settled since:</span> with the pointer over a slider or a map, held Select grabs it; a profile with a PIN goes to Recently Deleted and Restore asks for its PIN; the automatic fit never goes below 100%.</li>
+<li><span class="inf">Settled since:</span> with the pointer over a slider or a map, held Select grabs it; a profile with a PIN goes to Recently Deleted and Restore asks for its PIN; the automatic fit never goes below 100%; no site blocks smart focus, and you decide once after its trial.</li>
 <li>Nothing was run on a simulator or the Apple TV for this design.</li>
 </ul>
 
