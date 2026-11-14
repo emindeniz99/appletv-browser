@@ -96,8 +96,8 @@ the page menu over a dark page all read correctly.
   Fix: replace, and extend `scripts/lint/design-tokens.py` to flag
   `.secondary`, `.tertiary`, `.white`, `.black`, `.orange` and the like.
   **Part A: fixed outside the chrome**, and the lint flags system colours;
-  the chrome files are exempt until part B. The placeholders of the
-  system's text fields are not changed.
+  the chrome files are exempt until part B. The `Form` headers, footers
+  and text field placeholders followed in the review fixes below.
 - L9 (ugly to unreadable). System `.orange/.green/.yellow/.red` for status;
   use `warning`, `positive`, `destructive`. `UserscriptsView.swift:44,46,166,227`;
   `ExtensionsView.swift:83,115,138,215,225,227,294`;
@@ -193,6 +193,38 @@ Already right: `SegmentSwitch.swift:91-111`, `Components.swift:607,678`,
 - V2. Recheck the toolbar after its merge: labels and identifiers exist on
   `feat/design-stage6a` (`ToolbarView.swift:110,177,213,241`) but no
   `accessibilityValue`.
+
+## Design check of part A (2026-11-15)
+
+A design check of the part A screenshots found these; all are fixed on
+`fix/design-stage7a-review`, with before and after screenshots in the
+session's scratchpad.
+
+- R-1. `Form` section headers, footers and string section titles were the
+  system's grey: 2.82:1 in Light, 2.60:1 in Dark. Fixed: `FormNote`
+  draws them in `secondary`, and the tokens lint fails on one without it.
+- R-2. Text field placeholders: 2.85:1 at rest, 1.68:1 focused; on
+  Extensions the placeholder was the field's only label. Fixed:
+  `FormTextField` (`secondary` at rest, `secondary`'s Light value on the
+  focused white field), an "Install from an Address" header on
+  Extensions, and a shorter placeholder.
+- R-3. PIN pad keys white on white in Light (1.12:1), and at XXXL the
+  bottom key ended 8 pt past the safe area. Fixed: the system's bordered
+  keys (grey at rest, white focused) and tighter gaps at the accessibility
+  sizes.
+- R-4. All Tabs' header at XXXL in Turkish: labels truncated, "Yeni
+  Sekme" wrapped. Fixed: at the accessibility sizes a panel's header
+  buttons go on their own row; New Tab and More keep one line. The
+  segment switch's own truncation waits for part B.
+- R-5. Bookmarks' hint line overlapped the grid at XXXL. Fixed: it sits
+  under the grid, inside the scroll view.
+- Also: `destructive`'s Light value is `#C40012` (Clear History on its
+  grey button reaches 4.5:1); site tile titles take two lines at the
+  accessibility sizes; All Tabs' card with no page is `surface-raised-2`
+  in Light; Install Userscript's excluded patterns put "Except" in a
+  caption over the pattern, which is cut in the middle.
+- Left for part B: the segment switch's focus and selected colours and
+  its track's edge, and the system's chevrons.
 
 ## How to set these in the tvOS simulator (simctl ui is unsupported on tvOS)
 
