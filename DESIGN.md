@@ -1138,8 +1138,8 @@ Built in stage 1.
   the Dark value of every colour. The app and the UIKit host read it.
   `Browser/UI/Components.swift`'s `Theme` is a thin SwiftUI and UIKit
   mapping over it, and is the one place that says which appearance the app
-  draws (Dark until stage 7). The Top Shelf extension does not read it yet:
-  its tile layouts are rebuilt in stage 3.
+  draws (Dark until stage 7). The Top Shelf extension reads no tokens; the
+  app draws its pictures (`TopShelfPublisher`) from them since stage 3.
 - `DesignTokensTests` parses this file's front matter and compares it with
   the module in both directions. `zoom.default-page-zoom` is the exception:
   it lives in `ZoomSteps`, beside the zoom levels it must be one of.
@@ -1147,8 +1147,8 @@ Built in stage 1.
   colour literal (`Color(red:`, `UIColor(white:`…), a fixed font size
   (`.system(size:`, `systemFont(ofSize:`) and a typed corner radius
   (`cornerRadius: 24`) in `Browser/` and `TopShelf/`. The few uses that
-  stay (icon art drawn at a fraction of its tile, the Top Shelf pictures)
-  are listed, with the reason, in `scripts/lint/design-tokens.allow`.
+  stay (icon art drawn at a fraction of its tile) are listed, with the
+  reason, in `scripts/lint/design-tokens.allow`.
 - Not covered by that lint: named system colours (`.white`, `.purple`) and
   the system's `.secondary`. The screens that still use them are restyled
   in the stages that rebuild them.
