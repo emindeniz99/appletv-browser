@@ -637,10 +637,16 @@ under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.
 Until the toolbar replaces the menu (stage 6) the page keeps one search
-field at the top, in the toolbar's place; Play/Pause opens the menu. Focus
-starts on that field, not on the first shelf as DESIGN.md has it, because the
-focus UI tests and the agent tool name `start.search` as where a start page's
-focus is; stage 6 moves it.
+field at the top, in the toolbar's place; Play/Pause opens the menu.
+
+**A new tab shows this page, not the search screen,** with focus on the first
+item of the first shelf (design stage 4): the item carries the identifier
+`start.first`, which the focus UI tests and `wb` name; with no shelf, focus is on
+the search field, `start.search`. SwiftUI's `defaultFocus` and
+`prefersDefaultFocus` did not move focus off the search field, which the focus
+engine picks by position at the top; the page asks for the first item once it
+has faded in (`StartPageView`, a task 350 ms after it shows). A private tab's
+new start page works the same.
 
 **A site tile** (`SiteTile`, `FaviconView`) is the same on the start page and
 in Bookmarks: the icon at 132 points with the title and the host under it;
@@ -650,7 +656,11 @@ first letter of its host on one of the eight monogram colours, in black or
 white by contrast; an address that is not a name (an IP address,
 `localhost`) shows a globe on the neutral grey (`SiteMonogram`, tested in
 BrowserCore). Before, the letter was always white (1.6:1 on the yellow), a
-digit stood for an address, and the tile was a gradient.
+digit stood for an address, and the tile was a gradient. A small favicon is no
+longer enlarged onto the white plate (stage 4): the tile draws it at its own
+size at most, on a plate that fits it, and one under 64 pixels gives way to the
+monogram, as the Top Shelf does (`FaviconView.smallIconsGiveWay`,
+`SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
 
 **Launch.** The app opens on the last tab; the start page shows only in a new
 tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
@@ -691,6 +701,35 @@ shows.
 - Not shown here: a certificate problem the app asks about (its own dialog,
   `CertificateProblem`), HTTPS-Only's refusal and the search offered for a
   name that does not resolve. They keep their toasts and dialogs.
+
+#### The search screen
+
+The system's search screen (`UISearchController`, `AddressSearchController`),
+opened from the address or the start page's field, in the order DESIGN.md gives
+(design stage 4):
+
+- **Before anything is typed:** Favorites as site tiles (the start page's
+  cell), then Recent, the pages visited last. A private tab shows the
+  Favorites only: its tiles fetch no icons. Recent Searches, which DESIGN.md
+  names, do not exist: the app keeps no list of what was searched, and making
+  one is a new store with its own privacy rules, so Recent shows pages.
+- **While typing** (`SearchSuggestions.rows`, tested): the row Return acts
+  on (Quick Website Search for an engine's keyword, else Go to for an address
+  or a search of the default engine), the top hit (a bookmark or visited page
+  whose host or title starts with the text: icon, title, host), Bookmarks and
+  History, the engine's suggestions, then Find on This Page when a page is
+  open, with how many times the words are on it (`PageScripts.findCount`,
+  which marks nothing; the count runs 300 ms after typing stops). The engine
+  echoing the typed words is dropped. The person's own sites come before the
+  engine's guesses.
+- **Find on This Page** closes the screen and opens the Find bar with the words
+  already in it and searched (`FindBarView(initialText:)`). It is not offered
+  on the start page, on the error screen, or when editing an address that
+  did not open.
+- **Every row is a system card button,** so it lifts on focus; the list is a
+  1160-point column with its leading edge on the safe area.
+- **A private tab's screen** is on the private surface and says "Private",
+  sends nothing to the engine (as before) and shows no Recent.
 
 ### Focus
 
@@ -790,15 +829,36 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
   Close Tab. Reopen Closed Tab is in All Tabs.
-  In All Tabs, Play/Pause or a swipe up on a card closes that tab: the
-  card slides up and out, and focus moves to the card that takes its place.
-  A swipe can move focus to the card above before it ends, so the swipe
-  closes the card that had focus when the thumb landed (a recognizer on
-  the window notes it). Long-pressing a card still offers Close Tab.
-  On the Apple TV (2026-11-07) Play/Pause closed two cards in a row and
-  focus went to the card before each. The swipe is unchecked there: pyatv
-  swipes moved neither focus nor anything else in the Tabs grid (left or
-  up), so they say nothing about a thumb; it needs the owner's remote.
+  In All Tabs (`TabSwitcherView`, design stage 4) a tab closes through the
+  card's held menu: holding Select offers Close Tab first, then Close Other
+  Tabs and Add Bookmark (the last for a normal tab with a page that is not a
+  bookmark yet). Play/Pause no longer closes a card, it returns to the page,
+  and no swipe closes one: Up reaches the header (owner, 2026-11-12 and
+  2026-11-13). Before, Play/Pause or a swipe up closed the card; on the Apple
+  TV (2026-11-07) Play/Pause closed two cards in a row, which is why a slip
+  there must not cost a tab. The first time All Tabs opens, a 6 s hint says
+  "Hold Select to close a tab" (`HintToast`; `TeachingHintStore` keeps the
+  shown names per profile, `SeenHints` in BrowserCore decides). A closed card
+  fades out and focus moves to the card that takes its place. The same actions
+  are accessibility custom actions on the card, in the menu's order, so
+  VoiceOver lists them and a paired phone, which cannot hold Select, presses
+  them as rows under the card ([`remote.md`](remote.md#the-screen-list)).
+  The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
+  list of segments, so the sidebar of stage 6 uses the same control and a tab
+  group can join it), New Tab (a private one on the Private side) and a More
+  menu: Reopen Closed Tab, and Close All Tabs, which asks first and closes only
+  the side on screen. The switch is not the system's segmented picker: on tvOS
+  that selects as focus moves over a segment (simulator, 2026-11-14), so Right
+  from the switch to New Tab flipped the side on the way and New Tab opened a
+  private tab. Here Select chooses and the selected segment is the accent wash.
+  The system's More menu cannot be pressed by the phone (activating it does
+  nothing), so its two items are accessibility actions on More as well. Private
+  shows no count while no private tab is open. The grid shows one side at a
+  time, four 410 × 231 cards to a row, and opens on the side and the card of the
+  current tab. The order is the tab manager's one array (`TabOrder` in
+  BrowserCore, tested): a side is a view of it, the normal side is what the
+  saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
+  side. Nothing in the UI calls Move yet; the sidebar will.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
@@ -878,14 +938,20 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
     else the site's colour and letter; its title and address; where it is
     for Back and Forward ("Now", "‹ 2", "1 ›", or a branch chip); when it
     was first opened; and how many visits, with the last. The hint bar
-    says what Select does ("Go back 2 pages", "Open this page — Back then
-    goes to …", "Show these 5 pages").
+    says what Select does ("Go back 2 pages", "Open this page: Back then
+    goes to …", "Show these 5 pages"). The map's colours come from the
+    tokens, and a private tab's pages use the accent like any other (no
+    purple).
   - Select goes to the page (`NavigationTree.choose`): along WebKit's list
     with `goToBackForwardListItem:` when the list holds it, else by loading
     its address, and the entry that comes in is that node again, with a
-    revisit, not a copy under the current page. Play/Pause opens the page
-    in a new tab after this one and switches to it; from a private tab the
-    new tab is private.
+    revisit, not a copy under the current page. Holding Select offers Open in
+    New Tab: the page opens in a new tab after this one, which becomes the
+    current one; from a private tab the new tab is private. Play/Pause
+    returns to the page, as everywhere (design stage 4; it opened the new tab
+    until then). The phone gets Open in New Tab as an accessibility action on
+    each page. The hint bar names the hold ("Hold: Open in New Tab"), not
+    Play/Pause.
   - Up from the top line reaches the search field (it takes focus from
     nowhere else, so Up on the map stays on the map). Typing or Siri
     dictation filters the pages by title and site, ignoring case, accents
