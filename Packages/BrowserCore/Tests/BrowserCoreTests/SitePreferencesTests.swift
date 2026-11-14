@@ -126,6 +126,33 @@ import Testing
         #expect(common.entries.count == 200)
     }
 
+    /// Pointer Mode's "scroll" left the app on 2026-11-14. Decoded strictly, one record holding
+    /// it failed the whole list, and every site lost its choices; an unknown value must cost that
+    /// one field only, and an unreadable record only itself.
+    @Test("An unknown value reads as Default for its field alone, and the other sites keep their choices")
+    func unknownValues() throws {
+        let stored = #"""
+            {"entries":[
+              {"s":"a.test","d":true,"u":"iPhone"},
+              {"s":"b.test","p":"scroll","w":"block","j":false},
+              {"s":"c.test","p":"cursor","r":"someday","m":"keepPlaying","v":"hologram"},
+              {"d":true},
+              {"s":"d.test","u":"desktop"}
+            ]}
+            """#
+        let list = try JSONDecoder().decode(SitePreferenceList.self, from: Data(stored.utf8))
+        #expect(list.sites == ["a.test", "b.test", "c.test", "d.test"], "a record without a site is left out alone")
+        #expect(list.preferences(forSite: "a.test") == SitePreferences(site: "a.test", requestAs: .iPhone, dark: true))
+        #expect(
+            list.preferences(forSite: "b.test") == SitePreferences(site: "b.test", popups: .block, javaScript: false),
+            "the unknown Pointer Mode is Default; Pop-ups and JavaScript keep their choices")
+        #expect(
+            list.preferences(forSite: "c.test")
+                == SitePreferences(site: "c.test", pointer: .pointer, tabSwitch: .keepPlaying),
+            "the old \"cursor\" reads as Pointer; an unknown referrer and player read as Default")
+        #expect(list.preferences(forSite: "d.test").requestAs == .desktop)
+    }
+
     @Test("A stored list reads back the same")
     func roundTrip() throws {
         var list = SitePreferenceList()

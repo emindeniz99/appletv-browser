@@ -1238,10 +1238,11 @@ What each does:
   the tab is shown, when a choice changes) and ends Scroll mode there;
   Drag mode is left alone. On such a page a held Select steps that page
   only and the site keeps its choice; on any other page it still changes
-  Touch Surface. A record stored as "cursor" reads as Pointer; one stored
-  as "scroll" no longer decodes, and the stored list then reads as empty,
-  so every site's choices are lost once (the app is unreleased: no
-  migration). Minimum Font Size, Text
+  Touch Surface. A record stored as "cursor" reads as Pointer; "scroll"
+  reads as Default. Any choice whose value the app does not know reads as
+  Default for that field alone, and a record that cannot be read is left
+  out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,
+  one such value emptied every site's choices. Minimum Font Size, Text
   Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
   site's own (see [Reading](#reading)); they change the page on screen
   when the panel closes, without a reload.

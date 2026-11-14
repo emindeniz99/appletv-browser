@@ -140,6 +140,38 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case clickThrough = "c"
     }
 
+    /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
+    /// stored as "scroll" before 2026-11-14, or a value a later version adds) reads as Default
+    /// for that field alone: one unknown value would otherwise fail the whole list, and every
+    /// site would lose its choices. The site and the other fields read as stored.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(site: try c.decode(String.self, forKey: .site))
+        requestAs = Self.choice(c, .requestAs)
+        dark = try c.decodeIfPresent(Bool.self, forKey: .dark)
+        pointer = Self.choice(c, .pointer)
+        autoplay = try c.decodeIfPresent(Bool.self, forKey: .autoplay)
+        popups = Self.choice(c, .popups)
+        javaScript = try c.decodeIfPresent(Bool.self, forKey: .javaScript)
+        minimumFontSize = try c.decodeIfPresent(Int.self, forKey: .minimumFontSize)
+        textSize = try c.decodeIfPresent(Int.self, forKey: .textSize)
+        boldText = try c.decodeIfPresent(Bool.self, forKey: .boldText)
+        hideStickyBars = try c.decodeIfPresent(Bool.self, forKey: .hideStickyBars)
+        strict = try c.decodeIfPresent(Bool.self, forKey: .strict)
+        referrer = Self.choice(c, .referrer)
+        tabSwitch = Self.choice(c, .tabSwitch)
+        fullScreen = Self.choice(c, .fullScreen)
+        clickThrough = try c.decodeIfPresent(Bool.self, forKey: .clickThrough)
+    }
+
+    /// One of the record's named choices, or nil (Default) when it is missing or not one this
+    /// version knows.
+    private static func choice<Value: RawRepresentable>(
+        _ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys
+    ) -> Value? where Value.RawValue == String {
+        (try? container.decodeIfPresent(String.self, forKey: key)).flatMap { $0.flatMap(Value.init(rawValue:)) }
+    }
+
     /// The same record with the values that are the default anyway dropped: autoplay allowed and
     /// JavaScript on are what nil means, so storing them would only take room.
     public var normalized: SitePreferences {
@@ -206,6 +238,24 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
     public init(entries: [SitePreferences] = []) {
         self.entries = DefaultsBudget.trimmed(
             entries.map(\.normalized).filter { !$0.isEmpty }, to: DefaultsBudget.sitePreferences)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case entries
+    }
+
+    /// Reads a stored list. A record that cannot be read at all is left out, and the other
+    /// sites keep their choices; before, one such record emptied the whole list.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let read = try c.decode([Lenient].self, forKey: .entries)
+        self.init(entries: read.compactMap(\.record))
+    }
+
+    /// One record of a stored list, or nil when it cannot be read.
+    private struct Lenient: Decodable {
+        let record: SitePreferences?
+        init(from decoder: any Decoder) throws { record = try? SitePreferences(from: decoder) }
     }
 
     /// The record stored for exactly `site`, or an empty one.
