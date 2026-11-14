@@ -52,6 +52,9 @@ public struct ListFetchState: Codable, Equatable, Sendable {
     public var lastAttempt: Date?
     /// From the list's `! Expires:` line.
     public var expires: TimeInterval?
+    /// The last request failed because the server offers only TLS 1.0 or 1.1 (`TLSFloor`); nil
+    /// after any other outcome.
+    public var oldTLS: Bool?
 
     public init(
         etag: String? = nil, lastModified: String? = nil, version: String? = nil, lastSuccess: Date? = nil,
@@ -107,6 +110,8 @@ public enum BlocklistRefresh {
         /// No answer, an HTTP error, or a body past the size cap, with why for the diagnostics
         /// log ("HTTP 404", "2048 KB, over the 1024 KB cap", the URL error).
         case failed(String)
+        /// The server offers only TLS 1.0 or 1.1, below URLSession's minimum (`TLSFloor`).
+        case oldTLS
     }
 
     public enum Result: Equatable, Sendable {
@@ -126,9 +131,13 @@ public enum BlocklistRefresh {
     ) -> (state: ListFetchState, result: Result) {
         var state = state ?? ListFetchState()
         state.lastAttempt = now
+        state.oldTLS = nil
         switch response {
         case .failed(let reason):
             return (state, .failed(reason))
+        case .oldTLS:
+            state.oldTLS = true
+            return (state, .failed(TLSFloor.reason))
         case .notModified:
             guard cachedDigest != nil else { return (state, .failed("304 with no cached copy")) }
             state.lastSuccess = now

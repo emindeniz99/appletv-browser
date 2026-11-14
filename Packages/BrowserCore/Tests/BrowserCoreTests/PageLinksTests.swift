@@ -29,6 +29,7 @@ private func context() throws -> JSContext {
                    style: {visibility: 'visible', opacity: '1', overflowX: 'visible', overflowY: 'visible',
                            position: 'static', cursor: 'auto', pointerEvents: 'auto'}};
           for (var k in (props.style || {})) { e.style[k] = props.style[k]; }
+          if (props.modal) { e.modal = true; }
           if (props.scroll) { e.scrollHeight = props.scroll[1]; e.scrollWidth = props.scroll[0]; }
           e.clientWidth = e.box ? e.box[2] : 0;
           e.clientHeight = e.box ? e.box[3] : 0;
@@ -76,19 +77,27 @@ private func context() throws -> JSContext {
             return null;
           };
           e.isConnected = true;
+          e.children = e.kids;
           if (props.shadow) { e.shadowRoot = makeRoot(props.shadow, 11); e.shadowRoot.host = e; }
           for (var i = 0; i < e.kids.length; i++) { e.kids[i].parentNode = e; }
           return e;
         }
-        function descendants(node) {
-          var out = [];
-          (node.kids || []).forEach(function(k) { out.push(k); out = out.concat(descendants(k)); });
+        function descendants(node, out) {
+          out = out || [];
+          (node.kids || []).forEach(function(k) { out.push(k); descendants(k, out); });
           return out;
         }
         function makeRoot(kids, type) {
-          var root = {nodeType: type, kids: kids};
+          var root = {nodeType: type, kids: kids, children: kids};
           kids.forEach(function(k) { k.parentNode = root; });
           root.querySelectorAll = function() { return descendants(root); };
+          // Only what the scanner asks for: an open modal <dialog> (its `modal` prop).
+          root.querySelector = function(sel) {
+            if (sel !== 'dialog:modal') { return null; }
+            var all = descendants(root);
+            for (var i = 0; i < all.length; i++) { if (all[i].tagName === 'DIALOG' && all[i].modal) { return all[i]; } }
+            return null;
+          };
           root.elementFromPoint = function(x, y) {
             var all = descendants(root), hit = null;
             for (var i = 0; i < all.length; i++) {
@@ -333,6 +342,154 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
     }
 }
 
+/// The five smart focus defects of the owner's site trial (2026-11-14), each a page shape the
+/// scanner got wrong. Page shapes only; the fixtures are generic.
+@Suite struct LinkTargetsTrialTests {
+    @Test("A large hidden menu before the content does not use up the scan: a subtree with no box is skipped")
+    func hiddenMenuBudget() throws {
+        // A display: none menu of 7,000 items (14,000 elements) sits before the content's tiles.
+        // Walked element by element it spent the whole budget, and the ring never reached a tile.
+        let (listed, _) = try list(
+            """
+            var items = [];
+            for (var i = 0; i < 7000; i++) { items.push(El('li', {}, [El('a', {attrs: {href: '/m' + i}})])); }
+            var tiles = [];
+            for (var t = 0; t < 6; t++) { tiles.push(El('a', {rect: [20 + t * 300, 400, 280, 160], attrs: {href: '/t' + t, id: 'tile-' + t}})); }
+            return Win(1920, 1080, [
+              El('a', {rect: [20, 20, 100, 40], attrs: {href: '/', id: 'logo'}}),
+              El('nav', {style: {display: 'none'}}, [El('ul', {}, items)]),
+              El('div', {style: {display: 'contents'}}, tiles),
+            ]);
+            """)
+        // The tiles sit inside a display: contents box, which has no box of its own but draws
+        // its children: it must not be skipped like the hidden menu.
+        #expect(listed.names == ["logo"] + (0..<6).map { "tile-\($0)" })
+    }
+
+    @Test("The scan still stops after 6,000 drawn elements, so a huge page costs what a large one does")
+    func drawnBudget() throws {
+        let (listed, _) = try list(
+            """
+            var filler = [];
+            for (var i = 0; i < 6500; i++) { filler.push(El('span', {rect: [0, 700, 10, 10]})); }
+            return Win(1920, 1080, filler.concat([El('a', {rect: [20, 800, 100, 40], attrs: {href: '/', id: 'late'}})]));
+            """)
+        #expect(listed.names.isEmpty, "the bound on the scan's cost no longer holds")
+    }
+
+    @Test("A play surface larger than 60% of the screen is a target when nothing reachable is inside it")
+    func playSurface() throws {
+        // A click-to-play poster over a 16:9 player, 1780 × 1000 in a 1920 × 1080 viewport.
+        let (poster, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('a', {rect: [70, 0, 200, 30], attrs: {href: '#', id: 'above'}}),
+              El('div', {rect: [70, 40, 1780, 1000], attrs: {id: 'poster'}, style: {cursor: 'pointer'}}, [
+                El('span', {rect: [900, 480, 120, 120], style: {cursor: 'pointer'}}),
+              ]),
+            ]);
+            """)
+        #expect(poster.names == ["above", "poster"])
+        // The same poster inside a frame from another origin, measured against that frame's own
+        // viewport, where it covers all of it.
+        let (framed, _) = try list(
+            """
+            return Win(1780, 1000, [El('div', {rect: [0, 0, 1780, 1000], attrs: {id: 'frame-poster'}, style: {cursor: 'pointer'}})]);
+            """)
+        #expect(framed.names == ["frame-poster"])
+        // A page wrapper with a click handler holds the page's links: it stays out, they are in.
+        let (wrapper, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('div', {rect: [0, 0, 1920, 1080], attrs: {onclick: 'x()', id: 'wrapper'}}, [
+                El('a', {rect: [20, 20, 200, 40], attrs: {href: '#', id: 'inside'}}),
+              ]),
+            ]);
+            """)
+        #expect(wrapper.names == ["inside"])
+    }
+
+    @Test("A video under its own transparent controls layer is a target; one under something larger is not")
+    func videoUnderControls() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('div', {rect: [70, 40, 1780, 1000]}, [
+                El('video', {rect: [70, 40, 1780, 1000], attrs: {id: 'video'}}),
+                El('div', {rect: [70, 40, 1780, 1000], attrs: {id: 'layer'}}, [
+                  El('button', {rect: [100, 980, 60, 50], attrs: {id: 'play'}}),
+                ]),
+              ]),
+            ]);
+            """)
+        // Before, only the control bar's button was reachable: the layer covered the video's
+        // middle and the video counted as covered.
+        #expect(listed.names == ["video", "play"])
+        let (dialog, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('video', {rect: [70, 40, 800, 450], attrs: {id: 'video'}}),
+              El('div', {rect: [0, 0, 1920, 1080], attrs: {id: 'cover'}}),
+            ]);
+            """)
+        #expect(dialog.names.isEmpty)
+    }
+
+    @Test("Under a modal only the modal's targets are listed: not the page on screen, not the page below")
+    func modal() throws {
+        // A fixed full-screen wrapper that lets clicks through, a dim layer that does too, and a
+        // centred panel that is one big link with a small close button in its corner.
+        let (through, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('a', {rect: [20, 20, 200, 40], attrs: {href: '#', id: 'card-top'}}),
+              El('a', {rect: [20, 1200, 200, 40], attrs: {href: '#', id: 'card-below'}}),
+              El('div', {rect: [0, 0, 1920, 1080], attrs: {id: 'dim'}, style: {position: 'fixed', pointerEvents: 'none'}}),
+              El('div', {rect: [0, 0, 1920, 1080], style: {position: 'fixed', pointerEvents: 'none'}}, [
+                El('a', {rect: [324, 180, 1272, 721], attrs: {href: '#', id: 'promo'}, style: {pointerEvents: 'auto'}}),
+                El('button', {rect: [1540, 190, 46, 46], attrs: {id: 'close'}, style: {pointerEvents: 'auto'}}),
+              ]),
+            ]);
+            """)
+        #expect(through.names == ["promo", "close"])
+        // A backdrop that catches clicks already hid the page on screen, but not the page below
+        // the screen, which a Down then scrolled to under the fixed modal.
+        let (catching, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('a', {rect: [20, 1200, 200, 40], attrs: {href: '#', id: 'card-below'}}),
+              El('div', {rect: [0, 0, 1920, 1080], style: {position: 'fixed'}}, [
+                El('a', {rect: [324, 180, 1272, 721], attrs: {href: '#', id: 'promo'}}),
+              ]),
+            ]);
+            """)
+        #expect(catching.names == ["promo"])
+        // An open modal <dialog> makes everything else inert, whatever its size.
+        let (dialog, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('a', {rect: [20, 20, 200, 40], attrs: {href: '#', id: 'card-top'}}),
+              El('a', {rect: [20, 1200, 200, 40], attrs: {href: '#', id: 'card-below'}}),
+              El('dialog', {rect: [700, 400, 500, 200], modal: true}, [El('button', {rect: [750, 450, 100, 40], attrs: {id: 'ok'}})]),
+            ]);
+            """)
+        #expect(dialog.names == ["ok"])
+    }
+
+    @Test("A fixed layer that holds nothing reachable (a page's background) is no modal")
+    func fixedBackground() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1920, 1080, [
+              El('div', {rect: [0, 0, 1920, 1080], style: {position: 'fixed'}}),
+              El('a', {rect: [20, 20, 200, 40], attrs: {href: '#', id: 'top'}}),
+              El('a', {rect: [20, 1200, 200, 40], attrs: {href: '#', id: 'below'}}),
+            ]);
+            """)
+        #expect(listed.names == ["top", "below"])
+    }
+}
+
 @Suite struct LinkRevealScriptTests {
     @Test("A list item below its scroll box's edge is scrolled just inside it, and nothing else moves")
     func revealInScrollBox() throws {
@@ -385,6 +542,16 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(name("El('a', {attrs: {'aria-label': 'Home page'}, text: 'ignored'})") == "Home page")
         #expect(name("El('a', {text: '  Row 2,\\n   column 3 '})") == "Row 2, column 3")
         #expect(name("El('a', {}, [El('img', {attrs: {alt: 'Logo'}})])") == "Logo")
+        // A <select>'s text is every option's; its name is the chosen one (else its label).
+        let select =
+            "(function(){ var s = El('select', {text: 'Newest Oldest Popular'}); "
+            + "s.options = [{text: 'Newest'}, {text: 'Oldest'}, {text: 'Popular'}]; s.selectedIndex = 1; return s; })()"
+        #expect(name(select) == "Oldest")
+        #expect(
+            name(
+                select.replacingOccurrences(
+                    of: "{text: 'Newest Oldest Popular'}", with: "{text: 'x', attrs: {'aria-label': 'Sort by'}}"))
+                == "Sort by")
     }
 
     @Test("A field the page focused loses focus when the highlight goes elsewhere; a button keeps it")

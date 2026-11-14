@@ -29,8 +29,9 @@ public enum ClickCatchers {
     /// The message handler the sweep reports to, in WebKit's client world.
     public static let messageName = "__wbClickThrough"
 
-    /// How often the sweep runs, in milliseconds.
-    public static let sweepInterval = 1500
+    /// How often the sweep runs, in milliseconds; slower while the system prefers reduced resource
+    /// usage (`ReducedResourceUse.clickSweepInterval`).
+    public static let sweepInterval = ReducedResourceUse.clickSweepInterval(reduced: false)
 
     /// `function(c, clear) -> {defuse, why}`: whether one measured layer is a click catcher. `c`
     /// holds what `ClearOverlays.verdict` reads (`clear` is that function) and `modal` (a dialog by
@@ -57,8 +58,10 @@ public enum ClickCatchers {
     /// Starts the sweep in the main frame (or starts it again after `stopScript`). It looks at
     /// what a hit test finds at five points of the viewport and their ancestors, so a page of
     /// any size costs five hit tests and a few style reads. A defused layer gets an inline
-    /// `pointer-events: none !important`; the count of new ones goes to `messageName`.
-    public static let script = """
+    /// `pointer-events: none !important`; the count of new ones goes to `messageName`. It sweeps
+    /// every `interval` milliseconds.
+    public static func script(every interval: Int = sweepInterval) -> String {
+        """
         (function(){
           if (window.__wbClickThrough) { window.__wbClickThrough.start(); return; }
           var clear = (\(ClearOverlays.verdict)), verdict = (\(verdict));
@@ -172,7 +175,7 @@ public enum ClickCatchers {
             }
           }
           window.__wbClickThrough = {
-            start: function() { if (!timer) { sweep(); timer = setInterval(sweep, \(sweepInterval)); } },
+            start: function() { if (!timer) { sweep(); timer = setInterval(sweep, \(interval)); } },
             // Stops the sweep and gives every defused layer its own pointer-events back.
             stop: function() {
               if (timer) { clearInterval(timer); timer = null; }
@@ -186,6 +189,7 @@ public enum ClickCatchers {
           window.__wbClickThrough.start();
         })();
         """
+    }
 
     /// Stops the sweep and gives the defused layers their clicks back (the option turned off).
     public static let stopScript =

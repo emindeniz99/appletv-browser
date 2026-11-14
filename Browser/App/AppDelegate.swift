@@ -34,6 +34,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         StorageProbe.runKillProbeIfAsked()
         StorageProbe.runBenchmarkIfAsked()
         AddOnCopy.start()
+        // Before the block lists start: their refresh at launch reads it.
+        SystemResources.start()
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()
         TrackingParameterRemoval.prepare()

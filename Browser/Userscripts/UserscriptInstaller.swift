@@ -53,6 +53,8 @@ enum UserscriptFetchError: LocalizedError {
     case metadata(UserscriptMetadata.ParseError)
     case integrity(String)
     case insecureRequire(String)
+    /// The server offers only TLS 1.0 or 1.1 (`TLSFloor`).
+    case oldTLS(URL)
 
     var errorDescription: String? {
         switch self {
@@ -64,6 +66,11 @@ enum UserscriptFetchError: LocalizedError {
         case .metadata(.noName): String(localized: "This userscript has no name.")
         case .integrity(let address): String(localized: "\(address) does not match the checksum the script names.")
         case .insecureRequire(let address): String(localized: "\(address) is not an https address.")
+        case .oldTLS(let url):
+            String(
+                localized:
+                    "\(url.host() ?? url.absoluteString) offers only TLS 1.0 or 1.1, an old security protocol. The app needs TLS 1.2 or later."
+            )
         }
     }
 }
@@ -81,6 +88,18 @@ enum UserscriptInstaller {
         return URLSession(configuration: configuration)
     }()
 
+    /// A fresh copy of `url` from `session`, with a server that offers only TLS 1.0 or 1.1 named as
+    /// such (`TLSFloor`): URLSession's own text says only that a TLS error happened.
+    static func data(from url: URL) async throws -> (Data, URLResponse) {
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            return try await session.data(for: request)
+        } catch {
+            throw TLSFloor.isServerTooOld(error) ? UserscriptFetchError.oldTLS(url) : error
+        }
+    }
+
     /// Fetches the text at `url`.
     static func fetch(_ url: URL) async throws -> Data {
         try await fetchTyped(url).data
@@ -88,9 +107,7 @@ enum UserscriptInstaller {
 
     /// Fetches `url`, with the type its server gave.
     static func fetchTyped(_ url: URL) async throws -> (data: Data, mimeType: String?) {
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await data(from: url)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }

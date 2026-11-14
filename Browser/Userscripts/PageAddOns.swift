@@ -125,7 +125,10 @@ enum PageAddOns {
         // layers, in the main frame, from the end of the document (`ClickCatchers`).
         if BrowserSettings.shared.clicksThrough(for: page, isPrivate: isPrivate) {
             scripts.append(
-                PageScript(source: ClickCatchers.script, injectionTime: 1, mainFrameOnly: true, world: .client))
+                PageScript(
+                    source: ClickCatchers.script(
+                        every: ReducedResourceUse.clickSweepInterval(reduced: SystemResources.prefersReduced)),
+                    injectionTime: 1, mainFrameOnly: true, world: .client))
         }
         // Hide What's Playing from Other Devices: a neutral title on every media element, in every
         // frame (an embedded player is a frame), so WebKit publishes it instead of the page's

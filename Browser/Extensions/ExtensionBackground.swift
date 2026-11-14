@@ -6,8 +6,9 @@
 //  page (or one made for its background scripts, or its MV3 service worker run as a page) from
 //  `wbext://<id>/`, with the `chrome.*` shim at document start and a handler only it can post
 //  to. It starts when a content script first sends a message and stops after five minutes
-//  without one; persistent pages are treated the same, so state kept only in memory is lost.
-//  It has a non-persistent data store: its own localStorage does not survive it.
+//  without one (half a minute while the system prefers reduced resource usage); persistent
+//  pages are treated the same, so state kept only in memory is lost. It has a non-persistent
+//  data store: its own localStorage does not survive it.
 //
 
 import BrowserCore
@@ -73,8 +74,11 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     private var idleTimer: Timer?
 
     private let answers = ExtensionAnswers()
-    /// How long a background page may sit without a message before it stops.
-    static let idleLimit: TimeInterval = 300
+    /// How long a background page may sit without a message before it stops: five minutes, half a
+    /// minute while the system prefers reduced resource usage.
+    static var idleLimit: TimeInterval {
+        ReducedResourceUse.extensionIdleLimit(reduced: SystemResources.prefersReduced)
+    }
     static let handlerName = "__wbExtBg"
     /// Extensions whose background started in this launch, for `runtime.onStartup`.
     private static var startedThisLaunch: Set<String> = []
@@ -148,8 +152,9 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     }
 
     private func checkIdle() {
-        guard Date().timeIntervalSince(lastActivity) > Self.idleLimit, answers.isEmpty else { return }
-        Diagnostics.log(.engine, "Extension \(name): background page stopped after \(Int(Self.idleLimit)) s idle")
+        let limit = Self.idleLimit
+        guard Date().timeIntervalSince(lastActivity) > limit, answers.isEmpty else { return }
+        Diagnostics.log(.engine, "Extension \(name): background page stopped after \(Int(limit)) s idle")
         stop()
         ExtensionHost.backgroundDidStop(self)
     }

@@ -85,6 +85,10 @@ final class BrowserViewController: UIViewController {
     private let cursor = CursorView()
     /// The reading pill: while a page loads and for 4 s after a site change (`ToolbarMachine`).
     private let pill = ReadingPillView()
+    /// Tell UIKit that the toolbar and the pill float over the shown page's top edge, for the
+    /// scroll edge effect (`applyScrollEdgeEffect`).
+    private let toolbarEdge = UIScrollEdgeElementContainerInteraction()
+    private let pillEdge = UIScrollEdgeElementContainerInteraction()
     let toast = ToastView()
     /// The toolbar, in a hosting controller over the page and not presented, so the page's media
     /// plays on under it (DESIGN.md, The toolbar). When it shows is `toolbar`.
@@ -345,6 +349,12 @@ final class BrowserViewController: UIViewController {
         view.addSubview(host.view)
         host.didMove(toParent: self)
         toolbarHost = host
+        if TestMode.scrollEdgeEffect {
+            toolbarEdge.edge = .top
+            pillEdge.edge = .top
+            host.view.addInteraction(toolbarEdge)
+            pill.addInteraction(pillEdge)
+        }
 
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
@@ -824,6 +834,14 @@ final class BrowserViewController: UIViewController {
         syncContent()
     }
 
+    /// tvOS 26's scroll edge effect: the page fades softly under the toolbar and the pill.
+    private func applyScrollEdgeEffect(to scrollView: UIScrollView) {
+        guard TestMode.scrollEdgeEffect else { return }
+        scrollView.topEdgeEffect.style = .soft
+        toolbarEdge.scrollView = scrollView
+        pillEdge.scrollView = scrollView
+    }
+
     /// Reconciles what's on screen (engine vs. start page, chrome) with the current tab's state.
     private func syncContent() {
         guard let tab = currentTab else { return }
@@ -835,6 +853,7 @@ final class BrowserViewController: UIViewController {
                 for subview in webContainer.subviews { subview.removeFromSuperview() }
                 webView.frame = webContainer.bounds
                 webContainer.addSubview(webView)
+                applyScrollEdgeEffect(to: webView.scrollView)
             }
             setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
         }
@@ -1718,9 +1737,14 @@ final class BrowserViewController: UIViewController {
 
     /// Select in link mode: clicks the ring's element where it is now (it may have moved since
     /// the ring did), through the click the pointer uses, so fields open the keyboard prompt and
-    /// frames from other origins get the click. With no ring yet it only shows the ring.
+    /// frames from other origins get the click. With no ring on screen it only shows the ring:
+    /// Select never acts on what the viewer cannot see highlighted. An arrow with nothing that
+    /// way scrolls the page and the ring's element off screen; the next Select clicked where that
+    /// element had been, on something else, with no ring drawn (owner's trial, 2026-11-14).
     private func activateLink() {
-        guard let focus = linkFocus, let tab = currentTab, focus.tab === tab, let webView = tab.webView else {
+        guard let focus = linkFocus, linkRing.isShown, let tab = currentTab, focus.tab === tab,
+            let webView = tab.webView
+        else {
             moveLinkFocus(nil)
             return
         }
@@ -1737,10 +1761,14 @@ final class BrowserViewController: UIViewController {
                 return
             }
             let ring = screenRect(forPage: now.pageRect, in: webView)
-            if view.bounds.intersects(ring) {
-                linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
-                placeLinkPointer(on: ring)
+            guard view.bounds.intersects(ring) else {
+                // Scrolled off screen since: the ring goes to what is there instead of a blind click.
+                linkRing.hide()
+                moveLinkFocus(nil)
+                return
             }
+            linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
+            placeLinkPointer(on: ring)
             performClick()
         }
     }

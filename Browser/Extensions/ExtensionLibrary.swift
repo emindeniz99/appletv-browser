@@ -377,9 +377,7 @@ enum ExtensionInstaller {
 
     /// Fetches and reads the extension at `url` for the install sheet.
     static func prepare(from url: URL) async throws -> PreparedExtension {
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, response) = try await UserscriptInstaller.session.data(for: request)
+        let (data, response) = try await UserscriptInstaller.data(from: url)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }

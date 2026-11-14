@@ -52,6 +52,10 @@ public enum LinkNavigation {
     /// best one lies more than `farShare` of the viewport past its edge. All rectangles are in
     /// the same coordinates (the top viewport's CSS pixels); `viewport` is the visible part.
     /// `origin` is the ring's element, or a point (an empty rectangle) where the hidden pointer is.
+    ///
+    /// When nothing lies that way, a candidate nested with the origin (inside its box, or holding
+    /// it) is next if its middle lies that way from the origin's middle (`nestedStep`): a modal's
+    /// close button in the corner of the panel's one big link (owner's trial, 2026-11-14).
     public static func step(
         from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil
     ) -> Step {
@@ -62,10 +66,33 @@ public enum LinkNavigation {
             guard let score = distance(from: origin, to: rect, direction) else { continue }
             if score < best?.score ?? .infinity { best = (index, score) }
         }
-        guard let best else { return .scroll }
+        guard let best else {
+            return nestedStep(from: origin, direction: direction, candidates: candidates, skip: skip).map(Step.focus)
+                ?? .scroll
+        }
         let rect = candidates[best.index]
         if beyond(viewport, rect: rect, direction) > farShare * extent(of: viewport, direction) { return .scroll }
         return .focus(best.index)
+    }
+
+    /// The nearest candidate nested with `origin` (one box holds the other, to a pixel) whose
+    /// middle lies `direction` from the origin's middle, scored as `distance` between the two
+    /// middles. Only when nothing else lies that way (`step`), so on a grid of cards with links
+    /// inside them Down still goes to the next card.
+    static func nestedStep(from origin: CGRect, direction: LinkDirection, candidates: [CGRect], skip: Int?) -> Int? {
+        guard !origin.isEmpty else { return nil }
+        let middle = CGRect(x: origin.midX, y: origin.midY, width: 0, height: 0)
+        var best: (index: Int, score: CGFloat)?
+        for (index, rect) in candidates.enumerated() where index != skip {
+            let nested =
+                origin.insetBy(dx: -1, dy: -1).contains(rect) || rect.insetBy(dx: -1, dy: -1).contains(origin)
+            guard nested,
+                let score = distance(
+                    from: middle, to: CGRect(x: rect.midX, y: rect.midY, width: 0, height: 0), direction)
+            else { continue }
+            if score < best?.score ?? .infinity { best = (index, score) }
+        }
+        return best?.index
     }
 
     /// The candidate to start from when there is no ring yet: the one on screen nearest `point`.

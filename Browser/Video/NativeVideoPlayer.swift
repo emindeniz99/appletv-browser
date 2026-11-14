@@ -130,6 +130,7 @@ final class NativeVideoPlayer: NSObject {
     private var failures = PlaybackFailure.Pending()
     private let sourceURL: URL
     private var failureObserver: (any NSObjectProtocol)?
+    private var mediaSelectionObserver: (any NSObjectProtocol)?
 
     /// `hidesNowPlaying` (Hide What's Playing from Other Devices): on tvOS AVKit always publishes
     /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK,
@@ -196,6 +197,7 @@ final class NativeVideoPlayer: NSObject {
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
                 self.startPlayback(at: start, autoplays: autoplays)
+                self.keepGeneratedSubtitlesOff()
                 if isResuming { self.offerStartOver() }
             }
         }
@@ -207,6 +209,12 @@ final class NativeVideoPlayer: NSObject {
             MainActor.assumeIsolated {
                 self?.playbackFailed(error ?? CocoaError(.fileReadUnknown))
             }
+        }
+        // The system's own choice of subtitles (tvOS 27's generated ones among them) arrives here.
+        mediaSelectionObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keepGeneratedSubtitlesOff() }
         }
     }
 
@@ -386,6 +394,8 @@ final class NativeVideoPlayer: NSObject {
         captionStyleObserver = nil
         if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         failureObserver = nil
+        if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
+        mediaSelectionObserver = nil
         _ = session.end()
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
@@ -571,6 +581,33 @@ extension NativeVideoPlayer {
         }
         updateTransportBarMenus()
         showSubtitles(at: player.currentTime().seconds)
+        keepGeneratedSubtitlesOff()
+    }
+
+    /// tvOS 27 draws generated English subtitles when it thinks a video has none, and ours are not
+    /// a player track, so they would land on top of ours (`GeneratedSubtitles`). While one of our
+    /// tracks shows, a machine-generated legible option is turned off; a stream's own track and
+    /// everything with ours off is left to the system. Runs when ours change, when the item is
+    /// ready and whenever the item's selection changes. Not gated on tvOS 27: a stream tagged as
+    /// machine generated would draw over ours on tvOS 26 too.
+    private func keepGeneratedSubtitlesOff() {
+        guard let item = player.currentItem else { return }
+        Task { [weak self] in
+            guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), let self,
+                !self.hasFinished,
+                let selected = item.currentMediaSelection.selectedMediaOption(in: group),
+                selected.hasMediaCharacteristic(.machineGenerated)
+            else { return }
+            guard
+                GeneratedSubtitles.deselects(
+                    pageTrackShown: self.selectedSubtitles != nil, selectedIsMachineGenerated: true)
+            else {
+                Diagnostics.log(.video, "Native player: the system shows generated subtitles")
+                return
+            }
+            item.select(nil, in: group)
+            Diagnostics.log(.video, "Native player: generated subtitles turned off under the page's own")
+        }
     }
 
     /// The Subtitles and Subtitle Delay menus, for a video with page subtitles; none without.
