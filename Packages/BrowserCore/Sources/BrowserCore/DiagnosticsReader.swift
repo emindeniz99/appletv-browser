@@ -63,6 +63,12 @@ extension DiagnosticsLog {
     public static func deletedProfile(_ place: Int, now: Bool) -> String {
         "Deleted profile \(place) (\(now ? "now" : "at the next launch"))"
     }
+
+    /// The same line for a profile that goes to Recently Deleted: it leaves the list, so the places
+    /// after it move up just the same.
+    public static func deletedProfileKept(_ place: Int) -> String {
+        "Deleted profile \(place) (kept 30 days in Recently Deleted)"
+    }
 }
 
 public enum DiagnosticsReader {
