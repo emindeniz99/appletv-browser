@@ -14,8 +14,14 @@ enum ToolbarPath {
     /// and then, 2026-11-07), with focus on the address.
     @MainActor
     static func raise(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        // Already up: another Play/Pause would end the cycle and take it away.
-        if focusedControl(app).exists { return }
+        // Already up: another Play/Pause would go on in the cycle and take it away. After a screen
+        // closes over the start page UIKit first puts focus back on the toolbar control it was
+        // opened from, and the app moves it to the shelves 0.35 s later
+        // (`focusShownTabIfLeftInToolbar`): look again once that is over before trusting it.
+        if focusedControl(app).exists {
+            Thread.sleep(forTimeInterval: 0.8)
+            if focusedControl(app).exists { return }
+        }
         let address = app.descendants(matching: .any)["toolbar.address"].firstMatch
         for _ in 0..<3 {
             XCUIRemote.shared.press(.playPause)
