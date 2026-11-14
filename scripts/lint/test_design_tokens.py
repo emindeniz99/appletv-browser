@@ -33,7 +33,6 @@ class DesignTokensLintTests(unittest.TestCase):
             "UIColor(red: components.red, green: components.green, blue: components.blue, alpha: alpha)",
             "Color(.sRGB, red: components.red, green: components.green, blue: components.blue, opacity: alpha)",
             "Theme.color(.neutral)",
-            ".foregroundStyle(.white)",
         ):
             self.assertEqual(check(line + "\n"), [], line)
 
@@ -66,6 +65,39 @@ class DesignTokensLintTests(unittest.TestCase):
             ".buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))",
         ):
             self.assertEqual(check(line + "\n"), [], line)
+
+    def test_system_colours_fail(self):
+        # The system's grey labels and hues lose their contrast in Light (stage 7 audit, L8 and L9).
+        for line in (
+            ".foregroundStyle(.secondary)",
+            ".font(.caption2).foregroundStyle(.tertiary)",
+            ".fill(.white.opacity(0.08))",
+            "Text(status).foregroundStyle(failed ? .orange : .green)",
+            ".foregroundStyle(host == \"*\" ? .orange : .primary)",
+            ".background(Color.purple, in: Capsule())",
+            "label.textColor = UIColor.systemOrange",
+            "Color.black.opacity(0.6).ignoresSafeArea()",
+        ):
+            self.assertEqual(len(check(line + "\n")), 1, line)
+
+    def test_tokens_and_other_dots_pass(self):
+        for line in (
+            ".foregroundStyle(Theme.color(.secondary))",
+            ".foregroundStyle(Theme.color(isComment(line) ? .secondary : .primary))",
+            ".foregroundStyle(Theme.color(.favorite, in: .dark))",
+            ".foregroundStyle(.primary)",
+            "Color.clear",
+            ".fontWeight(.black)",
+            ".font(.body.weight(.black))",
+            "let red = components.red",
+            "case .green: return 1",
+        ):
+            self.assertEqual(check(line + "\n"), [], line)
+
+    def test_part_b_chrome_is_exempt_from_the_system_colour_rule_only(self):
+        # The stage 6 chrome is restyled in part B; until then only its system colours are let through.
+        self.assertEqual(check(".foregroundStyle(.white)\n", path="Browser/UI/ToolbarView.swift"), [])
+        self.assertEqual(len(check("Color(white: 0.1)\n", path="Browser/UI/ToolbarView.swift")), 1)
 
     def test_a_comment_naming_the_pattern_passes(self):
         self.assertEqual(check("let x = 1  // never .system(size: 24) or Color(red: 1)\n"), [])

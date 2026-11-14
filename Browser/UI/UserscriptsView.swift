@@ -41,14 +41,14 @@ struct UserscriptsView: View {
                             Text(script.name)
                             Spacer()
                             if library.broken.contains(script.id) {
-                                Text("Needs Reinstalling").foregroundStyle(.orange)
+                                Text("Needs Reinstalling").foregroundStyle(Theme.color(.warning))
                             } else if AddOnCopy.isCachesOnly(userscript: script.id) {
-                                Text("Only in Cache").foregroundStyle(.orange)
+                                Text("Only in Cache").foregroundStyle(Theme.color(.warning))
                             } else if let version = library.availableUpdates[script.id] {
                                 Text("Update to \(version)").foregroundStyle(.tint)
                             } else {
                                 Text(script.isEnabled ? String(localized: "On") : String(localized: "Off"))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.color(.secondary))
                             }
                         }
                     }
@@ -78,7 +78,7 @@ struct UserscriptsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(curated.name)
-                            Text(curated.summary).font(.caption).foregroundStyle(.secondary)
+                            Text(curated.summary).font(.caption).foregroundStyle(Theme.color(.secondary))
                         }
                     }
                 }
@@ -92,7 +92,7 @@ struct UserscriptsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(rule.site)
                             Text(rule.kind == .hide ? "Hide \(rule.text)" : rule.text)
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                .font(.caption).foregroundStyle(Theme.color(.secondary)).lineLimit(2)
                         }
                         Spacer()
                         Button {
@@ -163,7 +163,7 @@ struct UserscriptDetailView: View {
                         Text(
                             "Its files are missing or changed on disk, so it does not run. Install it again from its address."
                         )
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.color(.warning))
                     } else {
                         Text("In private tabs it can read what it stored, but nothing it stores there is kept.")
                     }
@@ -224,7 +224,7 @@ private struct SiteCSSEditor: View {
                     .textInputAutocapitalization(.never)
                 Button("Add") { add() }
             } footer: {
-                if let message { Text(message).foregroundStyle(.orange) }
+                if let message { Text(message).foregroundStyle(Theme.color(.warning)) }
             }
         }
         .panelPage("Add CSS for a Site", picture: .symbol("curlybraces"))
@@ -268,7 +268,7 @@ struct AddOnInternals: View {
                             }
                         }
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     }
@@ -286,7 +286,7 @@ struct AddOnInternals: View {
                             Text(verbatim: "SHA-256 \(item.sha256)")
                         }
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                         .lineLimit(1)
                         .truncationMode(.middle)
                     }

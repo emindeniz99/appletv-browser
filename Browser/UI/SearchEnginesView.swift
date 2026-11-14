@@ -33,7 +33,7 @@ struct SearchEnginesView: View {
                         HStack(spacing: 20) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(engine.name)
-                                Text(Self.keywordLine(engine)).font(.caption).foregroundStyle(.secondary)
+                                Text(Self.keywordLine(engine)).font(.caption).foregroundStyle(Theme.color(.secondary))
                             }
                             Spacer()
                             if engine.id == settings.searchEngines.defaultID {
@@ -48,7 +48,7 @@ struct SearchEnginesView: View {
                     .accessibilityIdentifier("searchEngines.add")
             } footer: {
                 if let status {
-                    Text(status).foregroundStyle(failed ? .orange : .green)
+                    Text(status).foregroundStyle(Theme.color(failed ? .warning : .positive))
                 } else {
                     Text(
                         "Type a keyword and words in the address bar to search that engine: “yt cats” searches YouTube for cats. The phone remote's Settings page adds and edits engines faster."
@@ -69,7 +69,7 @@ struct SearchEnginesView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(preset.name)
                                 Text(String(localized: "Keyword: \(preset.keyword)"))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.color(.secondary))
                             }
                         }
                         .accessibilityIdentifier("searchEngines.preset")
@@ -204,7 +204,7 @@ private struct EngineEditView: View {
                         .accessibilityIdentifier("searchEngines.keyword")
                 } footer: {
                     if let problem {
-                        Text(problem).foregroundStyle(.orange)
+                        Text(problem).foregroundStyle(Theme.color(.warning))
                     } else if builtIn == nil {
                         Text("For example https://www.example.com/search?q=\(SearchTemplate.placeholder)")
                     }

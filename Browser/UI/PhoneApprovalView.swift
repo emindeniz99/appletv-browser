@@ -20,7 +20,7 @@ struct PhoneApprovalView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
+            Theme.color(.scrimModal).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Allow a new phone?")
                     .font(.title3)
@@ -43,7 +43,7 @@ struct PhoneApprovalView: View {
             }
             .padding(60)
             .frame(maxWidth: 1100)
-            .background(.regularMaterial, in: RadiusToken.xl.shape)
+            .panelSurface(RadiusToken.xl.shape)
         }
         .onExitCommand { answer(false) }
     }

@@ -21,7 +21,7 @@ struct ScriptCommandsSection: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(command.title)
-                            Text(command.scriptName).font(.caption).foregroundStyle(.secondary)
+                            Text(command.scriptName).font(.caption).foregroundStyle(Theme.color(.secondary))
                         }
                     }
                 }

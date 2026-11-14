@@ -32,6 +32,10 @@ struct TabSwitcherView: View {
     /// The phone remote's Back closes a panel through the dismiss registered under this
     /// (`PanelDismissals`).
     @State private var dismissalID = UUID()
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Closing a card slides the others into its place, or puts them there at once under Reduce Motion.
+    private var closing: Animation? { MotionPolicy(reduceMotion: reduceMotion).animation(.easeInOut(duration: 0.25)) }
 
     init(
         tabManager: TabManager, library: LibraryStore, onSelect: @escaping (BrowserTab) -> Void,
@@ -163,7 +167,7 @@ struct TabSwitcherView: View {
         } else {
             ScrollView {
                 LazyVGrid(
-                    columns: StartPageGrid.columns(StartPageShelf.pageCardColumns, width: StartPageGrid.pageCardWidth),
+                    columns: StartPageGrid.columns(.pageCard, typeSize),
                     alignment: .leading, spacing: StartPageGrid.gutter
                 ) {
                     ForEach(shown) { tab in
@@ -189,7 +193,7 @@ struct TabSwitcherView: View {
     /// when it was the last).
     private func close(_ tab: BrowserTab) {
         guard let index = shown.firstIndex(where: { $0 === tab }) else { return }
-        withAnimation(.easeInOut(duration: 0.25)) { tabManager.close(tab) }
+        withAnimation(closing) { tabManager.close(tab) }
         let rest = shown
         guard !rest.isEmpty else {
             // The last card of the private side: back to the tabs that are left.
@@ -201,7 +205,7 @@ struct TabSwitcherView: View {
     }
 
     private func closeOthers(than tab: BrowserTab) {
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(closing) {
             for other in shown where other !== tab { tabManager.close(other) }
         }
         focusedCard = tab.id
@@ -233,13 +237,17 @@ private struct TabCard: View {
     let onClose: () -> Void
     let onCloseOthers: () -> Void
     let onBookmark: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: StartPageGrid.cardTitleGap) {
                 art
-                    .frame(width: StartPageGrid.pageCardWidth, height: StartPageGrid.pageCardHeight)
+                    .frame(
+                        width: StartPageGrid.width(.pageCard, typeSize), height: StartPageGrid.pageCardHeight(typeSize)
+                    )
                     .clipShape(RadiusToken.md.shape)
+                    .surfaceEdge(RadiusToken.md.shape)
                     // The system's lift and highlight on the card alone; the title stays put.
                     .contentShape(.hoverEffect, RadiusToken.md.shape)
                     .hoverEffectDisabled()
@@ -251,7 +259,7 @@ private struct TabCard: View {
                     }
                     Text(tab.displayTitle).font(.caption).lineLimit(1)
                 }
-                .frame(width: StartPageGrid.pageCardWidth, alignment: .leading)
+                .frame(width: StartPageGrid.width(.pageCard, typeSize), alignment: .leading)
             }
         }
         .buttonStyle(.borderless)
@@ -315,6 +323,7 @@ struct BookmarksView: View {
     let library: LibraryStore
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
@@ -324,8 +333,7 @@ struct BookmarksView: View {
                 ScrollView {
                     // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
                     LazyVGrid(
-                        columns: StartPageGrid.columns(
-                            StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                        columns: StartPageGrid.columns(.siteTile, typeSize),
                         alignment: .leading, spacing: StartPageGrid.gutter
                     ) {
                         ForEach(library.bookmarks) { bookmark in
@@ -360,7 +368,7 @@ struct BookmarksView: View {
                 .scrollClipDisabled()
                 Text("Press and hold a bookmark for more options.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .padding(.bottom, 40)
             }
         }
@@ -472,10 +480,10 @@ struct HistoryView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title)
                     .font(.body).lineLimit(1)
-                Text(entry.url.absoluteString).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.url.absoluteString).font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
             }
             Spacer()
-            Text(entry.lastVisited, style: .time).font(.caption2).foregroundStyle(.secondary)
+            Text(entry.lastVisited, style: .time).font(.caption2).foregroundStyle(Theme.color(.secondary))
         }
         .padding(.vertical, 6)
     }
@@ -517,8 +525,8 @@ struct HistoryView: View {
 func emptyState(icon: String, text: LocalizedStringKey) -> some View {
     VStack(spacing: 26) {
         Spacer()
-        Image(systemName: icon).font(.title).imageScale(.large).foregroundStyle(.secondary)
-        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Image(systemName: icon).font(.title).imageScale(.large).foregroundStyle(Theme.color(.secondary))
+        Text(text).font(.callout).foregroundStyle(Theme.color(.secondary)).multilineTextAlignment(.center)
         Spacer()
     }
     .frame(maxWidth: .infinity)

@@ -8,8 +8,9 @@
 //  and compares it with this file in both directions, so a value changed on one side only fails a
 //  test. A change that needs a new colour, size or radius edits DESIGN.md in the same commit.
 //
-//  Colours come in pairs: the plain name is the Light value and `-dark` the Dark one. The app stays
-//  Dark only until stage 7 (docs/design/2026-11-12-safari-for-tvos.md) and reads `dark`.
+//  Colours come in pairs: the plain name is the Light value and `-dark` the Dark one. The app's
+//  colours follow the appearance they are drawn in (`Theme`), and its windows stay forced Dark until
+//  design stage 7 part B (docs/design/2026-11-12-safari-for-tvos.md).
 //
 //  Not here: `zoom.default-page-zoom` lives in `ZoomSteps` (SiteZooms.swift), next to the zoom
 //  levels it must be one of; the parity test leaves that group to it. `TVDialog` keeps its own
@@ -20,6 +21,22 @@ import Foundation
 
 public enum DesignAppearance: Sendable {
     case light, dark
+}
+
+/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the app's forced
+/// appearance (docs/testing.md). The app stays Dark for its users until design stage 7 part B; the
+/// flag lets the tests and the design checks see Light before then.
+public enum AppearanceChoice: String, Sendable {
+    case light, dark, system
+
+    /// The appearance drawn: the choice, or the system's for `system`.
+    public func resolved(system: DesignAppearance) -> DesignAppearance {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        case .system: system
+        }
+    }
 }
 
 /// An sRGB colour as DESIGN.md writes it: 8-bit channels and an alpha from 0 to 1.
@@ -172,6 +189,20 @@ public enum ColorToken: String, CaseIterable, Sendable {
     }
 
     public subscript(appearance: DesignAppearance) -> DesignColor { pair[appearance] }
+
+    /// The value drawn in `appearance`, with Increase Contrast on or off (DESIGN.md, Accessibility):
+    /// under Increase Contrast `secondary` text is `primary` at 80% and an edge drawn in `hairline`
+    /// is drawn in `hairline-contrast`. Every other token keeps its value.
+    public func value(in appearance: DesignAppearance, increasedContrast: Bool) -> DesignColor {
+        guard increasedContrast else { return self[appearance] }
+        switch self {
+        case .secondary:
+            let primary = ColorToken.primary[appearance]
+            return DesignColor(red: primary.red, green: primary.green, blue: primary.blue, alpha: 0.8)
+        case .hairline: return ColorToken.hairlineContrast[appearance]
+        default: return self[appearance]
+        }
+    }
 
     /// The eight monogram colours in order; a site's seed picks one.
     public static let monograms: [ColorToken] = [

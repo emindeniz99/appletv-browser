@@ -40,7 +40,7 @@ struct MyFiltersView: View {
                     Text(
                         "Your own rules, in the syntax of uBlock Origin’s and AdGuard’s lists: ||ads.example^ blocks, example.com##.banner hides, @@ makes an exception. Typing is easier on the phone: Library > My Filters."
                     )
-                    Text(status).foregroundStyle(library.myFiltersFailure == nil ? Color.secondary : .orange)
+                    Text(status).foregroundStyle(Theme.color(library.myFiltersFailure == nil ? .secondary : .warning))
                         .accessibilityIdentifier("myFilters.status")
                 }
             }
@@ -54,9 +54,10 @@ struct MyFiltersView: View {
                             edit(index)
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 20) {
-                                Text(verbatim: "\(index + 1)").foregroundStyle(.secondary).monospacedDigit()
+                                Text(verbatim: "\(index + 1)").foregroundStyle(Theme.color(.secondary))
+                                    .monospacedDigit()
                                 Text(line).font(.body.monospaced()).lineLimit(2)
-                                    .foregroundStyle(isComment(line) ? .secondary : .primary)
+                                    .foregroundStyle(Theme.color(isComment(line) ? .secondary : .primary))
                             }
                         }
                         .accessibilityIdentifier("myFilters.line.\(index + 1)")

@@ -41,7 +41,7 @@ struct PageQRCodeView: View {
                         .font(.headline)
                     Text(address)
                         .font(.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                         .lineLimit(4)
                         .truncationMode(.middle)
                     Button("Done", action: dismiss)

@@ -49,7 +49,7 @@ struct ProfileAvatarView: View {
             Image(systemName: avatar.symbolName)
                 // Icon art: the symbol scales with its circle, so it is not a text size.
                 .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink(isDark: false).color)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -65,7 +65,7 @@ struct GuestAvatarView: View {
             Circle().fill(Theme.color(.monogramNeutral))
             Image(systemName: "questionmark")
                 .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink(isDark: false).color)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -244,6 +244,8 @@ private struct ProfileCardLabel<Avatar: View>: View {
     let hasPIN: Bool
     @ViewBuilder var avatar: () -> Avatar
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion: MotionPolicy { MotionPolicy(reduceMotion: reduceMotion) }
 
     var body: some View {
         VStack(spacing: CGFloat(SpacingToken.lg.value)) {
@@ -258,7 +260,9 @@ private struct ProfileCardLabel<Avatar: View>: View {
                             .overlay(Circle().strokeBorder(Theme.color(.neutral), lineWidth: 4))
                     }
                 }
-                .scaleEffect(isFocused ? CGFloat(FocusToken.scaleSquare.value) : 1)
+                // Under Reduce Motion the circle keeps its size; the shadow and the name's
+                // colour still show focus (DESIGN.md, Accessibility).
+                .scaleEffect(motion.focusScale(FocusToken.scaleSquare.value, isFocused: isFocused))
                 .shadow(color: Theme.color(.scrimMedia).opacity(isFocused ? 1 : 0), radius: 20, y: 12)
             Text(verbatim: name)
                 .font(.callout)

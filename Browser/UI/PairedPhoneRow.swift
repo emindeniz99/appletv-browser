@@ -23,24 +23,24 @@ struct PairedPhoneRow: View {
                 if !device.isEmpty {
                     Text(device)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                 }
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                 if let until = phone.sharesWithoutAsking(at: Date()) {
                     Text(
                         "Opens shared links without asking until \(until.formatted(date: .omitted, time: .shortened))"
                     )
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                 }
             }
             Spacer()
             if isConnected {
                 Text("Connected")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Theme.color(.positive))
             }
         }
     }
@@ -96,7 +96,7 @@ struct RenamePhoneView: View {
                 .frame(maxWidth: 900)
             Text("A name for the list, at most 40 characters.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.color(.secondary))
             HStack(spacing: 40) {
                 Button("Cancel", action: done)
                 Button("Save") {
