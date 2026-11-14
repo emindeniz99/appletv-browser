@@ -16,6 +16,19 @@ enum Theme {
     /// This is the one place that will change.
     static let appearance = DesignAppearance.dark
 
+    /// The appearance the windows draw: `appearance`, or what `-WBAppearance` asks for
+    /// (docs/testing.md); `system` reads the system's own from the screen at launch.
+    static func drawnAppearance(on screen: UIScreen) -> DesignAppearance {
+        guard let choice = TestMode.appearance else { return appearance }
+        return choice.resolved(system: screen.traitCollection.userInterfaceStyle == .light ? .light : .dark)
+    }
+
+    /// Gives the window the drawn appearance; the Info.plist's forced Dark is the default the
+    /// window overrides.
+    static func applyAppearance(to window: UIWindow) {
+        window.overrideUserInterfaceStyle = drawnAppearance(on: window.screen) == .light ? .light : .dark
+    }
+
     static func color(_ token: ColorToken) -> Color { token[appearance].color }
     static func uiColor(_ token: ColorToken) -> UIColor { token[appearance].uiColor }
 

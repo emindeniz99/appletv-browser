@@ -22,6 +22,22 @@ public enum DesignAppearance: Sendable {
     case light, dark
 }
 
+/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the app's forced
+/// appearance (docs/testing.md). The app stays Dark for its users until design stage 7 part B; the
+/// flag lets the tests and the design checks see Light before then.
+public enum AppearanceChoice: String, Sendable {
+    case light, dark, system
+
+    /// The appearance drawn: the choice, or the system's for `system`.
+    public func resolved(system: DesignAppearance) -> DesignAppearance {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        case .system: system
+        }
+    }
+}
+
 /// An sRGB colour as DESIGN.md writes it: 8-bit channels and an alpha from 0 to 1.
 public struct DesignColor: Equatable, Sendable {
     public let red: UInt8

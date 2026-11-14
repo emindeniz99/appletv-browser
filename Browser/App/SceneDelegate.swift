@@ -17,6 +17,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
         self.window = window
+        Theme.applyAppearance(to: window)
         // A link that came with the launch waits for the profile (`ProfileSwitch.pendingTarget`).
         if let url = connectionOptions.urlContexts.first?.url {
             ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
