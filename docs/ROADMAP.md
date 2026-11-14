@@ -315,8 +315,11 @@ Apple TV and pushed before the next starts. Open bugs
    sidebar's part A is merged without wiring (`6c73c3f`); the toolbar is
    merged (`fa9d7bd`, see
    [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md)).
-   The owner's site trial ran on `2648f83` and found
-   five smart focus bugs, being fixed on `fix/smart-focus-trial`:
+   The owner's site trial ran on `2648f83` and found five smart focus
+   bugs. Four are fixed (`0b3d4d4`, see
+   [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md));
+   the hover menu waits for the owner's pick between the two rules its
+   file proposes:
    [`bugs/2026-11-14-smart-focus-budget-hidden-menu.md`](bugs/2026-11-14-smart-focus-budget-hidden-menu.md),
    [`bugs/2026-11-14-smart-focus-skips-players.md`](bugs/2026-11-14-smart-focus-skips-players.md),
    [`bugs/2026-11-14-select-clicks-hidden-ring.md`](bugs/2026-11-14-select-clicks-hidden-ring.md),
@@ -368,8 +371,11 @@ Apple TV and pushed before the next starts. Open bugs
      the generated-subtitles guard, `systemPrefersReducedResourceUsage`,
      plain words for a TLS 1.0 or 1.1 server, and the accent-colour check.
      `networkResourcePriority` was left out: it ranks only players within
-     the app. Still for the TV in stage 7: whether generated subtitles
-     appear on top of a page's own.
+     the app. The lever that does what it was meant for is
+     `networkServiceType = .background` on the block-list session, for
+     automatic refreshes only, so a refresh the owner starts stays fast.
+     Still for the TV in stage 7: whether generated subtitles appear on
+     top of a page's own.
    - After the toolbar merges and before stage 7's tint pick: the scroll
      edge effect under the toolbar and the reading pill (#2). Probed
      2026-11-15, behind `-WBScrollEdgeEffect YES`
