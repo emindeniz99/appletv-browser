@@ -257,9 +257,10 @@ Apple TV and pushed before the next starts. Open bugs
    Default Page Zoom becomes 175%, and a page too wide for it is fitted to
    the width each time it loads; the site does not keep it. No screen
    changes its structure.
-6b. **Design stage 2: one panel style and the Settings Back fix.** Built
-   on the branch `feat/design-stage2`, waiting for review and the merge
-   gate. Every full-screen panel gets the same title, safe area and
+6b. **Design stage 2: one panel style and the Settings Back fix.** Done
+   (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-2.md`](roadmap/done/2026-11-14-design-stage-2.md).
+   Every full-screen panel gets the same title, safe area and
    list column. Settings becomes a list of pages with Advanced last, for
    the engine's internals. Back in a pushed page goes back one page
    ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
