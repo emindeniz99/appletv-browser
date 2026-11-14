@@ -183,3 +183,34 @@ import Testing
         #expect(PageMediaCommand.seek(.nan).script(id: "x').alert(1)//").contains(#""x').alert(1)\/\/""#))
     }
 }
+
+/// Nothing of the browser shows by itself over a playing video (DESIGN.md, When the toolbar shows):
+/// the reading pill must know a video plays, and a muted background loop or music is not one.
+@Suite struct PlayingVideoTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    private func report(_ id: String, playing: Bool, video: Bool, muted: Bool = false, loop: Bool = false)
+        -> PageMediaReport
+    {
+        PageMediaReport(
+            frame: "f1", id: id, event: playing ? "play" : "pause", isPlaying: playing, time: 0, duration: 60,
+            rate: 1, isVideo: video, isMuted: muted, loops: loop)
+    }
+
+    @Test("A playing video counts; paused, it does not")
+    func video() {
+        var session = PageMediaSession()
+        session.record(report("v", playing: true, video: true), at: start)
+        #expect(session.isPlayingVideo)
+        session.record(report("v", playing: false, video: true), at: start + 1)
+        #expect(!session.isPlayingVideo)
+    }
+
+    @Test("Audio alone and a muted background loop are not a video someone watches")
+    func notVideo() {
+        var session = PageMediaSession()
+        session.record(report("a", playing: true, video: false), at: start)
+        session.record(report("bg", playing: true, video: true, muted: true, loop: true), at: start)
+        #expect(!session.isPlayingVideo)
+    }
+}
