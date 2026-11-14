@@ -153,12 +153,14 @@ struct SettingsView: View {
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                         .accessibilityIdentifier("settings.darkPages")
                 } footer: {
-                    Text(
-                        String(
-                            localized: "profiles.guest.footer",
-                            defaultValue: "Guest browsing is private. Nothing is saved when you leave."))
+                    FormNote {
+                        Text(
+                            String(
+                                localized: "profiles.guest.footer",
+                                defaultValue: "Guest browsing is private. Nothing is saved when you leave."))
+                    }
                 }
-                Section("Reading") {
+                Section {
                     ChoiceRow(
                         "Minimum Font Size", selection: $settings.minimumFontSize,
                         choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
@@ -173,6 +175,10 @@ struct SettingsView: View {
                     )
                     Toggle("Bolder Text", isOn: $settings.boldText)
                     Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                } header: {
+                    FormNote {
+                        Text("Reading")
+                    }
                 }
             }
             .panelPage("Settings", picture: .symbol("globe"))
@@ -378,16 +384,18 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.searchSuggestions")
                 .disabled(!settings.searchEngine.offersSuggestions)
         } footer: {
-            if settings.searchEngine.offersSuggestions {
-                Text(
-                    "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
-                )
-            } else {
-                Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
+            FormNote {
+                if settings.searchEngine.offersSuggestions {
+                    Text(
+                        "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                    )
+                } else {
+                    Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
+                }
             }
         }
         Section {
-            TextField("Home Page (blank = Start Page)", text: $settings.homePage)
+            FormTextField("Home Page (blank = Start Page)", text: $settings.homePage)
                 .textContentType(.URL)
                 .keyboardType(.URL)
                 .autocorrectionDisabled()
@@ -401,10 +409,12 @@ struct SettingsView: View {
             .disabled(currentHomePage == nil)
             .accessibilityIdentifier("settings.setHomePage")
         } footer: {
-            if let homeStatus {
-                Text(homeStatus).foregroundStyle(Theme.color(.positive))
-            } else if currentPageIsPrivate, currentPage != nil {
-                Text("A private tab's page can't be the home page: its address would be saved.")
+            FormNote {
+                if let homeStatus {
+                    Text(homeStatus).foregroundStyle(Theme.color(.positive))
+                } else if currentPageIsPrivate, currentPage != nil {
+                    Text("A private tab's page can't be the home page: its address would be saved.")
+                }
             }
         }
     }
@@ -447,7 +457,9 @@ struct SettingsView: View {
             SettingToggle("Hide Sticky Bars", isOn: $settings.hideStickyBars, about: About.hideStickyBars)
                 .accessibilityIdentifier("settings.hideStickyBars")
         } footer: {
-            Text("This Site can choose differently for one site.")
+            FormNote {
+                Text("This Site can choose differently for one site.")
+            }
         }
     }
 
@@ -553,9 +565,11 @@ struct SettingsView: View {
             )
             .accessibilityIdentifier("settings.askBeforeSharedLinks")
         } footer: {
-            Text(
-                "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
-            )
+            FormNote {
+                Text(
+                    "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
+                )
+            }
         }
         Section {
             // Each paired phone; a press asks before removing it alone.
@@ -576,10 +590,14 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
         } header: {
-            Text("Paired Phones")
+            FormNote {
+                Text("Paired Phones")
+            }
         } footer: {
-            if let phoneStatus {
-                Text(phoneStatus).foregroundStyle(Theme.color(.positive))
+            FormNote {
+                if let phoneStatus {
+                    Text(phoneStatus).foregroundStyle(Theme.color(.positive))
+                }
             }
         }
     }
@@ -614,12 +632,14 @@ struct SettingsView: View {
             Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                 .accessibilityIdentifier("settings.clearHistoryOnExit")
         } footer: {
-            if let status {
-                Text(status).foregroundStyle(Theme.color(.positive))
-            } else if settings.clearHistoryOnExit {
-                Text(
-                    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
-                )
+            FormNote {
+                if let status {
+                    Text(status).foregroundStyle(Theme.color(.positive))
+                } else if settings.clearHistoryOnExit {
+                    Text(
+                        "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                    )
+                }
             }
         }
         Section {
@@ -643,18 +663,20 @@ struct SettingsView: View {
             .disabled(!WebKitRuntime.canBlockCookies)
             .accessibilityIdentifier("settings.blockAllCookies")
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
-                    Text("Sites are asked not to sell or share your data. Some laws make them honour it.")
-                }
-                if settings.httpsOnly {
+            FormNote {
+                VStack(alignment: .leading, spacing: 8) {
+                    if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
+                        Text("Sites are asked not to sell or share your data. Some laws make them honour it.")
+                    }
+                    if settings.httpsOnly {
+                        Text(
+                            "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                        )
+                    }
                     Text(
-                        "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                        "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
                     )
                 }
-                Text(
-                    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
-                )
             }
         }
         Section {
@@ -689,11 +711,15 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings.clearLog")
         } header: {
-            Text("Diagnostics")
+            FormNote {
+                Text("Diagnostics")
+            }
         } footer: {
-            Text(
-                "Engine, page and video failures, kept on this Apple TV to help find problems. No private tab pages."
-            )
+            FormNote {
+                Text(
+                    "Engine, page and video failures, kept on this Apple TV to help find problems. No private tab pages."
+                )
+            }
         }
         .task { logBytes = await Diagnostics.size() }
         BlockingInternals(settings: settings, library: BlocklistLibrary.shared)

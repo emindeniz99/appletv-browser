@@ -158,7 +158,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .scrimMedia: Self.same(Self.rgba(0, 0, 0, 0.35))
         case .scrimModal: Self.same(Self.rgba(0, 0, 0, 0.45))
         case .badgeDisc: Self.same(Self.rgba(0, 0, 0, 0.60))
-        case .destructive: Self.pair(Self.rgb(0xD70015), Self.rgb(0xFF453A))
+        case .destructive: Self.pair(Self.rgb(0xC40012), Self.rgb(0xFF453A))
         case .warning: Self.pair(Self.rgb(0xC93400), Self.rgb(0xFF9F0A))
         case .favorite: Self.pair(Self.rgb(0xB25000), Self.rgb(0xFFD60A))
         case .positive: Self.pair(Self.rgb(0x1F7F36), Self.rgb(0x30D158))

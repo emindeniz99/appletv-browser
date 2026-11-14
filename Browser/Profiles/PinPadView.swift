@@ -165,6 +165,7 @@ struct PinPadView: View {
     @State private var model: PinPadModel
     @FocusState private var focusedKey: Key?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Key: Hashable {
         case digit(Int)
@@ -184,7 +185,9 @@ struct PinPadView: View {
     var body: some View {
         ZStack {
             PanelBackground()
-            VStack(spacing: 28) {
+            // At the accessibility text sizes the header grows; tighter gaps keep the bottom row of
+            // keys inside the safe area (it ended 8 pt past it at XXXL).
+            VStack(spacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 28) {
                 header
                 dots
                 messageLine
@@ -315,7 +318,7 @@ struct PinPadView: View {
                 } label: {
                     PinKeyLabel(content: Image(systemName: "delete.left"))
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.circle)
                 .focused($focusedKey, equals: .delete)
                 .accessibilityLabel(
@@ -338,7 +341,7 @@ struct PinPadView: View {
         } label: {
             PinKeyLabel(content: Text(verbatim: String(digit)))
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .focused($focusedKey, equals: .digit(digit))
         .accessibilityLabel(Text(verbatim: String(digit)))
@@ -415,9 +418,10 @@ struct PinPadView: View {
     }
 }
 
-/// A key's face. The glass turns light when focused, so the label turns dark with it, the same
-/// timing as `ChromeButtonLabel`. At rest it is `primary`: white on the Light keys was unreadable
-/// (stage 7 audit, L11).
+/// A key's face. The keys are the system's bordered buttons, as the error screen's: a grey fill at
+/// rest and a white platter when focused (the glass keys were white on white in Light, 1.12:1). The
+/// label turns dark with the platter, with `ChromeButtonLabel`'s timing; at rest it is `primary`
+/// (stage 7 audit, L11, and its review).
 private struct PinKeyLabel<Content: View>: View {
     let content: Content
     @Environment(\.isFocused) private var isFocused

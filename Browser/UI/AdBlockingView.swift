@@ -25,14 +25,16 @@ struct AdBlockingView: View {
                 Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
                     .disabled(!ContentBlocker.isSupported)
             } footer: {
-                if !ContentBlocker.isSupported {
-                    Text("This version of tvOS has no content blocker.")
-                } else if library.manifest == nil {
-                    Text("This build has no block lists. Run scripts/blocklists/build.sh and build again.")
-                } else {
-                    Text(
-                        "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu."
-                    )
+                FormNote {
+                    if !ContentBlocker.isSupported {
+                        Text("This version of tvOS has no content blocker.")
+                    } else if library.manifest == nil {
+                        Text("This build has no block lists. Run scripts/blocklists/build.sh and build again.")
+                    } else {
+                        Text(
+                            "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu."
+                        )
+                    }
                 }
             }
 
@@ -43,12 +45,16 @@ struct AdBlockingView: View {
                         ForEach(lists) { list in row(list) }
                         if kind == .custom { addListButton }
                     } header: {
-                        Text(kind.localizedName)
+                        FormNote {
+                            Text(kind.localizedName)
+                        }
                     } footer: {
-                        if kind == .custom {
-                            Text(
-                                "Lists added by their address are fetched and refreshed like the others. Hold Select on one to remove it."
-                            )
+                        FormNote {
+                            if kind == .custom {
+                                Text(
+                                    "Lists added by their address are fetched and refreshed like the others. Hold Select on one to remove it."
+                                )
+                            }
                         }
                     }
                 }
@@ -56,11 +62,11 @@ struct AdBlockingView: View {
         }
         .panelPage("Ad Blocking", picture: .symbol("shield.lefthalf.filled"))
         .alert("Add a List by Address", isPresented: $addingList) {
-            TextField("https://example.com/filters.txt", text: $listAddress)
+            FormTextField("https://example.com/filters.txt", text: $listAddress)
                 .keyboardType(.URL)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-            TextField("Name", text: $listName)
+            FormTextField("Name", text: $listName)
             Button("Add") { addList() }
             Button("Cancel", role: .cancel) {}
         }
@@ -189,17 +195,21 @@ struct BlockingInternals: View {
                 LabeledContent("Compiling…") { ProgressView() }
             }
         } header: {
-            Text("Compiled Lists")
+            FormNote {
+                Text("Compiled Lists")
+            }
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(
-                    "\(totalRules.formatted()) rules in \(library.outcomes.count) lists, at most \(BlocklistGrouping.ruleLimit.formatted()) each."
-                )
-                if let estimate = compileEstimate {
-                    Text("A first compile of these lists takes about \(estimate) s on this Apple TV.")
-                }
-                ForEach(warnings, id: \.self) { warning in
-                    Text(warning).foregroundStyle(Theme.color(.warning))
+            FormNote {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(
+                        "\(totalRules.formatted()) rules in \(library.outcomes.count) lists, at most \(BlocklistGrouping.ruleLimit.formatted()) each."
+                    )
+                    if let estimate = compileEstimate {
+                        Text("A first compile of these lists takes about \(estimate) s on this Apple TV.")
+                    }
+                    ForEach(warnings, id: \.self) { warning in
+                        Text(warning).foregroundStyle(Theme.color(.warning))
+                    }
                 }
             }
         }

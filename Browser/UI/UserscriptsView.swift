@@ -25,11 +25,15 @@ struct UserscriptsView: View {
                     NavigationLink("About \(script.name)") { UserscriptDetailView(library: library, id: script.id) }
                 }
             } header: {
-                Text("Built In")
+                FormNote {
+                    Text("Built In")
+                }
             } footer: {
-                Text(
-                    "Off until you turn them on. They come with the app and update with it. The pop-up blocker works beside the browser's own: a page still gets a window only right after you click."
-                )
+                FormNote {
+                    Text(
+                        "Off until you turn them on. They come with the app and update with it. The pop-up blocker works beside the browser's own: a page still gets a window only right after you click."
+                    )
+                }
             }
 
             Section {
@@ -53,7 +57,7 @@ struct UserscriptsView: View {
                         }
                     }
                 }
-                TextField("Address of a .user.js file", text: $address)
+                FormTextField("Address of a .user.js file", text: $address)
                     .textContentType(.URL)
                     .keyboardType(.URL)
                     .autocorrectionDisabled()
@@ -64,11 +68,15 @@ struct UserscriptsView: View {
                     }
                 }
             } header: {
-                Text("Installed")
+                FormNote {
+                    Text("Installed")
+                }
             } footer: {
-                Text(
-                    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates."
-                )
+                FormNote {
+                    Text(
+                        "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates."
+                    )
+                }
             }
 
             Section {
@@ -83,7 +91,9 @@ struct UserscriptsView: View {
                     }
                 }
             } header: {
-                Text("More Scripts")
+                FormNote {
+                    Text("More Scripts")
+                }
             }
 
             Section {
@@ -108,11 +118,15 @@ struct UserscriptsView: View {
                     SiteCSSEditor { siteRules = PageAddOns.siteRules }
                 }
             } header: {
-                Text("Site Styles and Hidden Elements")
+                FormNote {
+                    Text("Site Styles and Hidden Elements")
+                }
             } footer: {
-                Text(
-                    "Hide an Element in a site's menu adds a rule here. Each applies to its site and its subdomains, in normal and private tabs."
-                )
+                FormNote {
+                    Text(
+                        "Hide an Element in a site's menu adds a rule here. Each applies to its site and its subdomains, in normal and private tabs."
+                    )
+                }
             }
         }
         .panelPage("Userscripts", picture: .symbol("curlybraces"))
@@ -159,21 +173,27 @@ struct UserscriptDetailView: View {
                             get: { script.runsInPrivateTabs }, set: { library.setRunsInPrivateTabs($0, for: script.id) }
                         ))
                 } footer: {
-                    if library.broken.contains(script.id) {
-                        Text(
-                            "Its files are missing or changed on disk, so it does not run. Install it again from its address."
-                        )
-                        .foregroundStyle(Theme.color(.warning))
-                    } else {
-                        Text("In private tabs it can read what it stored, but nothing it stores there is kept.")
+                    FormNote {
+                        if library.broken.contains(script.id) {
+                            Text(
+                                "Its files are missing or changed on disk, so it does not run. Install it again from its address."
+                            )
+                            .foregroundStyle(Theme.color(.warning))
+                        } else {
+                            Text("In private tabs it can read what it stored, but nothing it stores there is kept.")
+                        }
                     }
                 }
-                Section("About") {
+                Section {
                     LabeledContent("Version", value: script.version)
                     if !script.namespace.isEmpty { LabeledContent("Namespace", value: script.namespace) }
                     if let source = script.sourceURL { LabeledContent("From", value: source) }
                     LabeledContent("Size", value: script.totalBytes.formatted(.byteCount(style: .file)))
                     LabeledContent("Stored Data", value: storedBytes.formatted(.byteCount(style: .file)))
+                } header: {
+                    FormNote {
+                        Text("About")
+                    }
                 }
                 if !script.isBuiltIn {
                     Section {
@@ -194,7 +214,9 @@ struct UserscriptDetailView: View {
                         }
                         .accessibilityIdentifier("userscript.delete.destructive")
                     } footer: {
-                        Text("Deleting it also deletes what it stored.")
+                        FormNote {
+                            Text("Deleting it also deletes what it stored.")
+                        }
                     }
                 }
             }
@@ -215,16 +237,18 @@ private struct SiteCSSEditor: View {
     var body: some View {
         Form {
             Section {
-                TextField("Site, e.g. example.com", text: $site)
+                FormTextField("Site, e.g. example.com", text: $site)
                     .keyboardType(.URL)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                TextField("CSS, e.g. .banner { display: none }", text: $css)
+                FormTextField("CSS, e.g. .banner { display: none }", text: $css)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 Button("Add") { add() }
             } footer: {
-                if let message { Text(message).foregroundStyle(Theme.color(.warning)) }
+                FormNote {
+                    if let message { Text(message).foregroundStyle(Theme.color(.warning)) }
+                }
             }
         }
         .panelPage("Add CSS for a Site", picture: .symbol("curlybraces"))
@@ -257,7 +281,7 @@ struct AddOnInternals: View {
     var body: some View {
         let installed = scripts.scripts.filter { !$0.isBuiltIn }
         if !installed.isEmpty {
-            Section("Userscripts") {
+            Section {
                 ForEach(installed, id: \.id) { script in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: script.name)
@@ -274,10 +298,14 @@ struct AddOnInternals: View {
                     }
                     .focusable()
                 }
+            } header: {
+                FormNote {
+                    Text("Userscripts")
+                }
             }
         }
         if !extensions.extensions.isEmpty {
-            Section("Extensions") {
+            Section {
                 ForEach(extensions.extensions, id: \.id) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: item.name)
@@ -291,6 +319,10 @@ struct AddOnInternals: View {
                         .truncationMode(.middle)
                     }
                     .focusable()
+                }
+            } header: {
+                FormNote {
+                    Text("Extensions")
                 }
             }
         }

@@ -39,7 +39,7 @@ colors:
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
   badge-disc: "rgba(0, 0, 0, 0.60)"
   badge-disc-dark: "rgba(0, 0, 0, 0.60)"
-  destructive: "#D70015"
+  destructive: "#C40012"
   destructive-dark: "#FF453A"
   warning: "#C93400"
   warning-dark: "#FF9F0A"
@@ -441,6 +441,10 @@ Rules:
   would vanish, so Light uses darker ones, and Classic is black in Light
   and white in Dark. A test holds the claim: Sunset's Light value is
   `#B75000`, because the first draft, `#B85000`, measured 4.496:1 on `neutral`.
+- **`destructive`'s Light value is `#C40012`**, darker than the system's
+  `#D70015`: a destructive button's label (History's Clear History) sits
+  on the system's grey button fill, where `#D70015` measured 4.3:1. A test
+  holds it to 4.5:1 on `surface-raised-2` (design stage 7 review).
 - **A label on the accent is black on a light accent and white on a dark
   one**, by contrast (`AccentTheme.labelIsDark` today, extended to the
   Light values).
@@ -518,9 +522,14 @@ points and 18 uses of a text style.
 - **Section titles are sentence case in Callout, primary colour**
   (`SectionHeader`), for shelves and anything that is not a list. The TV
   app's shelf titles are plain. A list's section headers in Settings and
-  the other panels are the system's own `Form` headers, uppercase and
-  grey, as in tvOS's own Settings (checked in the tvOS 27.2 simulator,
-  2026-11-14: General > LANGUAGE & REGION); the app does not draw them. History's
+  the other panels are the system's own `Form` headers, uppercase, as in
+  tvOS's own Settings (checked in the tvOS 27.2 simulator, 2026-11-14:
+  General > LANGUAGE & REGION). Their text and the footers' are in
+  `secondary` (`FormNote`): the system's grey measured 2.6:1 in Dark and
+  2.8:1 in Light (design stage 7 review), and the tokens lint fails on a
+  header, a footer or a section title drawn without it. A text field's
+  placeholder is `secondary` too, and `secondary`'s Light value on the
+  focused field's white platter (`FormTextField`). History's
   list is the one exception: a plain `List` draws a large header, so History
   gives it the same look by hand (uppercase, `secondary`, 29 pt, 24 pt above
   its first row).
@@ -1209,7 +1218,9 @@ gets.
   a profile to remove its data should not have to wait 30 days.
 - The picker ("Who's browsing?") is a centred row of circles with names
   in Callout under them, on `neutral`; a locked profile has a lock badge.
-- The PIN pad's keys sit on one grid, bottom row included.
+- The PIN pad's keys sit on one grid, bottom row included. They are the
+  system's bordered buttons, as the error screen's: a grey fill at rest and
+  the white platter when focused. Glass keys were white on white in Light.
 - A new profile's name field has a placeholder; an empty white field is a
   bug.
 
@@ -1267,7 +1278,9 @@ are being built separately.
   accessibility sizes shelves drop columns: site tiles 6 → 4, page cards
   4 → 3, text cells 3 → 2, and each cell takes the width of its new column
   (`GridCell`). A badge on a picture (the favourite star) grows no further
-  than the largest size that is not an accessibility size. A row whose value no longer fits puts the value
+  than the largest size that is not an accessibility size, and a tile's
+  title takes two lines. A panel's header buttons go on their own row
+  under the title. A row whose value no longer fits puts the value
   under the label. The toolbar keeps its size and truncates the host.
   Below tvOS 27 the sizes are the table's. At the accessibility sizes a
   list panel drops its picture and the explanation starts at the list's

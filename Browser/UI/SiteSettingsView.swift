@@ -124,7 +124,9 @@ struct SiteSettingsForm: View {
                 .disabled(page == nil)
                 .accessibilityIdentifier("site.fitToWidth")
         } footer: {
-            if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
+            FormNote {
+                if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
+            }
         }
     }
 
@@ -182,7 +184,7 @@ struct SiteSettingsForm: View {
     // MARK: Page
 
     private var pageSection: some View {
-        Section("Page") {
+        Section {
             // Dimmed, not removed, where they do not apply: buttons keep their places.
             let root = page == nil ? nil : SiteRoot.url(of: url)
             Button {
@@ -238,6 +240,10 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.clickThrough")
+        } header: {
+            FormNote {
+                Text("Page")
+            }
         }
     }
 
@@ -272,7 +278,7 @@ struct SiteSettingsForm: View {
     // MARK: Reading
 
     private var readingSection: some View {
-        Section("Reading") {
+        Section {
             ChoiceRow(
                 "Minimum Font Size", selection: preference(\.minimumFontSize),
                 choices: ReadingChoices.minimumFontSizes(fallback: inheritedReading.minimumFontSize),
@@ -298,6 +304,10 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.hideStickyBars")
+        } header: {
+            FormNote {
+                Text("Reading")
+            }
         }
     }
 
@@ -366,11 +376,13 @@ struct SiteSettingsForm: View {
                 .accessibilityIdentifier("site.referrer")
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                if !showPrivacy {
-                    Text("Cookie banners, tracking parameters, JavaScript, Strict Security and Referrer.")
-                } else if !settings.answerCookieBanners {
-                    Text("Answer Cookie Banners is off in Settings.")
+            FormNote {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !showPrivacy {
+                        Text("Cookie banners, tracking parameters, JavaScript, Strict Security and Referrer.")
+                    } else if !settings.answerCookieBanners {
+                        Text("Answer Cookie Banners is off in Settings.")
+                    }
                 }
             }
         }
@@ -427,18 +439,22 @@ struct SiteSettingsForm: View {
                 .disabled(!model.canReset)
                 .accessibilityIdentifier("site.reset.destructive")
         } header: {
-            Text("Data")
+            FormNote {
+                Text("Data")
+            }
         } footer: {
-            if let status {
-                Text(status).foregroundStyle(Theme.color(.positive))
-            } else if isPrivate {
-                Text(
-                    "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs."
-                )
-            } else {
-                Text(
-                    "Clear Site Data signs you out of this site and removes what it stored. Reset This Site puts every setting above back to Default."
-                )
+            FormNote {
+                if let status {
+                    Text(status).foregroundStyle(Theme.color(.positive))
+                } else if isPrivate {
+                    Text(
+                        "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs."
+                    )
+                } else {
+                    Text(
+                        "Clear Site Data signs you out of this site and removes what it stored. Reset This Site puts every setting above back to Default."
+                    )
+                }
             }
         }
     }

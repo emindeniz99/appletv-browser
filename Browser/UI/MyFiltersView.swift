@@ -36,12 +36,16 @@ struct MyFiltersView: View {
                 .disabled(!ContentBlocker.isSupported || !settings.blockAds)
                 .accessibilityIdentifier("myFilters.switch")
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(
-                        "Your own rules, in the syntax of uBlock Origin’s and AdGuard’s lists: ||ads.example^ blocks, example.com##.banner hides, @@ makes an exception. Typing is easier on the phone: Library > My Filters."
-                    )
-                    Text(status).foregroundStyle(Theme.color(library.myFiltersFailure == nil ? .secondary : .warning))
+                FormNote {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(
+                            "Your own rules, in the syntax of uBlock Origin’s and AdGuard’s lists: ||ads.example^ blocks, example.com##.banner hides, @@ makes an exception. Typing is easier on the phone: Library > My Filters."
+                        )
+                        Text(status).foregroundStyle(
+                            Theme.color(library.myFiltersFailure == nil ? .secondary : .warning)
+                        )
                         .accessibilityIdentifier("myFilters.status")
+                    }
                 }
             }
 
@@ -64,12 +68,14 @@ struct MyFiltersView: View {
                     }
                 }
             } header: {
-                Text("Rules")
+                FormNote {
+                    Text("Rules")
+                }
             }
         }
         .panelPage("My Filters", picture: .symbol("line.3.horizontal.decrease.circle.fill"))
         .alert(editing == lines.count ? "Add Rule" : "Edit Rule", isPresented: isEditing) {
-            TextField("Rule", text: $draft)
+            FormTextField("Rule", text: $draft)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
             Button("Save") { save() }
