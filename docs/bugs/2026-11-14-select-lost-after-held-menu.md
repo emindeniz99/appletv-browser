@@ -24,6 +24,11 @@ What we know:
   whether focus moved afterwards or not.
 - Presses inside the open menu work: the first Select there chooses the
   item.
+- It does not depend on how the row is drawn. The sidebar's rows were drawn
+  by the app at first; made the system's own list rows (the design check of
+  2026-11-14), they lose the press the same way: Move, then Select, did not
+  drop the row, the second Select did; Back out of a held menu, then Select,
+  did not open the tab.
 - The cause is not known. It may be the simulator's keyboard path (`axe`
   sends a key, not a Siri Remote press) rather than the app or tvOS.
 

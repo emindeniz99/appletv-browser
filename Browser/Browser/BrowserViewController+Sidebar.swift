@@ -37,6 +37,9 @@ extension BrowserViewController {
                 }
             },
             dismiss: { [weak self] in self?.dismiss(animated: true) })
-        presentPanel(sidebar)
+        // The sidebar places everything itself, from the screen's edges, so it takes no safe area.
+        // Given the window's, tvOS dimmed the list that stopped on its top edge, the profile row
+        // (tvOS 27.2 simulator, 2026-11-14).
+        (presentPanel(sidebar) as? UIHostingController<SidebarView>)?.safeAreaRegions = []
     }
 }

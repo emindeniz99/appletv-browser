@@ -38,18 +38,19 @@ nonisolated final class SidebarTests: XCTestCase {
         let rows = app.buttons.matching(identifier: "sidebar.tab")
         XCTAssertEqual(rows.count, 2)
         // The new tab is current and second: focus opens on it, not on the first row.
-        XCTAssertTrue(rows.element(boundBy: 1).hasFocus, "focus did not open on the current tab's row")
+        XCTAssertTrue(hasFocus(app, rows.element(boundBy: 1)), "focus did not open on the current tab's row")
         XCTAssertTrue(rows.element(boundBy: 1).isSelected, "the current tab's row is not marked current")
         XCTAssertFalse(rows.element(boundBy: 0).isSelected)
 
-        // The row's platter is 616 pt from x 52: a 640 pt panel 40 pt in, 12 pt padding; its icon
-        // then starts 28 pt inside, on the 80 pt safe area. The focused row is drawn a little larger.
-        let first = rows.element(boundBy: 0).frame
-        XCTAssertEqual(first.minX, 52, accuracy: 2)
-        XCTAssertEqual(first.width, 616, accuracy: 2)
+        // A system list row, 600 pt from x 60: the 640 pt panel is 40 pt in and pads its content
+        // 40 pt, and the list sits 20 pt outside that, as far as a row's own content is inside it,
+        // so the icon starts on the 80 pt safe area.
+        let first = cell(app, "sidebar.tab").frame
+        XCTAssertEqual(first.minX, 60, accuracy: 2)
+        XCTAssertEqual(first.width, 600, accuracy: 2)
         XCTAssertEqual(first.height, 66, accuracy: 2)
-        let settings = app.buttons["sidebar.settings"].frame
-        XCTAssertGreaterThan(app.buttons["sidebar.bookmarks"].frame.minY, rows.element(boundBy: 1).frame.maxY)
+        let settings = cell(app, "sidebar.settings").frame
+        XCTAssertGreaterThan(cell(app, "sidebar.bookmarks").frame.minY, rows.element(boundBy: 1).frame.maxY)
         XCTAssertEqual(settings.maxY, 1020, accuracy: 4, "Settings does not end on the safe area's foot")
 
         XCUIRemote.shared.press(.playPause)
@@ -98,7 +99,7 @@ nonisolated final class SidebarTests: XCTestCase {
         openSidebar(app)
         XCTAssertTrue(privateSide.isSelected, "the sidebar did not open on the current tab's side")
         XCTAssertEqual(rows.count, 1, "the Private side lists a normal tab")
-        XCTAssertTrue(rows.firstMatch.hasFocus && rows.firstMatch.isSelected, "focus is not on the private tab")
+        XCTAssertTrue(hasFocus(app, rows.firstMatch) && rows.firstMatch.isSelected, "focus is not on the private tab")
         XCTAssertEqual(app.buttons["sidebar.side.normal"].label, "1 Tab")
         XCTAssertEqual(privateSide.label, "Private 1")
     }
@@ -113,16 +114,17 @@ nonisolated final class SidebarTests: XCTestCase {
         let profile = app.buttons["sidebar.profile"]
         XCTAssertTrue(profile.exists, "no profile row with two profiles")
         XCTAssertLessThan(profile.frame.maxY, app.buttons["sidebar.side.normal"].frame.minY)
+        // Its picture starts on the 80 pt content edge, where every other row's icon starts.
+        XCTAssertEqual(profile.frame.minX, 80, accuracy: 1)
     }
 
-    /// The narrow sidebar, to compare on the TV: a 490 pt panel, so rows of 466 pt from x 52.
+    /// The narrow sidebar, to compare on the TV: a 490 pt panel, so rows of 450 pt from x 60.
     @MainActor
     func testNarrowWidth() {
         let app = launch(page: "/find", width: "narrow")
         openSidebar(app)
-        let row = app.buttons.matching(identifier: "sidebar.tab").firstMatch
-        XCTAssertEqual(row.frame.minX, 52, accuracy: 2)
-        XCTAssertEqual(row.frame.width, 466, accuracy: 12, "the narrow row is not 466 pt (focus draws it larger)")
+        XCTAssertEqual(cell(app, "sidebar.tab").frame.minX, 60, accuracy: 2)
+        XCTAssertEqual(cell(app, "sidebar.tab").frame.width, 450, accuracy: 2, "the narrow row is not 450 pt")
     }
 
     // MARK: Helpers
@@ -171,8 +173,8 @@ nonisolated final class SidebarTests: XCTestCase {
         let target = app.descendants(matching: .any)[identifier].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
         for _ in 0..<24 {
-            if target.hasFocus { break }
-            let from = focusedElement(app)
+            if hasFocus(app, target) { break }
+            let from = focusedCell(app) ?? focusedElement(app)
             guard from.exists else { break }
             let a = from.frame
             let b = target.frame
@@ -181,13 +183,53 @@ nonisolated final class SidebarTests: XCTestCase {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
+        XCTAssertTrue(hasFocus(app, target), "could not move focus to \(identifier)")
         XCUIRemote.shared.press(.select)
     }
 
     @MainActor
     private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
+    /// The sidebar's rows are system list rows: XCUITest reports their cell as focused, which has
+    /// no identifier, with the row's button inside it. (The page under the sidebar reports some of
+    /// its own elements as focused too, so the cell is looked for first.)
+    @MainActor
+    private func focusedCell(_ app: XCUIApplication) -> XCUIElement? {
+        let cell = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        return cell.exists ? cell : nil
+    }
+
+    /// The list cell that holds the first button with `identifier`: the row's whole platter, where
+    /// the button is only as wide as its content.
+    @MainActor
+    private func cell(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.cells.containing(.button, identifier: identifier).firstMatch
+    }
+
+    @MainActor
+    private func hasFocus(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
+        if element.hasFocus { return true }
+        guard let cell = focusedCell(app), element.exists else { return false }
+        return cell.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
+    /// The identifier of what has focus: the button in a focused cell, else the focused element
+    /// that has one.
+    @MainActor
+    private func focusedIdentifier(_ app: XCUIApplication) -> String {
+        if let cell = focusedCell(app) {
+            let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'"))
+            return buttons.allElementsBoundByIndex.first {
+                cell.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
+            }?.identifier ?? ""
+        }
+        let named = NSPredicate(format: "hasFocus == true AND identifier != ''")
+        // A snapshot, not the element's own properties: focus can move between finding an element
+        // and reading it, and the element's properties then fail the test instead of answering.
+        let element = app.descendants(matching: .any).matching(named).firstMatch
+        return (try? element.snapshot())?.identifier ?? ""
     }
 
     @MainActor
@@ -208,8 +250,9 @@ nonisolated final class SidebarTests: XCTestCase {
         repeat {
             let element = focusedElement(app)
             if element.exists {
-                seen = "\(element.identifier)|\(element.label)"
-                if identifiers.contains(element.identifier) { return }
+                let identifier = focusedIdentifier(app)
+                seen = "\(identifier)|\(element.label)"
+                if identifiers.contains(identifier) { return }
             }
             Thread.sleep(forTimeInterval: 0.25)
         } while Date() < deadline

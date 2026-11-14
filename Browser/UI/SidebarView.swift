@@ -8,10 +8,10 @@
 //  tab rows, and Bookmarks, History and Settings pinned at the bottom (`SidebarRows`). The page
 //  under it is dimmed; the focused tab's saved picture shows large there.
 //
-//  It is drawn as the TV app's sidebar looks, not made from it: tvOS's own sidebar is a `TabView`
-//  style for an app's sections, and cannot list a browser's tabs with a held menu on each. The rows
-//  copy the system's drawing as the page menu's do: nothing behind a row until it has focus, then a
-//  light platter with dark content; the current tab carries the accent wash.
+//  The panel is drawn as the TV app's sidebar looks, not made from it: tvOS's own sidebar is a
+//  `TabView` style for an app's sections, and cannot list a browser's tabs with a held menu on each.
+//  Its rows are the system's own list rows (`SystemRows`): the system draws the focus platter, and
+//  the app only the resting content and the current tab's accent wash.
 //
 //  Holding Select on a tab row offers Close Tab first, then Close Other Tabs, Move, Add Bookmark
 //  and Show All Tabs. Move lifts the row: Up and Down carry it, Select drops it, Back puts it back.
@@ -122,37 +122,42 @@ struct SidebarView: View {
     // MARK: The panel
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: SpacingToken.md.value) {
+        VStack(alignment: .leading, spacing: 0) {
             if showsProfile {
-                profileRow.padding(.horizontal, SpacingToken.md.value)
+                RowGroup(rows: 1, inset: width.inset) { profileRow }
+                    .padding(.bottom, SpacingToken.md.value)
             }
             sideSwitch
                 .padding(.horizontal, SpacingToken.lg.value)
-            VStack(spacing: 0) {
-                newTabRow.padding(.horizontal, SpacingToken.md.value)
-                tabList
-            }
+                .padding(.bottom, SpacingToken.md.value)
+            RowGroup(rows: 1, inset: width.inset) { newTabRow }
+            tabList
             Rectangle()
                 .fill(Theme.color(.hairline))
                 .frame(width: width.content, height: 1)
                 .padding(.leading, width.inset)
+                .padding(.vertical, SpacingToken.md.value)
                 .accessibilityHidden(true)
-            VStack(spacing: SpacingToken.xs.value) {
+            RowGroup(rows: 3, inset: width.inset, below: CGFloat(SpacingToken.safeTop.value)) {
                 pinnedRow(.bookmarks, "Bookmarks", "book", identifier: "sidebar.bookmarks")
                 pinnedRow(.history, "History", "clock", identifier: "sidebar.history")
                 pinnedRow(.settings, "Settings", "gearshape", identifier: "sidebar.settings")
             }
-            .padding(.horizontal, SpacingToken.md.value)
-            .focusSection()
         }
         .padding(.vertical, SidebarWidth.panelTop)
         .frame(
             width: width.panel, height: SpacingToken.canvasHeight.value - 2 * SidebarWidth.panelTop, alignment: .top
         )
-        // The system's glass, tinted as the page menu is: grey on the Private side.
-        .glassEffect(
-            .regular.tint(Theme.color(isPrivateSide ? .chromeTintPrivate : .chromeTint)), in: RadiusToken.xl.shape
-        )
+        // The system's glass with chrome over a page's tint (DESIGN.md, Colors), the private one
+        // on the Private side. It is a layer
+        // behind the rows, not an effect on them: with the rows inside the glass, the held menu
+        // lifted the system's copy of a row and left the row itself drawn too, so its title showed
+        // twice (simulator, 2026-11-14).
+        .background {
+            Color.clear.glassEffect(
+                .regular.tint(Theme.color(isPrivateSide ? .chromeTintPrivate : .chromeTint)), in: RadiusToken.xl.shape
+            )
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isPrivateSide ? Text("Sidebar, Private") : Text("Sidebar"))
     }
@@ -183,17 +188,12 @@ struct SidebarView: View {
                         GuestAvatarView(size: Self.avatarSize)
                     }
                 }
-                .frame(width: SpacingToken.faviconRow.value)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: profileName).font(.body).lineLimit(1)
-                    Text("Profile").font(.caption2).opacity(0.6).lineLimit(1)
-                }
+                Text(verbatim: profileName).lineLimit(1)
                 Spacer(minLength: SpacingToken.sm.value)
                 Image(systemName: "chevron.forward").font(.callout).opacity(0.6).accessibilityHidden(true)
             }
         }
-        .buttonStyle(SidebarRowStyle())
         .disabled(moving != nil)
         .focused($focus, equals: .profile)
         .accessibilityLabel(Text(String(localized: "profiles.menu.label", defaultValue: "Profile: \(profileName)")))
@@ -204,8 +204,9 @@ struct SidebarView: View {
         profile?.name ?? String(localized: "profiles.guest", defaultValue: "Guest")
     }
 
-    /// The avatar's circle: a little smaller than the row, inside the 66 pt platter.
-    private static var avatarSize: CGFloat { CGFloat(SpacingToken.controlMin.value) }
+    /// The avatar's circle, in the icons' 40 pt column: a system row is 66 pt and keeps its content
+    /// inside its own padding, so a larger picture was cut off.
+    private static var avatarSize: CGFloat { CGFloat(SpacingToken.faviconRow.value) }
 
     private var newTabRow: some View {
         Button {
@@ -217,7 +218,6 @@ struct SidebarView: View {
                 Spacer(minLength: 0)
             }
         }
-        .buttonStyle(SidebarRowStyle())
         .disabled(moving != nil)
         .focused($focus, equals: .newTab)
         .accessibilityIdentifier("sidebar.newTab")
@@ -239,7 +239,6 @@ struct SidebarView: View {
                 Spacer(minLength: 0)
             }
         }
-        .buttonStyle(SidebarRowStyle())
         .disabled(moving != nil)
         .focused($focus, equals: row)
         .accessibilityIdentifier(identifier)
@@ -253,24 +252,32 @@ struct SidebarView: View {
             .accessibilityHidden(true)
     }
 
+    /// The current tab's wash: the accent at 18%, in the shape of the system's focus platter, a
+    /// capsule.
+    private static var wash: some View {
+        Capsule().fill(Theme.accent.opacity(FocusToken.selectedWash.value))
+    }
+
     /// The space between a row's icon and its title.
     private static var labelGap: CGFloat { CGFloat(SpacingToken.md.value + SpacingToken.xs.value) }
 
     // MARK: The tab rows
 
     private var tabList: some View {
-        ScrollView {
-            VStack(spacing: SpacingToken.xs.value) {
-                ForEach(shown) { tab in
-                    tabRow(tab)
-                        .focused($focus, equals: .tab(tab.id))
-                        .transition(.opacity)
-                }
+        List {
+            ForEach(shown) { tab in
+                tabRow(tab)
+                    .focused($focus, equals: .tab(tab.id))
+                    // The current tab's accent wash, behind the row; focus draws the system's
+                    // platter over it.
+                    .listRowBackground(
+                        tab.id == tabManager.selectedTab?.id
+                            ? Self.wash : nil)
             }
-            // Room for the focused row's lift inside the clipped list.
-            .padding(.horizontal, SpacingToken.md.value)
-            .padding(.vertical, SpacingToken.sm.value)
         }
+        .modifier(SystemRows(inset: width.inset))
+        // The gap the list leaves between its own rows, above the first as well.
+        .padding(.top, SystemRows.rowGap)
         .focusSection()
         .defaultFocus($focus, openingFocus)
         .frame(maxHeight: .infinity)
@@ -288,7 +295,6 @@ struct SidebarView: View {
         } label: {
             rowLabel(tab, isLifted: isLifted)
         }
-        .buttonStyle(SidebarRowStyle(isCurrent: tab.id == tabManager.selectedTab?.id, isLifted: isLifted))
         // While a row is carried, it is the only thing focus can be on, so Up and Down move it.
         .disabled(moving != nil && !isLifted)
         .contextMenu {
@@ -467,48 +473,55 @@ private struct TabRowIcon: View {
     }
 }
 
-/// A sidebar row: 66 pt high, its content 28 pt inside a platter with the `lg` corner, so the icon
-/// lines up with the safe area (DESIGN.md, Shapes and Layout). Nothing behind it at rest; the
-/// current tab has the accent's 18% wash; focus is a light platter with dark content and a small
-/// lift; a row lifted by Move lifts further. Rows sit on the panel's glass and draw none of their own.
-struct SidebarRowStyle: ButtonStyle {
-    var isCurrent = false
-    var isLifted = false
+/// The sidebar's rows are the system's own list rows (DESIGN.md, Focus: the system's focus effects).
+/// The system draws the focus platter and its lift, and the copy it lifts under a held menu; the
+/// app draws only the resting content and the current tab's accent wash. A row drawn by hand lost
+/// its platter when the held menu took focus, and the system's lifted copy then showed its title a
+/// second time beside it (simulator, 2026-11-14).
+private struct SystemRows: ViewModifier {
+    /// The panel's padding on each side of its content.
+    let inset: CGFloat
 
-    func makeBody(configuration: Configuration) -> some View {
-        RowBody(configuration: configuration, isCurrent: isCurrent, isLifted: isLifted)
+    func body(content: Content) -> some View {
+        content
+            .listStyle(.plain)
+            // A list row puts its content 20 pt inside its platter (measured in the tvOS 27.2
+            // simulator), so the list sits that much outside the content and every glyph starts on
+            // the content edge, the safe area.
+            .padding(.horizontal, inset - Self.rowContentInset)
+            .font(.body)
     }
 
-    private struct RowBody: View {
-        let configuration: ButtonStyleConfiguration
-        let isCurrent: Bool
-        let isLifted: Bool
-        @Environment(\.isFocused) private var isFocused
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    static let rowContentInset: CGFloat = 20
+    /// The space a plain list leaves between two rows, measured the same way.
+    static let rowGap: CGFloat = 14
+}
 
-        var body: some View {
-            configuration.label
-                .font(.body)
-                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
-                .padding(.horizontal, RadiusToken.lg.radius)
-                .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value, alignment: .leading)
-                .background {
-                    if isFocused {
-                        RadiusToken.lg.shape.fill(Color.white)
-                    } else if isCurrent {
-                        RadiusToken.lg.shape.fill(Theme.accent.opacity(FocusToken.selectedWash.value))
-                    }
-                }
-                .shadow(
-                    color: isFocused ? Theme.color(.scrimModal) : .clear, radius: isLifted ? 24 : 10,
-                    y: isLifted ? 14 : 6
-                )
-                .scaleEffect(
-                    configuration.isPressed ? 0.98 : isFocused && !reduceMotion ? (isLifted ? 1.03 : 1.015) : 1
-                )
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isFocused)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isLifted)
-                .contentShape(RadiusToken.lg.shape)
-        }
+/// Rows that never scroll (New Tab, the profile, the pinned block): a list of the system's rows of
+/// a fixed height, so the tab list between them takes the rest.
+private struct RowGroup<Content: View>: View {
+    let rows: Int
+    let inset: CGFloat
+    /// Room the list reaches past its rows, above and below, for the focused platter's lift, which
+    /// the list would otherwise cut off. It overlaps what is around the group, so the rows stay where
+    /// they are. The pinned block's list reaches out over the bottom safe area: stopping near it,
+    /// tvOS drew Settings dimmed and cut its platter off (27.2 simulator, 2026-11-14; why is not
+    /// known, and room past the top of the profile row dimmed that row instead).
+    var above: CGFloat = SystemRows.rowGap / 2
+    var below: CGFloat = SystemRows.rowGap / 2
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List { content }
+            .modifier(SystemRows(inset: inset))
+            .scrollDisabled(true)
+            .contentMargins(.top, above, for: .scrollContent)
+            .contentMargins(.bottom, below, for: .scrollContent)
+            .frame(
+                height: CGFloat(SpacingToken.rowHeight.value) * CGFloat(rows) + SystemRows.rowGap * CGFloat(rows - 1)
+                    + above + below
+            )
+            .padding(.top, -above)
+            .padding(.bottom, -below)
     }
 }

@@ -6518,16 +6518,6 @@
         }
       }
     },
-    "Profile" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profil"
-          }
-        }
-      }
-    },
     "Profiles" : {
       "localizations" : {
         "tr" : {

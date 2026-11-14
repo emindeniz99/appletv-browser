@@ -1311,7 +1311,12 @@ History and Settings pinned at the bottom.
   A long title truncates: SwiftUI's `Text` has no marquee on tvOS.
 - **Size.** The panel is 640 pt wide at x 40 and y 30, its content 560 pt
   from the 80 pt safe area; the narrow one is 490 and 410
-  (`SidebarWidth`). Rows are 616 pt platters with their content 28 pt in.
+  (`SidebarWidth`). The rows are the system's own list rows (`SystemRows`),
+  66 pt high and 14 pt apart: the system draws the focus platter, a
+  capsule, and the app only the resting content and the current tab's
+  accent wash. A list row puts its content 20 pt inside it, so the lists
+  sit 20 pt outside the content: rows are 600 pt from x 60, and every icon
+  starts on the 80 pt safe area.
   With one profile eight tab rows fit above the pinned block, seven with
   the profile row; one cut off there says the list scrolls.
 - **The switch** is All Tabs' `SegmentSwitch`, now on one capsule track
@@ -1350,14 +1355,24 @@ History and Settings pinned at the bottom.
   sidebar open with focus on the next row; Move carried a row two places
   down. A paired phone's session listed every row's items under it and
   its press of a row's Close Tab closed that tab, the sidebar still open.
-  Two faults remain. The first Select after a held menu closes is lost,
-  in All Tabs too
+  The first Select after a held menu closes is lost, in All Tabs too
   ([`2026-11-14-select-lost-after-held-menu.md`](bugs/2026-11-14-select-lost-after-held-menu.md)).
-  And while the held menu is open the row under it
-  shows its title twice: the row loses focus and with it the platter it
-  draws itself, and the system's lifted copy sits a little apart from it.
-  All Tabs' cards, which use the system's focus effect, keep their look.
-  Both are to be checked on the TV.
+- **The glass is a layer behind the rows.** With `glassEffect` on the
+  panel itself, its rows inside the glass, a held menu lifted the system's
+  copy of a row and left the row drawn as well, so its title showed twice,
+  a little apart. With rows the app drew itself and with the system's list
+  rows alike; History's rows, on a solid backdrop, never did it. Drawn as a
+  background shape (`Color.clear.glassEffect(…)`) with the rows above it,
+  the held row is the system's one lifted copy.
+- **The rows at the screen's top and bottom.** Two more things the
+  simulator showed, whose cause is not known. With the window's safe area
+  passed down, the profile row's list, stopping on the top of the safe
+  area, was drawn dimmed; the sidebar's host takes no safe area
+  (`safeAreaRegions = []`), since the view places everything from the
+  screen's edges anyway. And the pinned block's list, ending on the bottom
+  of the safe area, dimmed Settings and cut its focus platter off; its list
+  now reaches 60 pt past Settings, over the safe area. Each fixed group of
+  rows reaches 7 pt past its rows for the platter's lift.
 
 ### This Site
 
