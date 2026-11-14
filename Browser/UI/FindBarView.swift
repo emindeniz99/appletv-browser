@@ -37,7 +37,7 @@ struct FindBarView: View {
             HStack(spacing: 24) {
                 Image(systemName: "text.magnifyingglass")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .accessibilityHidden(true)
                 TextField("Find on Page", text: $text)
                     .focused($fieldFocused)
@@ -47,7 +47,7 @@ struct FindBarView: View {
                     .frame(width: 720)
                 Text(status)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
                     .frame(minWidth: 150)
                 Spacer(minLength: 0)
                 Button {

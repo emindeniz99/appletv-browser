@@ -24,7 +24,7 @@ struct ExtensionCommandsSection: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(command.title)
-                                Text(command.extensionName).font(.caption).foregroundStyle(.secondary)
+                                Text(command.extensionName).font(.caption).foregroundStyle(Theme.color(.secondary))
                             }
                             Spacer()
                             if command.checked == true { Image(systemName: "checkmark") }

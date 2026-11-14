@@ -53,7 +53,7 @@ struct ProfileEditView: View {
                 .onSubmit(saveName)
                 .accessibilityIdentifier("profiles.edit.name")
             } footer: {
-                if let problem { Text(verbatim: problem).foregroundStyle(.red) }
+                if let problem { Text(verbatim: problem).foregroundStyle(Theme.color(.destructive)) }
             }
 
             Section(String(localized: "profiles.avatar", defaultValue: "Picture")) {

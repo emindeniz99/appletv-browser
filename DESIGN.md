@@ -470,6 +470,9 @@ Rules:
   labels on white 60% over a black page to 7.4:1. Stage 7 checks on the TV
   how light the tint can go while a white label holds 4.5:1 over a white
   page.
+- **A glyph on `badge-disc` keeps its Dark value in Light.** The disc is
+  black 60% in both appearances, so the favourite star on it is always
+  `#FFD60A`; the Light star measured 1.1:1 there (stage 7 audit, L7).
 - **A monogram's letter follows the same black-or-white rule** as an
   accent label. Today a white letter sits on the yellow `monogram-8`.
 - **A host that is not a name** (an IP address, `localhost`) gets a globe
@@ -1285,7 +1288,9 @@ are being built separately.
 
 - **Larger Text (tvOS 27).** All text uses text styles. At the
   accessibility sizes shelves drop columns: site tiles 6 → 4, page cards
-  4 → 3, text cells 3 → 2. A row whose value no longer fits puts the value
+  4 → 3, text cells 3 → 2, and each cell takes the width of its new column
+  (`GridCell`). A badge on a picture (the favourite star) grows no further
+  than the largest size that is not an accessibility size. A row whose value no longer fits puts the value
   under the label. The toolbar keeps its size and truncates the host.
   Below tvOS 27 the sizes are the table's. At the accessibility sizes a
   list panel drops its picture and the explanation starts at the list's
@@ -1293,14 +1298,26 @@ are being built separately.
 - **Light and Dark.** Stages 1 to 6 check Dark with each setting below.
   Stage 7 turns Light on and checks it once, on the finished screens.
 - **Reduce Transparency.** The system draws its glass frosted or opaque.
-  A surface we tint uses `chrome-opaque` with a `hairline` edge.
+  A surface we tint uses `chrome-opaque` with a `hairline` edge. So does
+  a panel of our own over a dimmed screen (the TV-only questions, the
+  shared link's question: `panelSurface`), in place of its material.
 - **Increase Contrast.** Chrome gets a `hairline-contrast` edge,
   `secondary` text becomes 80% of `primary`, and the selected wash gains
-  a 2 pt accent outline.
+  a 2 pt accent outline. The first two are in the tokens themselves
+  (`ColorToken.value(in:increasedContrast:)`): every `secondary` text and
+  every `hairline` edge follows the setting. Cards, tiles and plates get a
+  2 pt edge (`surfaceEdge`).
+- **Cards in Light.** A white card or icon plate on `neutral` is 1.1:1, so
+  in Light it has a 1 pt `hairline` edge. In Dark a card has no edge
+  unless Increase Contrast is on.
 - **Reduce Motion.** No lift or growth: focus cross-fades to the
   highlighted look. The toolbar and the pill fade in and out and do not
   morph. Shelves do not ease. The smart-focus highlight cross-fades. A
-  list panel's explanation changes without the cross-fade.
+  list panel's explanation changes without the cross-fade. Motion the app
+  draws by hand follows `MotionPolicy`: Tab History's dots and the profile
+  picker's circles keep their size on focus, Tab History's nudge at an
+  edge and its camera's glide stop, and cards, rows and shelves that change
+  are put in place at once.
 - **VoiceOver.** Every toolbar control has a name and, for a switch, a
   value. On a page VoiceOver uses smart focus and speaks the focused
   element's name, as Links mode does today.
@@ -1335,8 +1352,13 @@ Built in stage 1.
   dependency-free file, transcribes this front matter, with the Light and
   the Dark value of every colour. The app and the UIKit host read it.
   `Browser/UI/Components.swift`'s `Theme` is a thin SwiftUI and UIKit
-  mapping over it, and is the one place that says which appearance the app
-  draws (Dark until stage 7). The Top Shelf extension reads no tokens; the
+  mapping over it. Its colours are dynamic: each resolves for the
+  appearance and contrast of the view that draws it, so a UIKit view that
+  set one once follows a change (a layer's `CGColor` does not, and is set
+  again on a trait change: `Theme.cgColor`). The windows stay forced Dark
+  (`Theme.appearance`, the Info.plist) until design stage 7 part B;
+  `-WBAppearance light|dark|system` overrides that for one launch
+  ([`testing.md`](docs/testing.md)). The Top Shelf extension reads no tokens; the
   app draws its pictures (`TopShelfPublisher`) from them since stage 3.
 - `DesignTokensTests` parses this file's front matter and compares it with
   the module in both directions. `zoom.default-page-zoom` is the exception:
@@ -1347,9 +1369,12 @@ Built in stage 1.
   (`cornerRadius: 24`) in `Browser/` and `TopShelf/`. The few uses that
   stay (icon art drawn at a fraction of its tile) are listed, with the
   reason, in `scripts/lint/design-tokens.allow`.
-- Not covered by that lint: named system colours (`.white`, `.purple`) and
-  the system's `.secondary`. The screens that still use them are restyled
-  in the stages that rebuild them.
+- Since design stage 7 part A the same lint fails on a system colour:
+  `.secondary`, `.tertiary`, `.white`, `.black` and the named hues, bare or
+  as `Color.` and `UIColor.`. The stage 6 chrome is exempt from that rule
+  until part B restyles it (`PART_B_FILES` in the script); the uses that
+  stay (a QR code's white, a web page's own background, subtitles' black
+  outline) are in the allow list with their reasons.
 - A change that needs a new colour, size or radius edits this file in the
   same commit.
 - Copies: `Browser/UI/TVDialog.swift` keeps its own numbers, because it

@@ -29,26 +29,26 @@ struct PhoneRemoteView: View {
                         if let address = remote.address {
                             Text(address)
                                 .font(.body)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.color(.secondary))
                         } else if remote.failed {
                             Text("The remote could not start. Try again later.")
                                 .font(.body)
-                                .foregroundStyle(.yellow)
+                                .foregroundStyle(Theme.color(.warning))
                         } else if remote.network == .shared, remote.secureFailed {
                             Text("The protected connection could not start. Try again later.")
                                 .font(.body)
-                                .foregroundStyle(.yellow)
+                                .foregroundStyle(Theme.color(.warning))
                         }
                         networkChoice
                         Text(
                             "Anyone who scans this code can control the browser and read the buttons and lists on its screens while the app is open. Private tabs are never shown on the phone."
                         )
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                         if remote.phones > 0 {
                             Label("\(remote.phones) connected", systemImage: "iphone")
                                 .font(.caption)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Theme.color(.positive))
                         }
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
@@ -69,7 +69,7 @@ struct PhoneRemoteView: View {
                             "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone."
                         )
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                         HStack(spacing: 30) {
                             Button("Turn On") { remote.setOn(true) }
                             Button("Done", action: dismiss)
@@ -116,7 +116,7 @@ struct PhoneRemoteView: View {
                                 .font(.caption)
                             Text(choice.about)
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.color(.secondary))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -130,7 +130,7 @@ struct PhoneRemoteView: View {
             if !PhoneRemote.offersSharedNetwork {
                 Text(PhoneRemoteNetwork.noPublicPage)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
             }
         }
     }
@@ -156,12 +156,13 @@ struct PhoneRemoteView: View {
             }
         } else {
             RadiusToken.lg.shape
-                .fill(.white.opacity(0.08))
+                .fill(Theme.color(.surfaceRaised))
+                .surfaceEdge(RadiusToken.lg.shape)
                 .frame(width: 500, height: 500)
                 .overlay {
                     Image(systemName: "iphone.gen3.radiowaves.left.and.right")
                         .font(.title).imageScale(.large)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.color(.secondary))
                 }
                 .accessibilityHidden(true)
         }

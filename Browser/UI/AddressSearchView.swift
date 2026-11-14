@@ -125,6 +125,7 @@ struct AddressSearchResults: View {
     @State private var local: [SiteMatch] = []
     /// How many times the typed words are on the page; nil until counted.
     @State private var pageMatches: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -164,7 +165,7 @@ struct AddressSearchResults: View {
         if !library.favorites.isEmpty {
             SectionHeader(title: "Favorites")
             LazyVGrid(
-                columns: StartPageGrid.columns(StartPageShelf.siteTileColumns, width: StartPageGrid.siteTileWidth),
+                columns: StartPageGrid.columns(.siteTile, typeSize),
                 alignment: .leading, spacing: StartPageGrid.gutter
             ) {
                 ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in

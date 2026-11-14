@@ -41,6 +41,8 @@ struct TabHistoryView: View {
     @State private var focusKey: TabHistoryMap.Key?
     @State private var query = ""
     @State private var bump: TabHistoryMap.Direction?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motion: MotionPolicy { MotionPolicy(reduceMotion: reduceMotion) }
     /// The search field keeps taking focus while its keyboard is up (focus is then off the panel).
     @State private var searching = false
     /// The query changed while the keyboard was up: focus goes to the latest match on the way back.
@@ -86,7 +88,7 @@ struct TabHistoryView: View {
         } content: {
             if tree.nodes.isEmpty {
                 Text("Pages this tab opens will appear here.")
-                    .font(.body).foregroundStyle(.secondary)
+                    .font(.body).foregroundStyle(Theme.color(.secondary))
             } else {
                 VStack(alignment: .leading, spacing: 20) {
                     mapArea.frame(height: 540)
@@ -114,7 +116,7 @@ struct TabHistoryView: View {
     private var header: some View {
         HStack(spacing: 24) {
             Text(summary)
-                .font(.body).foregroundStyle(.secondary).lineLimit(1)
+                .font(.body).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
                 .fixedSize()
                 .accessibilityIdentifier("tabHistory.summary")
             if isPrivate {
@@ -165,7 +167,7 @@ struct TabHistoryView: View {
                 }
                 ForEach(marks, id: \.column) { mark in
                     Text(Self.dayName(mark.date))
-                        .font(.caption2).foregroundStyle(.tertiary)
+                        .font(.caption2).foregroundStyle(Theme.color(.secondary))
                         .fixedSize()
                         .offset(x: camera.x(mark.column) - Self.columnWidth / 2 + 12, y: 4)
                         .accessibilityHidden(true)
@@ -188,8 +190,8 @@ struct TabHistoryView: View {
                 .accessibilityLabel(focusedLabel)
                 .accessibilityValue(focusedValue)
             }
-            .animation(.easeOut(duration: 0.2), value: focusKey)
-            .animation(.easeOut(duration: 0.2), value: expanded)
+            .animation(motion.animation(.easeOut(duration: 0.2)), value: focusKey)
+            .animation(motion.animation(.easeOut(duration: 0.2)), value: expanded)
         }
         .clipped()
     }
@@ -256,12 +258,14 @@ struct TabHistoryView: View {
         // The dot is the view, so `position` puts its centre on the line; the label and the Now
         // chip hang off it.
         return dot(item, node: node, isFocused: isFocused, isCurrent: isCurrent)
-            .scaleEffect(isFocused ? 1.32 : 1)
+            .scaleEffect(motion.focusScale(1.32, isFocused: isFocused))
             .offset(bumpOffset(isFocused))
             .overlay {
                 Text(item.isPill ? (node.map { URLResolver.displayHost($0.url) } ?? "") : (node.map(Self.title) ?? ""))
                     .font(.caption2)
-                    .foregroundStyle(isCurrent || layout.forks.contains(item.node) ? .secondary : .tertiary)
+                    // `secondary` for every label: the system's tertiary was 2.8:1 in Light, and the
+                    // current page and the forks stand out by their dots.
+                    .foregroundStyle(Theme.color(.secondary))
                     .lineLimit(1)
                     .frame(width: item.isPill ? 200 : 150)
                     .offset(y: 60)
@@ -311,7 +315,7 @@ struct TabHistoryView: View {
                             isFocused ? Theme.color(.primary) : Theme.color(.hairlineContrast),
                             style: StrokeStyle(lineWidth: 3, dash: [6, 6])))
                 Text(verbatim: "··· \(item.ids.count)")
-                    .font(.caption).foregroundStyle(isFocused ? .primary : .secondary)
+                    .font(.caption).foregroundStyle(Theme.color(isFocused ? .primary : .secondary))
             }
             .frame(width: 120, height: 72)
             .shadow(color: isFocused ? Theme.color(.scrimModal) : .clear, radius: 18, y: 12)
@@ -335,10 +339,10 @@ struct TabHistoryView: View {
     private func bumpOffset(_ isFocused: Bool) -> CGSize {
         guard isFocused, let bump else { return .zero }
         switch bump {
-        case .left: return CGSize(width: -10, height: 0)
-        case .right: return CGSize(width: 10, height: 0)
-        case .up: return CGSize(width: 0, height: -10)
-        case .down: return CGSize(width: 0, height: 10)
+        case .left: return CGSize(width: -motion.nudge(10), height: 0)
+        case .right: return CGSize(width: motion.nudge(10), height: 0)
+        case .up: return CGSize(width: 0, height: -motion.nudge(10))
+        case .down: return CGSize(width: 0, height: motion.nudge(10))
         }
     }
 
@@ -361,6 +365,7 @@ struct TabHistoryView: View {
         .padding(.horizontal, 34)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.color(.surfaceRaised), in: RadiusToken.lg.shape)
+        .surfaceEdge(RadiusToken.lg.shape)
     }
 
     /// The page's snapshot, else its site's colour and letter.
@@ -385,7 +390,7 @@ struct TabHistoryView: View {
     private func pageDetail(_ node: NavigationTree.Node) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Self.title(node)).font(.headline).lineLimit(1)
-            Text(node.url.absoluteString).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(node.url.absoluteString).font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
             HStack(spacing: 14) {
                 relationChip(node.id)
                 relationText(node.id)
@@ -396,7 +401,7 @@ struct TabHistoryView: View {
                     Text("\(node.revisits.count + 1) visits, last \(Self.when(node.lastVisited))")
                 }
             }
-            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .font(.caption).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tabHistory.detail")
@@ -408,10 +413,10 @@ struct TabHistoryView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(pillTitle(item)).font(.headline).lineLimit(1)
             Text(verbatim: "\(first.map(Self.title) ?? "")  →  \(last.map(Self.title) ?? "")")
-                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
             if let first, let last {
                 Text(verbatim: "\(Self.when(first.opened)) – \(Self.when(last.opened))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.color(.secondary))
             }
         }
         .accessibilityElement(children: .combine)
@@ -473,7 +478,7 @@ struct TabHistoryView: View {
             if searchReachable && focus == .map { hint("▲", Text("Search")) }
             hint("‹", query.isEmpty ? Text("Close") : Text("Clear Search"))
         }
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption).foregroundStyle(Theme.color(.secondary))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tabHistory.hints")
     }

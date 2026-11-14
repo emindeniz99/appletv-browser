@@ -1,4 +1,4 @@
-# Fixed font sizes the design-tokens lint would refuse, kept on purpose; checked by
+# Literals and system colours the design-tokens lint would refuse, kept on purpose; checked by
 # scripts/lint/design-tokens.py: path | the line, trimmed. Each entry covers one occurrence; the
 # comment above it says why.
 
@@ -12,3 +12,38 @@ Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: 
 # Icon art: a list panel's picture is one SF Symbol drawn at the size of its plate
 # (`settings-symbol`), part of the picture, not text that Larger Text should grow.
 Browser/UI/Components.swift | .font(.system(size: SpacingToken.settingsSymbol.value))
+
+# System colours the system-colour rule would refuse, kept on purpose.
+
+# A site icon is drawn for a white page, so it keeps a white plate in both appearances; in Light the
+# tile draws an edge round it (`surfaceEdge`). The Top Shelf draws the same plate.
+Browser/UI/Components.swift | private static let plate = Color.white
+Browser/Store/TopShelfPublisher.swift | .fill(.white)
+
+# A QR code needs its quiet zone in white to scan, whatever the appearance.
+Browser/UI/PageQRCodeView.swift | .background(.white, in: RadiusToken.lg.shape)
+Browser/UI/PhoneRemoteView.swift | .background(.white, in: RadiusToken.lg.shape)
+
+# A web page's own background before it paints: white, or black with Dark Pages on. It is the page's
+# colour, not the app's, and stays so in both appearances (DESIGN.md, Colors: the web page keeps its
+# own colours).
+Browser/Browser/BrowserTab.swift | webView?.pageBackgroundColor = darkened ? .black : .white
+Browser/Engine/BrowserWebView.swift | backgroundColor = .black
+Browser/Engine/BrowserWebView.swift | engineView.backgroundColor = .white
+Browser/Extensions/ExtensionPageController.swift | engineView.backgroundColor = .white
+
+# Subtitles over a video: a black shadow and outline under white text, as AVKit draws them.
+Browser/Video/NativeVideoPlayer.swift | shadow.shadowColor = UIColor.black.withAlphaComponent(0.9)
+Browser/Video/NativeVideoPlayer.swift | attributes[.strokeColor] = UIColor.black
+
+# The accent swatch's ring: a mid grey that shows on the white focus platter (Classic's white dot)
+# and on either backdrop. No token is a mid grey in both appearances.
+Browser/UI/SettingsView.swift | Circle().fill(color).overlay(Circle().strokeBorder(.gray.opacity(0.6), lineWidth: 2))
+
+# Design stage 7 part B. The old menu's buttons (`ChromeButton`, used only by BrowserMenuView, which
+# stage 6's last branch deletes) and the purple private pill (L5: Private is grey, with the word).
+Browser/UI/Components.swift | var tint: Color = .white
+Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
+Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
+Browser/UI/Components.swift | .foregroundStyle(.white)
+Browser/UI/Components.swift | .background(Color.purple, in: Capsule())

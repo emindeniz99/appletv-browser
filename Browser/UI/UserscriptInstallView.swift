@@ -60,7 +60,7 @@ struct UserscriptInstallView: View {
             case .loading:
                 VStack(spacing: 30) {
                     ProgressView()
-                    Text(url?.absoluteString ?? "").foregroundStyle(.secondary).lineLimit(2)
+                    Text(url?.absoluteString ?? "").foregroundStyle(Theme.color(.secondary)).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
@@ -135,9 +135,11 @@ struct UserscriptInstallView: View {
                         Text("Edited on the phone: what it may do has changed. Check it before you save.")
                     } else if let old = prepared.replaces {
                         Text("Replaces version \(old.version). Its settings and stored data stay.")
-                        if old.isEdited { Text("The edits made on the phone are replaced.").foregroundStyle(.orange) }
+                        if old.isEdited {
+                            Text("The edits made on the phone are replaced.").foregroundStyle(Theme.color(.warning))
+                        }
                     }
-                    if let installError { Text(installError).foregroundStyle(.red) }
+                    if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                 }
             }
 
@@ -147,16 +149,16 @@ struct UserscriptInstallView: View {
                 }
                 ForEach(Self.capped(metadata.matches + metadata.includes), id: \.self) { Text($0).infoRow() }
                 ForEach(Self.capped(metadata.excludes + metadata.excludeMatches), id: \.self) { pattern in
-                    Text("Except \(pattern)").foregroundStyle(.secondary).infoRow()
+                    Text("Except \(pattern)").foregroundStyle(Theme.color(.secondary)).infoRow()
                 }
                 let hidden =
                     Self.hiddenCount(metadata.matches + metadata.includes)
                     + Self.hiddenCount(metadata.excludes + metadata.excludeMatches)
                 if hidden > 0 {
-                    Text("And \(hidden) more patterns").foregroundStyle(.secondary).infoRow()
+                    Text("And \(hidden) more patterns").foregroundStyle(Theme.color(.secondary)).infoRow()
                 }
                 ForEach(matcher.invalid, id: \.self) { pattern in
-                    Text("Ignored, not a valid pattern: \(pattern)").foregroundStyle(.orange).infoRow()
+                    Text("Ignored, not a valid pattern: \(pattern)").foregroundStyle(Theme.color(.warning)).infoRow()
                 }
                 LabeledContent("When", value: runAtText(metadata.runAt))
                 LabeledContent(
@@ -174,13 +176,18 @@ struct UserscriptInstallView: View {
                     ForEach(metadata.grants, id: \.self) { grant in
                         let name = UserscriptMetadata.functionName(grant)
                         if let name, metadata.unsupportedGrants.contains(name) {
-                            Text("\(grant) — not supported, does nothing").foregroundStyle(.orange).infoRow()
+                            Text("\(grant) — not supported, does nothing").foregroundStyle(Theme.color(.warning))
+                                .infoRow()
                         } else if name == "GM_setClipboard" {
-                            Text("\(grant) — does nothing: Apple TV has no clipboard").foregroundStyle(.secondary)
-                                .infoRow()
+                            Text("\(grant) — does nothing: Apple TV has no clipboard").foregroundStyle(
+                                Theme.color(.secondary)
+                            )
+                            .infoRow()
                         } else if name == "GM_download" {
-                            Text("\(grant) — refused: Apple TV has nowhere to keep files").foregroundStyle(.secondary)
-                                .infoRow()
+                            Text("\(grant) — refused: Apple TV has nowhere to keep files").foregroundStyle(
+                                Theme.color(.secondary)
+                            )
+                            .infoRow()
                         } else {
                             Text(grant).infoRow()
                         }
@@ -206,7 +213,7 @@ struct UserscriptInstallView: View {
                                 ? String(localized: "Any website")
                                 : host == "self" ? String(localized: "The page's own site") : host
                         )
-                        .foregroundStyle(host == "*" ? .orange : .primary)
+                        .foregroundStyle(Theme.color(host == "*" ? .warning : .primary))
                         .infoRow()
                     }
                 }
@@ -233,18 +240,22 @@ struct UserscriptInstallView: View {
                         value: resource.file.data.count.formatted(.byteCount(style: .file)))
                 }
                 ForEach(prepared.missingResources, id: \.self) { name in
-                    Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(.orange)
-                        .infoRow()
+                    Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(
+                        Theme.color(.warning)
+                    )
+                    .infoRow()
                 }
                 if let source = prepared.sourceURL, let curated = CuratedUserscript.reviewed(source) {
                     if curated.reviewedSHA256 == prepared.sha256 {
-                        Text("The same file we reviewed (version \(curated.reviewedVersion)).").foregroundStyle(.green)
-                            .infoRow()
+                        Text("The same file we reviewed (version \(curated.reviewedVersion)).").foregroundStyle(
+                            Theme.color(.positive)
+                        )
+                        .infoRow()
                     } else {
                         Text(
                             "Not the file we reviewed (version \(curated.reviewedVersion)): AdGuard has changed it since."
                         )
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.color(.warning))
                         .infoRow()
                     }
                 }

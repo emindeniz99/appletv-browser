@@ -31,6 +31,7 @@ struct SiteSettingsForm: View {
     @State private var confirmClear = false
     @State private var confirmReset = false
     @State private var showPrivacy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var status: String?
 
     init(
@@ -319,14 +320,15 @@ struct SiteSettingsForm: View {
     private var moreSection: some View {
         Section {
             Button {
-                withAnimation { showPrivacy.toggle() }
+                // The rows unfold in place; under Reduce Motion they appear at once.
+                withAnimation(MotionPolicy(reduceMotion: reduceMotion).animation(.default)) { showPrivacy.toggle() }
             } label: {
                 HStack {
                     Text("Privacy & Security")
                     Spacer()
-                    Text(privacySummary).foregroundStyle(.secondary)
+                    Text(privacySummary).foregroundStyle(Theme.color(.secondary))
                     Image(systemName: showPrivacy ? "chevron.up" : "chevron.down")
-                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                        .foregroundStyle(Theme.color(.secondary)).accessibilityHidden(true)
                 }
             }
             .accessibilityValue(showPrivacy ? Text("Shown") : Text("Hidden"))
@@ -428,7 +430,7 @@ struct SiteSettingsForm: View {
             Text("Data")
         } footer: {
             if let status {
-                Text(status).foregroundStyle(.green)
+                Text(status).foregroundStyle(Theme.color(.positive))
             } else if isPrivate {
                 Text(
                     "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs."
@@ -495,7 +497,7 @@ struct WebsiteSettingsView: View {
         Form {
             if items.isEmpty {
                 Text("No website has settings of its own. Choose them in This Site, in the menu over a page.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.color(.secondary))
             }
             ForEach(items) { item in
                 if let url = WebsiteSettingsIndex.url(forSite: item.site) {
@@ -510,7 +512,7 @@ struct WebsiteSettingsView: View {
                             Text(item.site)
                             Text(item.kinds.map(Self.name).joined(separator: ", "))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.color(.secondary))
                         }
                     }
                     .contextMenu {

@@ -743,6 +743,12 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
    opens it in this tab and takes it off the list.
 
+At the accessibility text sizes a row drops a column and each cell takes the
+room (`GridCell` in BrowserCore, tested there): site tiles six to four, page
+cards four to three, text cells three to two, here, in Bookmarks, on the search
+screen and in All Tabs. The favourites' limits keep counting the default
+columns.
+
 A shelf with nothing in it is not drawn. A private tab shows Favorites only,
 under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
@@ -791,7 +797,10 @@ tile that a 132-point icon takes in a 260-point cell. A video is a 16:9 card:
 the page's picture, else the same tile; tvOS draws the progress bar and the
 title. The carousel's caption uses the text styles (Title 1, Headline,
 Callout, with the size pinned so Larger Text does not redraw a picture that is
-drawn once) and takes its ink from the tile's colour by contrast.
+drawn once) and takes its ink from the tile's colour by contrast. For the same
+reason a picture is drawn in one appearance, `Theme.appearance` (Dark), whatever
+the app's windows draw: the tokens' colours are dynamic and would otherwise take
+the renderer's.
 
 #### The error screen
 
