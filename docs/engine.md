@@ -1350,9 +1350,10 @@ History and Settings pinned at the bottom.
   sidebar open with focus on the next row; Move carried a row two places
   down. A paired phone's session listed every row's items under it and
   its press of a row's Close Tab closed that tab, the sidebar still open.
-  Two faults remain. The first Select after a held menu closes did
-  nothing, in the sidebar (dropping a lifted row) and in All Tabs alike;
-  the second worked. And while the held menu is open the row under it
+  Two faults remain. The first Select after a held menu closes is lost,
+  in All Tabs too
+  ([`2026-11-14-select-lost-after-held-menu.md`](bugs/2026-11-14-select-lost-after-held-menu.md)).
+  And while the held menu is open the row under it
   shows its title twice: the row loses focus and with it the platter it
   draws itself, and the system's lifted copy sits a little apart from it.
   All Tabs' cards, which use the system's focus effect, keep their look.
