@@ -187,9 +187,10 @@ final class BlocklistLibrary {
         Task { await convertMyFiltersIfMissing() }
     }
 
-    /// After a profile is deleted (`Profiles.delete`): the compiled lists, converted groups and
-    /// advanced-rule engines only that profile used go.
-    func profileDeleted() {
+    /// After a profile is deleted (`Profiles.delete`) or restored: the compiled lists, converted
+    /// groups and advanced-rule engines only a deleted profile used go, and what a restored one
+    /// uses is made again. Caches only: a restored profile's choices are in its own suite.
+    func profilesChanged() {
         pruneConvertedGroups()
         apply()
     }

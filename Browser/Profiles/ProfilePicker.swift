@@ -311,15 +311,34 @@ enum ProfileActions {
         }
     }
 
-    /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone). The active
-    /// profile is left for the default one first, so its store is closed; a default profile with a
-    /// PIN opens behind the locked picker (`ProfileOpening.afterDeleting`).
+    /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone): it goes to
+    /// Recently Deleted with its data, and from every Apple TV that syncs. The active profile is
+    /// left for the default one first, so its store is closed; a default profile with a PIN opens
+    /// behind the locked picker (`ProfileOpening.afterDeleting`).
     static func delete(_ id: String) async {
-        if id == ProfileContext.current.id, let window {
-            let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
-            await ProfileSwitch.open(next.id, in: window, locked: next.locked)
-        }
-        _ = await Profiles.shared.delete(id)
-        BlocklistLibrary.shared.profileDeleted()
+        await leave(id)
+        Profiles.shared.delete(id)
+        BlocklistLibrary.shared.profilesChanged()
+    }
+
+    /// Deletes profile `id` for good, keeping nothing: another Apple TV deleted it, or Delete Now
+    /// in Recently Deleted.
+    static func deleteForGood(_ id: String) async {
+        await leave(id)
+        _ = await Profiles.shared.deleteForGood(id)
+        BlocklistLibrary.shared.profilesChanged()
+    }
+
+    /// Restores profile `id` from Recently Deleted (its PIN, if it has one, was typed first).
+    static func restore(_ id: String) -> Result<Profile, ProfileList.AddProblem> {
+        let result = Profiles.shared.restore(id)
+        if case .success = result { BlocklistLibrary.shared.profilesChanged() }
+        return result
+    }
+
+    private static func leave(_ id: String) async {
+        guard id == ProfileContext.current.id, let window else { return }
+        let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
+        await ProfileSwitch.open(next.id, in: window, locked: next.locked)
     }
 }
