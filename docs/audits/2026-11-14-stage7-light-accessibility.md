@@ -6,6 +6,10 @@ each appearance and accessibility setting; 27 findings. Design stage 7
 not kept. Line numbers refer to main `6c73c3f`, before stage 6's toolbar
 and sidebar. Severity: unreadable, ugly, minor.
 
+Each finding carries its status after design stage 7 part A (2026-11-15,
+branch `feat/design-stage7a`): fixed in part A, or left for part B, which
+restyles the stage 6 chrome once stage 6 ends.
+
 | Setting | Findings |
 | --- | --- |
 | Light | 12 |
@@ -60,27 +64,40 @@ the page menu over a dark page all read correctly.
   `ChromeGlass.effect()` at `CursorView.swift:458-464`, `PrivatePillView`
   ~`:361-370`). Fix: drop the plist key, dynamic colours
   (`UIColor(dynamicProvider:)`), re-read in `traitCollectionDidChange`.
+  **Part A: the shared part fixed.** `Theme.color`/`uiColor` and the
+  accent are dynamic, `Theme.cgColor` serves layers; the forced Dark stays
+  until part B, and `-WBAppearance` shows Light. **Left for part B:** the
+  `CursorView` views, and dropping the key.
 - L2 (unreadable focus). Worst #4. Fix: a platter token that flips, or a
   white platter with a `hairline-contrast` ring.
+  **Left for part B.**
 - L3 (ugly). Menu glass has no edge over a white page; page text bleeds
   through (also faintly in Dark). Fix: `hairline` stroke on glass shapes,
   stronger tint.
+  **Left for part B.**
 - L4 (unreadable). Worst #3.
+  **Left for part B.**
 - L5 (ugly). Capsule has no edge on a white page; the toast loses its
   capsule. `ChromeGlass` `CursorView.swift:458-464`, `ToastView` `:396-450`,
   `HintToast.swift:48`. Private capsule fine (~4.8:1); purple remains
   (`CursorView.swift:228,361`, `Components.swift:787`).
+  **Left for part B.**
 - L6 (unreadable). Worst #2, also in the sidebar. Fix: a white platter
   token, not `primary`.
+  **Left for part B.**
 - L7 (unreadable glyph). Favourite star `favorite` Light `#B25000` on
   `badge-disc` (black 60%) ~1.1:1 (`Components.swift:236-238`). Fix: always
   the Dark value `#FFD60A`.
+  **Part A: fixed.**
 - L8 (ugly, ~100 places). System `.secondary`/`.tertiary` instead of
   `Theme.color(.secondary)`; `foregroundStyle(.secondary)` in 29 files
   (e.g. `LibraryViews.swift:519-520`, `TabHistoryView.swift:168,264`,
   `SettingsView.swift` x10, `PhoneRemoteView.swift` x6, `PinPadView.swift`).
   Fix: replace, and extend `scripts/lint/design-tokens.py` to flag
   `.secondary`, `.tertiary`, `.white`, `.black`, `.orange` and the like.
+  **Part A: fixed outside the chrome**, and the lint flags system colours;
+  the chrome files are exempt until part B. The placeholders of the
+  system's text fields are not changed.
 - L9 (ugly to unreadable). System `.orange/.green/.yellow/.red` for status;
   use `warning`, `positive`, `destructive`. `UserscriptsView.swift:44,46,166,227`;
   `ExtensionsView.swift:83,115,138,215,225,227,294`;
@@ -88,12 +105,16 @@ the page menu over a dark page all read correctly.
   `AdBlockingView.swift:202`; `SearchEnginesView.swift:207`;
   `SiteSettingsView.swift:431`; `PhoneRemoteView.swift:36,40,51`;
   `PairedPhoneRow.swift:43`; `ProfileEditView.swift:56`.
+  **Part A: fixed.**
 - L10 (minor). White `surface-raised` cards and favicon plates on
   `neutral` ~1.1:1, edge only from the shadow. `PhoneRemoteView.swift:159`
   `.white.opacity(0.08)` invisible in Light.
+  **Part A: fixed**: a `hairline` edge on cards and plates in Light.
 - L11 (unreadable). Worst #1. Fix: `primary` for keys and dots. Picker fine.
+  **Part A: fixed.**
 - L12 (unreadable, goes with stage 6d). Old Play/Pause menu: white on light
   glass. Do not repair.
+  **Left for part B.**
 - Not seen in Light: Website Settings for a site, All Tabs with a private
   tab, the narrow sidebar, empty start page and Bookmarks, the phone
   remote QR panel, the toolbar, the reading pill, smart focus (not on main
@@ -105,15 +126,20 @@ Settings pages are right (value under label, picture dropped).
 - T1 (ugly). Start page and Bookmarks keep six columns; titles truncate.
   `StartPageView.swift:16-40` fixed columns; only `Components.swift:606`
   reads `dynamicTypeSize`. Fix: columns from `isAccessibilitySize` (6 to 4).
+  **Part A: fixed.**
 - T2 (ugly). Favourite badge `.caption2` grows over the icon
   (`Components.swift:233-240`). Cap it.
+  **Part A: fixed.**
 - T3 (ugly). Page menu rows fixed 66 pt: text touches, "Request Desktop
   We…" and "Pointer M…" truncate, glyphs overlap checkmarks. Fix: minHeight
   and two lines.
+  **Left for part B.**
 - T4 (ugly). Sidebar switch truncates "Priv…", rows touch, a row under New
   Tab is clipped (`SegmentSwitch.swift` 54 pt segment, `SidebarView.swift`).
+  **Left for part B.**
 - T5 (minor). All Tabs keeps 4 columns (spec 3) but fits. Not checked: PIN
   pad, Tab History, error screen, search.
+  **Part A: fixed** (3 columns).
 
 ## Increase Contrast
 
@@ -122,8 +148,12 @@ Settings pages are right (value under label, picture dropped).
   DESIGN.md asks for a `hairline-contrast` edge on chrome, `secondary` at
   80% of `primary`, and a 2 pt accent outline on the selected wash. Only
   `PageMenuView.swift:390` uses `hairlineContrast`.
+  **Part A: fixed outside the chrome**: `secondary` and `hairline` follow
+  the setting in the tokens, cards and our panels get an edge. **Left for
+  part B:** the chrome's edges.
 - I2 (minor). The page menu's own white platter ignores tvOS's High
   Contrast Focus Style.
+  **Left for part B.**
 
 ## Reduce Transparency
 
@@ -131,7 +161,10 @@ Settings pages are right (value under label, picture dropped).
   `#0B0B0B`), but DESIGN.md's `chrome-opaque` + `hairline` edge is not
   implemented; no edge over a white page. `PageMenuView.swift:410`,
   `ChromeGlass`, `HintToast.swift:48`.
+  **Part A: fixed for our panels** (`panelSurface`). **Left for part B:**
+  the page menu, `ChromeGlass`, the hint.
 - R2 (unreadable focus). As L2 (white platter on `#F5F5F5`, 1.1:1).
+  **Left for part B.**
 
 ## Reduce Motion (from the code)
 
@@ -139,13 +172,18 @@ Already right: `SegmentSwitch.swift:91-111`, `Components.swift:607,678`,
 `PinPadView.swift:167,252,261`.
 - M1 (ugly). Focus growth ignores it: `TabHistoryView.swift:259` (1.32x,
   animated `:191-192`), `ProfilePicker.swift:261,270` (1.14x).
+  **Part A: fixed.**
 - M2 (ugly). Toast scales and springs (`CursorView.swift:443`); hint scales
   (`HintToast.swift:46`). Spec: fade.
+  **Left for part B.**
 - M3 (minor). Tab move/close animations (`SidebarView.swift:114,374,379,396,405`,
   `LibraryViews.swift:192,204`), spinner `.symbolEffect(.rotate)`
   (`SidebarView.swift:361`), `StartPageView.swift:205`, `SiteSettingsView.swift:322`.
+  **Part A: fixed** in `LibraryViews`, `StartPageView` and
+  `SiteSettingsView`. **Left for part B:** `SidebarView`.
 - M4 (minor, probably keep). Pointer glide (`CursorView.swift:41-198`,
   `BrowserViewController.swift:2169`): functional; decide.
+  **Owner's decision**, unchanged in part A.
 
 ## VoiceOver
 
