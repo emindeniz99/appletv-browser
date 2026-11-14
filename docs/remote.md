@@ -1600,7 +1600,7 @@ and the reader follows the viewer's place back through each such line.
 
 The sheet the status pill's aA opens (the Page tab before the React
 panel) shows the page on screen: its site, Zoom Out, the zoom
-level (a tap resets it to 100%) and Zoom In, Fit to Width, Set as Home
+level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
 choices in This Site's order (Block Ads and Trackers, Dark Pages, Request

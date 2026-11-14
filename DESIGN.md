@@ -676,15 +676,16 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
-- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% today). The
+- **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
   owner's sites fit at that size. Each site keeps its own zoom.
-- **A page too wide for 175% is fitted once** (owner, 2026-11-14). When a
-  page at the default zoom is wider than the screen, the app lowers the
-  zoom to fit the width, once, after the page loads, and remembers that
-  as the site's zoom. In a private tab it remembers it for the private
-  session only. A site whose zoom the owner set is left alone. The fit
-  never goes below 100%: a page that needs less stays at 100% and
-  scrolls sideways.
+- **A page too wide for 175% is fitted for that page each time it loads;
+  the site does not keep it** (owner's choice, 2026-11-14, after the
+  comparison-table case). When a page at the default zoom is wider than
+  the screen, the app lowers the zoom to fit the width after the page
+  loads. Nothing is remembered, in a normal or a private tab, so the
+  site's other pages open at 175%. A site whose zoom the owner set is
+  left alone. The fit never goes below 100%: a page that needs less stays
+  at 100% and scrolls sideways.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
@@ -832,7 +833,8 @@ ROADMAP's Later list.
   has a page, and the toolbar has no Home button: Favorites are on the
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
-  on the address.
+  on the address. Until stage 4, focus starts on the search field, because
+  a new tab still opens the search screen first.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.
@@ -1146,8 +1148,8 @@ Built in stage 1.
   the Dark value of every colour. The app and the UIKit host read it.
   `Browser/UI/Components.swift`'s `Theme` is a thin SwiftUI and UIKit
   mapping over it, and is the one place that says which appearance the app
-  draws (Dark until stage 7). The Top Shelf extension does not read it yet:
-  its tile layouts are rebuilt in stage 3.
+  draws (Dark until stage 7). The Top Shelf extension reads no tokens; the
+  app draws its pictures (`TopShelfPublisher`) from them since stage 3.
 - `DesignTokensTests` parses this file's front matter and compares it with
   the module in both directions. `zoom.default-page-zoom` is the exception:
   it lives in `ZoomSteps`, beside the zoom levels it must be one of.
@@ -1155,8 +1157,8 @@ Built in stage 1.
   colour literal (`Color(red:`, `UIColor(white:`…), a fixed font size
   (`.system(size:`, `systemFont(ofSize:`) and a typed corner radius
   (`cornerRadius: 24`) in `Browser/` and `TopShelf/`. The few uses that
-  stay (icon art drawn at a fraction of its tile, the Top Shelf pictures)
-  are listed, with the reason, in `scripts/lint/design-tokens.allow`.
+  stay (icon art drawn at a fraction of its tile) are listed, with the
+  reason, in `scripts/lint/design-tokens.allow`.
 - Not covered by that lint: named system colours (`.white`, `.purple`) and
   the system's `.secondary`. The screens that still use them are restyled
   in the stages that rebuild them.

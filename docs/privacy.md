@@ -471,7 +471,8 @@ Caches in the simulator).
 Open one with Private Tab in the menu or on the start page, or New Private
 Tab in the tab overview. A link a private tab opens in a new tab stays
 private. A purple Private pill marks the tab in the status capsule (which
-turns purple), the menu header, its start page and its card.
+turns purple), the menu header and its card; its start page is on the grey
+private backdrop under "Private Browsing" (stage 3 of the redesign).
 
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
@@ -480,8 +481,8 @@ turns purple), the menu header, its start page and its card.
 - A private tab writes no history, site icon or video
   position (so it never shows in Continue Watching), never enters Recently
   Closed, and is left out of the saved session, Back and Forward list and
-  session storage included. Its start page has no
-  Continue Watching row. A video in a private tab never resumes from a position a normal
+  session storage included. Its start page shows
+  Favorites only: no Continue Watching, Frequently Visited or Recently Closed. A video in a private tab never resumes from a position a normal
   tab saved. A subtitle delay chosen there stays in memory
   (`PrivateSession.subtitleDelays`) and goes with the last private tab.
 - Its video can go into Picture in Picture and saves nothing there either:

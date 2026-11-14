@@ -197,23 +197,24 @@ import Testing
         #expect(!DefaultsBudget.canAdd(mark(0, urlLength: 5_000), to: [Mark](), in: DefaultsBudget.bookmarks))
     }
 
-    @Test("Setting a zoom makes the site the newest; the default zoom forgets it")
+    @Test("Setting a zoom makes the site the newest; Default forgets it")
     func zoomOrder() {
         var zooms = SiteZooms()
-        zooms.set(1.5, for: "a.com", defaultZoom: 1)
-        zooms.set(1.25, for: "b.com", defaultZoom: 1)
-        zooms.set(2, for: "a.com", defaultZoom: 1)
+        zooms.set(1.5, for: "a.com")
+        zooms.set(1.25, for: "b.com")
+        zooms.set(2, for: "a.com")
         #expect(zooms.entries.map(\.host) == ["a.com", "b.com"])
         #expect(zooms.zoom(for: "a.com") == 2)
-        zooms.set(1, for: "a.com", defaultZoom: 1)
+        zooms.set(nil, for: "a.com")
         #expect(zooms.zoom(for: "a.com") == nil)
+        #expect(zooms.entries.map(\.host) == ["b.com"])
     }
 
     @Test("Past the cap a new site pushes out the one zoomed longest ago, never the new one")
     func zoomCap() {
         var zooms = SiteZooms()
         for n in 0..<(DefaultsBudget.siteZooms.maxItems + 20) {
-            zooms.set(1.5, for: "site\(n).example", defaultZoom: 1)
+            zooms.set(1.5, for: "site\(n).example")
         }
         #expect(zooms.entries.count <= DefaultsBudget.siteZooms.maxItems)
         #expect(zooms.zoom(for: "site219.example") == 1.5)

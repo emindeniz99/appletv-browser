@@ -132,8 +132,9 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   the private `_webView:webContentProcessDidTerminateWithReason:`, which
   WebKit calls instead of the public `webViewWebContentProcessDidTerminate:`
   when both are there. The tab on screen reloads its page once; a second crash
-  within 30 s leaves it stopped, with "This page stopped working. Click to
-  reload it." over it, until the user clicks. A background tab drops its
+  within 30 s leaves it stopped, with the error screen ("This Page Stopped
+  Working", Reload and Edit Address; [The error screen](#the-error-screen))
+  over it, until the user reloads. A background tab drops its
   web view and loads the page again when it is next shown
   (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
   page that crashed while loading reloaded forever.
@@ -607,11 +608,96 @@ under a resting pointer now does so, as it would for a mouse. Measured in the
 tvOS 27.2 simulator ([research](research/2026-11-09-pointer-hover.md));
 `/hover` on the test server and `mise run wb -- hover-check` check it.
 
+### The start page, launch and the error screen
+
+Stage 3 of the redesign ([`DESIGN.md`](../DESIGN.md), The start page).
+
+**The start page** is what a tab with no page shows: shelves on the grid,
+over a solid backdrop (`surface-private` in a private tab). The wordmark,
+greeting, clock, Browse row and the glow behind them are gone, and so is the
+purple of a private tab's page. Which shelves show, and how many items each
+holds, is `StartPageShelf` in BrowserCore (tested there):
+
+1. **Continue Watching**, first when it holds anything: page cards, 410 × 231
+   (16:9) with the title under them, in one row that scrolls. A card shows the
+   page's picture while an open normal tab still holds one (the Top Shelf
+   uses the same picture), else the site's tile; a white progress bar runs
+   along its foot, and the second line says the site and the minutes left.
+   Hold Select on a card for Remove. Play/Pause on a card no longer removes
+   it: it opens the menu, as everywhere else on a page.
+2. **Favorites**: site tiles, six to a row, two rows at most. Hold Select on a
+   tile for Move to Front and Remove from Start Page.
+3. **Frequently Visited**: site tiles, one row that scrolls.
+4. **Recently Closed**: text cells, three to a row, two rows at most, for the
+   tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
+   opens it in this tab and takes it off the list.
+
+A shelf with nothing in it is not drawn. A private tab shows Favorites only,
+under "Private Browsing" and two lines that say what the tab does not keep. An
+item cut off at the trailing edge of a scrolling row says "this shelf
+scrolls": the rows run to the screen's edge from the safe area's 80 points.
+Until the toolbar replaces the menu (stage 6) the page keeps one search
+field at the top, in the toolbar's place; Play/Pause opens the menu. Focus
+starts on that field, not on the first shelf as DESIGN.md has it, because the
+focus UI tests and the agent tool name `start.search` as where a start page's
+focus is; stage 6 moves it.
+
+**A site tile** (`SiteTile`, `FaviconView`) is the same on the start page and
+in Bookmarks: the icon at 132 points with the title and the host under it;
+the system lifts the icon alone on focus (`hoverEffect(.highlight)` on the
+icon, so a letter lifts as an image does). Without an icon, a site shows the
+first letter of its host on one of the eight monogram colours, in black or
+white by contrast; an address that is not a name (an IP address,
+`localhost`) shows a globe on the neutral grey (`SiteMonogram`, tested in
+BrowserCore). Before, the letter was always white (1.6:1 on the yellow), a
+digit stood for an address, and the tile was a gradient.
+
+**Launch.** The app opens on the last tab; the start page shows only in a new
+tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
+BrowserCore). Home Page, the other choice in Settings, opens one new tab as
+before. Checked in the tvOS 27.2 simulator: with a page open, a relaunch came
+back on that page, not the start page.
+
+**The Top Shelf** draws a site as a tile on the site's colour (its manifest's
+`theme_color` when the site gave one, else its monogram colour) with its icon
+at its own size, never a small icon enlarged: `SiteMonogram.iconSide` gives a
+site icon its pixels at most (a large manifest icon takes the room), and an
+icon under 64 pixels gives way to the monogram. The room is the share of the
+tile that a 132-point icon takes in a 260-point cell. A video is a 16:9 card:
+the page's picture, else the same tile; tvOS draws the progress bar and the
+title. The carousel's caption uses the text styles (Title 1, Headline,
+Callout, with the size pinned so Larger Text does not redraw a picture that is
+drawn once) and takes its ink from the tile's colour by contrast.
+
+#### The error screen
+
+A page that cannot load, or has stopped working, gets a native screen in place
+of the blank page: a symbol, the reason in Title 3, the address in
+`secondary`, and Reload and Edit Address (`LoadFailureView`). `PageFailure` in
+BrowserCore decides the reason from the error (offline, server not found,
+cannot connect, timed out, connection lost, secure connection failed, bad
+address, stopped, other; tested there). The system's own text goes to the
+diagnostics log, as before, and not to the screen. The tab keeps the failure
+(`BrowserTab.failure`), clears it when a load starts, and the screen covers
+the page the way the start page does (`BrowserViewController.setCover`): the
+pointer, the page's presses and the phone's page commands rest while it
+shows.
+
+- Reload loads the address that failed; for a stopped page it reloads the page.
+- Edit Address opens the search screen with that address in the field.
+- Back goes back one page: with a page behind the failed address (a failed
+  load leaves the page before it in the engine) it shows that page; with none,
+  it goes back or closes the tab as it does on any first page.
+- Not shown here: a certificate problem the app asks about (its own dialog,
+  `CertificateProblem`), HTTPS-Only's refusal and the search offered for a
+  name that does not resolve. They keep their toasts and dialogs.
+
 ### Focus
 
 While a page shows, focus sits on `RemoteSurfaceView`, a clear full-screen
 view over the web view that takes the touches and presses. The start page,
-the menu and the panels are SwiftUI in hosting controllers on top.
+the error screen, the menu and the panels are SwiftUI in hosting controllers
+on top.
 
 After Home in the menu, the start page once showed with nothing highlighted
 and no press moved. In the simulator (UIFocusDebugger from lldb,
@@ -626,9 +712,9 @@ focused", so it never fired on these paths.
 
 Three things now hold focus where it can be seen:
 
-- The surface refuses focus while the start page covers it
-  (`RemoteSurfaceView.isCovered`).
-- The start page asks for focus again when its fade-in ends.
+- The surface refuses focus while the start page or the error screen covers
+  it (`RemoteSurfaceView.isCovered`).
+- The cover asks for focus again when its fade-in ends (`setCover`).
 - Twice a second a guard checks where focus is (`FocusGuard`). It belongs
   inside the screen on top: the newest presented screen, else the start
   page, else the surface. Focus on nothing, or outside that screen, for
@@ -717,7 +803,7 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
   every site: Settings' Request Websites As), Zoom Out, the zoom level
-  (resets to 100%), Zoom In.
+  (sets the site back to Default), Zoom In.
 - LIBRARY, on two rows: Favorite, Bookmarks, History, Tab History
   ([Tab History](#tab-history)), Private Tab; QR Code, Phone Remote,
   Settings, Help (the remote's controls).
@@ -1004,6 +1090,43 @@ to a saved zoom when a page loads and to Fit to Width): WebKit clamps
 neither mechanism. `ZoomSteps.levels` is the one list the menu, This Site,
 the phone and Settings' Default Page Zoom use, 120% included since
 2026-11-08. At 1000% a page is 192 CSS pixels wide.
+
+Default Page Zoom is 175% (owner, 2026-11-14; 100% before), text sized for
+three metres. It is `ZoomSteps.defaultPageZoom`, registered in
+`BrowserSettings`, so a profile that never chose a zoom gets it and one that
+chose 100% keeps 100%. At 175% the 1,920-point screen is 1,097 CSS pixels
+wide.
+
+Each site keeps its own zoom (`SiteZooms`, by host without `www.`), at any
+level: Zoom In or Out back to 175% keeps 175% as the site's zoom. Default
+(Select on the level in the menu, This Site or the phone, Reset This Site,
+Website Settings) forgets it, and the site follows Settings again.
+
+**The automatic fit.** Half a second after a page loads, for a site with no
+zoom of its own, the tab measures it (`PageScripts.layoutBoxes`, as Fit to
+Width does). If its content is more than 2% wider than the screen at the
+zoom it loaded at, the zoom goes down to fit it, in 5% steps, but never
+below 100%: a page that needs less stays at 100% and scrolls sideways. The
+fit is for that page and that load only (owner, 2026-11-14): it is not
+kept as the site's zoom, in UserDefaults or in `PrivateSession`, so the
+site's other pages open at 175% and every load is measured again. A site
+with a zoom the owner chose is not measured, and a zoom the owner changes
+before the measurement wins (`FitToWidth.afterLoad`). At Default Page Zoom 100% or below it does
+nothing. Under the CSS zoom fallback a page keeps its desktop width, so only
+a fixed column wider than the screen at the zoom is fitted, not a full-width
+page that overflows.
+
+A first version kept the fit as the site's zoom. In the tvOS 27.2
+simulator (2026-11-14), Wikipedia's "Comparison of web browsers", wider
+than the screen at 175%, went to the 100% floor, and every other
+Wikipedia article then opened at 100% too; the kept fit also carried into
+later UI tests on the test server's host. So the fit became per page.
+With it, the comparison article fits at 100% and "Apple TV" on the same
+host opens at 175%, in a normal and in a private tab; the saved zoom list
+stays empty, and the private visits left no line naming the site in the
+diagnostics log. `/narrow` fits to 155% (`narrow-width=1239`) while
+`/find` on the same host stays at 175%; Zoom In to 175% on `/narrow`
+survives a relaunch (`FocusTransitions`).
 
 ### This Site
 
@@ -3761,7 +3884,10 @@ steps, between 50% and 300% (`FitToWidth`).
 - Settings > General > Fit Narrow Pages to Width (off by default) fits
   every page that would grow by 15% or more, half a second after it loads,
   unless its site has a zoom of its own. It never shrinks a page and is not
-  remembered, so the page is measured on every load.
+  remembered, so the page is measured on every load. It shares that
+  measurement with the automatic fit of a page too wide for its zoom (Page
+  zoom), which runs with the setting on or off and is not remembered
+  either.
 
 In the simulator (2026-11-07), `/narrow` (a 1,000-pixel column in a body
 with margins) went to 155% automatically and its column ended inside the

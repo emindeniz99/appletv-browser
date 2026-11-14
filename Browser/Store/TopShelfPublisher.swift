@@ -11,7 +11,8 @@
 //
 //  Pictures, each drawn once and kept under a name that changes with what it shows:
 //  - rows: a 16:9 tile per video (the page's snapshot when an open normal tab has one, else its
-//    site's tile) and a square tile per favourite, the site's icon small in the middle;
+//    site's tile) and a square tile per favourite: the site's colour with its icon at its own size,
+//    never a small icon enlarged (DESIGN.md, Top Shelf);
 //  - carousel: a 1920 × 1080 picture per item (the page's snapshot, else the site's colour with
 //    its icon and the title), as JPEG to keep the group small.
 //  Only what the layout shows is drawn; the rest is deleted.
@@ -31,6 +32,8 @@ final class TopShelfPublisher {
     private var publishTask: Task<Void, Never>?
     /// The store whose position changes the shelf follows, to stop following it.
     private weak var watchedStore: BrowserStore?
+    /// The favourites, for a tile's colour and large icon (`FavoriteIcon`).
+    private weak var library: LibraryStore?
     private let maxItems = 12
     /// The favourites and the layout; nil until first read, so nothing is published before.
     private var observed: Observed?
@@ -46,6 +49,7 @@ final class TopShelfPublisher {
     func start(library: LibraryStore, store: BrowserStore, settings: BrowserSettings) {
         stop()
         watchedStore = store
+        self.library = library
         watching = Self.watching(in: store)
         store.onPositionsChange = { [weak self, weak store] in
             guard let self, let store else { return }
@@ -220,7 +224,7 @@ final class TopShelfPublisher {
         let name = Self.fileName(for: "\(Self.drawingVersion)\n" + seed) + (jpeg ? ".jpg" : ".png")
         let file = folder.appendingPathComponent(name)
         if !FileManager.default.fileExists(atPath: file.path) {
-            let icon = snapshot == nil ? await FaviconStore.shared.image(for: url, allowsNetwork: true) : nil
+            let icon = snapshot == nil ? await siteIcon(for: url) : nil
             guard !Task.isCancelled else { return nil }
             let view = ShelfPicture(kind: kind, host: host, caption: caption, icon: icon, snapshot: snapshot?.1)
             let renderer = ImageRenderer(content: view)
@@ -231,10 +235,21 @@ final class TopShelfPublisher {
         return FileManager.default.fileExists(atPath: file.path) ? name : nil
     }
 
+    /// The site's icon for its tile: the favourite's large icon from its manifest when there is
+    /// one, else the site icon (`FaviconStore`).
+    private func siteIcon(for url: URL) async -> ShelfIcon? {
+        let favorite = library?.favorites.first { $0.url.normalizedForComparison == url.normalizedForComparison }
+        if let large = favorite?.icon, let image = FavoriteIconStore.shared.image(file: large.file) {
+            return ShelfIcon(image: image, isLarge: true, color: large.color.flatMap(SiteColor.init(hex:)))
+        }
+        guard let image = await FaviconStore.shared.image(for: url, allowsNetwork: true) else { return nil }
+        return ShelfIcon(image: image, isLarge: false, color: nil)
+    }
+
     /// Part of every picture's name. tvOS keeps a shelf picture by its address and does not read
     /// the file again (seen in the simulator: a picture drawn anew under the same name kept
     /// showing the old one), so a change to how pictures are drawn must change their names.
-    private static let drawingVersion = 4
+    private static let drawingVersion = 5
 
     /// Stable per seed, so pictures are only drawn once.
     private static func fileName(for key: String) -> String {
@@ -252,15 +267,51 @@ final class TopShelfPublisher {
     }
 }
 
-/// A Top Shelf picture: the page's snapshot filling it, or the site's colour with its icon in a
-/// white rounded square (small and centred on a square tile, so it reads as an app icon). A
-/// carousel picture also carries its caption.
+/// A site's icon as the Top Shelf draws it (`TopShelfPublisher.siteIcon`).
+struct ShelfIcon {
+    let image: UIImage
+    /// The site's large icon (drawn for a home screen, edge to edge), not a site icon.
+    let isLarge: Bool
+    /// The site's own colour (its manifest's `theme_color`), behind a large icon's transparent parts.
+    let color: SiteColor?
+}
+
+/// A Top Shelf picture: the page's snapshot filling it, or the site's tile (DESIGN.md, Top Shelf):
+/// the site's colour with its icon at its own size, never a small icon enlarged, and the monogram
+/// where there is no icon. A carousel picture also carries its caption. The picture is rendered at
+/// the system's pixel size and scaled by the system, so its text takes the text styles at the default
+/// size (pinned below: Larger Text must not change a picture that is drawn once and kept).
 private struct ShelfPicture: View {
     let kind: TopShelfPublisher.PictureKind
     let host: String
     let caption: TopShelfPublisher.Caption?
-    let icon: UIImage?
+    let icon: ShelfIcon?
     let snapshot: UIImage?
+
+    private var monogram: SiteMonogram { SiteMonogram.of(host: host) }
+
+    /// The tile's colour: the site's own where its manifest gave one, else its monogram colour.
+    private var tileColor: Color {
+        if let site = icon?.color { return site.color }
+        return Theme.color(monogram.background)
+    }
+
+    /// The caption's ink on the tile: white over a snapshot's scrim, else black or white by contrast.
+    private var ink: Color {
+        if snapshot != nil { return .white }
+        if icon?.color != nil { return .white }
+        return monogram.labelIsDark(in: Theme.appearance) ? .black : .white
+    }
+
+    /// The icon's room on a tile: the share of the tile a 132-point icon takes in a 260-point cell
+    /// (DESIGN.md, Layout), or a 16:9 card's 96 in 410.
+    private var iconRoom: CGFloat {
+        switch kind {
+        case .square: kind.size.width * 132 / 260
+        case .wide: kind.size.width * 96 / 410
+        case .carousel: 240
+        }
+    }
 
     var body: some View {
         let size = kind.size
@@ -271,70 +322,81 @@ private struct ShelfPicture: View {
                 // tvOS draws the row's progress bar in white over the bottom, and the carousel's
                 // caption is white: a white page would hide both (seen in the simulator).
                 if kind == .carousel {
-                    Rectangle().fill(.black.opacity(0.45))
+                    Rectangle().fill(Theme.color(.scrimModal))
                 } else {
                     LinearGradient(
-                        stops: [.init(color: .clear, location: 0.5), .init(color: .black.opacity(0.6), location: 1)],
+                        stops: [
+                            .init(color: .clear, location: 0.5), .init(color: Theme.color(.scrimModal), location: 1),
+                        ],
                         startPoint: .top, endPoint: .bottom)
                 }
             } else {
-                Rectangle().fill(Theme.color(for: host).gradient)
-                LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                if kind != .carousel { iconSquare(side: kind == .square ? 150 : 240) }
+                Rectangle().fill(tileColor)
+                if kind != .carousel { siteIcon }
             }
             if let caption, kind == .carousel { captionView(caption) }
         }
         .frame(width: size.width, height: size.height)
+        .dynamicTypeSize(.large)
     }
 
     /// Centred in the upper part: tvOS puts its Play and More Info buttons at the bottom centre
     /// and its arrows at the middle of both edges.
     private func captionView(_ caption: TopShelfPublisher.Caption) -> some View {
         VStack(spacing: 28) {
-            if snapshot == nil { iconSquare(side: 240) }
+            if snapshot == nil { siteIcon }
             Text(caption.title)
-                .font(.system(size: 76, weight: .bold))
+                .font(.title)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
             Text(caption.site)
-                .font(.system(size: 40, weight: .medium))
+                .font(.headline)
                 .opacity(0.85)
             if let progress = caption.progress {
                 VStack(spacing: 14) {
                     // Drawn by hand: a ProgressView drawn off screen came out in the accent colour
                     // with no fill (seen in the simulator).
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.35)).frame(width: 560, height: 12)
-                        Capsule().fill(.white).frame(width: 560 * min(1, max(0, progress)), height: 12)
+                        Capsule().fill(ink.opacity(0.35)).frame(width: 560, height: 12)
+                        Capsule().fill(ink).frame(width: 560 * min(1, max(0, progress)), height: 12)
                     }
                     if let minutes = caption.minutesLeft {
-                        Text("\(minutes) min left").font(.system(size: 34, weight: .medium)).opacity(0.85)
+                        Text("\(minutes) min left").font(.callout).opacity(0.85)
                     }
                 }
                 .padding(.top, 8)
             }
         }
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.45), radius: 14)
+        .foregroundStyle(ink)
         .frame(width: 1400)
         .padding(.top, 110)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func iconSquare(side: CGFloat) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: side * 0.23, style: .continuous)
-                .fill(.white)
-                .frame(width: side, height: side)
-                .shadow(color: .black.opacity(0.3), radius: side / 10, y: side / 20)
-            if let icon {
-                Image(uiImage: icon).resizable().interpolation(.high).scaledToFit()
-                    .frame(width: side * 0.62, height: side * 0.62)
-            } else {
-                Text(String(host.first ?? "W").uppercased())
-                    .font(.system(size: side * 0.54, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.color(for: host))
+    /// The icon at its own size, at most the room the cell rules give it: a site icon is never drawn
+    /// larger than its pixels, a large icon fills the room (it is drawn for one). Without an icon, or
+    /// with one too small to stand alone, the monogram takes the room (`SiteMonogram.iconSide`).
+    @ViewBuilder private var siteIcon: some View {
+        if let icon,
+            let side = SiteMonogram.iconSide(
+                pixels: Double(
+                    max(icon.image.size.width * icon.image.scale, icon.image.size.height * icon.image.scale)),
+                room: Double(iconRoom), isLarge: icon.isLarge)
+        {
+            let side = CGFloat(side)
+            ZStack {
+                if !icon.isLarge {
+                    // A site icon is drawn for a white page: it keeps one under it.
+                    RoundedRectangle(cornerRadius: Theme.iconCorner(side + 32), style: .continuous)
+                        .fill(.white)
+                        .frame(width: side + 32, height: side + 32)
+                }
+                Image(uiImage: icon.image).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.iconCorner(side), style: .continuous))
             }
+        } else {
+            MonogramGlyph(monogram: monogram, size: iconRoom)
         }
     }
 }

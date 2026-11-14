@@ -246,15 +246,17 @@ Apple TV and pushed before the next starts. Open bugs
    `mise run gate` and leaves the app usable; the old menu stays until
    6f ends. Stages 6a to 6f build and check Dark only; 6g turns Light on
    and checks it once (owner, 2026-11-14).
-6a. **Design stage 1: tokens.** Not started. One token module in
+6a. **Design stage 1: tokens.** Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-1.md`](roadmap/done/2026-11-14-design-stage-1.md).
+   One token module in
    BrowserCore that transcribes `DESIGN.md`'s front matter, with a Light
    and a Dark value for every colour and a test that compares the two
    files in both directions. The app stays Dark only and reads the Dark
    values. Apple's text styles in place of fixed font sizes; colour, size
    and radius literals out of the views; a lint that keeps them out.
    Default Page Zoom becomes 175%, and a page too wide for it is fitted to
-   the width once and kept as the site's zoom. No screen changes its
-   structure.
+   the width each time it loads; the site does not keep it. No screen
+   changes its structure.
 6b. **Design stage 2: one panel style and the Settings Back fix.** Built
    on the branch `feat/design-stage2`, waiting for review and the merge
    gate. Every full-screen panel gets the same title, safe area and
@@ -266,8 +268,9 @@ Apple TV and pushed before the next starts. Open bugs
    Settings gains Recently Deleted, with the profiles, and its Restore;
    a deleted synced profile goes from every Apple TV
    ([`storage.md`](storage.md#recently-deleted)).
-6c. **Design stage 3: start page and Top Shelf.** Not started. The start
-   page as shelves, Continue Watching first, then Favorites, Frequently
+6c. **Design stage 3: start page and Top Shelf.** Done (2026-11-14); see
+   [`roadmap/done/2026-11-14-design-stage-3.md`](roadmap/done/2026-11-14-design-stage-3.md).
+   The start page as shelves, Continue Watching first, then Favorites, Frequently
    Visited and Recently Closed, without the wordmark, greeting, clock and
    Browse row. The app opens on the last tab; the start page shows only
    in a new tab. A native screen for a page that cannot load; site tiles

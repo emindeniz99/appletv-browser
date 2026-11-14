@@ -737,3 +737,10 @@ default. This replaces the pass mark above.
   decision.
 - **No setting for it.** Putting the pointer back as the default is a
   one-line change in the code.
+- **The automatic fit is per page now** (owner, 2026-11-14). A page too
+  wide for 175% is fitted each time it loads, and the site does not keep
+  the fit, in a normal or a private tab. Kept as the site's zoom, one
+  wide article (an encyclopedia's comparison table) put every page of
+  that site at 100%, and the kept fit leaked into later UI tests on the
+  test server's host. A zoom the owner sets is still kept, 175%
+  included, and Default forgets it.
