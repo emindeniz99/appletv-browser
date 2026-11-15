@@ -153,12 +153,51 @@ function PromptCard() {
   );
 }
 
+/** The address field, as Safari's on the iPhone: it names the TV's site while it waits, and a tap
+ *  puts the page's whole address in it, selected, so typing replaces it and a tap in it edits it.
+ *  The address is `state.page`, which the TV leaves out over a private tab and while the profile is
+ *  locked (RemoteState.swift): the field then starts empty, as before. */
 function OpenCard() {
+  const { state } = useStore();
+  const address = state?.page?.url ?? '';
   const [text, setText] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  // The address the field was filled with, while nothing in it has changed since.
+  const filled = useRef<string | null>(null);
+  const fill = () => {
+    if (text || !address) return;
+    filled.current = address;
+    // The value goes in by hand first, so the selection is made in the focus event itself; React
+    // then finds the same value and leaves it, and the selection, alone.
+    if (field.current) {
+      field.current.value = address;
+      field.current.select();
+    }
+    setText(address);
+  };
+  // A new page on the TV makes an untouched fill stale: the field follows it, or empties.
+  useEffect(() => {
+    if (filled.current === null || text !== filled.current) return;
+    const focused = document.activeElement === field.current;
+    filled.current = focused && address ? address : null;
+    setText(filled.current ?? '');
+  }, [address]);
+  const edit = (value: string) => {
+    if (value !== filled.current) filled.current = null;
+    setText(value);
+  };
+  // Focus goes back to the field for typing; its onFocus is still this render's, which sees the
+  // text being cleared, so it does not fill the address in again.
+  const clear = () => {
+    filled.current = null;
+    setText('');
+    field.current?.focus();
+  };
   const open = (newTab: boolean) => {
     const value = text.trim();
     if (!value) return;
     if (send({ t: 'open', text: value, newTab })) {
+      filled.current = null;
       setText('');
       toast(newTab ? t('openedNewTab') : t('opened'));
     }
@@ -168,9 +207,10 @@ function OpenCard() {
     // native validation would refuse those before Open sent them (the URL keyboard comes from
     // inputMode).
     <Form className="card glass" validationBehavior="aria" onSubmit={(event) => { event.preventDefault(); open(false); }}>
-      <TextField aria-label={t('openPlaceholder')} value={text} onChange={setText}>
-        <Input id="openText" className="field" placeholder={t('openPlaceholder')} inputMode="url" autoComplete="off"
-          autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <TextField className="open-field" aria-label={t('openPlaceholder')} value={text} onChange={edit} onFocus={fill}>
+        <Input ref={field} id="openText" className="field" placeholder={host(address) || t('openPlaceholder')} inputMode="url"
+          autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        {text && <Button id="openClear" className="btn plain icon-only" aria-label={t('clearText')} onPress={clear}><X aria-hidden /></Button>}
       </TextField>
       <div className="btns">
         <Button className="btn primary" type="submit">{t('open')}</Button>
