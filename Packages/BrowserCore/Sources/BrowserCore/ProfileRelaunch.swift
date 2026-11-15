@@ -45,6 +45,12 @@ public struct UnlockStamp: Codable, Equatable, Sendable {
             wall: Date(), running: seconds(mach_continuous_time()), awake: seconds(mach_absolute_time()))
     }
 
+    /// Seconds the device slept from `earlier` to this moment: the continuous clock ran on while
+    /// the uptime stood still. Meaningful only on one boot.
+    public func asleep(since earlier: UnlockStamp) -> TimeInterval {
+        (running - earlier.running) - (awake - earlier.awake)
+    }
+
     private enum CodingKeys: String, CodingKey {
         case wall = "w"
         case running = "r"
@@ -84,7 +90,7 @@ public enum ProfileRelaunch {
         guard running.isFinite, awake.isFinite, wall.isFinite, running >= 0, awake >= 0,
             abs(wall - running) < clockTolerance
         else { return .restarted }
-        if running - awake >= ProfileLock.sleepGap { return .slept }
+        if ProfileLock.slept(from: stamp, to: now) { return .slept }
         if let limit = lockAfter.seconds, running >= limit * scale { return .lockAfter }
         if let testLimit, running >= testLimit { return .lockAfter }
         return nil

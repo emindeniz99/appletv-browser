@@ -74,6 +74,15 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBTestSleepSeconds <n>`: every return from the background counts as if the Apple TV slept
+    /// `n` seconds while the app was away (the continuous clock moves on that much more than the
+    /// uptime; `ProfileLock`), for the UI test that a sleep locks the profile: a simulator never
+    /// sleeps. It can only make a profile lock, never keep one open.
+    static let sleepSeconds: TimeInterval? = {
+        let value = UserDefaults.standard.double(forKey: "WBTestSleepSeconds")
+        return value > 0 ? value : nil
+    }()
+
     /// `-WBTestTimeScale <factor>` with a valid `-WBPhoneRemoteSecret`: the remote's and the
     /// profiles' waits (the code's rotation and graces, a shared link's question and queue, the
     /// typed code's approval, the PIN pad's waits, Lock After, the auto-answers) at that fraction
