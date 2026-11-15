@@ -73,6 +73,7 @@ struct ToolbarView: View {
     let onCloseOtherTabs: () -> Void
 
     @FocusState private var focus: ToolbarControl?
+    @Environment(\.colorScheme) private var scheme
     @State private var frames: [ToolbarControl: CGRect] = [:]
     /// A held Select on Back or Forward opened Tab History; the press's own end is ignored. It is
     /// cleared when focus comes back to the toolbar: Tab History usually takes focus before the
@@ -126,6 +127,9 @@ struct ToolbarView: View {
             }
         }
         .padding(.horizontal, ToolbarGeometry.padding)
+        // Text and glyphs stop growing at the largest size that is not an accessibility size, as
+        // the system's bars do: at XXXL the page menu's "AA" ran under the address's platter.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: model.frame.width, height: ToolbarGeometry.height)
         .background(alignment: .leading) {
             if threeGroups {
@@ -165,15 +169,18 @@ struct ToolbarView: View {
         .overlay(alignment: .bottom) { loadingLine }
     }
 
-    /// The thin line along the field's foot while the page loads, in the label's colour: the accent
-    /// on the glass over a white page measured about 1.5:1 in Dark (design check; DESIGN.md, Colors:
-    /// the accent marks on and current only).
+    /// The thin accent line along the field's foot while the page loads (owner, 2026-11-14 and
+    /// 2026-11-15: the accent, as in Safari), on a `progress-track` the field's width, so the accent
+    /// holds 3:1 however the glass renders behind it.
     @ViewBuilder private var loadingLine: some View {
         if model.isLoading {
             GeometryReader { proxy in
-                Capsule()
-                    .fill(Theme.color(.primary))
-                    .frame(width: max(proxy.size.width * model.progress, SpacingToken.lg.value))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.color(.progressTrack))
+                    Capsule()
+                        .fill(Theme.accent)
+                        .frame(width: max(proxy.size.width * model.progress, SpacingToken.lg.value))
+                }
             }
             .frame(height: SpacingToken.readingPillProgress.value)
             .padding(.horizontal, SpacingToken.lg.value)
@@ -336,11 +343,14 @@ struct ToolbarView: View {
             // did not read.
             Text(Self.name(of: focus, model: model))
                 .font(.caption)
-                .foregroundStyle(Theme.color(.primary))
+                // The app's appearance, resolved here: the small glass adapts to the page under it,
+                // and the dynamic `primary` flipped with it to white on light grey, 2.61:1 in Light
+                // over a dark page (design check of stage 7 part B).
+                .foregroundStyle(Theme.color(.primary, in: scheme == .light ? .light : .dark))
                 .fixedSize()
                 .padding(.horizontal, SpacingToken.md.value)
                 .padding(.vertical, SpacingToken.xs.value)
-                .chromeSurface(Capsule(), isPrivate: model.isPrivate, overPage: overPage)
+                .chromeSurface(Capsule(), isPrivate: model.isPrivate, overPage: overPage, followsGlassOption: false)
                 .position(x: frame.midX, y: ToolbarGeometry.top + ToolbarGeometry.height + SpacingToken.lg.value + 6)
                 .accessibilityHidden(true)
                 .transition(.opacity)

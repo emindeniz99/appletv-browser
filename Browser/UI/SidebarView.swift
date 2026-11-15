@@ -44,6 +44,9 @@ struct SidebarView: View {
     /// VoiceOver starts on the current tab, as focus does (`accessibilityDefaultFocus`).
     @AccessibilityFocusState private var spokenFocus: SidebarRow?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A row's symbol column grows with the text: at XXXL a fixed 40 points let the glyph touch its
+    /// label (design check of stage 7 part B).
+    @ScaledMetric(relativeTo: .body) private var symbolColumn = SpacingToken.faviconRow.value
     /// The row Move lifted, while it is carried.
     @State private var moving: TabMove?
     @State private var hintShown = false
@@ -246,7 +249,7 @@ struct SidebarView: View {
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
             .font(.body)
-            .frame(width: SpacingToken.faviconRow.value)
+            .frame(width: symbolColumn)
             .accessibilityHidden(true)
     }
 

@@ -8577,13 +8577,13 @@
         }
       }
     },
-    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. They go once one is chosen." : {
+    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. The lighter glass is for the toolbar, the menus and the sidebar. They go once one is chosen." : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geçici: araç çubuğunun, kenar çubuğunun ve camın bu TV'de karşılaştırılacak çizimleri. Biri seçilince kalkarlar."
+            "value" : "Geçici: araç çubuğunun, kenar çubuğunun ve camın bu TV'de karşılaştırılacak çizimleri. Daha açık cam araç çubuğu, menüler ve kenar çubuğu içindir. Biri seçilince kalkarlar."
           }
         }
       }

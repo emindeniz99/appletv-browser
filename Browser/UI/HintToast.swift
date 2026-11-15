@@ -48,7 +48,7 @@ struct HintToast: View {
                 .foregroundStyle(Theme.color(.primary))
                 .padding(.horizontal, 40)
                 .padding(.vertical, 22)
-                .chromeSurface(Capsule(), overPage: overPage)
+                .chromeSurface(Capsule(), overPage: overPage, followsGlassOption: false)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
                 .accessibilityIdentifier("hint.toast")
                 .task {

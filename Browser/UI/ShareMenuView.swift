@@ -38,6 +38,9 @@ struct ShareMenuView: View {
 
     @FocusState private var focus: ShareAction?
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The symbol's column grows with the text, as the page menu's does: at XXXL the glyph touched
+    /// its label (design check of stage 7 part B).
+    @ScaledMetric(relativeTo: .body) private var symbolColumn = SpacingToken.faviconRow.value
     @State private var dismissalID = UUID()
 
     var body: some View {
@@ -86,10 +89,10 @@ struct ShareMenuView: View {
         Button {
             onAction(action)
         } label: {
-            HStack(spacing: SpacingToken.md.value) {
+            HStack(spacing: SpacingToken.md.value + SpacingToken.xs.value) {
                 Image(systemName: systemImage)
                     .font(.body)
-                    .frame(width: SpacingToken.faviconRow.value)
+                    .frame(width: symbolColumn)
                     .accessibilityHidden(true)
                 Text(title).font(.body).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                 Spacer(minLength: SpacingToken.sm.value)

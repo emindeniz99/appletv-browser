@@ -109,7 +109,9 @@ private struct SegmentButtonStyle: ButtonStyle {
                 .font(.callout)
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
                 .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                .padding(.horizontal, 30)
+                // Less side room where the segments share a width: in the narrow sidebar Turkish's
+                // "252 Sekme" was cut at the default size.
+                .padding(.horizontal, fillsWidth ? SpacingToken.md.value : 30)
                 .padding(.vertical, typeSize.isAccessibilitySize ? SpacingToken.sm.value : 0)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .frame(minHeight: CGFloat(SpacingToken.controlInset.value))

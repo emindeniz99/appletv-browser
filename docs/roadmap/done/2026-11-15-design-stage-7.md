@@ -23,8 +23,11 @@ The sidebar.
   black-on-black focus are gone. A selected segment has a `primary` label
   on the wash, which gains a 2 pt accent outline under Increase Contrast.
 - **The pill** writes white or black by the colour it shows (`PillInk`);
-  its progress line, and the toolbar's, is drawn in the label's colour,
-  not the accent (1.25:1 over a white page).
+  its progress line, and the toolbar's loading line, stay the accent (the
+  owner's choice) on a `progress-track`, 4.46:1 to 5.61:1 measured in the
+  four cases where the line alone fell to 1.28:1. The name chip's text is
+  resolved for the app's appearance, the chrome has a shadow in Light, and
+  History's and the search screen's rows focus to the light platter.
 - **Larger Text.** The page menu and Share are 860 points wide at the
   accessibility sizes, with two-line rows that scroll in the safe area;
   the sidebar's rows grow and its switch stacks.

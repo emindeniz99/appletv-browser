@@ -333,8 +333,7 @@ Apple TV and pushed before the next starts. Open bugs
      values, not in part B's list). L12 is moot: stage 6d deleted the old
      menu.
    - **Left from the design checks:** the pill turning into the toolbar
-     (optional); the pill's progress line in the label's colour against the
-     owner's earlier "the accent, as in Safari" (asked, 2026-11-15); the panel's top (y 30) and the toolbar's (y 60) settle
+     (optional); the panel's top (y 30) and the toolbar's (y 60) settle
      with the width and glass the owner picks.
    - **On the TV:** the tint, the groups, the sidebar width, the Left edge,
      Up at the top, the pill's 4 seconds, and whether tvOS 27's generated

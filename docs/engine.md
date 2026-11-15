@@ -1042,8 +1042,9 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
 capsule, top centre with its top on the safe area (the capsule sat at 36,
 above it), with the lock or the warning, "Private" with the hand symbol in a
 private tab (grey glass, no purple), the host, and a 3-point line in the
-label's colour inside it while the page loads (the accent until design stage
-7 part B, which measured it at 1.25:1 over a white page); the full-width progress bar at the top of the
+accent on a track inside it while the page loads (DESIGN.md, Colors: the
+glass renders mid-grey over a white page in Dark, where the line alone was
+1.28:1); the full-width progress bar at the top of the
 screen went with it. The blocked count and the mode name left it; VoiceOver,
 which reads the pill's sentence on the page's surface, still hears a mode other
 than smart focus ("Pointer mode"), as stage 6c's rule names the default

@@ -94,6 +94,11 @@ class DesignTokensLintTests(unittest.TestCase):
         ):
             self.assertEqual(check(line + "\n"), [], line)
 
+    def test_a_row_token_read_passes(self):
+        # `onFocusPlatter(.secondary)` reads the `secondary` token, not the system's grey.
+        self.assertEqual(check(".onFocusPlatter(.secondary)\n"), [])
+        self.assertEqual(len(check(".foregroundStyle(.secondary)\n")), 1)
+
     def test_the_restyled_chrome_is_checked(self):
         # Design stage 7 part B restyled the chrome for Light: a system colour there is a finding again,
         # as the white platter on the white glass (1.02:1) and the black-on-black switch were.

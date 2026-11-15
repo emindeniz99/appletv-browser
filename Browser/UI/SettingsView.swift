@@ -769,7 +769,7 @@ struct SettingsView: View {
         } footer: {
             FormNote {
                 Text(
-                    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. They go once one is chosen."
+                    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. The lighter glass is for the toolbar, the menus and the sidebar. They go once one is chosen."
                 )
             }
         }

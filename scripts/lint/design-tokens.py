@@ -57,7 +57,8 @@ SYSTEM_COLOR = re.compile(
 # system draws in its grey.
 FORM_NOTE = re.compile(r"\b(?:header|footer):\s*\{(?!\s*FormNote\s*\{)|\bSection\(\s*(?:\"|String\()")
 FORM_NOTE_WHY = "a Form header or footer in the system's grey: wrap it in `FormNote { … }` (secondary, DESIGN.md, Colors)"
-TOKEN_READ = re.compile(r"\bTheme\.(?:color|uiColor|cgColor)\((?:[^()]|\([^()]*\))*\)")
+# A token read: `Theme.color(.secondary)`, or a row's `onFocusPlatter(.secondary)`, which reads the token too.
+TOKEN_READ = re.compile(r"\b(?:Theme\.(?:color|uiColor|cgColor)|onFocusPlatter)\((?:[^()]|\([^()]*\))*\)")
 
 WHY = (
     (COLOR_LITERAL, "a colour literal: read the colour from `Theme.color(_:)` / `Theme.uiColor(_:)` (DesignTokens, DESIGN.md)"),

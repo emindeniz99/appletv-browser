@@ -112,6 +112,18 @@ struct PageMenuView: View {
                     - 2 * SpacingToken.md.value
             )
             .fixedSize(horizontal: false, vertical: true)
+            // The last 24 points fade, so a sliver of the next row reads as more to come.
+            .mask {
+                // A mask reads only alpha: any opaque colour.
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(
+                        colors: [Theme.color(.primary), Theme.color(.primary).opacity(0)], startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: SpacingToken.lg.value)
+                }
+            }
         } else {
             VStack(alignment: .leading, spacing: 0) { rows }
         }

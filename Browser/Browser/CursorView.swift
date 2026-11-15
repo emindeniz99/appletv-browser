@@ -274,6 +274,9 @@ final class ReadingPillView: UIView {
     private let lockIcon = UIImageView()
     private let hostLabel = UILabel()
     private let progressLine = UIView()
+    /// Under the line, the whole width: the accent on the glass as it renders over a white page in Dark
+    /// (#777) measured 1.6:1; on the track it holds 3:1 (`progress-track`).
+    private let progressTrack = UIView()
     private var progressWidth: NSLayoutConstraint?
     private var progress: Double = 0
     private var isPrivate = false
@@ -287,12 +290,14 @@ final class ReadingPillView: UIView {
         accessibilityTraits = .staticText
         accessibilityIdentifier = "pill"
         layer.cornerCurve = .continuous
-        clipsToBounds = true
+        // Not clipped: the surface's shadow in Light falls outside it.
+        clipsToBounds = false
 
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         addSubview(backdrop)
         siteTint.translatesAutoresizingMaskIntoConstraints = false
         siteTint.isHidden = true
+        siteTint.layer.cornerCurve = .continuous
         addSubview(siteTint)
 
         let symbol = UIImage.SymbolConfiguration(textStyle: .caption1)
@@ -312,11 +317,19 @@ final class ReadingPillView: UIView {
         stack.setCustomSpacing(CGFloat(SpacingToken.md.value), after: privateLabel)
         addSubview(stack)
 
+        progressTrack.translatesAutoresizingMaskIntoConstraints = false
+        progressTrack.isHidden = true
+        progressTrack.backgroundColor = Theme.uiColor(.progressTrack)
+        addSubview(progressTrack)
         progressLine.translatesAutoresizingMaskIntoConstraints = false
         progressLine.isHidden = true
         addSubview(progressLine)
 
-        let height = CGFloat(SpacingToken.readingPillHeight.value)
+        // 48 points, or the label's line and 16 more where Larger Text makes that taller: at XXXL the
+        // glyphs touched both edges and the progress line crossed the hand (design check, stage 7 B).
+        let height = max(
+            CGFloat(SpacingToken.readingPillHeight.value),
+            ceil(UIFont.preferredFont(forTextStyle: .caption1).lineHeight) + 2 * CGFloat(SpacingToken.sm.value))
         let line = CGFloat(SpacingToken.readingPillProgress.value)
         let inset = CGFloat(SpacingToken.lg.value)
         let width = progressLine.widthAnchor.constraint(equalToConstant: 0)
@@ -338,6 +351,10 @@ final class ReadingPillView: UIView {
             progressLine.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -line),
             progressLine.heightAnchor.constraint(equalToConstant: line),
             width,
+            progressTrack.leadingAnchor.constraint(equalTo: progressLine.leadingAnchor),
+            progressTrack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+            progressTrack.bottomAnchor.constraint(equalTo: progressLine.bottomAnchor),
+            progressTrack.heightAnchor.constraint(equalToConstant: line),
         ])
         restyle()
         registerForTraitChanges(Theme.colorTraits) { (view: ReadingPillView, _) in view.restyle() }
@@ -349,7 +366,7 @@ final class ReadingPillView: UIView {
     /// Design Options chose; called again when any of them changes. The glass follows by itself.
     func restyle() {
         backdrop.isPrivate = isPrivate
-        let glass = Theme.chromeTint(isPrivate: isPrivate)
+        let glass = Theme.chromeTint(isPrivate: isPrivate, followsGlassOption: false)
         let site = isPrivate ? nil : siteColor
         let ink = site.flatMap { PillInk.label(on: $0, glass: glass, appearance: traitCollection.designAppearance) }
         if let site, ink != nil {
@@ -363,18 +380,24 @@ final class ReadingPillView: UIView {
         for view in [privateIcon, lockIcon] { view.tintColor = label }
         privateLabel.textColor = label
         hostLabel.textColor = label
-        // The warning in `secondary` on the plain glass; on a site's colour only white or black reads.
-        if !isSecure, ink == nil { lockIcon.tintColor = Theme.uiColor(.secondary) }
-        // The progress line in the label's colour: the accent on the glass over a white page measured
-        // 1.25:1 (design check of stage 6a), and the accent marks on and current only.
-        progressLine.backgroundColor = label
+        // The progress line stays the accent (owner, 2026-11-14 and 2026-11-15); on a site's colour,
+        // where the accent may vanish, the label's colour.
+        progressLine.backgroundColor = ink == nil ? accentColor : label
+        progressTrack.isHidden = progressLine.isHidden || ink != nil
+    }
+
+    /// The theme's accent, for the progress line.
+    var accentColor: UIColor = Theme.uiColor(.tertiary) {
+        didSet { restyle() }
     }
 
     /// A capsule: half its height (DESIGN.md, Shapes, `full`).
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
+        siteTint.layer.cornerRadius = bounds.height / 2
         progressLine.layer.cornerRadius = progressLine.bounds.height / 2
+        progressTrack.layer.cornerRadius = progressTrack.bounds.height / 2
         progressWidth?.constant = max(0, bounds.width - 2 * CGFloat(SpacingToken.lg.value)) * progress
     }
 
@@ -394,6 +417,7 @@ final class ReadingPillView: UIView {
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
         restyle()
         progressLine.isHidden = progress == nil
+        progressTrack.isHidden = progress == nil || !siteTint.isHidden
         self.progress = min(1, max(0.05, progress ?? 0))
         setNeedsLayout()
         // One sentence for VoiceOver instead of separate icons.
@@ -424,7 +448,8 @@ final class ToastView: UIView {
         isUserInteractionEnabled = false
         alpha = 0
         layer.cornerCurve = .continuous
-        clipsToBounds = true
+        // Not clipped: the surface's shadow in Light falls outside it.
+        clipsToBounds = false
         backdrop.translatesAutoresizingMaskIntoConstraints = false
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textColor = Theme.uiColor(.primary)
@@ -484,16 +509,15 @@ final class ToastView: UIView {
 /// The chrome's surface for the UIKit chrome that floats over the page (the reading pill and toasts):
 /// SwiftUI's `chromeSurface` in a hosting view, so it is the same glass as the toolbar's, with the same
 /// tint, edge and Reduce Transparency look, and follows the appearance, the contrast and the Design
-/// Options by itself (design stage 7 part B: three greys). Over a white page in Dark the pill and the
-/// toast still read lighter than the toolbar (about #777 against #3A3A3A in the 27.2 simulator), as
-/// they did with `UIGlassEffect`'s tint colour, a tint layer over the glass, or unclipped; the
-/// cause is not known. Their tint is the toolbar's, and the pill's is the token's arithmetic (#666).
+/// Options by itself (design stage 7 part B: three greys). The scheme is pinned to the app's
+/// appearance: Liquid Glass adapts a small piece to what is behind it. The Design Options' lighter
+/// glass does not reach it (`Theme.chromeTint`).
 final class ChromeBackdropView: UIView {
-    private let host = UIHostingController(rootView: ChromeBackdrop(isPrivate: false))
+    private let host = UIHostingController(rootView: ChromeBackdrop(isPrivate: false, scheme: .dark))
 
     /// A private tab's chrome takes the private grey (DESIGN.md, Private browsing).
     var isPrivate = false {
-        didSet { if oldValue != isPrivate { host.rootView = ChromeBackdrop(isPrivate: isPrivate) } }
+        didSet { if oldValue != isPrivate { update() } }
     }
 
     override init(frame: CGRect) {
@@ -504,15 +528,25 @@ final class ChromeBackdropView: UIView {
         host.view.frame = bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(host.view)
+        update()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ChromeBackdropView, _) in view.update() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    private func update() {
+        let style = traitCollection.userInterfaceStyle
+        host.overrideUserInterfaceStyle = style
+        host.rootView = ChromeBackdrop(isPrivate: isPrivate, scheme: style == .light ? .light : .dark)
+    }
 }
 
 private struct ChromeBackdrop: View {
     let isPrivate: Bool
+    let scheme: ColorScheme
 
     var body: some View {
-        Color.clear.chromeSurface(Capsule(), isPrivate: isPrivate)
+        Color.clear.chromeSurface(Capsule(), isPrivate: isPrivate, followsGlassOption: false)
+            .environment(\.colorScheme, scheme)
     }
 }

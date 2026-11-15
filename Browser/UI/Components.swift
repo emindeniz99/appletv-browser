@@ -74,9 +74,11 @@ enum Theme {
     static var designOptions: DesignOptions { BrowserSettings.shared.designOptions }
 
     /// The tint of the chrome's glass over a page: one token for the toolbar, the menus, the pill, the
-    /// toasts and the sidebar, so they draw one grey (design check of stage 6a: three greys).
-    static func chromeTint(isPrivate: Bool) -> ColorToken {
-        DesignOptions.chromeTint(isPrivate: isPrivate, glass: designOptions.glass)
+    /// toasts and the sidebar, so they draw one grey (design check of stage 6a: three greys). The
+    /// Design Options' lighter glass reaches the large surfaces only (`followsGlassOption`): on the
+    /// pill, the toasts and the name chip the tint alone carries the text, 3.4:1 at 45%.
+    static func chromeTint(isPrivate: Bool, followsGlassOption: Bool = true) -> ColorToken {
+        DesignOptions.chromeTint(isPrivate: isPrivate, glass: followsGlassOption ? designOptions.glass : .darker)
     }
 
     /// The backdrop of every native screen: one solid colour, as DESIGN.md's content layer is.
@@ -412,8 +414,10 @@ private struct ChromeSurface<S: InsettableShape>: ViewModifier {
     let shape: S
     let isPrivate: Bool
     let overPage: Bool
+    let followsGlassOption: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
@@ -425,12 +429,28 @@ private struct ChromeSurface<S: InsettableShape>: ViewModifier {
                 shape.strokeBorder(Theme.color(.hairline), lineWidth: contrast == .increased ? 2 : 1)
                     .accessibilityHidden(true)
             }
+            // In Light the edge alone is 1.27:1 over a white page, and the toast, the pill and the
+            // opaque menu under Reduce Transparency had no shadow (design check of stage 7 part B).
+            .background {
+                if scheme == .light {
+                    // Cut out under the surface itself, which is translucent and would darken.
+                    shape.fill(Theme.color(.shadowChrome)).blur(radius: 10).offset(y: 6)
+                        .mask {
+                            Rectangle().padding(-60).overlay { shape.blendMode(.destinationOut) }.compositingGroup()
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
     }
 
     /// Over the app's own screens the glass takes `surface-raised-2`: untinted, the start page's
     /// toolbar body measured 1.17:1 on the Dark backdrop (design check of stage 6a).
     private var glass: Glass {
-        .regular.tint(Theme.color(overPage ? Theme.chromeTint(isPrivate: isPrivate) : .surfaceRaised2))
+        .regular.tint(
+            Theme.color(
+                overPage
+                    ? Theme.chromeTint(isPrivate: isPrivate, followsGlassOption: followsGlassOption)
+                    : .surfaceRaised2))
     }
 }
 
@@ -479,8 +499,15 @@ extension View {
     func panelSurface(_ shape: some InsettableShape) -> some View { modifier(PanelSurface(shape: shape)) }
 
     /// See `ChromeSurface`.
-    func chromeSurface(_ shape: some InsettableShape, isPrivate: Bool = false, overPage: Bool = true) -> some View {
-        modifier(ChromeSurface(shape: shape, isPrivate: isPrivate, overPage: overPage))
+    /// `followsGlassOption` false for the small pieces (the pill, toasts, the name chip, hints):
+    /// see `Theme.chromeTint`.
+    func chromeSurface(
+        _ shape: some InsettableShape, isPrivate: Bool = false, overPage: Bool = true, followsGlassOption: Bool = true
+    ) -> some View {
+        modifier(
+            ChromeSurface(
+                shape: shape, isPrivate: isPrivate, overPage: overPage, followsGlassOption: followsGlassOption)
+        )
     }
 }
 
@@ -985,7 +1012,7 @@ struct SiteRowCard<Trailing: View>: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: title).font(.callout).lineLimit(1)
                     Text(verbatim: URLResolver.displayHost(url)).font(.caption2)
-                        .foregroundStyle(Theme.color(.secondary)).lineLimit(1)
+                        .onFocusPlatter(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 trailing()
@@ -994,10 +1021,55 @@ struct SiteRowCard<Trailing: View>: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.card)
-        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
+        .buttonStyle(RowCardStyle())
         .accessibilityElement(children: .combine)
     }
+}
+
+/// A row on a card in a list of the app's own (History, the search screen): `surface-raised` at rest,
+/// with its edge in Light, and the light platter with dark content when focused, as tvOS Settings
+/// draws its rows (DESIGN.md, Focus). The system's `.card` focus was a grey lift in Dark: 1.72:1
+/// on the backdrop (design check of stage 7 part B). Text that is not `primary` takes its colour with
+/// `onFocusPlatter`.
+struct RowCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
+                .background {
+                    if isFocused {
+                        FocusPlatter(shape: RadiusToken.lg.shape)
+                    } else {
+                        RadiusToken.lg.shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(RadiusToken.lg.shape)
+                    }
+                }
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: isFocused)
+                .contentShape(RadiusToken.lg.shape)
+        }
+    }
+}
+
+/// A colour token on a row that turns into the light platter when focused: the token itself at rest,
+/// its Light value on the platter, which is white in both appearances (`secondary` there is 5.6:1;
+/// as `FormTextField`'s placeholder).
+private struct OnFocusPlatter: ViewModifier {
+    let token: ColorToken
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isFocused ? Theme.color(token, in: .light) : Theme.color(token))
+    }
+}
+
+extension View {
+    /// See `OnFocusPlatter`.
+    func onFocusPlatter(_ token: ColorToken) -> some View { modifier(OnFocusPlatter(token: token)) }
 }
 
 struct SectionHeader: View {

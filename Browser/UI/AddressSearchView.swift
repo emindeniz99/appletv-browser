@@ -273,7 +273,7 @@ struct AddressSearchResults: View {
             onOpen(site.url)
         } trailing: {
             if site.isBookmark {
-                Image(systemName: "star.fill").foregroundStyle(Theme.color(.favorite))
+                Image(systemName: "star.fill").onFocusPlatter(.favorite)
                     .accessibilityHidden(true)
             }
         }
@@ -289,15 +289,14 @@ struct AddressSearchResults: View {
                 Text(title).font(.callout).lineLimit(1)
                 Spacer(minLength: 0)
                 if let value {
-                    Text(value).font(.caption2).foregroundStyle(Theme.color(.secondary))
+                    Text(value).font(.caption2).onFocusPlatter(.secondary)
                 }
             }
             .padding(.horizontal, 30)
             .padding(.vertical, 18)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.card)
-        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
+        .buttonStyle(RowCardStyle())
     }
 
     // MARK: Loading

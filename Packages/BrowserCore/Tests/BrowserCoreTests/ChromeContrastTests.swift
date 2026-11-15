@@ -17,10 +17,8 @@ import Testing
         token[appearance].composited(over: page)
     }
 
-    @Test("The label, and the progress line drawn in it, hold 4.5:1 on the darker glass over any page")
+    @Test("The label holds 4.5:1 on the darker glass over any page, by the tint alone")
     func labelOnGlass() {
-        // The progress line was the accent: Ocean on the Dark glass over a white page is about 1.5:1
-        // (design check: 1.25:1 measured). It is drawn in `primary` now, which this holds.
         for appearance in Self.appearances {
             for token in [ColorToken.chromeTint, .chromeTintPrivate] {
                 for page in Self.pages {
@@ -30,9 +28,27 @@ import Testing
                 }
             }
         }
-        let ocean = DesignColor.contrast(
-            ColorToken.accentOcean[.dark], Self.glass(.chromeTint, .dark, over: DesignColor(hex: 0xFFFFFF)))
-        #expect(ocean < 3, "the accent line this replaced: \(ocean)")
+    }
+
+    @Test("Every accent's progress line holds 3:1 on its track, over any page and the glass as rendered")
+    func progressLineOnTrack() {
+        // The owner keeps the line in the accent (2026-11-14, 2026-11-15). The glass behind it is not
+        // the tint's arithmetic: over a white page in Dark the pill rendered #777 (simulator). So the
+        // line sits on `progress-track`, and this holds it over the worst backgrounds seen or computed.
+        let accents = ColorToken.allCases.filter { $0.rawValue.hasPrefix("accent") }
+        let rendered = [DesignColor(hex: 0x777777), DesignColor(hex: 0x3A3A3A)]
+        for appearance in Self.appearances {
+            // The track always sits on the glass (or `chrome-opaque` under Reduce Transparency).
+            var behind = Self.pages.map { Self.glass(.chromeTint, appearance, over: $0) }
+            behind += rendered + [ColorToken.chromeOpaque[appearance]]
+            for under in behind {
+                let track = ColorToken.progressTrack[appearance].composited(over: under)
+                for accent in accents {
+                    let ratio = DesignColor.contrast(accent[appearance], track)
+                    #expect(ratio >= 3, "\(accent) in \(appearance) over \(under): \(ratio)")
+                }
+            }
+        }
     }
 
     @Test("One tint for all the chrome over a page: the options map to the four tint tokens")

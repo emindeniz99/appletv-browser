@@ -122,7 +122,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
     /// TEMPORARY (Design Options, design stage 7 part B): the lighter glass the owner compares on the
     /// TV. Leaves with `DesignOptions`.
     case chromeTintLighter, chromeTintPrivateLighter
-    case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc
+    case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc, shadowChrome, progressTrack
     case destructive, warning, favorite, positive
     case accentOcean, accentNebula, accentEmerald, accentSunset, accentRose
     case accentLavender, accentClassic, accentCrimson, accentSky, accentGold
@@ -164,6 +164,8 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .scrimMedia: Self.same(Self.rgba(0, 0, 0, 0.35))
         case .scrimModal: Self.same(Self.rgba(0, 0, 0, 0.45))
         case .badgeDisc: Self.same(Self.rgba(0, 0, 0, 0.60))
+        case .shadowChrome: Self.same(Self.rgba(0, 0, 0, 0.16))
+        case .progressTrack: Self.pair(Self.rgba(255, 255, 255, 0.85), Self.rgba(0, 0, 0, 0.70))
         case .destructive: Self.pair(Self.rgb(0xC40012), Self.rgb(0xFF453A))
         case .warning: Self.pair(Self.rgb(0xC93400), Self.rgb(0xFF9F0A))
         case .favorite: Self.pair(Self.rgb(0xB25000), Self.rgb(0xFFD60A))
@@ -336,7 +338,7 @@ public enum SpacingToken: String, CaseIterable, Sendable {
         case .toolbarWidthBesideSidebar: 1140
         case .addressWidthMin: 560
         case .faviconRow: 40
-        case .readingPillProgress: 3
+        case .readingPillProgress: 4
         case .listColumn: 1160
         case .menuWidth: 560
         case .rowHeight: 66

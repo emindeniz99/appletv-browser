@@ -471,8 +471,7 @@ struct HistoryView: View {
                                 limit += Self.pageSize
                                 reload()
                             }
-                            .buttonStyle(.card)
-                            .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
+                            .buttonStyle(RowCardStyle())
                         }
                     }
                     .frame(width: CGFloat(SpacingToken.listColumn.value), alignment: .leading)
@@ -505,7 +504,7 @@ struct HistoryView: View {
         SiteRowCard(url: entry.url, title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title) {
             onOpen(entry.url)
         } trailing: {
-            Text(entry.lastVisited, style: .time).font(.caption2).foregroundStyle(Theme.color(.secondary))
+            Text(entry.lastVisited, style: .time).font(.caption2).onFocusPlatter(.secondary)
         }
     }
 

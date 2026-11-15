@@ -45,6 +45,10 @@ colors:
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
   badge-disc: "rgba(0, 0, 0, 0.60)"
   badge-disc-dark: "rgba(0, 0, 0, 0.60)"
+  shadow-chrome: "rgba(0, 0, 0, 0.16)"
+  shadow-chrome-dark: "rgba(0, 0, 0, 0.16)"
+  progress-track: "rgba(255, 255, 255, 0.85)"
+  progress-track-dark: "rgba(0, 0, 0, 0.70)"
   destructive: "#C40012"
   destructive-dark: "#FF453A"
   warning: "#C93400"
@@ -183,7 +187,7 @@ spacing:
   toolbar-width-beside-sidebar: 1140px
   address-width-min: 560px
   favicon-row: 40px
-  reading-pill-progress: 3px
+  reading-pill-progress: 4px
   list-column: 1160px
   menu-width: 560px
   row-height: 66px
@@ -426,11 +430,13 @@ system's appearance, as WebKit does by itself.
 | `surface-raised`, `surface-raised-2` | `#FFFFFF`, `#E5E5EA` | `#1C1C1E`, `#2C2C2E` | Cards and rows at rest; a row inside a card |
 | `surface-private` | `#DCDCE0` | `#242426` | The backdrop of native screens in a private tab |
 | `chrome-tint`, `chrome-tint-private` | white 60%, grey 72% | black 60%, grey 72% | The tint of the system's glass over a web page, and in a private tab |
-| `chrome-tint-lighter`, `chrome-tint-private-lighter` | white 45%, grey 55% | black 45%, grey 55% | TEMPORARY: the lighter glass of Design Options, which the owner compares on the TV; they leave with it |
+| `chrome-tint-lighter`, `chrome-tint-private-lighter` | white 45%, grey 55% | black 45%, grey 55% | TEMPORARY: the lighter glass of Design Options, which the owner compares on the TV; it reaches the toolbar, the menus and the sidebar only (on the pill, toasts and the name chip the tint alone carries the text, 3.4:1); they leave with it |
 | `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
 | `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar (a menu that hangs from the toolbar takes none) |
+| `progress-track` | white 85% | black 70% | The track under the accent's progress line in the pill and the address field, so the accent holds 3:1 however the glass renders |
+| `shadow-chrome` | black 16% | the same | The shadow under the chrome in Light (radius 20, 6 below), where its edge alone is 1.27:1 over a white page |
 | `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
@@ -495,15 +501,31 @@ Rules:
   over one page (design check of stage 6a). Two remain in the 27.2
   simulator: over a white page in Dark the pill and the toast read lighter
   (about `#777`) than the toolbar and the menus (about `#3A3A3A`) with the
-  same glass and tint; the cause is not known, and the pill's grey is the
-  token's own arithmetic (`#666`). Check on the TV.
+  same glass and tint. The design check reads it as Liquid Glass adapting
+  a small piece to its backdrop; pinning the pill's and the toast's scheme
+  to the app's appearance did not change it (`#757575` measured after).
+  Check on the TV.
 - **Every chrome surface has an edge**: `hairline`, and `hairline-contrast`
   at 2 pt under Increase Contrast. Over a white page the Light glass had
-  none, and a toast lost its capsule (stage 7 audit, L3 and L5).
-- **A line that shows progress is drawn in the label's colour**, not the
-  accent: the accent on the Dark glass over a white page computes to about
-  1.5:1 (1.25:1 measured in the design check of stage 6a), and the accent
-  marks on and current only.
+  none, and a toast lost its capsule (stage 7 audit, L3 and L5). In Light
+  it also has a shadow (`shadow-chrome`, radius 20, 6 pt below): the edge
+  alone is 1.27:1 there, and the toast, the pill and the opaque menu under
+  Reduce Transparency had no shadow (design check of stage 7 part B).
+- **Text on the small pieces of glass is resolved for the app's
+  appearance.** The focused control's name chip flips with the page under
+  it, and the dynamic `primary` flipped with it: white on `#9CA1A4`,
+  2.61:1, in Light over a dark page. It takes `primary`'s value for the
+  app's appearance instead (black there, 6.4:1 measured).
+- **A line that shows progress is the accent, on a track** (owner,
+  2026-11-14, kept on 2026-11-15): the pill's line and the address field's
+  loading line run on `progress-track`, the field's width. The pill's
+  glass over a white page renders `#757575` in Dark, where the accent
+  alone measured 1.28:1 (1.25:1 in the design check of stage 6a); in Light
+  over a dark page it renders `#8B8F92`, 1.66:1 alone. On the track,
+  measured in the 27.2 simulator: Dark over a white page 4.46:1, Light over
+  a white page 5.42:1, Light over a dark page 4.68:1, Dark over a dark page
+  5.61:1. `ChromeContrastTests` holds every accent to 3:1 there. On a
+  site's colour the line is the pill's label colour and has no track.
 - **The reading pill's text comes from the colour it shows** (`PillInk`):
   on a site's colour the label is white or black, whichever holds 4.5:1
   with that colour at 60% over the glass over a white page and over a black
@@ -717,7 +739,7 @@ the safe area (y 60). One focus row. Leading to trailing:
   wash.
 - **Nine or ten stops.** Focus starts in the middle, on the address, so
   the farthest control is four moves away.
-- **Loading** draws a thin line in the label's colour along the bottom of
+- **Loading** draws a thin accent line on its track along the bottom of
   the address field (Colors), and Reload becomes Stop.
 - **Beside the open sidebar** the toolbar moves into the width that is
   left and its address field narrows, to no less than 560 pt: 1140 pt from
@@ -759,10 +781,11 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **The pill shows on a site change and while loading, then hides**
   (owner, 2026-11-13). No scroll logic: pages with inner scrollers made
   it unreliable. The site's name matters at the moment the site changes.
-- **The progress line runs inside the pill** (owner, 2026-11-14), 3 pt, in
-  the pill's label colour. It was the accent, as in Safari's address bar,
-  until the design check measured it at 1.25:1 on the glass over a white
-  page (Colors).
+- **The progress line runs inside the pill** (owner, 2026-11-14), 4 pt, in
+  the accent, as in Safari's address bar, on its track (Colors).
+- **At the accessibility sizes the pill grows**: its label's line and 16 pt,
+  where at 48 pt the glyphs touched both edges and the line crossed the
+  hand.
 - **The pill is not focusable.** It tells you where you are. The page's
   focus passes under it.
 - **The pill takes the site's colour** (60%, only where its text reads on
@@ -954,9 +977,11 @@ address. Top to bottom:
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
-- **Every row lifts on focus** like any other list row. A site's row is
-  the system's card with its icon, title and host (`SiteRowCard`), the
-  same card History lists its visits on.
+- **A site's row is a card** with its icon, title and host
+  (`SiteRowCard`), the same card History lists its visits on. Focused, it
+  is the light platter with dark content (`RowCardStyle`), as tvOS's
+  Settings draws its rows: the system's card focus was a grey lift in
+  Dark, 1.72:1 (design check of stage 7 part B).
 - **In a private tab** the screen is on `surface-private`, says
   "Private", and shows no Recent.
 
@@ -1399,7 +1424,11 @@ are being built separately.
   than the largest size that is not an accessibility size, and a tile's
   title takes two lines. A panel's header buttons go on their own row
   under the title. A row whose value no longer fits puts the value
-  under the label. The toolbar keeps its size and truncates the host. The
+  under the label. The toolbar keeps its size and truncates the host; its
+  text and glyphs stop at the largest size that is not an accessibility
+  size, as the system's bars do (at XXXL the "AA" ran under the address's
+  platter). The symbol columns of Share and the sidebar's fixed rows grow
+  with the text, as the page menu's do, 16 pt from the label. The
   page menu, Share and the sidebar grow with the text (their sections).
   Below tvOS 27 the sizes are the table's. At the accessibility sizes a
   list panel drops its picture and the explanation starts at the list's
