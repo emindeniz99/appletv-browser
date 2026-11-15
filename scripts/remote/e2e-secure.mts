@@ -113,9 +113,13 @@ function check(name: string, ok: boolean, detail: string | number = '') {
 // A PIN on the default profile and the test profiles are taken away first, in a process of their own
 // (e2e-secure-cleanup.mts): an exit handler cannot wait for the phone's answers. Ctrl-C and a
 // terminate come here too. The next run also clears a PIN it finds (below), after a kill.
+// So are the tabs the run opened and left open, by the default profile's tabs when it started
+// (`startTabs`, e2e-tabs.mts).
+let startTabs: string[] = [];
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(130));
 process.on('exit', () => {
-  try { execFileSync(process.execPath, [join(here, 'e2e-secure-cleanup.mts'), '--sim', sim!], { stdio: 'inherit', timeout: 180000 }); } catch {
+  const keep = startTabs.length > 0 ? ['--keep-tabs', startTabs.join(',')] : [];
+  try { execFileSync(process.execPath, [join(here, 'e2e-secure-cleanup.mts'), '--sim', sim!, ...keep], { stdio: 'inherit', timeout: 180000 }); } catch {
     console.log('CLEANUP  did not finish: run bun scripts/remote/e2e-secure-cleanup.mts --sim <udid>');
   }
   try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
@@ -212,6 +216,7 @@ if (watcher.state?.phoneLocked) {
   await watcher.until(() => true);
 }
 check('the default profile has no PIN to start with', !watcher.state?.phoneLocked);
+if (watcher.state && !watcher.state.phoneLocked) startTabs = watcher.state.tabs.map((tab) => tab.id);
 
 // ---- The phone: a WKWebView ----------------------------------------------------------------------
 
@@ -517,6 +522,12 @@ async function checkOpenOnTV(page: Page) {
   await page.run('window.tvRemote.shortcut.forget(); return true;');
   await refused('after Forget Shortcut Keys, a link with the old key sends nothing',
     fragmentFor(`${loaderOrigin}/?forgotten`), 'notSetUp');
+  // The tab opened for The Tab on Screen: every full run left it open until 2026-11-15.
+  const baseTab = seen()?.tabs?.find((tab) => tab.url === replaced)?.id;
+  if (baseTab) {
+    watcher.send({ t: 'tab', op: 'close', id: baseTab });
+    await watcher.until((s) => !s.tabs.some((tab) => tab.id === baseTab));
+  }
 }
 
 /** Profiles in the panel: the active profile's picture at the pill's left opens Profiles; a tap
