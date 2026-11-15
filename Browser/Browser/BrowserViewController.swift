@@ -3646,6 +3646,9 @@ final class BrowserViewController: UIViewController {
                             return
                         }
                         tab.reload()
+                    },
+                    onReadAloudSample: { [weak self] language in
+                        self?.readAloud.playSample(language: language) ?? false
                     }
                 ))
         case .reader:

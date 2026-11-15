@@ -78,6 +78,23 @@
         }
       }
     },
+    "%@ (%@)" : {
+      "comment" : "A speech voice and its quality",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "%@ Suggestions" : {
       "localizations" : {
         "tr" : {
@@ -447,6 +464,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ — reddedilir: Apple TV'de dosyaları saklayacak yer yok"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "comment" : "A speech voice and its region",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
           }
         }
       }
@@ -1911,6 +1945,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın kendi betiklerinden önce"
+          }
+        }
+      }
+    },
+    "Best Available" : {
+      "comment" : "Read Aloud's voice: the best one installed",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En İyi Ses"
+          }
+        }
+      }
+    },
+    "Best Available is %@. Press Play/Pause to hear the voice." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En İyi Ses şu an %@. Sesi dinlemek için Oynat/Duraklat'a basın."
           }
         }
       }
@@ -3457,6 +3512,17 @@
         }
       }
     },
+    "Enhanced" : {
+      "comment" : "A speech voice's quality",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelişmiş"
+          }
+        }
+      }
+    },
     "Enter Text" : {
       "localizations" : {
         "tr" : {
@@ -3707,6 +3773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her sitedeki Okuyucu için. Otomatik, Koyu Sayfalar açıkken ya da Apple TV Koyu görünümdeyken Koyu olur."
+          }
+        }
+      }
+    },
+    "For a better voice, choose one in the Apple TV's Settings > Accessibility > VoiceOver > Voice. A voice downloaded there is listed here if tvOS offers it to apps." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha iyi bir ses için Apple TV'nin Ayarlar > Erişilebilirlik > VoiceOver > Ses bölümünden bir ses seçin. Orada indirilen bir ses, tvOS onu uygulamalara sunuyorsa burada listelenir."
           }
         }
       }
@@ -4376,6 +4452,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Üzerine Gelme"
+          }
+        }
+      }
+    },
+    "How fast Read Aloud reads, from the voice's natural speed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Oku'nun, sesin doğal hızına göre ne kadar hızlı okuduğu."
           }
         }
       }
@@ -5454,7 +5540,7 @@
       }
     },
     "Normal" : {
-      "comment" : "Pointer or scroll speed",
+      "comment" : "Pointer or scroll speed\nRead Aloud speed",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6413,6 +6499,16 @@
         }
       }
     },
+    "Play Sample" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Örneği Dinle"
+          }
+        }
+      }
+    },
     "Play Video" : {
       "localizations" : {
         "tr" : {
@@ -6535,12 +6631,33 @@
         }
       }
     },
+    "Premium" : {
+      "comment" : "A speech voice's quality",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premium"
+          }
+        }
+      }
+    },
     "Press Play/Pause for the toolbar" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Araç çubuğu için Oynat/Duraklat’a basın"
+          }
+        }
+      }
+    },
+    "Press Play/Pause on a language to hear its voice. Only the voices on this Apple TV are listed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir dilin sesini dinlemek için o dilde Oynat/Duraklat'a basın. Yalnızca bu Apple TV'deki sesler listelenir."
           }
         }
       }
@@ -6768,6 +6885,26 @@
         }
       }
     },
+    "Read Aloud Speed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Okuma Hızı"
+          }
+        }
+      }
+    },
+    "Read Aloud Voices" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Okuma Sesleri"
+          }
+        }
+      }
+    },
     "Reader" : {
       "localizations" : {
         "tr" : {
@@ -6794,6 +6931,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuma"
+          }
+        }
+      }
+    },
+    "Reads a sentence in %@ with its voice and the speed above." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bir cümleyi, o dilin sesi ve yukarıdaki hızla okur."
           }
         }
       }
@@ -8049,6 +8196,16 @@
         }
       }
     },
+    "Speed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hız"
+          }
+        }
+      }
+    },
     "Start Over" : {
       "localizations" : {
         "tr" : {
@@ -8905,6 +9062,16 @@
         }
       }
     },
+    "This Apple TV has no voice for %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de %@ için ses yok."
+          }
+        }
+      }
+    },
     "This Connection Is Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -9121,6 +9288,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu dosya PDF değil ve TV onu gösteremiyor."
+          }
+        }
+      }
+    },
+    "This is how Read Aloud reads an article to you." : {
+      "comment" : "Read Aloud's sample, read in the voice's language",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Oku bir makaleyi size böyle okur."
           }
         }
       }
@@ -9728,6 +9906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Video"
+          }
+        }
+      }
+    },
+    "Voices" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesler"
           }
         }
       }

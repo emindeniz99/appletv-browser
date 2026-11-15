@@ -4,9 +4,10 @@
 //
 //  Read Aloud (docs/engine.md, Reader): the Reader's article read out with the system's voices, one
 //  utterance per paragraph, the paragraph being read marked on screen (`ReaderScript.mark`). It
-//  reads in the article's language when the Apple TV has a voice for it (`ReadAloudVoice`), with the
-//  viewer's Spoken Content rate where tvOS sets one. One reading at a time, for the tab on screen:
-//  it stops when Reader closes, the tab shows another page, another tab is shown or the tab closes.
+//  reads in the article's language when the Apple TV has a voice for it, with the voice and speed
+//  chosen in Settings > Reading, else the best voice (`ReadAloudVoices`). One reading at a time,
+//  for the tab on screen: it stops when Reader closes, the tab shows another page, another tab is
+//  shown or the tab closes.
 //  The synthesizer keeps its own audio session, so the page media's session never cuts it off.
 //
 
@@ -51,6 +52,8 @@ final class ReadAloudPlayer: NSObject {
     /// Reads `tab`'s Reader article from its first block.
     func start(in tab: BrowserTab) async -> Start {
         stop()
+        // A sample from Settings may still be speaking.
+        _ = synthesizer.stopSpeaking(at: .immediate)
         guard let article = await tab.readerParagraphs(), !article.texts.isEmpty else { return .nothingToRead }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(String(article.texts.joined(separator: " ").prefix(2000)))
@@ -58,24 +61,22 @@ final class ReadAloudPlayer: NSObject {
         let language = ReadAloudVoice.language(
             declared: article.lang, detected: guess?.key.rawValue, confidence: guess?.value ?? 0,
             fallback: Locale.current.language.languageCode?.identifier ?? "en")
-        let voices = AVSpeechSynthesisVoice.speechVoices().map {
-            ReadAloudVoice.Voice(identifier: $0.identifier, language: $0.language, quality: $0.quality.rawValue)
-        }
-        guard
-            let chosen = ReadAloudVoice.choose(
-                for: language, from: voices, preferredRegion: Locale.current.region?.identifier),
+        let voices = ReadAloudVoices.installed()
+        let settings = BrowserSettings.shared
+        guard let chosen = ReadAloudVoices.voice(for: language, among: voices, settings: settings),
             let voice = AVSpeechSynthesisVoice(identifier: chosen.identifier)
         else {
             Diagnostics.log(.navigation, "Read Aloud: no voice for \(language) among \(voices.count)")
             return .noVoice(language)
         }
+        let picked = settings.readAloudVoices[ReadAloudVoice.key(language)] == chosen.identifier
         Diagnostics.log(
-            .navigation, "Read Aloud: \(article.texts.count) blocks in \(language), voice \(chosen.language)")
+            .navigation,
+            "Read Aloud: \(article.texts.count) blocks in \(language), voice \(chosen.name) (\(chosen.language), quality \(chosen.quality), \(picked ? "chosen in Settings" : "best available")), speed \(settings.readAloudSpeed)%"
+        )
         self.tab = tab
         for (index, text) in article.texts.enumerated() {
-            let utterance = AVSpeechUtterance(string: text)
-            utterance.voice = voice
-            utterance.prefersAssistiveTechnologySettings = true
+            let utterance = utterance(text, voice: voice, followsVoiceOver: !picked, settings: settings)
             utterance.postUtteranceDelay = 0.2
             indexes[ObjectIdentifier(utterance)] = index
             queued.append(utterance)
@@ -83,6 +84,41 @@ final class ReadAloudPlayer: NSObject {
         }
         set(.reading)
         return .started
+    }
+
+    /// Settings' Play Sample: a sentence in the language of `key` (`ReadAloudVoice.key`), with the
+    /// voice and speed Read Aloud would read it with. It ends a reading first: two voices at once
+    /// would be noise. False when the Apple TV has no voice for the language.
+    func playSample(language key: String) -> Bool {
+        stop()
+        _ = synthesizer.stopSpeaking(at: .immediate)
+        let settings = BrowserSettings.shared
+        guard let chosen = ReadAloudVoices.voice(for: key, among: ReadAloudVoices.installed(), settings: settings),
+            let voice = AVSpeechSynthesisVoice(identifier: chosen.identifier)
+        else { return false }
+        Diagnostics.log(
+            .navigation,
+            "Read Aloud: sample in \(key), voice \(chosen.name) (\(chosen.language), quality \(chosen.quality))")
+        let picked = settings.readAloudVoices[key] == chosen.identifier
+        synthesizer.speak(
+            utterance(
+                ReadAloudVoices.sample(for: key, voice: chosen), voice: voice, followsVoiceOver: !picked,
+                settings: settings))
+        return true
+    }
+
+    /// One block's utterance at the speed chosen in Settings. While VoiceOver is on, its voice and
+    /// rate win over the app's defaults (`prefersAssistiveTechnologySettings`), but not over a
+    /// voice or speed chosen in Settings > Reading.
+    private func utterance(
+        _ text: String, voice: AVSpeechSynthesisVoice, followsVoiceOver: Bool, settings: BrowserSettings
+    ) -> AVSpeechUtterance {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = voice
+        utterance.rate = ReadAloudSpeed.rate(settings.readAloudSpeed)
+        utterance.prefersAssistiveTechnologySettings =
+            followsVoiceOver && settings.readAloudSpeed == ReadAloudSpeed.normal
+        return utterance
     }
 
     /// Pauses a reading, or resumes a paused one.

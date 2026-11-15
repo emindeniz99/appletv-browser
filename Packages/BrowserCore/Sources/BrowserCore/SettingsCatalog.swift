@@ -38,7 +38,7 @@ public enum SettingSection: String, Sendable, CaseIterable {
 public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage
     case accentTheme, topShelf
-    case minimumFontSize, textSize, boldText, hideStickyBars
+    case minimumFontSize, textSize, boldText, hideStickyBars, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
     case clickThroughLayers, blockRedirects, answerCookieBanners
@@ -54,7 +54,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     public var kind: SettingKind {
         switch self {
         case .homePage: .text
-        case .minimumFontSize, .textSize, .defaultZoom: .number
+        case .minimumFontSize, .textSize, .defaultZoom, .readAloudSpeed: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
             .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface:
@@ -67,7 +67,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         switch self {
         case .searchEngine, .searchSuggestions, .homePage: .search
         case .accentTheme, .topShelf: .appearance
-        case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
+        case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
         case .userAgent, .answerCookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
             .fullScreenPlayer, .videoStart, .rememberSubtitleLanguage, .rememberAudioLanguage, .rememberSpeed,
             .clickThroughLayers, .blockRedirects:
@@ -105,6 +105,10 @@ public enum SettingsCatalog {
     /// A block list's switch of Settings > Ad Blocking: `blocklist.` and the list's id. They are
     /// as many as the catalogs hold, so they are not `SettingID`s.
     public static let blockListPrefix = "blocklist."
+    /// Settings > Reading > Voices' choice for one language: `readAloudVoice.` and the language's
+    /// key (`ReadAloudVoice.key`: "en", "tr"). They are as many as the languages the Apple TV has
+    /// voices for, so they are not `SettingID`s; they follow the Reading section.
+    public static let readAloudVoicePrefix = "readAloudVoice."
 
     /// The keys `BrowserSettings` stores that the phone never changes as an item, and why.
     public static let leftOutKeys: [String: String] = [
@@ -127,6 +131,8 @@ public enum SettingsCatalog {
             "Reader's look: not on the Settings screen; the page menu's Theme sets it while Reader shows.",
         "settings.readerTextSize":
             "Reader's text size: not on the Settings screen; the page menu's Zoom row sets it while Reader shows.",
+        "settings.readAloudVoices":
+            "Read Aloud's voice per language: each language is an item of its own (`readAloudVoice.<language>`).",
     ]
 
     /// The Settings screen's rows (accessibility identifiers after `settings.`) that are not a
@@ -161,6 +167,9 @@ public enum SettingsCatalog {
         "iCloudSync": "The device's iCloud copy of every profile: TV only.",
         "iCloudApply": "Opens the profile again on the TV: TV only.",
         "iCloudRemove": "Destructive, and for every profile: TV only.",
+        "readAloudVoices":
+            "A page of Settings: it opens Voices; each language is an item (`readAloudVoice.<language>`).",
+        "readAloudSample": "Plays a sample on the TV: an action, not a value.",
         "design": "TEMPORARY Design Options: drawings of the chrome the owner compares on the TV; TV only.",
     ]
 
