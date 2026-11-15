@@ -454,17 +454,24 @@ Apple TV and pushed before the next starts. Open bugs
     every day come before the tvOS API items, which now start with the
     PDF probe and end with AVMetrics). Running, each on its own branch:
     - The two PIN fixes from the research: a recent unlock survives a
-      relaunch, and a PIN typed on the phone unlocks the TV too
-      (`fix/pin-quick-wins`).
-    - Video sites: block automatic redirects per site (C55), remember
-      subtitle language, audio language and speed (C15), press a site's
-      own Skip Intro or Next Episode (C23), Open in Infuse (C21; VLC for
-      Apple TV takes no links), and Open in YouTube, from the page menu
-      and from YouTube's own Open App buttons (`feat/video-site-pack`).
-    - Tap to Click for the pointer, off by default in Settings > Siri
-      Remote (`feat/tap-to-click`); checked on the TV after the merge.
-    Next after these: free idle tabs (C29) and two crash reloads instead
-    of one (C28); then a blocked page says so (C25).
+      relaunch, and a PIN typed on the phone unlocks the TV too. Then a
+      direction pattern as a second way to lock a profile (owner's pick
+      over phone approval): six directions, clicks or swipes, only dots
+      on screen (`fix/pin-quick-wins`).
+    - Video sites: block automatic redirects, off everywhere and turned
+      on per site (C55, owner's choice), remember subtitle language,
+      audio language and speed, each one a setting, speed per site, for
+      all sites or off (C15), press a site's own Skip Intro or Next
+      Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
+      links), and Open in YouTube, from the page menu and from YouTube's
+      own Open App buttons (`feat/video-site-pack`).
+    - Tap to Click, off by default in Settings > Siri Remote, for the
+      pointer and for smart focus's Select (owner: both from the start;
+      `feat/tap-to-click`). Checked on the TV after the merge.
+    Next after these: try WebGPU on the TV (C53, owner said yes), free
+    idle tabs (C29) and two crash reloads instead of one (C28); then a
+    blocked page says so (C25). The stage 7 picks on the TV wait for the
+    owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
