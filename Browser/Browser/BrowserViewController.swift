@@ -224,6 +224,10 @@ final class BrowserViewController: UIViewController {
     /// Tells a light tap on the clickpad from a rest, a swipe and a press (`TapToClick`); with
     /// Settings > Siri Remote > Tap to Click on, a tap does what Select does (`handleTouchTap`).
     private var tapToClick = TapToClick()
+    /// Play/Pause pressed twice while page media plays (`MediaDoublePress`), and the tab whose media
+    /// session got the last press.
+    private var mediaDoublePress = MediaDoublePress()
+    private weak var mediaSessionTab: BrowserTab?
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -296,7 +300,7 @@ final class BrowserViewController: UIViewController {
     }()
 
     private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPause))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -1174,6 +1178,17 @@ final class BrowserViewController: UIViewController {
         PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "toolbar" : "screen open, nothing")")
         cancelGrab()
         if presentedViewController == nil { stepPlayPauseCycle() }
+    }
+
+    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
+    /// session command), this one is the second of a double press: the toolbar comes up as for any
+    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    @objc private func handlePlayPauseTap() {
+        if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
+            Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
+            mediaSessionTab?.undoMediaSessionCommand(first)
+        }
+        handlePlayPause()
     }
 
     private func stepPlayPauseCycle() {
@@ -4409,6 +4424,22 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
         if tab === currentTab { syncContent() }
+    }
+
+    /// A Play/Pause press went to the page's media instead of the app, as tvOS does while page
+    /// media plays: the media played or paused already. The second of two within half a second
+    /// raises the toolbar as a held Play/Pause does, and the media, toggled twice, is as it was
+    /// (`MediaDoublePress`; design C of docs/bugs/2026-11-08-held-play-pause-missed.md).
+    func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool) {
+        guard tab === currentTab || tab.playsBehind else { return }
+        let handler = pageHandler ? "the page's handler" : "the browser's handler"
+        PressLog.note("Media session \(command.rawValue) (\(handler))")
+        guard mediaDoublePress.command(command, at: CACurrentMediaTime()) else {
+            mediaSessionTab = tab
+            return
+        }
+        Diagnostics.log(.input, "Play/Pause twice over page media: the toolbar")
+        raiseToolbarKeepingMedia()
     }
 
     /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown
