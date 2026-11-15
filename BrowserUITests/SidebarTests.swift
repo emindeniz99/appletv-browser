@@ -157,6 +157,17 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "toolbar.address", "the toolbar after Back")
     }
 
+    /// On the start page, Left from the first item of the first shelf opens the sidebar too, and the
+    /// toolbar stays when Back closes it (owner, 2026-11-15).
+    @MainActor
+    func testLeftFromTheStartPageOpensTheSidebar() {
+        let app = launch(tabs: 2)
+        XCUIRemote.shared.press(.left)
+        expectFocus(app, on: "sidebar.tab", "the sidebar after Left from the start page's first item")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+    }
+
     /// Share is a menu under the toolbar's trailing end, like the page menu; while it or the page
     /// menu is open, its button carries the selected look, and Back returns to the button.
     @MainActor

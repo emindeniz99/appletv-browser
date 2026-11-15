@@ -61,6 +61,15 @@ final class ToolbarDownCatcher: UIView {
     override var canBecomeFocused: Bool { isActive }
 }
 
+/// A strip along the screen's leading edge, under the toolbar, while focus is in the start page's
+/// shelves: Left from a shelf's first item, a press or a swipe, finds nothing else that way and
+/// comes here, and the sidebar opens, as Left at a page's leading edge opens it (owner,
+/// 2026-11-15; `BrowserViewController.didUpdateFocus`).
+final class StartPageLeftCatcher: UIView {
+    var isActive = false
+    override var canBecomeFocused: Bool { isActive }
+}
+
 final class BrowserViewController: UIViewController {
     /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
     /// a click hides, Menu stops (`ElementPicker`).
@@ -101,6 +110,9 @@ final class BrowserViewController: UIViewController {
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
+    /// Along the leading edge while focus is in the start page's shelves: Left from a shelf's first
+    /// item lands here and opens the sidebar (`StartPageLeftCatcher`).
+    private let startPageLeftCatcher = StartPageLeftCatcher()
     /// Up from the start page's first shelf goes to the address, not to whichever control is
     /// straight above it: a strip between the toolbar and the shelves that hands focus to the
     /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
@@ -374,6 +386,12 @@ final class BrowserViewController: UIViewController {
         view.addSubview(toolbarDownCatcher)
         sidebarRightCatcher.isAccessibilityElement = false
         view.addSubview(sidebarRightCatcher)
+        // Left of the shelves' 80 pt safe area, from the toolbar's foot to the screen's.
+        startPageLeftCatcher.isAccessibilityElement = false
+        startPageLeftCatcher.frame = CGRect(
+            x: 0, y: self.toolbarFoot, width: 2, height: view.bounds.height - self.toolbarFoot)
+        startPageLeftCatcher.autoresizingMask = [.flexibleHeight]
+        view.addSubview(startPageLeftCatcher)
 
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
@@ -569,6 +587,15 @@ final class BrowserViewController: UIViewController {
             }
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+        startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
+        // Left from a shelf's first item reached the strip at the leading edge: the sidebar.
+        if context.nextFocusedItem === startPageLeftCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
+                PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+            }
+        }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
         if context.nextFocusedItem === toolbarDownCatcher {
             DispatchQueue.main.async { [weak self] in

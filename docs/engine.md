@@ -920,6 +920,14 @@ a frame of the host's unrelated monogram colour), and one under 64 pixels gives 
 monogram, as the Top Shelf does with its own plate rule (`FaviconView.smallIconsGiveWay`,
 `SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
 
+**Left from the shelves opens the sidebar** (owner, 2026-11-15). A 2 pt strip
+along the screen's leading edge, under the toolbar, takes focus only while
+focus is in the start page's shelves and the toolbar alone is up
+(`StartPageLeftCatcher`). Left from a shelf's first item, pressed or swiped,
+finds nothing else that way and reaches it, and the browser hands
+`.leftAtEdge` to `ToolbarMachine`, which opens the sidebar beside the toolbar
+on the start page too.
+
 **Launch.** The app opens on the last tab; the start page shows only in a new
 tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
 BrowserCore). Home Page, the other choice in Settings, opens one new tab as

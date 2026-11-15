@@ -983,6 +983,9 @@ Top to bottom:
   leading edge. A Left that moved on the way stops there, as Up does at
   the top. Back from the sidebar goes to the toolbar. The owner tries it
   on the TV in stage 7.
+- **On the start page too** (owner, 2026-11-15): Left from a shelf's
+  first item, or wherever Left has nowhere else to go, opens the sidebar
+  beside the toolbar, which stays.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
