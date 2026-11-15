@@ -2457,6 +2457,16 @@
         }
       }
     },
+    "Choose Save for Later in Share to keep a page here to read or watch later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfayı sonra okumak ya da izlemek üzere burada saklamak için Paylaş'tan Sonraya Kaydet'i seçin."
+          }
+        }
+      }
+    },
     "Classic" : {
       "comment" : "Accent color name: white",
       "localizations" : {
@@ -2974,6 +2984,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kullanıcı Betiği Okunamadı"
+          }
+        }
+      }
+    },
+    "Couldn't save Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet kaydedilemedi"
           }
         }
       }
@@ -4174,6 +4194,16 @@
         }
       }
     },
+    "Guest keeps no pages for later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir sonrası için sayfa saklamaz"
+          }
+        }
+      }
+    },
     "HTTPS-Only" : {
       "localizations" : {
         "tr" : {
@@ -5055,6 +5085,26 @@
         }
       }
     },
+    "Mark as Read" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okundu Olarak İşaretle"
+          }
+        }
+      }
+    },
+    "Mark as Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmadı Olarak İşaretle"
+          }
+        }
+      }
+    },
     "May reach %@" : {
       "localizations" : {
         "tr" : {
@@ -5872,6 +5922,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yalnızca bu Apple TV'de, başka yerde iCloud'dan kaldırıldı: %@."
+          }
+        }
+      }
+    },
+    "Only web pages can be saved for later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca web sayfaları sonraya kaydedilebilir"
           }
         }
       }
@@ -7120,6 +7180,16 @@
         }
       }
     },
+    "Remove from Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet'ten Kaldır"
+          }
+        }
+      }
+    },
     "Remove from Start Page" : {
       "localizations" : {
         "tr" : {
@@ -7177,6 +7247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerden kaldırıldı"
+          }
+        }
+      }
+    },
+    "Removed from Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet'ten kaldırıldı"
           }
         }
       }
@@ -7515,6 +7595,36 @@
         }
       }
     },
+    "Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet"
+          }
+        }
+      }
+    },
+    "Save for Later is full. Remove a page to save another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet dolu. Başka bir sayfa kaydetmek için birini kaldırın."
+          }
+        }
+      }
+    },
+    "Saved for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya kaydedildi"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "tr" : {
@@ -7824,6 +7934,16 @@
         }
       }
     },
+    "Show All" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü Göster"
+          }
+        }
+      }
+    },
     "Show All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -7870,6 +7990,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuyucuyu Göster"
+          }
+        }
+      }
+    },
+    "Show Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmamışları Göster"
           }
         }
       }
@@ -9699,6 +9829,16 @@
         }
       }
     },
+    "Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmadı"
+          }
+        }
+      }
+    },
     "Up at the Top" : {
       "comment" : "Remote Controls Guide: an input",
       "localizations" : {
@@ -10172,6 +10312,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnternete Bağlı Değilsiniz"
+          }
+        }
+      }
+    },
+    "You have read every page you saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydettiğiniz her sayfayı okudunuz."
           }
         }
       }

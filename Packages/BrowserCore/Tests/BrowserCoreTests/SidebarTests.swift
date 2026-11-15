@@ -24,7 +24,7 @@ import Testing
         #expect(SidebarRows.showsProfile(profileCount: 1, isGuest: true))
 
         let one = SidebarRows.rows(order: order, side: .normal, showsProfile: false)
-        #expect(one == [.sideSwitch, .newTab, .tab(a), .tab(c), .bookmarks, .history, .settings])
+        #expect(one == [.sideSwitch, .newTab, .tab(a), .tab(c), .bookmarks, .savedForLater, .history, .settings])
         let two = SidebarRows.rows(order: order, side: .normal, showsProfile: true)
         #expect(two == [.profile] + one)
     }
@@ -34,7 +34,10 @@ import Testing
         let normal = SidebarRows.rows(order: order, side: .normal, showsProfile: true)
         let privateRows = SidebarRows.rows(order: order, side: .private, showsProfile: true)
         #expect(!normal.contains(.tab(b)) && !normal.contains(.tab(d)))
-        #expect(privateRows == [.profile, .sideSwitch, .newTab, .tab(b), .tab(d), .bookmarks, .history, .settings])
+        #expect(
+            privateRows == [
+                .profile, .sideSwitch, .newTab, .tab(b), .tab(d), .bookmarks, .savedForLater, .history, .settings,
+            ])
     }
 
     @Test("The tab rows are All Tabs' order, a move included")
@@ -52,7 +55,7 @@ import Testing
         let normalOnly = TabOrder([(a, false)])
         #expect(
             SidebarRows.rows(order: normalOnly, side: .private, showsProfile: false)
-                == [.sideSwitch, .newTab, .bookmarks, .history, .settings])
+                == [.sideSwitch, .newTab, .bookmarks, .savedForLater, .history, .settings])
     }
 
     @Test("It opens on the current tab's side with focus on its row")

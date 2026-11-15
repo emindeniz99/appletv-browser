@@ -5,7 +5,8 @@
 //  The sidebar (DESIGN.md, The sidebar; design stage 6b): a glass panel on the leading edge that
 //  lists the open tabs, one side of the "N Tabs | Private N" switch at a time, in All Tabs' order
 //  (`TabOrder`). Top to bottom: the profile (from the second profile on), the switch, New Tab, the
-//  tab rows, and Bookmarks, History and Settings pinned at the bottom (`SidebarRows`). The page
+//  tab rows, and Bookmarks, Save for Later, History and Settings pinned at the bottom
+//  (`SidebarRows`). The page
 //  under it is dimmed; the focused tab's saved picture shows large there.
 //
 //  The panel is drawn as the TV app's sidebar looks, not made from it: tvOS's own sidebar is a
@@ -13,8 +14,8 @@
 //  Its rows are the system's own list rows (`SystemRows`): the system draws the focus platter, and
 //  the app only the resting content and the current tab's accent wash.
 //
-//  Holding Select on a tab row offers Close Tab first, then Close Other Tabs, Move, Add Bookmark
-//  and Show All Tabs. Move lifts the row: Up and Down carry it, Select drops it, Back puts it back.
+//  Holding Select on a tab row offers Close Tab first, then Close Other Tabs, Move, Add Bookmark,
+//  Save for Later and Show All Tabs. Move lifts the row: Up and Down carry it, Select drops it, Back puts it back.
 //  A phone cannot hold Select or press arrows on a screen, so the same items are accessibility
 //  actions, with Move as Move Up and Move Down (docs/remote.md, The screen list).
 //
@@ -36,6 +37,9 @@ struct SidebarView: View {
     /// Closes the sidebar and opens Bookmarks, History, Settings, the profile menu (`.profiles`)
     /// or All Tabs (`.tabs`).
     let onOpen: (BrowserAction) -> Void
+    /// Save for Later from a tab row's held menu (`BrowserViewController.saveForLater`, which says
+    /// so in a toast).
+    let onSave: (String, URL) -> Void
     /// Back: the sidebar closes and focus goes to the toolbar beside it (DESIGN.md, The remote).
     let onBack: () -> Void
 
@@ -56,7 +60,8 @@ struct SidebarView: View {
     init(
         tabManager: TabManager, library: LibraryStore, width: SidebarWidth, profile: Profile?, showsProfile: Bool,
         onSelect: @escaping (BrowserTab) -> Void, onNewTab: @escaping (_ isPrivate: Bool) -> Void,
-        onOpen: @escaping (BrowserAction) -> Void, onBack: @escaping () -> Void
+        onOpen: @escaping (BrowserAction) -> Void, onSave: @escaping (String, URL) -> Void,
+        onBack: @escaping () -> Void
     ) {
         self.tabManager = tabManager
         self.library = library
@@ -66,6 +71,7 @@ struct SidebarView: View {
         self.onSelect = onSelect
         self.onNewTab = onNewTab
         self.onOpen = onOpen
+        self.onSave = onSave
         self.onBack = onBack
         let opening = SidebarRows.opening(order: tabManager.order, current: tabManager.selectedTab?.id)
         _side = State(initialValue: opening.side)
@@ -149,8 +155,9 @@ struct SidebarView: View {
                 .padding(.leading, width.inset)
                 .padding(.vertical, SpacingToken.md.value)
                 .accessibilityHidden(true)
-            RowGroup(rows: 3, inset: width.inset, below: CGFloat(SpacingToken.safeTop.value)) {
+            RowGroup(rows: 4, inset: width.inset, below: CGFloat(SpacingToken.safeTop.value)) {
                 pinnedRow(.bookmarks, "Bookmarks", "book", identifier: "sidebar.bookmarks")
+                pinnedRow(.savedForLater, "Save for Later", "eyeglasses", identifier: "sidebar.savedForLater")
                 pinnedRow(.history, "History", "clock", identifier: "sidebar.history")
                 pinnedRow(.settings, "Settings", "gearshape", identifier: "sidebar.settings")
             }
@@ -241,6 +248,7 @@ struct SidebarView: View {
         Button {
             switch row {
             case .bookmarks: onOpen(.bookmarks)
+            case .savedForLater: onOpen(.savedForLater)
             case .history: onOpen(.history)
             default: onOpen(.settings)
             }
@@ -350,6 +358,13 @@ struct SidebarView: View {
                     Label("Add Bookmark", systemImage: "book")
                 }
             }
+            if canSave(tab) {
+                Button {
+                    save(tab)
+                } label: {
+                    Label("Save for Later", systemImage: "eyeglasses")
+                }
+            }
             Button {
                 onOpen(.tabs)
             } label: {
@@ -359,6 +374,7 @@ struct SidebarView: View {
         // The same items for VoiceOver and the phone remote, which cannot hold Select. SwiftUI
         // lists the last one first, so they are declared in the menu's order backwards.
         .accessibilityAction(named: Text("Show All Tabs")) { onOpen(.tabs) }
+        .modifier(OptionalAction(title: Text("Save for Later"), isOn: canSave(tab)) { save(tab) })
         .modifier(OptionalAction(title: Text("Add Bookmark"), isOn: canBookmark(tab)) { bookmark(tab) })
         .modifier(OptionalAction(title: Text("Move Down"), isOn: index < shown.count - 1) { step(tab, by: 1) })
         .modifier(OptionalAction(title: Text("Move Up"), isOn: index > 0) { step(tab, by: -1) })
@@ -441,6 +457,18 @@ struct SidebarView: View {
     private func bookmark(_ tab: BrowserTab) {
         guard let url = tab.url, canBookmark(tab) else { return }
         _ = library.toggleBookmark(title: tab.displayTitle, url: url)
+    }
+
+    /// A page to keep for later: a normal tab with a web page that is not saved yet (as in All
+    /// Tabs). A private tab's page is saved only from its own Share menu.
+    private func canSave(_ tab: BrowserTab) -> Bool {
+        !tab.isPrivate && PageQRCode.payload(for: tab.url) != nil && !library.isSaved(tab.url)
+            && !ProfileContext.current.isGuest
+    }
+
+    private func save(_ tab: BrowserTab) {
+        guard let url = tab.url, canSave(tab) else { return }
+        onSave(tab.displayTitle, url)
     }
 
     // MARK: The picture behind

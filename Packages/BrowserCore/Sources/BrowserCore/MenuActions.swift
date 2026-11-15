@@ -19,6 +19,8 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     /// Hides the layers left over the page and unlocks its scrolling, once (`ClearOverlays`).
     case clearOverlays
     case toggleBookmark, bookmarks, history, settings
+    /// The Save for Later list (`SavedForLaterView`), from the sidebar.
+    case savedForLater
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case newPrivateTab
     case toggleSiteBlocking
@@ -90,8 +92,9 @@ extension BrowserAction {
             .adjusts
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
-            .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote, .sendToPhone,
-            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer, .readAloud,
+            .savedForLater, .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote,
+            .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer,
+            .readAloud,
             .readerTheme:
             .closes
         }
