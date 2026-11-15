@@ -476,8 +476,11 @@ Rules:
 - **Chrome over a web page is system glass with `chrome-tint`
   (`chrome-tint-private` in a private tab).** A page can be any colour, so
   untinted glass cannot hold a label's contrast. Controls on the app's own
-  solid backdrops use the system's untinted glass (design check,
-  2026-11-14; it replaces "untinted system glass first" of 2026-11-13).
+  solid backdrops use the system's glass tinted with `surface-raised-2`
+  (design check, 2026-11-14, which chose untinted glass there and replaced
+  "untinted system glass first" of 2026-11-13; design stage 7 part B
+  tinted it, as the start page's toolbar body measured 1.17:1 untinted on
+  the Dark backdrop and 1.43:1 tinted).
   White labels on black 60% over a white page compute to 5.7:1, black
   labels on white 60% over a black page to 7.4:1. Stage 7 checks on the TV
   how light the tint can go while a white label holds 4.5:1 over a white
@@ -605,7 +608,7 @@ Three layers, back to front:
    cards and rows. Solid colours only.
 2. **Chrome**: the toolbar, the reading pill, the sidebar, menus, toasts,
    the Find bar. The system's glass, with `chrome-tint` over a web page,
-   untinted over the app's own solid backdrops.
+   `surface-raised-2` over the app's own solid backdrops.
 3. **System**: alerts, the keyboard, AVKit's player. Drawn by tvOS.
 
 Rules:
@@ -630,7 +633,7 @@ Rules:
   are solid.
 - **Over a page the glass is tinted.** The glass is the system's, with
   `chrome-tint` over a web page, which can be any colour; on the app's own
-  solid backdrops it is untinted (Colors).
+  solid backdrops `surface-raised-2` (Colors).
 - **Dim what is behind.** The sidebar over a page puts `scrim-modal` on
   the page. A menu that hangs from the toolbar (the page menu, Share)
   takes none, as a system `Menu` does: the page stays in view under it.

@@ -32,7 +32,9 @@ The sidebar.
   and hints fade, the sidebar's rows go to their places at once. The
   pointer keeps its glide (owner, 2026-11-15).
 - **From the design checks.** Share hangs from its own button, as the
-  page menu does. The focused current-tab row has the focus look alone.
+  page menu does. Over the start page the toolbar's glass takes
+  `surface-raised-2`: its body went from 1.17:1 to 1.43:1 on the Dark
+  backdrop, with the edge round it. The focused current-tab row has the focus look alone.
   VoiceOver starts on the current tab in the sidebar and All Tabs.
   History lists its visits on the search screen's cards. Bookmarks shows
   Favorites and Bookmarks as sections, and its hint line once.
@@ -60,5 +62,6 @@ the TV, VoiceOver (the simulator has none), the UI test classes, the
 phone remote's e2e tiers, and Light on every screen outside the chrome
 beyond part A's check.
 
-Commits: `585672a`, `e8ed6c9`, `c2f16d4` and `249d63d`, the docs commit
-that adds this file, and the commit that turns Light on, the branch's last.
+Commits: `585672a`, `e8ed6c9`, `c2f16d4`, `249d63d`, the docs commit that
+adds this file (`53c3ce0`), `98b1901` and its docs commit, and the commit
+that turns Light on, the branch's last.

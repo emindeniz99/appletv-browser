@@ -967,8 +967,9 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   Play/Pause menu until stage 6d removes it. The toolbar collapses first, so
   closing the menu comes back to the page as before.
 - **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
-  private grey in a private tab) over a page; untinted over the start page,
-  where the dark tint on the dark backdrop left it no visible body. Since
+  private grey in a private tab) over a page; `surface-raised-2` over the
+  start page, where the dark tint on the dark backdrop left it no visible
+  body and untinted glass little more (1.17:1). Since
   design stage 7 part B every chrome surface draws through one helper,
   `chromeSurface`, which the UIKit pill and toast host in
   `ChromeBackdropView`: the one tint (`Theme.chromeTint`), a `hairline` edge
