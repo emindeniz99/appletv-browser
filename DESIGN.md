@@ -1144,7 +1144,9 @@ gets.
 - **One decision after the trial.** The owner gets one row per site
   (works, needs the pointer, fixed) and decides once whether smart focus
   stays the default. Putting the pointer back is a one-line change in the
-  code, not a setting.
+  code, not a setting. Decided after two rounds of the trial: smart focus
+  stays the default, and Pointer and Click Only stay as the choices above
+  (owner, 2026-11-15).
 
 - **A swipe or an arrow moves focus to the next link, button, field or
   video in that direction.** When nothing is on screen that way, the page
