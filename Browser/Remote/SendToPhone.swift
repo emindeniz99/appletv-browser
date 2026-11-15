@@ -2,10 +2,12 @@
 //  SendToPhone.swift
 //  Browser
 //
-//  Send to Phone (docs/remote.md, Send to Phone): the menu's button sends the page on screen, or
-//  the link under the pointer when the pointer (or link mode's ring) is on one, to every connected
+//  Send to Phone (docs/remote.md, Send to Phone): Share's row sends the page on screen, or the link
+//  under the pointer when the pointer (or smart focus's highlight) is on one, to every connected
 //  phone that may see the active profile. The phone shows "Sent from the TV" with the title, Open
-//  and Copy. What may go is BrowserRemote's (`SentPage`): an http or https address.
+//  and Copy. What may go is BrowserRemote's (`SentPage`): an http or https address. With no phone
+//  connected it opens the Phone Remote screen, where one can pair (DESIGN.md: an action that cannot
+//  happen says why, and offers the way).
 //
 //  A private tab's page goes too: pressing the button is the owner's own choice. It is marked so
 //  the phone keeps it out of its list, and the diagnostics log says only that something was sent,
@@ -24,7 +26,7 @@ enum SendToPhone {
         case ring
     }
 
-    /// The menu's Send to Phone, for the tab on screen.
+    /// Share's Send to Phone, for the tab on screen.
     static func run(in browser: BrowserViewController, tab: BrowserTab) {
         let target = browser.sendToPhoneTarget
         Task {
@@ -38,8 +40,19 @@ enum SendToPhone {
             }
             let phones = await PhoneRemote.shared.sendToPhones(message)
             Diagnostics.log(.remote, "Sent \(link == nil ? "the page" : "a link") to \(phones.count) phones")
+            if opensPairing(sentTo: phones, isGuest: ProfileContext.current.isGuest),
+                browser.presentedViewController == nil
+            {
+                return PhoneRemote.shared.present(from: browser)
+            }
             browser.toast.show(toast(for: phones))
         }
+    }
+
+    /// No phone took the page and none is connected: the Phone Remote screen, to pair one or see why.
+    /// Guest pairs no phone, so it gets the toast.
+    private static func opensPairing(sentTo phones: [String], isGuest: Bool) -> Bool {
+        phones.isEmpty && PhoneRemote.shared.phones == 0 && !isGuest
     }
 
     private static func toast(for phones: [String]) -> String {
@@ -48,7 +61,8 @@ enum SendToPhone {
             // Connected, but each session waits for the profile's PIN.
             String(localized: "Type this profile's PIN on the phone first")
         case 0:
-            String(localized: "No phone is connected. Scan the code in Menu > Phone Remote with your phone.")
+            // Guest, which pairs no phone (anyone else gets the Phone Remote screen).
+            String(localized: "No phone is connected.")
         case 1:
             String(localized: "Sent to \(phones[0])", comment: "Send to Phone reached one phone, by its name")
         default:

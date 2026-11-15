@@ -13,6 +13,8 @@ struct SettingsView: View {
     /// History, per-site zoom and Recently Closed: every list of where the user has been.
     let onClearHistory: () -> Void
     let onShowControls: () -> Void
+    /// Settings > Phone Remote > Pair a Phone: the remote on, and its code over Settings.
+    let onPairPhone: () -> Void
     let dismiss: () -> Void
     /// The page Settings was opened over; nil over the start page.
     var currentPage: URL?
@@ -529,6 +531,16 @@ struct SettingsView: View {
 
     @ViewBuilder private var phoneRemotePage: some View {
         Section {
+            // The way to the code since the Play/Pause menu, which had the only one, went (stage 6d).
+            Button(action: onPairPhone) {
+                RowTitle(
+                    title: "Pair a Phone",
+                    about: "Turns the remote on and shows the code to scan with your phone's camera.")
+            }
+            .aboutHint("Turns the remote on and shows the code to scan with your phone's camera.")
+            .accessibilityIdentifier("settings.pairPhone")
+        }
+        Section {
             Toggle(
                 "Phone Remote",
                 isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) })
@@ -554,7 +566,7 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.askBeforeSharedLinks")
         } footer: {
             Text(
-                "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
+                "While the app is open, phones that scanned the code in Pair a Phone can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
             )
         }
         Section {
@@ -1022,25 +1034,24 @@ private struct ColorDot: View {
 // MARK: - Controls guide
 
 struct ControlsGuideView: View {
-    /// Who opened it: the button says Start Browsing only at a profile's first launch.
-    let opener: ControlsGuide.Opener
     let dismiss: () -> Void
-    /// Play/Pause over the guide: it closes and the menu opens, as if the guide were not there.
-    let openMenu: () -> Void
+    /// Play/Pause over the guide: it closes and the toolbar comes up, as if the guide were not there.
+    let onPlayPause: () -> Void
 
-    /// The rows, in `ControlsGuide.Row`'s order. The held Select's and held Play/Pause's text is
-    /// built from `ControlsGuide`, so it follows `HeldSelect` and `PlayPauseHold`
-    /// (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
+    /// The rows, in `ControlsGuide.Row`'s order. The held Select's, the Play/Pause cycle's and the
+    /// held Play/Pause's text is built from `ControlsGuide`, so it follows `HeldSelect`,
+    /// `ToolbarMachine` and `PlayPauseHold` (docs/bugs/2026-11-12-remote-controls-guide-out-of-date.md).
     private var rows: [(symbol: String, name: String, text: String)] {
         ControlsGuide.Row.allCases.map { row in
             switch row {
             case .swipe:
                 (
-                    "hand.draw.fill", String(localized: "Swipe", comment: "Remote Controls Guide: an input"),
+                    "hand.draw.fill",
+                    String(localized: "Swipe or Arrows", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Move to the next link, button or field that way; where there is none, scroll the page. With the pointer, move it.",
-                        comment: "Remote Controls Guide: what a swipe does")
+                            "Move the highlight to the next link, button or field that way; where there is none, scroll the page. With the pointer, a swipe moves it and an edge scrolls.",
+                        comment: "Remote Controls Guide: what a swipe or a click on the clickpad's edge does")
                 )
             case .click:
                 (
@@ -1055,7 +1066,7 @@ struct ControlsGuideView: View {
                     String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it.",
+                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On a tab, New Tab or All Tabs, show more choices.",
                         comment:
                             "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”"
                     )
@@ -1063,9 +1074,7 @@ struct ControlsGuideView: View {
             case .playPause:
                 (
                     "playpause.fill", String(localized: "Play / Pause", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized: "Open the menu: the address bar, tabs, favorites and tools.",
-                        comment: "Remote Controls Guide: what Play/Pause does")
+                    ControlsGuide.playPauseCycle.map(Self.playPauseStep).joined(separator: " ")
                 )
             case .holdPlayPause:
                 (
@@ -1076,27 +1085,28 @@ struct ControlsGuideView: View {
             case .back:
                 (
                     "arrow.uturn.backward",
-                    String(localized: "Back / Menu", comment: "Remote Controls Guide: an input"),
-                    String(
-                        localized: "Go back a page. On the start page, return to your page.",
-                        comment: "Remote Controls Guide: what Back does")
-                )
-            case .arrows:
-                (
-                    "arrow.up.and.down.and.arrow.left.and.right",
-                    String(localized: "D-pad Edges", comment: "Remote Controls Guide: an input"),
+                    String(localized: "Back", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Move the highlight, or scroll where there is nothing that way. With the pointer, scroll the page under it.",
-                        comment: "Remote Controls Guide: what the clickpad's edges do")
+                            "Close the sidebar, then the toolbar, else go back a page. On a tab's first page, return to the tab that opened it, or show the toolbar; Back again leaves the app.",
+                        comment: "Remote Controls Guide: what Back does")
                 )
-            case .screenEdges:
+            case .upAtTop:
                 (
-                    "rectangle.portrait.arrowtriangle.2.outward",
-                    String(localized: "Screen Edges", comment: "Remote Controls Guide: an input"),
+                    "arrow.up.to.line",
+                    String(localized: "Up at the Top", comment: "Remote Controls Guide: an input"),
                     String(
-                        localized: "Push the pointer to an edge to scroll that way.",
-                        comment: "Remote Controls Guide: what pushing the pointer at the screen's edge does")
+                        localized: "Swipe or click up once the page is at its top to show the toolbar.",
+                        comment: "Remote Controls Guide: what Up does at the top of a page")
+                )
+            case .leftAtEdge:
+                (
+                    "sidebar.left",
+                    String(localized: "Left at the Edge", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized:
+                            "Swipe or click left once nothing lies further left to open the sidebar with your tabs.",
+                        comment: "Remote Controls Guide: what Left does at the leading edge of a page")
                 )
             }
         }
@@ -1107,11 +1117,27 @@ struct ControlsGuideView: View {
         ControlsGuide.holdSelectModes.map(\.localizedName).formatted(.list(type: .and))
     }
 
+    private static func playPauseStep(_ step: ControlsGuide.PlayPauseStep) -> String {
+        switch step {
+        case .toolbar:
+            String(
+                localized: "Show the toolbar: the address, Back, Share and your tabs.",
+                comment: "Remote Controls Guide: the first press of Play/Pause")
+        case .sidebar:
+            String(
+                localized: "Again: the sidebar beside it, with your tabs, Bookmarks, History and Settings.",
+                comment: "Remote Controls Guide: the second press of Play/Pause")
+        case .page:
+            String(
+                localized: "Again: back to the page.", comment: "Remote Controls Guide: the third press of Play/Pause")
+        }
+    }
+
     private static func holdPlayPause(_ hold: PlayPauseHold) -> String {
         switch hold {
-        case .menuOverMedia:
+        case .toolbarOverMedia:
             String(
-                localized: "While something plays, open the menu; it plays on.",
+                localized: "While something plays, show the toolbar; it plays on.",
                 comment: "Remote Controls Guide: a held Play/Pause while media plays")
         case .playVideo:
             String(
@@ -1142,18 +1168,15 @@ struct ControlsGuideView: View {
                 }
                 HStack {
                     Spacer()
-                    Button(
-                        opener.buttonIsDone ? String(localized: "Done") : String(localized: "Start Browsing"),
-                        action: dismiss
-                    )
-                    .font(.callout)
-                    .accessibilityIdentifier("controlsGuide.start")
+                    Button(String(localized: "Done"), action: dismiss)
+                        .font(.callout)
+                        .accessibilityIdentifier("controlsGuide.done")
                     Spacer()
                 }
                 .padding(.top, CGFloat(SpacingToken.gutter.value))
             }
         }
-        .onPlayPauseCommand(perform: openMenu)
+        .onPlayPauseCommand(perform: onPlayPause)
     }
 }
 

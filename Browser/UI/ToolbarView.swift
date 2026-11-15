@@ -6,8 +6,7 @@
 //  1244 × 90 points, centred, its top on the safe area. Leading to trailing: Sidebar, Back,
 //  Forward; the address field with the page menu, the address, the page's offer and Reload; Share,
 //  New Tab and All Tabs (`ToolbarControl`). Icons only; the focused control's name shows under the
-//  toolbar. A control that does not apply is dimmed and focus passes over it. Until stage 6d a More
-//  button after the capsule opens the old Play/Pause menu.
+//  toolbar. A control that does not apply is dimmed and focus passes over it.
 //
 //  It lives in a hosting controller over the page, not presented (`BrowserViewController`), so a
 //  page's media plays on under it. When it shows, and where focus goes, is `ToolbarMachine`.
@@ -83,13 +82,8 @@ struct ToolbarView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            HStack(spacing: ToolbarGeometry.padding) {
-                capsule
-                // Beside the sidebar the capsule reaches the trailing safe area: the temporary More
-                // would stand past it, so it waits until the sidebar closes (it goes in stage 6d).
-                if model.besideSidebar == nil { more }
-            }
-            .offset(x: model.frame.leading - model.hostLeading, y: ToolbarGeometry.top)
+            capsule
+                .offset(x: model.frame.leading - model.hostLeading, y: ToolbarGeometry.top)
             name
         }
         .coordinateSpace(.named(Self.space))
@@ -311,12 +305,6 @@ struct ToolbarView: View {
             .accessibilityAction(named: Text("Close This Tab")) { onAction(.closeTab) }
     }
 
-    /// The old Play/Pause menu, on its own glass after the capsule, until stage 6d removes it.
-    private var more: some View {
-        button(.more, "ellipsis")
-            .glassEffect(glass, in: .circle)
-    }
-
     // MARK: The name
 
     /// The focused control's name, under it, in Caption 1 (DESIGN.md, The toolbar).
@@ -349,7 +337,6 @@ struct ToolbarView: View {
         case .share: "Share"
         case .newTab: "New Tab"
         case .allTabs: "All Tabs"
-        case .more: "Menu"
         }
     }
 }

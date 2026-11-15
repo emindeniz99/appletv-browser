@@ -5,7 +5,9 @@
 //  Tab History's tree map (owner, 2026-11-09). The test server's `/hop` page walks a plan of pages
 //  and Backs, then stops, so the tab has a known tree: `plan=b,~,c` leaves b on a branch above a,
 //  beside c. The map is one focusable button whose label and value name the page focus is on
-//  (`tabHistory.map`), so these read focus there.
+//  (`tabHistory.map`), so these read focus there. Tab History opens from a held Select on the
+//  toolbar's Back (the old Play/Pause menu's Tab History button went in design stage 6d), and the
+//  page's title, as the sidebar's tab row shows it, says which page the tab is on.
 //
 
 import XCTest
@@ -44,15 +46,14 @@ nonisolated final class TabHistoryTests: XCTestCase {
         expectMap(app, on: "Hop a", value: "1 back", "Left did not follow the line back")
         XCUIRemote.shared.press(.right)
         expectMap(app, on: "Hop c", value: "This page", "Right did not follow the line forward")
-        XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: Self.surface, "the page after Tab History")
+        closeTabHistory(app)
     }
 
     /// Five plain pages in a row fold into a pill; Select opens it in place, on its last page.
     @MainActor
     func testPillOpens() {
         let app = launch(page: "/hop?p=a&plan=b,c,d,e,f,g")
-        XCTAssertTrue(waitForAddress(app, containing: "p=g", timeout: 20), "the plan did not reach g")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop g", timeout: 20), "the plan did not reach g")
         openTabHistory(app)
         expectMap(app, on: "Hop g", value: "This page", "the start")
         XCUIRemote.shared.press(.left)
@@ -76,14 +77,20 @@ nonisolated final class TabHistoryTests: XCTestCase {
         expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
         XCUIRemote.shared.press(.select)
         expectFocus(app, on: Self.surface, "the page after choosing b")
-        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "choosing b did not open it")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop b"), "choosing b did not open it")
         XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(waitForAddress(app, containing: "p=a"), "Back from b did not go to its parent a")
-        // Forward goes back down the tree to b, the child visited last.
-        openMenu(app)
-        choose(app, "menu.forward")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop a"), "Back from b did not go to its parent a")
+        // Forward goes back down the tree to b, the child visited last. It keeps the toolbar up.
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.forward")
+        // Back right after Forward would land on the page as it loads and go back again: wait,
+        // then Back lowers the toolbar if it is still up.
+        Thread.sleep(forTimeInterval: 1.5)
+        if ToolbarPath.focusedControl(app).exists { XCUIRemote.shared.press(.menu) }
         expectFocus(app, on: Self.surface, "the page after Forward")
-        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "Forward from a did not go to b")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Hop b"),
+            "Forward from a did not go to b: \(ToolbarPath.pageTitle(app))")
     }
 
     /// Play/Pause returns to the page, as everywhere (owner, 2026-11-14). It no longer opens the
@@ -98,9 +105,9 @@ nonisolated final class TabHistoryTests: XCTestCase {
         expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
         XCUIRemote.shared.press(.playPause)
         expectFocus(app, on: Self.surface, "the page after Play/Pause in Tab History")
-        openMenu(app)
-        XCTAssertFalse(app.descendants(matching: .any)["menu.tab.1"].exists, "Play/Pause opened a new tab")
-        XCUIRemote.shared.press(.menu)
+        ToolbarPath.openSidebar(app)
+        XCTAssertEqual(app.buttons.matching(identifier: "sidebar.tab").count, 1, "Play/Pause opened a new tab")
+        XCUIRemote.shared.press(.playPause)
     }
 
     /// The hint bar says what each press does: holding Select opens a new tab, and it no longer says
@@ -144,8 +151,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(waitForLabel(summary, containing: "3 pages"), "Menu did not clear the search: \(summary.label)")
         expectFocus(app, on: "tabHistory.map", "the map after clearing the search")
-        XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: Self.surface, "the page after Tab History")
+        closeTabHistory(app)
     }
 
     /// Snapshots of a normal tab's pages go to the profile's Caches; a private tab's never reach
@@ -180,7 +186,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
     @MainActor
     private func launchBranched(arguments: [String] = []) -> XCUIApplication {
         let app = launch(page: "/hop?p=a&plan=b,~,c", arguments: arguments)
-        XCTAssertTrue(waitForAddress(app, containing: "p=c", timeout: 15), "the plan did not reach c")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Hop c", timeout: 15), "the plan did not reach c")
         return app
     }
 
@@ -218,11 +224,26 @@ nonisolated final class TabHistoryTests: XCTestCase {
                 + "--port 8200 from this checkout (docs/testing.md).")
     }
 
+    /// A held Select on the toolbar's Back, as a held Back button in a desktop browser.
     @MainActor
     private func openTabHistory(_ app: XCUIApplication) {
-        openMenu(app)
-        choose(app, "menu.tabHistory")
+        ToolbarPath.raise(app)
+        let back = app.buttons["toolbar.back"].firstMatch
+        for _ in 0..<6 where !back.hasFocus {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(back.hasFocus, "Left did not reach the toolbar's Back")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
         expectFocus(app, on: "tabHistory.map", "Tab History's map")
+    }
+
+    /// Back closes Tab History onto the toolbar's Back, and Back again returns to the page.
+    @MainActor
+    private func closeTabHistory(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.menu)
+        if ToolbarPath.focusedControl(app).waitForExistence(timeout: 2) { XCUIRemote.shared.press(.menu) }
+        expectFocus(app, on: Self.surface, "the page after Tab History")
     }
 
     /// Waits until the map has focus on the page labelled `label` (and, given, with `value`).
@@ -242,28 +263,6 @@ nonisolated final class TabHistoryTests: XCTestCase {
                 "\(what): the map is on \(map.label) (\(map.value as? String ?? "-")), focus \(map.hasFocus)",
                 file: file, line: line)
         }
-    }
-
-    @MainActor
-    private func openMenu(_ app: XCUIApplication) {
-        ToolbarPath.openMenu(app)
-        expectFocus(app, on: "menu.address", "the menu")
-    }
-
-    /// Waits for the page's address to contain `text`, opening the menu to read it and closing it
-    /// again.
-    @MainActor
-    private func waitForAddress(_ app: XCUIApplication, containing text: String, timeout: TimeInterval = 8) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            Thread.sleep(forTimeInterval: 1.5)
-            openMenu(app)
-            let address = app.buttons["menu.address"].label
-            XCUIRemote.shared.press(.menu)
-            expectFocus(app, on: Self.surface, "the page after reading its address")
-            if address.contains(text) { return true }
-        } while Date() < deadline
-        return false
     }
 
     @MainActor

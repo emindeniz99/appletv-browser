@@ -74,7 +74,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         expectRingInMiddleBand(app, "on Item 15")
         let state = pageState(app)
         XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring (the page scrolled \(state.page))")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.down, forDuration: 2)
         Thread.sleep(forTimeInterval: 1)
         let held = itemNumber(ringLabel(app))
@@ -122,7 +122,7 @@ nonisolated final class LinkModeTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             Thread.sleep(forTimeInterval: 1)
             XCTAssertEqual(pageState(app).clicked, "frame-b", "the frame's button was not clicked on \(page)")
-            closeMenu(app)
+            expectPageFocus(app)
             XCUIRemote.shared.press(.down)
             expectRing(app, "After the frame", "Down out of the frame on \(page)")
         }
@@ -171,13 +171,13 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "layer", "Select did not reach the video's controls layer")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.up)
         expectRing(app, "Play in frame", "Up onto the player frame")
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "frame-play", "Select did not start the framed player")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.up)
         expectRing(app, "Play poster", "Up onto the poster")
         XCUIRemote.shared.press(.select)
@@ -196,6 +196,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         for button in [XCUIRemote.Button.down, .down, .left, .up, .up, .right] {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.6)
+            stayOnThePage(app)
             seen.insert(ringLabel(app))
         }
         XCTAssertTrue(seen.isSubset(of: ["Promo", "Close"]), "the ring left the modal: \(seen)")
@@ -205,7 +206,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "close", "Select did not click Close")
-        closeMenu(app)
+        expectPageFocus(app)
         XCTAssertTrue(
             press(.down, app, until: Set((1...18).map { "Card \($0)" }), presses: 4), "the page after the modal")
     }
@@ -232,11 +233,10 @@ nonisolated final class LinkModeTests: XCTestCase {
         return app
     }
 
-    /// Closes the menu `pageState` left open and waits until the page holds focus again, so the
-    /// next press reaches the page and not the closing menu.
+    /// Waits until the page holds focus again after `pageState`'s trip through the sidebar, so the
+    /// next press reaches the page and not the closing sidebar.
     @MainActor
-    private func closeMenu(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.menu)
+    private func expectPageFocus(_ app: XCUIApplication) {
         let surface = app.descendants(matching: .any)["browser.surface"]
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the page did not get focus back")
@@ -249,21 +249,34 @@ nonisolated final class LinkModeTests: XCTestCase {
         return ring.exists ? ring.label : ""
     }
 
+    /// Up with nothing above the highlight and the page at its top raises the toolbar (design stage
+    /// 6a), and Left with nothing further left opens the sidebar beside it (6b): back to the page,
+    /// the highlight where it was, so a walk of the arrows stays a walk on the page.
+    @MainActor
+    private func stayOnThePage(_ app: XCUIApplication) {
+        if app.buttons["sidebar.newTab"].exists {
+            XCUIRemote.shared.press(.menu)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        if ToolbarPath.focusedControl(app).exists {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
     /// Presses `button` until the ring's label is one of `labels`, at most `presses` times.
     @MainActor
     private func press(
         _ button: XCUIRemote.Button, _ app: XCUIApplication, until labels: Set<String>, presses: Int = 12
     ) -> Bool {
         var seen: [String] = []
+        // Already there: a press would go past it, or out of the page (Left at the leading edge
+        // opens the sidebar since stage 6b).
+        if labels.contains(ringLabel(app)) { return true }
         for _ in 0..<presses {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.5)
-            // Up with nothing above the highlight and the page at its top raises the toolbar
-            // (design stage 6a); Down from it is the page again, the highlight where it was.
-            if button == .up, ToolbarPath.focusedControl(app).exists {
-                XCUIRemote.shared.press(.down)
-                Thread.sleep(forTimeInterval: 0.5)
-            }
+            stayOnThePage(app)
             let label = ringLabel(app)
             if labels.contains(label) { return true }
             seen.append(label)
@@ -303,17 +316,16 @@ nonisolated final class LinkModeTests: XCTestCase {
         Int(label.split(separator: " ").last ?? "") ?? -1
     }
 
-    /// The `/links` page's title, read from the menu's header: the last click, the page's scroll
-    /// and its panel's. The menu stays open; Menu closes it.
+    /// The `/links` page's title, as the sidebar's tab row shows it: the last click, the page's
+    /// scroll and its panel's. The Play/Pause cycle comes back to the page.
     @MainActor
     private func pageState(_ app: XCUIApplication) -> (clicked: String, page: Int, list: Int) {
-        ToolbarPath.openMenu(app)
-        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Links clicked='")).firstMatch
-        guard title.waitForExistence(timeout: 4) else { return ("", -1, -1) }
+        let title = ToolbarPath.pageTitle(app)
+        guard let start = title.range(of: "Links clicked=") else { return ("", -1, -1) }
         var clicked = ""
         var page = -1
         var list = -1
-        for part in title.label.split(separator: " ") {
+        for part in title[start.lowerBound...].split(separator: " ") {
             let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
             guard pair.count == 2 else { continue }
             switch pair[0] {

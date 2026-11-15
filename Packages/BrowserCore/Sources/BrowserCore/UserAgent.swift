@@ -50,14 +50,6 @@ public enum UserAgentMode: String, CaseIterable, Identifiable, Codable, Sendable
         }
     }
 
-    /// Whether this mode asks sites for their mobile pages (the menu's Mobile switch is on).
-    /// Apple TV's own agent is a Mac string, so it counts as desktop.
-    public var isMobile: Bool { self == .iPad || self == .iPhone }
-
-    /// The menu's Mobile switch: a mobile mode goes back to Desktop, anything else to iPad,
-    /// the mobile agent whose pages suit a TV screen best.
-    public var toggledMobile: UserAgentMode { isMobile ? .desktop : .iPad }
-
     /// The mode to use for a page at `url` when the user chose this one. Sites in
     /// `SiteUserAgent.mobileDomains` get the iPhone agent instead of a desktop one (Desktop or
     /// Apple TV, which is also a Mac string); an iPad or iPhone choice stands everywhere.

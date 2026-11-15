@@ -131,13 +131,13 @@ import Testing
     @Test("The capsule's parts add up to DESIGN.md's toolbar width, inside the safe area")
     func width() {
         #expect(ToolbarLayout.width == SpacingToken.toolbarWidth.value)
-        let more = SpacingToken.md.value + SpacingToken.control.value
-        #expect(ToolbarLayout.width + 2 * more <= SpacingToken.canvasWidth.value - 2 * SpacingToken.safeSide.value)
+        #expect(ToolbarLayout.width <= SpacingToken.canvasWidth.value - 2 * SpacingToken.safeSide.value)
     }
 
-    @Test("The order is visionOS's: navigation, the field, actions; More stands after them")
+    @Test("The order is visionOS's: navigation, the field, actions, and nothing after them")
     func order() {
-        #expect(ToolbarControl.groups.flatMap { $0 } + [.more] == ToolbarControl.allCases)
+        // The old menu's More stood after the capsule until stage 6d removed the menu.
+        #expect(ToolbarControl.groups.flatMap { $0 } == ToolbarControl.allCases)
         #expect(ToolbarControl.allCases.firstIndex(of: .address) == 4)
     }
 
@@ -147,8 +147,7 @@ import Testing
             isStartPage: false, canGoBack: true, canGoForward: true, hasSite: true, offer: .playVideo,
             hasSidebar: true, hasShare: true)
         let stops = ToolbarLayout.stops(in: context)
-        #expect(stops.count <= 11)
-        #expect(stops.filter { $0 != .more }.count <= 10)
+        #expect(stops.count <= 10)
         #expect(stops.firstIndex(of: .address) == 4, "four moves from the sidebar")
     }
 
@@ -169,7 +168,7 @@ import Testing
         let start = ToolbarContext(
             isStartPage: true, canGoBack: false, canGoForward: false, hasSite: false, hasSidebar: true,
             hasShare: false)
-        #expect(ToolbarLayout.stops(in: start) == [.sidebar, .address, .newTab, .allTabs, .more])
+        #expect(ToolbarLayout.stops(in: start) == [.sidebar, .address, .newTab, .allTabs])
     }
 
     @Test("A menu opened beside the open sidebar keeps the Sidebar button open too; otherwise one control is open")
@@ -185,7 +184,7 @@ import Testing
     func startPage() {
         let context = ToolbarContext(
             isStartPage: true, canGoBack: false, canGoForward: false, hasSite: false, offer: .playVideo)
-        #expect(ToolbarLayout.stops(in: context) == [.address, .newTab, .allTabs, .more])
+        #expect(ToolbarLayout.stops(in: context) == [.address, .newTab, .allTabs])
     }
 
     @Test("A page without a site has no page menu; a page with nothing to offer leaves the slot empty")

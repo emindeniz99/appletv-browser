@@ -106,8 +106,8 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
     return page.run("const s = document.getElementById('subStatus'); return s ? { phase: s.dataset.phase, code: s.dataset.code } : {};");
   };
   const playVideo = async () => {
-    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.context]'));
-    await act({ t: 'press', id: 'menu.context' });
+    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[toolbar.pageOffer]'));
+    await act({ t: 'press', id: 'toolbar.pageOffer' });
     return watcher.until((s) => (s.media as Media | null)?.native === true, 15000);
   };
   /** The player paused after a seek to `seconds`, and the second it stopped on. The phone's seek

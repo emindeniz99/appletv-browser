@@ -55,10 +55,13 @@ export async function checkSendToPhone({ page, watcher, check, act, sim, bundle,
   const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
   const attr = (selector: string, name: string) =>
     page.run(`const e = $live(${JSON.stringify(selector)}); return e ? e.getAttribute(${JSON.stringify(name)}) : null;`);
-  /** The menu's Send to Phone, through agent access, as the Siri Remote presses it. */
+  /** Share's Send to Phone, through agent access, as the Siri Remote presses it. */
   const sendFromMenu = async () => {
-    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.sendToPhone]'));
-    await act({ t: 'press', id: 'menu.sendToPhone' }, (text) => !text.includes('[menu.sendToPhone]'));
+    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('focus: [toolbar.'));
+    await act({ t: 'press', id: 'toolbar.share' }, (text) => text.includes('[share.sendToPhone]'));
+    await act({ t: 'press', id: 'share.sendToPhone' }, (text) => !text.includes('[share.sendToPhone]'));
+    // Send to Phone keeps the toolbar up; Back returns to the page.
+    await act({ t: 'key', key: 'menu' });
   };
   try {
     await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");

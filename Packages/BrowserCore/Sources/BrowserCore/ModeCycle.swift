@@ -11,8 +11,8 @@
 //  Until 2026-11-14 a held Select walked four modes in turn (pointer, links, Clicks Only, Scroll)
 //  and wrote the profile's Touch Surface on the way. Now it switches one page between smart focus
 //  and the pointer and writes nothing. The four modes stay in the code until the owner decides on
-//  the trial; Scroll mode is reached only from the old menu and Settings > Switch Modes With >
-//  Double Click.
+//  the trial; Scroll mode is reached only from Settings > Switch Modes With > Double Click (the old
+//  menu's Scroll Mode went in design stage 6d).
 //
 
 /// The mode a page is in, from what decides it.
@@ -44,7 +44,7 @@ public enum HeldSelect: Equatable, Sendable {
     /// The pointer shows: something that can be dragged under it (a slider, a map) is grabbed;
     /// anywhere else the page goes back to smart focus.
     case grabElseSmartFocus
-    /// Scroll mode, entered from the old menu: the page goes back to smart focus.
+    /// Scroll mode, entered by a double click (Switch Modes With): the page goes back to smart focus.
     case smartFocus
     /// Drag mode: the grab is dropped.
     case drop

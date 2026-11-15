@@ -40,10 +40,6 @@ Browser/Video/NativeVideoPlayer.swift | attributes[.strokeColor] = UIColor.black
 # and on either backdrop. No token is a mid grey in both appearances.
 Browser/UI/SettingsView.swift | Circle().fill(color).overlay(Circle().strokeBorder(.gray.opacity(0.6), lineWidth: 2))
 
-# Design stage 7 part B. The old menu's buttons (`ChromeButton`, used only by BrowserMenuView, which
-# stage 6's last branch deletes) and the purple private pill (L5: Private is grey, with the word).
-Browser/UI/Components.swift | var tint: Color = .white
-Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
-Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
+# Design stage 7 part B: the purple private pill (L5: Private is grey, with the word).
 Browser/UI/Components.swift | .foregroundStyle(.white)
 Browser/UI/Components.swift | .background(Color.purple, in: Capsule())

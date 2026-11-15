@@ -2,13 +2,13 @@
 //  MenuActions.swift
 //  BrowserCore
 //
-//  What the browser can be asked to do from the Play/Pause menu and the page menu (and the start
-//  page, the keyboard, Siri and the phone), and what each menu button does to the menu itself
-//  (owner, 2026-11-08). An adjustment (Zoom In, Dark, Reader, a site switch) keeps the menu open
-//  with focus on the button, so it can be pressed again, and the page menu reopens there; anything
-//  that goes somewhere (Home, Bookmarks, Settings) closes the menu and is not remembered. The behaviour
-//  of every action is one switch (`menuBehavior`), so a new action cannot be added without
-//  deciding it.
+//  What the browser can be asked to do from the toolbar, the page menu, Share and the sidebar (and
+//  the start page, the keyboard, Siri and the phone), and what each page menu button does to the
+//  menu itself (owner, 2026-11-08). An adjustment (Zoom In, Dark, Reader, Block Ads) keeps the menu
+//  open with focus on the button, so it can be pressed again, and the page menu reopens there;
+//  anything that goes somewhere (Find, Website Settings) closes the menu and is not remembered. The
+//  behaviour of every action is one switch (`menuBehavior`), so a new action cannot be added
+//  without deciding it. The Play/Pause menu many of these began in went in design stage 6d.
 //
 
 import Foundation
@@ -20,12 +20,11 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case clearOverlays
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
-    case toggleMode, toggleMobile, newPrivateTab, controls
-    case nextTab, previousTab
+    case newPrivateTab
     case toggleSiteBlocking
     /// Website Settings: every per-site choice, in a panel (`SiteSettingsView`).
     case siteSettings
-    /// The page menu (DESIGN.md, The page menu): until stage 6 the menu's This Site opens it.
+    /// The page menu (DESIGN.md, The page menu), at the address field's leading end.
     case pageMenu
     /// The page menu's Hide Distracting Items (the element picker) and, once the site has hidden
     /// some, Show Hidden Items.
@@ -34,23 +33,19 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case siteRequestDesktop
     /// The page menu's Pointer Mode: one of the three for the site (`SiteSwitches.chosen`).
     case sitePointerMode(SitePointerMode)
-    /// THIS SITE in the menu: the next Request As, Pop-ups choice; Autoplay, JavaScript and Site's
-    /// Player (`FullScreenPlayer`) on or off (`SiteSwitches`).
-    case siteRequestAs, sitePopups, siteAutoplay, siteJavaScript, siteFullScreen
     /// The current tab's history as a tree (`NavigationTree`).
     case tabHistory
-    case selectTab(UUID)
-    /// The phone remote's pairing screen.
+    /// The phone remote's pairing screen: Settings > Phone Remote > Pair a Phone, and Send to
+    /// Phone with no phone connected.
     case phoneRemote
     /// The page on screen, or the link under the pointer, to the connected phones (`SendToPhone`).
     case sendToPhone
-    /// The profile picker over the page (the avatar in the menu's header).
+    /// The profile picker over the page (the sidebar's profile row).
     case profiles
 
-    /// A stable name for UI tests and the phone's screen list (`menu.<name>`).
+    /// A stable name for UI tests and the phone's screen list (the page menu's `page.<name>`).
     public var identifier: String {
         switch self {
-        case .selectTab: "selectTab"
         case .sitePointerMode(let mode): "sitePointerMode.\(mode)"
         default: String(describing: self)
         }
@@ -79,15 +74,12 @@ extension BrowserAction {
     /// The table: every action's behaviour as a menu button.
     public var menuBehavior: MenuBehavior {
         switch self {
-        case .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .toggleMobile,
-            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen,
-            .siteRequestDesktop:
+        case .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .siteRequestDesktop:
             .adjusts
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
-            .settings, .playVideo, .sendEnter, .newPrivateTab, .controls, .nextTab, .previousTab, .siteSettings,
-            .tabHistory, .selectTab, .phoneRemote, .sendToPhone, .profiles, .pageMenu, .hideItems, .showHiddenItems,
-            .sitePointerMode:
+            .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote, .sendToPhone,
+            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode:
             .closes
         }
     }
@@ -97,8 +89,8 @@ extension BrowserAction {
 /// pressed there, when that button adjusts the page (`MenuBehavior.remembersFocus`), it was
 /// pressed in the same tab on the same page, and at most `lifetime` ago; otherwise on Zoom
 /// (`PageMenu.initialFocus`). A press of a button that goes somewhere forgets it, so the menu
-/// opens fresh after Find or Website Settings. Only the page menu remembers (2026-11-14): the
-/// Play/Pause menu opens on its address bar until stage 6 removes it.
+/// opens fresh after Find or Website Settings. Every adjustment is one of the page menu's buttons
+/// (`MenuActionsTests`), so the button it remembers is always there.
 public struct MenuFocusMemory: Equatable, Sendable {
     /// Long enough to read a page between two presses of Zoom In, short enough that the menu
     /// opens on Zoom again after a while away.
@@ -111,9 +103,9 @@ public struct MenuFocusMemory: Equatable, Sendable {
 
     public init() {}
 
-    /// A button of the page menu was pressed. Anything that is not on the page menu forgets.
+    /// A button of the page menu was pressed.
     public mutating func press(_ action: BrowserAction, tab: UUID, page: URL?, at now: Date) {
-        guard action.menuBehavior.remembersFocus, PageMenu.row(of: action) != nil else {
+        guard action.menuBehavior.remembersFocus else {
             self = MenuFocusMemory()
             return
         }
@@ -137,29 +129,5 @@ public struct MenuFocusMemory: Equatable, Sendable {
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         parts?.fragment = nil
         return parts?.string ?? url.absoluteString
-    }
-}
-
-/// How a menu section's buttons are laid out in rows.
-public enum MenuRows {
-    /// The most buttons one row holds inside the screen (`testMenuRowsFitTheScreen`).
-    public static let maxPerRow = 8
-
-    /// `count` buttons in as few rows as hold them, each row at most `maxPerRow`, the rows as
-    /// even as they can be and longer ones first: nine buttons are five and four, not eight and
-    /// one.
-    public static func split(_ count: Int, maxPerRow: Int = maxPerRow) -> [Range<Int>] {
-        guard count > 0, maxPerRow > 0 else { return [] }
-        let rows = (count + maxPerRow - 1) / maxPerRow
-        let base = count / rows
-        let longer = count % rows
-        var ranges: [Range<Int>] = []
-        var start = 0
-        for row in 0..<rows {
-            let length = base + (row < longer ? 1 : 0)
-            ranges.append(start..<(start + length))
-            start += length
-        }
-        return ranges
     }
 }

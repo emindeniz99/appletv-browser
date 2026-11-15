@@ -412,12 +412,6 @@ final class TabManager {
         if recentlyClosed.count > 10 { recentlyClosed.removeLast(recentlyClosed.count - 10) }
     }
 
-    func selectNext(offset: Int) {
-        guard let index = selectedIndex, tabs.count > 1 else { return }
-        let next = (index + offset + tabs.count) % tabs.count
-        select(tabs[next])
-    }
-
     /// Gives every normal tab a new web view, e.g. after its website data was cleared. Private
     /// tabs keep theirs: their data was never on disk.
     func rebuildNormalEngines() {

@@ -415,8 +415,8 @@ struct PinPadView: View {
     }
 }
 
-/// A key's face. The glass turns light when focused, so the label turns dark with it, the same
-/// timing as `ChromeButtonLabel`. At rest it is `primary`: white on the Light keys was unreadable
+/// A key's face. The glass turns light when focused, so the label turns dark with it: at once, and
+/// back over 0.35 s as the glass darkens again. At rest it is `primary`: white on the Light keys was unreadable
 /// (stage 7 audit, L11).
 private struct PinKeyLabel<Content: View>: View {
     let content: Content

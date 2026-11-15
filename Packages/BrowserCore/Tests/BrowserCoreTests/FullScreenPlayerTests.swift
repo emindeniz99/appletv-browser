@@ -79,16 +79,6 @@ import Testing
         choices.end()
         #expect(choices.resolved(for: page, saved: saved, isPrivate: true).fullScreen == .site)
     }
-
-    @Test("THIS SITE's button switches to the other player, and back to Default when that is what Default gives")
-    func menuToggle() {
-        // Settings says Native Player.
-        #expect(SiteSwitches.toggled(fullScreen: nil, fallback: .native) == .site)
-        #expect(SiteSwitches.toggled(fullScreen: .site, fallback: .native) == nil)
-        // Settings says Site's Player.
-        #expect(SiteSwitches.toggled(fullScreen: nil, fallback: .site) == .native)
-        #expect(SiteSwitches.toggled(fullScreen: .native, fallback: .site) == nil)
-    }
 }
 
 /// The video script's full-screen entry points (`PageFunctions.fullscreenRequests`), run in
