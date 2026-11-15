@@ -63,13 +63,12 @@ import Testing
     @Test("The page's rows come in a fixed order, what lasts seconds first, each once")
     func order() {
         let offers: [PageOffer] = [
-            .openInInfuse, .allowRedirect, .pageControl(.nextEpisode), .openInYouTube, .pageControl(.skipIntro),
-            .alwaysAllowRedirects, .pageControl(.skipIntro),
+            .allowRedirect, .pageControl(.nextEpisode), .pageControl(.skipIntro), .alwaysAllowRedirects,
+            .pageControl(.skipIntro),
         ]
         #expect(
             PageOffer.ordered(offers) == [
                 .pageControl(.skipIntro), .pageControl(.nextEpisode), .allowRedirect, .alwaysAllowRedirects,
-                .openInYouTube, .openInInfuse,
             ])
         #expect(BrowserAction.offer(.pageControl(.skipAd)).identifier == "offer.skipAd")
         #expect(BrowserAction.offer(.allowRedirect).menuBehavior == .closes)

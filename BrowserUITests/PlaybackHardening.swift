@@ -501,13 +501,21 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: Other apps (C21, YouTube), with the test opener
 
-    /// Open in Infuse in the page menu hands Infuse the video's address and the page's time.
+    /// Open in Infuse is in Share's Open In group, not in the page menu (owner, 2026-11-15): it hands
+    /// the page to another app rather than acting on it. It hands Infuse the video's address and the
+    /// page's time.
     @MainActor
     func testOpenInInfuseHandsOverTheVideo() throws {
         let app = launch(page: "/video", arguments: ["-WBTestAppOpener", "YES"])
         openPageMenu(app)
-        let infuse = app.buttons["page.offer.openInInfuse"].firstMatch
-        XCTAssertTrue(infuse.waitForExistence(timeout: 4), "the page menu does not offer Open in Infuse")
+        XCTAssertFalse(
+            app.buttons["page.offer.openInInfuse"].exists, "the page menu still offers Open in Infuse")
+        XCUIRemote.shared.press(.menu)
+        Thread.sleep(forTimeInterval: 1)
+        openShareMenu(app)
+        let infuse = app.buttons["share.openInInfuse"].firstMatch
+        XCTAssertTrue(infuse.waitForExistence(timeout: 4), "Share does not offer Open in Infuse")
+        XCTAssertEqual(infuse.value as? String, "Without the site's sign-in", "the row does not say what stays behind")
         moveFocus(app, to: infuse)
         XCUIRemote.shared.press(.select)
         let opened = app.staticTexts.matching(
@@ -545,6 +553,18 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertFalse(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: '")).firstMatch.exists,
             "a timer opened the YouTube app")
+    }
+
+    /// Share from the toolbar's Share button; Open in Infuse joins its rows after the page answers.
+    @MainActor
+    private func openShareMenu(_ app: XCUIApplication) {
+        ToolbarPath.raise(app)
+        let control = app.buttons["toolbar.share"].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 3), "no Share button")
+        moveFocus(app, to: control)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["share.qrCode"].firstMatch.waitForExistence(timeout: 3), "Share did not open")
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// The page menu from the toolbar's page menu control.

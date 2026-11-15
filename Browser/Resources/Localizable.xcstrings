@@ -1535,6 +1535,26 @@
         }
       }
     },
+    "Already in Bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaten Yer İmlerinde"
+          }
+        }
+      }
+    },
+    "Already in Favorites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaten Favorilerde"
+          }
+        }
+      }
+    },
     "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never." : {
       "localizations" : {
         "tr" : {
@@ -3848,6 +3868,16 @@
         }
       }
     },
+    "Guest keeps no bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir yer imi saklamaz"
+          }
+        }
+      }
+    },
     "HTTPS-Only" : {
       "localizations" : {
         "tr" : {
@@ -5056,6 +5086,16 @@
         }
       }
     },
+    "No phone connected" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlı telefon yok"
+          }
+        }
+      }
+    },
     "No phone is connected." : {
       "localizations" : {
         "tr" : {
@@ -5446,6 +5486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tek Çubuk"
+          }
+        }
+      }
+    },
+    "Only for web pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca web sayfaları için"
           }
         }
       }
@@ -8640,6 +8690,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Üç Grup"
+          }
+        }
+      }
+    },
+    "To %@" : {
+      "comment" : "Send to Phone's one connected phone, by its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alıcı: %@"
+          }
+        }
+      }
+    },
+    "To %lld phones" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld telefona"
           }
         }
       }

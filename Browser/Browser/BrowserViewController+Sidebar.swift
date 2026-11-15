@@ -110,27 +110,39 @@ extension BrowserViewController {
 
     // MARK: Share
 
-    /// The toolbar's Share menu, hanging from the Share button; the button shows it open.
+    /// The toolbar's Share menu, hanging from the Share button; the button shows it open. Open in
+    /// Infuse takes asking the page for its video, so it joins the Open In group a moment after the
+    /// menu opens, with focus left where it is.
     func presentShareMenu() {
         guard let tab = currentTab, tab.url != nil else { return }
         let library = LibraryStore.shared
         let bookmark = library.bookmarks.first { $0.url.normalizedForComparison == tab.url?.normalizedForComparison }
-        let state = ShareMenuState(
-            isPrivate: tab.isPrivate, isBookmarked: bookmark != nil, isFavorite: bookmark?.isFavorite == true,
-            canSave: !ProfileContext.current.isGuest, hasAddress: PageQRCode.payload(for: tab.url) != nil)
+        let model = ShareMenuModel(
+            isPrivate: tab.isPrivate,
+            context: ShareMenu.Context(
+                isGuest: ProfileContext.current.isGuest, isBookmarked: bookmark != nil,
+                isFavorite: bookmark?.isFavorite == true, hasAddress: PageQRCode.payload(for: tab.url) != nil,
+                phones: PhoneRemote.shared.connectedPhoneNames,
+                youTube: YouTubeLink.videoID(onPage: tab.url) != nil && AppOpener.canOpen(YouTubeLink.probe)))
         let frame = toolbarModel.frame
         let menu = ShareMenuView(
-            state: state, trailing: ToolbarLayout.shareTrailing(toolbarLeading: frame.leading, width: frame.width),
-            onAction: { [weak self] action in self?.dismiss(animated: true) { self?.share(action) } },
+            model: model,
+            trailing: ToolbarLayout.shareTrailing(toolbarLeading: frame.leading, width: frame.width),
+            onAction: { [weak self] row in self?.dismiss(animated: true) { self?.share(row) } },
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu)
         toolbarModel.openControl = .share
+        guard AppOpener.canOpen(InfuseLink.probe) else { return }
+        Task { [weak self, weak model, weak tab] in
+            guard let self, let tab, await infuseLink(for: tab) != nil, tab === currentTab else { return }
+            model?.context.infuse = true
+        }
     }
 
-    private func share(_ action: ShareAction) {
+    private func share(_ row: ShareRow) {
         guard let tab = currentTab, let url = tab.url else { return }
         let library = LibraryStore.shared
-        switch action {
+        switch row {
         case .addBookmark:
             switch library.addBookmark(title: tab.displayTitle, url: url) {
             case .added?: toast.show(String(localized: "Added to Bookmarks"))
@@ -147,6 +159,18 @@ extension BrowserViewController {
             }
         case .sendToPhone: run(.sendToPhone)
         case .qrCode: run(.showQRCode)
+        case .openInYouTube:
+            guard let id = YouTubeLink.videoID(onPage: url), let app = YouTubeLink.app(videoID: id) else { return }
+            tab.pauseMedia()
+            openApp(app, failure: String(localized: "YouTube didn't open"))
+        case .openInInfuse:
+            Task {
+                guard let link = await infuseLink(for: tab) else {
+                    toast.show(String(localized: "This video has no address Infuse can open"))
+                    return
+                }
+                openInInfuse(link)
+            }
         }
     }
 }

@@ -158,16 +158,26 @@ nonisolated final class SidebarTests: XCTestCase {
     }
 
     /// Share is a menu under the toolbar's trailing end, like the page menu; while it or the page
-    /// menu is open, its button carries the selected look, and Back returns to the button.
+    /// menu is open, its button carries the selected look, and Back returns to the button. Its rows
+    /// come in groups: this page, then send. A page with no video and no YouTube link gets no Open In
+    /// rows, which would open nothing, and Send to Phone says no phone is connected before it is
+    /// pressed, since pressing it then opens Phone Remote instead.
     @MainActor
     func testShareMenuAndOpenButtons() {
         let app = launch(page: "/find")
         ToolbarPath.raise(app)
         choose(app, "toolbar.share")
         expectFocus(app, on: "share.addBookmark", "the Share menu's first row")
-        for id in ["share.addToFavorites", "share.sendToPhone", "share.qrCode"] {
-            XCTAssertTrue(app.buttons[id].exists, "\(id) is not in the Share menu")
+        var top = -Double.infinity
+        for id in ["share.addBookmark", "share.addToFavorites", "share.sendToPhone", "share.qrCode"] {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.exists, "\(id) is not in the Share menu")
+            XCTAssertGreaterThan(Double(row.frame.minY), top, "\(id) is out of its group's order")
+            top = Double(row.frame.minY)
         }
+        XCTAssertEqual(app.buttons["share.sendToPhone"].value as? String, "No phone connected")
+        XCTAssertFalse(app.buttons["share.openInInfuse"].exists, "Open in Infuse on a page with no video")
+        XCTAssertFalse(app.buttons["share.openInYouTube"].exists, "Open in YouTube on a page that is not YouTube")
         XCTAssertTrue(app.buttons["toolbar.share"].isSelected, "Share does not show its menu open")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: "toolbar.share", "Share after Back in its menu")
