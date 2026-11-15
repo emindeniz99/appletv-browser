@@ -142,8 +142,8 @@ final class ProfileStorage {
         guard !isGuest else { return nil }
         return Self.library?.appending(path: paths.libraryCookieFile)
     }
-    /// Tab History's page snapshots: a normal tab's in this profile's Caches, a private tab's (and
-    /// every Guest tab's) in memory.
+    /// Tab History's page snapshots and each tab's latest picture: a normal tab's in this profile's
+    /// Caches, a private tab's (and every Guest tab's) in memory.
     private(set) lazy var pageSnapshots = PageSnapshots(folder: caches(paths.cachesTabSnapshots, directory: true))
     /// The Keychain service of the cookie copy; nil for Guest, which keeps none.
     var cookieBackupService: String? { isGuest ? nil : paths.cookieBackupService(bundleID: Self.bundleID) }
