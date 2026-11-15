@@ -31,7 +31,7 @@ nonisolated final class ExtensionPermissionsTests: XCTestCase {
         // 1. Install. The background hears onInstalled, makes its tries, opens a normal tab on
         // localhost (which only its optional permission names) and one on 127.0.0.1, and probes.
         let first = launch(["-WBOpenURL", server + "/extension/perms.crx"])
-        let install = first.buttons["installSheet.install"]
+        let install = first.buttons["tvOnly.installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
         Thread.sleep(forTimeInterval: 2)
         XCUIRemote.shared.press(.up)
