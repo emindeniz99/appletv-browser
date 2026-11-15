@@ -51,6 +51,11 @@ final class NativeVideoPlayer: NSObject {
         /// The subtitle file sent from the phone for this video before (`SubtitleFile`): added as
         /// the last track and shown.
         var subtitleFile: SubtitleFile.Entry?
+        /// Remembered player choices (`PlayerChoices`) for a stream's own tracks: the audio
+        /// language, and the subtitles when the video has no page subtitles of its own. The page's
+        /// tracks get theirs through `initialSubtitles`.
+        var audioLanguage: String?
+        var streamSubtitles: PlayerChoices.Subtitles?
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -69,12 +74,19 @@ final class NativeVideoPlayer: NSObject {
         var wasPlaying = false
         /// The page video still exists to take the time back (`NativePlayerSession.handsBack`).
         var handsBack = true
+        /// The subtitles the viewer chose in the player, when they changed them: Off or a track's
+        /// language (`PlayerChoices`). Nil when unchanged, or a track without a language.
+        var subtitles: PlayerChoices.Subtitles?
+        /// The audio language the viewer chose in AVKit's menu, when they changed it.
+        var audioLanguage: String?
     }
 
     /// One subtitle track: a WebVTT file to fetch, cues the page already had, or a file from the
     /// phone (`isFromPhone`, at most one).
     struct Subtitles {
         var name: String
+        /// The track's language tag ("" for none), for Remember Subtitle Language.
+        var language = ""
         var request: URLRequest?
         var cues: SubtitleTimeline?
         var isFromPhone = false
@@ -129,6 +141,16 @@ final class NativeVideoPlayer: NSObject {
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
     private let sourceURL: URL
+    /// Remembered choices for the stream's own tracks, applied once the item is ready.
+    private let rememberedAudio: String?
+    private let rememberedStreamSubtitles: PlayerChoices.Subtitles?
+    /// The page subtitles the player started with, and the stream's own audio and subtitle
+    /// options once applied: what the viewer changed is what differs at the end.
+    private var startedSubtitles: Int?
+    private var startedAudio: AVMediaSelectionOption?
+    private var startedLegible: AVMediaSelectionOption?
+    private var audibleGroup: AVMediaSelectionGroup?
+    private var legibleGroup: AVMediaSelectionGroup?
     private var failureObserver: (any NSObjectProtocol)?
     private var mediaSelectionObserver: (any NSObjectProtocol)?
 
@@ -161,6 +183,8 @@ final class NativeVideoPlayer: NSObject {
         }
         subtitleDelay = SubtitleDelay.clamped(source.subtitleDelay)
         sourceURL = source.url
+        rememberedAudio = source.audioLanguage
+        rememberedStreamSubtitles = source.streamSubtitles
         self.session = session
         self.title = source.title
         super.init()
@@ -179,6 +203,7 @@ final class NativeVideoPlayer: NSObject {
         installSubtitleView()
         // A file sent from the phone for this video was chosen for it: it wins over the page's.
         selectSubtitles(source.subtitleFile != nil ? subtitles.count - 1 : source.initialSubtitles)
+        startedSubtitles = selectedSubtitles
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
         ) { [weak self] time in
@@ -197,6 +222,7 @@ final class NativeVideoPlayer: NSObject {
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
                 self.startPlayback(at: start, autoplays: autoplays)
+                await self.applyRememberedTracks(of: item)
                 self.keepGeneratedSubtitlesOff()
                 if isResuming { self.offerStartOver() }
             }
@@ -401,6 +427,7 @@ final class NativeVideoPlayer: NSObject {
         let duration = player.currentItem?.duration.seconds
         let isLive = player.currentItem.map { $0.status == .readyToPlay && $0.duration.isIndefinite } ?? false
         let wasPlaying = player.rate != 0
+        let chosen = chosenTracks()
         player.pause()
         onCheckpoint = nil
         onSubtitleDelayChange = nil
@@ -410,7 +437,7 @@ final class NativeVideoPlayer: NSObject {
                 time: time, duration: knownDuration,
                 handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration),
                 rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
-                handsBack: session.handsBack))
+                handsBack: session.handsBack, subtitles: chosen.subtitles, audioLanguage: chosen.audio))
         onFinish = nil
         restoreUserInterface = nil
         onPictureInPictureChange = nil
@@ -749,6 +776,80 @@ extension PageTextTrack {
         case "captions": return String(localized: "Captions")
         default: return displayName
         }
+    }
+}
+
+// MARK: - Remembered choices
+
+extension NativeVideoPlayer {
+    /// A stream's own audio and subtitle options, once the item is ready: the remembered audio
+    /// language picks its audio option, and the remembered subtitles pick (or turn off) its
+    /// subtitle option when the video has no page subtitles (`PlayerChoices`). What it starts with
+    /// is kept, so the end can tell what the viewer changed.
+    fileprivate func applyRememberedTracks(of item: AVPlayerItem) async {
+        let audible = try? await item.asset.loadMediaSelectionGroup(for: .audible)
+        let legible = try? await item.asset.loadMediaSelectionGroup(for: .legible)
+        guard !hasFinished else { return }
+        audibleGroup = audible
+        legibleGroup = legible
+        if let audible, let wanted = rememberedAudio {
+            let options = audible.options
+            if let index = PlayerChoices.match(wanted, in: options.map(Self.language(of:))),
+                item.currentMediaSelection.selectedMediaOption(in: audible) != options[index]
+            {
+                item.select(options[index], in: audible)
+                Diagnostics.log(.video, "Native player: the remembered audio language")
+            }
+        }
+        if let legible, subtitles.isEmpty, let wanted = rememberedStreamSubtitles {
+            // Forced subtitles are the stream's own for foreign lines, not a choice.
+            let options = legible.options.filter { !$0.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
+            switch PlayerChoices.subtitleStart(remembered: wanted, languages: options.map(Self.language(of:))) {
+            case .off?:
+                item.select(nil, in: legible)
+            case .track(let index)?:
+                item.select(options[index], in: legible)
+                Diagnostics.log(.video, "Native player: the remembered subtitle language")
+            case nil:
+                break
+            }
+        }
+        startedAudio = audible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+        startedLegible = legible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+    }
+
+    /// What the viewer changed in the player, read as it closes: the page's subtitles (or a
+    /// stream's own, for a video without page subtitles) and the stream's audio.
+    fileprivate func chosenTracks() -> (subtitles: PlayerChoices.Subtitles?, audio: String?) {
+        var chosenSubtitles: PlayerChoices.Subtitles?
+        if !subtitles.isEmpty {
+            if selectedSubtitles != startedSubtitles {
+                if let index = selectedSubtitles {
+                    let track = subtitles[index]
+                    chosenSubtitles = track.isFromPhone || track.language.isEmpty ? nil : .language(track.language)
+                } else {
+                    chosenSubtitles = .off
+                }
+            }
+        } else if let item = player.currentItem, let legible = legibleGroup {
+            let now = item.currentMediaSelection.selectedMediaOption(in: legible)
+            if now != startedLegible {
+                chosenSubtitles = now.map { .language(Self.language(of: $0)) } ?? .off
+            }
+        }
+        var chosenAudio: String?
+        if let item = player.currentItem, let audible = audibleGroup,
+            let now = item.currentMediaSelection.selectedMediaOption(in: audible), now != startedAudio
+        {
+            let language = Self.language(of: now)
+            chosenAudio = language.isEmpty ? nil : language
+        }
+        return (chosenSubtitles, chosenAudio)
+    }
+
+    /// An option's language tag: its extended tag, else its locale's.
+    fileprivate static func language(of option: AVMediaSelectionOption) -> String {
+        option.extendedLanguageTag ?? option.locale?.identifier ?? ""
     }
 }
 

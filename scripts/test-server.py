@@ -636,6 +636,20 @@ def redirect_done(handler, query):
     return page("Signed in", f"<p>Back from the provider ({kind})</p><script>{pack_report('redirects', 'landed=' + kind)};</script>")
 
 
+@route("/player-choices")
+def player_choices(handler, query):
+    # C15: a video with English and Turkish subtitles, neither shown by the page, so the player
+    # starts with subtitles off unless it remembers a language.
+    return page(
+        "Player choices",
+        '<video id=v controls playsinline width=960 src="/test.mp4">'
+        '<track kind=subtitles label="English" srclang=en src="/choices-en.vtt">'
+        '<track kind=subtitles label="Türkçe" srclang=tr src="/choices-tr.vtt"></video>'
+        "<p>Expect: choose Türkçe in the player's Subtitles menu and close it; the next time the "
+        "player opens it shows \"Turkish subtitle\" by itself.</p>",
+    )
+
+
 @route("/embeds")
 def embeds(handler, query):
     # Two cross-origin players, muted and autoplaying, that report their state to the server log
@@ -3285,6 +3299,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path in ("/choices-en.vtt", "/choices-tr.vtt"):
+            word = "English" if url.path.endswith("en.vtt") else "Turkish"
+            return self.send(200, f"WEBVTT\n\n00:00:00.000 --> 00:00:30.000\n{word} subtitle\n", "text/vtt")
         if url.path in ("/my-filters/blocked.js", "/my-filters/custom.js"):
             # No cache: a check that loads the page again must ask again.
             return self.send(200, "window.wbLoaded = (window.wbLoaded || 0) + 1;", "text/javascript")

@@ -153,6 +153,29 @@ final class BrowserSettings {
     var blockRedirects: Bool {
         didSet { defaults.set(blockRedirects, forKey: Keys.blockRedirects) }
     }
+    /// Remember Subtitle Language and Remember Audio Language (on by default) and Remember Speed
+    /// (Per Site by default): the native player starts the next video with the language and speed
+    /// chosen last (`PlayerChoices`; owner, 2026-11-15).
+    var rememberSubtitleLanguage: Bool {
+        didSet { defaults.set(rememberSubtitleLanguage, forKey: Keys.rememberSubtitleLanguage) }
+    }
+    var rememberAudioLanguage: Bool {
+        didSet { defaults.set(rememberAudioLanguage, forKey: Keys.rememberAudioLanguage) }
+    }
+    var rememberSpeed: RememberSpeed {
+        didSet { defaults.set(rememberSpeed.rawValue, forKey: Keys.rememberSpeed) }
+    }
+    /// What the native player learned (`PlayerChoices`): written only from a normal tab, only
+    /// for what the viewer changed in the player. Clear History empties it.
+    private(set) var playerChoices: PlayerChoices {
+        didSet {
+            if playerChoices.isEmpty {
+                defaults.removeObject(forKey: Keys.playerChoices)
+            } else if let data = try? JSONEncoder().encode(playerChoices) {
+                defaults.set(String(decoding: data, as: UTF8.self), forKey: Keys.playerChoices)
+            }
+        }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -248,6 +271,10 @@ final class BrowserSettings {
         static let videoStart = "settings.videoStart"
         static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockRedirects = "settings.blockRedirects"
+        static let rememberSubtitleLanguage = "settings.rememberSubtitleLanguage"
+        static let rememberAudioLanguage = "settings.rememberAudioLanguage"
+        static let rememberSpeed = "settings.rememberSpeed"
+        static let playerChoices = "settings.playerChoices"
         static let blockAllCookies = "settings.blockAllCookies"
         static let hideNowPlaying = "settings.hideNowPlaying"
         static let trustedClicks = "settings.trustedClicks"
@@ -303,6 +330,9 @@ final class BrowserSettings {
             Keys.videoStart: VideoStart.page.rawValue,
             Keys.clickThroughLayers: false,
             Keys.blockRedirects: false,
+            Keys.rememberSubtitleLanguage: true,
+            Keys.rememberAudioLanguage: true,
+            Keys.rememberSpeed: RememberSpeed.perSite.rawValue,
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
             Keys.pageHover: true,
@@ -360,6 +390,13 @@ final class BrowserSettings {
         videoStart = VideoStart(rawValue: defaults.string(forKey: Keys.videoStart) ?? "") ?? .page
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         blockRedirects = defaults.bool(forKey: Keys.blockRedirects)
+        rememberSubtitleLanguage = defaults.bool(forKey: Keys.rememberSubtitleLanguage)
+        rememberAudioLanguage = defaults.bool(forKey: Keys.rememberAudioLanguage)
+        rememberSpeed = RememberSpeed(rawValue: defaults.string(forKey: Keys.rememberSpeed) ?? "") ?? .perSite
+        playerChoices =
+            defaults.string(forKey: Keys.playerChoices).flatMap {
+                try? JSONDecoder().decode(PlayerChoices.self, from: Data($0.utf8))
+            } ?? PlayerChoices()
         defaults.removeObject(forKey: Keys.removedICloudSync)
         // A list this build cannot read stays as it is, read-only for the run (`storedList`).
         sitePreferences =
@@ -442,6 +479,10 @@ final class BrowserSettings {
         take(\.videoStart)
         take(\.clickThroughLayers)
         take(\.blockRedirects)
+        take(\.rememberSubtitleLanguage)
+        take(\.rememberAudioLanguage)
+        take(\.rememberSpeed)
+        take(\.playerChoices)
         take(\.answerCookieBanners)
         take(\.blockAllCookies)
         take(\.hideNowPlaying)
@@ -553,6 +594,40 @@ final class BrowserSettings {
     /// Clear History: the list names sites the user visited, as the zoom list does.
     func clearSitePreferences() {
         sitePreferences = SitePreferenceList()
+    }
+
+    /// Clear History: the player's languages and speeds go too; the speeds name sites.
+    func clearPlayerChoices() {
+        playerChoices = PlayerChoices()
+    }
+
+    /// Clear Site Data: the site's remembered speed goes.
+    func forgetPlayerSpeed(site: String) {
+        playerChoices.forget(site: site)
+    }
+
+    /// The viewer changed these in the native player on a page of `url`: each is kept when its
+    /// Remember setting is on, and never from a private tab (the owner's rule: private tabs
+    /// store nothing).
+    func remember(
+        subtitles: PlayerChoices.Subtitles?, audio: String?, speed: Double?, on url: URL?, isPrivate: Bool
+    ) {
+        guard !isPrivate else { return }
+        var choices = playerChoices
+        if rememberSubtitleLanguage, let subtitles { choices.choose(subtitles: subtitles) }
+        if rememberAudioLanguage, let audio { choices.choose(audio: audio) }
+        if let speed { choices.choose(speed: speed, site: BlockingOffSites.site(of: url), mode: rememberSpeed) }
+        if choices != playerChoices { playerChoices = choices }
+    }
+
+    /// What the player starts a video on `url` with, from what it learned: the subtitles and
+    /// audio language when their settings are on, and the speed under Remember Speed.
+    func playerStart(for url: URL?) -> (subtitles: PlayerChoices.Subtitles?, audio: String?, speed: Float?) {
+        (
+            rememberSubtitleLanguage ? playerChoices.subtitles : nil,
+            rememberAudioLanguage ? playerChoices.audio : nil,
+            PlayerChoices.offered(playerChoices.startSpeed(site: BlockingOffSites.site(of: url), mode: rememberSpeed))
+        )
     }
 
     /// The agent to send to `url`: This Site's choice, else Settings' with the built-in
@@ -689,6 +764,16 @@ extension VideoStart {
         switch self {
         case .page: String(localized: "Play in the Page", comment: "When You Start a Video setting")
         case .native: String(localized: "Open the Native Player", comment: "When You Start a Video setting")
+        }
+    }
+}
+
+extension RememberSpeed {
+    var localizedName: String {
+        switch self {
+        case .perSite: String(localized: "Per Site", comment: "Remember Speed setting")
+        case .allSites: String(localized: "All Sites", comment: "Remember Speed setting")
+        case .off: String(localized: "Off")
         }
     }
 }

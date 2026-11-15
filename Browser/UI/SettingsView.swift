@@ -333,6 +333,20 @@ struct SettingsView: View {
                     "Open the Native Player plays a video you start in the Native Player. Muted loops, small previews and recognized ads stay in the page."
             )
             .accessibilityIdentifier("settings.videoStart")
+            SettingToggle(
+                "Remember Subtitle Language", isOn: $settings.rememberSubtitleLanguage,
+                about: About.rememberSubtitleLanguage
+            )
+            .accessibilityIdentifier("settings.rememberSubtitleLanguage")
+            SettingToggle(
+                "Remember Audio Language", isOn: $settings.rememberAudioLanguage, about: About.rememberAudioLanguage
+            )
+            .accessibilityIdentifier("settings.rememberAudioLanguage")
+            ChoiceRow(
+                "Remember Speed", selection: $settings.rememberSpeed,
+                choices: RememberSpeed.allCases.map { ($0.localizedName, $0) }, about: About.rememberSpeed
+            )
+            .accessibilityIdentifier("settings.rememberSpeed")
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
             SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
@@ -1056,6 +1070,12 @@ enum About {
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
     static let clickThrough: LocalizedStringKey =
         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
+    static let rememberSubtitleLanguage: LocalizedStringKey =
+        "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing."
+    static let rememberAudioLanguage: LocalizedStringKey =
+        "The Native Player starts the next video in the audio language you chose last, when it has it. Private tabs keep nothing."
+    static let rememberSpeed: LocalizedStringKey =
+        "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere."
     static let blockRedirects: LocalizedStringKey =
         "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect."
 }

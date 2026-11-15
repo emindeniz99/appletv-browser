@@ -1474,6 +1474,17 @@
         }
       }
     },
+    "All Sites" : {
+      "comment" : "Remember Speed setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Siteler"
+          }
+        }
+      }
+    },
     "All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -5896,6 +5907,27 @@
         }
       }
     },
+    "Per Site" : {
+      "comment" : "Remember Speed setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Başına"
+          }
+        }
+      }
+    },
+    "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Başına, bir sitedeki videoları orada en son seçtiğiniz hızda başlatır. Tüm Siteler, son hızı her yerde kullanır."
+          }
+        }
+      }
+    },
     "Permissions" : {
       "localizations" : {
         "tr" : {
@@ -6401,6 +6433,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yenile"
+          }
+        }
+      }
+    },
+    "Remember Audio Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses Dilini Hatırla"
+          }
+        }
+      }
+    },
+    "Remember Speed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızı Hatırla"
+          }
+        }
+      }
+    },
+    "Remember Subtitle Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altyazı Dilini Hatırla"
           }
         }
       }
@@ -7767,6 +7829,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bağlantı Kesildi"
+          }
+        }
+      }
+    },
+    "The Native Player starts the next video in the audio language you chose last, when it has it. Private tabs keep nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı bir sonraki videoyu, varsa en son seçtiğiniz ses diliyle başlatır. Özel sekmeler hiçbir şey saklamaz."
+          }
+        }
+      }
+    },
+    "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı bir sonraki videoyu, varsa en son seçtiğiniz altyazıyla başlatır. Özel sekmeler hiçbir şey saklamaz."
           }
         }
       }

@@ -236,6 +236,29 @@ enum SettingsDescription {
                     localized:
                         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
                 ))
+        case .rememberSubtitleLanguage:
+            return toggle(
+                id, String(localized: "Remember Subtitle Language"), s, \.rememberSubtitleLanguage,
+                about: String(
+                    localized:
+                        "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing."
+                ))
+        case .rememberAudioLanguage:
+            return toggle(
+                id, String(localized: "Remember Audio Language"), s, \.rememberAudioLanguage,
+                about: String(
+                    localized:
+                        "The Native Player starts the next video in the audio language you chose last, when it has it. Private tabs keep nothing."
+                ))
+        case .rememberSpeed:
+            var item = choice(
+                id, String(localized: "Remember Speed"), s, \.rememberSpeed,
+                RememberSpeed.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere."
+            )
+            return item
         case .blockRedirects:
             return toggle(
                 id, String(localized: "Block Automatic Redirects"), s, \.blockRedirects,

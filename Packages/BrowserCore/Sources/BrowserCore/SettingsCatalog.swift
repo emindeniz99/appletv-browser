@@ -40,6 +40,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
+    case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
     case clickThroughLayers, blockRedirects, answerCookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds
@@ -55,7 +56,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .homePage: .text
         case .minimumFontSize, .textSize, .defaultZoom: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
-            .tabSwitchMedia, .fullScreenPlayer, .videoStart,
+            .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface:
             .choice
         default: .toggle
@@ -68,7 +69,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
         case .userAgent, .answerCookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
-            .fullScreenPlayer, .videoStart, .clickThroughLayers, .blockRedirects:
+            .fullScreenPlayer, .videoStart, .rememberSubtitleLanguage, .rememberAudioLanguage, .rememberSpeed,
+            .clickThroughLayers, .blockRedirects:
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds: .adBlocking
@@ -118,6 +120,8 @@ public enum SettingsCatalog {
         "settings.siteZooms": "The old per-site zoom list, read once and removed.",
         "settings.siteZoomList": "Per-site zoom: the Library's Websites page resets it.",
         "settings.sitePreferences": "This Site's choices per site: the Library's Websites page resets them.",
+        "settings.playerChoices":
+            "What the native player learned (languages, speeds), not a choice: Clear History empties it.",
         "settings.searchEngines": "The engines' list: the description's engines, changed with `engine` commands.",
     ]
 

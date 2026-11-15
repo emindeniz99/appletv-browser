@@ -3550,6 +3550,7 @@ final class BrowserViewController: UIViewController {
         library.clearHistory()
         settings.clearSiteZooms()
         settings.clearSitePreferences()
+        settings.clearPlayerChoices()
         ContentBlocker.clearOffSites()
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
@@ -3762,7 +3763,7 @@ final class BrowserViewController: UIViewController {
         // as they are; a file is fetched only for a track without them (`inlineTimeline`).
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
-                name: track.localizedDisplayName,
+                name: track.localizedDisplayName, language: track.language,
                 request: track.url.map {
                     subtitleRequest(
                         for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
@@ -3787,6 +3788,21 @@ final class BrowserViewController: UIViewController {
             isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
         }
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
+        // a normal one. A track the page shows, or captions its own button shows on, win over a
+        // remembered subtitle choice: the viewer turned them on in the page.
+        let profileSettings = settings
+        let remembered = profileSettings.playerStart(for: pageURL)
+        var initialSubtitles = video?.startingSubtitleIndex(
+            captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
+            preferredLanguages: NativeVideoPlayer.systemCaptionLanguages)
+        if video?.initialSubtitleIndex == nil, video?.pageCaptionsOn != true {
+            switch PlayerChoices.subtitleStart(remembered: remembered.subtitles, languages: subtitles.map(\.language)) {
+            case .off?: initialSubtitles = nil
+            case .track(let index)?: initialSubtitles = index
+            case nil: break
+            }
+        }
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
@@ -3795,13 +3811,12 @@ final class BrowserViewController: UIViewController {
             headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
             userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
-            initialSubtitles: video?.startingSubtitleIndex(
-                captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
-                preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
+            initialSubtitles: initialSubtitles,
             isResuming: resumeTime != nil,
-            rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
+            rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
-            subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) })
+            subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
+            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }
@@ -3880,6 +3895,11 @@ final class BrowserViewController: UIViewController {
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
+            // What the viewer changed in the player is kept for the next video (`PlayerChoices`);
+            // a private tab keeps nothing.
+            profileSettings.remember(
+                subtitles: ending.subtitles, audio: ending.audioLanguage,
+                speed: ending.rate.flatMap { $0 != source.rate ? Double($0) : nil }, on: pageURL, isPrivate: isPrivate)
             // A page that showed another document since, or closed, has no video to take it.
             guard let tab, let video, ending.handsBack else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)

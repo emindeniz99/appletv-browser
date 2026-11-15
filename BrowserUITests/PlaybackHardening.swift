@@ -447,6 +447,40 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    // MARK: Remembered player choices (C15)
+
+    /// Turkish subtitles chosen in the player come back by themselves when the next video opens,
+    /// though the page shows none.
+    @MainActor
+    func testChosenSubtitleLanguageIsRemembered() throws {
+        // Nothing remembered from an earlier run: the player starts with subtitles off.
+        let app = launch(page: "/player-choices", arguments: ["-settings.playerChoices", ""])
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.staticTexts["Turkish subtitle"].exists, "subtitles showed before any was chosen")
+        let subtitles = app.cells["Subtitles"].firstMatch
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        for _ in 0..<4 where !subtitles.hasFocus {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(subtitles.hasFocus, "Subtitles is not in the transport bar")
+        XCUIRemote.shared.press(.select)
+        let turkish = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'Türkçe'")).firstMatch
+        XCTAssertTrue(turkish.waitForExistence(timeout: 3), "no Türkçe in the Subtitles menu")
+        moveFocus(app, to: turkish)
+        XCUIRemote.shared.press(.select)
+        let line = app.staticTexts["Turkish subtitle"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "Türkçe did not show")
+        pressMenu(app, until: [Self.surface])
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 6),
+            "the next video did not start with the remembered language")
+        pressMenu(app, until: [Self.surface])
+    }
+
     /// The page menu from the toolbar's page menu control.
     @MainActor
     private func openPageMenu(_ app: XCUIApplication) {
