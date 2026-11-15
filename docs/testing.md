@@ -1973,6 +1973,21 @@ it is visible (a window nobody sees is hidden, and the loader does not
 connect from a hidden page), and each page gets a new storage, so every
 step starts unpaired.
 
+**What e2e-secure leaves behind.** Checks 7 and 7b give profiles PINs, and the
+run makes test profiles (`Test e2e5ec00`, `Test e2eb4c00`, `Test e2ede1e0`, and
+`E2E <n>` from `checkManage`). However the run ends (checks passed or
+failed, an exception, Ctrl-C or a terminate), its exit handler runs
+`scripts/remote/e2e-secure-cleanup.mts --sim <sim-udid>` in a process of its
+own: it launches the app in the default profile with `-WBProfilePIN none`
+and deletes those test profiles from the phone's side, and prints one
+`CLEANUP` line. After a kill that never reached the handler, run it by hand,
+or just run e2e-secure again: its first check, "the default profile has no PIN
+to start with", clears a leftover PIN the same way and prints a `NOTE` line
+saying so. A deleted profile stays under Recently Deleted (the phone has no
+Delete Now; the app drops old entries when it needs room, and releasing a pool
+simulator resets it all).
+Cause and history: `docs/bugs/2026-11-15-e2e-secure-leaves-profile-pin.md`.
+
 A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`)
 gives the same page an HTTPS address an iPhone can open; launch the app
 with `-WBRemoteLoaderURL https://<name>.trycloudflare.com/` for that. Not
