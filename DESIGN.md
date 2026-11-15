@@ -1154,6 +1154,9 @@ The picture each page shows:
   plate, and the name under it in Callout. It follows the name, picture
   and colour as you change them, and it replaces the preview that stood
   over the form.
+- **The update page shows the release**: a QR code of its release page on
+  white on the plate, the quiet zone included, and "Version 0.3.0" under it
+  in Callout. Settings > About > Update Available pushes it.
 - **A pushed page with no picture of its own keeps its parent's.** A list
   of choices is one of these.
 
@@ -1460,7 +1463,9 @@ gets.
 - **Toasts** are one glass capsule with the chrome's edge, bottom centre,
   Callout, 2.5 s, one at a time. They report a result or give the
   one-time hint; they never ask. They grow in as they fade in, and only
-  fade under Reduce Motion.
+  fade under Reduce Motion. The update notice ("Version 0.3.0 is out.
+  Settings > About shows how to update.") is a report and stays 6 s, as
+  the hints do, with no button.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next.
 - **A page that cannot load gets a native error screen**: a symbol, the

@@ -301,6 +301,10 @@ run that starts during the roughly 90 s of checks can still disturb them,
 and the wait ends before the `remote-e2e` lock is taken, so a lock held by
 another e2e run delays the checks after the load was read.
 
+A release-please PR merges through the gate too
+([`CONTRIBUTING.md`](../CONTRIBUTING.md#releases)):
+`mise run gate -- origin/release-please--branches--main`.
+
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
 logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
@@ -774,6 +778,57 @@ See [`test-pages.md`](test-pages.md). Use the system Python: Homebrew's
 found. `/login?user=<name>` signs in with one request, so a scripted check
 needs no typing.
 
+### The GitHub mock
+
+Until the repository is public, GitHub answers 404 for its releases, so
+the update check ([`engine.md`](engine.md#updates)) asks a mock of
+`GET /repos/{owner}/{repo}/releases/latest` on the test server. Any owner
+and repository answer. Never point a test at `api.github.com`: its 60
+requests an hour are shared by everything on the Mac's IP address, the
+Apple TV included.
+
+The answer has the fields and types of a real one (a release object with
+`tag_name`, `html_url`, `published_at`, `draft`, `prerelease`, the
+`author` and `assets`, read from GitHub's REST docs and a public answer on
+2026-11-15) and GitHub's headers: a weak `ETag` over the body, so a
+matching `If-None-Match` gets 304, `Cache-Control: public, max-age=60`,
+`X-GitHub-Api-Version-Selected`, and the core rate limit
+(`x-ratelimit-limit`, `-remaining`, `-used`, `-reset`, `-resource`). An
+`X-GitHub-Api-Version` other than `2026-03-10` or `2022-11-28` gets 400,
+as GitHub answers. By default it names the version in
+`Config/Version.xcconfig`, so a Debug build sees no notice.
+
+| Address | What it does |
+| --- | --- |
+| `/repos/<owner>/<repo>/releases/latest` | the release, 304, or what `/github/release` set |
+| `/github/release?tag=v0.3.0` | the tag it names from now on (the ETag changes with it) |
+| `/github/release?status=404` | the repository before it is public |
+| `/github/release?status=403&wait=1800` | the primary limit: `x-ratelimit-remaining: 0`, `x-ratelimit-reset` that many seconds ahead (3600 unless given), GitHub's message |
+| `/github/release?status=429&retry=90` | a secondary limit with `retry-after` (60 unless given) |
+| `/github/release?status=200` | answers normally again |
+| `/github/release?reset=1` | back to the default: the own version, 200 |
+| `/github/state` | what it was asked, oldest first: each request's `If-None-Match`, `Accept`, `X-GitHub-Api-Version` and `User-Agent`; `?clear=1` empties the list |
+
+Both control addresses answer the mock's state as JSON. Debug builds ask
+`http://127.0.0.1:8000/repos/example/web-browser/releases/latest`
+(`UPDATE_FEED_URL[config=Debug]` in `Config/App.xcconfig`), the server's
+default port, so `mise run test-server` and a simulator are enough to see
+the notice:
+
+```bash
+mise run test-server &
+curl -s 'http://127.0.0.1:8000/github/release?tag=v0.3.0'
+xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)" -WBTestFreshUpdates YES
+```
+
+The UI tests (`UpdateCheckTests`) pass their own server with
+`-WBUpdateFeedURL`, and `-WBTestFreshUpdates YES` so each test starts
+from nothing. A Release build on the Apple TV can ask the mock too: put
+`UPDATE_FEED_URL = http:/$()/<mac-address>:8000/repos/example/web-browser/releases/latest`
+in `Config/Local.xcconfig` (`/$()/` keeps `//` from starting a comment),
+start the server on the Mac and build. Remove the line again before the
+repository's real address is set, or the local one wins.
+
 ### Userscripts and extensions
 
 The server serves a sample userscript (`/userscripts/sample.user.js`, its
@@ -1063,6 +1118,8 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
 | `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
 | `-WBPhoneRemoteAutoShare once,day,reject,remove` | with that secret: answers each "Open a link from…?" five seconds after it opens, in order |
+| `-WBUpdateFeedURL <address>` | replaces the build's update feed (`UPDATE_FEED_URL`) for that launch; an empty one turns the check off ([The GitHub mock](#the-github-mock)) |
+| `-WBTestFreshUpdates YES` | the update check starts the launch from an empty state: nothing asked, shown or skipped (`UpdateCheckTests`) |
 | `-WBOpenOnTVShortcutURL <https address>` | replaces the build's Open on TV Shortcut link (`OPEN_ON_TV_SHORTCUT_URL`) for that launch |
 | `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
@@ -1104,7 +1161,9 @@ remote writes these keys, and on a TV a launch argument comes only from a
 Mac that can launch the app there: Xcode or `devicectl` with the TV paired
 as a device. A normal launch from the Home screen has none, and the next
 one ends them. A build handed to anyone else should compile them out
-(the roadmap's "Before the repository goes public").
+(the roadmap's "Before the repository goes public"). For now they stay in
+Release (owner, 2026-11-15): with source distribution each person builds
+their own app, and only their own paired Mac can pass a launch argument.
 
 ## Diagnosing a site
 

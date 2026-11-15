@@ -157,6 +157,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | device, `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
+| The update check: Check for Updates, and one JSON value of a few hundred bytes with when it last asked and GitHub last answered, the ETag, the latest release, the retry time, the notice shown and the version skipped; the device's, not per profile and not in iCloud ([`engine.md`](engine.md#updates)) | device, `updates.check` and `updates.state`, in the settings' room |
 | A copy of each profile's keep data (settings, bookmarks, website settings, block lists, add-on records), profiles with a PIN left out | the TV user's iCloud key-value store, under `webbrowser.` ([iCloud](#icloud)); what the copy last agreed on and Sync with iCloud in the device's suite (`icloud.state`, `icloud.sync`) |
 
 | Fine to lose | Where |
@@ -1441,7 +1442,11 @@ Only the active profile's are written, and only when it is not Guest and
 has no PIN; switching to Guest or a PIN profile, or setting a PIN on the
 open profile, clears all of it (`ShelfFavorites.mayShow`). The group needs
 an explicit App ID, so on a device the Top Shelf works only with your own
-`APP_BUNDLE_ID` ([README](../README.md#names)).
+`APP_BUNDLE_ID` ([README](../README.md#names)). A build for a free Apple
+account (`WB_FREE_ACCOUNT = YES`) has no App Group: both Info.plists name
+none, `ShelfStore.group` is nil, nothing is written, the extension shows
+tvOS's default picture, and Settings > Appearance hides the Top Shelf row
+and says why.
 
 ## iCloud
 
@@ -1655,9 +1660,12 @@ only for that, a profile deleted (which leaves its marker), a profile
 restored (which takes the marker away) and a PIN set.
 
 No iCloud account for the TV user (`ubiquityIdentityToken` is nil), or a
-build without the entitlement (`synchronize()` says false): nothing is read
+build without the entitlement (`synchronize()` says false, or a free-account
+build, `WB_FREE_ACCOUNT = YES`, where the app does not ask): nothing is read
 or written, the log says it once per run, and Settings says iCloud is not
-available. Nothing else changes.
+available. Nothing else changes. A free-account build also lacks
+`runs-as-current-user`, so every tvOS user of that Apple TV shares one set
+of data and one set of profiles.
 
 **Signing.** The app's entitlements carry
 `com.apple.developer.ubiquity-kvstore-identifier` =
