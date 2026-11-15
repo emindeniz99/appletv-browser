@@ -80,8 +80,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var isReaderActive = false
     private(set) var lastError: String?
     /// Why the page is not on screen: a load that failed, or a web content process that ended
-    /// twice in a short time (`CrashRecovery`), after which the tab waits for the user to reload
-    /// it. The browser covers the page with the error screen while it is set
+    /// more often than its reload budget allows (`CrashRecovery`), after which the tab waits for
+    /// the user to reload it. The browser covers the page with the error screen while it is set
     /// (`BrowserViewController.syncContent`).
     private(set) var failure: PageFailure?
     /// The page's own colour for the status capsule (`SiteColor.tint`), nil
@@ -126,8 +126,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// The page the advanced-rule guard last reloaded, so it reloads a page once at most.
     @ObservationIgnored private var ruleGuardReloaded: URL?
-    /// When a crashed page was last reloaded by itself.
-    @ObservationIgnored private var lastAutoReload: Date?
+    /// The page's process endings and the reloads they got (`CrashRecovery.Budget`).
+    @ObservationIgnored private var crashBudget = CrashRecovery.Budget()
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
@@ -1464,19 +1464,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate.tab(self, asksSignIn: prompt, answer: answer)
     }
 
-    /// The page's process ended. The tab on screen reloads once; a second crash soon after
-    /// leaves it stopped until the user reloads. A background tab drops its web view and loads
-    /// the page again when it is next shown.
+    /// The page's process ended. The tab on screen reloads twice in a burst of endings, and at
+    /// most five times in ten minutes; past that the page stays stopped until the user reloads
+    /// (`CrashRecovery.Budget`). A background tab drops its web view and loads the page again
+    /// when it is next shown.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView, reason: Int?) {
-        let action = CrashRecovery.action(
-            isVisible: delegate?.tabIsShown(self) ?? false, lastAutoReload: lastAutoReload, now: Date())
+        let action = crashBudget.ending(
+            isVisible: delegate?.tabIsShown(self) ?? false, page: webView.url ?? url, at: Date())
         let page =
             DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
             + (reason.map { " (\(CrashRecovery.Reason.describe($0)))" } ?? "")
         switch action {
         case .reload:
             Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
-            lastAutoReload = Date()
             rememberScroll()
             webView.reload()
         case .showStopped:

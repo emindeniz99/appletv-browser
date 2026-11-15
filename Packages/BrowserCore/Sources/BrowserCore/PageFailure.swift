@@ -4,8 +4,8 @@
 //
 //  Why a page is not on screen, for the native error screen that replaces the blank page
 //  (DESIGN.md, Dialogs, toasts, errors): a load the engine reported as failed, or a page whose
-//  web content process ended twice in a short time (`CrashRecovery`). The app turns the reason
-//  into a symbol and a title; this decides which reason an error is.
+//  web content process kept ending past its reload budget (`CrashRecovery`). The app turns the
+//  reason into a symbol and a title; this decides which reason an error is.
 //
 
 import Foundation
@@ -26,7 +26,8 @@ public struct PageFailure: Equatable, Sendable {
         case secureConnection
         /// An address the engine could not use.
         case badAddress
-        /// The page's process ended twice within 30 s and the tab waits for a reload.
+        /// The page's process kept ending past its reload budget (`CrashRecovery.Budget`) and the tab
+        /// waits for a reload.
         case stopped
         /// Anything else; the app shows a general title and writes the system's text to the log.
         case other
