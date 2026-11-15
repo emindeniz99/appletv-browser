@@ -3,9 +3,10 @@
 //  BrowserCore
 //
 //  Settings > Siri Remote > Tap to Click (off by default): a light tap on the clickpad does what
-//  a Select press does. Apple's guidelines keep the press for Select because a thumb resting on
-//  the remote taps by accident, so only a touch that looks deliberate counts: short, still, with
-//  no press while it was down, and not right after other input
+//  a Select press does, on the page and on the other screens (`action(on:)`). Apple's guidelines
+//  keep the press for Select because a thumb resting on the remote taps by accident, so only a
+//  touch that looks deliberate counts: short, still, with no press while it was down, and not
+//  right after other input, on every screen alike
 //  (docs/research/2026-11-15-pin-entry-and-clickpad-touch.md, part B).
 //
 //  The limits follow Linux's touchpad driver, libinput 1.31 (`evdev-mt-touchpad-tap.c` and
@@ -37,15 +38,49 @@ public struct TapToClick: Sendable {
     /// than any hold the browser acts on (Select 0.55 s, Play/Pause 0.6 s).
     public static let lostReleaseAfter: Double = 2
 
-    /// The page modes where a tap does what Select does. Pointer: a click at the pointer. Smart
-    /// focus: the highlighted element, or the highlight shown again (owner, 2026-11-15). Not
-    /// Click Only, where the surface is for presses alone, and never Drag mode, where Select
-    /// drops what is held.
-    public static func acts(in mode: SitePointerMode, isDragging: Bool) -> Bool {
-        guard !isDragging else { return false }
-        switch mode {
-        case .pointer, .smartFocus: return true
-        case .clicksOnly: return false
+    /// Where a tap lands, as the app finds the screen when the touch lifts.
+    public enum Screen: Equatable, Sendable {
+        /// A web page with nothing over it, focus on its surface (in-page full screen too).
+        /// `isMediaPlaying`: the page's own video or audio plays, by its media reports.
+        case page(SitePointerMode, isDragging: Bool, isMediaPlaying: Bool)
+        /// A screen of the system's focus engine: the toolbar, the sidebar, the start page, the
+        /// error screen, the page menu, Share and other menus, alerts, Settings and the other
+        /// panels, All Tabs, the profile picker and the PIN pad.
+        case focused
+        /// The pattern pad: each step is a direction, and a tap has none.
+        case patternPad
+        /// AVKit's player, which reads the touch surface itself.
+        case nativePlayer
+        /// The system keyboard, on the search screen or a page field's prompt.
+        case keyboard
+    }
+
+    /// What a tap does.
+    public enum Action: Equatable, Sendable {
+        /// What a Select press does on the page: a click at the pointer, or the highlighted
+        /// element in smart focus (the highlight shown again when none is on screen).
+        case pageSelect
+        /// Activates the focused control, as a Select press does there.
+        case activateFocused
+        case nothing
+    }
+
+    /// What a tap on `screen` does (owner, 2026-11-15). On a page, Pointer and smart focus take
+    /// it; Click Only does not, the surface being for presses alone, nor Drag mode, where Select
+    /// drops what is held; and nothing does while the page's media plays, so a resting thumb
+    /// cannot pause the film (a press still can). Every focus-engine screen takes it, the PIN pad
+    /// included. The pattern pad, AVKit's player and the keyboard take none: a pattern is entered
+    /// with clicks and swipes, AVKit answers the touch itself, and a stray tap would type a key.
+    public static func action(on screen: Screen) -> Action {
+        switch screen {
+        case .page(let mode, let isDragging, let isMediaPlaying):
+            guard !isDragging, !isMediaPlaying else { return .nothing }
+            switch mode {
+            case .pointer, .smartFocus: return .pageSelect
+            case .clicksOnly: return .nothing
+            }
+        case .focused: return .activateFocused
+        case .patternPad, .nativePlayer, .keyboard: return .nothing
         }
     }
 

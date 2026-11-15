@@ -29,3 +29,11 @@ fresh install and keychain reset first): two `mise run e2e:quick` runs in
 a row on one claim passed 62/62 and 61/61 each, and both cleanups said
 "1 test profile deleted; the default profile has no PIN". The PIN store
 was not logged, since nothing failed.
+
+Seen again on 2026-11-15 on `feat/remote-input-round2` (Debug, tvOS 27.2
+simulator `WB-Pool-tv2`), in the first `mise run e2e:quick` of the claim,
+after a `ui:only` run of FocusTransitions that ended on a fresh install:
+both tiers passed (62/62 and 66/66), and the cleanup could not delete
+`Test e2e5ec00`. `bun scripts/remote/e2e-secure-cleanup.mts --sim <udid>`
+run by hand failed the same way. So it does not need two quick runs in a
+row.

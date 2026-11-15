@@ -547,9 +547,11 @@ struct SettingsView: View {
             SettingToggle(
                 "Tap to Click", isOn: $settings.tapToClick,
                 about:
-                    "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing."
+                    "A light tap on the clickpad does what a press does: on a page, in the toolbar, menus and panels, and on the PIN pad. While a page's video or audio plays, only a press clicks the page. A tap right after a swipe, a press or another tap does nothing."
             )
             .accessibilityIdentifier("settings.tapToClick")
+            // Screens made from now on take taps (`TapToClickInput`).
+            .onChange(of: settings.tapToClick) { _, on in if on { AgentInspector.startAccessibility() } }
             if WebKitRuntime.hoverInteraction != nil {
                 SettingToggle(
                     "Hover", isOn: $settings.pageHover,

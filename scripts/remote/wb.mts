@@ -9,7 +9,7 @@
 //   mise run wb -- launch ... -- -WBTestPrivate YES      with more launch arguments
 //   mise run wb -- ui [--all]                            what is on screen
 //   mise run wb -- press <identifier|label> [--nth N]    focus and activate it
-//   mise run wb -- key playpause|menu                    the toolbar, then the sidebar / close a panel
+//   mise run wb -- key playpause|menu|tap                the toolbar, then the sidebar / close a panel / a clickpad tap
 //   mise run wb -- move X Y                              put the page's pointer there
 //   mise run wb -- click [X Y]                           click the page (at X Y first)
 //                        (screen points, 1920 x 1080, as `ui` prints the pointer)
@@ -55,7 +55,7 @@ function fail(message: string, status = 2): never {
 
 function usage(): never {
   fail('usage: wb.mts launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
-    + 'press <identifier|label> [--nth N] | key playpause|menu | move X Y | click [X Y] | hover-check [--server URL]');
+    + 'press <identifier|label> [--nth N] | key playpause|menu|tap | move X Y | click [X Y] | hover-check [--server URL]');
 }
 
 // ---- launch ----------------------------------------------------------------------------------
@@ -183,7 +183,7 @@ if (command === 'launch') {
   print(reply);
   process.exitCode = reply.error ? 1 : 0;
 } else if (command === 'key') {
-  if (!['playpause', 'menu'].includes(rest[0])) usage();
+  if (!['playpause', 'menu', 'tap'].includes(rest[0])) usage();
   const channel = await connect();
   const reply = await ask(channel, { t: 'key', key: rest[0] });
   channel.close();
