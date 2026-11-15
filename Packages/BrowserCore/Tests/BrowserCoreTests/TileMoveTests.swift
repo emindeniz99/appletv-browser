@@ -76,14 +76,14 @@ import Testing
     }
 }
 
-/// The jiggle (DESIGN.md, Edit in place): small, quick and out of step between tiles, and still
-/// under Reduce Motion.
+/// The carried tile's jiggle (DESIGN.md, Edit in place): small and quick, and still under Reduce
+/// Motion.
 @Suite struct TileJiggleTests {
     @Test("It turns about 2 degrees either way and shakes 1 point, no more")
     func amplitude() {
         var largest = 0.0
         for step in 0..<1000 {
-            let pose = TileJiggle.pose(at: Double(step) / 1000, phase: 0, reduceMotion: false)
+            let pose = TileJiggle.pose(at: Double(step) / 1000, reduceMotion: false)
             largest = max(largest, abs(pose.angle))
             #expect(abs(pose.x) <= 1 && abs(pose.y) <= 1)
         }
@@ -93,27 +93,18 @@ import Testing
     @Test("A cycle is a quarter of a second and repeats")
     func period() {
         for time in [0.0, 0.03, 0.11, 0.2] {
-            let first = TileJiggle.pose(at: time, phase: 0, reduceMotion: false)
-            let next = TileJiggle.pose(at: time + TileJiggle.period, phase: 0, reduceMotion: false)
+            let first = TileJiggle.pose(at: time, reduceMotion: false)
+            let next = TileJiggle.pose(at: time + TileJiggle.period, reduceMotion: false)
             #expect(abs(first.angle - next.angle) < 1e-9 && abs(first.x - next.x) < 1e-9)
         }
-        #expect(TileJiggle.pose(at: 0.125, phase: 0, reduceMotion: false).angle > 0)
-        #expect(TileJiggle.pose(at: 0, phase: 0, reduceMotion: false).angle < 0)
-    }
-
-    @Test("Tiles start at their own point in the cycle, fixed per tile, so they do not move in step")
-    func phases() {
-        let ids = (0..<40).map { _ in UUID() }
-        let phases = ids.map(TileJiggle.phase(for:))
-        #expect(phases.allSatisfy { (0...0.24).contains($0) })
-        #expect(Set(phases).count > 5)
-        #expect(ids.map(TileJiggle.phase(for:)) == phases, "a redraw must not restart a tile's cycle")
+        #expect(TileJiggle.pose(at: 0.125, reduceMotion: false).angle > 0)
+        #expect(TileJiggle.pose(at: 0, reduceMotion: false).angle < 0)
     }
 
     @Test("Under Reduce Motion nothing turns or shakes")
     func reduceMotion() {
         for time in [0.0, 0.07, 0.19] {
-            let pose = TileJiggle.pose(at: time, phase: 0.1, reduceMotion: true)
+            let pose = TileJiggle.pose(at: time, reduceMotion: true)
             #expect(pose.angle == 0 && pose.x == 0 && pose.y == 0)
         }
     }

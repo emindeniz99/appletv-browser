@@ -1007,10 +1007,11 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   under the step's animation, the save goes to the keep suite a second later
   with the rest of the profile's iCloud copy, and the phone's Library sees it.
   Back therefore has nothing to undo: it drops the tile where it is.
-- **The jiggle** is a `TimelineView` per tile, paused when nothing is carried
-  and under Reduce Motion. The numbers are iOS's, reverse-engineered by others
-  and published (±0.0353 rad, a 1 pt shake, a 0.25 s cycle, a start offset per
-  tile of 0 to 0.24 s); nothing is published for tvOS.
+- **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
+  the whole grid jiggled at first): a `TimelineView` in the tile, paused
+  unless it is lifted and under Reduce Motion. The numbers are iOS's,
+  reverse-engineered by others and published (±0.0353 rad, a 1 pt shake, a
+  0.25 s cycle); nothing is published for tvOS.
 - **Move to Front is gone** from both held menus: Move covers it.
 - **The host is a subclass, and the names see through it.** The phone and
   agent access name a screen by its controller's type, and the phone's Back

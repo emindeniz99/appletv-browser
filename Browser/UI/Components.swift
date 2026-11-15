@@ -293,13 +293,10 @@ struct SiteTile: View {
     var icon: FavoriteIcon? = nil
     /// Set on the first tile of the first shelf, where the start page's focus begins.
     var focus: FocusState<Bool>.Binding? = nil
-    /// Move is under way on this tile's grid: the tile jiggles (`TileCarry`, `TileJiggle`).
-    var jiggles = false
-    /// The tile Move lifted: it carries the move glyph, which says so under Reduce Motion too,
-    /// where nothing jiggles.
+    /// The tile Move lifted: it jiggles, the only one that does, as on the Home Screen (`TileCarry`,
+    /// `TileJiggle`), and carries the move glyph, which says so under Reduce Motion too, where
+    /// nothing jiggles.
     var isLifted = false
-    /// Where in the jiggle's cycle this tile starts (`TileJiggle.phase`).
-    var jigglePhase = 0.0
     let action: () -> Void
 
     /// The icon's side (DESIGN.md: "icon 132").
@@ -311,10 +308,9 @@ struct SiteTile: View {
     var body: some View {
         Button(action: action) {
             // The whole tile turns and shakes, icon and title, as the Home Screen's apps do.
-            TimelineView(.animation(paused: !jiggles || reduceMotion)) { timeline in
+            TimelineView(.animation(paused: !isLifted || reduceMotion)) { timeline in
                 let pose = TileJiggle.pose(
-                    at: timeline.date.timeIntervalSinceReferenceDate, phase: jigglePhase,
-                    reduceMotion: reduceMotion || !jiggles)
+                    at: timeline.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion || !isLifted)
                 label
                     .rotationEffect(.radians(pose.angle))
                     .offset(x: pose.x, y: pose.y)

@@ -1082,7 +1082,7 @@ ROADMAP's Later list.
   on the address.
 - **Edit in place:** hold Select on a tile for Move and Remove. Move
   works as the Apple TV Home Screen rearranges apps (owner, 2026-11-15):
-  the favourites jiggle, the held tile lifts and shows arrows, and Left,
+  the held tile lifts, jiggles and shows arrows, and Left,
   Right, Up and Down, pressed or swiped, carry it one cell across the
   grid and its rows while the others make room. Left and Right stop at
   a row's ends; Down onto a shorter last row lands on its last tile.
@@ -1091,13 +1091,12 @@ ROADMAP's Later list.
   does nothing special: focus goes to the toolbar and the tile stays
   where it was. Each step is saved, so iCloud and the phone see the new
   order.
-- **The jiggle:** about 2° either way and a 1 pt shake, four times a
-  second, each tile out of step with the others. tvOS publishes no
-  numbers for its own; these are the iPhone Home Screen's, as measured
-  and published by others (`TileJiggle`). One difference, the owner's
-  choice: Apple's guide says only the app being moved jiggles on tvOS,
-  and here every favourite does. Under Reduce Motion nothing jiggles
-  and the arrows on the held tile say it is lifted.
+- **Only the carried tile jiggles**, as on tvOS, where Apple's guide
+  says the app being moved jiggles (owner, 2026-11-15): about 2° either
+  way and a 1 pt shake, four times a second. tvOS publishes no numbers
+  for its own; these are the iPhone Home Screen's, as measured and
+  published by others (`TileJiggle`). Under Reduce Motion nothing
+  jiggles and the arrows on the held tile say it is lifted.
 - **Move replaces Move to Front.** Up and Left take a tile to the front
   in a few presses, and Move puts it anywhere.
 - **VoiceOver** hears "Moving" and how to go on when Move lifts a tile,

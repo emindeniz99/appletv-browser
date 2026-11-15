@@ -3,9 +3,9 @@
 //  BrowserCore
 //
 //  Move on a grid of site tiles (DESIGN.md, The start page: Edit in place; Bookmarks), as the Apple
-//  TV Home Screen rearranges apps: the held tile lifts and the tiles jiggle, Left, Right, Up and
-//  Down (pressed or swiped) carry it one cell across the grid and its rows, and Select or Back
-//  drops it where it is. The app writes each step to the store, so the others make room as it
+//  TV Home Screen rearranges apps: the held tile lifts and jiggles, Left, Right, Up and Down
+//  (pressed or swiped) carry it one cell across the grid and its rows, and Select or Back drops it
+//  where it is. The app writes each step to the store, so the others make room as it
 //  passes; `TileMove` says where a step goes, `TileJiggle` how a tile shakes meanwhile.
 //
 
@@ -52,11 +52,11 @@ public struct TileMove: Equatable, Sendable {
     }
 }
 
-/// The jiggle of the tiles while one is carried. tvOS publishes no numbers for its Home Screen's
-/// jiggle and none were found for it; these are iOS SpringBoard's as reverse-engineered and
-/// published (docs/roadmap/done/2026-11-15-rearrange-like-home-screen.md): a rotation of ±0.03525565
-/// radians (about 2°) and a 1-point shake, a 0.25 s cycle, linear between keyframes, each tile
-/// starting at its own point in the cycle so they do not move in step. Under Reduce Motion
+/// The jiggle of the carried tile, the only one that jiggles, as on the Apple TV Home Screen (owner,
+/// 2026-11-15). tvOS publishes no numbers for its jiggle and none were found for it; these are iOS
+/// SpringBoard's as reverse-engineered and published
+/// (docs/roadmap/done/2026-11-15-rearrange-like-home-screen.md): a rotation of ±0.03525565 radians
+/// (about 2°) and a 1-point shake, a 0.25 s cycle, linear between keyframes. Under Reduce Motion
 /// nothing jiggles (`MotionPolicy`).
 public enum TileJiggle {
     /// Radians either side of upright.
@@ -66,18 +66,12 @@ public enum TileJiggle {
     /// The shake's keyframes in points, over one cycle, as SpringBoard's.
     static let shake: [(x: Double, y: Double)] = [(-1, -1), (0, 0), (-1, 0), (0, -1), (-1, -1)]
 
-    /// Where in the cycle a tile starts: 0 to 0.24 s, fixed per tile so a redraw does not restart it.
-    public static func phase(for id: UUID) -> Double {
-        let byte = withUnsafeBytes(of: id.uuid) { $0[15] }
-        return Double(byte % 25) / 100
-    }
-
     /// The tile's turn (radians) and shake (points) at `time` seconds; none under Reduce Motion.
-    public static func pose(at time: Double, phase: Double, reduceMotion: Bool) -> (
+    public static func pose(at time: Double, reduceMotion: Bool) -> (
         angle: Double, x: Double, y: Double
     ) {
         guard !reduceMotion else { return (0, 0, 0) }
-        var t = (time + phase).truncatingRemainder(dividingBy: period) / period
+        var t = time.truncatingRemainder(dividingBy: period) / period
         if t < 0 { t += 1 }
         // The turn: -angle, +angle, -angle over one cycle.
         let turn = t < 0.5 ? -angle + 4 * angle * t : 3 * angle - 4 * angle * t

@@ -400,8 +400,6 @@ struct BookmarksView: View {
     private func section(_ title: LocalizedStringKey, _ bookmarks: [Bookmark]) -> some View {
         if !bookmarks.isEmpty {
             let isFavorites = bookmarks[0].isFavorite
-            // Only the grid with the carried tile jiggles: a tile moves within its own section.
-            let jiggles = bookmarks.contains { carry.isLifted($0.id) }
             SectionHeader(title: title)
             // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
             LazyVGrid(
@@ -411,8 +409,8 @@ struct BookmarksView: View {
                 ForEach(Array(bookmarks.enumerated()), id: \.element.id) { index, bookmark in
                     SiteTile(
                         title: bookmark.tileTitle, url: bookmark.url,
-                        subtitle: URLResolver.displayHost(bookmark.url), icon: bookmark.icon, jiggles: jiggles,
-                        isLifted: carry.isLifted(bookmark.id), jigglePhase: TileJiggle.phase(for: bookmark.id)
+                        subtitle: URLResolver.displayHost(bookmark.url), icon: bookmark.icon,
+                        isLifted: carry.isLifted(bookmark.id)
                     ) {
                         if carry.isLifted(bookmark.id) {
                             carry.drop()

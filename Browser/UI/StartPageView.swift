@@ -211,8 +211,7 @@ struct StartPageView: View {
                     SiteTile(
                         title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
                         allowsNetwork: !isPrivate, icon: favorite.icon,
-                        focus: firstBinding(.favorites, isFirstFavorite), jiggles: carry.isCarrying,
-                        isLifted: carry.isLifted(favorite.id), jigglePhase: TileJiggle.phase(for: favorite.id)
+                        focus: firstBinding(.favorites, isFirstFavorite), isLifted: carry.isLifted(favorite.id)
                     ) {
                         // Select drops a carried tile where it is (DESIGN.md, Edit in place).
                         if carry.isLifted(favorite.id) {
