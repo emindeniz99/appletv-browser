@@ -61,6 +61,16 @@ final class ToolbarDownCatcher: UIView {
     override var canBecomeFocused: Bool { isActive }
 }
 
+/// A strip along the screen's leading edge, under the toolbar, while focus is in the start page's
+/// shelves: Left from a shelf's first item, a press or a swipe, finds nothing else that way and
+/// comes here, and the sidebar opens, as Left at a page's leading edge opens it (owner,
+/// 2026-11-15; `BrowserViewController.didUpdateFocus`). A tile being carried never reaches it: its
+/// host turns that Left into a step (`TileCarryHost`).
+final class StartPageLeftCatcher: UIView {
+    var isActive = false
+    override var canBecomeFocused: Bool { isActive }
+}
+
 final class BrowserViewController: UIViewController {
     /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
     /// a click hides, Menu stops (`ElementPicker`).
@@ -101,6 +111,9 @@ final class BrowserViewController: UIViewController {
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
+    /// Along the leading edge while focus is in the start page's shelves: Left from a shelf's first
+    /// item lands here and opens the sidebar (`StartPageLeftCatcher`).
+    private let startPageLeftCatcher = StartPageLeftCatcher()
     /// Up from the start page's first shelf goes to the address, not to whichever control is
     /// straight above it: a strip between the toolbar and the shelves that hands focus to the
     /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
@@ -302,8 +315,10 @@ final class BrowserViewController: UIViewController {
         return hold
     }()
 
-    private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
+    /// Play/Pause's tap; it waits for the hold (`playPauseHold`) to fail, and measures its press
+    /// (`handlePlayPauseTap`).
+    private lazy var playPauseTap: TimedPressTap = {
+        let tap = TimedPressTap(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -313,7 +328,7 @@ final class BrowserViewController: UIViewController {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handlePlayPauseHold(_:)))
         hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         hold.allowedTouchTypes = []
-        hold.minimumPressDuration = 0.6
+        hold.minimumPressDuration = PlayPauseHold.minimumPressDuration
         return hold
     }()
 
@@ -381,6 +396,12 @@ final class BrowserViewController: UIViewController {
         view.addSubview(toolbarDownCatcher)
         sidebarRightCatcher.isAccessibilityElement = false
         view.addSubview(sidebarRightCatcher)
+        // Left of the shelves' 80 pt safe area, from the toolbar's foot to the screen's.
+        startPageLeftCatcher.isAccessibilityElement = false
+        startPageLeftCatcher.frame = CGRect(
+            x: 0, y: self.toolbarFoot, width: 2, height: view.bounds.height - self.toolbarFoot)
+        startPageLeftCatcher.autoresizingMask = [.flexibleHeight]
+        view.addSubview(startPageLeftCatcher)
 
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
@@ -581,6 +602,15 @@ final class BrowserViewController: UIViewController {
             }
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+        startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
+        // Left from a shelf's first item reached the strip at the leading edge: the sidebar.
+        if context.nextFocusedItem === startPageLeftCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
+                PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+            }
+        }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
         if context.nextFocusedItem === toolbarDownCatcher {
             DispatchQueue.main.async { [weak self] in
@@ -1048,7 +1078,7 @@ final class BrowserViewController: UIViewController {
         case .some(let kind):
             let host: UIViewController
             switch kind {
-            case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
+            case .startPage: host = TileCarryHost(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
             case .document: host = makeReader(for: currentTab)
             }
@@ -1240,10 +1270,20 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { stepPlayPauseCycle() }
     }
 
-    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
-    /// session command), this one is the second of a double press: the toolbar comes up as for any
-    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    /// The remote's Play/Pause press, once the hold has failed. A press that lasted the hold's
+    /// minimum is a hold all the same, as if the hold had fired: the hold's timer runs on the main
+    /// thread, and on a busy launch it fired after the press ended (`PlayPauseHold.isHold`,
+    /// docs/bugs/2026-11-15-held-play-pause-read-as-tap.md). Right after a press that went to the
+    /// page's media (a media session command), a tap is the second of a double press: the toolbar
+    /// comes up as for any press, and the first press's pause or play is put back
+    /// (`MediaDoublePress`).
     @objc private func handlePlayPauseTap() {
+        let lasted = playPauseTap.pressDuration
+        if PlayPauseHold.isHold(pressLasted: lasted) {
+            PressLog.note("Play/Pause tap lasted " + String(format: "%.2f", lasted ?? 0) + " s: a hold")
+            performPlayPauseHold()
+            return
+        }
         if handleReadAloudPlayPause() { return }
         if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
             Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
@@ -1319,6 +1359,22 @@ final class BrowserViewController: UIViewController {
         toast.show(String(localized: "Press Play/Pause for the toolbar"), for: MotionToken.hintVisible.value)
     }
 
+    /// "Version 0.3.0 is out", a 6 s toast, the first time a newer release is seen and then at most
+    /// once a day for it (`UpdateChecker`, docs/engine.md, Updates). Only over a page or the start
+    /// page: not over the native player, a question, Settings or the profile picker. Otherwise it
+    /// waits for the next page load or return to the front.
+    func showUpdateNoticeIfDue() {
+        guard presentedViewController == nil, !ProfileLockState.isLocked, cover == nil || cover == .startPage,
+            let release = UpdateChecker.shared.dueNotice(), let version = release.version
+        else { return }
+        UpdateChecker.shared.noticeShown(release)
+        toast.show(
+            String(
+                localized: "Version \(version.description) is out. Settings > About shows how to update.",
+                comment: "The update notice: a newer release of the app exists"),
+            for: MotionToken.hintVisible.value)
+    }
+
     /// Held Select's switch: this page only, in its tab (`BrowserTab.pagePointer`); the site's
     /// Pointer Mode and the profile's setting stay as they are, and the tab's next page forgets
     /// it. The pointer starts where the highlight was. Smart focus, the default, has no toast.
@@ -1337,7 +1393,14 @@ final class BrowserViewController: UIViewController {
         PressLog.note(
             "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
                 + (isMediaPlaying ? "yes" : "no"))
-        guard gesture.state == .began, presentedViewController == nil else { return }
+        guard gesture.state == .began else { return }
+        performPlayPauseHold()
+    }
+
+    /// What a held Play/Pause does, from the hold or from a press the tap took that lasted as long
+    /// (`handlePlayPausePress`).
+    private func performPlayPauseHold() {
+        guard presentedViewController == nil else { return }
         // The Remote Controls Guide says both cases from the same rule (`ControlsGuide`). The
         // toolbar is not presented, so the media plays on under it.
         if PlayPauseHold.action(isMediaPlaying: isMediaPlaying) == .toolbarOverMedia {
@@ -2818,7 +2881,10 @@ final class BrowserViewController: UIViewController {
         if tab.isLoading != pillSawLoading {
             pillSawLoading = tab.isLoading
             toolbar.handle(tab.isLoading ? .loadStarted : .loadFinished, now: now)
-            if !tab.isLoading { showFirstPageHintIfDue(for: tab) }
+            if !tab.isLoading {
+                showFirstPageHintIfDue(for: tab)
+                showUpdateNoticeIfDue()
+            }
         }
         // A site is the tab and its host: another tab shown is a change too.
         if let url = tab.url, !tab.isStartPage {
@@ -3127,14 +3193,13 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode, a video
-    /// Infuse can open), found after the menu opened: its rows join the menu's top when the
-    /// answer comes, and focus stays where it is.
+    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
+    /// after the menu opened: its rows join the menu's top when the answer comes, and focus stays
+    /// where it is.
     private func scanPageOffers(for tab: BrowserTab) {
         pageScanOffers = []
         Task {
-            var found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
-            if AppOpener.canOpen(InfuseLink.probe), await infuseLink(for: tab) != nil { found.append(.openInInfuse) }
+            let found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
             guard tab === currentTab, pageMenuModel != nil else { return }
             pageScanOffers = found
             refreshMenu()
@@ -3145,13 +3210,11 @@ final class BrowserViewController: UIViewController {
     private var pageScanOffers: [PageOffer] = []
 
     /// The page menu's rows for what the page offers now, in their order (`PageOffer.ordered`).
+    /// A new offer adds itself to `offers` here and draws its row in the switch below.
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
         var offers = pageScanOffers
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
-        if YouTubeLink.videoID(onPage: tab.url) != nil, AppOpener.canOpen(YouTubeLink.probe) {
-            offers.append(.openInYouTube)
-        }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
             case .pageControl(let kind):
@@ -3179,20 +3242,13 @@ final class BrowserViewController: UIViewController {
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Allow This Website"),
                     subtitle: String(localized: "\(site) was blocked"), symbol: "checkmark.shield")
-            case .openInYouTube:
-                return PageOfferRow(
-                    offer: offer, title: String(localized: "Open in YouTube"), subtitle: nil, symbol: "play.rectangle")
-            case .openInInfuse:
-                return PageOfferRow(
-                    offer: offer, title: String(localized: "Open in Infuse"),
-                    subtitle: String(localized: "Without the site's sign-in"), symbol: "arrow.up.forward.app")
             }
         }
     }
 
     /// Infuse's play link for the video Play Video would play, at the page's time; nil when it
     /// has no http(s) address (a `blob:` stream nothing captured).
-    private func infuseLink(for tab: BrowserTab) async -> URL? {
+    func infuseLink(for tab: BrowserTab) async -> URL? {
         let video = await tab.pickVideo(at: nil)
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let url): return InfuseLink.play(video: url, position: video?.time)
@@ -3209,7 +3265,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Opens another app at `url`; with the test opener the address shows in a toast instead.
-    private func openApp(_ url: URL, failure: String) {
+    func openApp(_ url: URL, failure: String) {
         AppOpener.open(url) { [weak self] opened in
             guard let self else { return }
             if !opened {
@@ -3235,18 +3291,6 @@ final class BrowserViewController: UIViewController {
                 tab.noteUserClick()
                 _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
                 Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
-            }
-        case .openInYouTube:
-            guard let id = YouTubeLink.videoID(onPage: tab.url), let app = YouTubeLink.app(videoID: id) else { return }
-            tab.pauseMedia()
-            openApp(app, failure: String(localized: "YouTube didn't open"))
-        case .openInInfuse:
-            Task {
-                guard let link = await infuseLink(for: tab) else {
-                    toast.show(String(localized: "This video has no address Infuse can open"))
-                    return
-                }
-                openInInfuse(link)
             }
         case .allowRedirect:
             guard let target = tab.stoppedRedirect else { return }
@@ -3342,7 +3386,8 @@ final class BrowserViewController: UIViewController {
 
     @discardableResult
     func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
-        let host = UIHostingController(rootView: content)
+        // Bookmarks' tiles can be carried (`TileCarryHost`); on the other panels it changes nothing.
+        let host = TileCarryHost(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear

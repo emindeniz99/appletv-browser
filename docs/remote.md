@@ -1534,7 +1534,9 @@ link mode keeps its ring); a frame from another origin is not searched,
 so there the page goes. Only an `http` or `https` address with a host, at
 most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
 can be sent to a phone". The toast names the phone ("Sent to iPhone ·
-Safari") or the count. With no phone connected it opens the Phone Remote
+Safari") or the count, and Share's row says the same before it is
+pressed: "To iPhone · Safari", "To 2 phones" or "No phone connected"
+(`PhoneRemote.connectedPhoneNames`, 2026-11-15). With no phone connected it opens the Phone Remote
 screen, whose code pairs one (DESIGN.md: an action that cannot happen
 offers the way; Guest, which pairs no phone, gets "No phone is
 connected."); with every session waiting for the profile's PIN, the toast
@@ -1572,7 +1574,7 @@ Roadmap step 11, item 7 (owner, 2026-11-10). Tabs > Library >
 Diagnostics shows the TV's diagnostics log
 ([`storage.md`](storage.md#diagnostics-log)): the build the TV runs
 (Settings > About's), the line count, Reload, Save as File, and Clear Log
-after a question (as Settings > About has it; Guest gets
+after a question (Settings > Advanced has Clear Log too; Guest gets
 `guest-diagnostics`). Then Unexpected Ends, newest first, with time and
 build: the crash marker's lines ("Previous run ended unexpectedly while
 in front", with the build of the run that ended), web content process

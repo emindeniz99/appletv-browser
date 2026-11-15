@@ -1565,6 +1565,16 @@
         }
       }
     },
+    "Also removes it from Favorites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilerden de kaldırır"
+          }
+        }
+      }
+    },
     "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never." : {
       "localizations" : {
         "tr" : {
@@ -1773,6 +1783,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paylaşılan Bağlantıları Açmadan Önce Sor"
+          }
+        }
+      }
+    },
+    "Asks GitHub for the newest version when the app opens. GitHub sees this Apple TV's IP address. Nothing about your pages is sent." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama açılınca GitHub'a en yeni sürümü sorar. GitHub bu Apple TV'nin IP adresini görür. Sayfalarınızla ilgili hiçbir şey gönderilmez."
           }
         }
       }
@@ -2342,12 +2362,32 @@
         }
       }
     },
+    "Check Now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Denetle"
+          }
+        }
+      }
+    },
     "Check for Updates" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güncellemeleri Denetle"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denetleniyor…"
           }
         }
       }
@@ -2839,6 +2879,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ profilinden kopyalandı"
+          }
+        }
+      }
+    },
+    "Couldn't Check" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denetlenemedi"
           }
         }
       }
@@ -3806,6 +3856,26 @@
         }
       }
     },
+    "GitHub has not answered yet." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub henüz yanıt vermedi."
+          }
+        }
+      }
+    },
+    "GitHub last answered %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub en son %@ yanıt verdi."
+          }
+        }
+      }
+    },
     "Give the engine a name of at most 40 characters." : {
       "localizations" : {
         "tr" : {
@@ -3994,6 +4064,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gri"
+          }
+        }
+      }
+    },
+    "Guest keeps no bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir yer imi saklamaz"
           }
         }
       }
@@ -4667,6 +4747,16 @@
         }
       }
     },
+    "Latest Version" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Yeni Sürüm"
+          }
+        }
+      }
+    },
     "Lavender" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -4950,6 +5040,16 @@
         }
       }
     },
+    "Move Left" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sola Taşı"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting",
       "localizations" : {
@@ -4957,6 +5057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move Right" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağa Taşı"
           }
         }
       }
@@ -4978,16 +5088,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurguyu o yöndeki sonraki bağlantıya, düğmeye veya alana taşır; yoksa sayfayı kaydırır. İmleçle, kaydırma imleci taşır, kenarlar sayfayı kaydırır."
-          }
-        }
-      }
-    },
-    "Move to Front" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Başa Taşı"
           }
         }
       }
@@ -5166,6 +5266,16 @@
         }
       }
     },
+    "No more notices for this version. A newer one shows again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürüm için başka bildirim gelmez. Daha yeni bir sürüm yine gösterilir."
+          }
+        }
+      }
+    },
     "No other website" : {
       "localizations" : {
         "tr" : {
@@ -5212,6 +5322,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hiçbir sayfa: içerik betiği yok"
+          }
+        }
+      }
+    },
+    "No phone connected" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlı telefon yok"
           }
         }
       }
@@ -5314,6 +5434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Not Checked Yet" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz Denetlenmedi"
           }
         }
       }
@@ -5596,6 +5726,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tek Çubuk"
+          }
+        }
+      }
+    },
+    "Only for web pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca web sayfaları için"
           }
         }
       }
@@ -6308,16 +6448,6 @@
         }
       }
     },
-    "Point your phone's camera at the code." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Telefonunuzun kamerasını koda tutun."
-          }
-        }
-      }
-    },
     "Pointer" : {
       "comment" : "Pointer Mode: the pointer moves with the thumb",
       "localizations" : {
@@ -6763,6 +6893,16 @@
         }
       }
     },
+    "Remove Bookmark" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmini Kaldır"
+          }
+        }
+      }
+    },
     "Remove List" : {
       "localizations" : {
         "tr" : {
@@ -6789,6 +6929,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzlemeye Devam Et'ten Kaldır"
+          }
+        }
+      }
+    },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilerden Kaldır"
           }
         }
       }
@@ -6830,6 +6980,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud'dan %lld öğe kaldırıldı. iCloud ile Eşzamanla kapalı."
+          }
+        }
+      }
+    },
+    "Removed from Bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmlerinden kaldırıldı"
           }
         }
       }
@@ -7178,6 +7338,26 @@
         }
       }
     },
+    "Scan the code with your phone's camera to open this page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfayı açmak için kodu telefonunuzun kamerasıyla okutun."
+          }
+        }
+      }
+    },
+    "Scan with your iPhone to read what's new and how to update. You build the new version on a Mac with Xcode, as before." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilikleri ve nasıl güncelleneceğini okumak için iPhone'unuzla tarayın. Yeni sürümü önceki gibi bir Mac'te Xcode ile derlersiniz."
+          }
+        }
+      }
+    },
     "Script Commands" : {
       "localizations" : {
         "tr" : {
@@ -7351,6 +7531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefona Gönder"
+          }
+        }
+      }
+    },
+    "Sends the release page to your connected phones." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüm sayfasını bağlı telefonlarınıza gönderir."
           }
         }
       }
@@ -7705,6 +7895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Özeti Atla"
+          }
+        }
+      }
+    },
+    "Skip This Version" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sürümü Atla"
           }
         }
       }
@@ -8749,6 +8949,26 @@
         }
       }
     },
+    "This build has no Top Shelf: it was built without the App Group." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu derlemede Top Shelf yok: App Group olmadan derlendi."
+          }
+        }
+      }
+    },
+    "This build has no address to check for updates." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu derlemede güncellemeleri denetleyecek bir adres yok."
+          }
+        }
+      }
+    },
     "This build has no block lists. Run scripts/blocklists/build.sh and build again." : {
       "localizations" : {
         "tr" : {
@@ -8976,6 +9196,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Üç Grup"
+          }
+        }
+      }
+    },
+    "To %@" : {
+      "comment" : "Send to Phone's one connected phone, by its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alıcı: %@"
+          }
+        }
+      }
+    },
+    "To %lld phones" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld telefona"
           }
         }
       }
@@ -9241,6 +9482,26 @@
         }
       }
     },
+    "Up to Date" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncel"
+          }
+        }
+      }
+    },
+    "Update Available" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Var"
+          }
+        }
+      }
+    },
     "Update to %@" : {
       "localizations" : {
         "tr" : {
@@ -9327,6 +9588,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sürüm"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "comment" : "Under the update's QR code",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümü"
+          }
+        }
+      }
+    },
+    "Version %@ is out. Settings > About shows how to update." : {
+      "comment" : "The update notice: a newer release of the app exists",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümü çıktı. Nasıl güncelleneceği Ayarlar > Hakkında'da."
           }
         }
       }
@@ -11117,6 +11400,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sayfalar yerinde açılır"
+          }
+        }
+      }
+    },
+    "tiles.move.dropped" : {
+      "comment" : "VoiceOver, when a carried tile is dropped; the first %@ is its title, the second its place",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dropped. %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bırakıldı. %2$@"
+          }
+        }
+      }
+    },
+    "tiles.move.lifted" : {
+      "comment" : "VoiceOver, when Move lifts a tile; %@ is its title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving %@. Swipe or press the arrows to move it, then press Select."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ taşınıyor. Taşımak için kaydırın ya da oklara basın, sonra Seç düğmesine basın."
+          }
+        }
+      }
+    },
+    "tiles.move.place" : {
+      "comment" : "VoiceOver, a carried tile's place; the first number is its place, the second how many tiles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place %1$lld of %2$lld."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld içinde %1$lld. sıra."
           }
         }
       }

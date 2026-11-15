@@ -701,7 +701,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 5 | Address (the field's middle: lock or warning, host, "Private") | Opens the search screen | |
 | 6 | Page offer (inside the field): Play Video, or Send Enter | Does it | |
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
-| 8 | Share | Menu: Add Bookmark, Add to Favorites, Send to Phone, QR Code | |
+| 8 | Share | Menu: Add Bookmark, Add to Favorites; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
 | 10 | All Tabs | The grid of all tabs | Menu: Close This Tab, Close Other Tabs, New Private Tab |
 
@@ -746,9 +746,51 @@ the safe area (y 60). One focus row. Leading to trailing:
   x 700, with a 616 pt field, beside the wide sidebar. Every control stays
   on screen, and the page menu and Share hang from it where it is.
 - **Share** is one glass menu drawn as the page menu is and for its
-  reasons (a phone cannot press a system menu's items): Add Bookmark, Add
-  to Favorites, Send to Phone, QR Code. A row that does not apply is
-  dimmed.
+  reasons (a phone cannot press a system menu's items). tvOS has no
+  system share sheet: SwiftUI's `ShareLink` is unavailable on tvOS and
+  `UIActivityViewController` is prohibited there, so there is no AirDrop,
+  Copy (no `UIPasteboard` either) or Messages. Share is the app's own menu
+  and holds only rows that work on an Apple TV, in three groups with a
+  divider between them, as the page menu divides its rows (2026-11-15):
+  1. This page: Add Bookmark, Add to Favorites (Remove Bookmark, Remove
+     from Favorites on a saved page).
+  2. Send: Send to Phone, QR Code.
+  3. Open In: Open in YouTube, Open in Infuse.
+- **Why groups.** Safari's share sheet keeps the page's own actions, the
+  ways to send it and the apps that open it apart, and the eye finds a
+  row by its group. Headers are left out: each row's name already says
+  what it does, and the page menu has none.
+- **A saved page is unsaved from Share** (owner, 2026-11-15), as in
+  Safari: on a bookmarked page Add Bookmark reads Remove Bookmark, and on
+  a favourite Add to Favorites reads Remove from Favorites, in the same
+  places. Remove from Favorites keeps the bookmark, as Add to Favorites on
+  a bookmark only marked it. Remove Bookmark takes the favourite with it
+  (a favourite is a bookmark) and says so under its name: "Also removes it
+  from Favorites". Turkish: Yer İmini Kaldır, Favorilerden Kaldır.
+- **A row that cannot be pressed is dimmed and says why** under its name:
+  "Guest keeps no bookmarks", "Only for web pages". A dimmed row with no
+  reason left the viewer guessing.
+- **Send to Phone names where it goes before it is pressed**: "To iPhone ·
+  Safari" for the one connected phone, "To 2 phones", or "No phone
+  connected", when pressing it opens Phone Remote to connect one. Safari's
+  AirDrop row names its devices for the same reason.
+- **Open In moved here from the page menu** (owner, 2026-11-15). Opening
+  the page in another app hands it over rather than acting on it, which is
+  what Share is for. Its rows show only while they can work: Open in
+  YouTube on a YouTube video page with the YouTube app installed, Open in
+  Infuse when Infuse is installed and the page's video has an http(s)
+  address, with "Without the site's sign-in" under it. Where Open in
+  YouTube is offered, Infuse is not: YouTube's streams most likely do not
+  play there (owner, 2026-11-15). A row for an app
+  that is not installed would open nothing, so these are the one place
+  Share's rows come and go. Infuse's row joins a moment after the menu
+  opens, since it asks the page for its video; focus stays where it is.
+  Turkish: YouTube'da Aç, Infuse'da Aç.
+- **The QR code screen** puts the code in the middle, as large as fits
+  (up to 560 pt, whole points per module so every module stays sharp),
+  the address under it, one line, "Scan the code with your phone's camera
+  to open this page.", and Done. The code beside its text was 440 pt and
+  read from the couch only up close.
 - **A menu hangs from its own button**, on the side away from the
   toolbar's middle: the page menu's leading edge under its button's,
   Share's trailing edge under Share's. Share hung from the toolbar's end,
@@ -823,14 +865,15 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
     JavaScript, the players, site data)
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
-  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode, a
-  redirect the browser stopped (Open, Allow Redirects on This Site), Allow
-  This Website over a page a block list stopped, Open in YouTube and Open
-  in Infuse, under a divider, only while they apply.
-  The eleven rows keep their order under them and the menu still opens on
-  Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla, Sonraki Bölüm,
-  YouTube'da Aç, Infuse'da Aç. To confirm with the owner: these rows appear
-  and go with the page, the one place the menu's rows move.
+  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
+  a redirect the browser stopped (Open, Allow Redirects on This Site), and
+  Allow This Website over a page a block list stopped, under a divider,
+  only while they apply. The area holds only actions on the page itself;
+  opening the page in another app is Share's Open In group (owner,
+  2026-11-15). The eleven rows keep their order under them and the menu
+  still opens on Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla,
+  Sonraki Bölüm. To confirm with the owner: these rows appear and go with
+  the page, the one place the menu's rows move.
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
 - **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
@@ -997,8 +1040,9 @@ Top to bottom:
   An empty Private side shows only New Private Tab.
 - **Hold Select on a tab row:** Close Tab, Close Other Tabs, Move, Add
   Bookmark, Show All Tabs. After a close, focus goes to the next row and
-  the sidebar stays open. Move lifts the row; Up and Down carry it, Select
-  drops it, Back cancels.
+  the sidebar stays open. Move lifts the row; Up and Down carry it, and
+  Select or Back drops it where it is now (owner, 2026-11-15: Back while
+  carrying keeps the item where it is, everywhere).
 - **The first time the sidebar opens, a hint says "Hold Select to close
   a tab"** (owner, 2026-11-14). No visible Close row.
 - **One tab order** for this list and for All Tabs.
@@ -1015,6 +1059,10 @@ Top to bottom:
   leading edge. A Left that moved on the way stops there, as Up does at
   the top. Back from the sidebar goes to the toolbar. The owner tries it
   on the TV in stage 7.
+- **On the start page too** (owner, 2026-11-15): Left from a shelf's
+  first item, or wherever Left has nowhere else to go, opens the sidebar
+  beside the toolbar, which stays. While a favourite is carried (Edit in
+  place), Left carries it and never opens the sidebar.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1107,7 +1155,30 @@ ROADMAP's Later list.
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
   on the address.
-- **Edit in place:** hold Select on a tile for Remove and Move.
+- **Edit in place:** hold Select on a tile for Move and Remove. Move
+  works as the Apple TV Home Screen rearranges apps (owner, 2026-11-15):
+  the held tile lifts, jiggles and shows arrows, and Left,
+  Right, Up and Down, pressed or swiped, carry it one cell across the
+  grid and its rows while the others make room. Left and Right stop at
+  a row's ends; Down onto a shorter last row lands on its last tile.
+  Select drops it. Back drops it where it is now, as the Home Screen
+  keeps an app where it was carried and as the sidebar's Move does;
+  nothing puts it back. Play/Pause
+  does nothing special: focus goes to the toolbar and the tile stays
+  where it was. Each step is saved, so iCloud and the phone see the new
+  order.
+- **Only the carried tile jiggles**, as on tvOS, where Apple's guide
+  says the app being moved jiggles (owner, 2026-11-15): about 2° either
+  way and a 1 pt shake, four times a second. tvOS publishes no numbers
+  for its own; these are the iPhone Home Screen's, as measured and
+  published by others (`TileJiggle`). Under Reduce Motion nothing
+  jiggles and the arrows on the held tile say it is lifted.
+- **Move replaces Move to Front.** Up and Left take a tile to the front
+  in a few presses, and Move puts it anywhere.
+- **VoiceOver** hears "Moving" and how to go on when Move lifts a tile,
+  the place after each step and "dropped" at the end. Move Left and
+  Move Right, one place through reading order, are the tile's actions
+  for VoiceOver and the phone, which cannot press arrows on a screen.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.
 - **A private tab's start page** is on `surface-private` with a Title 3
@@ -1185,6 +1256,9 @@ The picture each page shows:
   plate, and the name under it in Callout. It follows the name, picture
   and colour as you change them, and it replaces the preview that stood
   over the form.
+- **The update page shows the release**: a QR code of its release page on
+  white on the plate, the quiet zone included, and "Version 0.3.0" under it
+  in Callout. Settings > About > Update Available pushes it.
 - **A pushed page with no picture of its own keeps its parent's.** A list
   of choices is one of these.
 
@@ -1420,6 +1494,10 @@ gets.
   Bookmarks opens in a profile, not on every visit (design check of stage
   4). Favorites and the other bookmarks are two sections there, not one
   grid with a star on the favourites.
+- **Bookmarks has the start page's Move** (Edit in place): held Select on
+  a tile, then Move, carries it within its own section. A favourite
+  moved here moves on the start page too. Bookmarks has no folders, so
+  nothing moves into or out of one.
 
 ### Private browsing
 
@@ -1491,7 +1569,9 @@ gets.
 - **Toasts** are one glass capsule with the chrome's edge, bottom centre,
   Callout, 2.5 s, one at a time. They report a result or give the
   one-time hint; they never ask. They grow in as they fade in, and only
-  fade under Reduce Motion.
+  fade under Reduce Motion. The update notice ("Version 0.3.0 is out.
+  Settings > About shows how to update.") is a report and stays 6 s, as
+  the hints do, with no button.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next.
 - **A page that cannot load gets a native error screen**: a symbol, the
@@ -1508,7 +1588,9 @@ gets.
   holds only the lock, the host and "Private". Turkish: Bu Web Sitesi
   Engellendi, Bu Web Sitesine İzin Ver.
 - **An action that cannot happen says why.** Send to Phone with no paired
-  phone opens Phone Remote's pairing screen.
+  phone opens Phone Remote's pairing screen, and Share's row says "No
+  phone connected" before it is pressed. A dimmed Share row says why
+  under its name.
 
 ### The native player
 

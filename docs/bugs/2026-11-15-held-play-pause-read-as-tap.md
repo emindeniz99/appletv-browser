@@ -1,6 +1,6 @@
 # A held Play/Pause over a paused video sometimes acts as a tap
 
-Status: open
+Status: fixed (3cb36580)
 
 `PlayerAndSignIn.testAgentReadsTheScreenUnderTheNativePlayer` holds
 Play/Pause for 1.2 s on `/video` (nothing playing) and expects the native
@@ -36,7 +36,20 @@ converted and compiled its block lists (the log's `Block list` lines
 run through the press). If the main thread was late, the press's end
 arrived before the hold's 0.6 s were seen, and UIKit failed the hold.
 
-Next: time the main thread during the press (a signpost or a run-loop
-observer in the press log), and if it is late, decide the hold from the
-press's own duration too: a Play/Pause that lasted 0.6 s or more is a
-hold, whatever the recognizer did.
+Not timed: the main thread was not measured during the press. The fix
+does not need that, since it does not trust the timer.
+
+Fix (`3cb36580`): the press's own length decides. Play/Pause's tap is a
+`TimedPressTap`, which measures its press from the press's timestamps,
+and its action (`handlePlayPauseTap`) asks `PlayPauseHold.isHold`: a
+press that lasted `PlayPauseHold.minimumPressDuration` (0.6 s, the
+hold's own minimum) or more does what the hold does, whatever the
+recognizer did, and logs `Play/Pause tap lasted <n> s: a hold` with
+`-WBLogPresses YES`. A shorter press is a tap, as before, including the
+second press of a double press over page media. `PlayPauseHoldTests`
+holds the rule.
+
+After the fix, the test passed 5 of 5 runs, each on a fresh install
+(`mise run ui:only`, `WB-Pool-tv2`, load average 15 to 35). Those runs
+were not launched with `-WBLogPresses YES`, so they do not show whether
+any of them took the new path.

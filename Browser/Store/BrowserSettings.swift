@@ -404,9 +404,7 @@ final class BrowserSettings {
         pageHover = defaults.bool(forKey: Keys.pageHover)
         readerTheme = ReaderTheme(rawValue: defaults.string(forKey: Keys.readerTheme) ?? "") ?? .automatic
         readerTextSize = ReaderTextSize.nearest(defaults.integer(forKey: Keys.readerTextSize))
-        // `bool(forKey:)` also reads a launch argument's "NO", which is a string.
-        hideNowPlaying =
-            defaults.object(forKey: Keys.hideNowPlaying) == nil ? nil : defaults.bool(forKey: Keys.hideNowPlaying)
+        hideNowPlaying = defaults.optionalBool(forKey: Keys.hideNowPlaying)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =

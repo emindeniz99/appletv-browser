@@ -293,62 +293,92 @@ struct SiteTile: View {
     var icon: FavoriteIcon? = nil
     /// Set on the first tile of the first shelf, where the start page's focus begins.
     var focus: FocusState<Bool>.Binding? = nil
+    /// The tile Move lifted: it jiggles, the only one that does, as on the Home Screen (`TileCarry`,
+    /// `TileJiggle`), and carries the move glyph, which says so under Reduce Motion too, where
+    /// nothing jiggles.
+    var isLifted = false
     let action: () -> Void
 
     /// The icon's side (DESIGN.md: "icon 132").
     static let iconSize: CGFloat = 132
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: StartPageGrid.tileTitleGap) {
-                FaviconView(
-                    url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
-                    smallIconsGiveWay: true
-                )
-                // The system's lift and highlight on the icon alone, whatever it holds (an image
-                // or a letter); the title stays put.
-                .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
-                .hoverEffectDisabled()
-                .hoverEffect(.highlight)
-                .overlay(alignment: .topTrailing) {
-                    if let badge {
-                        // The star always sits on the dark `badge-disc`, so it is always the Dark
-                        // star: the Light one is 1.1:1 there. It is part of the picture, so it
-                        // grows with Larger Text only up to the largest size that is not an
-                        // accessibility size; past that it covered the icon (stage 7 audit, L7, T2).
-                        Image(systemName: badge)
-                            .accessibilityLabel("On Start Page")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.color(.favorite, in: .dark))
-                            .padding(6)
-                            .background(Theme.color(.badgeDisc), in: Circle())
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .offset(x: 10, y: -10)
-                    }
-                }
-                VStack(spacing: 2) {
-                    // Two lines at the accessibility sizes, where one held only a few letters.
-                    Text(title)
-                        .font(.caption)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                        .multilineTextAlignment(.center)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.color(.secondary))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                }
-                .frame(maxWidth: .infinity)
+            // The whole tile turns and shakes, icon and title, as the Home Screen's apps do.
+            TimelineView(.animation(paused: !isLifted || reduceMotion)) { timeline in
+                let pose = TileJiggle.pose(
+                    at: timeline.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion || !isLifted)
+                label
+                    .rotationEffect(.radians(pose.angle))
+                    .offset(x: pose.x, y: pose.y)
             }
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
         .startFocus(focus)
         .accessibilityElement(children: .combine)
+    }
+
+    private var label: some View {
+        VStack(spacing: StartPageGrid.tileTitleGap) {
+            FaviconView(
+                url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
+                smallIconsGiveWay: true
+            )
+            // The system's lift and highlight on the icon alone, whatever it holds (an image
+            // or a letter); the title stays put.
+            .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
+            .hoverEffectDisabled()
+            .hoverEffect(.highlight)
+            .overlay(alignment: .topLeading) {
+                if isLifted {
+                    // Arrows every way: Left, Right, Up and Down carry it. On the dark disc, as
+                    // the star is, and hidden from VoiceOver, which announces the move instead.
+                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.primary, in: .dark))
+                        .padding(8)
+                        .background(Theme.color(.badgeDisc), in: Circle())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .offset(x: -10, y: -10)
+                        .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let badge {
+                    // The star always sits on the dark `badge-disc`, so it is always the Dark
+                    // star: the Light one is 1.1:1 there. It is part of the picture, so it
+                    // grows with Larger Text only up to the largest size that is not an
+                    // accessibility size; past that it covered the icon (stage 7 audit, L7, T2).
+                    Image(systemName: badge)
+                        .accessibilityLabel("On Start Page")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.favorite, in: .dark))
+                        .padding(6)
+                        .background(Theme.color(.badgeDisc), in: Circle())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .offset(x: 10, y: -10)
+                }
+            }
+            VStack(spacing: 2) {
+                // Two lines at the accessibility sizes, where one held only a few letters.
+                Text(title)
+                    .font(.caption)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .multilineTextAlignment(.center)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -696,6 +726,8 @@ enum PanelPicture: Equatable {
     case site(URL)
     /// The profile editor: the avatar, on no plate, and the name under it.
     case profile(ProfileAvatar, name: String)
+    /// The update page: a QR code of `address` on the plate, and `caption` under it.
+    case code(String, caption: String)
 }
 
 extension EnvironmentValues {
@@ -859,7 +891,7 @@ extension PanelPicture {
     var hasCaption: Bool {
         switch self {
         case .symbol, .profile: false
-        case .site: true
+        case .site, .code: true
         }
     }
 }
@@ -888,6 +920,9 @@ struct PanelPictureView: View {
                 // never a small icon enlarged.
                 FaviconView(url: url, size: size, allowsNetwork: false)
                 caption(Text(verbatim: URLResolver.displayHost(url)))
+            case .code(let address, let caption):
+                plate { QRCodePicture(address: address, side: size - 2 * SpacingToken.gutter.value) }
+                self.caption(Text(verbatim: caption))
             case .profile(let avatar, let name):
                 // The avatar where the plate's middle would be, and its name a gutter under it,
                 // inside the picture's square.
@@ -913,6 +948,27 @@ struct PanelPictureView: View {
 
     private func caption(_ text: Text) -> some View {
         text.font(.callout).foregroundStyle(Theme.color(.primary)).lineLimit(1).truncationMode(.middle)
+    }
+}
+
+/// A QR code of `address` for a phone's camera, on white with the quiet zone a camera needs, at
+/// most `side` points and in whole points per module, so every module is an equal, sharp square.
+struct QRCodePicture: View {
+    let address: String
+    let side: Double
+
+    var body: some View {
+        if let code = PageQRCode.image(for: address) {
+            // Three more white modules, which with the generator's own make the four-module quiet
+            // zone (as `PageQRCodeView` draws it).
+            let module = max(1, (side / Double(code.width + 6)).rounded(.down))
+            Image(decorative: code, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .frame(width: module * Double(code.width), height: module * Double(code.height))
+                .padding(module * 3)
+                .background(.white, in: RadiusToken.lg.shape)
+        }
     }
 }
 

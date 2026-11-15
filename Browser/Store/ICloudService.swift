@@ -37,7 +37,8 @@ final class ICloudService {
 
     private init(device: UserDefaults = ProfileStorage.device) {
         self.device = device
-        isOn = device.object(forKey: Self.onKey) as? Bool ?? true
+        // On unless turned off; a launch argument's "NO" is a string (`optionalBool`).
+        isOn = device.optionalBool(forKey: Self.onKey) ?? true
     }
 
     // MARK: Starting
@@ -53,6 +54,12 @@ final class ICloudService {
 
     private func refreshAvailability() {
         guard isOn else { return }
+        // A free-account build is signed without the store's entitlement (Config/Signing.xcconfig).
+        guard !AppInfo.isFreeAccountBuild else {
+            availability = .noEntitlement
+            engine?.availability = availability
+            return
+        }
         let answered = NSUbiquitousKeyValueStore.default.synchronize()
         availability = ICloudAvailability.check(
             hasAccount: FileManager.default.ubiquityIdentityToken != nil, storeAnswers: answered)

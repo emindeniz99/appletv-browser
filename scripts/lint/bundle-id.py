@@ -10,7 +10,11 @@ file does not name it either. It also checks that the app embeds the Top Shelf e
 to a wildcard profile (7df2dc0) stopped embedding it, and nothing noticed for six days. And that
 the app, and only the app, carries the iCloud key-value store's identifier, written with the build
 setting (docs/storage.md, iCloud): a literal would point a build with another id at someone
-else's store, and a missing one makes the iCloud copy silently do nothing.
+else's store, and a missing one makes the iCloud copy silently do nothing. The free-account
+switch (WB_FREE_ACCOUNT in Config/Signing.xcconfig) must leave a normal build as it was: the project
+file names the entitlements through WB_APP_ENTITLEMENTS and WB_TOPSHELF_ENTITLEMENTS, both
+Info.plists name the group through WB_APP_GROUP, and their NO values are the files and the group
+above.
 
     python -I scripts/lint/bundle-id.py      (mise run lint:bundle-id)
 """
@@ -31,6 +35,21 @@ ALLOWED = {
     "docs/roadmap/done/2026-11-12-explicit-app-id.md",
 }
 GROUP = "group.$(APP_BUNDLE_ID)"
+INFO_GROUP = "$(WB_APP_GROUP)"
+# The NO side of the free-account switch, as Config/Signing.xcconfig must write it.
+SWITCH = {
+    "WB_APP_ENTITLEMENTS": "$(WB_APP_ENTITLEMENTS_$(WB_FREE_ACCOUNT))",
+    "WB_APP_ENTITLEMENTS_NO": "Browser/Resources/Browser.entitlements",
+    "WB_TOPSHELF_ENTITLEMENTS": "$(WB_TOPSHELF_ENTITLEMENTS_$(WB_FREE_ACCOUNT))",
+    "WB_TOPSHELF_ENTITLEMENTS_NO": "TopShelf/TopShelf.entitlements",
+    "WB_APP_GROUP": "$(WB_APP_GROUP_$(WB_FREE_ACCOUNT))",
+    "WB_APP_GROUP_NO": GROUP,
+    "WB_FREE_ACCOUNT": "NO",
+}
+PROJECT_ENTITLEMENTS = {
+    'CODE_SIGN_ENTITLEMENTS = "$(WB_APP_ENTITLEMENTS)";': 2,
+    'CODE_SIGN_ENTITLEMENTS = "$(WB_TOPSHELF_ENTITLEMENTS)";': 2,
+}
 KVSTORE_KEY = "com.apple.developer.ubiquity-kvstore-identifier"
 KVSTORE = "$(TeamIdentifierPrefix)$(APP_BUNDLE_ID)"
 APP_ENTITLEMENTS = "Browser/Resources/Browser.entitlements"
@@ -82,8 +101,26 @@ def group_findings(root: pathlib.Path) -> list[str]:
             found.append(f"{name}: {KVSTORE_KEY} is set; only the app uses iCloud")
     for name in INFO_PLISTS:
         value = plistlib.loads((root / name).read_bytes()).get("WBAppGroup")
-        if value != GROUP:
-            found.append(f"{name}: WBAppGroup is {value!r}, expected {GROUP!r}")
+        if value != INFO_GROUP:
+            found.append(f"{name}: WBAppGroup is {value!r}, expected {INFO_GROUP!r}")
+    return found
+
+
+def switch_findings(root: pathlib.Path) -> list[str]:
+    """The free-account switch's NO side is the normal build: the files and the group above."""
+    found = []
+    text = (root / SIGNING).read_text()
+    for name, expected in SWITCH.items():
+        match = re.search(rf"^{name}\s*=[ \t]*(\S*)[ \t]*$", text, re.MULTILINE)
+        value = match.group(1) if match else None
+        if value != expected:
+            found.append(f"{SIGNING}: {name} is {value!r}, expected {expected!r}")
+    project = (root / PROJECT).read_text()
+    for line, count in PROJECT_ENTITLEMENTS.items():
+        if project.count(line) != count:
+            found.append(f"{PROJECT}: {line} appears {project.count(line)} times, expected {count} (Debug and Release)")
+    if "CODE_SIGN_ENTITLEMENTS" in project.replace("CODE_SIGN_ENTITLEMENTS = \"$(WB_", ""):
+        found.append(f"{PROJECT}: CODE_SIGN_ENTITLEMENTS names a file; name WB_APP_ENTITLEMENTS or WB_TOPSHELF_ENTITLEMENTS")
     return found
 
 
@@ -111,7 +148,12 @@ def repository_files(root: pathlib.Path) -> list[str]:
 
 
 def main() -> int:
-    findings = literal_findings(ROOT, repository_files(ROOT)) + group_findings(ROOT) + embed_findings(ROOT)
+    findings = (
+        literal_findings(ROOT, repository_files(ROOT))
+        + group_findings(ROOT)
+        + switch_findings(ROOT)
+        + embed_findings(ROOT)
+    )
     for finding in findings:
         print(finding)
     return 1 if findings else 0

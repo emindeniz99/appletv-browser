@@ -8,3 +8,11 @@ DEVELOPMENT_TEAM = ABCDE12345
 // extension becomes <id>.topshelf and the App Group group.<id>; Xcode registers all three with
 // your team on the first device build with -allowProvisioningUpdates.
 // APP_BUNDLE_ID = org.example.tv
+
+// A free Apple account (a Personal Team): builds without the App Group, iCloud and User Management,
+// which it cannot sign, so without Top Shelf and iCloud sync (README.md, A free Apple account).
+// WB_FREE_ACCOUNT = YES
+
+// A Release build on the Apple TV that asks the test server's GitHub mock on your Mac
+// (docs/testing.md, The GitHub mock). Remove it before the real feed address is set.
+// UPDATE_FEED_URL = http:/$()/<mac-address>:8000/repos/example/web-browser/releases/latest

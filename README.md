@@ -13,23 +13,50 @@ without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone
 and English and Turkish. Logins are backed up
 to the Keychain, and a small diagnostics log stays on the TV.
 
-## Build and install
+## Install
 
-Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
+The app is not in the App Store: it loads WebKit, which is not public API
+on tvOS. You build it from this repository with Xcode and install it on
+your own Apple TV.
 
-1. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set your
-   team ID. Git ignores that file.
-2. Run `scripts/blocklists/build.sh` once, and again whenever you want newer
-   block lists in the app. It fetches the filter lists, converts them and
-   writes `Browser/Resources/Blocklists/` (about 32 MB, ignored by git). The
-   build stops with an error while that folder is missing, and the app then
-   blocks offline from the first launch. See
+### What you need
+
+- A Mac with the Xcode named in `.xcode-version` (27.2, with the tvOS 27.2
+  SDK), and [mise](https://mise.jdx.dev) for the tools (see
+  [Toolchain](#toolchain)).
+- An Apple TV with tvOS 26 or later, on the same network as the Mac.
+- An Apple account signed in to Xcode (Xcode > Settings > Accounts):
+  - **A paid Apple Developer Program membership** builds everything:
+    Top Shelf, iCloud sync and one set of data per tvOS user. A build lasts
+    a year before it must be installed again.
+  - **A free Apple account** (a Personal Team) builds the app without
+    those three, with the switch below. Apple's limits for it: a build
+    stops opening 7 days after it was signed, so you build and install
+    again each week; at most 3 devices; at most 10 App IDs in 7 days (this
+    app uses two: the app and Top Shelf); at most 3 of your apps on one
+    device ([Apple](https://developer.apple.com/support/compare-memberships/)).
+
+### Steps
+
+1. Clone the repository and, inside it, run `mise trust && mise install`.
+2. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (git
+   ignores it). Set `DEVELOPMENT_TEAM` to your team ID and
+   `APP_BUNDLE_ID` to an id of your own, such as `org.example.tv`
+   ([Names](#names)).
+3. With a free account, also add `WB_FREE_ACCOUNT = YES` to that file
+   ([A free Apple account](#a-free-apple-account)).
+4. Run `scripts/blocklists/build.sh` once, and again whenever you want
+   newer block lists in the app. It fetches the filter lists, converts
+   them and writes `Browser/Resources/Blocklists/` (about 32 MB, ignored by
+   git). The build stops with an error while that folder is missing, and
+   the app then blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
-3. Open `Browser.xcodeproj`, or build it with `xcodebuild` as below. The
-   project uses synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`,
-   so a file added to one of them is in the build without editing the project.
-4. Pair the Apple TV with Xcode (Window > Devices and Simulators), then build
-   and install:
+5. Pair the Apple TV with Xcode: on the TV, open Settings > Remotes and
+   Devices > Remote App and Devices; on the Mac, open Window > Devices and
+   Simulators in Xcode, choose the TV, press Pair and type the code the TV
+   shows.
+6. Build and install. Either open `Browser.xcodeproj`, choose the Browser
+   scheme and your Apple TV, and press Run, or from the command line:
 
 ```bash
 xcodebuild -project Browser.xcodeproj -scheme Browser -configuration Release \
@@ -37,13 +64,55 @@ xcodebuild -project Browser.xcodeproj -scheme Browser -configuration Release \
 xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app>
 ```
 
-`xcrun devicectl list devices` prints the UDID.
+`xcrun devicectl list devices` prints the UDID. The first build with
+`-allowProvisioningUpdates` registers your App IDs (and, with a paid
+membership, the App Group and iCloud) with your team. The project uses
+synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`, so
+a file added to one of them is in the build without editing the project.
 
 Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
 `xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)"`. A link opens in the app
 with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`.
+
+### A free Apple account
+
+Apple's capability table for tvOS lists App Groups, iCloud key-value
+storage and User Management for paid memberships only
+([Apple](https://developer.apple.com/help/account/reference/supported-capabilities-tvos);
+it marks App Groups as allowed for a free account, while an Apple engineer
+on the forums says they need a paid team, so the switch leaves them out
+too). With `WB_FREE_ACCOUNT = YES` in `Config/Local.xcconfig` the app and
+Top Shelf are built with no entitlements at all, and:
+
+- **No Top Shelf.** The extension is still in the app but has no App Group
+  to read, so tvOS shows its default picture; Settings > Appearance hides
+  the Top Shelf row.
+- **No iCloud sync.** Settings > iCloud says iCloud isn't available to
+  this build; everything stays on this Apple TV.
+- **One set of data for every tvOS user** of the Apple TV, since the app no
+  longer runs as the current user. The app's own profiles still work.
+
+Everything else is the same. A build with a free account has not been
+tried for this project: if Xcode still refuses to sign, its message names
+the capability.
+
+### Updating
+
+Settings > About says when a newer release is out (it asks GitHub; turn
+Check for Updates off to stop it), and its Update Available page shows a
+QR code of the release page. To install a new version:
+
+1. `git pull` (or check out the release's tag, such as `git checkout v0.2.0`).
+2. Run `mise install` and, if you want newer block lists,
+   `scripts/blocklists/build.sh`.
+3. Build and install as in [Steps](#steps), with the same `APP_BUNDLE_ID`
+   and team. Installing over the old app keeps its data; deleting the app
+   first loses it.
+
+Read the release's notes first: the app is below 1.0, and a release may
+change how it keeps settings or data without moving the old ones over.
 
 ## Toolchain
 
@@ -142,7 +211,7 @@ listed with its reason in `scripts/lint/concurrency-callbacks.allow`
 
 Engine, page and video failures and a marker per launch go to
 `Library/Caches/Diagnostics/` (at most 256 KB; private tabs' pages are never
-written). Settings > About shows its size and clears it. Copy it off the TV:
+written). Settings > Advanced shows its size and clears it. Copy it off the TV:
 
 ```bash
 xcrun devicectl device copy from --device <apple-tv-udid> \

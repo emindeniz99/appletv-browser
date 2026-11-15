@@ -1,0 +1,9 @@
+// The app's version, which the app and the Top Shelf extension share (an extension's version must
+// match its app's). Versions stay below 1.0, so breaking changes stay free (CONTRIBUTING.md,
+// Releases). release-please bumps the marked line in its release PR (release-please-config.json);
+// `mise run lint:version` fails when it differs from .release-please-manifest.json. `//` starts a
+// comment in an xcconfig, so the marker does not reach the value. Nothing bumps the build number:
+// build-info.json's commit tells builds apart.
+
+MARKETING_VERSION = 0.1.0 // x-release-please-version
+CURRENT_PROJECT_VERSION = 1

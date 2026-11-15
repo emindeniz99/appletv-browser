@@ -792,6 +792,10 @@ final class PhoneRemote {
         return ids.sorted().map(phoneName)
     }
 
+    /// The names of the phones connected now, sorted as Send to Phone's toast lists them; Share's
+    /// Send to Phone row names them (`ShareMenu.Note`).
+    var connectedPhoneNames: [String] { connectedPhones.sorted().map(phoneName) }
+
     private func phoneName(_ id: String) -> String {
         phoneList.phones.first { $0.id == id }?.displayName
             ?? String(localized: "Phone", comment: "A paired phone that sent no name")

@@ -38,6 +38,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         PressLog.start(in: window)
         TapToClickInput.start(in: window)
+        // The update check, once the window shows: its notice waits for the browser.
+        UpdateChecker.shared.start()
         // Siri's list of favourite names, after an install or update that changed none of them.
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
@@ -59,6 +61,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     url: last ? nil : URL(string: "https://site\(count).example/"), select: last,
                     isPrivate: side == .private)
                 if pages == "pictures", !last { tab.snapshot = Self.testPicture(count) }
+            }
+        }
+        // `-WBTestBookmarks <n>`: each is put first, so adding the last first leaves 1 to n in order.
+        if TestMode.bookmarks > 0, browser != nil {
+            for index in stride(from: TestMode.bookmarks, through: 1, by: -1) {
+                guard let url = URL(string: "https://bookmark\(index).example/") else { continue }
+                _ = LibraryStore.shared.addBookmark(title: "Bookmark \(index)", url: url)
             }
         }
         // Userscripts' update check, once a day, a little after launch so it does not compete
@@ -111,6 +120,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Diagnostics.runInFront(build: SettingsView.version)
         lockIfAwayLong()
         ICloudService.shared.cameToFront()
+        // After the lock decision: a profile that locked has the picker up, and the notice waits.
+        UpdateChecker.shared.cameToFront()
     }
 
     /// When the app went to the background, on the wall clock, the continuous clock and the

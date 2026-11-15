@@ -2,7 +2,7 @@
 
 ## Build and test
 
-- Build: [`README.md`](README.md#build-and-install).
+- Build: [`README.md`](README.md#install).
 - Tests, the simulator, the Apple TV and diagnosing a site:
   [`docs/testing.md`](docs/testing.md).
 - Before a commit: the package tests pass, the Release build succeeds, and
@@ -41,3 +41,46 @@ names the area:
 Merge with a real merge commit (`git merge --no-ff`, or GitHub's "Create a
 merge commit"). Do not squash or rebase-merge: the commit history records how
 the work was built.
+
+## Releases
+
+The version is `MARKETING_VERSION` in `Config/Version.xcconfig`. It started
+at 0.1.0 and stays below 1.0, so breaking changes stay free. Nothing
+bumps the build number (`CURRENT_PROJECT_VERSION`, 1): the commit in
+`build-info.json` tells builds apart. `mise run lint:version` fails when the
+xcconfig and `.release-please-manifest.json` name different versions, or
+when the project file sets a version again (it would win over the xcconfig).
+
+[release-please](https://github.com/googleapis/release-please) makes the
+releases from the commit messages (`.github/workflows/release-please.yml`,
+`release-please-config.json`). On each push to `main` it keeps one release
+PR with the next version, `CHANGELOG.md` and the marked line of
+`Config/Version.xcconfig`. Below 1.0, `fix` makes the next patch (0.1.1)
+and `feat` the next minor (0.2.0); a breaking change (`!` or
+`BREAKING CHANGE:`) also makes the next minor, never 1.0.0. The notes list
+`feat`, `fix`, `perf` and `revert`. Merging the release PR tags the commit
+`v<version>` and creates the GitHub release with that section as its notes.
+Nothing is compiled.
+
+- **A release PR merges through the gate like any branch:**
+  `mise run gate -- origin/release-please--branches--main` (the gate
+  fetches first), a real merge commit, never GitHub's merge button. Once
+  the merge is pushed, GitHub marks the PR merged, and release-please's run
+  on that push tags it and creates the release.
+- **One release PR at a time.** Merge it, and wait for the workflow's run
+  on `main` before merging anything else, or the next PR can start from a
+  stale version.
+- **The workflow does nothing while the repository is private.** At the
+  public flip, in this order: check that `.release-please-manifest.json`
+  says `0.1.0`; turn on "Allow GitHub Actions to create and approve pull
+  requests" and keep the default workflow token read-only; create the
+  first release by hand,
+  `gh release create v0.1.0 --title v0.1.0 --notes "The first public release. The history before it is in git."`;
+  set `UPDATE_FEED_URL` in `Config/App.xcconfig` to
+  `https:/$()/api.github.com/repos/<owner>/<repo>/releases/latest` in its
+  own commit. release-please then counts from the `v0.1.0` tag, and the
+  release notes start there rather than at the first commit.
+- **The workflow's hardening:** it grants nothing at the top, the job asks
+  for `contents`, `pull-requests` and `issues` write only, it has no
+  checkout, and the action is pinned to a full commit SHA with its tag in a
+  comment. Check a change with `zizmor .github/workflows/`.

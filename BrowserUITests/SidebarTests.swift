@@ -157,17 +157,62 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "toolbar.address", "the toolbar after Back")
     }
 
+    /// On the start page, Left from the first item of the first shelf opens the sidebar too, and the
+    /// toolbar stays when Back closes it (owner, 2026-11-15).
+    @MainActor
+    func testLeftFromTheStartPageOpensTheSidebar() {
+        let app = launch(tabs: 2)
+        XCUIRemote.shared.press(.left)
+        expectFocus(app, on: "sidebar.tab", "the sidebar after Left from the start page's first item")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+    }
+
+    /// Back drops a carried row where it is now, as Select does, and the sidebar stays: Back while
+    /// carrying keeps the item where it was carried, everywhere (owner, 2026-11-15). XCUIRemote
+    /// cannot open the held menu, so `-WBTestMove sidebar` lifts the current tab's row, the last.
+    @MainActor
+    func testBackDropsACarriedRowWhereItIs() {
+        let app = launch(tabs: 3, arguments: ["-WBTestTabPages", "icons", "-WBTestMove", "sidebar"])
+        openSidebarFromStartPage(app)
+        let before = rowTitles(app)
+        XCTAssertEqual(before.count, 3, "the test needs three rows: \(before)")
+        var expected = before
+        expected.swapAt(1, 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(rowTitles(app), expected, "Up did not carry the row")
+        XCUIRemote.shared.press(.menu, forDuration: 0.15)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Back closed the sidebar instead of dropping the row")
+        XCTAssertEqual(rowTitles(app), expected, "Back put the row back where it was lifted")
+        // Dropped: Up now moves focus, not the row.
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(rowTitles(app), expected, "after Back, Up still carried the row")
+    }
+
     /// Share is a menu under the toolbar's trailing end, like the page menu; while it or the page
-    /// menu is open, its button carries the selected look, and Back returns to the button.
+    /// menu is open, its button carries the selected look, and Back returns to the button. Its rows
+    /// come in groups: this page, then send. A page with no video and no YouTube link gets no Open In
+    /// rows, which would open nothing, and Send to Phone says no phone is connected before it is
+    /// pressed, since pressing it then opens Phone Remote instead.
     @MainActor
     func testShareMenuAndOpenButtons() {
         let app = launch(page: "/find")
         ToolbarPath.raise(app)
         choose(app, "toolbar.share")
         expectFocus(app, on: "share.addBookmark", "the Share menu's first row")
-        for id in ["share.addToFavorites", "share.sendToPhone", "share.qrCode"] {
-            XCTAssertTrue(app.buttons[id].exists, "\(id) is not in the Share menu")
+        var top = -Double.infinity
+        for id in ["share.addBookmark", "share.addToFavorites", "share.sendToPhone", "share.qrCode"] {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.exists, "\(id) is not in the Share menu")
+            XCTAssertGreaterThan(Double(row.frame.minY), top, "\(id) is out of its group's order")
+            top = Double(row.frame.minY)
         }
+        XCTAssertEqual(app.buttons["share.sendToPhone"].value as? String, "No phone connected")
+        XCTAssertFalse(app.buttons["share.openInInfuse"].exists, "Open in Infuse on a page with no video")
+        XCTAssertFalse(app.buttons["share.openInYouTube"].exists, "Open in YouTube on a page that is not YouTube")
         XCTAssertTrue(app.buttons["toolbar.share"].isSelected, "Share does not show its menu open")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: "toolbar.share", "Share after Back in its menu")
@@ -175,6 +220,49 @@ nonisolated final class SidebarTests: XCTestCase {
         choose(app, "toolbar.pageMenu")
         expectFocus(app, onAnyOf: ["page.zoomIn", "page.zoomOut"], "the page menu")
         XCTAssertTrue(app.buttons["toolbar.pageMenu"].isSelected, "the page menu's button does not show it open")
+    }
+
+    /// A saved page is unsaved from where it was saved, as in Safari (owner, 2026-11-15): Share's add
+    /// rows turn into Remove Bookmark and Remove from Favorites. Remove from Favorites leaves the
+    /// bookmark, and Remove Bookmark takes the page out of both, so the rows read Add again.
+    @MainActor
+    func testShareAddsThenRemovesTheBookmarkAndFavorite() {
+        let app = launch(page: "/hop?p=share-remove")
+        openShare(app)
+        choose(app, "share.addToFavorites")
+        expectToast(app, "★ Added to Favorites")
+        openShare(app)
+        let removeBookmark = app.buttons["share.removeBookmark"]
+        XCTAssertTrue(removeBookmark.exists, "a favourite's Share has no Remove Bookmark")
+        XCTAssertEqual(
+            removeBookmark.value as? String, "Also removes it from Favorites", "Remove Bookmark does not warn")
+        XCTAssertFalse(app.buttons["share.addBookmark"].exists, "Add Bookmark beside Remove Bookmark")
+        choose(app, "share.removeFromFavorites")
+        expectToast(app, "Removed from Favorites")
+        openShare(app)
+        XCTAssertTrue(app.buttons["share.addToFavorites"].exists, "the page is still a favourite")
+        XCTAssertTrue(app.buttons["share.removeBookmark"].exists, "Remove from Favorites removed the bookmark too")
+        choose(app, "share.removeBookmark")
+        expectToast(app, "Removed from Bookmarks")
+        openShare(app)
+        XCTAssertTrue(app.buttons["share.addBookmark"].exists, "the bookmark was not removed")
+        XCTAssertTrue(app.buttons["share.addToFavorites"].exists)
+        XCUIRemote.shared.press(.menu)
+    }
+
+    /// Share from the toolbar, on its first row.
+    @MainActor
+    private func openShare(_ app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 1)
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.share")
+        XCTAssertTrue(app.buttons["share.qrCode"].waitForExistence(timeout: 3), "Share did not open")
+    }
+
+    /// The toast that says what a row did.
+    @MainActor
+    private func expectToast(_ app: XCUIApplication, _ text: String) {
+        XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 3), "no toast \"\(text)\"")
     }
 
     /// Down from the last tab row reaches the pinned rows, and Select on History opens History.
@@ -334,6 +422,15 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
         Thread.sleep(forTimeInterval: 1.5)
         return app
+    }
+
+    /// The tab rows' titles, top to bottom.
+    @MainActor
+    private func rowTitles(_ app: XCUIApplication) -> [String] {
+        app.buttons.matching(identifier: "sidebar.tab").allElementsBoundByIndex
+            .compactMap { try? $0.snapshot() }
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.label)
     }
 
     /// The Play/Pause cycle's second and third steps: the toolbar, then the sidebar.

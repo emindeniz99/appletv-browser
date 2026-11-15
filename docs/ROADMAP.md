@@ -453,129 +453,87 @@ Apple TV and pushed before the next starts. Open bugs
 14. **Useful before the API list** (owner, 2026-11-15: things you use
     every day come before the tvOS API items, which now start with the
     PDF probe and end with AVMetrics).
-    - The two PIN fixes from the research: a recent unlock survives a
-      relaunch, and a PIN typed on the phone unlocks the TV too. Then a
-      direction pattern as a second way to lock a profile (owner's pick
-      over phone approval): 4, 5 or 6 directions, default 4 (owner),
-      clicks or swipes, only dots on screen. Merged `018a5e5`
-      ([done entry](roadmap/done/2026-11-15-easier-profile-unlock.md)).
-      Left: device checklist 66 to 68 on the TV (sleep and restart,
-      swipe steps), and the owner's call on whether a return from the
-      background after the TV slept should ask too (today only a cold
-      launch after a sleep asks, unless Ask at Launch is on).
-    - Video sites: block automatic redirects, off everywhere and turned
-      on per site (C55, owner's choice), remember subtitle language,
-      audio language and speed, each one a setting, speed per site, for
-      all sites or off (C15), press a site's own Skip Intro or Next
-      Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
-      links), and Open in YouTube, from the page menu and from YouTube's
-      own Open App buttons. Merged `f59bef2`
-      ([done entry](roadmap/done/2026-11-15-video-site-pack.md)). Left:
-      Infuse and the YouTube app on the TV, a stream with several audio
-      languages, and the owner's OK for the page menu's new offers area
-      above Zoom, whose rows come and go with the page (DESIGN.md).
-    - Tap to Click, off by default in Settings > Siri Remote, for the
-      pointer and for smart focus's Select (owner: both from the start).
-      Merged `c2f4024`
-      ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
-      check on the TV (device checklist 22b), and whether a tap over a
-      playing page video should do nothing.
-    - Free idle tabs after five minutes (C29), two crash reloads per
-      burst with at most five per page in ten minutes (C28), and a
-      WebGPU probe behind `-WBWebGPU` (C53, owner said try it). Merged
-      `fdb184e`
-      ([done entry](roadmap/done/2026-11-15-idle-tabs-crash-reloads.md)).
-      Left: device checklist 69 and 70 on the TV. The simulators have
-      no WebGPU adapter (Safari on the iOS simulator neither), so only
-      the TV can say whether it draws.
-    Running or merged (owner, 2026-11-15, "make it parallel"):
-    - Merged `ae0a617`: a blocked page says so, naming the list or the
-      My Filters rule, with Go Back, Allow This Website and Edit Address
-      (C25, [done entry](roadmap/done/2026-11-15-blocked-page.md)).
-    - Merged `8cbcf92`: a return from the background after the TV slept
-      asks for the PIN or pattern too (owner: yes).
-    - Built, merging after the blocked page: Share with an Open In group
-      (Infuse, YouTube), Remove Bookmark and Remove from Favorites on a
-      saved page, Send to Phone naming the phone, and a large QR code.
-      tvOS has no share sheet, no AirDrop and no clipboard for apps
-      (`ShareLink`, `UIActivityViewController`, `UIPasteboard` are
-      unavailable on tvOS 27.2) (`feat/share-open-in`).
-    - Running: PDF links, a PDFKit probe then a native reader (API #10
-      and C47, `feat/pdf-reader`).
-    - Running: remote input. Taps do nothing over a playing page video
-      (owner: yes), Tap to Click in the toolbar, sidebar, menus, panels
-      and the PIN pad too (owner), and a double press of Play/Pause
-      raises the toolbar while page media plays (owner: start; the bug's
-      design C) (`feat/remote-input-round2`).
-    - Running: the two SidebarTests the full check on `359cc04` failed
-      (focus on a pinned row instead of the current tab), bisected and
-      fixed (`fix/sidebar-focus-regression`).
-    - Done: the TV checks of today's merges (device checklist 22b, 66 to
-      70, Infuse and YouTube): Tap to Click, the relaunch unlock, the
-      pattern, idle tabs, Open in YouTube and Open in Infuse pass on the
-      TV. The Apple TV has no WebGPU (`navigator.gpu` missing with the
-      feature on). Not yet seen on the TV: the sleep and restart rules
-      (no sleep step in `atv.py`), the phone PIN, and a swipe right after
-      a ring click being ignored (inconclusive, retest).
-    Queued, each starting when a running one finishes (the Mac's memory
-    is the limit, not the simulators), in this order:
-    0. Versions and the update notice (owner, 2026-11-15, moved to the
-       front): the project starts at 0.1.0 and stays below 1.0, so
-       breaking changes stay free (owner: "feel free to change
-       everything"; stored data may be dropped rather than migrated).
-       GitHub is the distribution channel: people pull the source and
-       build it onto their Apple TV. At every launch and every return
-       from the background the app asks GitHub for the latest release and
-       compares it with its own version; when behind, it shows that a new
-       version is out, the first time it sees that version and then at
-       most once a day (owner). Research first (GitHub's API and limits,
-       how other source-distributed apps do it, release-please for a
-       pre-1.0 project, what else belongs with it, such as About and What's
-       New): `docs/updates-research`, then the build.
-    0b. Migrations (owner, 2026-11-15, before going public): a runner on
-       the existing `storage.format` number runs ordered steps at launch,
-       per device and per profile, keeps the old data until the new data
-       reads back, then deletes it; a step may migrate or drop on purpose.
-       Backups and iCloud records get the same treatment
-       (`feat/storage-migrations`, running). Pre-1.0 breaking changes stay
-       allowed; each one chooses migrate or drop.
-    Then the path to public (owner: start after these): a full check
-    green on main, the publishing checks (gitleaks and trufflehog over
-    the history, `/security-review`, the sweep for the owner's paths and
-    device names), the launch flags in Release decision, an install guide,
-    and the GitHub repository made again from the rewritten history
-    (Before the repository goes public, below).
-    1. Rearranging like the Apple TV's Home Screen (owner, 2026-11-15):
-       hold Select on a favourite tile or a bookmark, choose Edit or Move,
-       the items jiggle (still under Reduce Motion), the arrows and swipes
-       carry the held one, and Select drops it. Today the TV offers only
-       Move to Front (StartPageView, LibraryViews), though DESIGN.md says
-       Move; only the phone reorders freely.
-    2. Seeking with Left and Right in a page's own full screen, and
-       visible ±10 s buttons in the native player (C19, C12).
-    3. Save for Later (owner: a reading list that is also a watch list,
-       named for later rather than reading): a Share row, a shelf on the
-       start page and a list screen. Not "Watchlist", which is the TV
-       app's.
-    4. Actions for the link under the highlight on a held Select, such
-       as Open in New Tab, Open in Private Tab, Add to Favourites (C5).
-    5. Reader view and Read Aloud (owner: yes; postponed on 2026-11-07).
-    6. Vision text recognition for smart focus (API #3) and our own
-       generated subtitles in Turkish (API #4).
-    7. Only allowed websites, as a child profile (C36, owner: we will do
-       it): Allowed Websites Only with a list, the blocked page without
-       Allow, search only if its engine is listed, and changes, private
-       tabs, Guest and profile switching behind another profile's PIN.
-       Medium, after the blocked page merges.
-    8. Edit the address from the phone (owner, 2026-11-15): the phone's
-       This Site sheet already has Open on This Phone, Copy and Share, and
-       its Open card takes an address or a search, but it starts empty.
-       Add Edit, which opens that field holding the TV page's address, so
-       part of it can be changed. Small.
-    Left out for now (owner: the phone remote is good enough, don't put
-    much more into it): Send to Phone at the video's time and the phone
-    keyboard opening by itself (C40). Copy Address on the phone already
-    exists (This Site > Copy). The stage 7 picks on the TV wait for the
+    Merged on 2026-11-15, each with its done entry under
+    [`roadmap/done/`](roadmap/done/):
+    - PIN: a recent unlock survives a relaunch, a PIN typed on the phone
+      unlocks the TV too, a direction pattern of 4, 5 or 6 steps (default
+      4, owner) as a second lock, and a return after the TV slept asks
+      (`018a5e5`, `8cbcf92`).
+    - Video sites: automatic redirects blocked per site (off by default,
+      owner), remembered subtitle and audio language and speed, a site's
+      own Skip Intro or Next Episode, Open in Infuse and Open in YouTube
+      (`f59bef2`); Infuse is not offered where YouTube is (`26040fe`).
+    - Tap to Click on every screen, the PIN pad included, never over a
+      playing page video; a double press of Play/Pause raises the toolbar
+      over page media; a Play/Pause held 0.6 s or more always holds
+      (`c2f4024`, `36df94e`, `26040fe`).
+    - Idle tabs freed after five minutes, two crash reloads per burst,
+      a WebGPU probe; the Apple TV has no WebGPU (`fdb184e`).
+    - A blocked page names its list or rule, with Allow This Website
+      (`ae0a617`).
+    - Share: Open In, Remove Bookmark and Remove from Favorites, Send to
+      Phone naming the phone, a large QR code; tvOS has no share sheet,
+      AirDrop or clipboard for apps (`608ba51`).
+    - PDF links open in a native reader drawn with CoreGraphics
+      (`29ff9c7`). The pre-public scan found a crafted PDF can reach it
+      without a click; the fix is running (below).
+    - Storage migrations: numbered steps per device and per profile, old
+      data kept until the new data reads back, migrate or drop on purpose
+      (`c0c2e24`).
+    - Versions 0.1.0 with release-please (off while private), the update
+      notice (GitHub's latest release at launch and on return, a 5 minute
+      floor, shown once a day per version, a GitHub mock in the test
+      server), the free-account switch and an install guide (`969b673`).
+    - Rearranging like the Home Screen: Move on favourites and bookmarks,
+      only the carried tile jiggles, Back keeps it where it is (the
+      sidebar's tab Move too), and Left from the start page opens the
+      sidebar (`03b06c7`).
+    - The TV checks of the morning merges passed on the TV (device
+      checklist 22b, 66 to 70, Infuse, YouTube). Left for the session
+      with the owner tonight: the phone PIN, the sleep rule (now with
+      `atv.py` sleep and wake steps), the pattern swipe retest, and the
+      six TV-only bugs.
+    Running:
+    - Fixes from the pre-public scan (report kept outside the repository
+      until they land): block lists running `trusted-` scriptlets past the
+      trust gate, a page taking a userscript's privileged bridge, `@connect
+      self`, the install sheet's focus (`fix/injected-code-trust`); a
+      paired phone approving its own add-ons and My Filters, a phone
+      unlocking by digit count, the session lock re-check, Siri past a
+      locked profile (`fix/phone-and-siri-trust`); a PDF opens only after
+      a choice, with a crash marker and lower caps, and the app's own
+      fetches get size and time limits (`fix/pdf-and-fetch-caps`).
+    - Reader view and Read Aloud on Mozilla's Readability
+      (`feat/reader-view`).
+    - Which PDF engine replaces CoreGraphics: PDF.js, EmbedPDF (PDFium in
+      WebAssembly), mupdf.js, measured in the app's web view
+      (`docs/pdf-engines`). The owner prefers a JavaScript engine fetched
+      from cdnjs or jsDelivr, newest release at least 7 days old, no
+      review step, with an integrity check and a cached copy; AGPL is
+      acceptable for this open-source app.
+    - The same one-snapshot focus reading for the other UI test classes
+      (`test/focus-one-snapshot`).
+    The path to public (owner: in two days, about 2026-11-17): the scan's
+    HIGH fixes merged; then extensions' permission gaps (M4 to M6), the
+    licence texts, SOURCES.md's "stays private" line, the update check
+    accepting only this repository's release pages over https, launch
+    flags read from the arguments only; a full check green on main; the
+    history rewrite that also removes the owner's name and email, home
+    path, volume paths and home network addresses (`git filter-repo` from
+    `b4f43a1`, as before); then the GitHub repository made again and made
+    public by the owner, v0.1.0 cut by hand, and `UPDATE_FEED_URL` set
+    (CONTRIBUTING.md, Releases). The phone remote's public HTTPS loader
+    stays off until its two transport findings are fixed.
+    Queued after that, in order: seeking with Left and Right in a page's
+    own full screen and ±10 s buttons in the native player (C19, C12);
+    Save for Later (a Share row, a start page shelf and a list; not
+    "Watchlist"); actions for the link under the highlight on a held
+    Select (C5); Vision text recognition for smart focus (API #3) and our
+    own generated subtitles in Turkish (API #4); only allowed websites as
+    a child profile (C36, owner: we will do it); Edit the address from the
+    phone (small). Left out for now (owner: the phone remote is good
+    enough): Send to Phone at the video's time and the phone keyboard
+    opening by itself (C40). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`

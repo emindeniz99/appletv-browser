@@ -54,6 +54,11 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBTestFreshUpdates YES`: the update check starts this launch from nothing (no request
+    /// made, nothing shown or skipped), as on a new install, so each UI test of it starts the same
+    /// (`UpdateCheckTests`).
+    static let freshUpdates = UserDefaults.standard.bool(forKey: "WBTestFreshUpdates")
+
     /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
     static let webGPU = UserDefaults.standard.bool(forKey: "WBWebGPU")
@@ -116,6 +121,17 @@ enum TestMode {
     /// Select as GameController reports them, and what the browser did with Play/Pause, go to the
     /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.
     static let logPresses = UserDefaults.standard.bool(forKey: "WBLogPresses")
+
+    /// `-WBTestMove favorites|bookmarks|sidebar`: Move starts on the start page's first favourite,
+    /// on the first tile of Bookmarks' own section, or on the current tab's row in the sidebar, when
+    /// it shows: XCUIRemote's long press does not open a held menu (docs/testing.md, Focus tests in
+    /// the simulator).
+    static let move = UserDefaults.standard.string(forKey: "WBTestMove")
+
+    /// `-WBTestBookmarks <n>`: at launch, bookmarks that are not favourites
+    /// (`https://bookmark<i>.example/`, 1 to n) are added where missing, so Bookmarks' own section
+    /// has tiles to move. 0 without the flag.
+    static let bookmarks = UserDefaults.standard.integer(forKey: "WBTestBookmarks")
 
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never

@@ -159,11 +159,15 @@ final class LibraryStore {
         scheduleSave()
     }
 
-    func moveToFront(_ bookmark: Bookmark) {
-        guard let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else { return }
-        let item = bookmarks.remove(at: index)
-        bookmarks.insert(item, at: 0)
+    /// Moves a bookmark that is not a favourite to place `to` among those (Bookmarks' own section);
+    /// the favourites keep their places (`FavoriteOrder`). False when it is gone or a favourite.
+    func moveBookmark(_ id: UUID, to place: Int) -> Bool {
+        guard let moved = FavoriteOrder.moved(bookmarks, isFavorite: { !$0.isFavorite }, id: id, to: place) else {
+            return false
+        }
+        bookmarks = moved
         scheduleSave()
+        return true
     }
 
     // MARK: From the phone (PhoneBookmarks)

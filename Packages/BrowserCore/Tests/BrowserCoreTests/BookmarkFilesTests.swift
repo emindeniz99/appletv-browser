@@ -239,4 +239,11 @@ import Testing
         #expect(FavoriteOrder.moved(items, isFavorite: \.favorite, id: "x", to: 0) == nil)
         #expect(FavoriteOrder.moved(items, isFavorite: \.favorite, id: "gone", to: 0) == nil)
     }
+
+    @Test("Bookmarks' own section moves the same way: the other bookmarks among their places, favourites unmoved")
+    func otherBookmarks() throws {
+        let moved = try #require(FavoriteOrder.moved(items, isFavorite: { !$0.favorite }, id: "y", to: 0))
+        #expect(moved.map(\.id) == ["a", "y", "b", "c", "x"])
+        #expect(moved.filter(\.favorite).map(\.id) == ["a", "b", "c"], "the start page's order must not change")
+    }
 }

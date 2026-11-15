@@ -927,7 +927,7 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    Hold Select on a card for Remove. Play/Pause on a card no longer removes
    it: it opens the menu, as everywhere else on a page.
 2. **Favorites**: site tiles, six to a row, two rows at most. Hold Select on a
-   tile for Move to Front and Remove from Start Page.
+   tile for Move and Remove from Start Page ([Move](#move-on-a-grid-of-tiles)).
 3. **Frequently Visited**: site tiles, one row that scrolls.
 4. **Recently Closed**: text cells, three to a row, two rows at most, for the
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
@@ -971,6 +971,73 @@ size at most in the middle of a white plate that is the whole tile (a fitted pla
 a frame of the host's unrelated monogram colour), and one under 64 pixels gives way to the
 monogram, as the Top Shelf does with its own plate rule (`FaviconView.smallIconsGiveWay`,
 `SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
+
+#### Move on a grid of tiles
+
+Move on a favourite (the start page, and Bookmarks' Favorites) or on a
+bookmark (Bookmarks' own section) rearranges the grid as the Apple TV Home
+Screen does (DESIGN.md, Edit in place; owner, 2026-11-15). `TileCarry` holds
+the carry for a screen, `TileMove` in BrowserCore says which cell a step
+reaches and `TileJiggle` how a tile shakes, both tested there.
+
+- **Arrows and swipes alike.** A swipe on the touch surface never reaches
+  `onMoveCommand`: it goes to the focus engine, which would move focus to the
+  next tile. So the screen's host, `TileCarryHost` (the start page's cover and
+  every panel `presentPanel` shows), refuses each focus move that has a
+  direction while a tile is carried and hands the direction to the carry. A
+  press goes to the focus engine first as well; where the engine finds nothing
+  that way (Down from the last column onto a shorter row) the press itself
+  still arrives in `pressesBegan`, and the host takes it there. A refused move
+  makes the engine try the next candidate at once and ask again: one Right
+  carried the tile four cells until the host took one step per turn of the
+  run loop (simulator, 2026-11-15). A move with no direction (Play/Pause
+  raising the toolbar) goes ahead, and the tile drops where it is once focus
+  has gone to something outside the screen. The held menu closing after Move
+  reports focus going nowhere, from a menu cell that counts as inside, and
+  that does not drop it.
+- **Focus stays on the carried tile.** A step into another row made the grid
+  build the tile again, and focus fell to the first tile; the carry asks for
+  focus back after each step and again once the slide is over
+  (`TileCarry.focusRequests`). The start page's first-item binding stays on
+  the favourite that was first when the page showed: bound to whichever tile
+  was first, it pulled focus onto the tile a step had just put there.
+- **Each step is written.** `LibraryStore.moveFavorite` (the favourites'
+  places among the bookmarks, `FavoriteOrder`) or `moveBookmark` (the other
+  bookmarks' places) writes the new order, so the others slide to their places
+  under the step's animation, the save goes to the keep suite a second later
+  with the rest of the profile's iCloud copy, and the phone's Library sees it.
+  Back therefore has nothing to undo: it drops the tile where it is.
+- **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
+  the whole grid jiggled at first): a `TimelineView` in the tile, paused
+  unless it is lifted and under Reduce Motion. The numbers are iOS's,
+  reverse-engineered by others and published (±0.0353 rad, a 1 pt shake, a
+  0.25 s cycle); nothing is published for tvOS.
+- **Move to Front is gone** from both held menus: Move covers it.
+- **The host is a subclass, and the names see through it.** The phone and
+  agent access name a screen by its controller's type, and the phone's Back
+  closed a SwiftUI panel through its own dismiss only for a type named
+  `UIHostingController<…>`. Every panel's host reads `TileCarryHost<…>`, so
+  All Tabs was named "TileCarryHost" and the e2e's All Tabs check failed
+  (merge gate, 2026-11-15). `AgentSnapshot.shortTypeName` takes
+  `TileCarryHost<` off as it takes `UIHostingController<` (tested), and the
+  phone's Back knows the host by its `SwiftUIPanelHost` conformance.
+- **VoiceOver and the phone.** Move Left and Move Right are the tile's
+  accessibility actions, one place through reading order across rows
+  (`TileMove.step`); the phone lists them as rows under the tile, as it lists
+  the sidebar's Move Up and Move Down. Lifting announces how to go on, a step
+  its place ("Place 3 of 10."), the drop the title and its place.
+- **UI tests** cannot open a held menu, so `-WBTestMove favorites|bookmarks`
+  lifts the first tile when the grid shows, and `-WBTestBookmarks <n>` adds
+  bookmarks that are not favourites (`RearrangeTests`).
+
+**Left from the shelves opens the sidebar** (owner, 2026-11-15). A 2 pt strip
+along the screen's leading edge, under the toolbar, takes focus only while
+focus is in the start page's shelves and the toolbar alone is up
+(`StartPageLeftCatcher`). Left from a shelf's first item, pressed or swiped,
+finds nothing else that way and reaches it, and the browser hands
+`.leftAtEdge` to `ToolbarMachine`, which opens the sidebar beside the toolbar
+on the start page too. While a tile is carried the host refuses that Left
+and the carry takes it.
 
 **Launch.** The app opens on the last tab; the start page shows only in a new
 tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
@@ -1473,6 +1540,74 @@ its stepper (after Nebula's adjustable menu rows). In the simulator, Right
 on Search Engine chose Bing and Left went back, and moving down from On
 Launch through Page Margins to Default Page Zoom, Right set 110%.
 
+### Updates
+
+The app says when a newer release is out on GitHub; it never downloads or
+installs anything. The design and its measurements are in
+[`2026-11-15-updates-and-versioning.md`](research/2026-11-15-updates-and-versioning.md).
+The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
+`Browser/Store` sends the request and keeps the state.
+
+- **The version** is `MARKETING_VERSION` in `Config/Version.xcconfig`,
+  0.1.0 and below 1.0, which release-please bumps (CONTRIBUTING.md,
+  Releases). The project file sets no version (`mise run lint:version`).
+- **The feed** is `UPDATE_FEED_URL` in `Config/App.xcconfig`, read
+  through `WBUpdateFeedURL` in Info.plist: GitHub's
+  `GET /repos/{owner}/{repo}/releases/latest`. Empty means no check and no
+  request. It stays empty until the repository is public, since GitHub
+  answers 404 for a private one. Debug builds ask the test server's mock
+  on the Mac ([`testing.md`](testing.md#the-github-mock)).
+  `-WBUpdateFeedURL <address>` replaces it for one launch.
+- **When:** at launch and at every return to the front (from
+  `sceneWillEnterForeground`, after the profile lock has decided, so a
+  profile that just locked shows the picker and no notice), while Settings >
+  About > Check for Updates is on (on by default, `updates.check` in the
+  device's suite). At most one request every 5 minutes: the
+  unauthenticated limit is 60 an hour for the IP address, which every
+  Apple TV, script and simulator behind it shares, and a 304 counts too.
+  Check Now skips the 5 minutes. A 403 or 429 stores the later of
+  `x-ratelimit-reset` (when `x-ratelimit-remaining` is 0) and
+  `retry-after`, or an hour when neither is sent, at most a day; no
+  request goes before it, Check Now included.
+- **The request** carries `Accept: application/vnd.github+json`,
+  `X-GitHub-Api-Version: 2026-03-10` and the last 200's ETag as
+  `If-None-Match`, from the app's ephemeral session with no cookies. A 304
+  keeps the stored release; a 404 or an answer that is not a release
+  changes nothing and shows nothing.
+- **Versions** compare as three numbers (`0.10.0` is newer than `0.9.9`),
+  with a leading `v` and a missing patch allowed. A tag with anything else
+  (`0.2.0-beta.1`, `nightly`) does not parse and never causes a notice, so
+  a fork's own tags stay quiet. A running version at or above the latest
+  shows nothing.
+- **The notice** is a 6 s toast, "Version 0.3.0 is out. Settings > About
+  shows how to update.", the first time a newer version is seen and then
+  at most once a day for that version, by the TV's calendar date. A newer
+  version than the one shown last shows at once. It shows only over a page
+  or the start page, never over the native player, Settings, a question
+  or the profile picker; otherwise it waits for the next page load or
+  return to the front.
+- **Settings > About** has Latest Version (the newer version, Up to Date,
+  Not Checked Yet, Couldn't Check or Off), Update Available when a newer
+  version is out and not skipped, Check for Updates and Check Now. The
+  first page's About row says Update Available then. Update Available
+  pushes the update page: the release page as a QR code on the leading
+  half with "Version 0.3.0" under it, Send to Phone when a phone is
+  paired, and Skip This Version. A skipped version shows no notice and no
+  Update Available; a newer one does. Reaching a version forgets what was
+  shown and skipped for it.
+- **What is kept:** one JSON value, `updates.state` in the device's suite,
+  a few hundred bytes: when the last request went and GitHub last
+  answered, the ETag, the latest release (tag, page, published time), the
+  retry time, the notice shown (version and date) and the version
+  skipped. Nothing in it names a page, a tab or a profile.
+  `-WBTestFreshUpdates YES` starts a launch from an empty state (UI tests).
+
+`UpdateCheckTests` in BrowserCore holds each rule to its reason;
+`BrowserUITests/UpdateCheckTests` runs the app against the mock: a newer
+release shows the notice once and About offers it, Skip hides it, an equal
+version shows nothing and Check Now sends the ETag, and with Check for
+Updates off no request leaves the app.
+
 ### Search engines and keywords
 
 Settings > Search > Search Engines (owner, 2026-11-10; ROADMAP step 11, item 5)
@@ -1642,13 +1777,40 @@ Dark's row).
 - **What the page offers** (2026-11-15). Above Zoom, under a divider,
   the menu lists what the page offers right now (`PageOffer`), in this
   order, each once, and only while it applies: the site's own Skip Intro,
-  Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open and
-  Allow Redirects on This Site ([Automatic redirects](#automatic-redirects)),
-  Open in YouTube and Open in Infuse ([Video](#video)). Each does its one
-  thing and closes the menu. The menu still opens on Zoom; the offers are
-  one Up away. The site's controls and Infuse take asking the page, so
-  those rows join a moment after the menu opens, with focus left where it
-  is. Identifiers are `page.offer.<name>` (`page.offer.skipIntro`).
+  Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open
+  and Allow Redirects on This Site
+  ([Automatic redirects](#automatic-redirects)), and Allow This Website
+  over a page a block list stopped (C25). Each acts on the page
+  and closes the menu. The menu still opens on Zoom; the offers are one Up
+  away. The site's controls take asking the page, so those rows join a
+  moment after the menu opens, with focus left where it is. Identifiers
+  are `page.offer.<name>` (`page.offer.skipIntro`). A new offer is a case
+  of `PageOffer` with its `rank` (the list's order), a line in
+  `BrowserViewController.pageOfferRows` that adds it while it applies and
+  draws its row, and its action in `runOffer`. Open in YouTube and Open in
+  Infuse were offers until 2026-11-15 and are now Share's Open In group
+  ([Share](#share)).
+
+### Share
+
+The toolbar's Share menu (DESIGN.md, The toolbar: Share) is drawn as the
+page menu is. tvOS has no system share sheet (`ShareLink` is
+`@available(tvOS, unavailable)` and `UIActivityViewController` is
+`__TVOS_PROHIBITED` in the tvOS 27.2 SDK; `UIPasteboard` is unavailable
+too), so its rows are the app's own. `ShareMenu.groups` in BrowserCore
+decides them: this page (Add Bookmark, Add to Favorites), send (Send to
+Phone, QR Code) and Open In (Open in YouTube, Open in Infuse), each row
+enabled or dimmed with a note (`ShareMenu.Note`): Guest, not a web page,
+the connected phone's name or count, the favourite that Remove Bookmark
+takes with it, or the site's sign-in that Infuse does not get. A saved
+page gets Remove Bookmark (`share.removeBookmark`: every bookmark of the
+page goes) and Remove from Favorites (`share.removeFromFavorites`: the
+bookmark stays) in place of the add rows. The Open In rows exist only while
+they can work ([Video](#video)).
+Infuse's row needs the page's video (`infuseLink`), so it joins after the
+menu opens (`ShareMenuModel`). Identifiers are `share.<row>`
+(`share.openInInfuse`); each row's accessibility label is its name and its
+value the note, which is how the phone's screen list shows it.
 - **The site's Skip Intro** (C23). The scan is smart focus's own
   (`PageFunctions.linkTargets`: drawn, on screen, not covered, not
   disabled; under a modal only the modal's) and changes nothing on the page
@@ -1847,9 +2009,11 @@ History and Settings pinned at the bottom.
   two tabs or more on the side), Add Bookmark (a normal tab with a page
   that is not a bookmark yet) and Show All Tabs. Move lifts the row: every
   other control stops taking focus, so Up and Down reach `onMoveCommand`
-  and carry it one place (`TabMove`, `TabManager.move`), Select drops it
-  and Back puts it back where it was lifted. Play/Pause leaves it where it
-  was carried and returns to the page.
+  and carry it one place (`TabMove`, `TabManager.move`), and Select or Back
+  drops it where it is (owner, 2026-11-15; until then Back put it back where
+  it was lifted). Play/Pause leaves it where it was carried and returns to
+  the page. `-WBTestMove sidebar` lifts the current tab's row for
+  `SidebarTests.testBackDropsACarriedRowWhereItIs`.
 - **The phone and VoiceOver** get the held menu as accessibility actions in
   the same order, with Move as Move Up and Move Down: the phone's screen
   list presses a control and cannot press arrows on a screen
@@ -4003,10 +4167,11 @@ own AVPlayerViewController
   Stopped" and the Mac's address, and OK returned to the page.
 - Open in Infuse (C21, 2026-11-15): with Infuse installed
   (`canOpenURL(infuse://)`; `infuse` is in `LSApplicationQueriesSchemes`),
-  the page menu offers Open in Infuse above Zoom whenever Play Video has an
+  Share offers Open in Infuse in its Open In group whenever Play Video has an
   http(s) address to play (the video's own, or the stream the page
-  loaded), and Can't Play This Video offers it beside OK, at the player's
-  position. The link is Infuse's documented play link
+  loaded), except on a page where it offers Open in YouTube (owner,
+  2026-11-15: YouTube's streams most likely do not play in Infuse). Can't
+  Play This Video offers it beside OK, at the player's position. The link is Infuse's documented play link
   (support.firecore.com, article 215090997, Infuse 8.4.7 and later):
   `infuse://x-callback-url/play?url=<address>&position=<whole seconds>`,
   every value percent-encoded (`InfuseLink` in BrowserCore). Only the
@@ -4412,7 +4577,7 @@ without a restart.
 
 Open in YouTube (2026-11-15): on a YouTube video page (`watch?v=`,
 `youtu.be/`, `/shorts/`, `/live/`, `/embed/`, youtube-nocookie.com too) the
-page menu offers Open in YouTube above Zoom when the YouTube app is
+Share offers Open in YouTube in its Open In group when the YouTube app is
 installed (`canOpenURL(youtube://)`), and it opens the app at that video
 with `youtube://www.youtube.com/watch?v=<id>` (`YouTubeLink`). That link is
 community-reported; YouTube documents no scheme for tvOS. A page's own

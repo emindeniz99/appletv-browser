@@ -159,6 +159,9 @@ import Testing
                 "UIHostingController<ModifiedContent<SettingsView, _EnvironmentKeyWritingModifier<Bool>>>")
                 == "SettingsView")
         #expect(AgentSnapshot.shortTypeName("Browser.PageEntryViewController") == "PageEntryViewController")
+        // Every panel's host is the app's subclass; the screen is still its view.
+        #expect(AgentSnapshot.shortTypeName("TileCarryHost<TabSwitcherView>") == "TabSwitcherView")
+        #expect(AgentSnapshot.shortTypeName("Browser.TileCarryHost<BookmarksView>") == "BookmarksView")
         #expect(AgentSnapshot.shortTypeName("AVPlayerViewController") == "AVPlayerViewController")
     }
 

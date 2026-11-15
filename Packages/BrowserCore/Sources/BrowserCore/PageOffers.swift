@@ -3,10 +3,11 @@
 //  BrowserCore
 //
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
-//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), Open in YouTube
-//  on a YouTube video, Open in Infuse for a video the player can open (C21), a redirect the
-//  browser stopped (C55), and Allow This Website over a page a block list stopped (C25). They come
-//  and go with the page; the menu's own eleven rows keep their places under them.
+//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), a redirect the
+//  browser stopped (C55), and Allow This Website over a page a block list stopped (C25). Each acts
+//  on the page itself. They come and go with the page; the menu's own eleven rows keep their places
+//  under them. Opening the page in another app (Infuse, YouTube) is Share's Open In group
+//  (`ShareMenu`), not an offer.
 //
 
 import Foundation
@@ -15,10 +16,6 @@ import Foundation
 public enum PageOffer: Hashable, Sendable {
     /// Clicks the site's own control of this kind.
     case pageControl(PageControl.Kind)
-    /// Opens the YouTube app at the page's video (`YouTubeLink`).
-    case openInYouTube
-    /// Opens the page's video in Infuse (`InfuseLink`).
-    case openInInfuse
     /// Opens the redirect the browser stopped, once.
     case allowRedirect
     /// Sets the site's Automatic Redirects to Allow and opens the stopped redirect.
@@ -30,29 +27,28 @@ public enum PageOffer: Hashable, Sendable {
     public var identifier: String {
         switch self {
         case .pageControl(let kind): "offer.\(kind.rawValue)"
-        case .openInYouTube: "offer.openInYouTube"
-        case .openInInfuse: "offer.openInInfuse"
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
         case .allowBlockedSite: "offer.allowBlockedSite"
         }
     }
 
-    /// The order the rows are listed in: what is gone in seconds first (a Skip Intro shows for a
-    /// few seconds), then the redirect and the blocked page, then the other apps.
-    public static func ordered(_ offers: [PageOffer]) -> [PageOffer] {
-        func rank(_ offer: PageOffer) -> Int {
-            switch offer {
-            case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
-            case .allowRedirect: 10
-            case .alwaysAllowRedirects: 11
-            case .allowBlockedSite: 12
-            case .openInYouTube: 20
-            case .openInInfuse: 21
-            }
+    /// Where the row is listed: what is gone in seconds first (a Skip Intro shows for a few
+    /// seconds), then the redirect and the blocked page. A new offer takes a rank of its own here;
+    /// ranks leave gaps so one fits between two others.
+    var rank: Int {
+        switch self {
+        case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
+        case .allowRedirect: 10
+        case .alwaysAllowRedirects: 11
+        case .allowBlockedSite: 12
         }
+    }
+
+    /// The rows in the order they are listed (`rank`), each once.
+    public static func ordered(_ offers: [PageOffer]) -> [PageOffer] {
         var seen = Set<PageOffer>()
-        return offers.filter { seen.insert($0).inserted }.sorted { rank($0) < rank($1) }
+        return offers.filter { seen.insert($0).inserted }.sorted { $0.rank < $1.rank }
     }
 }
 
