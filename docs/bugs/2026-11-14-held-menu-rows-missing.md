@@ -1,6 +1,6 @@
 # A new tab's card is missing from All Tabs' screen list past 12 tabs
 
-Status: fixed (be979dd, 731eb75, 554593b, 5ff86fb)
+Status: fixed (be979dd, 731eb75, 554593b, 5ff86fb, b22d676)
 
 Found on 2026-11-14 in full `e2e` runs on `fix/open-bugs-1114` (`6c73c3f`
 with the relaunch fix, Debug, `WB-Pool-tv1`, slim). "the phone lists a
@@ -54,17 +54,20 @@ Two causes in the app and one in the scripts, all three found on
 
 ## Fix
 
-- **The app** (`be979dd`): All Tabs lays out every card (`CardGrid`, a
-  `Layout`), so focus opens on the current tab's card and the scroll view
-  brings it on screen, on both sides. The scroll view is masked at its top, so
-  cards scrolled up no longer cover the header.
-- **The phone's list** (`731eb75`): every card, not only those on screen. The
-  phone is how a viewer reaches what the remote can't, and the lazy grid had no
-  element for a card it had not made, so listing on-screen cards plus scrolling
-  was not possible either. The list now holds what is on screen and what is
-  scrolled out of a scroll view that is on screen, in reading order with that
-  scroll view's content (`Element.isReachable`, `RemoteScreen.readingOrder`).
-  It stops at 200 rows, about 48 cards with their action rows.
+- **The app** (`be979dd`, then `b22d676`): All Tabs scrolls its lazy grid to
+  the current tab's card, then focuses it, so focus opens on that card, on
+  screen, on both sides. The scroll view is masked at its top, so cards
+  scrolled up no longer cover the header. `be979dd` laid out every card instead; measured at 100 tabs it cost
+  up to 0.3 s more and 43 to 57 MB of footprint against 18 to 21 MB, and asked
+  for every card's icon at once, so the grid stayed lazy
+  ([`engine.md`](../engine.md#all-tabs) has the numbers).
+- **The phone's list** (`731eb75`): what is on screen and what is scrolled out
+  of a scroll view on screen, in reading order with that content
+  (`Element.isReachable`, `RemoteScreen.readingOrder`). With the lazy grid that
+  is the cards around the current one, so the new tab's card and its Close Tab
+  are always listed; a card far from it is not made, so the phone reaches it
+  through its Tabs list. Listing every card would need every card made, which
+  is the cost above.
 - **The scripts** (`554593b`, `5ff86fb`): e2e.mts and e2e-secure.mts note the
   default profile's tabs when they start and close any other at exit
   (`--keep-tabs`, `scripts/remote/e2e-tabs.mts`); e2e.mts waits for the session
@@ -72,8 +75,9 @@ Two causes in the app and one in the scripts, all three found on
   tabs up to 20 itself, checks that the phone lists every card and the current
   card's Close Tab, and closes them.
 
-Tests: `AllTabsTests` (20 tabs, the normal and the private side; both failed
-against the lazy grid with 12 of 20 cards and pass now), `RemoteScreenTests`
+Tests: `AllTabsTests` (20 tabs, the normal and the private side: focus on the
+current, last, card, on screen; both fail on the grid before the fix and pass
+now), `RemoteScreenTests`
 (every card of a 20-card grid in order, scrolled-out items stay with their
 shelf, off-screen controls outside a scroll view stay out), `e2e-tabs.test.mts`,
-and e2e's held-menu check with 20 tabs. Not checked on the Apple TV.
+and e2e's held-menu check with 20 tabs (the new tab's Close Tab listed). Not checked on the Apple TV.

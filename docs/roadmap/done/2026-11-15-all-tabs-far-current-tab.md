@@ -7,37 +7,42 @@ on 2026-11-15, branch `fix/all-tabs-far-current`. Described in
 leaves open).
 
 - **Focus opens on the current tab's card however many tabs there are,** on
-  the normal and the private side. The grid lays out every card
-  (`CardGrid`); the lazy grid made only 12, so past 12 tabs focus opened on
-  the first card.
+  the normal and the private side: the lazy grid scrolls to it first, then
+  focuses it. A grid that laid out every card was built first and dropped
+  after measuring 20, 50 and 100 tabs: at 100 it cost up to 0.3 s more and
+  43 to 57 MB of footprint against 18 to 21 MB
+  ([`engine.md`](../../engine.md#all-tabs)).
 - **Cards scrolled up no longer cover the header.** The grid's scroll view is
   masked at its top; the focused card's lift still draws past the sides.
-- **The phone lists every card,** with its held-menu rows, including the
-  cards scrolled out of view: the screen list now keeps what is scrolled out
-  of a scroll view on screen, in reading order with that scroll view's
-  content. Up to 200 rows, about 48 cards.
+- **The phone lists the cards the grid has made,** with their held-menu rows,
+  those scrolled just out of view too: the screen list now keeps what is
+  scrolled out of a scroll view on screen, in reading order with that content.
+  The current tab's card is always among them.
 - **The e2e scripts close the tabs they open.** e2e.mts lost its test page's
   close to a relaunch in every run; the held-menu check left its tab when it
   failed; e2e-secure never closed `?base`. The exit handlers now close any
   tab that was not there at the start.
-- **`-WBTestTabs <n>`** opens tabs at launch for UI tests of long lists.
+- **`-WBTestTabs <n>`** opens tabs at launch for UI tests of long lists;
+  `-WBTestTabPages icons|pictures` gives them pages and pictures for measuring.
 
 For the sidebar's sibling bug (focus on the switch when the current tab is
-far down the list, filed on `feat/design-stage7b`): `CardGrid` is a grid and
-does not fit the sidebar's `List`; what carries over is the cause, a lazy
-container with no view for the current row, and the screen list change,
-which lists the rows of any scroll view once they are laid out.
+far down the list, filed on `feat/design-stage7b`): the cause is the same kind,
+a lazy container with no view yet for the current row, and so is the fix: a
+`ScrollViewReader` `scrollTo` on appear, then focus on the next turn of the
+main loop. The screen list change lists the sidebar's made rows the same way.
 
-Tests: `AllTabsTests` (two, red against the lazy grid, green now),
+Tests: `AllTabsTests` (two, red before the fix, green now),
 `RemoteScreenTests` (three new), `e2e-tabs.test.mts`, and the e2e held-menu
 check with 20 tabs. `mise run e2e:quick` passed twice in a row (62/62 and
-61/61), the full `e2e` 101/101 after its stale Sidebar check was fixed
-(`28004d0`). The full `e2e-secure` failed three add-ons checks
+61/61) on the lazy grid, with a page as the simulator's own tab; with only a
+start page there, both runs failed "key playpause raises the toolbar" (Play/Pause
+went to the sidebar), on a freshly claimed simulator as well, which the grid
+does not touch. The full `e2e` passed 101/101 on the eager grid after its stale
+Sidebar check was fixed (`28004d0`). The full `e2e-secure` failed three add-ons checks
 ([bug](../../bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md));
 the same screen state shows on the base build.
 
-Not checked: the Apple TV; Light; a very long list's cost to open (the
-pictures were in memory already, the views were not measured).
+Not checked: the Apple TV, where the times and memory would be larger; Light.
 
-Commits: `be979dd`, `731eb75`, `554593b`, `5ff86fb`, `28004d0` and the docs
-commit that adds this file.
+Commits: `be979dd`, `731eb75`, `554593b`, `5ff86fb`, `28004d0`, `b22d676`
+and the docs commit that adds this file.
