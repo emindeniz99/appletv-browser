@@ -1531,19 +1531,46 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Branch step b"), "holding Back also went back")
     }
 
+    /// Launches `testHoldPlayPauseRaisesTheToolbarWhileMediaPlays` tries before it is skipped: on
+    /// 2026-11-15 the app got the held press in 6 of 37 launches on one pool simulator, fresh
+    /// install or not.
+    static let holdLaunches = 5
+
     /// While page media plays, a Play/Pause tap goes to the media on the TV, so holding it is a
     /// way to the toolbar (owner, 2026-11-08): the hold raises it, not the native player. The
     /// toolbar is not presented, so the audio plays on under it; the test server's log shows its
     /// `audio=playing` reports.
+    ///
+    /// tvOS sometimes gives the whole press to the page's Now Playing player instead of the app
+    /// (docs/bugs/2026-11-08-held-play-pause-missed.md; on the Apple TV it always does): the audio
+    /// pauses and the app sees no press, so nothing it does could raise the toolbar. The audio's own
+    /// control tells the two cases apart (Pause while it plays, Play once paused). Such a launch is
+    /// tried again, and the test is skipped, saying so, when every one went to the player. A press
+    /// the app got and that left the toolbar down still fails.
     @MainActor
-    func testHoldPlayPauseRaisesTheToolbarWhileMediaPlays() {
-        let app = launch(page: "/audio?autoplay=1")
-        Thread.sleep(forTimeInterval: 2)
-        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
-        expectFocus(app, on: "toolbar.address", "the toolbar after holding Play/Pause over playing audio")
-        Thread.sleep(forTimeInterval: 5)
-        XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
+    func testHoldPlayPauseRaisesTheToolbarWhileMediaPlays() throws {
+        for attempt in 1...Self.holdLaunches {
+            let app = launch(page: "/audio?autoplay=1")
+            let playing = app.buttons.matching(NSPredicate(format: "label == 'Pause'")).firstMatch
+            XCTAssertTrue(playing.waitForExistence(timeout: 5), "the audio did not start")
+            Thread.sleep(forTimeInterval: 2)
+            XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+            let address = app.descendants(matching: .any)["toolbar.address"].firstMatch
+            if !ToolbarPath.waitForFocus(on: address, timeout: 5), !playing.exists {
+                print("Attempt \(attempt): tvOS gave the held Play/Pause to the page's player; the audio paused")
+                app.terminate()
+                continue
+            }
+            expectFocus(app, on: "toolbar.address", "the toolbar after holding Play/Pause over playing audio")
+            XCTAssertTrue(playing.exists, "the audio stopped under the toolbar")
+            Thread.sleep(forTimeInterval: 5)
+            XCUIRemote.shared.press(.menu)
+            expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
+            return
+        }
+        throw XCTSkip(
+            "tvOS gave the held Play/Pause to the page's Now Playing player in \(Self.holdLaunches) launches, "
+                + "so the app never saw it (docs/bugs/2026-11-08-held-play-pause-missed.md)")
     }
 
     /// The toolbar's address field offers what the page has: Play Video on a page with a video,
