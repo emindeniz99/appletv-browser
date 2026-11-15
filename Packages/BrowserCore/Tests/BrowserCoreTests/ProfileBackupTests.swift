@@ -799,7 +799,8 @@ private let every = Set(BackupSection.allCases)
         let target = MemoryProfile()
         target.set(MyFilters(text: running), BackupKeys.myFilters)
         _ = restore(
-            phoneFile, into: target, [.blockLists], mode: .replace, context: RestoreContext(trustedRule: { $0.contains("trusted-") }))
+            phoneFile, into: target, [.blockLists], mode: .replace,
+            context: RestoreContext(trustedRule: { $0.contains("trusted-") }))
         let mine = try JSONDecoder().decode(
             MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
         #expect(mine.text == "\(running)\n\(added)")
