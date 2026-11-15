@@ -545,15 +545,22 @@ Apple TV and pushed before the next starts. Open bugs
     - The owner left the open questions of these merges to the
       coordinator on 2026-11-16 (each done entry says which); the Turkish
       name "Sonraya Kaydet" waits for the owner.
-    Running:
-    - The four userscripts that lost features get them back with all
-      three options of userscript-compat.md (owner, 2026-11-15)
-      (`feat/userscript-worlds`).
-    - The first Select after a held menu, a held Select on a link inside
-      something draggable (hold and move drags, release opens the menu),
-      and Save for Later in the link menu (`fix/held-select-round`).
-    - One failed check no longer ends a phone remote suite, and the
-      phone's skip stops at the end too (`fix/test-flakes-1116`).
+    - The four userscripts that lost features got them back: `GM_openInTab`
+      counts as page-safe, a read-only view of page values, and a per-script
+      "Run Among the Page's Scripts" switch, off by default (`a6c7ecf`).
+    - With the pointer, hold and move drags a link inside something
+      draggable and a release opens the link menu; the link menu offers
+      Save for Later (`bbb3c0a`). The first Select after a held menu was
+      not lost with Siri Remote presses in the simulator; the TV decides
+      (device checklist 22f).
+    - One missed panel lookup fails one check, not the suite, and the
+      phone's skip stays within what the video can reach (`438cdc1`).
+    - The milestone check on `603e148` (2026-11-16): lint, the package
+      tests, `e2e` and `e2e-secure` passed; 18 of 20 UI classes passed.
+      `UpdateCheckTests` failed in Release and is fixed (`01d63e1`);
+      `FocusTransitions` lost two tests to a simulator crash (HeadBoard)
+      and one to a missing toolbar focus, not yet looked at.
+    Installed on the TV overnight: main `01d63e1`.
     The path to public (owner, 2026-11-15: no fixed day, the weekend at
     the earliest, once everything is right): a full check green on main;
     the history rewrite that removes the owner's name and email, home
