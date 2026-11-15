@@ -7,6 +7,7 @@
 //
 
 import BrowserCore
+import SwiftUI
 import UIKit
 
 final class CursorView: UIView {
@@ -261,11 +262,11 @@ final class LinkRingView: UIView {
 /// where you are, and the page's focus passes under it. A normal tab's pill takes the site's colour
 /// where its text reads on it, and its text is then white or black by that colour (`PillInk`), not by
 /// the appearance (stage 7 audit, L4); a private one is grey, never purple. Its glass is the chrome's
-/// (`ChromeGlass.style`): the one tint, an edge, opaque under Reduce Transparency. When it shows is
+/// (`ChromeBackdropView`): the one tint, an edge, opaque under Reduce Transparency. When it shows is
 /// `ToolbarMachine`; this view only draws it.
 final class ReadingPillView: UIView {
 
-    private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
+    private let backdrop = ChromeBackdropView()
     private let siteTint = UIView()
     private let stack = UIStackView()
     private let privateIcon = UIImageView()
@@ -288,8 +289,8 @@ final class ReadingPillView: UIView {
         layer.cornerCurve = .continuous
         clipsToBounds = true
 
-        blur.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(blur)
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(backdrop)
         siteTint.translatesAutoresizingMaskIntoConstraints = false
         siteTint.isHidden = true
         addSubview(siteTint)
@@ -321,10 +322,10 @@ final class ReadingPillView: UIView {
         let width = progressLine.widthAnchor.constraint(equalToConstant: 0)
         progressWidth = width
         NSLayoutConstraint.activate([
-            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blur.topAnchor.constraint(equalTo: topAnchor),
-            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: bottomAnchor),
             siteTint.leadingAnchor.constraint(equalTo: leadingAnchor),
             siteTint.trailingAnchor.constraint(equalTo: trailingAnchor),
             siteTint.topAnchor.constraint(equalTo: topAnchor),
@@ -340,17 +341,14 @@ final class ReadingPillView: UIView {
         ])
         restyle()
         registerForTraitChanges(Theme.colorTraits) { (view: ReadingPillView, _) in view.restyle() }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(restyle), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
-            object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// The glass, the site's colour and the label's colour, for the appearance, the contrast, Reduce
-    /// Transparency and the glass the Design Options chose; called again when any of them changes.
-    @objc func restyle() {
-        ChromeGlass.style(blur, in: self, isPrivate: isPrivate)
+    /// The site's colour and the label's colour, for the appearance, the contrast and the glass the
+    /// Design Options chose; called again when any of them changes. The glass follows by itself.
+    func restyle() {
+        backdrop.isPrivate = isPrivate
         let glass = Theme.chromeTint(isPrivate: isPrivate)
         let site = isPrivate ? nil : siteColor
         let ink = site.flatMap { PillInk.label(on: $0, glass: glass, appearance: traitCollection.designAppearance) }
@@ -415,10 +413,10 @@ final class ReadingPillView: UIView {
 }
 
 /// Transient centered message ("Scroll mode", "Bookmarked", …), on the chrome's glass with its edge
-/// (`ChromeGlass.style`): over a white page in Light it had lost its capsule (stage 7 audit, L5).
+/// (`ChromeBackdropView`): over a white page in Light it had lost its capsule (stage 7 audit, L5).
 final class ToastView: UIView {
     private let label = UILabel()
-    private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
+    private let backdrop = ChromeBackdropView()
     private var hideWorkItem: DispatchWorkItem?
 
     override init(frame: CGRect) {
@@ -427,34 +425,26 @@ final class ToastView: UIView {
         alpha = 0
         layer.cornerCurve = .continuous
         clipsToBounds = true
-        blur.translatesAutoresizingMaskIntoConstraints = false
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textColor = Theme.uiColor(.primary)
         label.font = .preferredFont(forTextStyle: .callout)
         label.textAlignment = .center
         label.numberOfLines = 0
-        addSubview(blur)
+        addSubview(backdrop)
         addSubview(label)
         NSLayoutConstraint.activate([
-            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blur.topAnchor.constraint(equalTo: topAnchor),
-            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: bottomAnchor),
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 40),
             label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -40),
             label.topAnchor.constraint(equalTo: topAnchor, constant: 22),
             label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -22),
             widthAnchor.constraint(lessThanOrEqualToConstant: 1100),
         ])
-        restyle()
-        registerForTraitChanges(Theme.colorTraits) { (view: ToastView, _) in view.restyle() }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(restyle), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
-            object: nil)
     }
-
-    /// The glass for the appearance, the contrast, Reduce Transparency and the Design Options' glass.
-    @objc func restyle() { ChromeGlass.style(blur, in: self, isPrivate: false) }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
@@ -491,30 +481,38 @@ final class ToastView: UIView {
     }
 }
 
-/// The system's Liquid Glass for the UIKit chrome that floats over the page (the reading pill and
-/// toasts): the UIKit side of `chromeSurface`, so it draws the same grey as the SwiftUI chrome.
-enum ChromeGlass {
-    /// The chrome's one tint (`Theme.chromeTint`); a private tab's chrome takes the private grey
-    /// (DESIGN.md, Private browsing).
-    static func effect(isPrivate: Bool = false) -> UIVisualEffect {
-        let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = Theme.uiColor(Theme.chromeTint(isPrivate: isPrivate))
-        return glass
+/// The chrome's surface for the UIKit chrome that floats over the page (the reading pill and toasts):
+/// SwiftUI's `chromeSurface` in a hosting view, so it is the same glass as the toolbar's, with the same
+/// tint, edge and Reduce Transparency look, and follows the appearance, the contrast and the Design
+/// Options by itself (design stage 7 part B: three greys). Over a white page in Dark the pill and the
+/// toast still read lighter than the toolbar (about #777 against #3A3A3A in the 27.2 simulator), as
+/// they did with `UIGlassEffect`'s tint colour, a tint layer over the glass, or unclipped; the
+/// cause is not known. Their tint is the toolbar's, and the pill's is the token's arithmetic (#666).
+final class ChromeBackdropView: UIView {
+    private let host = UIHostingController(rootView: ChromeBackdrop(isPrivate: false))
+
+    /// A private tab's chrome takes the private grey (DESIGN.md, Private browsing).
+    var isPrivate = false {
+        didSet { if oldValue != isPrivate { host.rootView = ChromeBackdrop(isPrivate: isPrivate) } }
     }
 
-    /// Gives `view`, whose `blur` fills it, the chrome's surface: the glass, or under Reduce
-    /// Transparency `chrome-opaque` (`surface-private` in a private tab) in place of the system's own
-    /// opaque glass; and a `hairline` edge, `hairline-contrast` and 2 pt under Increase Contrast
-    /// (stage 7 audit, L5, I1 and R1). Called again on each change of those.
-    static func style(_ blur: UIVisualEffectView, in view: UIView, isPrivate: Bool) {
-        if UIAccessibility.isReduceTransparencyEnabled {
-            blur.effect = nil
-            view.backgroundColor = Theme.uiColor(isPrivate ? .surfacePrivate : .chromeOpaque)
-        } else {
-            blur.effect = effect(isPrivate: isPrivate)
-            view.backgroundColor = .clear
-        }
-        view.layer.borderColor = Theme.cgColor(.hairline, for: view.traitCollection)
-        view.layer.borderWidth = view.traitCollection.increasedContrast ? 2 : 1
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.frame = bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(host.view)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+
+private struct ChromeBackdrop: View {
+    let isPrivate: Bool
+
+    var body: some View {
+        Color.clear.chromeSurface(Capsule(), isPrivate: isPrivate)
     }
 }

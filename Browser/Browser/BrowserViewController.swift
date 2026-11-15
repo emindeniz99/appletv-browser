@@ -442,13 +442,10 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
             })
-        // TEMPORARY (Design Options): the UIKit chrome takes the glass the owner picked.
+        // TEMPORARY (Design Options): the pill's label reads against the glass the owner picked.
         observe(
             { [settings] in settings.designOptions.glass }, skipFirst: true,
-            onChange: { [weak self] _ in
-                self?.pill.restyle()
-                self?.toast.restyle()
-            })
+            onChange: { [weak self] _ in self?.pill.restyle() })
         observe(
             { [settings] in settings.touchSurface }, skipFirst: true,
             onChange: { [weak self] _ in self?.applyLinkMode() })
