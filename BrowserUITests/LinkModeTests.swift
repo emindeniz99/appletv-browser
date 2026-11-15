@@ -432,6 +432,29 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCTAssertFalse(app.buttons["Open in New Tab"].exists, "a javascript: link opened the link menu")
     }
 
+    /// After the link menu closes with Back, the first Select follows the highlighted link
+    /// (docs/bugs/2026-11-14-select-lost-after-held-menu.md: after a held menu the next Select was
+    /// lost). It waits until the menu is gone and the page has focus, so a press lost to the menu's
+    /// closing is not what it measures.
+    @MainActor
+    func testSelectAfterTheLinkMenuClosesFollowsTheLink() {
+        let app = launch(page: "/link-actions")
+        expectRing(app, "Target one", "the ring starts on the first link")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        let open = app.buttons["Open in New Tab"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "holding Select on a link opened no link menu")
+        XCUIRemote.shared.press(.menu, forDuration: 0.15)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: open)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the link menu")
+        expectPageFocus(app)
+        expectRing(app, "Target one", "the ring is still on the link after the menu")
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Link target one"),
+            "the first Select after the link menu closed did not follow the link")
+    }
+
     // MARK: Helpers
 
     private var server: String {

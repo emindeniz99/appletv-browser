@@ -41,3 +41,39 @@ Possibly seen again on 2026-11-15, in one `e2e:quick` run on
 `feat/phone-edit-address`: New Tab's held item New Private Tab opened no
 private tab, so the three private-tab checks after it failed too. The
 full `e2e` passed those checks afterwards. Not confirmed as this bug.
+
+Checked again on 2026-11-16 (`fix/held-select-round`, main at
+`7a3bf0d5`, tvOS 27.2 simulator `WB-Pool-tv2`):
+
+- **With Siri Remote presses it does not happen.** UI tests press through
+  `XCUIRemote`, the simulator's remote rather than its keyboard: hold
+  Select, Back, wait until the menu is gone and focus is back, wait 1 s,
+  Select. The first Select acted every time, on a fresh install each run:
+  `HeldMenuTests.testSelectAfterACardMenuOpensTheTab` (All Tabs opened the
+  tab), `testSelectAfterASidebarRowMenuOpensTheTab` (the sidebar closed
+  on the tab) and `LinkModeTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`
+  (the link menu's Back, then Select followed the link). These stay as
+  guards. (`XCUIRemote`'s long press does open the held menus; their rows
+  are `_UIContextMenuCell`s, which `app.buttons` does not find.)
+- **With `axe` key presses it does, but not always.** All Tabs' card:
+  hold (`axe key 40 --duration 1.2`), Back (`axe key 41 --duration
+  0.15`), 2 s, Select (`axe key 40`) lost the Select in 9 of 9 tries
+  within about a minute of a fresh launch, with or without
+  `-WBLogPresses YES`, and in none of 12 tries, 1 to 3 s after Back, in a
+  launch that had run longer (the sidebar's row and its Move once each,
+  All Tabs ten times). The press reached the window each time (`Press select
+  began (window)`). A second Select then worked.
+- **Any screen loses a Select pressed while it closes.** Within about
+  0.6 s of Back, a Select was lost after the link menu (a
+  `UIAlertController`) as well as after All Tabs' held menu. That is the
+  close animation, not this bug; the UI tests wait it out.
+
+So the loss is seen only on the simulator's keyboard path, as suspected
+above, and the app has no state that holds a press: Select is not one of
+the presses `BrowserViewController` consumes, and the held menus are
+SwiftUI's own `contextMenu`. No fix was made.
+
+Next: the TV check above, with the Siri Remote, in All Tabs, the sidebar
+and the link menu (now in `device-checklist.md`, item 22f). If the remote
+keeps the press, close this as a simulator effect.
+
