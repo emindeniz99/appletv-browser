@@ -2271,6 +2271,16 @@
         }
       }
     },
+    "Can't Open This PDF" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF Açılamıyor"
+          }
+        }
+      }
+    },
     "Can't Open the Page" : {
       "localizations" : {
         "tr" : {
@@ -8449,16 +8459,6 @@
         }
       }
     },
-    "The page menu is for web pages. Back closes the PDF." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sayfa menüsü web sayfaları içindir. Geri, PDF'yi kapatır."
-          }
-        }
-      }
-    },
     "The page's own scripts" : {
       "localizations" : {
         "tr" : {
@@ -8695,16 +8695,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Ağ"
-          }
-        }
-      }
-    },
-    "This PDF could not be opened." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu PDF açılamadı."
           }
         }
       }

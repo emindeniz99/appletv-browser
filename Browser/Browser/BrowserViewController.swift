@@ -1041,7 +1041,7 @@ final class BrowserViewController: UIViewController {
                     PressLog.note("Left at the PDF's first page: the sidebar")
                     self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
                 },
-                failed: { [weak tab] locked in tab?.documentFailedToOpen(locked: locked) }))
+                failed: { [weak tab] locked, detail in tab?.documentFailedToOpen(locked: locked, detail: detail) }))
     }
 
     /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
@@ -3134,14 +3134,12 @@ final class BrowserViewController: UIViewController {
     /// adjusted on this page (`MenuFocusMemory`), from the toolbar's address field.
     private func presentPageMenu() {
         guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return }
-        // Its rows act on the web page, which the PDF reader covers.
-        if tab.document != nil {
-            toast.show(String(localized: "The page menu is for web pages. Back closes the PDF."))
-            return
-        }
+        // Over the PDF reader the menu has Find on Page alone: its other rows act on the web page,
+        // which the reader covers.
+        let isDocument = tab.document != nil
         let model = PageMenuModel(
             state: pageMenuState(for: tab),
-            initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+            initialFocus: isDocument ? .find : menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
         let menu = PageMenuView(
             model: model,
             onAction: { [weak self] action in self?.pageMenuPressed(action) },
@@ -3150,7 +3148,7 @@ final class BrowserViewController: UIViewController {
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
-        scanPageOffers(for: tab)
+        if !isDocument { scanPageOffers(for: tab) }
     }
 
     /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
@@ -3288,7 +3286,8 @@ final class BrowserViewController: UIViewController {
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
             pointer: model?.pointer ?? settings.touchSurface.pointerMode,
-            offers: pageOfferRows(for: tab))
+            offers: tab.document == nil ? pageOfferRows(for: tab) : [],
+            isDocument: tab.document != nil)
     }
 
     /// A page menu button was pressed: an adjustment runs with the menu kept open, which then
@@ -3823,6 +3822,19 @@ final class BrowserViewController: UIViewController {
 
     /// `words` fill the field and are searched for at once (Find on This Page, from the search screen).
     private func presentFind(starting words: String = "") {
+        // Over the PDF reader the document's text is searched, page by page.
+        if let reader = coverHost as? PDFReaderViewController {
+            presentPanel(
+                FindBarView(
+                    initialText: words,
+                    onFind: { [weak reader] query in await reader?.find(query) ?? 0 },
+                    onStep: { [weak reader] delta in await reader?.findStep(delta) ?? "0/0" },
+                    dismiss: { [weak self, weak reader] in
+                        reader?.endFind()
+                        self?.dismiss(animated: true)
+                    }))
+            return
+        }
         presentPanel(
             FindBarView(
                 initialText: words,

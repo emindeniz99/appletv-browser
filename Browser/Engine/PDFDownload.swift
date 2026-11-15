@@ -42,9 +42,6 @@ final class PDFDownload: NSObject, WebKitDownloadDelegate {
         case notPDF
         /// The network or the server failed.
         case failed
-        /// A PDF's header and no document catalog: CoreGraphics would stop the app on it
-        /// (`PDFResponse.namesCatalog`).
-        case unreadable
     }
 
     /// The folder every reader file goes to, and nothing else.
@@ -153,10 +150,6 @@ final class PDFDownload: NSObject, WebKitDownloadDelegate {
             PDFResponse.looksLikePDF(data.prefix(PDFResponse.prefixLength))
         else {
             finish(.failure(.notPDF))
-            return
-        }
-        guard PDFResponse.namesCatalog(data) else {
-            finish(.failure(.unreadable))
             return
         }
         finish(.success(TemporaryFile(url: destination)))

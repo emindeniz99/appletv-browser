@@ -3,10 +3,12 @@
 //  BrowserUITests
 //
 //  The PDF reader (docs/engine.md, PDFs). WebKit on tvOS shows a PDF as a blank white page, so a
-//  PDF link opens in the app's own reader: page by page with the remote, Back to the page the link
-//  was on, the place kept for the session, the site's cookies on the download, and a toast for a
-//  file the reader cannot show. The documents come from the test server (`/pdf`, made there), and
-//  each test opens one from `/pdf?only=<file>`, a link over the whole page, with Select.
+//  PDF link opens in the app's own reader, where PDF.js draws it in a web view of its own: page by
+//  page with the remote, Back to the page the link was on, the place kept for the session (a
+//  private tab's not past the app's run), the site's cookies on the download, Find on Page in the
+//  document's text, and a message for a file the reader cannot show, the files that stopped the
+//  app when CoreGraphics read them included. The documents come from the test server (`/pdf`, made
+//  there), and each test opens one from `/pdf?only=<file>`, a link over the whole page, with Select.
 //
 //  Needs the test server, as FocusTransitions does (`mise run ui:only` starts one). Simulator only.
 //
@@ -94,6 +96,67 @@ nonisolated final class PDFReaderTests: XCTestCase {
         }
     }
 
+    /// Find on Page searches the document over the reader: the page menu has it as its one row, the
+    /// first match is on the page shown, and Next goes to the next page that has the words.
+    @MainActor
+    func testFindOnPageSearchesTheDocument() {
+        let app = launch(page: "/pdf?only=sample.pdf")
+        let reader = openLink(app)
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the reader did not open")
+        ToolbarPath.raise(app)
+        let menuButton = app.descendants(matching: .any)["toolbar.pageMenu"].firstMatch
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 3), "the toolbar has no page menu")
+        moveFocus(app, to: menuButton)
+        XCUIRemote.shared.press(.select)
+        let find = app.descendants(matching: .any)["page.find"].firstMatch
+        expectFocus(on: find, "the page menu over the PDF did not open on Find on Page")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["page.zoomIn"].firstMatch.exists, "the menu over the PDF has page rows")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Find on Page has no field")
+        expectFocus(on: field, "the find bar did not focus its field")
+        // Select opens the keyboard; a Select that came while the bar was still settling is lost.
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.select)
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        }
+        app.typeText("local test document\n")
+        XCTAssertTrue(app.staticTexts["1 of 5"].waitForExistence(timeout: 10), "the words were not found on 5 pages")
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the first match is not on the page shown")
+        // The keyboard can stay after the search: Menu closes it and keeps the bar.
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let next = app.buttons["Next Match"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3), "the find bar has no Next Match")
+        moveFocus(app, to: next)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["2 of 5"].waitForExistence(timeout: 5), "Next did not go to the second match")
+        expectLabel(reader, "Sample Test Document, Page 2 of 5", "Next did not turn to the match's page")
+    }
+
+    /// A private tab's reader keeps its place for the private session only: the link opens again
+    /// where the reader left it, and after a relaunch the document starts at page 1, since nothing
+    /// was written down.
+    @MainActor
+    func testAPrivateTabKeepsItsPlaceOnlyForTheRun() {
+        let app = launch(page: "/pdf?only=sample.pdf", arguments: ["-WBTestPrivate", "YES"])
+        let reader = openLink(app)
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the reader did not open in the private tab")
+        XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.right)
+        expectLabel(reader, "Sample Test Document, Page 3 of 5", "the arrows did not turn the private tab's pages")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(reader.waitForNonExistence(timeout: 5), "Back did not close the reader")
+        expectLabel(openLink(app), "Sample Test Document, Page 3 of 5", "the private tab lost its place")
+        app.terminate()
+
+        let again = launch(page: "/pdf?only=sample.pdf", arguments: ["-WBTestPrivate", "YES"])
+        expectLabel(openLink(again), "Sample Test Document, Page 1 of 5", "a private tab's place outlived the app")
+    }
+
     // MARK: Helpers
 
     private var server: String {
@@ -101,10 +164,10 @@ nonisolated final class PDFReaderTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(page: String) -> XCUIApplication {
+    private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + [
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments + [
                 "-WBOpenURL", server + page,
             ]
         app.launchEnvironment = Monkey.appEnvironment()
@@ -142,6 +205,23 @@ nonisolated final class PDFReaderTests: XCTestCase {
         if XCTWaiter().wait(for: [matched], timeout: 5) != .completed {
             XCTFail("\(message): \(element.exists ? element.label : "no reader")", file: file, line: line)
         }
+    }
+
+    /// Presses arrows toward `target` until it has focus.
+    @MainActor
+    private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<16 {
+            if target.hasFocus { return }
+            let from = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
     }
 
     @MainActor

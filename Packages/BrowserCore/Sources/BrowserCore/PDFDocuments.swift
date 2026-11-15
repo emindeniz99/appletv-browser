@@ -4,10 +4,11 @@
 //
 //  PDF links. WebKit on tvOS shows a PDF as a blank white page, so a main-frame response that
 //  is a PDF becomes a download in the web view's own session (the site's cookies apply) and opens
-//  in the native reader, which draws pages with CoreGraphics. This file holds the decisions: which
-//  responses count as a PDF, the size cap, the reader's title, how the remote turns pages, how a
-//  page fits and zooms, and where the reader stood in each document during the session
-//  (docs/engine.md, PDFs).
+//  in the reader, a web view of its own where Mozilla's PDF.js draws the pages inside WebKit's
+//  sandboxed web content process. This file holds the decisions: which responses count as a PDF,
+//  the size cap, what the reader's `wbpdf:` scheme serves and the policy on every answer, what the
+//  reader's page says back, the reader's title, how the remote turns pages, and where the reader
+//  stood in each document during the session (docs/engine.md, PDFs).
 //
 
 import Foundation
@@ -80,15 +81,6 @@ public enum PDFResponse {
         return false
     }
 
-    /// True when the file names a document catalog: `/Root` (in a trailer or a cross-reference
-    /// stream's dictionary, which are never compressed) or `/Catalog` (the catalog itself, which a
-    /// reader finds by scanning when the trailer is gone). In the tvOS 27.2 simulator CoreGraphics
-    /// stops the app instead of answering nil for a file it cannot make a document of (a
-    /// `%PDF-` header and nothing usable, 2026-11-15); a file without either never reaches it.
-    public static func namesCatalog(_ data: Data) -> Bool {
-        data.range(of: Data("/Root".utf8)) != nil || data.range(of: Data("/Catalog".utf8)) != nil
-    }
-
     /// The type without parameters, in lower case.
     static func normalized(_ mimeType: String?) -> String {
         (mimeType ?? "").split(separator: ";").first.map {
@@ -146,53 +138,174 @@ public enum PDFPageTurn {
     }
 }
 
-/// How the reader draws a page (CoreGraphics' `CGPDFPage`: PDFKit's `PDFView` stops the app on
-/// tvOS 27.2). The page fits the screen; Select zooms it to twice that,
-/// and a swipe moves around it. Each page is one picture, drawn again for each page and zoom.
-public enum PDFPageLayout {
-    /// The zoom Select gives.
-    public static let zoom: Double = 2
-    /// The longest side of a page's picture, in pixels. A fitted landscape page at 4K is 3,840
-    /// pixels wide (about 33 MB); zoomed at full detail it would be 7,680 (about 130 MB), so the
-    /// zoomed picture keeps the fitted one's pixels and is shown larger.
-    public static let maximumPixels: Double = 4096
+/// The reader's page: the app's own `pdf-viewer.html` with PDF.js, in a web view of its own
+/// (`PDFReaderViewController`), served from the `wbpdf:` scheme. The page asks the scheme for its
+/// files and for the document; nothing else answers it.
+public enum PDFViewer {
+    public static let scheme = "wbpdf"
+    public static let host = "viewer"
+    /// The page the reader loads.
+    public static let pageURL = URL(string: "wbpdf://viewer/pdf-viewer.html")!
+    /// The script message handler the page posts to (`Message`).
+    public static let handlerName = "pdf"
+    /// How long the page may take to open the document before the reader gives up: PDF.js reads a
+    /// 100 MB file in a few seconds, so a page still silent after this is stuck in a damaged file.
+    public static let openTimeout: Duration = .seconds(30)
 
-    /// The page's rotation (`/Rotate`) as one of 0, 90, 180 and 270.
-    public static func rotation(_ angle: Int) -> Int {
-        let turned = ((angle % 360) + 360) % 360
-        return (turned + 45) / 90 % 4 * 90
+    /// What a `wbpdf:` address asks for.
+    public enum Resource: Equatable, Sendable {
+        /// One of the reader's own files, at the top of the app's bundle.
+        case page(String)
+        /// A file of PDF.js, by its path inside `PDFjs.bundle` (scripts/pdfjs/bundle.mts).
+        case library(String)
+        /// The document the reader shows.
+        case document
     }
 
-    /// The page's size as shown: its box, turned on its side for 90 and 270.
-    public static func displaySize(box: CGSize, rotation angle: Int) -> CGSize {
-        let turned = rotation(angle)
-        return turned == 90 || turned == 270 ? CGSize(width: box.height, height: box.width) : box
-    }
+    /// The reader's own files (Browser/Resources/PDFViewer).
+    static let pageFiles: Set<String> = ["pdf-viewer.html", "pdf-viewer.js", "pdf-viewer.css", "pdf-layout.js"]
+    /// The folders of `PDFjs.bundle` the page may load from.
+    static let libraryFolders: Set<String> = ["build", "cmaps", "standard_fonts", "wasm", "iccs"]
+    static let documentName = "document.pdf"
 
-    /// The page's size in points to fill `bounds` without cropping, zoomed by `zoom`.
-    public static func fitted(_ page: CGSize, in bounds: CGSize, zoom: Double = 1) -> CGSize {
-        guard page.width > 0, page.height > 0, bounds.width > 0, bounds.height > 0 else { return .zero }
-        let scale = min(bounds.width / page.width, bounds.height / page.height) * zoom
-        return CGSize(width: page.width * scale, height: page.height * scale)
-    }
-
-    /// Pixels per point for the picture of a page `size` points large: the screen's, unless the
-    /// picture would pass `maximumPixels` on its longest side.
-    public static func pictureScale(for size: CGSize, screenScale: Double) -> Double {
-        let longest = max(size.width, size.height)
-        guard longest > 0 else { return screenScale }
-        return min(screenScale, maximumPixels / longest)
-    }
-
-    /// Where a page `content` large sits in a screen `bounds` large, given where a swipe would
-    /// put it: centred along a side where it fits, else kept from leaving a gap at either edge.
-    public static func clampedOrigin(_ origin: CGPoint, content: CGSize, bounds: CGSize) -> CGPoint {
-        func clamp(_ value: CGFloat, content: CGFloat, bounds: CGFloat) -> CGFloat {
-            content <= bounds ? (bounds - content) / 2 : min(0, max(bounds - content, value))
+    /// What `url` asks for, or nil: another scheme, host, port or user, an unknown file, or a path
+    /// with an empty, `.` or `..` part (escaped or not), a backslash or a control character, which
+    /// could reach outside PDF.js's folder.
+    public static func resource(for url: URL) -> Resource? {
+        guard url.scheme?.lowercased() == scheme, url.host(percentEncoded: false)?.lowercased() == host,
+            url.port == nil, url.user == nil, url.password == nil
+        else { return nil }
+        let path = url.path(percentEncoded: false)
+        guard path.hasPrefix("/") else { return nil }
+        let parts = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        for part in parts {
+            guard !part.isEmpty, part != ".", part != "..", !part.contains("\\"),
+                !part.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+            else { return nil }
         }
-        return CGPoint(
-            x: clamp(origin.x, content: content.width, bounds: bounds.width),
-            y: clamp(origin.y, content: content.height, bounds: bounds.height))
+        if parts.count == 1 {
+            if parts[0] == documentName { return .document }
+            return pageFiles.contains(parts[0]) ? .page(parts[0]) : nil
+        }
+        guard parts.count >= 3, parts[0] == "pdfjs", libraryFolders.contains(parts[1]) else { return nil }
+        return .library(parts.dropFirst().joined(separator: "/"))
+    }
+
+    /// The type each answer declares. WebKit runs a module script or worker only with a script
+    /// type, and compiles WebAssembly from a stream only with `application/wasm`.
+    public static func contentType(for name: String) -> String {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "html": "text/html; charset=utf-8"
+        case "js", "mjs": "text/javascript; charset=utf-8"
+        case "css": "text/css; charset=utf-8"
+        case "wasm": "application/wasm"
+        case "pdf": "application/pdf"
+        case "ttf": "font/ttf"
+        default: "application/octet-stream"
+        }
+    }
+
+    /// Sent with every answer, so the page and PDF.js's worker (whose policy comes from its own
+    /// answer, not the page's) load only from the reader's scheme and reach no network:
+    /// `'self'` is `wbpdf://viewer`. WebAssembly may compile (the image decoders); no `eval`,
+    /// no inline script, no frames, no forms.
+    public static let contentSecurityPolicy = [
+        "default-src 'none'",
+        "script-src 'self' 'wasm-unsafe-eval'",
+        "worker-src 'self'",
+        "connect-src 'self'",
+        "img-src 'self' blob: data:",
+        "font-src 'self' blob: data:",
+        "style-src 'self'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-src 'none'",
+        "object-src 'none'",
+    ].joined(separator: "; ")
+
+    /// The reader's content rule list, a second wall under the policy: WebKit blocks every
+    /// address of the network schemes before it is requested, whatever the page or the worker
+    /// asks for. One rule per scheme: a content rule's `url-filter` takes no `|` (WebKit refused
+    /// to compile `^(https?|wss?)://`, WKErrorDomain 6, tvOS 27.2 simulator).
+    public static let ruleList =
+        "[" + ["^https?://", "^wss?://", "^ftps?://"].map {
+            #"{"trigger":{"url-filter":"\#($0)"},"action":{"type":"block"}}"#
+        }.joined(separator: ",") + "]"
+
+    /// What the page posts to the `pdf` handler.
+    public enum Message: Equatable, Sendable {
+        /// The document opened: its pages and its own title, if it has one.
+        case opened(pageCount: Int, title: String?)
+        /// PDF.js could not open it; `locked` when it needs a password. `detail` is PDF.js's error,
+        /// for the diagnostics log.
+        case failed(locked: Bool, detail: String)
+        /// A page is on screen, or `failure` says why it could not be drawn.
+        case shown(page: Int, failure: String?)
+        /// Find on Page moved to a match on another page.
+        case moved(page: Int)
+        /// The answer to the app's call numbered `id`.
+        case reply(id: Int, value: String?)
+
+        /// The message in a body WebKit made of a JavaScript object, or nil for anything else.
+        public init?(body: Any) {
+            guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
+            func number(_ key: String) -> Int? {
+                guard let value = body[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+                    value.doubleValue == value.doubleValue.rounded(), let int = Int(exactly: value.doubleValue)
+                else { return nil }
+                return int
+            }
+            switch type {
+            case "opened":
+                guard let pages = number("pages"), pages > 0 else { return nil }
+                self = .opened(pageCount: pages, title: body["title"] as? String)
+            case "failed":
+                self = .failed(locked: body["reason"] as? String == "locked", detail: body["detail"] as? String ?? "")
+            case "shown":
+                guard let page = number("page"), page >= 0 else { return nil }
+                self = .shown(page: page, failure: body["failed"] as? String)
+            case "moved":
+                guard let page = number("page"), page >= 0 else { return nil }
+                self = .moved(page: page)
+            case "reply":
+                guard let id = number("id") else { return nil }
+                self = .reply(id: id, value: body["value"] as? String)
+            default:
+                return nil
+            }
+        }
+    }
+
+    /// The call that draws `page` (from 0), fitted or zoomed.
+    public static func show(page: Int, zoomed: Bool) -> String {
+        "viewer.show(\(page), \(zoomed))"
+    }
+
+    /// The call that moves the zoomed page by a swipe's points; the page scrolls the other way so
+    /// it follows the finger.
+    public static func scroll(byX dx: Double, y dy: Double) -> String {
+        "viewer.scrollBy(\(-dx), \(-dy))"
+    }
+
+    /// The call that counts `query`'s matches in the document, answered as reply `id`.
+    public static func find(id: Int, query: String) -> String {
+        "viewer.find(\(id), \(jsonString(query)))"
+    }
+
+    /// The call that goes to the next (1) or previous (-1) match, answered as reply `id` with
+    /// "current/total".
+    public static func findStep(id: Int, delta: Int) -> String {
+        "viewer.findStep(\(id), \(delta))"
+    }
+
+    /// `text` as a JavaScript string literal.
+    static func jsonString(_ text: String) -> String {
+        guard let data = try? JSONEncoder().encode(text), let literal = String(data: data, encoding: .utf8) else {
+            return "\"\""
+        }
+        // JSON allows U+2028 and U+2029 in strings; older JavaScript does not.
+        return literal.replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
     }
 }
 

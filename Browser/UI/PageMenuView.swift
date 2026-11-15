@@ -44,6 +44,8 @@ struct PageMenuState {
     /// What the page offers right now, above Zoom (`PageOffer`): the site's Skip Intro and Next
     /// Episode, a stopped redirect, Open in YouTube, Open in Infuse.
     var offers: [PageOfferRow] = []
+    /// The PDF reader covers the page: Find on Page, which searches the document, is the one row.
+    var isDocument = false
 }
 
 /// One row the page offers, as the menu draws it.
@@ -227,6 +229,14 @@ struct PageMenuView: View {
     // MARK: Rows
 
     @ViewBuilder private var rows: some View {
+        if state.isDocument {
+            row(.find, "Find on Page", "text.magnifyingglass")
+        } else {
+            pageRows
+        }
+    }
+
+    @ViewBuilder private var pageRows: some View {
         // What the page offers comes first, over the eleven rows, which keep their order under it.
         if !state.offers.isEmpty {
             ForEach(state.offers, id: \.offer) { row in

@@ -1667,7 +1667,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 case .tooLarge: String(localized: "This PDF is larger than 100 MB, too large to open on the TV.")
                 case .notPDF: String(localized: "This file is not a PDF, and the TV cannot show it.")
                 case .failed: String(localized: "The PDF could not be downloaded.")
-                case .unreadable: String(localized: "This PDF could not be opened.")
                 }
             delegate?.tab(self, showsNotice: message)
             // The navigation became a download and failed quietly: the tab shows the page the link
@@ -1679,16 +1678,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate?.tabDidUpdate(self)
     }
 
-    /// The reader could not open the downloaded file (damaged, or locked with a password): the
-    /// tab goes back to its page and says so.
-    func documentFailedToOpen(locked: Bool) {
-        Diagnostics.log(.navigation, locked ? "PDF not opened: locked" : "PDF not opened: PDFKit could not read it")
+    /// The reader could not open the downloaded file (PDF.js found it damaged or locked with a
+    /// password, or the reader's web content process ended): the tab goes back to its page and
+    /// says so. `detail` is PDF.js's own error, for the diagnostics log.
+    func documentFailedToOpen(locked: Bool, detail: String) {
+        Diagnostics.log(.navigation, "PDF not opened: \(locked ? "locked" : "PDF.js could not read it") (\(detail))")
         closeDocument(showingPage: true)
         delegate?.tab(
             self,
             showsNotice: locked
                 ? String(localized: "This PDF is locked with a password, which the TV cannot open.")
-                : String(localized: "This PDF could not be opened."))
+                : String(localized: "Can't Open This PDF"))
     }
 
     /// Where the reader stood in each document this session: memory only, a private tab's with

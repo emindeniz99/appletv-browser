@@ -54,6 +54,7 @@ Browser/Remote/PhoneScreen.swift | assume-isolated | ) { _ in MainActor.assumeIs
 # main thread; it never crosses threads.
 Browser/Engine/ContentBlocker.swift | unchecked-sendable | private struct MainThreadValue<Value>: @unchecked Sendable {
 Browser/Extensions/ExtensionRules.swift | unchecked-sendable | private struct OnMain<Value>: @unchecked Sendable {
+Browser/Engine/PDFViewerEngine.swift | unchecked-sendable | private struct OnMain<Value>: @unchecked Sendable {
 # All state is touched on the server's serial queue; the command inbox is a Mutex.
 Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | public final class RemoteServer: @unchecked Sendable {
 Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | private final class Client: @unchecked Sendable, PhoneLink {
@@ -77,6 +78,7 @@ Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift | precondition | prec
 Browser/UI/UserscriptInstallView.swift | force-unwrap | url: URL(string: "https://userscripts.adtidy.org/release/adguard-extra/1.0/adguard-extra.user.js")!,
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | string: "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json")!
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | public static let adGuardCatalogURL = URL(string: "https://filters.adtidy.org/extension/safari/filters.json")!
+Packages/BrowserCore/Sources/BrowserCore/PDFDocuments.swift | force-unwrap | public static let pageURL = URL(string: "wbpdf://viewer/pdf-viewer.html")!
 Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "infuse://")!
 Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "youtube://")!
 # `list(...)` is called only with literal addresses, in `defaults`.
