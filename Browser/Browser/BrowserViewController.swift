@@ -216,6 +216,9 @@ final class BrowserViewController: UIViewController {
     /// answers add up, and each is applied from where the one before left the video.
     private var pendingVideoSkip: Double = 0
     private var isSkippingVideo = false
+    /// A held Left or Right over the full-screen video, which skips again every half second until
+    /// it is released or the video cannot go further (`MediaSeek.HeldSkip`, owner 2026-11-16).
+    private var heldVideoSkip: (press: UIPress, rule: MediaSeek.HeldSkip)?
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -1675,6 +1678,7 @@ final class BrowserViewController: UIViewController {
             if let seconds = MediaSeek.arrowSkip(
                 Self.linkDirection(of: type), arrow: arrow, videoFullScreen: isVideoFullScreen(tab))
             {
+                heldVideoSkip = (press, MediaSeek.HeldSkip(seconds: seconds, at: CACurrentMediaTime()))
                 skipScreenVideo(in: tab, by: seconds)
                 return true
             }
@@ -1837,6 +1841,7 @@ final class BrowserViewController: UIViewController {
 
     private func releaseArrows(_ presses: Set<UIPress>) {
         if let held = heldLinkArrow, presses.contains(held.press) { heldLinkArrow = nil }
+        if let held = heldVideoSkip, presses.contains(held.press) { heldVideoSkip = nil }
         var released = false
         for press in presses where heldArrows.ended(press) { released = true }
         if released { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
@@ -2682,6 +2687,7 @@ final class BrowserViewController: UIViewController {
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isPageCovered)
         repeatHeldLinkArrow(at: link.timestamp)
+        repeatHeldVideoSkip(at: link.timestamp)
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -4915,13 +4921,32 @@ extension BrowserViewController: BrowserTabDelegate {
         }
     }
 
+    /// A held Left or Right skips again every `MediaSeek.HeldSkip.interval`, while the full-screen
+    /// video is still on screen and nothing covers it. A release that never arrived (the press
+    /// ended, or a screen came up) ends it, as for the highlight's held arrow.
+    private func repeatHeldVideoSkip(at now: CFTimeInterval) {
+        guard var held = heldVideoSkip else { return }
+        guard presentedViewController == nil, !isPageCovered, !isToolbarFocused, let tab = currentTab,
+            isVideoFullScreen(tab), held.press.phase != .ended, held.press.phase != .cancelled
+        else {
+            heldVideoSkip = nil
+            return
+        }
+        guard let seconds = held.rule.step(at: now, busy: isSkippingVideo) else { return }
+        heldVideoSkip = held
+        skipScreenVideo(in: tab, by: seconds)
+    }
+
     private func applyVideoSkip(_ seconds: Double, in tab: BrowserTab) async {
         guard let found = await tab.screenVideo(fullScreen: inPageVideoTab !== tab) else {
             Diagnostics.log(.video, "Skip: no video on screen")
+            heldVideoSkip?.rule.end()
             return
         }
         guard let target = MediaSeek.target(found.state, by: seconds) else {
+            // Either end, or a live stream's live edge: a held arrow stops here.
             Diagnostics.log(.video, "Skip: the video cannot go further that way")
+            heldVideoSkip?.rule.end()
             return
         }
         guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }

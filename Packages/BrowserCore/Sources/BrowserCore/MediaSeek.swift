@@ -111,6 +111,39 @@ public enum MediaSeek {
         }
     }
 
+    /// A held Left or Right over a full-screen video (owner, 2026-11-16): one skip at the press,
+    /// then another every `interval` while it is held. The hold ends at the release, and when a
+    /// step could not move the video (either end, or a live stream's live edge: `target` is nil).
+    /// A step that comes due while the one before is still being applied waits for it, so the
+    /// steps never pile up.
+    public struct HeldSkip: Equatable, Sendable {
+        /// About as often as the toast can be read; the TV app's own scan speeds up instead.
+        public static let interval: Double = 0.5
+
+        /// Seconds each step moves (negative goes back).
+        public let seconds: Double
+        /// When the last step was taken, in the clock the caller uses.
+        public private(set) var last: Double
+        public private(set) var isEnded = false
+
+        /// The press began at `now` and took the first step there.
+        public init(seconds: Double, at now: Double) {
+            self.seconds = seconds
+            last = now
+        }
+
+        /// The seconds to skip now, or nil: not due yet, a step still being applied (`busy`), or
+        /// ended.
+        public mutating func step(at now: Double, busy: Bool) -> Double? {
+            guard !isEnded, !busy, now - last >= Self.interval else { return nil }
+            last = now
+            return seconds
+        }
+
+        /// The release, or a step that could not move the video: no more steps.
+        public mutating func end() { isEnded = true }
+    }
+
     /// A position as the TV shows one: "0:42", "12:05", "1:02:03".
     public static func clock(_ seconds: Double) -> String {
         let total = seconds.isFinite ? Int(max(0, seconds).rounded(.down)) : 0

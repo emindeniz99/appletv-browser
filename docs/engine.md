@@ -5042,7 +5042,9 @@ answers its time, duration and seekable ranges; `MediaSeek.target` in
 BrowserCore picks the time, and `seekScreenVideo` sets `currentTime`. The
 in-page enlarged `blob:` video ([Video](#video)) gets the same, with the
 video that covers most of its frame's viewport. Clicks that arrive while
-one is applied add up.
+one is applied add up. A held arrow takes another step every 0.5 s from
+the display link (`MediaSeek.HeldSkip`), and stops at the release or once
+a step cannot move the video.
 
 In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
 the screen with the box (`pfs=change&element=box`), WebKit's × showed at
