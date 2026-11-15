@@ -1,0 +1,41 @@
+# The release PR and the GitHub release (CONTRIBUTING.md, Releases). On each push to main,
+# release-please updates one PR with the next version, CHANGELOG.md and Config/Version.xcconfig;
+# merging that PR (through `mise run gate`) tags the commit and creates the release. Nothing is
+# compiled, so a Linux runner is enough.
+#
+# It does not run while the repository is private: v0.1.0 is cut by hand at the public flip, and
+# release-please counts from that tag.
+#
+# release-please works through GitHub's API with the job's token, so there is no checkout and no
+# credential to persist. The workflow grants nothing; the job asks for what release-please needs:
+# contents (the tag, the release, the PR's branch), pull-requests (the PR) and issues (its labels).
+# The repository's default token stays read-only, and the repository setting "Allow GitHub
+# Actions to create and approve pull requests" must be on.
+
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR and release
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the tag, the release and the release PR's branch
+      pull-requests: write # the release PR
+      issues: write # the release PR's labels
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

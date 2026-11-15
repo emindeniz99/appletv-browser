@@ -54,6 +54,11 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBTestFreshUpdates YES`: the update check starts this launch from nothing (no request
+    /// made, nothing shown or skipped), as on a new install, so each UI test of it starts the same
+    /// (`UpdateCheckTests`).
+    static let freshUpdates = UserDefaults.standard.bool(forKey: "WBTestFreshUpdates")
+
     /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
     static let webGPU = UserDefaults.standard.bool(forKey: "WBWebGPU")

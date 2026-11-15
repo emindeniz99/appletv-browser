@@ -1787,6 +1787,16 @@
         }
       }
     },
+    "Asks GitHub for the newest version when the app opens. GitHub sees this Apple TV's IP address. Nothing about your pages is sent." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama açılınca GitHub'a en yeni sürümü sorar. GitHub bu Apple TV'nin IP adresini görür. Sayfalarınızla ilgili hiçbir şey gönderilmez."
+          }
+        }
+      }
+    },
     "Automatic" : {
       "comment" : "Top Shelf setting",
       "localizations" : {
@@ -2342,12 +2352,32 @@
         }
       }
     },
+    "Check Now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Denetle"
+          }
+        }
+      }
+    },
     "Check for Updates" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güncellemeleri Denetle"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denetleniyor…"
           }
         }
       }
@@ -2839,6 +2869,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ profilinden kopyalandı"
+          }
+        }
+      }
+    },
+    "Couldn't Check" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denetlenemedi"
           }
         }
       }
@@ -3786,6 +3826,26 @@
         }
       }
     },
+    "GitHub has not answered yet." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub henüz yanıt vermedi."
+          }
+        }
+      }
+    },
+    "GitHub last answered %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub en son %@ yanıt verdi."
+          }
+        }
+      }
+    },
     "Give the engine a name of at most 40 characters." : {
       "localizations" : {
         "tr" : {
@@ -4637,6 +4697,16 @@
         }
       }
     },
+    "Latest Version" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Yeni Sürüm"
+          }
+        }
+      }
+    },
     "Lavender" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -5126,6 +5196,16 @@
         }
       }
     },
+    "No more notices for this version. A newer one shows again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürüm için başka bildirim gelmez. Daha yeni bir sürüm yine gösterilir."
+          }
+        }
+      }
+    },
     "No other website" : {
       "localizations" : {
         "tr" : {
@@ -5284,6 +5364,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Not Checked Yet" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz Denetlenmedi"
           }
         }
       }
@@ -7138,6 +7228,16 @@
         }
       }
     },
+    "Scan with your iPhone to read what's new and how to update. You build the new version on a Mac with Xcode, as before." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilikleri ve nasıl güncelleneceğini okumak için iPhone'unuzla tarayın. Yeni sürümü önceki gibi bir Mac'te Xcode ile derlersiniz."
+          }
+        }
+      }
+    },
     "Script Commands" : {
       "localizations" : {
         "tr" : {
@@ -7311,6 +7411,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefona Gönder"
+          }
+        }
+      }
+    },
+    "Sends the release page to your connected phones." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüm sayfasını bağlı telefonlarınıza gönderir."
           }
         }
       }
@@ -7655,6 +7765,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Özeti Atla"
+          }
+        }
+      }
+    },
+    "Skip This Version" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sürümü Atla"
           }
         }
       }
@@ -8659,6 +8779,26 @@
         }
       }
     },
+    "This build has no Top Shelf: it was built without the App Group." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu derlemede Top Shelf yok: App Group olmadan derlendi."
+          }
+        }
+      }
+    },
+    "This build has no address to check for updates." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu derlemede güncellemeleri denetleyecek bir adres yok."
+          }
+        }
+      }
+    },
     "This build has no block lists. Run scripts/blocklists/build.sh and build again." : {
       "localizations" : {
         "tr" : {
@@ -9172,6 +9312,26 @@
         }
       }
     },
+    "Up to Date" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncel"
+          }
+        }
+      }
+    },
+    "Update Available" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Var"
+          }
+        }
+      }
+    },
     "Update to %@" : {
       "localizations" : {
         "tr" : {
@@ -9248,6 +9408,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sürüm"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "comment" : "Under the update's QR code",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümü"
+          }
+        }
+      }
+    },
+    "Version %@ is out. Settings > About shows how to update." : {
+      "comment" : "The update notice: a newer release of the app exists",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümü çıktı. Nasıl güncelleneceği Ayarlar > Hakkında'da."
           }
         }
       }

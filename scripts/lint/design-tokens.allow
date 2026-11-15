@@ -23,6 +23,7 @@ Browser/Store/TopShelfPublisher.swift | .fill(.white)
 # A QR code needs its quiet zone in white to scan, whatever the appearance.
 Browser/UI/PageQRCodeView.swift | .background(.white, in: RadiusToken.lg.shape)
 Browser/UI/PhoneRemoteView.swift | .background(.white, in: RadiusToken.lg.shape)
+Browser/UI/Components.swift | .background(.white, in: RadiusToken.lg.shape)
 
 # A web page's own background before it paints: white, or black with Dark Pages on. It is the page's
 # colour, not the app's, and stays so in both appearances (DESIGN.md, Colors: the web page keeps its

@@ -696,6 +696,8 @@ enum PanelPicture: Equatable {
     case site(URL)
     /// The profile editor: the avatar, on no plate, and the name under it.
     case profile(ProfileAvatar, name: String)
+    /// The update page: a QR code of `address` on the plate, and `caption` under it.
+    case code(String, caption: String)
 }
 
 extension EnvironmentValues {
@@ -859,7 +861,7 @@ extension PanelPicture {
     var hasCaption: Bool {
         switch self {
         case .symbol, .profile: false
-        case .site: true
+        case .site, .code: true
         }
     }
 }
@@ -888,6 +890,9 @@ struct PanelPictureView: View {
                 // never a small icon enlarged.
                 FaviconView(url: url, size: size, allowsNetwork: false)
                 caption(Text(verbatim: URLResolver.displayHost(url)))
+            case .code(let address, let caption):
+                plate { QRCodePicture(address: address, side: size - 2 * SpacingToken.gutter.value) }
+                self.caption(Text(verbatim: caption))
             case .profile(let avatar, let name):
                 // The avatar where the plate's middle would be, and its name a gutter under it,
                 // inside the picture's square.
@@ -913,6 +918,27 @@ struct PanelPictureView: View {
 
     private func caption(_ text: Text) -> some View {
         text.font(.callout).foregroundStyle(Theme.color(.primary)).lineLimit(1).truncationMode(.middle)
+    }
+}
+
+/// A QR code of `address` for a phone's camera, on white with the quiet zone a camera needs, at
+/// most `side` points and in whole points per module, so every module is an equal, sharp square.
+struct QRCodePicture: View {
+    let address: String
+    let side: Double
+
+    var body: some View {
+        if let code = PageQRCode.image(for: address) {
+            // Three more white modules, which with the generator's own make the four-module quiet
+            // zone (as `PageQRCodeView` draws it).
+            let module = max(1, (side / Double(code.width + 6)).rounded(.down))
+            Image(decorative: code, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .frame(width: module * Double(code.width), height: module * Double(code.height))
+                .padding(module * 3)
+                .background(.white, in: RadiusToken.lg.shape)
+        }
     }
 }
 

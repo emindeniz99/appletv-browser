@@ -33,7 +33,8 @@ def checkout(
         (root / name).write_bytes(plistlib.dumps(entitlements))
     for name in bundle_id.INFO_PLISTS:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_bytes(plistlib.dumps({"WBAppGroup": group}))
+        info_group = bundle_id.INFO_GROUP if group == bundle_id.GROUP else group
+        (root / name).write_bytes(plistlib.dumps({"WBAppGroup": info_group}))
     return root
 
 
@@ -94,6 +95,35 @@ class KeyValueStoreTests(unittest.TestCase):
         findings = bundle_id.group_findings(checkout(shelf_kvstore=True))
         self.assertEqual(len(findings), 1)
         self.assertIn("only the app", findings[0])
+
+
+class FreeAccountSwitchTests(unittest.TestCase):
+    def test_this_repository_passes(self):
+        self.assertEqual(bundle_id.switch_findings(bundle_id.ROOT), [])
+
+    def test_a_signing_config_whose_normal_build_drops_the_group_fails(self):
+        # The switch's NO side is every paid build: an empty group there would turn Top Shelf off
+        # for everyone, with nothing failing.
+        real = (bundle_id.ROOT / bundle_id.SIGNING).read_text()
+        root = checkout()
+        (root / bundle_id.SIGNING).write_text(real.replace("WB_APP_GROUP_NO = group.$(APP_BUNDLE_ID)", "WB_APP_GROUP_NO ="))
+        (root / bundle_id.PROJECT).parent.mkdir(parents=True)
+        (root / bundle_id.PROJECT).write_text((bundle_id.ROOT / bundle_id.PROJECT).read_text())
+        findings = bundle_id.switch_findings(root)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("WB_APP_GROUP_NO", findings[0])
+
+    def test_a_project_that_names_an_entitlements_file_fails(self):
+        # A file named in the project file wins over the switch, so a free build would carry the
+        # entitlements a free account cannot sign.
+        root = checkout()
+        (root / bundle_id.SIGNING).write_text((bundle_id.ROOT / bundle_id.SIGNING).read_text())
+        (root / bundle_id.PROJECT).parent.mkdir(parents=True)
+        real = (bundle_id.ROOT / bundle_id.PROJECT).read_text()
+        (root / bundle_id.PROJECT).write_text(
+            real.replace('"$(WB_APP_ENTITLEMENTS)"', "Browser/Resources/Browser.entitlements", 1)
+        )
+        self.assertEqual(len(bundle_id.switch_findings(root)), 2)
 
 
 class EmbedTests(unittest.TestCase):

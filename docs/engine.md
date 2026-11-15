@@ -1473,6 +1473,74 @@ its stepper (after Nebula's adjustable menu rows). In the simulator, Right
 on Search Engine chose Bing and Left went back, and moving down from On
 Launch through Page Margins to Default Page Zoom, Right set 110%.
 
+### Updates
+
+The app says when a newer release is out on GitHub; it never downloads or
+installs anything. The design and its measurements are in
+[`2026-11-15-updates-and-versioning.md`](research/2026-11-15-updates-and-versioning.md).
+The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
+`Browser/Store` sends the request and keeps the state.
+
+- **The version** is `MARKETING_VERSION` in `Config/Version.xcconfig`,
+  0.1.0 and below 1.0, which release-please bumps (CONTRIBUTING.md,
+  Releases). The project file sets no version (`mise run lint:version`).
+- **The feed** is `UPDATE_FEED_URL` in `Config/App.xcconfig`, read
+  through `WBUpdateFeedURL` in Info.plist: GitHub's
+  `GET /repos/{owner}/{repo}/releases/latest`. Empty means no check and no
+  request. It stays empty until the repository is public, since GitHub
+  answers 404 for a private one. Debug builds ask the test server's mock
+  on the Mac ([`testing.md`](testing.md#the-github-mock)).
+  `-WBUpdateFeedURL <address>` replaces it for one launch.
+- **When:** at launch and at every return to the front (from
+  `sceneWillEnterForeground`, after the profile lock has decided, so a
+  profile that just locked shows the picker and no notice), while Settings >
+  About > Check for Updates is on (on by default, `updates.check` in the
+  device's suite). At most one request every 5 minutes: the
+  unauthenticated limit is 60 an hour for the IP address, which every
+  Apple TV, script and simulator behind it shares, and a 304 counts too.
+  Check Now skips the 5 minutes. A 403 or 429 stores the later of
+  `x-ratelimit-reset` (when `x-ratelimit-remaining` is 0) and
+  `retry-after`, or an hour when neither is sent, at most a day; no
+  request goes before it, Check Now included.
+- **The request** carries `Accept: application/vnd.github+json`,
+  `X-GitHub-Api-Version: 2026-03-10` and the last 200's ETag as
+  `If-None-Match`, from the app's ephemeral session with no cookies. A 304
+  keeps the stored release; a 404 or an answer that is not a release
+  changes nothing and shows nothing.
+- **Versions** compare as three numbers (`0.10.0` is newer than `0.9.9`),
+  with a leading `v` and a missing patch allowed. A tag with anything else
+  (`0.2.0-beta.1`, `nightly`) does not parse and never causes a notice, so
+  a fork's own tags stay quiet. A running version at or above the latest
+  shows nothing.
+- **The notice** is a 6 s toast, "Version 0.3.0 is out. Settings > About
+  shows how to update.", the first time a newer version is seen and then
+  at most once a day for that version, by the TV's calendar date. A newer
+  version than the one shown last shows at once. It shows only over a page
+  or the start page, never over the native player, Settings, a question
+  or the profile picker; otherwise it waits for the next page load or
+  return to the front.
+- **Settings > About** has Latest Version (the newer version, Up to Date,
+  Not Checked Yet, Couldn't Check or Off), Update Available when a newer
+  version is out and not skipped, Check for Updates and Check Now. The
+  first page's About row says Update Available then. Update Available
+  pushes the update page: the release page as a QR code on the leading
+  half with "Version 0.3.0" under it, Send to Phone when a phone is
+  paired, and Skip This Version. A skipped version shows no notice and no
+  Update Available; a newer one does. Reaching a version forgets what was
+  shown and skipped for it.
+- **What is kept:** one JSON value, `updates.state` in the device's suite,
+  a few hundred bytes: when the last request went and GitHub last
+  answered, the ETag, the latest release (tag, page, published time), the
+  retry time, the notice shown (version and date) and the version
+  skipped. Nothing in it names a page, a tab or a profile.
+  `-WBTestFreshUpdates YES` starts a launch from an empty state (UI tests).
+
+`UpdateCheckTests` in BrowserCore holds each rule to its reason;
+`BrowserUITests/UpdateCheckTests` runs the app against the mock: a newer
+release shows the notice once and About offers it, Skip hides it, an equal
+version shows nothing and Check Now sends the ETag, and with Check for
+Updates off no request leaves the app.
+
 ### Search engines and keywords
 
 Settings > Search > Search Engines (owner, 2026-11-10; ROADMAP step 11, item 5)

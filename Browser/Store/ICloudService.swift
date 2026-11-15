@@ -53,6 +53,12 @@ final class ICloudService {
 
     private func refreshAvailability() {
         guard isOn else { return }
+        // A free-account build is signed without the store's entitlement (Config/Signing.xcconfig).
+        guard !AppInfo.isFreeAccountBuild else {
+            availability = .noEntitlement
+            engine?.availability = availability
+            return
+        }
         let answered = NSUbiquitousKeyValueStore.default.synchronize()
         availability = ICloudAvailability.check(
             hasAccount: FileManager.default.ubiquityIdentityToken != nil, storeAnswers: answered)
