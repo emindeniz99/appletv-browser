@@ -707,8 +707,41 @@ nonisolated final class FocusTransitions: XCTestCase {
         skipInFullScreen(arguments: ["-settings.touchSurface", "links"])
     }
 
+    /// A held Left or Right skips again about every half second while held (owner, 2026-11-16),
+    /// and stops at the end of the video: on the 30 s test video, Right held 1.2 s (the press and
+    /// two repeats) reaches the end, and Left held 0.8 s (the press and one repeat) comes back to
+    /// 10 s. One skip per hold would leave it at 20 s.
+    @MainActor
+    func testHeldLeftAndRightRepeatTheSkip() {
+        let app = enterFullScreen(arguments: [])
+        XCUIRemote.shared.press(.right, forDuration: 1.2)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Full screen: p1 at 30"),
+            "Right held did not repeat to the end: \(ToolbarPath.pageTitle(app))")
+        XCUIRemote.shared.press(.left, forDuration: 0.8)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Full screen: p1 at 10"),
+            "Left held did not repeat once: \(ToolbarPath.pageTitle(app))")
+    }
+
     @MainActor
     private func skipInFullScreen(arguments: [String]) {
+        let app = enterFullScreen(arguments: arguments)
+        XCUIRemote.shared.press(.right)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.right)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.left)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Full screen: p1 at 10"),
+            "Right, Right, Left did not leave the video at 10 s: \(ToolbarPath.pageTitle(app))")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Full screen: none"), "Back did not leave full screen")
+    }
+
+    /// `/fullscreen?time=1` with Site's Player, player 1 full screen and focus on the page.
+    @MainActor
+    private func enterFullScreen(arguments: [String]) -> XCUIApplication {
         let app = launch(
             page: "/fullscreen?anyclick=1&time=1", arguments: ["-settings.fullScreenPlayer", "site"] + arguments)
         // The page asks for player 1's full screen on a click anywhere but its buttons; in smart
@@ -724,16 +757,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             XCUIRemote.shared.press(.select, forDuration: 0.7)
             Thread.sleep(forTimeInterval: 1)
         }
-        XCUIRemote.shared.press(.right)
-        Thread.sleep(forTimeInterval: 1)
-        XCUIRemote.shared.press(.right)
-        Thread.sleep(forTimeInterval: 1)
-        XCUIRemote.shared.press(.left)
-        XCTAssertTrue(
-            ToolbarPath.waitForTitle(app, containing: "Full screen: p1 at 10"),
-            "Right, Right, Left did not leave the video at 10 s: \(ToolbarPath.pageTitle(app))")
-        XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Full screen: none"), "Back did not leave full screen")
+        return app
     }
 
     /// Smart focus is the default, and the pointer is one held Select away, for this page only

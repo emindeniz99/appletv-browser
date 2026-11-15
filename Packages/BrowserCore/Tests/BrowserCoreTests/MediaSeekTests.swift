@@ -96,6 +96,46 @@ import Testing
         #expect(MediaSeek.arrowSkip(nil, arrow: .scroll, videoFullScreen: true) == nil)
     }
 
+    @Test("A held arrow skips again every half second, not at every frame")
+    func heldRepeats() {
+        var hold = MediaSeek.HeldSkip(seconds: 10, at: 100)
+        // The press itself took the first step; the display link asks at every frame after it.
+        #expect(hold.step(at: 100.016, busy: false) == nil)
+        #expect(hold.step(at: 100.49, busy: false) == nil)
+        #expect(hold.step(at: 100.5, busy: false) == 10)
+        #expect(hold.step(at: 100.6, busy: false) == nil)
+        #expect(hold.step(at: 101.0, busy: false) == 10)
+        // Held two seconds: the press and four repeats, 50 s.
+        var steps = 1
+        var held = MediaSeek.HeldSkip(seconds: -10, at: 0)
+        for frame in 1...120 where held.step(at: Double(frame) / 60, busy: false) != nil { steps += 1 }
+        #expect(steps == 5)
+    }
+
+    @Test("A step due while the one before is applied waits for it instead of piling up")
+    func heldWaitsWhileBusy() {
+        var hold = MediaSeek.HeldSkip(seconds: 10, at: 0)
+        #expect(hold.step(at: 0.6, busy: true) == nil)
+        #expect(hold.step(at: 0.7, busy: false) == 10)
+        // Timed from the step taken, not from when it was due.
+        #expect(hold.step(at: 1.1, busy: false) == nil)
+        #expect(hold.step(at: 1.2, busy: false) == 10)
+    }
+
+    @Test("The hold ends at the release or at an end of the video, and takes no step after")
+    func heldEnds() {
+        var hold = MediaSeek.HeldSkip(seconds: 10, at: 0)
+        hold.end()
+        #expect(hold.isEnded)
+        #expect(hold.step(at: 5, busy: false) == nil)
+        // Held forward near the end: the last step lands on the duration, the next cannot move,
+        // which is what ends the hold.
+        let atEnd = MediaSeek.State(time: 30, duration: 30)
+        #expect(MediaSeek.target(atEnd, by: 10) == nil)
+        let liveEdge = MediaSeek.State(time: 90, duration: nil, seekable: [MediaSeek.Range(start: 0, end: 90)])
+        #expect(MediaSeek.target(liveEdge, by: 10) == nil)
+    }
+
     @Test("Positions read as the TV writes them")
     func clock() {
         #expect(MediaSeek.clock(42.9) == "0:42")
