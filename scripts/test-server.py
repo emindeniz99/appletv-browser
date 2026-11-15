@@ -1347,11 +1347,37 @@ def audio(handler, query):
     # log shows whether it goes on with the app in the background. ?autoplay=1 starts it at load.
     # ?session=1 also sets Media Session metadata (title "Secret Song", artist "Secret Artist"),
     # which Hide What's Playing from Other Devices must keep out of Now Playing.
+    # ?handlers=1 sets the page's own Media Session play and pause handlers, which count what they
+    # get on the page ("Page handler: pause 1"), for the double press over a page that has them.
+    # ?clicks=1 counts the clicks the page gets ("Clicks: 0"), and ?pause=<s> pauses the audio
+    # after that many seconds, for Tap to Click over playing and paused media.
     autoplay = " autoplay" if query.get("autoplay", [""])[0] == "1" else ""
     session = (
         "if (navigator.mediaSession && window.MediaMetadata) { navigator.mediaSession.metadata ="
         " new MediaMetadata({title: 'Secret Song', artist: 'Secret Artist'}); }"
         if query.get("session", [""])[0] == "1"
+        else ""
+    )
+    handlers = (
+        "<p id=handled style='font-size:40px'>Page handler: none</p>"
+        "<script>var handled = 0; if (navigator.mediaSession) { ['play', 'pause'].forEach(function(action) {"
+        " navigator.mediaSession.setActionHandler(action, function() { handled++;"
+        " document.getElementById('handled').textContent = 'Page handler: ' + action + ' ' + handled;"
+        " if (action === 'play') { a.play(); } else { a.pause(); } }); }); }</script>"
+        if query.get("handlers", [""])[0] == "1"
+        else ""
+    )
+    clicks = (
+        "<p id=clicks style='font-size:40px'>Clicks: 0</p>"
+        "<script>var clicks = 0; document.addEventListener('click', function() { clicks++;"
+        " document.getElementById('clicks').textContent = 'Clicks: ' + clicks; }, true);</script>"
+        if query.get("clicks", [""])[0] == "1"
+        else ""
+    )
+    pause_after = query.get("pause", [""])[0]
+    pause = (
+        f"setTimeout(function() {{ a.pause(); }}, {float(pause_after) * 1000:.0f});"
+        if pause_after.replace(".", "", 1).isdigit()
         else ""
     )
     return page(
@@ -1360,9 +1386,9 @@ def audio(handler, query):
         '<button id=play style="display:block;margin:120px auto;font-size:60px;padding:30px 80px">Play</button>'
         "<script>var a = document.getElementById('a');"
         "a.onerror = function() { fetch('/beacon?audio=error&code=' + (a.error && a.error.code)); };"
-        "document.getElementById('play').onclick = function() { a.play(); };" + session +
+        "document.getElementById('play').onclick = function() { a.play(); };" + session + pause +
         "setInterval(function() { if (!a.paused) { fetch('/beacon?audio=playing&t=' + a.currentTime.toFixed(1)"
-        " + '&hidden=' + document.hidden); } }, 2000);</script>",
+        " + '&hidden=' + document.hidden); } }, 2000);</script>" + handlers + clicks,
     )
 
 

@@ -15,6 +15,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         _ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
+        // Before the first hosting view: Tap to Click activates SwiftUI's controls through their
+        // accessibility elements (`TapToClickInput`).
+        if TapToClickInput.isOnInAnyProfile { AgentInspector.startAccessibility() }
         let window = UIWindow(windowScene: windowScene)
         self.window = window
         Theme.applyAppearance(to: window)
@@ -34,6 +37,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         window.makeKeyAndVisible()
         PressLog.start(in: window)
+        TapToClickInput.start(in: window)
         // The update check, once the window shows: its notice waits for the browser.
         UpdateChecker.shared.start()
         // Siri's list of favourite names, after an install or update that changed none of them.
@@ -109,6 +113,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Diagnostics.runInFront(build: SettingsView.version)
         lockIfAwayLong()
         ICloudService.shared.cameToFront()
+        // After the lock decision: a profile that locked has the picker up, and the notice waits.
+        UpdateChecker.shared.cameToFront()
     }
 
     /// When the app went to the background, on the wall clock, the continuous clock and the

@@ -65,16 +65,18 @@ final class UpdateChecker {
 
     // MARK: Starting
 
-    /// At launch: the first check, and one each time the app comes back to the front.
+    /// At launch: the first check.
     func start() {
         guard !started else { return }
         started = true
         save()
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
-        ) { _ in
-            Task { @MainActor in UpdateChecker.shared.checkIfDue() }
-        }
+        checkIfDue()
+    }
+
+    /// The app came back to the front (`SceneDelegate.sceneWillEnterForeground`), after the
+    /// profile lock's decision, so a notice never shows over a profile that just locked.
+    func cameToFront() {
+        guard started else { return }
         checkIfDue()
     }
 

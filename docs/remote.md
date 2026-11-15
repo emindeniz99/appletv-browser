@@ -693,7 +693,7 @@ Phone to TV (`t`), over either transport:
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
-| `key` | `key`: `playpause`, `menu`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), or closes the panel on top |
+| `key` | `key`: `playpause`, `menu`, `tap`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), closes the panel on top, or a clickpad tap as Tap to Click takes it (the error says why one did nothing) |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone

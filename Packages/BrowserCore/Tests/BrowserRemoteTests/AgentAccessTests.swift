@@ -28,6 +28,8 @@ import Testing
             RemoteCommand(["t": "press", "label": "All Tabs", "index": 2], agentAccess: true)
                 == .agent(.press(.label("All Tabs"), index: 2)))
         #expect(RemoteCommand(["t": "key", "key": "playpause"], agentAccess: true) == .agent(.key(.playPause)))
+        // A clickpad tap, which the simulator cannot send (Tap to Click's UI tests).
+        #expect(RemoteCommand(["t": "key", "key": "tap"], agentAccess: true) == .agent(.key(.tap)))
         // The phone's own commands still work with access on.
         #expect(RemoteCommand(["t": "c"], agentAccess: true) == .click)
     }
@@ -127,6 +129,26 @@ import Testing
         #expect(menu.bestOverlap(with: Self.frame(435, 5, 110, 110)) == 3, "the button over its caption")
         #expect(menu.bestOverlap(with: Self.frame(5_000, 5_000)) == nil)
         #expect(menu.bestOverlap(with: Self.frame(0, 0, 1_920, 1_080)) == nil, "a container is no one element")
+    }
+
+    /// The sidebar's Settings row under XCUITest: the focused cell is 600 x 66, its button only
+    /// its text, 161 x 35, far under a quarter of the cell. Without this, a tap or the phone's
+    /// Select on the row answered "nothing-focused".
+    @Test("A focused cell stands for the one button inside it, however small")
+    func buttonInsideCell() {
+        let row = AgentSnapshot(
+            screens: ["BrowserViewController"], page: nil,
+            elements: [
+                AgentSnapshot.Element(
+                    identifier: "sidebar.history", label: "History", traits: [.button],
+                    frame: Self.frame(86, 890, 144, 35)),
+                AgentSnapshot.Element(
+                    identifier: "sidebar.settings", label: "Settings", traits: [.button],
+                    frame: Self.frame(81, 969, 161, 35)),
+                AgentSnapshot.Element(label: "Settings", traits: [.staticText], frame: Self.frame(90, 975, 100, 20)),
+            ])
+        #expect(row.bestOverlap(with: Self.frame(60, 954, 600, 66)) == 1)
+        #expect(row.bestOverlap(with: Self.frame(60, 874, 600, 160)) == nil, "two buttons inside: no one of them")
     }
 
     @Test("Controller names lose SwiftUI's wrappers")

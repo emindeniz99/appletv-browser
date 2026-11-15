@@ -36,6 +36,10 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, opensApp url: URL)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
+    /// The page's media session got `command`: tvOS sent a Play/Pause press to WebKit's player
+    /// (`MediaDoublePress`), and the media has played or paused already. `pageHandler`: the page's
+    /// own handler took it.
+    func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
@@ -167,6 +171,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
+    /// The frame (`mediaFrames`' key) whose media session last got a Play/Pause command.
+    @ObservationIgnored private var lastSessionFrame: String?
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
@@ -253,7 +259,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
-                allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
+                allFramesScript: PageScripts.videoBridge + "\n" + PageScripts.mediaSessionChain,
+                messageName: PageScripts.bridgeName,
                 videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
@@ -1299,6 +1306,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
+    /// Plays or pauses the page's media as its media session's handler does, in the frame whose
+    /// session last got a command: puts back a Play/Pause press the app saw second
+    /// (`MediaDoublePress.pressReachedApp`).
+    func undoMediaSessionCommand(_ command: MediaDoublePress.Command) {
+        guard let webView, let token = lastSessionFrame, let frame = mediaFrames[token] else { return }
+        lastMediaGesture = Date()
+        let script =
+            "(function(){ return window.__wbMediaUndo ? window.__wbMediaUndo('\(command.undo.rawValue)') : '0'; })();"
+        Task { _ = await webView.evaluateIsolated(script, in: frame) }
+    }
+
     /// The page's share image address (`og:image`), or nil.
     func shareImageURL() async -> URL? {
         guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
@@ -1893,6 +1911,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             case .drop: break
             }
         case PageScripts.mediaBridgeName:
+            if let message = body as? [String: Any], message["event"] as? String == "session" {
+                guard let frameToken = message["frame"] as? String,
+                    let command = (message["action"] as? String).flatMap(MediaDoublePress.Command.init(rawValue:))
+                else { return }
+                // The press played the media: Autoplay > Block must let it.
+                lastMediaGesture = Date()
+                mediaFrames[frameToken] = frame
+                lastSessionFrame = frameToken
+                delegate?.tab(self, mediaSessionGot: command, pageHandler: message["pageHandler"] as? Bool ?? false)
+                return
+            }
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
                 mediaFrames[report.frame] = nil

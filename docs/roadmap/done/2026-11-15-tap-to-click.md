@@ -46,7 +46,9 @@ TV and a person.
 
 Open for the owner: Apple's guidelines also say to avoid taps during live
 video. A tap on a playing page video clicks it like a press (often a
-pause); nothing holds taps back while media plays.
+pause); nothing holds taps back while media plays. Answered the same
+day: taps leave playing page media alone, and reach the other screens too
+([round 2](2026-11-15-remote-input-round-2.md)).
 
 Commits: `99fed7c` (the rule and its tests), `a89bde9` (the setting and
 the wiring), `e1ad6de` (`atv.py`'s `tap` step), and the docs commit after
