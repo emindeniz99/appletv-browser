@@ -34,10 +34,11 @@ main loop. The screen list change lists the sidebar's made rows the same way.
 Tests: `AllTabsTests` (two, red before the fix, green now),
 `RemoteScreenTests` (three new), `e2e-tabs.test.mts`, and the e2e held-menu
 check with 20 tabs. `mise run e2e:quick` passed twice in a row (62/62 and
-61/61) on the lazy grid, with a page as the simulator's own tab; with only a
-start page there, both runs failed "key playpause raises the toolbar" (Play/Pause
-went to the sidebar), on a freshly claimed simulator as well, which the grid
-does not touch. The full `e2e` passed 101/101 on the eager grid after its stale
+61/61) on the lazy grid, twice from a simulator with only a start page and
+twice from one with a page. Before the agent-access section opened a page of
+its own, a start page alone failed "key playpause raises the toolbar" and
+"again opens the sidebar" in four runs
+([bug](../../bugs/2026-11-15-e2e-fails-under-heavy-load.md), row 2). The full `e2e` passed 101/101 on the eager grid after its stale
 Sidebar check was fixed (`28004d0`). The full `e2e-secure` failed three add-ons checks
 ([bug](../../bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md));
 the same screen state shows on the base build.
