@@ -709,7 +709,10 @@ timing.section('held menu');
   await openAllTabs();
   const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
   const closeOfNewTab = () => rows().findIndex((c) => c.l === 'Close Tab' && c.h === 'Start Page');
-  await agent.until(() => closeOfNewTab() >= 0, 8000);
+  // The grid as it is with the new tab in it: a list sent before the grid caught up names one tab
+  // fewer, and a press on it is refused once the TV replaces it (`screen-changed`).
+  const listsEveryTab = () => rows().some((c) => c.l === `${before + 1} Tabs`);
+  await agent.until(() => listsEveryTab() && closeOfNewTab() >= 0, 8000);
   check('the phone lists a card\'s held-menu actions (Close Tab first) as rows',
     closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
     `${agent.state?.tabs.length} tabs: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
