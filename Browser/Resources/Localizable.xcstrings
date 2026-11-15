@@ -5775,6 +5775,22 @@
         }
       }
     },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa %1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "Page Margins" : {
       "localizations" : {
         "tr" : {
@@ -7953,6 +7969,16 @@
         }
       }
     },
+    "The PDF could not be downloaded." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF indirilemedi."
+          }
+        }
+      }
+    },
     "The address may not hold a user name or password." : {
       "localizations" : {
         "tr" : {
@@ -8129,6 +8155,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa açılmadı; böylece gönderdiğiniz hiçbir şey kendini site gibi gösteren birine ulaşamaz."
+          }
+        }
+      }
+    },
+    "The page menu is for web pages. Back closes the PDF." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa menüsü web sayfaları içindir. Geri, PDF'yi kapatır."
           }
         }
       }
@@ -8373,6 +8409,36 @@
         }
       }
     },
+    "This PDF could not be opened." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF açılamadı."
+          }
+        }
+      }
+    },
+    "This PDF is larger than 100 MB, too large to open on the TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF 100 MB'tan büyük; TV'de açılamayacak kadar büyük."
+          }
+        }
+      }
+    },
+    "This PDF is locked with a password, which the TV cannot open." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF parolayla kilitli ve TV onu açamıyor."
+          }
+        }
+      }
+    },
     "This Page" : {
       "localizations" : {
         "tr" : {
@@ -8479,6 +8545,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu dosya bir .crx, .xpi ya da .zip eklentisi değil."
+          }
+        }
+      }
+    },
+    "This file is not a PDF, and the TV cannot show it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dosya PDF değil ve TV onu gösteremiyor."
           }
         }
       }
