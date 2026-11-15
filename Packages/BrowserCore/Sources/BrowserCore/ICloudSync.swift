@@ -238,6 +238,9 @@ public enum ICloudProblem: String, Error, Equatable, Sendable {
 public enum ICloudRecords {
     /// The record format this build writes and the newest it reads.
     public static let version = 1
+    /// How an older record reaches `version` before it is read (docs/storage.md, Migrations): one
+    /// step per change, none yet. A step keeps `d`, the digest of `c` as the other TV wrote it.
+    public static let format = JSONFormat(key: "v", current: version, steps: [])
 
     public static func encode(_ content: ICloudContent, key: String, time: Int) -> Data {
         let record = ICloudRecord(v: version, t: time, d: content.digest, c: content)
@@ -255,18 +258,21 @@ public enum ICloudRecords {
         return encode(content, key: key, time: time)
     }
 
-    public static func decode(_ data: Data, key: String) -> Result<ICloudRecord, ICloudProblem> {
-        let payload: Data
+    public static func decode(_ data: Data, key: String, format: JSONFormat = ICloudRecords.format)
+        -> Result<ICloudRecord, ICloudProblem>
+    {
+        let stored: Data
         do throws(CompactBlob.Failure) {
-            payload = try CompactBlob.decode(data, key: key)
+            stored = try CompactBlob.decode(data, key: key)
         } catch {
             return .failure(error.mayBeNewer ? .newer : .damaged)
         }
-        struct Head: Decodable { var v: Int? }
-        guard let head = try? JSONDecoder().decode(Head.self, from: payload), let v = head.v, v >= 1 else {
-            return .failure(.damaged)
+        let payload: Data
+        switch format.upgrade(stored) {
+        case .success(let upgraded): payload = upgraded
+        case .failure(.newer): return .failure(.newer)
+        case .failure: return .failure(.damaged)
         }
-        guard v <= version else { return .failure(.newer) }
         guard let record = try? JSONDecoder().decode(ICloudRecord.self, from: payload) else {
             return .failure(.damaged)
         }

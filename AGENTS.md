@@ -92,8 +92,12 @@ merge gate and in the milestone check. Commands and timings:
   changes is wrong.
 - **Logic lives in `Packages/BrowserCore`** with Swift Testing; the app target
   stays a thin layer over it.
-- **The app is unreleased:** breaking changes are fine; no data migrations or
-  compatibility shims.
+- **The app is unreleased:** breaking changes are fine; no compatibility
+  shims. A change to a stored format (a suite's keys, a list's rows, a
+  backup file, an iCloud value, the PIN record) decides on purpose to
+  migrate or drop the old data and adds a step for it, with its tests
+  ([`storage.md`](docs/storage.md#migrations)). A new optional field needs
+  none.
 - **Swift 6, main-actor default isolation.** A closure a system framework
   calls on its own queue must be made in a `nonisolated` function, or the
   runtime traps (`docs/crash-audit.md`). Every `requestFocusUpdate(to:)` goes

@@ -29,6 +29,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // The PDF reader's files of the last run (a private tab's included) go before any tab opens.
         PDFDownload.removeLeftovers()
 
+        // Before any store or suite is opened, the device's included: the stored data reaches this
+        // build's format (docs/storage.md, Migrations).
+        ProfileStorage.migrateStoredData()
         // Before any store is made: nothing of a deleted profile or of the probe is open yet.
         Profiles.shared.deletePending()
         ProfileStorage.removeOldLayout()

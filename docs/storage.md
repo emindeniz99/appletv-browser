@@ -47,7 +47,7 @@ Device-wide, in the device's suite (`<bundle id>.device`): the profiles
 list (`profiles.list`, `profiles.last`, `profiles.askAtLaunch`,
 `profiles.lockAfter`, `profiles.pendingDelete`, `profiles.deleted`), the paired phones' details
 and the phone remote's switches, and the block lists' fetch state
-(`blocking.listState`). The install marker and the store format number stay
+(`blocking.listState`). The install marker and the store format numbers stay
 in the standard suite ([Files](#files)). The compiled block lists, catalogs
 and fetched lists in Caches are shared by every profile
 ([`engine.md`](engine.md#block-lists-and-profiles)).
@@ -65,7 +65,7 @@ and `Library/WebKit/<bundle id>`;
 each profile's SQLite store of the builds before the compact store
 (`Caches/Profiles/<id>/Store`, not read: owner, 2026-11-10), each
 profile's suites of earlier layouts, the suites of the SwiftData store
-([Format change](#format-change)) and the old Keychain cookie copy. Their
+([Migrations](#migrations)) and the old Keychain cookie copy. Their
 old keys in the standard suite stay, unread. The layout version is
 `storage.layout` in the standard suite, now 1; a build that adds a place
 to the sweep raises it, so the sweep runs once more. The log line names
@@ -208,7 +208,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
 | The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
 | The profiles list, the paired phones' details, the phone remote's switches, block list fetch state | `Library/Preferences/<bundle id>.device.plist` (the device's suite), its last good copy in `Library/Caches/Device/keep-copy.plist` | no; the copy yes |
-| The install marker, the store format number | `Library/Preferences/<bundle id>.plist` (the standard suite) | no |
+| The install marker, the store format numbers | `Library/Preferences/<bundle id>.plist` (the standard suite) | no |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -363,6 +363,9 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
   stamp is read as none.
 - The item is updated in place (`SecItemUpdate`), never deleted and added
   again, so a kill cannot leave a profile without its PIN.
+- Its format is version 1, which writes no `v`. A record with a higher `v`
+  was written by a newer build: it does not read, so the profile stays
+  locked and nothing writes over it ([Migrations](#files-and-records)).
 - A profile marked as locked whose item cannot be read stays locked:
   every check is wrong. Deleting the profile is the way past it, as for a
   forgotten PIN.
@@ -764,7 +767,8 @@ takes 2 to 3 KB.
 bookmark import's, with the backup's own limit). The TV reads it
 (`ProfileBackup.decode`): not JSON or no version is "damaged or not a
 backup", another `format` is "not a Web Browser backup", a newer
-`version` is "made by a newer version of Web Browser". Unknown keys and
+`version` is "made by a newer version of Web Browser", and an older one is
+read through the steps of [Migrations](#files-and-records) first. Unknown keys and
 sections are ignored, and each list is read item by item, so one item a
 newer build wrote differently is skipped and counted, not its section.
 The preview then says, per section, what the file holds, what the profile
@@ -876,7 +880,7 @@ would take a suite past it ([The size guard](#the-size-guard)).
 The standard suite keeps only what must not depend on any of these: the
 install marker (it decides at launch whether every Keychain item of the app
 is an earlier install's, so a damaged suite must never look like a new
-install), the store format number ([Format change](#format-change)), the
+install), the store format numbers ([Migrations](#migrations)), the
 pool simulator's remote port base (`RemotePorts.key`, which `simctl` writes
 from outside) and the probes' throwaway suites (`StorageProbe`). Launch
 arguments (the test flags and `-settings.*` overrides) come from the
@@ -1166,14 +1170,14 @@ back.
 
 ### Format change
 
-The standard suite keeps `storage.format`, now 2. A launch that finds less
-(the SwiftData builds wrote none) deletes the suites of the SwiftData store,
+Each scope's suites carry a format number, and a change of format runs as
+steps at launch ([Migrations](#migrations)). The one step so far, from 1 to
+2, deleted the suites of the SwiftData store,
 `<bundle id>.p.<id>.store0` to `.store3` and `<bundle id>.device.store0` to
-`.store3`, once, logs `Storage format changed, starting empty` and writes 2
-(owner, 2026-11-12: no migration; the app is unreleased, and its data may
-be lost). This is the only path that deletes stored data the user did not
-ask to delete, and it never runs for damaged data, which is handled as in
-[Missing, damaged, newer](#missing-damaged-newer).
+`.store3`, unread (owner, 2026-11-12: no migration; the app was unreleased,
+and its data might be lost). Steps are the only path that deletes stored
+data the user did not ask to delete, and they never run for damaged data,
+which is handled as in [Missing, damaged, newer](#missing-damaged-newer).
 
 ### Measured
 
@@ -1356,6 +1360,152 @@ Measured while history and the session were still in `UserDefaults`:
 | 400 history entries with typical URLs, 40 bookmarks, 24 tabs | 172 KB | same (all kept) |
 | 400 history entries with long search URLs, 40 bookmarks, 24 tabs, one with a 10 KB URL | 395 KB | 209 KB (322 entries, 23 tabs) |
 
+## Migrations
+
+What the app keeps changes shape between builds. Before 1.0 a change may
+break what an earlier build stored (owner, 2026-11-15), but each change
+decides on purpose whether that data is migrated or dropped, and says so in
+a step. Four places carry a format:
+
+| Place | Number | Older data | Newer data |
+| --- | --- | --- | --- |
+| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 2 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
+| A backup file | `version`, now 1 | the steps run on the file before it is read | refused: "made by a newer version of Web Browser" |
+| An iCloud value | `v`, now 1 | the steps run on the value before it is read | kept in iCloud, never applied or written over |
+| A PIN record | `v`, not written in version 1 | the steps run on the record as it is read | does not read: the profile stays locked, and nothing writes over it |
+
+### The suites
+
+A scope is the device's suites or one profile's (`StoreScope`,
+`StoreMigrations` and `StoreFormat` in BrowserStore). Its number lives in
+the standard suite, outside every suite a step rewrites. The first storage
+work of a launch, before the device's suite opens and before anything of a
+profile is read, lists `Library/Preferences` and runs, for the device and
+every profile with a suite there (Recently Deleted's too), each step from
+the scope's number to `StoreFormat.app.current`, in order
+(`ProfileStorage.migrateStoredData`).
+
+A step goes from N to N + 1. It has a reason, the suites it names, and one
+of two changes: `.migrate` rewrites those suites, `.drop` deletes them
+unread so the scope starts empty there. Nothing outside the named suites is
+touched. One step runs in this order:
+
+1. The named suites are read whole.
+2. The change runs on them in memory. A result that writes a suite the step
+   does not name, or puts more than 450 KB in one suite
+   (`StoreMigrations.maxSuiteBytes`, far under the 1 MB kill), is refused.
+3. What changed is written, then read back. When a suite does not read back
+   as written, the old domains are written again and the step stops.
+4. The suites the step retired (left out of its result) are removed.
+5. The scope's number becomes N + 1.
+
+A step that throws, is refused or does not read back leaves the old data
+and the number as they were, logs `Storage of profile default: format 2 to 3
+did not finish (<why>); its data and number stay`, and runs again at the
+next launch. That run goes on with the data as it is: the stores meet
+values they cannot read as in [Missing, damaged, newer](#missing-damaged-newer),
+so a step leaves a value it cannot read as it is instead of throwing. The
+scope is not held read-only for that run: a key the new build expects and
+the old data lacks reads as missing, and what the run writes there the step
+must keep when it runs again (the template keeps a new key that is already
+there). A kill
+between steps 3 and 5 runs the step again on what it left, so every step
+must give the same result run once, twice or after a halfway run; the
+template's tests check that.
+
+- **No number.** Before 2026-11-15 one number, `storage.format`, covered
+  every scope. A scope with data and no number of its own is at what that
+  number said: a profile at the device's number as the launch found it, the
+  device (and a profile when the device had none) at 1, the SwiftData
+  builds, which wrote none. That number is written before any step runs, so
+  a step that does not finish leaves the scope at its own number whatever
+  the device's becomes. A scope with no data gets this build's number. A
+  profile made during a run gets its number when its keep suite or store is
+  first opened (`StoreMigrations.stampIfNew`); deleting a profile for good
+  removes its number, after its suites.
+- **Newer.** A number above this build's is never lowered and no step runs:
+  `Storage of the device is format 3, newer than this build's 2; left as it
+  is`. The blobs' own versions keep what that build wrote from this one
+  ([Missing, damaged, newer](#missing-damaged-newer)). Going back to an
+  older build is supported no further: when a newer build moved a key, the
+  older one reads the old key as missing and starts it empty, and what it
+  writes there the newer build does not read again.
+- **The log** names each step that wrote or removed something: `Storage of
+  profile default: format 1 to 2, dropped, starting empty (the SwiftData
+  store gave way to plain structs); wrote 0 suites, removed 2`. The bundle
+  id is written as `<bundle id>`; a profile is named by its id, never its
+  name.
+
+**One number per scope, not a version per key.** A prefix such as `v0::`
+on every key was considered (owner, 2026-11-15) and not taken:
+
+- A key is a name many places share: the feature that reads it,
+  `BackupSettings.rules` and `BackupKeys` (what a backup carries),
+  `ICloudUnit.keepKeys` (what iCloud carries), the `-settings.*` launch
+  arguments the UI tests set, and observers of the suite. A prefix that
+  changes with the format renames all of them at each change.
+- Every blob's key is in its checksum ([Blobs](#blobs)), so a renamed key
+  means every blob sealed again, also the ones whose content did not change.
+- What a key holds already carries its version where content changes: the
+  blob's header (format version and codec), a list's `v`, a backup's
+  `version`, an iCloud value's `v`. A newer one is kept and never written
+  over. A plain setting has no room for a version, and a change of its
+  meaning is a new key that a step fills.
+- What no per-key version can say is which suites and keys a scope is made
+  of. That is what the scope's number says, once.
+
+### Files and records
+
+A backup file, an iCloud value and a PIN record are JSON with a version,
+each with a `JSONFormat` in BrowserCore (`BackupFile.format`,
+`ICloudRecords.format`, `PINRecord.format`): the version this build writes,
+and a `JSONStep` per change from N to N + 1. An older document runs every
+step from its own version, in order, with the version written after each,
+before it is decoded; a document at the current version is read as it is.
+A newer one is refused, and one older than every step reads as damaged. A
+JSON step only migrates: to drop a part, it removes that part, and the rest
+is read.
+
+- **Backup.** A newer file is refused before anything is read, as before;
+  an older one is restored through the steps, then checked as any file is
+  ([Backup](#backup)).
+- **iCloud.** A value of an older build is read through the steps; a step
+  keeps `t` and `d` as the other TV wrote them. The pass never writes over
+  a value it cannot read, so a TV with an older build stops syncing that
+  unit instead of overwriting a newer TV's, and Settings > iCloud lists it
+  ([The format](#the-format)). Within one `v`, though, an older build drops
+  the fields it does not know when it writes back its own change: a change
+  that an older TV must not undo raises `v`.
+- **PIN record.** A record without `v` is version 1. The pattern's `k` and
+  `n` and the last unlock `u` (2026-11-15) are optional keys of version 1:
+  without them a record is a PIN with no stamp, so they need no step. A
+  build from before them that rewrites a pattern's count of wrong tries
+  drops `k` and `n`, and the profile then stays locked. From version 2
+  `PINRecord` writes `v`, which every build since 2026-11-15 reads as newer
+  and leaves alone.
+
+### Adding a change
+
+1. Decide: migrate or drop, and write why in the step and the commit.
+2. The suites: copy `StoreStepTemplate` (in `BrowserStoreTests`) into
+   `StoreFormat.app`'s steps with `from` the old `current`, and raise
+   `current`. A JSON document: add a `JSONStep` and raise
+   `BackupFile.currentVersion`, `ICloudRecords.version` or
+   `PINRecord.format`'s `current`.
+3. Test it as the template's tests do: a fixture written by today's code in
+   the test itself (no committed blob), migrated and compared with what the
+   new code reads; run twice; run on a halfway state; and, for a drop, that
+   what it does not name stays.
+4. A suite a step makes under a new name is named in
+   `ProfilePaths.isCurrentSuite`, or the layout sweep that runs after the
+   steps deletes it ([Profiles](#profiles)).
+5. Update the table above and [What lives where](#what-lives-where).
+
+A new optional field, a new key, or a new enum value that reads as a
+fallback ([Blobs](#blobs)) is not a change of format and needs no step. The
+two keys of [The old keys](#the-old-keys), which every launch deletes, came
+before steps existed.
+
 ## Diagnostics log
 
 `Diagnostics` (`Browser/Store/Diagnostics.swift`, rules in `DiagnosticsLog`
@@ -1519,7 +1669,8 @@ blob is ([Missing, damaged, newer](#missing-damaged-newer)): one whose
 header, length, checksum or JSON does not read is damaged, and one with a
 blob version, codec or `v` this build does not know is newer. Either is
 left in iCloud as it is, never written over and never applied; the log
-says it once and Settings > iCloud lists it. Rows are read one by one, so
+says it once and Settings > iCloud lists it. A value with an older `v` is
+read through the steps of [Migrations](#files-and-records). Rows are read one by one, so
 a row another build wrote differently is dropped and counted, not its
 unit.
 

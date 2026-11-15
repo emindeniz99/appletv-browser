@@ -190,7 +190,13 @@ public struct PINRecord: Codable, Equatable, Sendable {
         return .wrong(wait: wait > 0 ? wait : nil)
     }
 
+    /// The record's format (docs/storage.md, Migrations). Version 1 writes no `v`; a record whose
+    /// `v` is above `current` was written by a newer build and does not read, so the profile stays
+    /// locked and nothing writes over it. A step that raises `current` makes `encode` write `v`.
+    public static let format = JSONFormat(key: "v", current: 1, missing: 1, steps: [])
+
     private enum CodingKeys: String, CodingKey {
+        case version = "v"
         case salt = "s"
         case hash = "h"
         case failures = "f"
@@ -217,6 +223,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
+        if Self.format.current > 1 { try container.encode(Self.format.current, forKey: .version) }
         try container.encode(salt, forKey: .salt)
         try container.encode(hash, forKey: .hash)
         if kind != .pin {
@@ -231,7 +238,10 @@ public struct PINRecord: Codable, Equatable, Sendable {
     /// The Keychain item's payload.
     public func encoded() -> Data? { try? JSONEncoder().encode(self) }
 
-    public static func decoded(_ data: Data?) -> PINRecord? {
-        data.flatMap { try? JSONDecoder().decode(PINRecord.self, from: $0) }
+    /// The record in `data`, after the steps of `format` when it is older; nil when it is damaged
+    /// or newer.
+    public static func decoded(_ data: Data?, format: JSONFormat = PINRecord.format) -> PINRecord? {
+        guard let data, case .success(let current) = format.upgrade(data) else { return nil }
+        return try? JSONDecoder().decode(PINRecord.self, from: current)
     }
 }
