@@ -60,8 +60,8 @@ public enum ToolbarEvent: Equatable, Sendable {
     case back
     /// The toolbar's Sidebar button: opens the sidebar, or closes it when it is open.
     case sidebarButton
-    /// Left with nothing more to the left and the page at its leading edge: the sidebar, as in the
-    /// TV app (DESIGN.md, The sidebar).
+    /// Left with nothing more to the left and the page at its leading edge, or from a start page
+    /// shelf's first item: the sidebar, as in the TV app (DESIGN.md, The sidebar).
     case leftAtEdge
     /// Right from a sidebar row below the top one, where nothing lies to the right but the page:
     /// the sidebar closes with the toolbar raised beside it, as in the TV app (DESIGN.md, The
@@ -143,7 +143,14 @@ public struct ToolbarMachine: Equatable, Sendable {
                 return nil
             }
         case .leftAtEdge:
-            guard hasSidebar, !state.isExpanded, !isStartPage else { return nil }
+            // On the start page the toolbar stays up and the Left comes from the shelves: the
+            // sidebar opens beside it, as the Sidebar button opens it (owner, 2026-11-15).
+            if isStartPage {
+                guard hasSidebar, state == .expanded else { return nil }
+                state = .expandedWithSidebar
+                return .sidebar
+            }
+            guard hasSidebar, !state.isExpanded else { return nil }
             state = .expandedWithSidebar
             raisedBy = .leftAtEdge
             return .sidebar

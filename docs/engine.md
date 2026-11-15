@@ -927,7 +927,7 @@ holds, is `StartPageShelf` in BrowserCore (tested there):
    Hold Select on a card for Remove. Play/Pause on a card no longer removes
    it: it opens the menu, as everywhere else on a page.
 2. **Favorites**: site tiles, six to a row, two rows at most. Hold Select on a
-   tile for Move to Front and Remove from Start Page.
+   tile for Move and Remove from Start Page ([Move](#move-on-a-grid-of-tiles)).
 3. **Frequently Visited**: site tiles, one row that scrolls.
 4. **Recently Closed**: text cells, three to a row, two rows at most, for the
    tabs closed since launch (`TabManager.recentlyClosed`). Choosing one
@@ -971,6 +971,73 @@ size at most in the middle of a white plate that is the whole tile (a fitted pla
 a frame of the host's unrelated monogram colour), and one under 64 pixels gives way to the
 monogram, as the Top Shelf does with its own plate rule (`FaviconView.smallIconsGiveWay`,
 `SiteMonogram.iconSide`). Lists keep drawing their small icons as before.
+
+#### Move on a grid of tiles
+
+Move on a favourite (the start page, and Bookmarks' Favorites) or on a
+bookmark (Bookmarks' own section) rearranges the grid as the Apple TV Home
+Screen does (DESIGN.md, Edit in place; owner, 2026-11-15). `TileCarry` holds
+the carry for a screen, `TileMove` in BrowserCore says which cell a step
+reaches and `TileJiggle` how a tile shakes, both tested there.
+
+- **Arrows and swipes alike.** A swipe on the touch surface never reaches
+  `onMoveCommand`: it goes to the focus engine, which would move focus to the
+  next tile. So the screen's host, `TileCarryHost` (the start page's cover and
+  every panel `presentPanel` shows), refuses each focus move that has a
+  direction while a tile is carried and hands the direction to the carry. A
+  press goes to the focus engine first as well; where the engine finds nothing
+  that way (Down from the last column onto a shorter row) the press itself
+  still arrives in `pressesBegan`, and the host takes it there. A refused move
+  makes the engine try the next candidate at once and ask again: one Right
+  carried the tile four cells until the host took one step per turn of the
+  run loop (simulator, 2026-11-15). A move with no direction (Play/Pause
+  raising the toolbar) goes ahead, and the tile drops where it is once focus
+  has gone to something outside the screen. The held menu closing after Move
+  reports focus going nowhere, from a menu cell that counts as inside, and
+  that does not drop it.
+- **Focus stays on the carried tile.** A step into another row made the grid
+  build the tile again, and focus fell to the first tile; the carry asks for
+  focus back after each step and again once the slide is over
+  (`TileCarry.focusRequests`). The start page's first-item binding stays on
+  the favourite that was first when the page showed: bound to whichever tile
+  was first, it pulled focus onto the tile a step had just put there.
+- **Each step is written.** `LibraryStore.moveFavorite` (the favourites'
+  places among the bookmarks, `FavoriteOrder`) or `moveBookmark` (the other
+  bookmarks' places) writes the new order, so the others slide to their places
+  under the step's animation, the save goes to the keep suite a second later
+  with the rest of the profile's iCloud copy, and the phone's Library sees it.
+  Back therefore has nothing to undo: it drops the tile where it is.
+- **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
+  the whole grid jiggled at first): a `TimelineView` in the tile, paused
+  unless it is lifted and under Reduce Motion. The numbers are iOS's,
+  reverse-engineered by others and published (±0.0353 rad, a 1 pt shake, a
+  0.25 s cycle); nothing is published for tvOS.
+- **Move to Front is gone** from both held menus: Move covers it.
+- **The host is a subclass, and the names see through it.** The phone and
+  agent access name a screen by its controller's type, and the phone's Back
+  closed a SwiftUI panel through its own dismiss only for a type named
+  `UIHostingController<…>`. Every panel's host reads `TileCarryHost<…>`, so
+  All Tabs was named "TileCarryHost" and the e2e's All Tabs check failed
+  (merge gate, 2026-11-15). `AgentSnapshot.shortTypeName` takes
+  `TileCarryHost<` off as it takes `UIHostingController<` (tested), and the
+  phone's Back knows the host by its `SwiftUIPanelHost` conformance.
+- **VoiceOver and the phone.** Move Left and Move Right are the tile's
+  accessibility actions, one place through reading order across rows
+  (`TileMove.step`); the phone lists them as rows under the tile, as it lists
+  the sidebar's Move Up and Move Down. Lifting announces how to go on, a step
+  its place ("Place 3 of 10."), the drop the title and its place.
+- **UI tests** cannot open a held menu, so `-WBTestMove favorites|bookmarks`
+  lifts the first tile when the grid shows, and `-WBTestBookmarks <n>` adds
+  bookmarks that are not favourites (`RearrangeTests`).
+
+**Left from the shelves opens the sidebar** (owner, 2026-11-15). A 2 pt strip
+along the screen's leading edge, under the toolbar, takes focus only while
+focus is in the start page's shelves and the toolbar alone is up
+(`StartPageLeftCatcher`). Left from a shelf's first item, pressed or swiped,
+finds nothing else that way and reaches it, and the browser hands
+`.leftAtEdge` to `ToolbarMachine`, which opens the sidebar beside the toolbar
+on the start page too. While a tile is carried the host refuses that Left
+and the carry takes it.
 
 **Launch.** The app opens on the last tab; the start page shows only in a new
 tab. That is On Launch's default, Last Session (`OnLaunch.default`, tested in
@@ -1942,9 +2009,11 @@ History and Settings pinned at the bottom.
   two tabs or more on the side), Add Bookmark (a normal tab with a page
   that is not a bookmark yet) and Show All Tabs. Move lifts the row: every
   other control stops taking focus, so Up and Down reach `onMoveCommand`
-  and carry it one place (`TabMove`, `TabManager.move`), Select drops it
-  and Back puts it back where it was lifted. Play/Pause leaves it where it
-  was carried and returns to the page.
+  and carry it one place (`TabMove`, `TabManager.move`), and Select or Back
+  drops it where it is (owner, 2026-11-15; until then Back put it back where
+  it was lifted). Play/Pause leaves it where it was carried and returns to
+  the page. `-WBTestMove sidebar` lifts the current tab's row for
+  `SidebarTests.testBackDropsACarriedRowWhereItIs`.
 - **The phone and VoiceOver** get the held menu as accessibility actions in
   the same order, with Move as Move Up and Move Down: the phone's screen
   list presses a control and cannot press arrows on a screen

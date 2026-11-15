@@ -1007,8 +1007,9 @@ Top to bottom:
   An empty Private side shows only New Private Tab.
 - **Hold Select on a tab row:** Close Tab, Close Other Tabs, Move, Add
   Bookmark, Show All Tabs. After a close, focus goes to the next row and
-  the sidebar stays open. Move lifts the row; Up and Down carry it, Select
-  drops it, Back cancels.
+  the sidebar stays open. Move lifts the row; Up and Down carry it, and
+  Select or Back drops it where it is now (owner, 2026-11-15: Back while
+  carrying keeps the item where it is, everywhere).
 - **The first time the sidebar opens, a hint says "Hold Select to close
   a tab"** (owner, 2026-11-14). No visible Close row.
 - **One tab order** for this list and for All Tabs.
@@ -1025,6 +1026,10 @@ Top to bottom:
   leading edge. A Left that moved on the way stops there, as Up does at
   the top. Back from the sidebar goes to the toolbar. The owner tries it
   on the TV in stage 7.
+- **On the start page too** (owner, 2026-11-15): Left from a shelf's
+  first item, or wherever Left has nowhere else to go, opens the sidebar
+  beside the toolbar, which stays. While a favourite is carried (Edit in
+  place), Left carries it and never opens the sidebar.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1117,7 +1122,30 @@ ROADMAP's Later list.
   search screen before you type, and New Tab opens the start page.
 - **Focus starts on the first item of the first shelf**; with no shelf,
   on the address.
-- **Edit in place:** hold Select on a tile for Remove and Move.
+- **Edit in place:** hold Select on a tile for Move and Remove. Move
+  works as the Apple TV Home Screen rearranges apps (owner, 2026-11-15):
+  the held tile lifts, jiggles and shows arrows, and Left,
+  Right, Up and Down, pressed or swiped, carry it one cell across the
+  grid and its rows while the others make room. Left and Right stop at
+  a row's ends; Down onto a shorter last row lands on its last tile.
+  Select drops it. Back drops it where it is now, as the Home Screen
+  keeps an app where it was carried and as the sidebar's Move does;
+  nothing puts it back. Play/Pause
+  does nothing special: focus goes to the toolbar and the tile stays
+  where it was. Each step is saved, so iCloud and the phone see the new
+  order.
+- **Only the carried tile jiggles**, as on tvOS, where Apple's guide
+  says the app being moved jiggles (owner, 2026-11-15): about 2° either
+  way and a 1 pt shake, four times a second. tvOS publishes no numbers
+  for its own; these are the iPhone Home Screen's, as measured and
+  published by others (`TileJiggle`). Under Reduce Motion nothing
+  jiggles and the arrows on the held tile say it is lifted.
+- **Move replaces Move to Front.** Up and Left take a tile to the front
+  in a few presses, and Move puts it anywhere.
+- **VoiceOver** hears "Moving" and how to go on when Move lifts a tile,
+  the place after each step and "dropped" at the end. Move Left and
+  Move Right, one place through reading order, are the tile's actions
+  for VoiceOver and the phone, which cannot press arrows on a screen.
 - **Background:** none by default. A chosen image gets `scrim-media`
   (35%) and the shelves stay solid cards.
 - **A private tab's start page** is on `surface-private` with a Title 3
@@ -1433,6 +1461,10 @@ gets.
   Bookmarks opens in a profile, not on every visit (design check of stage
   4). Favorites and the other bookmarks are two sections there, not one
   grid with a star on the favourites.
+- **Bookmarks has the start page's Move** (Edit in place): held Select on
+  a tile, then Move, carries it within its own section. A favourite
+  moved here moves on the start page too. Bookmarks has no folders, so
+  nothing moves into or out of one.
 
 ### Private browsing
 

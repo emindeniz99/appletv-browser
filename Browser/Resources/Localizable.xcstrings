@@ -4980,6 +4980,16 @@
         }
       }
     },
+    "Move Left" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sola Taşı"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting",
       "localizations" : {
@@ -4987,6 +4997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move Right" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağa Taşı"
           }
         }
       }
@@ -5008,16 +5028,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurguyu o yöndeki sonraki bağlantıya, düğmeye veya alana taşır; yoksa sayfayı kaydırır. İmleçle, kaydırma imleci taşır, kenarlar sayfayı kaydırır."
-          }
-        }
-      }
-    },
-    "Move to Front" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Başa Taşı"
           }
         }
       }
@@ -11220,6 +11230,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sayfalar yerinde açılır"
+          }
+        }
+      }
+    },
+    "tiles.move.dropped" : {
+      "comment" : "VoiceOver, when a carried tile is dropped; the first %@ is its title, the second its place",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dropped. %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bırakıldı. %2$@"
+          }
+        }
+      }
+    },
+    "tiles.move.lifted" : {
+      "comment" : "VoiceOver, when Move lifts a tile; %@ is its title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving %@. Swipe or press the arrows to move it, then press Select."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ taşınıyor. Taşımak için kaydırın ya da oklara basın, sonra Seç düğmesine basın."
+          }
+        }
+      }
+    },
+    "tiles.move.place" : {
+      "comment" : "VoiceOver, a carried tile's place; the first number is its place, the second how many tiles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place %1$lld of %2$lld."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld içinde %1$lld. sıra."
           }
         }
       }

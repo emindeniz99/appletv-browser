@@ -451,6 +451,17 @@ new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
 
+The bookmarks' order is the stored list's order. Favourites are the
+bookmarks marked so, in that order, so a move permutes the favourites among
+their own places and every other bookmark keeps its place; Bookmarks' own
+section moves the others the same way and leaves the favourites where they
+are (`FavoriteOrder`, `LibraryStore.moveFavorite` and `moveBookmark`). The
+TV's Move writes each step it carries a tile, and the phone's reorder writes
+its one move ([engine.md](engine.md#move-on-a-grid-of-tiles)); the save
+follows a second after the last change, as for every bookmark edit, and the
+profile's iCloud copy takes the list as saved ([iCloud](#icloud)). A move
+changes no size, so it is never refused for lack of room.
+
 A favourite with its site's large icon keeps three more fields in its
 record (`FavoriteIcon` in BrowserCore, one-letter keys): the icon's file
 name (16 hex digits), the site's colour (`#rrggbb`) and its short name (30

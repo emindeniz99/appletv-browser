@@ -417,10 +417,15 @@ public struct AgentSnapshot: Sendable, Equatable {
     }
 
     /// A short name for a controller's type: `UIHostingController<ModifiedContent<SettingsView, …>>`
-    /// becomes `SettingsView`.
+    /// becomes `SettingsView`. The app's own subclass of the hosting controller, `TileCarryHost`
+    /// (every panel's host), is a wrapper too: the phone and the e2e checks know a screen by its
+    /// view's name, and reading "TileCarryHost" for All Tabs failed the e2e's All Tabs check.
     public static func shortTypeName(_ name: String) -> String {
         var rest = Substring(name)
-        let wrappers = ["UIHostingController<", "ModifiedContent<", "Optional<", "SwiftUI."]
+        let wrappers = [
+            "UIHostingController<", "TileCarryHost<", "Browser.TileCarryHost<", "ModifiedContent<", "Optional<",
+            "SwiftUI.",
+        ]
         var changed = true
         while changed {
             changed = false
