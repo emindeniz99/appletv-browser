@@ -14,6 +14,15 @@ enum ToolbarPath {
     /// and then, 2026-11-07), with focus on the address.
     @MainActor
     static func raise(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // A menu that hangs from the toolbar (the page menu, Share) and that Back just closed is still
+        // on screen for a moment, with focus in it. A Play/Pause pressed then was lost, focus came
+        // back to the menu's button, and the next press, meant to raise the toolbar, opened the
+        // sidebar (StorageSurvivalTests, docs/bugs/2026-11-15-ui-storage-survival-play-pause-address.md).
+        let menu = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'page.' OR identifier BEGINSWITH 'share.'")).firstMatch
+        _ = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: menu)],
+            timeout: 3)
         // Already up: another Play/Pause would go on in the cycle and take it away. After a screen
         // closes over the start page UIKit first puts focus back on the toolbar control it was
         // opened from, and the app moves it to the shelves 0.35 s later
