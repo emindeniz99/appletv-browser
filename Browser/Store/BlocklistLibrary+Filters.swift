@@ -191,7 +191,7 @@ extension BlocklistLibrary {
         rebuildLists()
         NotificationCenter.default.post(name: Self.filtersDidChange, object: nil)
         apply()
-        refreshIfDue()
+        refreshIfDue(startedBy: .owner)
     }
 
     // MARK: Trusted rules of lists added by address
