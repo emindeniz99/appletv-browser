@@ -1612,8 +1612,14 @@ gets.
 
 AVKit's `AVPlayerViewController`, unchanged: the system's transport bar,
 content tabs, subtitles, audio and Picture in Picture. The app adds menus
-only through AVKit's own extension points (Subtitles, Speed). Nothing of
-ours is drawn over the video, and the toolbar and pill are hidden.
+and buttons only through AVKit's own extension points (Skip Back and Skip
+Forward 10 Seconds, Subtitles, Speed). Nothing of ours is drawn over the
+video, and the toolbar and pill are hidden.
+
+**A page's video in full screen** (its own, or enlarged in the page) skips
+10 s with Left and Right, as a click on the clickpad's edge does in the TV
+app; a toast says where it is ("0:52 / 3:00"). There is no scrubbing: the
+site's player has its own timeline, and the browser draws none over it.
 
 ### Top Shelf
 

@@ -189,6 +189,17 @@
         }
       }
     },
+    "%@ behind live" : {
+      "comment" : "A live stream's position",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı yayının %@ gerisinde"
+          }
+        }
+      }
+    },
     "%@ deleted." : {
       "localizations" : {
         "tr" : {
@@ -5010,6 +5021,17 @@
         }
       }
     },
+    "Live" : {
+      "comment" : "A live stream at its newest point",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "tr" : {
@@ -8129,6 +8151,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklamı Atla"
+          }
+        }
+      }
+    },
+    "Skip Back 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye Geri Atla"
+          }
+        }
+      }
+    },
+    "Skip Forward 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye İleri Atla"
           }
         }
       }

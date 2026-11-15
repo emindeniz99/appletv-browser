@@ -1476,6 +1476,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
+    /// The video on screen for Left and Right to skip (C19): in page full screen (`fullScreen`) the
+    /// full-screen element's video, else the in-page enlarged one. Asked in the main frame and in
+    /// each frame that reported media, since a player in another origin's frame goes full screen in
+    /// its own document; the largest that answers wins. Nil when no frame shows one.
+    func screenVideo(fullScreen: Bool) async -> (state: MediaSeek.State, frame: WebKitFrameInfo?)? {
+        guard let webView else { return nil }
+        let frames: [WebKitFrameInfo?] = [nil] + mediaFrames.values.filter { !$0.isMainFrame }
+        var best: (state: MediaSeek.State, frame: WebKitFrameInfo?)?
+        for frame in frames {
+            let json = await webView.evaluateIsolated(PageScripts.screenVideo(fullScreen: fullScreen), in: frame)
+            guard let state = MediaSeek.State(json: json) else { continue }
+            if best == nil || state.area > best?.state.area ?? 0 { best = (state, frame) }
+        }
+        return best
+    }
+
+    /// Moves the video `screenVideo` found in `frame` to `time`; false when it has gone.
+    func seekScreenVideo(to time: Double, in frame: WebKitFrameInfo?) async -> Bool {
+        await webView?.evaluateIsolated(PageScripts.seekScreenVideo(to: time), in: frame) == "1"
+    }
+
     /// Plays or pauses the page's media as its media session's handler does, in the frame whose
     /// session last got a command: puts back a Play/Pause press the app saw second
     /// (`MediaDoublePress.pressReachedApp`).

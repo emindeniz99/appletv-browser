@@ -1,0 +1,123 @@
+//
+//  MediaSeek.swift
+//  BrowserCore
+//
+//  Skipping a video back or forward by a step, as Apple's TV app does with a click on the
+//  clickpad's left or right edge: Left and Right over a page's video in full screen (C19), and the
+//  native player's Back 10 Seconds and Forward 10 Seconds buttons (C12). The step stays within
+//  what the video can reach: 0 to its duration, or for a live stream, which has no duration, only
+//  the range it can seek in, and nothing when it has none.
+//
+
+import Foundation
+
+public enum MediaSeek {
+    /// The TV app's skip, and AVKit's own Left and Right in the native player.
+    public static let step: Double = 10
+
+    /// A span of the media that can be reached by seeking (`HTMLMediaElement.seekable`,
+    /// `AVPlayerItem.seekableTimeRanges`), in seconds.
+    public struct Range: Equatable, Sendable {
+        public var start: Double
+        public var end: Double
+
+        public init(start: Double, end: Double) {
+            self.start = start
+            self.end = end
+        }
+    }
+
+    /// Where a video stands, as the page or the player reports it.
+    public struct State: Equatable, Sendable {
+        public var time: Double
+        /// Nil while unknown and for a live stream.
+        public var duration: Double?
+        public var seekable: [Range]
+        /// The video's area on screen in CSS pixels squared: among frames that each answer, the
+        /// largest is the one full screen shows.
+        public var area: Double
+
+        public init(time: Double, duration: Double?, seekable: [Range] = [], area: Double = 0) {
+            self.time = time
+            self.duration = duration
+            self.seekable = seekable
+            self.area = area
+        }
+
+        /// The page script's answer (`PageScripts.screenVideo`): `{"time": 12.5, "duration": 30,
+        /// "seekable": [[0, 30]], "area": 2073600}`, with a duration of null (or not finite) for a
+        /// live stream. Nil for anything else, an empty answer included: no video.
+        public init?(json: String?) {
+            guard let data = json?.data(using: .utf8),
+                let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                let time = (object["time"] as? NSNumber)?.doubleValue, time.isFinite
+            else { return nil }
+            let duration = (object["duration"] as? NSNumber)?.doubleValue
+            let ranges = (object["seekable"] as? [[NSNumber]] ?? []).compactMap { pair -> Range? in
+                guard pair.count == 2 else { return nil }
+                let start = pair[0].doubleValue
+                let end = pair[1].doubleValue
+                return start.isFinite && end.isFinite && end >= start ? Range(start: start, end: end) : nil
+            }
+            let area = (object["area"] as? NSNumber)?.doubleValue ?? 0
+            self.init(
+                time: time, duration: duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }, seekable: ranges,
+                area: area.isFinite ? area : 0)
+        }
+    }
+
+    /// The time a skip of `seconds` (negative goes back) lands on, or nil when the video cannot
+    /// move that way: already at 0 or at its end, or a live stream with nothing to seek in.
+    ///
+    /// - A video with a duration stays within 0 and its duration: a skip near the end goes to the
+    ///   end, as the TV app's does.
+    /// - A live stream (no duration) stays within the span its seekable ranges cover, from the
+    ///   first start to the last end; with none, it does not move at all, since setting its time
+    ///   would only make the player jump or stall.
+    public static func target(_ state: State, by seconds: Double) -> Double? {
+        guard state.time.isFinite, seconds.isFinite, seconds != 0 else { return nil }
+        let low: Double
+        let high: Double
+        if let duration = state.duration {
+            low = 0
+            high = duration
+        } else {
+            guard let first = state.seekable.map(\.start).min(), let last = state.seekable.map(\.end).max(),
+                last > first
+            else { return nil }
+            low = first
+            high = last
+        }
+        let target = min(max(state.time + seconds, low), high)
+        // Less than a frame away: at an end already, nothing to do.
+        return abs(target - state.time) < 0.01 ? nil : target
+    }
+
+    /// A live stream's newest reachable second (the end of its last seekable range), to say how far
+    /// behind live a skip left it; nil for a video with a duration or nothing to seek in.
+    public static func liveEdge(_ state: State) -> Double? {
+        state.duration == nil ? state.seekable.map(\.end).max() : nil
+    }
+
+    /// What Left or Right does over a page's video in full screen: skip back or forward by
+    /// `step`, unless the arrows are what moves the pointer (Click Only, Drag mode), where they
+    /// keep that job. Up and Down keep theirs. Nil when the arrow keeps its page action.
+    public static func arrowSkip(_ direction: LinkDirection?, arrow: ArrowPress, videoFullScreen: Bool) -> Double? {
+        guard videoFullScreen, arrow != .movePointer else { return nil }
+        switch direction {
+        case .left: return -step
+        case .right: return step
+        default: return nil
+        }
+    }
+
+    /// A position as the TV shows one: "0:42", "12:05", "1:02:03".
+    public static func clock(_ seconds: Double) -> String {
+        let total = seconds.isFinite ? Int(max(0, seconds).rounded(.down)) : 0
+        let hours = total / 3600
+        let minutes = total / 60 % 60
+        let secs = total % 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, secs) : String(format: "%d:%02d", minutes, secs)
+    }
+}
