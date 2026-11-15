@@ -2250,6 +2250,24 @@ background task gets, and a task the system ends mid-conversion starts
 over. Refreshing runs at launch, on coming back to the front, and when a
 list is turned on or off.
 
+#### Which network lane a refresh uses
+
+A refresh the app starts by itself (at launch, on coming back to the front,
+when a profile opens, when the system's reduced-resource preference ends)
+has no one waiting for it, and it downloads megabytes at the moment the
+owner starts a page. Its requests are sent with
+`networkServiceType = .background` (`BlocklistLibrary.fetch`), so they give
+way to the page. A refresh the owner starts (turning a list on or off, or
+adding, removing or switching a list added by address, from Settings or the
+phone) keeps the default lane: `refreshIfDue(startedBy: .owner)`. `RefreshLane`
+in BrowserCore decides it, and its tests cover each case: refreshes do not
+overlap, so an owner's request that joins a running refresh lifts the rest of
+that run to the default lane, and the next run starts in the background again.
+The lane is set on each request, not on the session, because one session
+serves both kinds and a request's own value takes precedence over the
+session's. Not measured on the TV: the effect shows only while a page loads
+during a refresh.
+
 ### Block lists and profiles
 
 Which lists are on, Block Ads & Trackers and the sites with blocking off

@@ -94,6 +94,8 @@ final class BlocklistLibrary {
     /// blocking on.
     @ObservationIgnored private var attachedProfile: String?
     @ObservationIgnored private let session = URLSession(configuration: .browserEphemeral)
+    /// The lane the running refresh's downloads use: background unless the owner asked for it.
+    @ObservationIgnored private var lane = RefreshLane()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A refresh was asked for while one ran (a list turned on or off): run again after it.
     @ObservationIgnored private var refreshAgain = false
@@ -302,7 +304,7 @@ final class BlocklistLibrary {
         choices = changed
         profileDefaults.set(try? JSONEncoder().encode(choices), forKey: Self.choicesKey)
         apply()
-        refreshIfDue()
+        refreshIfDue(startedBy: .owner)
     }
 
     /// WebKit rules the list makes on its own, as measured when the app was built.
@@ -461,7 +463,14 @@ final class BlocklistLibrary {
 
     /// Fetches what is past its interval: the catalogs, and the lists once there is a converter.
     /// `WBBlocklistExpiry` (a launch argument, in seconds) shortens every interval for testing.
-    func refreshIfDue() {
+    ///
+    /// The downloads of a refresh the app starts by itself go in the background lane
+    /// (`networkServiceType = .background`), so they give way to a page the owner is loading; one
+    /// the owner starts (`.owner`: a list turned on or added, from Settings or the phone) keeps the
+    /// default lane. An owner's request that joins a running refresh lifts the rest of it
+    /// (`RefreshLane`).
+    func refreshIfDue(startedBy starter: RefreshStarter = .app) {
+        lane.requested(by: starter)
         guard refreshTask == nil else {
             refreshAgain = true
             return
@@ -473,6 +482,7 @@ final class BlocklistLibrary {
                 if converter != nil { await refreshLists() }
             } while refreshAgain
             activity = nil
+            lane.finished()
             refreshTask = nil
         }
     }
@@ -813,6 +823,7 @@ final class BlocklistLibrary {
         allowsHTTP: Bool = false
     ) async -> BlocklistRefresh.Response {
         var request = URLRequest(url: url, timeoutInterval: 30)
+        request.networkServiceType = lane.networkServiceType
         if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
         if let ifModifiedSince { request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since") }
         do {

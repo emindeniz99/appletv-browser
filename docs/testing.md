@@ -614,6 +614,20 @@ agents running, so only roughly); an idle iPhone simulator's footprint was
 6.0 to 7.3 GB. On a 16 GB Mac shared with builds, one idle simulator is the
 limit.
 
+**Key presses.** A booted Apple TV simulator sometimes stops taking `axe key`
+presses until it reboots, while the agent channel still works
+(`docs/bugs/2026-11-15-sim-stops-taking-key-presses.md`). A new claim of one
+(not a renewal, which would put Settings in front of the holder's app)
+launches tvOS's Settings app, which needs none of ours, presses Down (then
+Up) with `axe key` and compares `axe describe-ui` before and after (an idle
+tree does not change; a moved focus does), then closes Settings. Output:
+`<name> takes key presses`. When neither press changed the screen the claim
+says `<name> does not take key presses: rebooting it`, shuts the simulator
+down, slims it again, boots it and checks once more; if it is still deaf it
+says so and hands it out anyway, with the advice to `release --erase`. It
+adds about 5 to 10 s to a claim. Without `axe`, or when the tree cannot be
+read, it checks nothing and says so. The iPhone simulator is not checked.
+
 To open a page from the Mac, use the app's URL scheme (the URL is
 percent-encoded):
 
@@ -1972,6 +1986,21 @@ Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not
 connect from a hidden page), and each page gets a new storage, so every
 step starts unpaired.
+
+**What e2e-secure leaves behind.** Checks 7 and 7b give profiles PINs, and the
+run makes test profiles (`Test e2e5ec00`, `Test e2eb4c00`, `Test e2ede1e0`, and
+`E2E <n>` from `checkManage`). However the run ends (checks passed or
+failed, an exception, Ctrl-C or a terminate), its exit handler runs
+`scripts/remote/e2e-secure-cleanup.mts --sim <sim-udid>` in a process of its
+own: it launches the app in the default profile with `-WBProfilePIN none`
+and deletes those test profiles from the phone's side, and prints one
+`CLEANUP` line. After a kill that never reached the handler, run it by hand,
+or just run e2e-secure again: its first check, "the default profile has no PIN
+to start with", clears a leftover PIN the same way and prints a `NOTE` line
+saying so. A deleted profile stays under Recently Deleted (the phone has no
+Delete Now; the app drops old entries when it needs room, and releasing a pool
+simulator resets it all).
+Cause and history: `docs/bugs/2026-11-15-e2e-secure-leaves-profile-pin.md`.
 
 A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`)
 gives the same page an HTTPS address an iPhone can open; launch the app

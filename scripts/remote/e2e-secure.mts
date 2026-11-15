@@ -54,6 +54,7 @@ import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { bundleID } from '../bundle-id.mts';
+import { cleanUp } from './e2e-secure-cleanup.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -109,7 +110,14 @@ function check(name: string, ok: boolean, detail: string | number = '') {
 }
 // The app is closed however the run ends, an exception included: a test app left running holds one
 // of the remote's three ports for every other simulator.
+// A PIN on the default profile and the test profiles are taken away first, in a process of their own
+// (e2e-secure-cleanup.mts): an exit handler cannot wait for the phone's answers. Ctrl-C and a
+// terminate come here too. The next run also clears a PIN it finds (below), after a kill.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(130));
 process.on('exit', () => {
+  try { execFileSync(process.execPath, [join(here, 'e2e-secure-cleanup.mts'), '--sim', sim!], { stdio: 'inherit', timeout: 180000 }); } catch {
+    console.log('CLEANUP  did not finish: run bun scripts/remote/e2e-secure-cleanup.mts --sim <udid>');
+  }
   try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
 });
 /** The summary and the exit status; `early` when a check the rest depends on failed. */
@@ -147,14 +155,15 @@ timing.section('launch');
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
-relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+const startArgs = [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
   '-WBProfile', 'default',
   // Half time: the auto-answers come after 2.5 s instead of 5, and the code on screen still lasts
   // 30 s, longer than a check takes from reading it to using it.
-  '-WBTestTimeScale', '0.5']);
+  '-WBTestTimeScale', '0.5'];
+relaunch(sim, bundle, startArgs);
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : `no answer on ${ports.join('/')}`);
@@ -191,6 +200,18 @@ check('the TV runs the secure transport with a certificate in use and the next o
   JSON.stringify(secure));
 if (!secure) finish(true);
 await watcher.until(() => true);
+// A PIN on the default profile, left by a run that was killed: this launch's phone starts locked and
+// every check would fail at the PIN. Remove it the way `-WBProfilePIN none` does, and say so.
+if (watcher.state?.phoneLocked) {
+  console.log('NOTE  the default profile has a PIN left by an earlier run: removing it (-WBProfilePIN none)');
+  relaunch(sim, bundle, [...startArgs, '-WBProfilePIN', 'none']);
+  watcher.close();
+  watcher.state = null;
+  await findPort('127.0.0.1', 20000, token);
+  await watcher.open();
+  await watcher.until(() => true);
+}
+check('the default profile has no PIN to start with', !watcher.state?.phoneLocked);
 
 // ---- The phone: a WKWebView ----------------------------------------------------------------------
 
