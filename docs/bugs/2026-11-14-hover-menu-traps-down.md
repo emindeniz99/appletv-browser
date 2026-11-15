@@ -1,6 +1,6 @@
 # A hover menu opened by the ring traps Down
 
-Status: open
+Status: fixed (38e3069)
 
 Found in the owner's site trial (2026-11-14, tvOS 27.2 simulator, main
 `2648f83`). The ring places the hidden pointer on its element so hover
@@ -21,7 +21,7 @@ the hidden pointer while the ring shows), so that a `:hover` menu opens and
 the next arrow can move into it (`docs/engine.md`, Smart focus). The scan
 then lists the open menu's items like any other targets.
 
-## Why it is still open
+## Why it was left open
 
 Left open on `fix/smart-focus-trial` on purpose: the rule changes how
 every Select works in smart focus, and it needs the owner's choice. The
@@ -62,3 +62,36 @@ then A, if the trial shows menus that matter and open only on hover.
 Next: the owner picks A or B; then a fixture with a hover dropdown in a
 bar above a grid, and a test that Down from the trigger reaches the grid in
 one press.
+
+## Fix
+
+The owner chose A (2026-11-15). The ring no longer hovers its element
+as it moves: `hoverPoint` returns nothing in smart focus unless Select
+has put WebKit's mouse on the ring's element. Select on an element the
+mouse is not over scans the page with `hoverBase` (each frame keeps its
+targets as what was there, and the ring's element as the trigger), moves
+the mouse there, waits `LinkHover.settle` (0.2 s) and scans again;
+`PageFunctions.linkHoverMarks` marks every target that was not there. If
+a marked target is on screen in the trigger's frame (`LinkHover.opened`),
+Select clicks nothing, and the mouse follows the ring on the trigger and
+among the marked targets (`followLinkHover`); any other move sends it off
+the page and the menu closes. Select where the mouse already is (the
+trigger again, an item of the open menu) clicks at once. The click
+itself is unchanged.
+
+Measured in the tvOS 27.2 simulator: Select on a plain link now clicks
+about 0.23 s later than before (median of 8 Selects in `LinkModeTests`,
+229 to 246 ms: the wait 210 ms, the hover call 10 to 28 ms, each scan 1
+to 9 ms on the test server's small pages).
+
+Tests (five of the six UI tests failed before the fix, Down landing on
+"Menu item 1"; the plain link's, which checks the click still happens,
+passed before and after): `LinkModeTests` on `/links?kind=hover-menu`:
+`testDownPassesAHoverMenuInOnePress`, `testSelectOpensAHoverMenuAndDownEntersIt`,
+`testLeavingAHoverMenuClosesIt`, `testSecondSelectClicksTheTrigger`,
+`testPlainLinkClicksOnTheFirstSelect`; on `/links?kind=hover-preview`,
+`testHoverPreviewTakesTwoSelectsOnlyWhenATargetAppears`: a card whose
+hover shows only a caption clicks on the first Select, one whose hover
+shows a preview player takes two. Package: `LinkHoverMarksTests`,
+`LinkHoverTests`, `LinkTargetsTests.hoverMarks`. Not checked on the TV
+or on the owner's site.
