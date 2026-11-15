@@ -62,5 +62,12 @@ page here); the native player and Picture in Picture keeping theirs (the
 simulator has no Picture in Picture); the ten-minute cap in the app (only
 the unit tests).
 
+Found on the way: Play/Pause over a page whose media plays pauses it
+before it raises the toolbar, so a tab left through the toolbar is not
+"left playing" and is freed when idle. That is the rule working; the UI
+test leaves its tab with Select instead.
+
 Commits: `a5a430b` (crash reload budget), `bd622db` (idle tabs),
-`37200ed` (WebGPU probe), `af7903e` (crash docs).
+`37200ed` (WebGPU probe), `af7903e` (crash docs), `f0d5d08` (a closed
+shown tab no longer resets another tab's idle record), `01b20b3` (the UI
+test leaves with Select).
