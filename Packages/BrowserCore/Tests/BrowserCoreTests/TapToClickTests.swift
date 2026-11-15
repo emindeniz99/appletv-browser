@@ -167,9 +167,23 @@ import Testing
 
     @Test("Taps act in Pointer and smart focus, never in Click Only or while dragging")
     func modes() {
-        #expect(TapToClick.acts(in: .pointer, isDragging: false))
-        #expect(TapToClick.acts(in: .smartFocus, isDragging: false))
-        #expect(!TapToClick.acts(in: .clicksOnly, isDragging: false), "Click Only keeps the surface for presses")
-        #expect(!TapToClick.acts(in: .pointer, isDragging: true), "in Drag mode Select drops the grab")
+        #expect(TapToClick.acts(in: .pointer, isDragging: false, isMediaPlaying: false))
+        #expect(TapToClick.acts(in: .smartFocus, isDragging: false, isMediaPlaying: false))
+        #expect(
+            !TapToClick.acts(in: .clicksOnly, isDragging: false, isMediaPlaying: false),
+            "Click Only keeps the surface for presses")
+        #expect(
+            !TapToClick.acts(in: .pointer, isDragging: true, isMediaPlaying: false), "in Drag mode Select drops the grab")
+    }
+
+    /// A thumb resting on the clickpad during a film taps by accident, and a tap on the page clicks
+    /// the video (often a pause). So while the page's own media plays no tap clicks, with the
+    /// pointer or in smart focus; once it is paused, taps click again (owner, 2026-11-15).
+    @Test("No tap clicks the page while its media plays; paused media takes taps again")
+    func playingMedia() {
+        for mode in [SitePointerMode.pointer, .smartFocus] {
+            #expect(!TapToClick.acts(in: mode, isDragging: false, isMediaPlaying: true), "\(mode) over playing media")
+            #expect(TapToClick.acts(in: mode, isDragging: false, isMediaPlaying: false), "\(mode) over paused media")
+        }
     }
 }

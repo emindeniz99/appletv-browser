@@ -2104,14 +2104,20 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Tap to Click: a tap on a page does what Select does there, a click at the pointer or the
-    /// highlighted element in smart focus (`TapToClick.acts`). Everywhere else the touch never
-    /// reached here (`touchesBegan`) or something came up meanwhile, and only a press selects:
-    /// the toolbar, the sidebar, menus, panels and the PIN pad are the system's focus engine.
+    /// highlighted element in smart focus (`TapToClick.acts`), but not while the page's own media
+    /// plays (its reports, `isPlayingMedia`), so a resting thumb cannot pause the film. Everywhere
+    /// else the touch never reached here (`touchesBegan`) or something came up meanwhile, and only
+    /// a press selects: the toolbar, the sidebar, menus, panels and the PIN pad are the system's
+    /// focus engine.
     private func handleTouchTap(_ verdict: TapToClick.Verdict) {
         PressLog.note("Touch lifted: \(verdict)")
+        let isMediaPlaying = currentTab?.isPlayingMedia == true
         guard verdict == .tap, !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage,
-            TapToClick.acts(in: pageMode, isDragging: mode == .drag)
-        else { return }
+            TapToClick.acts(in: pageMode, isDragging: mode == .drag, isMediaPlaying: isMediaPlaying)
+        else {
+            if verdict == .tap, isMediaPlaying { PressLog.note("Tap to Click: page media plays, no click") }
+            return
+        }
         PressLog.note("Tap to Click: Select")
         handleSelectTap()
     }

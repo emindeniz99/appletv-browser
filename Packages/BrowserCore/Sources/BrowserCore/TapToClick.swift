@@ -40,9 +40,10 @@ public struct TapToClick: Sendable {
     /// The page modes where a tap does what Select does. Pointer: a click at the pointer. Smart
     /// focus: the highlighted element, or the highlight shown again (owner, 2026-11-15). Not
     /// Click Only, where the surface is for presses alone, and never Drag mode, where Select
-    /// drops what is held.
-    public static func acts(in mode: SitePointerMode, isDragging: Bool) -> Bool {
-        guard !isDragging else { return false }
+    /// drops what is held. Never while the page's own video or audio plays (owner, 2026-11-15):
+    /// a thumb resting on the clickpad would pause the film; a press still does what it did.
+    public static func acts(in mode: SitePointerMode, isDragging: Bool, isMediaPlaying: Bool) -> Bool {
+        guard !isDragging, !isMediaPlaying else { return false }
         switch mode {
         case .pointer, .smartFocus: return true
         case .clicksOnly: return false
