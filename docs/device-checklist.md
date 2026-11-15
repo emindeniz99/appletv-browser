@@ -682,9 +682,13 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     and Select zooms, a swipe moving the zoomed page. A long or scanned
     document: note how long a page takes to draw. Back returns to the
     page, and the link opens again where the reader was. Play/Pause raises
-    the toolbar over the reader. `/pdf/broken.pdf` says it could not be
-    opened and the app stays up (it crashed CoreGraphics in the simulator
-    before the catalog check).
+    the toolbar over the reader. `/pdf/broken.pdf`, `zeros.pdf`,
+    `no-root.pdf` and `comment-root.pdf` say "Can't Open This PDF" and the
+    app stays up (each crashed CoreGraphics in the simulator; PDF.js draws
+    in the web content process since 2026-11-15). Find on Page from the
+    page menu finds "local test document" in `sample.pdf`. Note how much
+    memory the web content process takes on a large scanned file (Xcode's
+    Debug Navigator, or the log if the process ends).
 
 ## Results
 

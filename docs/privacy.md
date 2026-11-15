@@ -220,6 +220,8 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > General > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
+| The PDF reader's compiled rule list (it blocks the network for the reader's page; it names no site) | `Caches/PDFViewerRules` | tvOS may empty Caches; the next reader compiles it again |
+| A PDF a link opened, while the reader shows it | `tmp/PDFs/`, under a random name | closing the reader, the tab moving on or closing; every launch empties the folder |
 | A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data (the active profile's copy); deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
@@ -484,6 +486,31 @@ origins. Strict Security runs the site's pages in WebKit's lockdown mode,
 without WebAssembly, WebGL, web audio, gamepads, speech or `FileReader`.
 Private tabs follow both choices and can change them for private tabs only
 (see Private tabs).
+
+## The PDF reader
+
+A PDF link's file is downloaded by WebKit in the tab's own session (the
+site's cookies, and a private tab's private store) into `tmp/PDFs/`, which
+every launch empties; the file goes when the reader closes or the tab moves
+on. PDF.js draws it in a web view of the reader's own
+([`engine.md`](engine.md#pdfs)):
+
+- PDF.js is part of the app, from `Vendor/pdfjs/bun.lock`: no request
+  fetches it, at run time or on first use.
+- The reader's page loads only from the app's `wbpdf:` scheme: its own
+  files, PDF.js and the downloaded file. Its Content-Security-Policy and a
+  content rule list block every `http`, `https`, `ws`, `wss` and `ftp`
+  address, from the page and from PDF.js's worker, so a document cannot
+  make the TV request anything. The site is never asked for the file a
+  second time.
+- Each reader's web view has a store of its own in memory, in normal and
+  private tabs alike: nothing the page does is written to disk, and it
+  shares nothing with the tabs.
+- Where the reader stood in each document is in memory only
+  (`PDFPlaces`): normal tabs' for the app's run, private tabs' until the
+  last private tab closes.
+- The diagnostics log gets PDF.js's error for a file it could not open,
+  never a private tab's address.
 
 ## Private tabs
 
