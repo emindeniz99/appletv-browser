@@ -1451,6 +1451,15 @@ What the harness cannot do (simulator, 2026-11-07):
 - A Play/Pause right after a screen change was dropped now and then; the
   tests press once more only when the toolbar does not have focus
   (`ToolbarPath.raise`).
+- Over Settings, and the other panels a page sits under, XCUITest still
+  reports the page as focused: every element of the web view has
+  `hasFocus` (simulator, 2026-11-15). A helper that takes the first focused
+  element, such as `ProfileTests.focusedElement` behind `moveFocus` and
+  `choose`, can get the page instead of the panel's control and press the
+  wrong arrow; in Add Profile it pressed Right 24 times from the page.
+  Follow focus among the panel's own controls instead: by an identifier
+  prefix, as `ProfileTests.pick` does with `profiles.edit.`, or by the
+  focused cell (`ToolbarPath.focusedCell`).
 
 ## Native player, sign-in and certificates
 
