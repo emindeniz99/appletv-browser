@@ -298,6 +298,23 @@ public enum RemoteCommand: Sendable, Equatable {
         }
     }
 
+    /// The one command that `self` and then `next` amount to while both wait for the main thread
+    /// (`RemoteServer` adds them up there), or nil when they must arrive as two. Only moves or
+    /// scrolls that go the same way on both axes add up: the pointer stops at the screen's edge,
+    /// the page at its end, and Scroll at Screen Edges reads each move's direction (`EdgePush`), so
+    /// a push past an edge and the move back from it summed to a push that never ended.
+    public func merged(with next: RemoteCommand) -> RemoteCommand? {
+        func sameWay(_ a: Double, _ b: Double) -> Bool { a == 0 || b == 0 || (a < 0) == (b < 0) }
+        switch (self, next) {
+        case (.move(let x, let y), .move(let dx, let dy)) where sameWay(x, dx) && sameWay(y, dy):
+            return .move(dx: x + dx, dy: y + dy)
+        case (.scroll(let x, let y), .scroll(let dx, let dy)) where sameWay(x, dx) && sameWay(y, dy):
+            return .scroll(dx: x + dx, dy: y + dy)
+        default:
+            return nil
+        }
+    }
+
     private static func number(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         let double = number.doubleValue

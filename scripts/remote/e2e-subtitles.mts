@@ -105,8 +105,16 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
     await page.until("document.querySelector('#subStatus[data-phase=added], #subStatus[data-phase=failed]')", 15000);
     return page.run("const s = document.getElementById('subStatus'); return s ? { phase: s.dataset.phase, code: s.dataset.code } : {};");
   };
+  /** Play Video from the toolbar. A screen opened from the toolbar closes back onto it, so after
+   *  the native player the toolbar may be up already, or the sidebar beside it, where one more
+   *  Play/Pause would take the cycle back to the page
+   *  (docs/bugs/2026-11-15-e2e-subtitles-remove-replay.md). Play/Pause is pressed only while
+   *  Play Video is not on screen, at most twice: page, then toolbar. */
+  const offer = (text: string) => text.includes('[toolbar.pageOffer]');
   const playVideo = async () => {
-    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[toolbar.pageOffer]'));
+    for (let press = 0; press < 2 && !offer(String((await act({ t: 'ui' })).text ?? '')); press++) {
+      await act({ t: 'key', key: 'playpause' }, offer);
+    }
     await act({ t: 'press', id: 'toolbar.pageOffer' });
     return watcher.until((s) => (s.media as Media | null)?.native === true, 15000);
   };
@@ -126,7 +134,13 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
       time >= seconds - 0.1 && time < seconds + 1, `asked ${seconds} s, at ${time.toFixed(2)} s`);
     return time >= 2 && time <= 28 ? Math.floor(time) : null;
   };
-  const click = (id: string) => page.run(`document.getElementById('${id}').click(); return true;`);
+  /** Clicks a control of the Media tab once the panel shows it: the panel draws the card's
+   *  controls a moment after the state that brings them, and a click before that threw and ended
+   *  the run. False when it never shows. */
+  const click = async (id: string) => {
+    await page.until(`document.getElementById('${id}')`, 5000);
+    return page.run(`const control = document.getElementById('${id}'); control?.click(); return !!control;`);
+  };
 
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();
