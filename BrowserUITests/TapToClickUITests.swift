@@ -224,7 +224,7 @@ nonisolated final class TapToClickUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(target) is not in the sidebar")
         for _ in 0..<24 {
             if ToolbarPath.hasFocus(app, target) { return }
-            guard let from = ToolbarPath.focusedCell(app) ?? ToolbarPath.focusedSwitchSegment(app) else { break }
+            guard let from = FocusLook.focusedCell(app) ?? FocusLook.focusedSwitchSegment(app) else { break }
             XCUIRemote.shared.press(target.frame.midY > from.frame.midY ? .down : .up)
             Thread.sleep(forTimeInterval: 0.3)
         }
