@@ -42,6 +42,46 @@ nonisolated final class InstallSheetTests: XCTestCase {
         page.terminate()
     }
 
+    /// A script that grants `unsafeWindow` with `GM_xmlhttpRequest` used to run among the page's
+    /// scripts, where the page could take its bridge (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    /// It now runs in its own world: it sees the page's document but not the page's variables, its
+    /// request goes out under `@connect self` (the frame's host, as WebKit reports it), and the page
+    /// finds no reply hook on its window.
+    @MainActor
+    func testUnsafeWindowWithRequestsRunsInItsOwnWorld() {
+        let profile = ["-WBProfile", "5a5a0003"]
+        let sheet = launch(profile + ["-WBOpenURL", server + "/userscripts/unsafe.user.js"])
+        let install = sheet.buttons["installSheet.install"]
+        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
+        // The Runs In row (or the note under the permissions) says where it runs.
+        let ownWorld = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", "own space", "own space")
+        XCTAssertTrue(
+            sheet.descendants(matching: .any).matching(ownWorld).firstMatch.waitForExistence(timeout: 5),
+            "the sheet does not say the script runs in its own world")
+        // Cancel has focus; Install is the button above it.
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                timeout: 15) == .completed, "the sheet did not close")
+        Thread.sleep(forTimeInterval: 2)
+        sheet.terminate()
+
+        let page = launch(profile + ["-WBOpenURL", server + "/userscripts/unsafe"])
+        XCTAssertTrue(
+            page.staticTexts.matching(
+                NSPredicate(
+                    format: "label CONTAINS %@", "WB unsafeWindow Sample ran: own-world, document shared, xhr 200")
+            ).firstMatch.waitForExistence(timeout: 20), "the script did not run in its own world with its request")
+        XCTAssertTrue(
+            page.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Reply hooks the page sees: 0"))
+                .firstMatch.waitForExistence(timeout: 10), "the page found the script's reply hook")
+        page.terminate()
+    }
+
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }

@@ -237,7 +237,13 @@ struct UserscriptInstallView: View {
                 }
             } footer: {
                 FormNote {
-                    if metadata.grantsUnsafeWindow {
+                    if !UserscriptRuntime.runsInPageWorld(metadata),
+                        metadata.grantsUnsafeWindow || metadata.injectInto == .page
+                    {
+                        Text(
+                            "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables."
+                        )
+                    } else if metadata.grantsUnsafeWindow {
                         Text(
                             "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores."
                         )
