@@ -376,6 +376,9 @@ Apple TV and pushed before the next starts. Open bugs
    with the stored setting values, backups and agent output that carry
    them. The list of what goes, with file and line:
    [`design/2026-11-15-old-input-modes.md`](design/2026-11-15-old-input-modes.md).
+   *First half done (2026-11-15):*
+   [`roadmap/done/2026-11-15-old-input-modes-removed.md`](roadmap/done/2026-11-15-old-input-modes-removed.md).
+   Left: the renames.
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
