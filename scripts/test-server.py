@@ -114,7 +114,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
-            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, behind a cookie, too large"),
+            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages, opened by the page"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
@@ -3544,8 +3544,16 @@ PDF_FILES = {
     "/pdf/sniff": ("application/octet-stream", None),
     "/pdf/members.pdf": ("application/pdf", None),
 }
-# Over the reader's 100 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
-PDF_TOO_LARGE = 101 * 1024 * 1024
+# Over the reader's 30 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
+PDF_TOO_LARGE = 31 * 1024 * 1024
+# The crafted samples of the 2026-11-15 scan (S4): /Root and /Catalog only in comments got past the
+# first catalog check, which searched the whole file, and stopped the app in CoreGraphics. The
+# structure check refuses them (PDFStructure); with -WBPDFNoPreCheck YES (Debug) they reach
+# CoreGraphics, for the crash marker's test.
+PDF_CRAFTED = {
+    "/pdf/comment-root.pdf": b"%PDF-1.4\n%/Root\nthis is not a usable PDF\n%%EOF\n",
+    "/pdf/comment-catalog.pdf": b"%PDF-1.4\ntrailer\n<< /Size 1 >>\n%/Catalog\nstartxref\n0\n%%EOF\n",
+}
 
 
 @route("/pdf")
@@ -3554,6 +3562,15 @@ def pdf_index(handler, query):
     # wherever the highlight starts (PDFReaderTests). ?signin=1 also signs in, as /login does, so
     # members.pdf answers.
     only = query.get("only", [""])[0]
+    # ?auto=<file>: the page sends itself to the PDF after a second, with no click, as a page's
+    # script can; the Open PDF screen then focuses Back.
+    auto = query.get("auto", [""])[0]
+    if re.fullmatch(r"[A-Za-z0-9.-]{1,40}", auto):
+        return page(
+            "A page that opens a PDF",
+            f"<p>This page opens {html.escape(auto)} by itself.</p>"
+            f'<script>setTimeout(() => {{ location.href = "/pdf/{auto}"; }}, 1000)</script>',
+        )
     if re.fullmatch(r"[A-Za-z0-9.-]{1,40}", only):
         return page(
             "One PDF link",
@@ -3568,9 +3585,13 @@ def pdf_index(handler, query):
         ("/pdf/sniff", "Sniffed (octet-stream, no name; the bytes say PDF)"),
         ("/pdf/not-a-pdf.pdf", "Not a PDF (octet-stream, .pdf, HTML bytes)"),
         ("/pdf/broken.pdf", "Broken PDF (application/pdf, not a PDF inside)"),
-        ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
+        ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; refused as broken)"),
+        ("/pdf/comment-root.pdf", "Crafted: /Root only in a comment (stopped the app before the structure check)"),
+        ("/pdf/comment-catalog.pdf", "Crafted: a /Size 1 trailer and /Catalog in a comment (the same)"),
         ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
-        ("/pdf/too-large.pdf", "Too large (101 MB)"),
+        ("/pdf/too-large.pdf", "Too large (31 MB)"),
+        ("/pdf/many-pages.pdf", "Too many pages (1,001 pages)"),
+        ("/pdf?auto=sample.pdf", "A page that opens sample.pdf by itself, with no click"),
     ]
     items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
     return page("PDF links", f"<ul>{items}</ul>")
@@ -4042,8 +4063,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/pdf/not-a-pdf.pdf":
             body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
             return self.send(200, body, "application/octet-stream")
+        if path in PDF_CRAFTED:
+            return self.send(200, PDF_CRAFTED[path], "application/pdf")
+        if path == "/pdf/many-pages.pdf":
+            return self.send(200, make_pdf("Many Pages", 1001), "application/pdf")
         if path == "/pdf/truncated.pdf":
-            # Cut before its cross-reference table and trailer: CoreGraphics rebuilds it.
+            # Cut before its cross-reference table and trailer: CoreGraphics would rebuild it, the
+            # structure check refuses it as broken.
             data = make_pdf("Truncated Document", 3)
             return self.send(200, data[: data.rindex(b"xref")], "application/pdf")
         if path == "/pdf/broken.pdf":
