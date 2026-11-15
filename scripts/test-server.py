@@ -2076,7 +2076,7 @@ READER_TEXT = {
         "footer": "About this site",
     },
     "tr": {
-        "title": "Kuzey kıyısının deniz fenerleri",
+        "title": "Kuzey kıyısının eski deniz fenerleri",
         "byline": "Haber Masası",
         "lede": "Kuzey kıyısı boyunca hâlâ on bir deniz feneri ayakta duruyor. Çoğunun artık bir bekçiye ihtiyacı yok, ama her biri her gece yanıyor ve denizciler hâlâ onlara bakarak yön buluyor.",
         "paragraphs": [
@@ -2112,8 +2112,9 @@ def reader_article(handler, query):
     # An article for Reader (docs/test-pages.md): a title, a byline, a picture with a caption,
     # headings, a list, a quotation and links, inside a page full of what Reader leaves out (a fixed
     # bar, navigation, advertisements, related links, a footer). ?lang=tr is the Turkish article;
-    # ?part=2 the second part. The title says where the page is scrolled ("| top", "| scrolled
-    # 1840"), so a UI test can tell that Back from Reader put the page back where it was.
+    # ?part=2 the second part. Once scrolled, the title says where ("| scrolled 1840"), so a UI test
+    # can tell that Back from Reader put the page back where it was. At the top it is the plain
+    # title: Readability keeps a title of four words or fewer whole, separator and all.
     lang = "tr" if query.get("lang", [""])[0] == "tr" else "en"
     t = READER_TEXT[lang]
     part = query.get("part", ["1"])[0]
@@ -2146,7 +2147,7 @@ def reader_article(handler, query):
     )
     script = (
         "<script>(function(){var base=document.title;function report(){var y=Math.round(window.scrollY/10)*10;"
-        "document.title=base+(y>0?' | scrolled '+y:' | top');}"
+        "document.title=y>0?base+' | scrolled '+y:base;}"
         "window.addEventListener('scroll',report,{passive:true});report();})();</script>"
     )
     related = "".join(f'<li><a href="/reader?related={i}{suffix}">{esc(t["related"])} {i}</a></li>' for i in range(1, 6))

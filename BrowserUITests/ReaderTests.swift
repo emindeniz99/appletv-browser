@@ -8,9 +8,9 @@
 //  reads it, and Play/Pause pauses it as it does a video in the page; Website Settings' Use Reader
 //  Automatically opens the site's articles in Reader by themselves.
 //
-//  The article is the test server's `/reader`, whose title says where the page is scrolled ("| top",
-//  "| scrolled 2460"). Needs the test server, as FocusTransitions does (`mise run ui:only` starts
-//  one). Simulator only.
+//  The article is the test server's `/reader`, whose title says where the page is scrolled
+//  ("| scrolled 2460"; nothing at its top). Needs the test server, as FocusTransitions does
+//  (`mise run ui:only` starts one). Simulator only.
 //
 
 import XCTest
@@ -46,7 +46,7 @@ nonisolated final class ReaderTests: XCTestCase {
         XCUIRemote.shared.press(.menu)
         leaveToolbar(app)
         // Reader starts the article at its top; the page's own title says so.
-        XCTAssertTrue(ToolbarPath.pageTitle(app).hasSuffix("| top"), "Reader did not start at the article's top")
+        XCTAssertFalse(ToolbarPath.pageTitle(app).contains("| scrolled"), "Reader did not start at the article's top")
 
         XCUIRemote.shared.press(.menu)
         Thread.sleep(forTimeInterval: 1)
