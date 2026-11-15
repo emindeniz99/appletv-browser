@@ -58,7 +58,17 @@ any other list in the two catalogs. Each list keeps its own licence;
 | uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
 | AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |
 
-Several of these have no license, so this repository stays private.
+Two of these state no licence: Peter Lowe's list and AdGuard's Safari
+catalog. Neither is in this repository, so the source can be public:
+`Browser/Resources/Blocklists/` is git-ignored, and
+`scripts/blocklists/build.sh` fetches and converts every list on the
+machine that builds the app (the build fails when they are missing). A
+built app is different. It bundles the converted rules of every list above
+and both catalogs, so a build handed to anyone else (TestFlight, the App
+Store, a shared build) would distribute the two with no stated licence.
+That needs a decision first: leave them out of the bundled set (the app
+can still fetch them when the user turns them on), get their authors'
+permission, or bundle no lists and fetch them at first launch.
 
 ## Also looked at
 
