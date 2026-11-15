@@ -111,6 +111,25 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocusedLabel(app, "Remote Controls Guide", "Settings > Siri Remote after Play/Pause on the guide")
     }
 
+    /// Settings > Siri Remote > Tap to Click is there, and off for a new profile: Apple keeps the
+    /// press for Select because a resting thumb taps by accident, so a tap clicks only for someone
+    /// who chose it (docs/research/2026-11-15-pin-entry-and-clickpad-touch.md, part B). The tap
+    /// itself needs the TV's clickpad, which neither XCUIRemote nor axe can touch; `TapToClick`'s
+    /// unit tests carry the rule.
+    @MainActor
+    func testTapToClickIsOffByDefault() {
+        let app = launch(page: "/find")
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Siri Remote")
+        let row = NSPredicate(
+            format: "hasFocus == true AND (label == 'Tap to Click' OR label BEGINSWITH 'Tap to Click,')")
+        XCTAssertTrue(pressDown(app, until: row, presses: 12), "Siri Remote has no Tap to Click row")
+        let toggle = app.descendants(matching: .any).matching(identifier: "settings.tapToClick").firstMatch
+        XCTAssertTrue(toggle.exists, "the row lost its identifier")
+        if (toggle.value as? String) != "0" { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertEqual(toggle.value as? String, "0", "Tap to Click is on for a new profile")
+    }
+
     /// Settings > Siri Remote > Remote Controls Guide, titled with the row's name.
     @MainActor
     private func openControlsGuide(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
