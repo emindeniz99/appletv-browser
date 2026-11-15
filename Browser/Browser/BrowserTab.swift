@@ -81,6 +81,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var blockedCount = 0
     /// Counts each blocked load once, however many lists blocked it.
     @ObservationIgnored private var blockedLoads = BlockedLoadCounter()
+    /// Which compiled lists blocked the last few loads, so a blocked page can say which list
+    /// stopped it (`PageBlocker`, C25). Memory only.
+    @ObservationIgnored private var blockReports = BlockReports()
     private(set) var isReaderActive = false
     private(set) var lastError: String?
     /// Why the page is not on screen: a load that failed, or a web content process that ended
@@ -1528,10 +1531,51 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         typedInput = nil
-        failure = PageFailure(
-            domain: nsError.domain, code: nsError.code,
-            address: nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? pendingURL ?? url)
+        let address = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? pendingURL ?? url
+        guard PageFailure.reason(domain: nsError.domain, code: nsError.code) == .blocked else {
+            failure = PageFailure(domain: nsError.domain, code: nsError.code, address: address)
+            delegate?.tabDidUpdate(self)
+            return
+        }
+        showBlockedPage(at: address)
+    }
+
+    /// A block list or My Filters stopped the main document: the error screen says which, from
+    /// the lists WebKit reported for the address just before the failure, and offers Allow This
+    /// Website (C25). My Filters' own line is looked up after the screen shows.
+    private func showBlockedPage(at address: URL?) {
+        let blocker = PageBlocker.named(
+            reported: blockReports.lists(for: address), compiled: ContentBlocker.compiledLists,
+            lists: BlocklistLibrary.shared.lists, extensionName: ExtensionRules.extensionName(forRuleList:))
+        let blocked = PageFailure(reason: .blocked, address: address, blocker: blocker)
+        failure = blocked
+        // Group names only: a list's title is public, but My Filters' rule may name a site.
+        let names = blocker.groups.map(\.name) + (blocker.extensions.isEmpty ? [] : ["an extension"])
+        Diagnostics.log(
+            .navigation,
+            "Blocked the page \(DiagnosticsLog.page(address, isPrivate: isPrivate)) by "
+                + (names.isEmpty ? "a list WebKit did not name" : names.joined(separator: ", ")))
         delegate?.tabDidUpdate(self)
+        guard blocker.byMyFilters, let address else { return }
+        Task { [weak self] in
+            guard let rule = await BlocklistLibrary.shared.myFiltersRule(blocking: address) else { return }
+            guard let self, self.failure == blocked else { return }
+            var named = blocker
+            named.myFiltersRule = rule
+            self.failure = PageFailure(reason: .blocked, address: address, blocker: named)
+            self.delegate?.tabDidUpdate(self)
+        }
+    }
+
+    /// Allow This Website on the blocked page: blocking goes off for the blocked address's site
+    /// (the switch of Block Ads on This Site; in a private tab, for private tabs only), and the
+    /// address loads again. Returns the site, for the browser's toast.
+    func allowBlockedSite() -> String? {
+        guard let failed = failure, let site = failed.siteToAllow, let address = failed.address else { return nil }
+        ContentBlocker.setBlocking(false, for: address, isPrivate: isPrivate)
+        resetBlockedCount()
+        load(address)
+        return site
     }
 
     /// A load that did not happen (a userscript's address, which opens the install sheet): the
@@ -1557,6 +1601,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String) {
+        blockReports.record(url: url, list: list)
         blockedLoads.record(url: url.absoluteString, list: list)
         blockedCount = blockedLoads.count
     }
@@ -1776,6 +1821,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         committedPage = webView.url
         redirectGuard.committed(webView.url)
         stoppedRedirect = nil
+        blockReports.reset()
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
         // never lays out at the old site's width first (CSS zoom waits for the load as before).
         if webView.zoomStyle == .reflow, !isReaderActive {

@@ -82,6 +82,16 @@ enum ContentBlocker {
     /// while the first compile after an install or a purge of Caches runs.
     static var activeRuleLists: [WebKitContentRuleList] { isEnabled ? compiled.map(\.list) : [] }
 
+    /// The compiled lists attached now, by WebKit's identifier, with the lists each was made from,
+    /// so a blocked page can name them (`PageBlocker`, C25).
+    static var compiledLists: [PageBlocker.Compiled] {
+        compiled.map { entry in
+            PageBlocker.Compiled(
+                identifier: entry.identifier, group: entry.group.name,
+                listIDs: entry.source?.listIDs ?? entry.group.listIDs)
+        }
+    }
+
     // MARK: Sites with blocking off
 
     private static let offSitesKey = "blocking.offSites"

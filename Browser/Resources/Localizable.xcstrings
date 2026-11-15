@@ -385,6 +385,16 @@
         }
       }
     },
+    "%@ was blocked" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ engellendi"
+          }
+        }
+      }
+    },
     "%@ was not converted (%@): %@. It keeps blocking with the lists it had." : {
       "localizations" : {
         "en" : {
@@ -1515,6 +1525,16 @@
         }
       }
     },
+    "Allow This Website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Web Sitesine İzin Ver"
+          }
+        }
+      }
+    },
     "Allow Trusted Rules?" : {
       "localizations" : {
         "tr" : {
@@ -1956,6 +1976,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ betiğinin açmaya çalıştığı sekme engellendi"
+          }
+        }
+      }
+    },
+    "Blocked by a block list or My Filters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir engelleme listesi ya da Filtrelerim engelledi."
+          }
+        }
+      }
+    },
+    "Blocked by a rule in My Filters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrelerim’deki bir kural engelledi."
+          }
+        }
+      }
+    },
+    "Blocked by one of the %@ lists: %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ listelerinden biri engelledi: %2$@."
+          }
+        }
+      }
+    },
+    "Blocked by the %@ lists." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ listeleri engelledi."
+          }
+        }
+      }
+    },
+    "Blocked by the extension %@. Its own settings decide what it blocks." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ uzantısı engelledi. Neyi engelleyeceğine kendi ayarları karar verir."
+          }
+        }
+      }
+    },
+    "Blocked by the list %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ listesi engelledi."
+          }
+        }
+      }
+    },
+    "Blocked by your rule “%@” in My Filters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrelerim’deki “%@” kuralın engelledi."
           }
         }
       }
@@ -8409,6 +8499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Site, tek bir site için farklı seçim yapabilir."
+          }
+        }
+      }
+    },
+    "This Website Was Blocked" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Web Sitesi Engellendi"
           }
         }
       }
