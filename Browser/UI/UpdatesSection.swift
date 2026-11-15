@@ -34,7 +34,7 @@ struct UpdatesSection: View {
                     "Asks GitHub for the newest version when the app opens. GitHub sees this Apple TV's IP address. Nothing about your pages is sent."
             )
             .accessibilityIdentifier("settings.checkForUpdates")
-            if checker.isOn {
+            if checker.isOn, checker.hasFeed {
                 Button {
                     checker.checkNow()
                 } label: {
