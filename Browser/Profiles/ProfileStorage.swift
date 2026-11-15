@@ -11,7 +11,7 @@
 //
 //  Device-wide data (the profiles list, the phone remote's pairing, the fetched block lists'
 //  state) lives in `ProfileStorage.device`, the device's keep suite; the install marker and the
-//  store format number in the standard suite. Every profile, the default one included, has the
+//  store format numbers in the standard suite. Every profile, the default one included, has the
 //  same layout (`ProfilePaths`, docs/storage.md, Files): the app is unreleased, and the owner
 //  chose a clean layout over keeping the data of earlier builds (2026-11-08, 2026-11-12).
 //
@@ -30,7 +30,7 @@ final class ProfileStorage {
     /// Device-wide data, never a profile's: the profiles list and its switches, the phone
     /// remote's switches and paired phones, the block lists' fetch state, in the device's keep
     /// suite (docs/storage.md, Files). Opened at the first read, which is the launch's first,
-    /// after `removeOldLayout`.
+    /// after `migrateStoredData`.
     static let device: UserDefaults = {
         let copy = caches?.appending(path: ProfilePaths.cachesDeviceKeepCopy)
         let suite = ProfilePaths.deviceSuiteName(bundleID: bundleID)
@@ -46,12 +46,18 @@ final class ProfileStorage {
     let paths: ProfilePaths
     /// The profile's store: history, tabs, videos and add-on values, in its churn and add-on data
     /// suites. Memory for Guest.
-    private(set) lazy var store: BrowserStore = BrowserStore.opened(for: self)
+    private(set) lazy var store: BrowserStore = {
+        self.stampFormat()
+        return BrowserStore.opened(for: self)
+    }()
 
     /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: its keep
     /// suite (`KeepDefaults`), memory for Guest. One instance per suite for the run, so every
     /// writer counts against the same cap.
-    private(set) lazy var defaults: UserDefaults = Self.keepDefaults(for: self)
+    private(set) lazy var defaults: UserDefaults = {
+        self.stampFormat()
+        return Self.keepDefaults(for: self)
+    }()
 
     private static var keepSuites: [String: KeepDefaults] = [:]
 
@@ -167,37 +173,30 @@ final class ProfileStorage {
         ] + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount) {
             UserDefaults.standard.removePersistentDomain(forName: suite)
         }
+        // Last: a number left behind by a kill is harmless, data without one would read as old.
+        StoreMigrations.forget(.profile(id), access: DefaultsAccess())
     }
 
-    /// The store format this build writes (docs/storage.md, Format change), in the standard suite.
-    static let storeFormatKey = "storage.format"
-    static let storeFormat = 2
-
-    /// Once, when the standard suite says an older format (the SwiftData builds wrote none): the
-    /// SwiftData store's suites go, unread, and the app starts empty (owner, 2026-11-12: no
-    /// migration). Damaged data never comes here; a newer format is left alone.
-    static func startEmptyAfterFormatChange() {
-        let found = UserDefaults.standard.integer(forKey: storeFormatKey)
-        guard found < storeFormat else { return }
-        var removed = 0
+    /// The stored data's format, per scope (`StoreMigrations` in BrowserStore; docs/storage.md,
+    /// Migrations): the device's and each profile's number in the standard suite, and the steps
+    /// from each scope's number to this build's, run once. The first storage work of a launch,
+    /// before the device's suite or any profile's is opened. A step that does not finish leaves
+    /// the scope's data and number as they were, for the next launch; a newer number is left
+    /// alone.
+    static func migrateStoredData() {
         let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
         let files = (preferences.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }) ?? []
         let suites = Set(files.map { ($0 as NSString).deletingPathExtension })
-        var old = ProfilePaths.swiftDataDeviceSuiteNames(bundleID: bundleID)
-        for suite in suites where suite.hasPrefix(bundleID + ".p.") {
-            // `<bundle id>.p.<id>.store<n>`: the profile's id is what lies between.
-            let id = suite.dropFirst((bundleID + ".p.").count).split(separator: ".").first.map(String.init) ?? ""
-            old += ProfilePaths(id: id).swiftDataSuiteNames(bundleID: bundleID)
+        _ = StoreMigrations.runAtLaunch(suites: suites, bundleID: bundleID, access: DefaultsAccess()) {
+            Diagnostics.log(.storage, $0.replacingOccurrences(of: bundleID, with: "<bundle id>"))
         }
-        for suite in Set(old) where suites.contains(suite) {
-            UserDefaults.standard.removePersistentDomain(forName: suite)
-            removed += 1
-        }
-        UserDefaults.standard.set(storeFormat, forKey: storeFormatKey)
-        if removed > 0 {
-            Diagnostics.log(
-                .storage, "Storage format changed, starting empty: removed \(removed) suites of the SwiftData store")
-        }
+    }
+
+    /// A profile opened for the first time in this run gets this build's format number when it
+    /// has none (made in this run); every profile with data got its number at launch.
+    private func stampFormat() {
+        guard !isGuest else { return }
+        StoreMigrations.stampIfNew(.profile(id), access: DefaultsAccess())
     }
 
     /// What earlier layouts left (`LayoutSweep`: their folders, WebKit's default store's folders,
@@ -206,7 +205,6 @@ final class ProfileStorage {
     /// later launch that finds one of them again names it as back instead of deleting it: only the
     /// running build can have made it (docs/bugs/2026-11-12-profiles-share-webkit-folders.md).
     static func removeOldLayout() {
-        startEmptyAfterFormatChange()
         guard let caches, let library else { return }
         let recorded = UserDefaults.standard.integer(forKey: LayoutSweep.versionKey)
         let preferences = library.appending(path: "Preferences", directoryHint: .isDirectory)

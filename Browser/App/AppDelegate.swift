@@ -27,6 +27,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Right after: a kill probe's leftovers say the 1 MB kill ended the last run.
         StorageProbe.cleanUpKillProbe()
 
+        // Before any store or suite is opened, the device's included: the stored data reaches this
+        // build's format (docs/storage.md, Migrations).
+        ProfileStorage.migrateStoredData()
         // Before any store is made: nothing of a deleted profile or of the probe is open yet.
         Profiles.shared.deletePending()
         ProfileStorage.removeOldLayout()
