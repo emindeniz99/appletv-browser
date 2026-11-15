@@ -307,7 +307,8 @@ Apple TV and pushed before the next starts. Open bugs
    and back, and Pointer Mode keeps a site's choice. Then a trial on the
    TV over the owner's seven most-used sites and five public ones, which
    blocks nothing: a failure gets a fix or a site's Pointer Mode, and the
-   owner then decides once whether smart focus stays the default. Then the
+   owner then decides once whether smart focus stays the default (decided
+   2026-11-15: it stays; Pointer and Click Only stay as choices). Then the
    menu's removal, the guide moved to Settings and a one-time hint,
    "Press Play/Pause for the toolbar".
    `engine.md`'s "The menu" and `remote-controls.md` change here.

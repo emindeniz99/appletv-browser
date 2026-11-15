@@ -589,16 +589,43 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   another origin gets the click by its path. The hidden pointer sits on
   the element, so a held Play/Pause plays a ringed video and a held Select
   grabs a ringed slider (Drag mode shows the pointer until the drop).
+- **Hover on Select** (owner's rule A,
+  [bug](bugs/2026-11-14-hover-menu-traps-down.md)). With [Hover](#hover)
+  on, Select on an element WebKit's mouse is not over first scans the page
+  (`scanLinks(hoverBase: true)`: each frame keeps its targets on `window`
+  as what was there, and the ring's element as the trigger), moves the
+  mouse there, waits 0.2 s (`LinkHover.settle`) and scans again; every
+  target not there before comes back marked (`PageFunctions.linkHoverMarks`).
+  If one of them is on screen in the trigger's frame (`LinkHover.opened`),
+  a menu opened: Select stops there and clicks nothing. The mouse then
+  follows the ring while it stays on the trigger or among the targets that
+  appeared (`followLinkHover`), so the arrows walk the open menu and a
+  nested one; a move anywhere else sends the mouse off the page and the
+  menu closes. A second Select on the trigger, or Select on an item of the
+  open menu, clicks at once, since the mouse is already there. When
+  nothing appeared, Select clicks right after the probe and the mouse
+  stays on the element until the ring moves. WebKit on iOS does the same
+  for a tap on an element whose hover changes the page. The cost is the
+  wait: Select on a plain link clicks about 0.23 s later than before
+  (median of 8 Selects in `LinkModeTests`, 229 to 246 ms, tvOS 27.2
+  simulator, the test server's small pages: the wait 210 ms, the hover
+  call 10 to 28 ms, each scan 1 to 9 ms; a large page's scans take
+  longer). Not yet measured on the TV. A hover that brings out a target for another
+  reason (a card whose preview player appears) takes two Selects; one that
+  changes only what is not a target (a caption) takes one. A menu that
+  waits longer than 0.2 s for the mouse to rest opens too late, and Select
+  clicks its trigger.
 - **Holding an arrow** moves the ring again every 0.16 s after 0.45 s,
   one move at a time; a swipe of 260 touch points along one axis (about a
   fifth of the surface) is one move (`LinkSwipe`).
 
 Arrow Buttons does not apply in smart focus, and Snap to Links and the hover
-test are off. With [Hover](#hover) on, the ring hovers its element: the
-hidden pointer sits in its middle and WebKit's mouse goes there, so a
-navigation link whose menu opens on `:hover` opens it, and the next arrow
-can move the ring into the menu (the simulator, `/hover`). A menu whose
-trigger is no link, button or field is not reachable this way. The
+test are off. The ring moving does not hover its element: until
+2026-11-15 WebKit's mouse followed it, so a navigation link's `:hover`
+menu opened under the passing ring and Down walked every item before it
+reached the page (eight presses on one of the owner's sites). Hover now
+happens on Select, above. A menu whose trigger is no link, button or
+field is not reachable this way. The
 phone's touchpad shows the pointer for the page, as a held Select does
 (not under VoiceOver): moving the hidden pointer, its clicks landed on the
 highlighted element, since the pointer went back to the highlight
@@ -693,7 +720,7 @@ there with no button down, as for a real mouse.
   every touch crashed on tvOS 27. A call took 17 ms (median; 22 ms at the
   95th percentile) in the simulator.
 - **Leaving.** When the pointer goes (Scroll mode, the start page, the
-  setting turned off, the ring hidden in link mode) the mouse moves to a
+  setting turned off, the ring hidden or moved in link mode) the mouse moves to a
   point outside the web view (`PointerHover.outside`), where nothing is hit:
   everything loses `:hover` and gets its out and leave events. A new page or
   another tab under a resting pointer is told where it is. Drag mode sends
@@ -703,7 +730,9 @@ there with no button down, as for a real mouse.
   report was elsewhere (`hoverBeforeClick`), as a real mouse has moved before
   it presses. The click script's own over and move events still follow
   (untrusted); Trusted Clicks' WebKit click moves the mouse itself.
-- **Smart focus**: the highlight hovers its element ([Smart focus](#smart-focus)).
+- **Smart focus**: the highlight hovers nothing as it moves; Select hovers
+  its element first and stops there if a menu opened
+  ([Smart focus](#smart-focus), Hover on Select).
 - tvOS 26 has no hover action (WebKit's header says 27.0), so
   `WebKitRuntime.hoverInteraction` is nil there, the setting is hidden and
   pages get no hover, as before. A failing call is logged once per launch

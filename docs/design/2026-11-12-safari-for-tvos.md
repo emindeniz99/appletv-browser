@@ -755,7 +755,8 @@ default. This replaces the pass mark above.
 - **One decision after the trial.** The owner gets one row per site
   (works, needs the pointer, fixed) and decides once whether smart focus
   stays the default. The current modes leave the code only after that
-  decision.
+  decision. Decided 2026-11-15: smart focus stays the default; Pointer and
+  Click Only stay as choices (held Select, Pointer Mode).
 - **No setting for it.** Putting the pointer back as the default is a
   one-line change in the code.
 - **The automatic fit is per page now** (owner, 2026-11-14). A page too
