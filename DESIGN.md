@@ -808,8 +808,9 @@ One glass menu under the address field's leading end, 560 pt wide. It
 replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 1. Zoom: smaller, the level (Select resets), larger, in one row
-2. Reader
-3. Dark for this site: Default, Off, On, Automatic
+2. Reader (Read Aloud under it while Reader shows)
+3. Dark for this site: Default, Off, On, Automatic (Theme in its place
+   while Reader shows)
 4. Hide Distracting Items (the element picker; "Show Hidden Items" when
    the site has some)
 5. Clear Overlays
@@ -882,6 +883,36 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   A video that is not ready gets the click and opens when it starts; the
   film after an ad opens, the ad does not. The rows' words stay as they
   are: the choice is the same, only quicker.
+- **Reader is row 2, in its place on every page** (owner, 2026-11-15):
+  Show Reader where Readability finds an article, Hide Reader while it
+  shows, and Show Reader dimmed elsewhere, as a system menu dims a command
+  it cannot run. It is not one of the page's offers above Zoom: those come
+  and go, and Reader is a command of the page menu, as in Safari. While
+  Reader shows, three rows change in place: Zoom steps Reader's own text
+  size (the level reads "Reader"), Read Aloud joins under Reader (Pause
+  Reading and Resume Reading while it reads), and Theme takes Dark's place
+  (Dark Pages does not reach the article), opening Automatic, Light, Sepia,
+  Grey and Dark beside the menu as Dark does. Hide Distracting Items, Clear
+  Overlays and Find are dimmed there; every other row keeps its place.
+  Turkish: Okuyucuyu Göster, Okuyucuyu Gizle, Sesli Oku, Okumayı Duraklat,
+  Okumayı Sürdür, Tema, Açık, Sepya, Gri, Koyu, Okuyucuyu Otomatik Kullan.
+- **Reader's page.** The article in the app's type (the text styles of
+  Typography, in points: Headline for the text, Title 2 for the title, Body for
+  the byline, Caption 1 for captions, never under Caption 2), in a column of
+  32 ems (about 70 letters) centred on the screen, pictures as wide as the
+  column with the `md` corner. Its four looks are the article page's own
+  colours, like a web page's, not the app's tokens: Light white with
+  `#1D1D1F` text, Sepia `#F6EEDB` with `#3A2A1A`, Grey `#3A3A3C` with
+  `#EEEEF0`, Dark `neutral`'s `#0B0B0D` with `#E6E6EB`, each text at 7:1 or
+  more and its byline and links at 4.5:1 (`ReaderTheme`). Automatic, the
+  default, is Dark when Dark Pages would darken the page or the Apple TV is
+  in Dark, else Light. The paragraph Read Aloud reads is the current one, so
+  it gets the accent's 18% wash. Back or Hide Reader shows the page where it
+  was. Website Settings > Reading starts with Use Reader Automatically
+  (Default Off), as in Safari.
+- **Play/Pause pauses Read Aloud** while it reads or is paused, as it
+  pauses a video playing in the page; two presses within half a second
+  raise the toolbar with the reading as it was, as over page media.
 - **Adjustments keep the menu open** (rows 1, 2, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
