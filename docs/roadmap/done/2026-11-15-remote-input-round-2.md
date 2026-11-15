@@ -57,7 +57,8 @@ Tests:
 - Found on the way: under XCUITest a focused sidebar cell is far larger
   than the button inside it, so the screen capture matched no element and
   a tap there, like the phone's Select, did nothing. The capture now takes
-  the one button wholly inside the focused cell.
+  the one button wholly inside the focused cell
+  ([bug](../../bugs/2026-11-15-focused-cell-matched-no-element.md)).
 
 What only the TV can tell: [`device-checklist.md`](../../device-checklist.md)
 items 22c (whether the clickpad's touches reach the window's recognizer on
