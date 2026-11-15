@@ -1148,6 +1148,39 @@ current tab. The order is the tab manager's one array (`TabOrder` in
 BrowserCore, tested): a side is a view of it, the normal side is what the
 saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
 side. Nothing in the UI calls Move yet; the sidebar will.
+
+The grid is a `LazyVGrid`: it makes only the cards near the screen. Past 12
+tabs the current tab's card was not made when All Tabs opened, so
+`defaultFocus` had nothing to land on: focus opened on the first card and the
+grid stayed at the top ([bug](bugs/2026-11-14-held-menu-rows-missing.md)). All
+Tabs now scrolls the grid to the current card first (`ScrollViewReader`), then
+puts focus on it on the next turn of the main loop, on both sides;
+`AllTabsTests` checks it with 20 tabs (`-WBTestTabs 20`). A grid that laid out
+every card was tried first and dropped after measuring (tvOS 27.2 simulator,
+Debug, 2026-11-15; `-WBTestTabs` with `-WBTestTabPages`; time from opening All
+Tabs to focus on the card, and the app's footprint before and with All Tabs
+open):
+
+| Grid | Tabs | Time to focus | Footprint |
+| --- | ---: | ---: | --- |
+| Every card laid out | 20 / 50 / 100 | 0.63–0.75 / 0.67–0.75 / 0.74–0.95 s | 49 → 60–62 / 74–81 / 92–106 MB |
+| Lazy, never scrolled (focus on the first card) | 100 | 0.62–0.65 s | 49 → 58–61 MB |
+| Lazy, scrolled to the current card | 20 / 50 / 100 | 0.64–0.75 / 0.65–0.76 / 0.65–0.71 s | 49 → 60–62 / 61–68 / 67–70 MB |
+
+About 0.6 s of each time is the panel's presentation, the same in every row.
+At 100 tabs, laying out every card cost up to 0.3 s more and 43 to 57 MB of
+footprint, 20 to 29 MB of it still held after All Tabs closed (the scrolled
+lazy grid: 18 to 21 MB, 10 to 13 held); and every card's site icon was requested when the screen
+opened (`FaviconView` loads in `.task`), where the lazy grid asks only for
+the cards it makes. Page pictures are in memory either way (`BrowserTab.snapshot`,
+640 points wide, only for tabs shown since launch). On the Apple TV the costs
+would be larger; the TV was not measured.
+
+The grid's scroll view is masked at its top edge and not its sides or foot:
+the focused card's lift still draws past the sides, but cards scrolled up no
+longer cover the title and the switch. The phone lists the cards the grid has
+made, those scrolled out of view too
+([`remote.md`](remote.md#the-screen-list)).
 ### Tab History
 
 Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from

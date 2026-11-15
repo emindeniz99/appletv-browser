@@ -77,7 +77,6 @@ struct TabSwitcherView: View {
         .onPlayPauseCommand(perform: dismiss)
         .onAppear {
             PanelDismissals.add(dismissalID, dismiss)
-            focusedCard = startCard
             if TeachingHintStore.takeFirstTime(.holdToCloseInAllTabs) { withAnimation { hintShown = true } }
         }
         .onDisappear { PanelDismissals.remove(dismissalID) }
@@ -167,29 +166,43 @@ struct TabSwitcherView: View {
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityElement(children: .combine)
         } else {
-            ScrollView {
-                LazyVGrid(
-                    columns: StartPageGrid.columns(.pageCard, typeSize),
-                    alignment: .leading, spacing: StartPageGrid.gutter
-                ) {
-                    ForEach(shown) { tab in
-                        TabCard(
-                            tab: tab, isCurrent: tab.id == tabManager.selectedTab?.id, canBookmark: canBookmark(tab),
-                            onOpen: { onSelect(tab) }, onClose: { close(tab) },
-                            onCloseOthers: { closeOthers(than: tab) }, onBookmark: { bookmark(tab) }
-                        )
-                        .focused($focusedCard, equals: tab.id)
-                        .accessibilityFocused($spokenCard, equals: tab.id)
-                        .transition(.asymmetric(insertion: .opacity, removal: .opacity))
+            ScrollViewReader { scroller in
+                ScrollView {
+                    LazyVGrid(
+                        columns: StartPageGrid.columns(.pageCard, typeSize), alignment: .leading,
+                        spacing: StartPageGrid.gutter
+                    ) {
+                        ForEach(shown) { tab in
+                            TabCard(
+                                tab: tab, isCurrent: tab.id == tabManager.selectedTab?.id,
+                                canBookmark: canBookmark(tab), onOpen: { onSelect(tab) }, onClose: { close(tab) },
+                                onCloseOthers: { closeOthers(than: tab) }, onBookmark: { bookmark(tab) }
+                            )
+                            .focused($focusedCard, equals: tab.id)
+                            .accessibilityFocused($spokenCard, equals: tab.id)
+                            .transition(.asymmetric(insertion: .opacity, removal: .opacity))
+                        }
                     }
+                    .padding(.vertical, StartPageGrid.titleGap)
                 }
-                .padding(.vertical, StartPageGrid.titleGap)
+                // Let the focused card's lift draw past the scroll view's sides and foot, but not over
+                // the header: scrolled up, the cards covered the title and the switch.
+                .scrollClipDisabled()
+                .mask {
+                    Rectangle().padding(.horizontal, -StartPageGrid.safeSide).padding(.bottom, -StartPageGrid.safeTop)
+                }
+                .focusSection()
+                .defaultFocus($focusedCard, startCard)
+                .accessibilityDefaultFocus($spokenCard, startCard)
+                // The grid is lazy: past 12 tabs the current tab's card is not made until the grid
+                // scrolls to it, and focus cannot open on a card that does not exist
+                // (docs/bugs/2026-11-14-held-menu-rows-missing.md). Scroll first, then focus it.
+                .onAppear {
+                    guard let startCard else { return }
+                    scroller.scrollTo(startCard, anchor: .center)
+                    DispatchQueue.main.async { focusedCard = startCard }
+                }
             }
-            // Let the focused card's lift draw past the scroll view's edges.
-            .scrollClipDisabled()
-            .focusSection()
-            .defaultFocus($focusedCard, startCard)
-            .accessibilityDefaultFocus($spokenCard, startCard)
         }
     }
 

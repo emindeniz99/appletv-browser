@@ -37,12 +37,14 @@ import { simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { bundleID } from '../bundle-id.mts';
+import { leftBehind } from './e2e-tabs.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
   return pairs;
 }, []));
 const bundle = bundleID;
+const here = dirname(fileURLToPath(import.meta.url));
 const tvHost = String(args.host || '127.0.0.1');
 const sim = args.sim === undefined ? undefined : String(args.sim);
 const device = args.device === undefined ? undefined : String(args.device);
@@ -60,10 +62,28 @@ function check(name: string, ok: boolean, detail: string | number = '') {
   const seconds = (timing.lap(name, ok) / 1000).toFixed(1);
   console.log(`${ok ? 'PASS' : 'FAIL'}  +${seconds}s  ${name}${detail ? `  (${detail})` : ''}`);
 }
+// The default profile's tabs when the run started, and as the TV last listed them: a check that
+// failed before its own close left its tab open, and the runs piled them up
+// (docs/bugs/2026-11-14-held-menu-rows-missing.md; e2e-tabs.mts).
+let startTabs: string[] = [];
+let lastTabs: { id: string }[] = [];
 // A simulator's app is closed however the run ends, an exception included: simulators share the
 // Mac's loopback and the remote has only three ports, so a test app left running holds one of them
-// for every other simulator.
+// for every other simulator. Before that, the tabs the run left open are closed (an exit handler
+// cannot wait for the TV, so a process of its own does it).
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(130));
 process.on('exit', () => {
+  const left = startTabs.length > 0 ? leftBehind(startTabs, lastTabs).length : 0;
+  if (sim && left > 0) {
+    try {
+      execFileSync(process.execPath, [join(here, 'e2e-secure-cleanup.mts'), '--sim', sim, '--keep-tabs', startTabs.join(',')],
+        { stdio: 'inherit', timeout: 180000 });
+    } catch {
+      console.log('CLEANUP  did not finish: run bun scripts/remote/e2e-secure-cleanup.mts --sim <udid> --keep-tabs <ids>');
+    }
+  } else if (left > 0) {
+    console.log(`NOTE  ${left} tab${left === 1 ? '' : 's'} this run opened may still be open on the TV`);
+  }
   if (sim) {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
   }
@@ -201,7 +221,9 @@ class Phone extends Channel {
 
   receive(message: Message) {
     this.messages.push(message);
-    if (message.t === 'state') this.state = message as State;
+    if (message.t !== 'state') return;
+    this.state = message as State;
+    if (this.state.profile?.id === 'default' && !this.state.phoneLocked) lastTabs = this.state.tabs;
   }
 
   send(message: Record<string, unknown>) { const frame = super.send(message); this.recorded.push(frame); return frame; }
@@ -290,6 +312,7 @@ try {
 }
 const first = await phone.until(() => true);
 check('the TV publishes its state', !!first && Array.isArray(first.tabs), first ? `${first.tabs.length} tabs` : 'none');
+if (first?.profile?.id === 'default' && !first.phoneLocked) startTabs = first.tabs.map((tab) => tab.id);
 
 // An ordinary pairing must not read the screen or press anything: agent requests need a launch
 // with -WBAgentAccess.
@@ -514,10 +537,12 @@ if (!quick) {
   phone.send({ t: 'btn', b: 'menu' });
   // Focus reaches the address a moment after the toolbar appears; the list follows it. Its
   // controls: Sidebar, Back, Forward, the page menu, the address, Reload, Share, New Tab and All
-  // Tabs, the dimmed ones listed as dimmed.
+  // Tabs, the dimmed ones listed as dimmed: Forward, on a tab's first page. (Sidebar was the dimmed
+  // one until the sidebar came in design stage 6b.)
   state = await phone.until((s) => s.screen && controls().length >= 9 && controls().some((c) => c.f), focusWait);
   check('Menu raises the toolbar, and the phone lists its controls with the address focused',
-    !!state && controls().some((c) => c.l === 'All Tabs') && controls().some((c) => c.l === 'Sidebar' && c.d)
+    !!state && controls().some((c) => c.l === 'All Tabs') && controls().some((c) => c.l === 'Sidebar' && !c.d)
+      && controls().some((c) => c.l === 'Forward' && c.d)
       && /, (Not )?Secure$/.test(controls().find((c) => c.f)?.l || ''),
     screenSeen(since));
   const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
@@ -580,10 +605,13 @@ if (!quick) {
   }
 }
 
-// Close the test's own tab.
+// Close the test's own tab. The store writes the session two seconds after a change, and the
+// relaunch below comes sooner: the closed tab came back with it, and every run left one more test
+// page open (docs/bugs/2026-11-14-held-menu-rows-missing.md).
 if (testTab) {
   phone.send({ t: 'tab', op: 'close', id: testTab.id });
   await phone.until((s) => !s.tabs.some((tab) => tab.id === testTab.id));
+  await sleep(3000);
 }
 const tabIDs = (s: State | null) => (s?.tabs || []).map((tab) => tab.id).sort().join();
 check('the test leaves the tabs as it found them', tabIDs(phone.state) === tabIDs(first),
@@ -682,6 +710,13 @@ const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.text.split('\n')[0]);
+// The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
+// check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the sidebar
+// and both checks failed whenever an earlier run had left only a start page open
+// (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md).
+agent.send({ t: 'open', text: pageURL, newTab: true });
+await agent.until((s) => s.page?.url === pageURL && s.page.title === 'ready', 15000);
+await act({ t: 'ui' }, (text) => text.includes(`page: "ready" ${pageURL}`) && !inToolbar(text));
 reply = await act({ t: 'key', key: 'playpause' }, inToolbar);
 check('key playpause raises the toolbar, and its controls are listed by identifier',
   inToolbar(reply.text) && reply.text.includes('[toolbar.allTabs] button'), reply.error || reply.text.split('\n')[0]);
@@ -701,29 +736,46 @@ check('key menu closes the panel', onPage(reply.text), reply.text.split('\n')[0]
 
 timing.section('held menu');
 // All Tabs closes a tab through a held Select's menu, which a phone cannot do: it lists each card's
-// actions as rows under it (docs/remote.md, The screen list) and presses one by its place.
+// actions as rows under it (docs/remote.md, The screen list) and presses one by its place. With 20
+// tabs, more than the grid shows at once: the new tab's card, the last, was off screen and missing
+// from the list past 12 (docs/bugs/2026-11-14-held-menu-rows-missing.md). The grid is lazy and
+// opens scrolled to it, so the phone lists the cards around it, not all 20.
 {
+  const heldTabs = 20;
   const before = agent.state!.tabs.length;
+  for (let count = before; count < heldTabs - 1; count++) agent.send({ t: 'tab', op: 'new' });
+  await agent.until((s) => s.tabs.length >= heldTabs - 1, 15000);
+  const filled = agent.state!.tabs.length;
   agent.send({ t: 'tab', op: 'new' });
-  await agent.until((s) => s.tabs.length === before + 1, 8000);
+  await agent.until((s) => s.tabs.length === filled + 1, 8000);
   await openAllTabs();
   const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
-  const closeOfNewTab = () => rows().findIndex((c) => c.l === 'Close Tab' && c.h === 'Start Page');
+  // The current tab's card is marked selected; its Close Tab is the row right under it.
+  const closeOfNewTab = () => {
+    const card = rows().findIndex((c) => c.s && c.l === 'Start Page');
+    return card >= 0 && rows()[card + 1]?.l === 'Close Tab' ? card + 1 : -1;
+  };
   // The grid as it is with the new tab in it: a list sent before the grid caught up names one tab
   // fewer, and a press on it is refused once the TV replaces it (`screen-changed`).
-  const listsEveryTab = () => rows().some((c) => c.l === `${before + 1} Tabs`);
+  const listsEveryTab = () => rows().some((c) => c.l === `${filled + 1} Tabs`);
   await agent.until(() => listsEveryTab() && closeOfNewTab() >= 0, 8000);
-  check('the phone lists a card\'s held-menu actions (Close Tab first) as rows',
+  // A card is a row with its own Close Tab under it: those the lazy grid has made.
+  const cards = rows().filter((c, i) => rows()[i + 1]?.l === 'Close Tab' && rows()[i + 1]?.h === c.l).length;
+  check(`with ${filled + 1} tabs the phone lists the new tab's card, last in the grid, with its held-menu actions (Close Tab first) as rows`,
     closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
-    `${agent.state?.tabs.length} tabs: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
+    `${agent.state?.tabs.length} tabs, ${cards} cards: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
   // The system's More menu cannot be pressed from the phone, so its items are actions under More.
   check('the phone lists More\'s items (Close All) as rows under it',
     rows().some((c) => c.l.startsWith('Close All') && c.h === 'More'), rows().map((c) => `${c.l}/${c.h}`).join(' | '));
-  agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: closeOfNewTab() });
-  state = await agent.until((s) => s.tabs.length === before, 8000);
+  if (closeOfNewTab() >= 0) agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: closeOfNewTab() });
+  state = await agent.until((s) => s.tabs.length === filled, 8000);
   check('pressing a listed Close Tab on the phone closes that tab on the TV', !!state,
-    `${agent.state!.tabs.length} tabs, ${before} before`);
+    `${agent.state!.tabs.length} tabs, ${filled} before`);
   await act({ t: 'key', key: 'menu' }, onPage);
+  // The tabs this check opened, and the new one if the press did not close it.
+  const opened = agent.state!.tabs.filter((tab) => !first!.tabs.some((old) => old.id === tab.id));
+  for (const tab of opened) agent.send({ t: 'tab', op: 'close', id: tab.id });
+  await agent.until((s) => s.tabs.length <= before, 8000);
 }
 
 timing.section('private tab');

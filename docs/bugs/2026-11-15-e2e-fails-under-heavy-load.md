@@ -50,3 +50,23 @@ chosen: scaling the checks' timeouts with load, which hides slowness the
 checks exist to see. Not verified: a gate run end to end under load (the
 Mac was busy, so only the wait script and its tests ran). If the wait runs
 out often, the next step is the slot hold.
+
+## Row 2 was most likely the starting tab, not load
+
+"key playpause raises the toolbar" and "again opens the sidebar" (row 2)
+fail whenever the simulator's own tab is only a start page, at any load. Over
+the start page the toolbar is already up, so the first Play/Pause opens the
+sidebar and the second goes back to the page: both checks fail. Found on
+2026-11-15 on `fix/all-tabs-far-current` (tvOS 27.2 simulator, Debug): four
+`e2e:quick` runs failed exactly these two checks, two after the simulator
+held 20 test tabs with a start page current, two on a freshly claimed
+simulator (one start page); the load average was about 5. With a page in that
+tab the next two runs passed 62/62. Run by hand, `wb key playpause` right after
+a launch on the start page put focus on a sidebar row. The row 2 gate run's
+load was not recorded and the tab it started from is not known, so this is
+the likeliest cause, not a proof.
+
+Fixed in `scripts/remote/e2e.mts`: the agent-access section opens its test
+page in a tab of its own before the Play/Pause checks, and the held-menu
+check closes it with its other tabs, so the checks no longer depend on what
+an earlier run left.

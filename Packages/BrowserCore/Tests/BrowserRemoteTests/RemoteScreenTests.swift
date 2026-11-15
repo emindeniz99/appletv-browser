@@ -360,4 +360,86 @@ import Testing
     func textShowsActions() {
         #expect(cards.text().contains("actions \"Close Tab\", \"Close Other Tabs\", \"Add Bookmark\""))
     }
+
+    // MARK: Scrolled out of view (docs/bugs/2026-11-14-held-menu-rows-missing.md)
+
+    /// All Tabs with 20 tabs, opened on the last card, as the tvOS 27.2 simulator laid it out: the
+    /// header on the safe area's top, the grid's scroll view under it (its visible part from y 153),
+    /// five rows of four 410 x 231 cards scrolled so the last row is in view. The first two rows lie
+    /// above the screen; the third is half under the header.
+    static let gridView = AgentSnapshot.Frame(x: 80, y: 153, width: 1760, height: 927)
+    static let allTabs = AgentSnapshot(
+        screens: ["BrowserViewController", "TabSwitcherView"], page: nil,
+        elements: [
+            Element(label: "All Tabs", traits: [.header], frame: .init(x: 80, y: 60, width: 192, height: 69)),
+            Element(
+                identifier: "tabs.newTab", label: "New Tab", traits: [.button],
+                frame: .init(x: 1426, y: 62, width: 214, height: 66)),
+        ] + (0..<20).map(card))
+
+    /// Card `place` (from 0) of `allTabs`; the last is the current tab, with focus.
+    static func card(_ place: Int) -> Element {
+        let current = place == 19
+        let frame = AgentSnapshot.Frame(
+            x: Double(80 + 450 * (place % 4)), y: Double(-604 + 329 * (place / 4)), width: 410, height: 231)
+        return Element(
+            identifier: "tabs.card", label: "Card \(place + 1)", traits: current ? [.button, .selected] : [.button],
+            frame: frame, isFocused: current, actions: ["Close Tab", "Close Other Tabs"], viewports: [gridView])
+    }
+
+    @Test(
+        "A card scrolled out of the grid can still be pressed from the phone; what is off screen outside a scroll view cannot"
+    )
+    func scrolledOutIsReachable() {
+        let screen = AgentSnapshot.Frame(x: 0, y: 0, width: 1920, height: 1080)
+        let cards = Self.allTabs.elements.filter { $0.identifier == "tabs.card" }
+        #expect(cards.allSatisfy { $0.isReachable(on: screen) })
+        #expect(
+            cards.filter { $0.frame.intersection(screen) == 0 }.count == 8, "the first two rows are above the screen")
+        // A toolbar moved up out of view is not on the screen at all.
+        let hidden = Element(
+            identifier: "toolbar.back", label: "Back", traits: [.button],
+            frame: .init(x: 350, y: -200, width: 66, height: 66))
+        #expect(!hidden.isReachable(on: screen))
+        // Nor is a grid whose scroll view is itself off screen (a panel moved away).
+        var away = cards[0]
+        away.viewports = [.init(x: 2000, y: 153, width: 1760, height: 927)]
+        #expect(!away.isReachable(on: screen))
+    }
+
+    @Test(
+        "The phone lists every card of a long All Tabs in grid order under the header, the current one's Close Tab too")
+    func everyCardInGridOrder() {
+        let listing = RemoteScreen.listing(of: Self.allTabs, hiding: [], privateOnScreen: false)
+        #expect(listing.sections.map(\.title) == ["All Tabs"])
+        let cards = listing.sections[0].controls.filter { $0.hint == nil }.map(\.label)
+        // The header's own row first; the card half under the header (Card 9) is read with the grid,
+        // not beside the header; the cards above the screen come before the ones in view.
+        #expect(cards == ["New Tab"] + (1...20).map { "Card \($0)" })
+        let controls = listing.sections[0].controls
+        let current = controls.firstIndex { $0.selected == true }
+        #expect(current.map { controls[$0 + 1].label == "Close Tab" && controls[$0 + 1].hint == "Card 20" } == true)
+    }
+
+    @Test("An item scrolled out sideways stays with its own shelf, before the next shelf")
+    func sidewaysStaysWithItsShelf() {
+        let page = AgentSnapshot.Frame(x: 0, y: 0, width: 1920, height: 1080)
+        let shelfA = AgentSnapshot.Frame(x: 80, y: 200, width: 1760, height: 200)
+        let shelfB = AgentSnapshot.Frame(x: 80, y: 500, width: 1760, height: 200)
+        func tile(_ label: String, x: Double, shelf: AgentSnapshot.Frame) -> Element {
+            Element(
+                label: label, traits: [.button], frame: .init(x: x, y: Double(shelf.y + 20), width: 260, height: 150),
+                viewports: [page, shelf])
+        }
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                tile("B1", x: 80, shelf: shelfB), tile("A3", x: 1900, shelf: shelfA), tile("A1", x: 80, shelf: shelfA),
+                tile("A0", x: -300, shelf: shelfA), tile("A2", x: 1600, shelf: shelfA),
+                tile("B2", x: 2200, shelf: shelfB),
+            ])
+        let labels = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.flatMap(\.controls)
+            .map(\.label)
+        #expect(labels == ["A0", "A1", "A2", "A3", "B1", "B2"])
+    }
 }

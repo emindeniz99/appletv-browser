@@ -1047,6 +1047,8 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBRemotePortBase <n>` | the phone remote listens on n to n + 2 (TCP and UDP) instead of 47801 to 47803; the pool's simulators get it from their global defaults ([The simulator pool](#the-simulator-pool)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
+| `-WBTestTabs <n>` | at launch, new tabs (start pages) until the side the launch opened on has n, the last one current; private ones with `-WBTestPrivate` (`AllTabsTests`) |
+| `-WBTestTabPages icons`, `pictures` | with `-WBTestTabs`: the added tabs hold a page each (`site<n>.example`, not loaded until chosen), as restored tabs do, the current one still the start page; `icons` shows the site's colour and icon on their cards, `pictures` gives each a 640 × 360 page picture, as a tab shown since launch has (measuring All Tabs, [`engine.md`](engine.md#all-tabs)) |
 | `-WBTestDownAsSwipe YES` | the Down press over the raised toolbar goes to the focus engine, as a touch-surface swipe down does, so a UI test reaches the strip under the toolbar (`ToolbarDownCatcher`; `testSwipeDownLeavesTheToolbar`) |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
@@ -2034,6 +2036,31 @@ saying so. A deleted profile stays under Recently Deleted (the phone has no
 Delete Now; the app drops old entries when it needs room, and releasing a pool
 simulator resets it all).
 Cause and history: `docs/bugs/2026-11-15-e2e-secure-leaves-profile-pin.md`.
+
+**The tabs a run leaves open.** Runs left tabs open, and the next run in that
+simulator started with more: in one simulator over a day the full runs went
+from 8 to 14 to 17 tabs, and All Tabs' held-menu check failed past 12
+(`docs/bugs/2026-11-14-held-menu-rows-missing.md`). What they left:
+
+- e2e.mts's own test page, in every run. The run closed it at the end of its
+  first part, then relaunched the app for agent access before the store wrote
+  the session (two seconds after a change), so the tab came back. e2e.mts now
+  waits 3 s after the close, as e2e-secure's backup check does before a
+  relaunch.
+- The held-menu check's new tab, whenever that check failed: its close is the
+  press it checks.
+- e2e-secure's tab for The Tab on Screen (`?base`), which no full run closed.
+
+Each script now also notes the default profile's tabs when it starts, and its
+exit handler closes every tab that was not there then, through the same
+cleanup (`--keep-tabs <ids>`, `scripts/remote/e2e-tabs.mts`), with a line such
+as `CLEANUP  closed 1 tab the run left open: <its address>`, and waits for the
+session to be written. e2e-secure runs the cleanup at every exit; e2e.mts only
+when the TV still lists a tab it did not start with, since the cleanup
+relaunches the app. Both are simulator only; on the Apple TV e2e.mts prints a
+`NOTE` with the count instead. The held-menu check opens tabs up to 20 itself,
+so its result no longer depends on what earlier runs left, and closes them
+again.
 
 A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`)
 gives the same page an HTTPS address an iPhone can open; launch the app
