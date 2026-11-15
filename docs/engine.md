@@ -968,13 +968,25 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   closing the menu comes back to the page as before.
 - **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
   private grey in a private tab) over a page; untinted over the start page,
-  where the dark tint on the dark backdrop left it no visible body.
+  where the dark tint on the dark backdrop left it no visible body. Since
+  design stage 7 part B every chrome surface draws through one helper,
+  `chromeSurface`, which the UIKit pill and toast host in
+  `ChromeBackdropView`: the one tint (`Theme.chromeTint`), a `hairline` edge
+  (`hairline-contrast`, 2 pt, under Increase Contrast) and, under Reduce
+  Transparency, `chrome-opaque` in place of the glass. The toolbar is three
+  glass groups by default and one capsule as the other Design Option
+  (TEMPORARY, Settings > Advanced); `ToolbarLayout.groups` places them so
+  every control keeps its point.
+- **Focus.** A focused control gets `FocusPlatter`: `platter-focus` with a
+  shadow, and in Light a `hairline-contrast` edge; it no longer grows under
+  Reduce Motion. A control whose screen is open gets `SelectedWash`.
 
 **The pill** (`ReadingPillView`) replaced the status capsule: a 48-point glass
 capsule, top centre with its top on the safe area (the capsule sat at 36,
 above it), with the lock or the warning, "Private" with the hand symbol in a
-private tab (grey glass, no purple), the host, and a 3-point accent line
-inside it while the page loads; the full-width progress bar at the top of the
+private tab (grey glass, no purple), the host, and a 3-point line in the
+label's colour inside it while the page loads (the accent until design stage
+7 part B, which measured it at 1.25:1 over a white page); the full-width progress bar at the top of the
 screen went with it. The blocked count and the mode name left it; VoiceOver,
 which reads the pill's sentence on the page's surface, still hears a mode other
 than smart focus ("Pointer mode"), as stage 6c's rule names the default
@@ -983,7 +995,9 @@ while a page loads and for 4 s (`MotionToken.readingPillVisible`) after the
 load ends or the site changes (another host, or another tab shown), never
 over a playing video (`PageMediaSession.isPlayingVideo`, a muted loop does not
 count) or page full screen, and never over the start page or the error
-screen. It takes the site's colour as the capsule did.
+screen. It takes the site's colour as the capsule did, with white or black
+text by that colour (`PillInk`), and keeps its plain glass where neither
+reads over a white and a black page.
 
 ### The menu
 
@@ -1510,8 +1524,14 @@ level, larger), a `Toggle`, a menu-style `Picker` and buttons, with
 
 So the page menu is the app's own, on the system's glass, drawn as the
 probe showed tvOS 27 draws a menu: a checkmark column, the symbol, the
-name, a chevron for a row that opens more, a white capsule on the focused
-row and a grey one on the row whose choices are open beside it.
+name, a chevron for a row that opens more, a light platter on the focused
+row (`FocusPlatter`, with an edge in Light) and a grey one on the row whose
+choices are open beside it. It hangs from its button
+(`ToolbarLayout.pageMenuLeading`), as Share hangs from its own
+(`shareTrailing`). At the accessibility text sizes it is 860 points wide
+(`PageMenu.width`), its rows take two lines and scroll inside the safe area,
+and Pointer Mode's choices open on the side that has room
+(`PageMenu.submenuLeading`).
 
 ### The sidebar
 
@@ -1560,8 +1580,10 @@ History and Settings pinned at the bottom.
   (`surface-raised`, 66 pt) with each segment a 54 pt capsule inside it,
   and the hand before "Private". In the sidebar the segments share the
   width. Select picks a side; focus stays on the segment.
-- **Focus** opens on the current tab's row, which carries the accent wash,
-  on the current tab's side (`SidebarRows.opening`). After a close it goes
+- **Focus** opens on the current tab's row, which carries the accent wash
+  while focus is elsewhere, on the current tab's side
+  (`SidebarRows.opening`); VoiceOver starts there too
+  (`accessibilityDefaultFocus`). After a close it goes
   to the row that took the tab's place, the last row when it was last, and
   New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
   sidebar stays open.
