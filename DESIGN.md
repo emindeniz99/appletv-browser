@@ -1608,7 +1608,8 @@ video, and the toolbar and pill are hidden.
 
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV
-app; a toast says where it is ("0:52 / 3:00"). There is no scrubbing: the
+app, and held, again every half second; a toast says where it is ("0:52 /
+3:00"). There is no scrubbing: the
 site's player has its own timeline, and the browser draws none over it.
 
 ### Top Shelf
