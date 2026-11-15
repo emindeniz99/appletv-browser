@@ -357,8 +357,7 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
         for _ in 0..<24 {
             if hasFocus(app, target) { break }
-            let from = focusedCell(app) ?? focusedElement(app)
-            guard from.exists else { break }
+            guard let from = FocusLook.focusedCell(app) ?? FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
@@ -383,20 +382,6 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, onAnyOf: identifiers, "\(identifiers.sorted()) after \(button)", file: file, line: line)
     }
 
-    @MainActor
-    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    }
-
-    /// The sidebar's rows are system list rows: XCUITest reports their cell as focused, which has
-    /// no identifier, with the row's button inside it. (The page under the sidebar reports some of
-    /// its own elements as focused too, so the cell is looked for first.)
-    @MainActor
-    private func focusedCell(_ app: XCUIApplication) -> XCUIElement? {
-        let cell = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        return cell.exists ? cell : nil
-    }
-
     /// The list cell that holds the first button with `identifier`: the row's whole platter, where
     /// the button is only as wide as its content.
     @MainActor
@@ -404,49 +389,33 @@ nonisolated final class SidebarTests: XCTestCase {
         app.cells.containing(.button, identifier: identifier).firstMatch
     }
 
+    /// Whether `element` has focus, or sits in the focused list cell (`ToolbarPath.hasFocus`).
     @MainActor
     private func hasFocus(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
-        if element.hasFocus { return true }
-        guard let cell = focusedCell(app), element.exists else { return false }
-        return cell.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+        ToolbarPath.hasFocus(app, element)
     }
 
     /// The identifier of what has focus: the button in a focused cell, else the focused element
-    /// that has one.
+    /// that has one; "" when what has focus has none, nil when nothing has focus.
     @MainActor
-    private func focusedIdentifier(_ app: XCUIApplication) -> String {
-        readFocus(app)?.identifier ?? ""
+    private static func identifier(_ app: XCUIApplication) -> String? {
+        if let cell = FocusLook.focusedCell(app) {
+            var pending = cell.children
+            while !pending.isEmpty {
+                let node = pending.removeFirst()
+                if node.elementType == .button, node.identifier.hasPrefix("sidebar.") { return node.identifier }
+                pending.insert(contentsOf: node.children, at: 0)
+            }
+            return ""
+        }
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND identifier != ''"))
+        if let element = FocusLook.read(named) { return element.identifier }
+        return FocusLook.focused(app) == nil ? nil : ""
     }
 
-    /// What holds focus, read from one snapshot of the app: the identifier `focusedIdentifier`
-    /// gives, and the label of the first focused element, for the failure message. Nil when
-    /// nothing has focus.
-    ///
-    /// One snapshot, not a query per question. Each query takes a snapshot of its own, so focus
-    /// could move between finding the focused cell and reading the buttons in it; and a query
-    /// that matched nothing (focus on its way from the toolbar to the sidebar, on nothing with an
-    /// identifier) retried for about five seconds under load. That one look took all of
-    /// `expectFocus`'s time, and the test failed with focus on the right row
-    /// (docs/bugs/2026-11-15-sidebar-focus-on-pinned-row.md).
     @MainActor
-    private func readFocus(_ app: XCUIApplication) -> (identifier: String, label: String)? {
-        guard let root = try? app.snapshot() else { return nil }
-        // In the tree's order, as a query's first match is.
-        var focused: [any XCUIElementSnapshot] = []
-        var rowButtons: [any XCUIElementSnapshot] = []
-        func walk(_ node: any XCUIElementSnapshot) {
-            if node.hasFocus { focused.append(node) }
-            if node.elementType == .button, node.identifier.hasPrefix("sidebar.") { rowButtons.append(node) }
-            node.children.forEach(walk)
-        }
-        root.children.forEach(walk)
-        guard let first = focused.first else { return nil }
-        // The sidebar's rows are system list rows: the cell holds focus, the row's button is in it.
-        if let cell = focused.first(where: { $0.elementType == .cell }) {
-            let button = rowButtons.first { cell.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-            return (button?.identifier ?? "", first.label)
-        }
-        return (focused.first { !$0.identifier.isEmpty }?.identifier ?? "", first.label)
+    private func focusedIdentifier(_ app: XCUIApplication) -> String {
+        Self.identifier(app) ?? ""
     }
 
     @MainActor
@@ -462,16 +431,8 @@ nonisolated final class SidebarTests: XCTestCase {
         _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
     ) {
-        let deadline = Date().addingTimeInterval(timeout)
-        var seen = "nothing"
-        repeat {
-            if let now = readFocus(app) {
-                seen = "\(now.identifier)|\(now.label)"
-                if identifiers.contains(now.identifier) { return }
-            }
-            Thread.sleep(forTimeInterval: 0.25)
-        } while Date() < deadline
-        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
-        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
+        FocusLook.wait(app, what, timeout: timeout, file: file, line: line, identifier: Self.identifier) {
+            identifiers.contains($0)
+        }
     }
 }

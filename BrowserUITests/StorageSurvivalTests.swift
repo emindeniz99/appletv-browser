@@ -126,8 +126,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         let target = app.descendants(matching: .any)[identifier].firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
         for _ in 0..<24 where !target.hasFocus {
-            let from = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-            guard from.exists else { break }
+            guard let from = FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
