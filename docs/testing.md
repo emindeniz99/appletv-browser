@@ -32,7 +32,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test` | every BrowserCore package test, under `devlock run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
 | `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
 | `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
-| `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, building the app and the tests only the first time or with `--build` |
+| `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every catalog string has Turkish), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
@@ -218,7 +218,16 @@ mise run sim -- release "$udid"
   DerivedData as `build:sim`, so after it only the tests compile) the first
   time, then runs `xcodebuild test-without-building -only-testing:…` under
   the `native-tests` lock. Pass `--build` after changing the app or the
-  tests; it does not notice by itself. It starts this checkout's test
+  tests; it does not notice by itself. Each class starts on a fresh install:
+  the script uninstalls the app, resets the simulator's keychain and privacy
+  grants, as a pool claim does, and installs the build again, then runs that
+  class's tests. A class that failed halfway once left a PIN-locked profile,
+  and the next two classes failed in full
+  ([`2026-11-15-ui-failed-pin-test-locks-later-classes.md`](bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md)).
+  Every class runs after one failed; the exit status says whether any did.
+  `--keep-install` runs them all in one xcodebuild run on the app as it is
+  installed, the old behaviour. `WB_UI_TIMEOUT` (seconds, default 1800)
+  bounds each class's run. It starts this checkout's test
   server for the run on a free port from 8300 (HTTPS on the next one) and
   passes it as `TEST_RUNNER_WB_SERVER`. It used to reuse whatever answered
   on 8200, often another worktree's server, which lacked the branch's new
@@ -325,9 +334,11 @@ on 2026-11-08.
 
 `mise run full-check` (`scripts/full-check.sh`) runs everything the
 repository can test without the Apple TV: `mise run lint`, every package
-test, a Release build of the app and the UI tests for a pool simulator, the
-UI test classes `FocusTransitions`, `PlayerAndSignIn` and `ProfileTests`,
-then the phone remote's full `e2e` and `e2e-secure` on that build. Each step
+test, a Release build of the app and the UI tests for a pool simulator,
+every UI test class but `Monkey` and `RemotePresses`, each on a fresh
+install (`ui:only`, below), then the phone remote's full `e2e` and
+`e2e-secure` on that build. The script reads the classes from
+`BrowserUITests/`, so a new class joins the check without an edit. Each step
 runs under its own lock, every step runs even after one failed, and it ends
 with one line per step and its time; the exit status is non-zero when any
 failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`.
@@ -346,6 +357,18 @@ tests 32 s, the build and 55 UI tests 26 minutes, `e2e` 102 s and
 and e2e's profile deletion
 ([`2026-11-08-e2e-profile-delete-alert.md`](bugs/2026-11-08-e2e-profile-delete-alert.md)). The monkey test and `RemotePresses` (presses on the Apple TV) are not
 part of it.
+
+Until 2026-11-15 it ran only three UI classes. The check on that day ran
+the other seven by hand, and `StorageSurvivalTests` failed in a path the
+three never took
+([`2026-11-15-ui-storage-survival-play-pause-address.md`](bugs/2026-11-15-ui-storage-survival-play-pause-address.md)).
+From that day's logs, the ten classes take about 58 minutes of test time
+(`FocusTransitions` 1,908 s, `LinkModeTests` 407 s, `PlaybackHardening`
+390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
+`PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
+`TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
+a reinstall and an xcodebuild start for each class. `WB_UI_TIMEOUT=2700`
+bounds each class's run.
 
 ### String Catalog merges
 
