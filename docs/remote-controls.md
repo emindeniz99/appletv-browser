@@ -93,13 +93,13 @@ outside a page are worked out from the single press, not watched.
 | **Back double** | Two Backs: each acts at once | Two Backs | Collapses it, then Back on the page | Closes it, then collapses the toolbar | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | The toolbar, focus on the address (`ToolbarMachine`) | The toolbar; drops the grab | The sidebar beside it, focus on the current tab's row; from the sidebar, the page: the cycle's end (stage 6b) | Closes it (PM) | Focus to the toolbar's address, and from it back to the shelves; over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it, back to Settings > Siri Remote, as if it were not there (owner, 2026-11-12; `handlePlayPause`); Settings takes no Play/Pause. Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | The toolbar |
-| **Play/Pause double** | The toolbar, then the sidebar | Same | The sidebar, then the page | Closes it, then the sidebar (unverified) | The address, then the shelves | Returns to the page, then raises the toolbar | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause double** | The toolbar, then the sidebar. While page media plays and tvOS gives the presses to it: the toolbar, the media as it was (`MediaDoublePress`) | Same | The sidebar, then the page | Closes it, then the sidebar (unverified) | The address, then the shelves | Returns to the page, then raises the toolbar | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | While page media plays: raises the toolbar, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | Drops, then as Cursor | As on the page under it | Unverified (SwiftUI's command) | Free | Unverified | Free | Free | AVKit | As Cursor |
 | **Arrow press** | Smart focus (default): moves the highlight that way, or jumps the page when nothing is near (`LinkNavigation`); Up with nothing above, pressed with the page and the highlight's scroller already at the top: the toolbar. Left with nothing further left, pressed with the page at its leading edge: the sidebar, the toolbar beside it (stage 6b). Pointer: jumps what scrolls under the pointer, a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`ArrowPress`, `jumpScroll`; owner 2026-11-08: the thumb already moves the pointer). Click Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page) Up whose jump would go up (Pointer), with the page and what scrolls under the pointer already at the top: the toolbar | Moves the grab one step | Moves focus along it; Down: back to the page. In the sidebar: moves focus; Right from a row below the top one closes the sidebar and the toolbar raised with it, focus back on the page where the highlight was (on the start page the toolbar stays, focus to the shelves); Right from the top row (the switch or the profile row) goes into the toolbar (owner, 2026-11-15; `SidebarRightCatcher`) | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
 | **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Click Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | Glides the grab | Focus repeats | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
 | **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`); a swipe up begun with the page at its top raises the toolbar, and a swipe left begun at its leading edge opens the sidebar, when nothing lies that way. Pointer: moves it (BVC:1027). Click Only: nothing | Move Pointer: drags. Click Only: nothing | Moves focus (system); a swipe down over a page closes it, as Down does: the focus engine reaches a strip under the toolbar (`ToolbarDownCatcher`). In the sidebar: moves focus (system); a swipe right from a row below the top one closes the sidebar, as Right does: the focus engine reaches a strip past the rows (`SidebarRightCatcher`) | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
-| **Touch tap, no click** | Nothing: 8 touch points of travel before a move. With Settings > Siri Remote > Tap to Click on, a light tap does what Select does, in smart focus and with the pointer, not in Click Only ([Tap to Click](#tap-to-click)) | Nothing | System | System | System | System | System | System | AVKit | As Cursor |
+| **Touch tap, no click** | Nothing: 8 touch points of travel before a move. With Settings > Siri Remote > Tap to Click on, a light tap does what Select does, in smart focus and with the pointer, not in Click Only, and not while the page's own media plays ([Tap to Click](#tap-to-click)) | Nothing | Tap to Click: activates the focused control; else nothing | Tap to Click: activates the focused row | Tap to Click: activates the focused item | Tap to Click: opens the tab | Tap to Click: activates the row, the PIN pad's key; the pattern pad takes none | Nothing: a tap would type | AVKit | As Cursor |
 | **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | As Cursor | System | System | System | System | System | System | AVKit | As Cursor |
 | **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
 | **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
@@ -121,10 +121,13 @@ Back closed the test tab and tvOS then showed the Home Screen.
 
 While a page's video plays with sound, tvOS may send Play/Pause to the
 video instead of the app ([`device-checklist.md`](device-checklist.md),
-row 16); then the toolbar does not come up. On the owner's TV (2026-11-08) a
+row 16); then one press only pauses or plays it, and pressing Play/Pause
+twice within half a second raises the toolbar, the media as it was
+([Play/Pause twice over page media](#playpause-twice-over-page-media)). On the owner's TV (2026-11-08) a
 tap paused a page's radio this way, so the old menu could not be reached
 without stopping the music. Holding Play/Pause now raises the toolbar while
-page media plays (the shown tab's, or a tab playing behind it); the toolbar
+page media plays (the shown tab's, or a tab playing behind it) when the
+press reaches the app, which on the Apple TV it never does; the toolbar
 is not presented, so the media plays on under it (design stage 6a; before,
 the hold opened the menu, which then did not suspend it either). A fresh Up
 at the top of the page and Back on a first page reach the toolbar too. With
@@ -292,14 +295,30 @@ Built 2026-11-09 as link mode (candidate C1), the default since stage 6c
 
 Settings > Siri Remote > Tap to Click, off by default (built 2026-11-15,
 [research](research/2026-11-15-pin-entry-and-clickpad-touch.md), part B).
-With it on, a light tap on the clickpad does what a Select press does on a
-page: a click at the pointer, or in smart focus the highlighted element
-(with no highlight on screen, the tap shows it). Held Select stays a press:
-a tap never switches the page to the pointer or grabs. Click Only and Drag
-mode ignore taps.
+With it on, a light tap on the clickpad does what a Select press does, on
+the page and on the other screens (owner, 2026-11-15). How it is wired:
+[`engine.md`](engine.md#tap-to-click).
+
+- **On a page:** a click at the pointer, or in smart focus the highlighted
+  element (with no highlight on screen, the tap shows it). Held Select
+  stays a press: a tap never switches the page to the pointer or grabs.
+  Click Only and Drag mode ignore taps.
+- **Not while the page's own video or audio plays** (owner, 2026-11-15):
+  a thumb resting on the clickpad would pause the film. A press still
+  clicks. Once the media is paused, taps click again at once.
+- **On every other screen** a tap activates the focused control: the
+  toolbar's buttons, the sidebar's rows, the page menu, Share, a held
+  Select's menu and other alerts, Settings and its switches, choices and
+  pages, the other panels, All Tabs, the start page, the error screen, the
+  profile picker and the PIN pad's keys (owner, 2026-11-15).
+- **Taken by nothing:** the pattern pad, AVKit's player and the keyboard.
+  A pattern is entered with arrow clicks and swipes; a tap has no
+  direction, so it enters no step, and a stray one costs nothing. AVKit
+  answers the touch itself. On the search screen and a page field's
+  prompt a stray tap would type a key or pick a result.
 
 A touch is a tap only when all of these hold (`TapToClick` in BrowserCore,
-with tests):
+with tests), on every screen alike:
 
 - It lifts within 0.18 s of landing (libinput's tap timeout; its own
   measurement put 95% of taps under 0.12 s).
@@ -313,15 +332,41 @@ with tests):
   settles after an arrow, from clicking. It also means a quick double tap
   clicks once; a double click needs two presses.
 
-Only the page takes taps. The toolbar, the sidebar, menus, panels, the
-start page, the error screen and the PIN pad use the system's focus
-engine, and there only a press selects, as Apple's guidelines ask.
+Apple's guidelines ask that only a press selects in the focus engine. The
+owner chose taps there too, under the same opt-in setting.
 
-What only the TV can show: whether a resting thumb, picking the remote up
-or handing it over makes taps that pass the rule
-([`device-checklist.md`](device-checklist.md), item 22b). The simulator
-sends no clickpad touches; `atv.py`'s `tap` step sends one to the TV
+What only the TV can show: whether the clickpad's touches reach the
+window's recognizer on every screen (the simulator sends none; the UI
+tests feed taps through agent access's `key tap`), and whether a resting
+thumb, picking the remote up or handing it over makes taps that pass the
+rule ([`device-checklist.md`](device-checklist.md), items 22b and 22c).
+`atv.py`'s `tap` step sends one to the TV
 ([`testing.md`](testing.md#touch-surface-swipes-and-clicks-pyatv)).
+
+## Play/Pause twice over page media
+
+Built 2026-11-15, design C of
+[the held Play/Pause bug](bugs/2026-11-08-held-play-pause-missed.md). While
+page media plays, tvOS gives the Siri Remote's Play/Pause to WebKit's Now
+Playing player instead of the app, so a press can only play or pause it,
+and a hold never reaches the app on the Apple TV.
+
+- **One press** pauses or plays the media, as before.
+- **Two within half a second** raise the toolbar, as a held Play/Pause
+  does when it reaches the app. Each press toggled the media, so it ends
+  as it was before the first: playing media plays on under the toolbar.
+- **The second press reaching the app** (WebKit may already have told
+  tvOS the media paused): the app's own Play/Pause raises the toolbar, and
+  the media the first press paused plays again.
+
+How the presses reach the app: WebKit gives the command to the page's
+`navigator.mediaSession` handler for `play` or `pause`. The browser sets
+both in every frame, in its client world; they play or pause the media
+and tell the app (`MediaDoublePress` in BrowserCore counts them). A page
+that sets its own handlers gets them wrapped, so its handler still runs
+([`engine.md`](engine.md#playpause-twice-over-page-media)). Not with Hide
+What's Playing: that setting turns the Media Session API off, so no
+handler can be set, and a press there only pauses or plays.
 
 ## What other TV browsers map
 

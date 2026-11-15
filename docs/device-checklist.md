@@ -269,12 +269,42 @@ Record the tvOS build (Settings > General > About) with every result.
     after a swipe (most of all in smart focus, where the swipe has just put
     the highlight on a link), a thumb resting on the clickpad, picking the
     remote up and handing it over, and a tap right after an arrow press.
-    Taps do nothing in the toolbar, the sidebar, menus, panels and the PIN
-    pad. Note any accidental click and what the thumb did; with
+    Note any accidental click and what the thumb did; with
     `-WBLogPresses YES` the diagnostics log names each touch's verdict.
     `atv.py`'s `tap` step checks the same from the Mac
     ([`testing.md`](testing.md#touch-surface-swipes-and-clicks-pyatv)).
     Turn the setting off again.
+22c. **Tap to Click beyond the page.** With the setting on (in a private
+    tab, putting back what a tap changed): a light tap activates the
+    focused control in the toolbar (the address opens the search screen),
+    the sidebar (a tab row), the page menu, Share, a held Select's menu,
+    Settings (a page row, a switch, a choice), Bookmarks, All Tabs, the
+    start page and the error screen's Reload. On a PIN pad (Edit Profile >
+    Set PIN, then Back), a tap types the focused digit. On the pattern pad
+    a tap enters no step. On the search screen and in a page field's
+    prompt a tap types nothing. With `-WBLogPresses YES` each tap logs
+    `Tap to Click on …`; a screen where the touch never arrives logs no
+    `Touch lifted` line at all, which is the finding. Also note whether a
+    screen that was open when the setting was turned on (the toolbar)
+    takes taps before the next launch. The simulator cannot send these
+    touches; the UI tests feed taps through agent access.
+22d. **No tap clicks a playing page video.** With the setting on, on a
+    page with a playing video or audio (`/audio?autoplay=1`, then a real
+    film site's video in the page): a light tap, in Pointer mode and in
+    smart focus, does not pause it, and the log says `Tap to Click on
+    page(…, isMediaPlaying: true): nothing`. A press still pauses it.
+    Paused, a tap clicks again.
+22e. **Play/Pause twice over page media.** On `/audio?autoplay=1` and on
+    a real video site's playing video (one that sets its own media
+    session handlers, as most players do; `/audio?autoplay=1&handlers=1`
+    is the test page's): one Play/Pause press pauses or plays, as before;
+    two within half a second raise the toolbar with the media playing on.
+    Try slower pairs (0.4 s, 0.6 s apart) and note which still count. With
+    `-WBLogPresses YES` each press over playing media logs `Media session
+    pause (the browser's handler)` or `(the page's handler)`, and the
+    double `Play/Pause twice over page media: the toolbar`. In a profile
+    with Hide What's Playing on, two presses only pause and play: record
+    that it stays so.
 
 ## Look and language
 
