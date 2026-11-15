@@ -480,10 +480,15 @@ Apple TV and pushed before the next starts. Open bugs
       ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
       check on the TV (device checklist 22b), and whether a tap over a
       playing page video should do nothing.
-    Running (`feat/idle-tabs-crash-reloads`): free idle tabs (C29), two
-    crash reloads instead of one (C28), and a WebGPU probe behind a
-    launch flag (C53, owner said try it; the TV try after the merge).
-    Then a blocked page says so (C25). The stage 7 picks on the TV wait for the
+    - Free idle tabs after five minutes (C29), two crash reloads per
+      burst with at most five per page in ten minutes (C28), and a
+      WebGPU probe behind `-WBWebGPU` (C53, owner said try it). Merged
+      `fdb184e`
+      ([done entry](roadmap/done/2026-11-15-idle-tabs-crash-reloads.md)).
+      Left: device checklist 69 and 70 on the TV. The simulators have
+      no WebGPU adapter (Safari on the iOS simulator neither), so only
+      the TV can say whether it draws.
+    Next: a blocked page says so (C25). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
