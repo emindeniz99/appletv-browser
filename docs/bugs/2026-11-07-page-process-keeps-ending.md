@@ -65,3 +65,24 @@ Still open: the TV's own log line with the reason (`memory limit` or
 reload causes it, and the remaining choices are the owner's: leave the
 page as it is (it reloads where it was), or block the page's ads with a
 site rule and accept the dialog.
+
+## The reload budget, 2026-11-15
+
+The tab on screen now reloads twice per burst of endings (endings less
+than a minute apart) and at most five times in ten minutes
+(`CrashRecovery.Budget`, [`engine.md`](../engine.md#browserwebview)).
+Before, it reloaded once per 30 s, so this page, ending every one to two
+minutes, reloaded every time. Now:
+
+- Endings less than a minute apart: two reloads, then "This Page Stopped
+  Working" at the third.
+- Endings one to two minutes apart: five reloads, then stopped at the
+  sixth ending, five to ten minutes in. Burst re-arming alone would have
+  reloaded it for good.
+- Endings two minutes apart or more: it goes on reloading where it was,
+  as before, at most once every two minutes on average.
+
+Nothing else about this bug changed: the TV's log line with the reason is
+still what it waits for, and the owner's choices above stand. If the owner
+wants the page stopped sooner, the numbers to change are
+`CrashRecovery.maxReloadsInWindow` and `longWindow`.

@@ -131,13 +131,32 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   Diagnostics with WebKit's reason (memory limit, CPU limit, crash), from
   the private `_webView:webContentProcessDidTerminateWithReason:`, which
   WebKit calls instead of the public `webViewWebContentProcessDidTerminate:`
-  when both are there. The tab on screen reloads its page once; a second crash
-  within 30 s leaves it stopped, with the error screen ("This Page Stopped
-  Working", Reload and Edit Address; [The error screen](#the-error-screen))
-  over it, until the user reloads. A background tab drops its
-  web view and loads the page again when it is next shown
-  (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
-  page that crashed while loading reloaded forever.
+  when both are there. The tab on screen reloads its page by itself, within
+  a budget (`CrashRecovery.Budget` in BrowserCore, after tvOSofaBrowse's
+  idea):
+  - Two reloads per burst. Endings less than 60 s apart are one burst, and
+    the third ending of a burst leaves the page stopped. A minute with no
+    ending starts a new burst.
+  - At most five reloads of one page in ten minutes, whatever the bursts.
+    With bursts alone, a page whose process ends a little over a minute
+    after each reload would start a new burst every time and reload for
+    good. With the cap it stops at its sixth ending (about 5 minutes in).
+    A page that lasts two minutes or more each time goes on reloading, at
+    most once every two minutes on average, where it was (the open bug
+    [`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)
+    names that as one of the owner's choices for its page).
+  - A stopped page shows the error screen ("This Page Stopped Working",
+    Reload and Edit Address; [The error screen](#the-error-screen)) until
+    the user reloads. A reload by hand does not refill the budget, so a
+    page that keeps ending stops again at once. An ending on another page
+    (the fragment aside) starts from nothing.
+
+  A background tab drops its web view and loads the page again when it is
+  next shown; its endings use none of the budget. The log line says
+  `reloading` or `stopped until the user reloads`, with the reason. Before
+  2026-11-07 every crash reloaded, so a page that crashed while loading
+  reloaded forever; until 2026-11-15 the tab reloaded once, and a second
+  ending within 30 s stopped it.
 - `alert`, `confirm` and `prompt` arrive through the three `WKUIDelegate`
   panel methods and show as native alerts titled with the host of the
   frame that called them, so an ad in a frame cannot pass for the page.
