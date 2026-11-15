@@ -33,6 +33,7 @@ test opens its private tab with New Tab's held item New Private Tab and
 closes it with All Tabs' held item Close This Tab, pressed as the rows the
 phone lists under each control (`pressHeldItem` in `e2e.mts`), and it
 checks the toolbar, the sidebar and the tab grid for the private page.
-Both quick tiers passed twice in a row on that branch (62/62 and 60/60).
+Both quick tiers passed twice in a row on that branch (62/62 and 61/61,
+after main's last merge).
 The e2e-secure run that ended "Menu raises the toolbar" on a sidebar row
 was not seen again in those runs; nothing was changed for it.

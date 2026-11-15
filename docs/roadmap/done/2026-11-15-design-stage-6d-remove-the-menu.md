@@ -48,12 +48,14 @@ Checked in the tvOS 27.2 simulator: `mise run lint`; every package test
 (1,427, 261, 92 and 33 in their runs); FocusTransitions (61, of which
 two failed on the first run and passed after their expectations were
 fixed), SidebarTests (9), TabHistoryTests (8) and LinkModeTests (15);
-the phone's quick tier twice in a row (62/62 and 60/60 both times);
+the phone's quick tier twice in a row after the last merge of main (62/62
+and 61/61 both times);
 before and after screenshots of the first page, the guide, the toolbar
 and the sidebar in English and Turkish.
 
 Not checked: the TV (device checklist row 65), Light (stage 7), the
 phone pressing Pair a Phone's screen on a real iPhone.
 
-Commits: `4bdf029`, `48903eb`, `5a0bcd3` and `309fdd8`, with merges of
-main `c52ef97` and `e7fd895`, and the docs commit that adds this file.
+Commits: `4bdf029`, `48903eb`, `5a0bcd3`, `309fdd8`, `c925b69` (docs) and
+`aec2415`, with merges of main `c52ef97`, `e7fd895` and `6d72232`, and the
+commit that brings this record up to date.
