@@ -158,7 +158,7 @@ struct ToolbarView: View {
     /// The address field: a darker well, not a second sheet of glass (DESIGN.md: no glass on glass).
     private var field: some View {
         HStack(spacing: 0) {
-            button(.pageMenu, "textformat.size", size: ToolbarGeometry.inner)
+            button(.pageMenu, Self.pageMenuSymbol, size: ToolbarGeometry.inner)
             addressButton
             offerButton
             button(.reload, model.isLoading ? "xmark" : "arrow.clockwise", size: ToolbarGeometry.inner)
@@ -237,6 +237,13 @@ struct ToolbarView: View {
     }
 
     // MARK: Buttons
+
+    /// The page menu's glyph, as Safari 27 draws its Page Menu button on visionOS, iPadOS and iOS:
+    /// three lines, the last one shorter (`text.menu`, tvOS 27). tvOS 26 has no such symbol, so it
+    /// gets `text.alignleft`, the nearest it has (DESIGN.md, The toolbar).
+    static var pageMenuSymbol: String {
+        if #available(tvOS 27, *) { "text.menu" } else { "text.alignleft" }
+    }
 
     private func button(
         _ control: ToolbarControl, _ systemImage: String, size: Double = ToolbarGeometry.control

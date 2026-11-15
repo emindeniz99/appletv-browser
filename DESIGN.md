@@ -754,6 +754,16 @@ the safe area (y 60). One focus row. Leading to trailing:
   Share's trailing edge under Share's. Share hung from the toolbar's end,
   156 pt past its button (design check of stage 6b;
   `ToolbarLayout.pageMenuLeading`, `shareTrailing`).
+- **The page menu's glyph is Safari 27's: three lines, the last one
+  shorter** (`text.menu`; 2026-11-15). Safari on iOS, iPadOS and visionOS
+  27 draws its Page Menu button this way, at the leading end of the
+  address field, where this toolbar has it: the visionOS 27 guide's
+  Safari window and the iOS and iPadOS 27 guides' "Page Menu button" show
+  it. The "AA" (`textformat.size`) it replaces was Safari's on iOS 15 to
+  17; iOS 18 to 26 and visionOS 26 drew a rectangle above two lines, which
+  is no public symbol. tvOS 26 has no `text.menu`, so there the button
+  draws `text.alignleft`, the nearest symbol it has. The name stays "Page
+  Menu". Sources: `docs/research/2026-11-15-page-menu-glyph.md`.
 
 ### When the toolbar shows
 
