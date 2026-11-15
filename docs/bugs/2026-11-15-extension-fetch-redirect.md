@@ -14,7 +14,8 @@ Cause: `ExtensionHost` checked the first address against the host
 permissions and handed the request to `CappedFetch` with no redirect
 check, so the session followed every hop.
 
-Fix: every hop is checked against the hosts the extension holds
+Fix: every hop is checked against the hosts the extension holds, and a hop
+from https to plain http is refused as for userscripts (`RedirectRule`)
 (`FetchRedirectGuard`, now in BrowserCore and shared with `GM_xmlhttpRequest`,
 which had its own copy). A refused hop ends the request, and the
 extension's `fetch` rejects with "<host> is not in the extension's host

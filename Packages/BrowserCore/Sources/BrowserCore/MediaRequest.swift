@@ -72,9 +72,10 @@ public enum MediaRequest {
     /// media addresses behind a redirector refuse a request that carries either. A `Cookie` set
     /// by hand was matched to the first host (`cookies(_:for:pageURL:frameURL:)`), so it stays
     /// behind too. A redirect within the host keeps the Referer, so hotlink protection there still
-    /// sees the page. Header names are matched without regard to case.
+    /// sees the page. A hop from https to plain http counts as another host (`RedirectRule`): the
+    /// Referer and the cookie would go in clear. Header names are matched without regard to case.
     public static func redirectHeaders(_ headers: [String: String], from: URL, to: URL) -> [String: String] {
-        let otherHost = from.host()?.lowercased() != to.host()?.lowercased()
+        let otherHost = !RedirectRule.staysOnHost(from: from, to: to)
         return headers.filter { name, _ in
             let name = name.lowercased()
             return name != "origin" && !(otherHost && (name == "referer" || name == "cookie"))

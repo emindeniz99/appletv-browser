@@ -100,6 +100,17 @@ import Testing
             ) { continuation.resume(returning: $0 != nil) }
         }
         #expect(followed)
+        // From https to plain http is refused even to an allowed host: hand-set headers would go
+        // in clear (`RedirectRule`).
+        let secure = HTTPURLResponse(
+            url: URL(string: "https://allowed.test/a")!, statusCode: 302, httpVersion: nil, headerFields: nil)!
+        let downgraded = await withCheckedContinuation { continuation in
+            guardian.urlSession(
+                session, task: task, willPerformHTTPRedirection: secure,
+                newRequest: URLRequest(url: URL(string: "http://allowed.test/b")!)
+            ) { continuation.resume(returning: $0 == nil) }
+        }
+        #expect(downgraded)
         task.cancel()
         session.invalidateAndCancel()
     }

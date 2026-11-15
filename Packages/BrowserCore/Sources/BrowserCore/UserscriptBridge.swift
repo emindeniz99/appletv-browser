@@ -231,6 +231,17 @@ public enum ConnectPolicy {
 
 /// The cookies a request to an address would carry, chosen as a browser chooses them.
 public enum CookieMatch {
+    /// Whether `GM_cookie.list` from a frame whose document is at `frame` may list the cookies of
+    /// `url`: only that frame's own host's. Deciding by the main frame's host let a script running
+    /// in another site's frame (an ad's, with the same script matched there) read the page's
+    /// cookies, HttpOnly ones included.
+    public static func mayList(_ url: URL, from frame: URL?) -> Bool {
+        guard let host = url.host()?.lowercased(), !host.isEmpty, let own = frame?.host()?.lowercased() else {
+            return false
+        }
+        return host == own
+    }
+
     public static func cookies(_ cookies: [HTTPCookie], for url: URL, now: Date = Date()) -> [HTTPCookie] {
         guard let host = url.host()?.lowercased() else { return [] }
         let path = url.path.isEmpty ? "/" : url.path

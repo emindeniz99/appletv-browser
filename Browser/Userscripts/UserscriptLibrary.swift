@@ -279,11 +279,13 @@ final class UserscriptLibrary {
         let existing =
             prepared.replaces.flatMap { old in scripts.first { $0.id == old.id && !$0.isBuiltIn } }
             ?? scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
-        // A script that takes another's place by name alone, from somewhere else, starts without
-        // the hosts the user let the old one reach and off in private tabs.
-        let fromElsewhere =
+        // A script that takes another's place by name alone, from somewhere else, starts afresh:
+        // without the old one's stored values, the hosts the user let it reach, and off in
+        // private tabs (`InstalledUserscript.carryOver`).
+        let carry =
             prepared.changesSource
-            || (prepared.replaces == nil && existing?.isFromAnotherSource(prepared.origin) == true)
+            ? .nothing
+            : InstalledUserscript.carryOver(from: existing, to: prepared.origin, isItsUpdate: prepared.replaces != nil)
         let provenance = InstalledUserscript.provenance(of: prepared.origin, replacing: existing)
         let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
         let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
@@ -296,7 +298,7 @@ final class UserscriptLibrary {
             resourcesSHA256: manifest.map(RuleListIdentifier.sha256),
             resourceBytes: pins.isEmpty ? nil : pins.reduce(0) { $0 + $1.file.bytes },
             isEnabled: existing?.isEnabled ?? true,
-            runsInPrivateTabs: fromElsewhere ? false : existing?.runsInPrivateTabs ?? false,
+            runsInPrivateTabs: carry.privateTabs ? existing?.runsInPrivateTabs ?? false : false,
             fileName: provenance.fileName,
             edited: provenance.edited)
         guard hasRoom(for: record) else { throw InstallError.full }
@@ -306,11 +308,19 @@ final class UserscriptLibrary {
             throw InstallError.noCopyRoom
         }
         try write(contents, id: id)
-        if fromElsewhere, let existing {
-            BrowserStore.shared.removeScriptValues(owner: Self.connectOwner(existing.id))
-            UserscriptHost.forgetAnswers(existing.id)
+        if let existing, carry != .everything {
+            if !carry.connectAnswers {
+                BrowserStore.shared.removeScriptValues(owner: Self.connectOwner(existing.id))
+                UserscriptHost.forgetAnswers(existing.id)
+            }
+            if !carry.values {
+                BrowserStore.shared.removeScriptValues(owner: Self.owner(existing.id))
+                UserscriptHost.forgetValues(existing.id)
+            }
             Diagnostics.log(
-                .engine, "Userscript \(record.name) came from somewhere else; the hosts it was let reach are forgotten")
+                .engine,
+                "Userscript \(record.name) came from somewhere else; its stored values and the hosts it was let reach are forgotten"
+            )
         }
         loaded[id] = nil
         broken.remove(id)
@@ -373,45 +383,6 @@ final class UserscriptLibrary {
         broken.remove(record.id)
         NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
         return true
-    }
-
-    /// Saves code edited on the phone whose permissions are those already approved
-    /// (`UserscriptEdit.review` said `save`): the script's own file only, since its `@require` and
-    /// `@resource` files are the same. The record takes the new name, version and digest and is
-    /// marked edited.
-    @discardableResult
-    func saveEdit(_ id: String, source: String, metadata: UserscriptMetadata) throws -> InstalledUserscript {
-        guard var record = scripts.first(where: { $0.id == id }), !record.isBuiltIn,
-            let file = directory(for: id)?.appending(path: "script.user.js")
-        else { throw InstallError.files("no such script") }
-        record.name = metadata.name
-        record.namespace = metadata.namespace
-        record.version = metadata.version
-        record.sha256 = RuleListIdentifier.sha256(Data(source.utf8))
-        record.bytes = source.utf8.count
-        record.edited = InstalledUserscript.provenance(of: .edit, replacing: record).edited
-        guard hasRoom(for: record) else { throw InstallError.full }
-        // Edited code is not at its address any more: the copy in UserDefaults must hold it.
-        let others =
-            (try? FileManager.default.contentsOfDirectory(
-                at: file.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
-        let rest = others.filter { $0.lastPathComponent != "script.user.js" }.compactMap { try? Data(contentsOf: $0) }
-        guard record.canBeFetchedAgain || AddOnCopy.fits(userscript: id, files: [Data(source.utf8)] + rest) else {
-            throw InstallError.noCopyRoom
-        }
-        do {
-            try Data(source.utf8).write(to: file, options: .atomic)
-        } catch {
-            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
-            throw InstallError.files(String(describing: error))
-        }
-        loaded[id] = nil
-        broken.remove(id)
-        if let index = scripts.firstIndex(where: { $0.id == id }) { scripts[index] = record }
-        save()
-        Diagnostics.log(
-            .engine, "Userscript \(record.name) \(record.version) edited on the phone (\(record.bytes) bytes)")
-        return record
     }
 
     func remove(_ id: String) {

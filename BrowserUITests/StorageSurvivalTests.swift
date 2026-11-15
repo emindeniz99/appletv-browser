@@ -95,7 +95,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
     /// Presses the install sheet's Install.
     @MainActor
     private func pressInstall(_ app: XCUIApplication, _ what: String) {
-        let install = app.buttons["installSheet.install"]
+        let install = app.buttons["tvOnly.installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet for \(what)")
         // Cancel has focus once the sheet has loaded, and Install is the button above it (the
         // buttons do not report `hasFocus` to the test).

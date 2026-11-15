@@ -1105,9 +1105,23 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   Back therefore has nothing to undo: it drops the tile where it is.
 - **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
   the whole grid jiggled at first): a `TimelineView` in the tile, paused
-  unless it is lifted and under Reduce Motion. The numbers are iOS's,
-  reverse-engineered by others and published (±0.0353 rad, a 1 pt shake, a
-  0.25 s cycle); nothing is published for tvOS.
+  unless it is lifted and under Reduce Motion. Nothing is published for
+  tvOS. The first numbers were iOS's, reverse-engineered by others and
+  published (±0.0353 rad, a 1 pt shake, a 0.25 s cycle); on the TV they
+  were too strong from the couch (owner, 2026-11-15), so the jiggle is half
+  of each at half the speed: ±0.0176 rad (about 1°), a 0.5 pt shake, a
+  0.5 s cycle.
+- **A tile keeps its identity as it moves.** Its Move Left and Move Right
+  (`OptionalAction`) come and go with its place, and were once applied
+  under an `if` with the bare tile in the `else`: SwiftUI took the two
+  branches for two views, so a tile whose Move Left changed (places 1 and
+  2) or whose Move Right did (the last two) was removed and inserted
+  instead of moved, and cross-faded where the others slid (owner, on the
+  TV, 2026-11-15;
+  [`2026-11-15-edge-swaps-no-slide.md`](bugs/2026-11-15-edge-swaps-no-slide.md)).
+  The condition now sits inside `accessibilityActions`, and
+  `mise run lint:conditional-modifier` refuses the old shape anywhere in
+  the app.
 - **Move to Front is gone** from both held menus: Move covers it.
 - **The host is a subclass, and the names see through it.** The phone and
   agent access name a screen by its controller's type, and the phone's Back
@@ -1656,7 +1670,9 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   request. It stays empty until the repository is public, since GitHub
   answers 404 for a private one. Debug builds ask the test server's mock
   on the Mac ([`testing.md`](testing.md#the-github-mock)).
-  `-WBUpdateFeedURL <address>` replaces it for one launch.
+  `-WBUpdateFeedURL <address>` replaces it for one launch. A Release build
+  asks only an https feed (`UpdateCheck.feed`); a Debug build also asks an
+  http one, which the mock is.
 - **When:** at launch and at every return to the front (from
   `sceneWillEnterForeground`, after the profile lock has decided, so a
   profile that just locked shows the picker and no notice), while Settings >
@@ -1673,6 +1689,17 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   `If-None-Match`, from the app's ephemeral session with no cookies. A 304
   keeps the stored release; a 404 or an answer that is not a release
   changes nothing and shows nothing.
+- **What an answer may name:** its `html_url` becomes the QR code and the
+  Send to Phone link, so it must be a release page of the feed's own
+  repository, `https://github.com/<owner>/<repo>/releases/…` with the
+  owner and repository from the feed's `/repos/<owner>/<repo>/releases/`
+  path (`UpdateCheck.isReleasePage`: no other host, scheme, port,
+  credentials, query, dot segments or percent escapes). An answer naming
+  any other page, or a tag over 64 characters, is not kept and counts as
+  Couldn't Check. An ETag over 256 characters or a publication time over
+  64 is dropped. A stored release that would fail these checks is dropped
+  at launch (`UpdateCheck.sanitized`), so a value written into the suite
+  by hand never shows.
 - **Versions** compare as three numbers (`0.10.0` is newer than `0.9.9`),
   with a leading `v` and a missing patch allowed. A tag with anything else
   (`0.2.0-beta.1`, `nightly`) does not parse and never causes a notice, so
@@ -3186,10 +3213,13 @@ as such, on the TV and the phone), and holding Select on one offers Remove.
 clicks a button, `trusted-set-cookie` sets a cookie, `trusted-set-constant`
 sets any value, and `trusted-replace-fetch-response` and the other
 `trusted-replace-*` change what a page's code gets. They run from the
-built-in lists whose publishers vouch for them and from My Filters; a
-catalog list its publisher does not vouch for never runs them
-(`ScriptletTrust`, in BrowserBlocking). A list added by address runs them only after the TV
-asked (owner, 2026-11-12).
+built-in lists whose publishers vouch for them and from My Filters typed
+on the TV; a catalog list its publisher does not vouch for never runs them
+(`ScriptletTrust`, in BrowserBlocking). Those a paired phone adds to My
+Filters, saved or in a restored backup, wait for the same question as a
+list's, about My Filters, and convert only after Allow; Don't Allow removes
+them ([`remote.md`](remote.md#my-filters-on-the-phone)). A list added by
+address runs them only after the TV asked (owner, 2026-11-12).
 
 `ScriptletTrust` reads each line that has the word "trusted" in it the way
 the conversion does: `ConverterInput`, then the converter's
@@ -3476,10 +3506,12 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     (`GM.download` rejects).
   - `GM_getTab`, `GM_saveTab` and `GM_getTabs` keep one object per script
     and tab, in memory, for as long as the tab is open; `GM_getTabs` lists
-    the tabs of the same kind.
+    the tabs of the same kind. Each answers only a script that grants it.
   - `GM_cookie.list` (and `GM_cookie('list', …)`, `GM.cookie.list`) gives
-    the cookies the tab would send to the page's own host, `HttpOnly` ones
-    included; any other host is refused. `set` and `delete` are refused
+    the cookies the tab would send to the asking frame's own host,
+    `HttpOnly` ones included; any other host is refused
+    (`CookieMatch.mayList`), so a script running in another site's frame
+    cannot read the page's. `set` and `delete` are refused
     through the callback or a rejected promise.
   - `window.onurlchange`: with the grant, `window.onurlchange` starts as
     `null`, and an address change without a load (history calls, the back
@@ -3521,7 +3553,9 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     is; the answer is kept for the script (in memory only from a private
     tab), and Settings' Delete forgets it. A tab in the background asks
     nothing and its request fails. Redirects may go only where the script
-    may already reach. Tampermonkey asks the same way; Violentmonkey does
+    may already reach, and never from https to plain http (`RedirectRule`):
+    the request's cookies would go in clear; the script then gets the
+    redirect itself as its answer. Tampermonkey asks the same way; Violentmonkey does
     not check at all. We ask because a script that runs everywhere and
     sends cookies would otherwise reach every site with them, and refusing
     outright broke scripts that call their own API without listing it.
@@ -3567,10 +3601,14 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   without a tab. Focus lands on Cancel, since a page can open the sheet
   by loading the address (the extension sheet too). A script that takes an
   installed one's place by name and namespace alone, from another address,
-  a file or the phone's editor, is flagged in the sheet; it keeps the old
-  one's stored values, but not the hosts the user let it reach or its
-  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
-  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
+  a file or the phone's editor, is flagged in the sheet and starts afresh:
+  it keeps none of the old one's stored values (`GM_setValue`, in normal
+  and private tabs), the hosts the user let it reach, or its private-tab
+  switch, since anyone can give a script a popular one's name and what the
+  old one saved (a sign-in, a token) must not pass to it (owner,
+  2026-11-15; `InstalledUserscript.carryOver`,
+  docs/bugs/2026-11-15-install-sheet-focus.md). Its own update, an edit
+  on the phone, or the same address again keep all of it. The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,
@@ -3582,12 +3620,12 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   ([`remote.md`](remote.md#add-ons-on-the-phone)) opens the same sheet for
   a pasted address, a `.user.js` file from the phone (installed with no
   address; the record keeps the file's name, and a relative `@require`
-  cannot resolve), and New Userscript. Its editor saves an installed
-  script's code without the sheet only when `UserscriptEdit.review` finds
-  the same patterns, `@noframes`, grants, `@connect` hosts, `@require` and
-  `@resource` files and world as in the installed code; any change opens
-  the sheet ("Edited on the phone: what it may do has changed"), whose
-  Install (Save Changes) keeps the script's id, switches and values. An
+  cannot resolve), and New Userscript. Every save of its editor opens the
+  sheet too ("Edited on the phone. Check it before you save: none of the new
+  code has run."), whose Save Changes keeps the script's id, switches and
+  values; only the TV's remote answers it
+  ([bug](bugs/2026-11-15-phone-approves-own-addons.md): an edit that kept
+  the permissions was saved directly). An
   edited script is marked edited (`InstalledUserscript.edited`) until an
   update or another install replaces its code; the sheet for an update
   says the edits are replaced.
@@ -3794,8 +3832,8 @@ the same extension installs over it, and it has no Check for Update.
   Its `fetch` of an http(s) address within the hosts it holds goes
   through the app without cookies, as an extension's would skip CORS in
   Chrome, and every redirect hop is checked against the same hosts
-  (`FetchRedirectGuard`, which `GM_xmlhttpRequest` uses too): a hop outside them
-  ends the request, and the `fetch` rejects with "<host> is not in the
+  (`FetchRedirectGuard`, which `GM_xmlhttpRequest` uses too), and never
+  from https to plain http (`RedirectRule`): a refused hop ends the request, and the `fetch` rejects with "<host> is not in the
   extension's host permissions"
   (docs/bugs/2026-11-15-extension-fetch-redirect.md). An http(s) `fetch`
   outside them is refused with the same message.
@@ -4651,7 +4689,9 @@ own AVPlayerViewController
   `MediaRedirects`): no media request carries `Origin`, and once a
   redirect goes to another host the requests carry no Referer and no
   cookie matched to the first host. Hosts that hand out signed media
-  addresses behind a redirector refuse a request with either. A redirect
+  addresses behind a redirector refuse a request with either. A hop from
+  https to plain http counts as another host (`RedirectRule`), so the
+  Referer and the cookie never go in clear. A redirect
   within the host keeps everything, so hotlink protection there still sees
   the page. AVFoundation sends the asset's header option with every
   request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,

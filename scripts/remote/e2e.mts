@@ -711,8 +711,8 @@ let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.text.split('\n')[0]);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
-// check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the sidebar
-// and both checks failed whenever an earlier run had left only a start page open
+// check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
+// sidebar and both checks failed whenever an earlier run had left only a start page open
 // (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md).
 agent.send({ t: 'open', text: pageURL, newTab: true });
 await agent.until((s) => s.page?.url === pageURL && s.page.title === 'ready', 15000);
@@ -985,6 +985,24 @@ if (sim && !quick) {
   s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
   check('the right PIN from the phone switches to the profile, and that phone, which typed it, stays unlocked',
     !!s && p.closed === null && !p.state?.phoneLocked, JSON.stringify(p.state?.profile));
+  // The PIN typed at the TV unlocks no phone (a count of the phone's digits was enough before
+  // docs/bugs/2026-11-15-tv-pin-unlocks-asking-phone.md): this phone asks for the switch and sends four
+  // wrong digits, then the right PIN comes from the TV's own pad (agent access presses its keys, as
+  // the Siri Remote does). The switch happens, and this phone's session is locked in the new
+  // profile until it types the PIN.
+  p.send({ t: 'profile', id: 'default' });
+  await p.until((x) => x.profile?.id === 'default' && !x.pin, 15000);
+  p.send({ t: 'profile', id: testProfile });
+  await p.until((x) => x.pin?.step === 'current' && x.pin.digits === 0);
+  typePIN('0000');
+  await p.until((x) => x.pin?.msg === 'wrong' && x.pin.digits === 0);
+  for (const digit of '1234') await askOn({ t: 'press', id: `pin.key.${digit}` });
+  s = await p.until((x) => x.profile?.id === testProfile && !x.pin?.msg && x.phoneLocked === true, 15000);
+  check('after four wrong digits from the phone, the right PIN typed at the TV switches, and that phone stays locked',
+    !!s && p.closed === null && p.state?.tabs.length === 0, JSON.stringify(p.state).slice(0, 200));
+  typePIN('1234');
+  s = await p.until((x) => x.profile?.id === testProfile && !x.phoneLocked, 10000);
+  check('that phone unlocks with the PIN typed on it', !!s, JSON.stringify(p.state?.pin));
   before = notices();
   p.send({ t: 'profile', id: 'guest' });
   s = await p.until((x) => x.profile?.guest === true, 15000);

@@ -141,14 +141,18 @@ private final class Received: Sendable {
     private func start(
         files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentPhone: String? = nil,
         keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
-        approvalTimeout: Double = RemoteServer.approvalTimeout, typedGuessBudget: Double = RemoteServer.typedGuessBudget
+        approvalTimeout: Double = RemoteServer.approvalTimeout,
+        typedGuessBudget: Double = RemoteServer.typedGuessBudget,
+        deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = { block in
+            DispatchQueue.global().async(execute: block)
+        }
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
             keys: keys ?? RemoteKeys(code: code, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
             files: files,
             allowedHosts: { ["127.0.0.1:\($0)"] },
-            deliver: { block in DispatchQueue.global().async(execute: block) },
+            deliver: deliver,
             onCommand: { command, client in
                 received.commands.withLock { $0.append(command) }
                 received.clients.withLock { $0.append(client) }
@@ -426,6 +430,40 @@ private final class Received: Sendable {
         second.send(frame(["t": "tab", "op": "new"], challenge: secondChallenge, counter: 2))
         let free = await waitFor(received, count: 3)
         #expect(free.count == 3 && free.last == .newTab)
+    }
+
+    /// The app runs a command on the main thread some time after the server let it through: a
+    /// profile switch or Lock After in between locked the session, and the command must not run
+    /// against the profile that now needs the PIN
+    /// (docs/bugs/2026-11-15-command-runs-after-session-locked.md).
+    @Test("A command that waited for the main thread while its session locked never reaches the app; a PIN key does")
+    func commandLockedBeforeItRuns() async throws {
+        let held = Mutex<[@Sendable () -> Void]>([])
+        let (server, port, received) = try await start(deliver: { block in held.withLock { $0.append(block) } })
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "tab", "op": "new"], challenge: challenge, counter: 1))
+        for _ in 0..<300 where held.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(!held.withLock { $0.isEmpty }, "the command never waited for the main thread")
+        // The main thread locks every session (a switch to a profile with a PIN) before it gets to
+        // the command.
+        server.setSessionLocks(required: true, relock: true)
+        for block in held.withLock({ blocks in
+            defer { blocks = [] }
+            return blocks
+        }) { block() }
+        #expect(received.commands.withLock { $0 }.isEmpty, "the command ran after its session locked")
+        let refused = try #require(await nextMessage(client, key: pairing.key))
+        #expect(refused["code"] as? String == "locked", "the phone was not told: \(refused)")
+
+        // Its own PIN key still reaches the app, as the session's pad.
+        client.send(frame(["t": "pin", "digit": 3], challenge: challenge, counter: 2))
+        for _ in 0..<300 where held.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(10)) }
+        for block in held.withLock({ blocks in
+            defer { blocks = [] }
+            return blocks
+        }) { block() }
+        #expect(received.commands.withLock { $0 } == [.sessionPIN(.digit(3))])
     }
 
     @Test(

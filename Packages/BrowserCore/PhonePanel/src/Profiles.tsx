@@ -221,7 +221,7 @@ export function PinSheet() {
   const pin = state?.phoneLocked ? null : state?.pin;
   return (
     <Sheet title={pin?.profile ?? ''} isOpen={!!pin} onClose={() => send({ t: 'pin', cancel: true })} id="pinSheet">
-      {pin && <PinPadBody pin={pin} cancel={t('cancel')} hint={t('pinHint')} />}
+      {pin && <PinPadBody pin={pin} cancel={t('cancel')} hint={t(pin.kind === 'pattern' ? 'patternHint' : 'pinHint')} />}
     </Sheet>
   );
 }
@@ -237,7 +237,10 @@ export function LockScreen() {
       {profile && <Avatar profile={profile} size={64} />}
       <h1 className="lock-title">{t('phoneLocked')}</h1>
       <p className="small muted centered">{t('phoneLockedText', profile?.name ?? '')}</p>
-      {pin && <PinPadBody pin={pin} cancel={t('pinClear')} hint={t('phoneLockedHint')} />}
+      {pin && (
+        <PinPadBody pin={pin} cancel={t('pinClear')}
+          hint={t(pin.kind === 'pattern' ? 'phoneLockedPatternHint' : 'phoneLockedHint')} />
+      )}
     </div>
   );
 }

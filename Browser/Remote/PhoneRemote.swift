@@ -133,10 +133,11 @@ final class PhoneRemote {
     /// and the line under the dots.
     @ObservationIgnored private var sessionPads: [Int: SessionPad] = [:]
 
-    /// The session that asked for a switch to a profile with a PIN, and how many of the TV pad's
-    /// digits it has sent since: the switch then keeps that phone unlocked when it typed the PIN
-    /// itself, and locks every other session.
-    @ObservationIgnored private var switchRequest: (client: Int, digits: Int)?
+    /// The session that asked for a switch to a profile with a PIN: the switch keeps that phone
+    /// unlocked only when it typed the right PIN on the TV's pad itself, every digit
+    /// (`PinPadModel.rightEntryPhone`; a count of its digits was enough before
+    /// docs/bugs/2026-11-15-tv-pin-unlocks-asking-phone.md), and locks every other session.
+    @ObservationIgnored private var switchRequest: Int?
     /// A session to unlock once the switch it asked for has made the new browser.
     @ObservationIgnored private var unlockAfterSwitch: Int?
 
@@ -644,8 +645,8 @@ final class PhoneRemote {
     /// The question on screen and the request it asks about.
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
-    /// The TV asks a question only the Siri Remote answers: these, and "Allow Trusted Rules?"
-    /// (`TVQuestions`).
+    /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
+    /// questions and the install sheets).
     private var isAsking: Bool {
         !approvalQuestions.isEmpty || sharePrompt != nil || TVQuestions.shared.isAskingTVOnly
     }
@@ -816,12 +817,16 @@ final class PhoneRemote {
         if case .sessionPIN(let key) = command { return typeSessionPIN(key, from: client) }
         // A shared link waits for its turn while the TV asks a question.
         if case .share(let link) = command { return share(link, from: client) }
-        // While the TV asks "Allow a new phone?", "Open a link from…?" or "Allow Trusted Rules?", a
-        // phone changes nothing on screen: only the Siri Remote answers. Reading the screen (agent
-        // access) still works.
+        // While the TV asks "Allow a new phone?", "Open a link from…?", "Allow Trusted Rules?" or
+        // "Install Restored Add-ons?", or shows an install sheet, a phone changes nothing on screen:
+        // only the Siri Remote answers (a phone never approves code). Reading the screen (agent
+        // access) still works; agent access presses no `tvOnly.` control either.
         if isAsking {
             switch command {
-            case .keepAlive, .agent(.ui):
+            // Reading the add-ons' list and My Filters changes nothing either. The phone asks for
+            // them when the TV's answer changed them, which can be while the question or sheet is
+            // still closing; refused then, the phone showed the old list.
+            case .keepAlive, .agent(.ui), .addOns(.list), .filters(.read):
                 break
             case .agent(let request):
                 return answer(request, in: browser, client: client)
@@ -911,17 +916,12 @@ final class PhoneRemote {
         case .control(let id, let index):
             if let code = screen.press(id: id, index: index) { notice(code, to: client) }
         case .pin(let key):
-            // Only the pad on screen; with none up the key does nothing.
+            // Only the pad on screen; with none up the key does nothing. The pad keeps which session
+            // typed each digit.
             guard let pad = PinPadModel.active else { break }
-            if let request = switchRequest, request.client == client {
-                switch key {
-                case .digit, .step: switchRequest?.digits += 1
-                case .delete, .cancel: break
-                }
-            }
             switch key {
-            case .digit(let digit): pad.type(digit)
-            case .step(let letter): PatternStep(rawValue: letter).map { pad.type($0) }
+            case .digit(let digit): pad.type(digit, from: client)
+            case .step(let letter): PatternStep(rawValue: letter).map { pad.type($0, from: client) }
             case .delete: pad.deleteLast()
             case .cancel: pad.cancel()
             }
@@ -1067,7 +1067,7 @@ final class PhoneRemote {
         guard let profile = profiles.list.profile(id) else { return notice("profile-gone", to: client) }
         let isActive = id == profiles.activeID
         if profile.hasPIN, !isActive || ProfileLockState.isLocked {
-            switchRequest = (client, 0)
+            switchRequest = client
             askPIN(for: profile, in: browser)
         } else if !isActive {
             ProfileActions.open(id)
@@ -1079,19 +1079,23 @@ final class PhoneRemote {
     /// close it. The phone sees the pad through `PinPadModel.active`.
     private func askPIN(for profile: Profile, in browser: BrowserViewController) {
         weak var host: UIViewController?
-        let pad = PinPadView(purpose: .unlock, profileID: profile.id, profileName: profile.name) {
+        weak var padModel: PinPadModel?
+        let model = PinPadModel(purpose: .unlock, profileID: profile.id, profileName: profile.name) {
             [weak self] unlocked in
-            // The phone that asked keeps its session only when it sent the PIN's digits itself.
-            if unlocked, profile.id != Profiles.shared.activeID, let request = self?.switchRequest,
-                request.digits >= (ProfilePIN.lock(of: profile.id) ?? .pin).length
+            // The phone that asked keeps its session only when it typed the right PIN itself:
+            // every digit of the entry that was right came from that session, none from the TV's
+            // remote or another phone.
+            if unlocked, profile.id != Profiles.shared.activeID, let client = self?.switchRequest,
+                padModel?.rightEntryPhone == client
             {
-                self?.unlockAfterSwitch = request.client
+                self?.unlockAfterSwitch = client
             }
             self?.switchRequest = nil
             guard let shown = host else { return }
             shown.dismiss(animated: true) { if unlocked { ProfileActions.open(profile.id) } }
         }
-        let controller = UIHostingController(rootView: pad)
+        padModel = model
+        let controller = UIHostingController(rootView: PinPadView(model: model))
         controller.modalPresentationStyle = .overFullScreen
         controller.modalTransitionStyle = .crossDissolve
         controller.view.backgroundColor = .clear
@@ -1458,16 +1462,21 @@ private enum PairingKeychain {
         return result as? Data
     }
 
+    /// Updates the item in place, adding it only when there is none, as `ProfilePIN` does: a
+    /// delete followed by an add left a moment with no item, and a kill there lost every pairing.
     private static func write(_ data: Data, _ account: String) {
         let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(match as CFDictionary)
-        var add = match
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(add as CFDictionary, nil)
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(match as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(match.merging(update) { $1 } as CFDictionary, nil)
+        }
         if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the \(account) item (\(status))") }
     }
 

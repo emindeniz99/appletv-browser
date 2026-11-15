@@ -339,6 +339,43 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
+    /// Siri never gets past the locked picker (docs/bugs/2026-11-15-siri-past-profile-lock.md): an
+    /// intent closed whatever was in front, the locked picker too, and showed the locked profile's
+    /// pages. Go to Start Page, run a second after the return as an intent would
+    /// (`-WBTestSiriOnReturn`), waits behind the picker and runs once the PIN opened the profile.
+    /// The PIN is removed again however it ends.
+    @MainActor
+    func testSiriWaitsForThePIN() {
+        // A launch first: the first launch after an install deletes the Keychain items of profiles,
+        // the PIN this test sets included.
+        launch(profile: Self.beta).terminate()
+        addTeardownBlock { @MainActor in
+            self.launch(profile: Self.beta, arguments: ["-WBProfilePIN", "none"]).terminate()
+        }
+        let app = launch(
+            profile: Self.beta, page: "/find",
+            arguments: ["-WBProfileLockSeconds", "2", "-WBProfilePIN", "1234", "-WBTestSiriOnReturn", "start"])
+        expectFocus(app, on: Self.surface, "the profile's page", timeout: 15)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
+        expectFocus(app, on: "profiles.card.\(Self.beta)", "the locked picker, on the profile's own card", timeout: 10)
+        // Siri's command came a second after the return.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["profiles.card.\(Self.beta)"].exists,
+            "Siri's command closed the locked picker")
+        XCTAssertFalse(app.descendants(matching: .any)[Self.surface].isHittable, "the locked profile's page shows")
+        XCTAssertFalse(app.descendants(matching: .any)["start.first"].exists, "the start page shows behind no PIN")
+        XCUIRemote.shared.press(.select)
+        typePIN(app, "1234")
+        // The command waited, and runs now: the start page in place of the page.
+        XCTAssertTrue(
+            app.descendants(matching: .any)["start.first"].waitForExistence(timeout: 10),
+            "Siri's command did not run after the PIN")
+        app.terminate()
+    }
+
     /// Deleting the open profile opens the default one; with a PIN on the default profile, that
     /// is behind the locked picker on the default profile's card, and its pages show only after
     /// its PIN (docs/bugs/2026-11-10-delete-active-opens-default-without-pin.md: they showed at

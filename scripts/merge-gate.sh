@@ -3,12 +3,14 @@
 #   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
 #      this checkout and its uncommitted work are never touched;
 #   2. `mise run lint`; `mise run build:tools` when the merge touches scripts/blocklists/ or
-#      Packages/BrowserCore/; then a Release build for the Apple TV and the BrowserCore package
-#      tests at the same time, stopping both when either fails (only the lint when the merge
-#      changes nothing but docs/ and root *.md files);
+#      Packages/BrowserCore/; then a Release build for the Apple TV, the BrowserCore package
+#      tests and a compile of the UI tests (a Debug build-for-testing for the simulator) at the
+#      same time, stopping all when one fails (only the lint when the merge changes nothing but
+#      docs/ and root *.md files);
 #   3. only if every step passes: push to origin main and fast-forward this checkout;
 #   4. with --install, put the merged build on the TV (scripts/device/install.sh).
-#   With --e2e, step 2 also builds Release for the simulator and runs the phone remote's quick
+#   With --e2e, step 2 also builds Release for the simulator, UI tests included (build-for-testing,
+#   in place of the Debug compile of the UI tests), and runs the phone remote's quick
 #   tier (mise run e2e:quick) in a simulator of its own, deleted afterwards: for a branch that
 #   touches the remote, the panel, the loader or profiles (docs/testing.md#merging-a-branch).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--continue]
@@ -87,7 +89,7 @@ if [ -n "$changed" ] && [ -z "$code" ]; then
     docs_only=1
     echo "path: docs only ($(printf '%s\n' "$changed" | wc -l | tr -d ' ') files under docs/ or root *.md): lint, no build or tests"
 else
-    echo "path: full (${code:-no changed files}): lint, Release build, package tests"
+    echo "path: full (${code:-no changed files}): lint, Release build, package tests, UI test compile"
 fi
 
 # What git ignores but a build needs: the signing team, this machine's mise env, and the
@@ -127,15 +129,35 @@ if [ "$docs_only" = 0 ]; then
     build=$!
     mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1 &
     tests=$!
-    stop_jobs() { for job in $build $tests; do kill -TERM -- -"$job" 2>/dev/null || true; done; }
+    # The UI tests are a target that neither the Release build nor the package tests compile: two
+    # merges that crossed broke them on main, and nothing noticed until an agent's next UI run
+    # (2026-11-15, TapToClickUITests calling helpers another merge had moved). A Debug
+    # build-for-testing for the simulator compiles them, the app's sources mostly from the shared
+    # compile cache. With --e2e the Release simulator build below is a build-for-testing instead.
+    uitests=""
+    if [ "$e2e" = 0 ]; then
+        devlock run xcode-build "merge gate: UI tests of $branch" 1800 -- env WB_WORK_ROOT="$work" \
+            "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Debug \
+            -destination 'generic/platform=tvOS Simulator' ARCHS=arm64 -derivedDataPath "$derived-uitests" \
+            build-for-testing >"$logs/uitests.log" 2>&1 &
+        uitests=$!
+    fi
+    stop_jobs() { for job in $build $tests $uitests; do kill -TERM -- -"$job" 2>/dev/null || true; done; }
     trap stop_jobs EXIT
-    while [ -n "$build$tests" ]; do
+    while [ -n "$build$tests$uitests" ]; do
         sleep 1
         if [ -n "$build" ] && ! kill -0 "$build" 2>/dev/null; then
             if ! wait "$build"; then
                 grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
             fi
             echo "build ok ($(($(date +%s) - started)) s, lock wait included)"; build=""
+        fi
+        if [ -n "$uitests" ] && ! kill -0 "$uitests" 2>/dev/null; then
+            if ! wait "$uitests"; then
+                grep -E 'error:' "$logs/uitests.log" | sort -u | head -20
+                echo "UI TESTS DO NOT COMPILE (log: $logs/uitests.log)"; exit 1
+            fi
+            echo "UI tests compile ($(($(date +%s) - started)) s, lock wait included)"; uitests=""
         fi
         if [ -n "$tests" ] && ! kill -0 "$tests" 2>/dev/null; then
             if ! wait "$tests"; then
@@ -153,10 +175,12 @@ fi
 if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
     if ! devlock run xcode-build "merge gate: simulator build of $branch" 1800 -- env WB_WORK_ROOT="$work" \
         "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
-        -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$derived-sim" build \
+        -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$derived-sim" build-for-testing \
         >"$logs/sim-build.log" 2>&1; then
-        grep -E 'error:' "$logs/sim-build.log" | head -20; echo "SIMULATOR BUILD FAILED (log: $logs/sim-build.log)"; exit 1
+        grep -E 'error:' "$logs/sim-build.log" | sort -u | head -20
+        echo "SIMULATOR BUILD FAILED, app or UI tests (log: $logs/sim-build.log)"; exit 1
     fi
+    echo "simulator build ok, UI tests included"
     sim=$(xcrun simctl create "MergeGate-e2e" "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2)
     trap 'xcrun simctl shutdown "$sim" >/dev/null 2>&1; xcrun simctl delete "$sim"' EXIT
     xcrun simctl boot "$sim"

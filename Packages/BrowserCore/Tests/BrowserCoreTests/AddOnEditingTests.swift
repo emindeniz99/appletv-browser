@@ -4,9 +4,12 @@ import Testing
 
 @testable import BrowserCore
 
-/// Add-ons on the phone: the editor must never let a save widen what a script may do without the
-/// install sheet, an edit must be marked so an update asks before replacing it, and the phone's
-/// CSS and Unhide edits must change exactly the site they name and reach the page at once.
+/// Add-ons on the phone: the editor must never save code the TV did not see, since a paired phone
+/// is not the TV's owner (docs/bugs/2026-11-15-phone-approves-own-addons.md: a code-only edit was
+/// saved with no sheet, so a phone could run new code with the grants the owner had approved). The
+/// sheet must name what an edit widens, an edit must be marked so an update asks before replacing
+/// it, and the phone's CSS and Unhide edits must change exactly the site they name and reach the
+/// page at once.
 @Suite struct AddOnEditingTests {
     private static func script(_ lines: String, body: String = "console.log(1)") -> String {
         "// ==UserScript==\n// @name Mine\n// @namespace me\n\(lines)\n// ==/UserScript==\n\(body)"
@@ -20,7 +23,7 @@ import Testing
         // @require https://cdn.example/lib.js
         """)
 
-    @Test("A save that changes only the code, the version or the description is saved without the sheet")
+    @Test("A save that changes only the code, the version or the description still goes through the TV's sheet")
     func plainSave() throws {
         let edited = Self.script(
             """
@@ -31,15 +34,14 @@ import Testing
             // @connect api.example.com
             // @require https://cdn.example/lib.js
             """, body: "console.log('changed')")
-        guard case .save(let metadata) = try UserscriptEdit.review(edited, installed: Self.installed).get() else {
-            Issue.record("a code change needed the sheet")
-            return
-        }
-        #expect(metadata.version == "2")
+        // Every save goes to the sheet (`PhoneAddOns`); the review says only what changed.
+        let review = try UserscriptEdit.review(edited, installed: Self.installed).get()
+        #expect(review.metadata.version == "2")
+        #expect(review.changed.isEmpty, "the sheet names a permission change that is not there: \(review.changed)")
     }
 
     @Test(
-        "A save that changes where it runs, its grants, hosts, @require, @resource or world needs the sheet",
+        "A save that changes where it runs, its grants, hosts, @require, @resource or world says so on the sheet",
         arguments: [
             ("// @match https://*.other.example/*", UserscriptPermissions.Change.patterns),
             ("// @include *", .patterns),
@@ -52,43 +54,28 @@ import Testing
         ])
     func permissionChange(line: String, expected: UserscriptPermissions.Change) throws {
         let edited = Self.installed.replacingOccurrences(of: "// ==/UserScript==", with: "\(line)\n// ==/UserScript==")
-        let review = try UserscriptEdit.review(edited, installed: Self.installed).get()
-        guard case .approve(_, let changed) = review else {
-            Issue.record("\(line) was saved without the sheet")
-            return
-        }
+        let changed = try UserscriptEdit.review(edited, installed: Self.installed).get().changed
         #expect(changed.contains(expected), "\(changed)")
     }
 
-    @Test("Taking a pattern away also asks: an @exclude removed would widen where it runs")
+    @Test("Taking a pattern away also counts: an @exclude removed would widen where it runs")
     func narrowingAsks() throws {
         let old = Self.script("// @match https://*.example.com/*\n// @exclude https://pay.example.com/*")
         let new = Self.script("// @match https://*.example.com/*")
-        guard case .approve(_, let changed) = try UserscriptEdit.review(new, installed: old).get() else {
-            Issue.record("removing an @exclude was saved without the sheet")
-            return
-        }
-        #expect(changed == [.patterns])
+        #expect(try UserscriptEdit.review(new, installed: old).get().changed == [.patterns])
     }
 
     @Test("@grant none and no @grant are the same grant; order of patterns does not matter")
     func sameGrants() throws {
         let old = Self.script("// @match https://a.example/*\n// @match https://b.example/*\n// @grant none")
         let new = Self.script("// @match https://b.example/*\n// @match https://a.example/*")
-        guard case .save = try UserscriptEdit.review(new, installed: old).get() else {
-            Issue.record("an equal grant asked for the sheet")
-            return
-        }
+        let changed = try UserscriptEdit.review(new, installed: old).get().changed
+        #expect(changed.isEmpty, "an equal grant or the same patterns in another order read as a change")
     }
 
     @Test("A new script always goes through the sheet, and code without a header is refused")
     func newAndBroken() throws {
-        let new = try UserscriptEdit.review(Self.installed, installed: nil).get()
-        guard case .approve(_, let changed) = new else {
-            Issue.record("a new script was saved without the sheet")
-            return
-        }
-        #expect(changed.isEmpty)
+        #expect(try UserscriptEdit.review(Self.installed, installed: nil).get().changed.isEmpty)
         #expect(UserscriptEdit.review("console.log(1)", installed: Self.installed) == .failure(.noMetadataBlock))
         #expect(
             UserscriptEdit.review("// ==UserScript==\n// ==/UserScript==", installed: nil) == .failure(.noName))
@@ -151,6 +138,33 @@ import Testing
         #expect(!fromFile.isFromAnotherSource(.file("mine.user.js")))
         #expect(fromFile.isFromAnotherSource(.file("theirs.user.js")))
         #expect(fromFile.isFromAnotherSource(.address("https://scripts.example/mine.user.js")))
+    }
+
+    /// A look-alike from another source must not read what the old script saved (a sign-in, a
+    /// token): its stored values go with the hosts it was let reach and its private-tab switch
+    /// (owner, 2026-11-15). Its own update, an edit, or the same address again keep them all.
+    @Test("A look-alike from another source keeps none of the old script's data; an update or an edit keeps it all")
+    func carryOver() {
+        let record = InstalledUserscript(
+            id: "a", name: "Mine", namespace: "me", version: "1", sourceURL: "https://scripts.example/mine.user.js",
+            sha256: "", bytes: 0, requires: [], isEnabled: true, fileName: nil)
+        for origin in [
+            UserscriptOrigin.address("https://elsewhere.example/mine.user.js"), .file("mine.user.js"), .written,
+        ] {
+            let carry = InstalledUserscript.carryOver(from: record, to: origin, isItsUpdate: false)
+            #expect(!carry.values, "a look-alike from \(origin) would read the old script's stored values")
+            #expect(carry == .nothing)
+        }
+        #expect(
+            InstalledUserscript.carryOver(
+                from: record, to: .address("https://scripts.example/mine.user.js"), isItsUpdate: false) == .everything,
+            "the same address again is the same script")
+        #expect(InstalledUserscript.carryOver(from: record, to: .edit, isItsUpdate: true) == .everything)
+        // Check for Updates may follow @updateURL to another address: it is still that script's update.
+        #expect(
+            InstalledUserscript.carryOver(
+                from: record, to: .address("https://cdn.example/mine.user.js"), isItsUpdate: true) == .everything)
+        #expect(InstalledUserscript.carryOver(from: nil, to: .written, isItsUpdate: false) == .everything)
     }
 
     // MARK: Site CSS and hidden elements

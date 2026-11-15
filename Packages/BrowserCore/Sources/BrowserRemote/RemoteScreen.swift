@@ -14,7 +14,9 @@
 //  - while a private tab is on screen, only the browser's own controls: those with an
 //    accessibility identifier, which the app's code sets and a page cannot;
 //  - never a control only the Siri Remote may press (`AgentSnapshot.Element.isTVOnly`): the TV's
-//    "Allow a new phone?" question, so a paired phone cannot answer it.
+//    questions ("Allow a new phone?", "Open a link from…?", "Allow Trusted Rules?", "Install
+//    Restored Add-ons?") and the install sheets, so a paired phone answers none of them and never
+//    approves code.
 //
 
 import Foundation

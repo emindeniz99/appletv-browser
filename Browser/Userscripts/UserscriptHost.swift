@@ -131,6 +131,12 @@ enum UserscriptHost {
         privateAnswers[id] = nil
     }
 
+    /// The values a script stored in private tabs, kept in memory: a look-alike from another source
+    /// that takes its place starts without them (`InstalledUserscript.carryOver`).
+    static func forgetValues(_ id: String) {
+        privateValues[UserscriptLibrary.owner(id)] = nil
+    }
+
     /// Everything kept in memory for a script that was deleted.
     static func forget(_ id: String) {
         privateValues[UserscriptLibrary.owner(id)] = nil
@@ -177,7 +183,13 @@ enum UserscriptHost {
             }
             broadcast(record.id, key: key, value: nil, from: webView)
         case .error(let text):
-            Diagnostics.log(.engine, "Userscript \(record.name) stopped with an error: \(text)")
+            // The text comes from the page's run (a message, a URL in a stack); a private tab's
+            // must leave no trace of the site (AGENTS.md, Privacy rules).
+            Diagnostics.log(
+                .engine,
+                webView.isPrivate
+                    ? "Userscript \(record.name) stopped with an error in a private tab"
+                    : "Userscript \(record.name) stopped with an error: \(text)")
         case .unsupported(let name):
             if reportedUnsupported.insert(record.id + name).inserted {
                 Diagnostics.log(.engine, "Userscript \(record.name) called \(name), which this browser does not have")
@@ -216,7 +228,7 @@ enum UserscriptHost {
         case .unmenu(let id):
             commands[ObjectIdentifier(webView)]?.removeAll { $0.scriptID == record.id && $0.commandID == id }
         case .getTab(let id):
-            guard let tab else { return }
+            guard let tab, granted.contains("GM_getTab") else { return }
             let value = objects(for: tab).values[record.id] ?? "{}"
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["value": value]))
         case .saveTab(let value):
@@ -234,11 +246,13 @@ enum UserscriptHost {
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["tabs": tabs]))
         case .cookies(let id, let url, let name):
             guard granted.contains("GM_cookie") else { return }
-            // Only the page's own cookies: a script cannot read another site's through this tab.
-            guard let page = webView.url, url.host()?.lowercased() == page.host()?.lowercased() else {
+            // Only the asking frame's own cookies: a script in another site's frame cannot read the
+            // page's, nor a page's script another site's (`CookieMatch.mayList`).
+            guard CookieMatch.mayList(url, from: frame.documentURL) else {
                 answer(
                     UserscriptRuntime.deliver(
-                        channel, kind: "call", id: id, payload: ["error": "Only the page's own cookies can be listed"]))
+                        channel, kind: "call", id: id, payload: ["error": "Only the frame's own cookies can be listed"])
+                )
                 return
             }
             Task {
@@ -321,7 +335,10 @@ enum UserscriptHost {
                         from: webView)
                 else {
                     Diagnostics.log(
-                        .engine, "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
+                        .engine,
+                        isPrivate
+                            ? "Userscript \(record.name): a request from a private tab was refused"
+                            : "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
                     tasks[key] = nil
                     _ = await webView.evaluate(
                         UserscriptRuntime.reply(
@@ -402,7 +419,10 @@ enum UserscriptHost {
                         allowed ? "true" : "false", forKey: host, owner: UserscriptLibrary.connectOwner(record.id))
                 }
                 Diagnostics.log(
-                    .engine, "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
+                    .engine,
+                    isPrivate
+                        ? "Userscript \(record.name): \(allowed ? "allowed" : "refused") a host in a private tab"
+                        : "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
                 return allowed
             }
         asking[key] = question

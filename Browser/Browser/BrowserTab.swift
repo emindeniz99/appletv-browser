@@ -679,7 +679,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// tested); the caller then pauses instead, as before.
     @discardableResult
     func suspendMedia(_ suspended: Bool, for reason: MediaSuspension) -> Bool {
-        guard WebKitRuntime.canSuspendMedia, !UserDefaults.standard.bool(forKey: "WBScriptMediaPause") else {
+        guard WebKitRuntime.canSuspendMedia, !LaunchArguments.current.bool("WBScriptMediaPause") else {
             return false
         }
         if suspended { mediaSuspensions.insert(reason) } else { mediaSuspensions.remove(reason) }
@@ -1643,7 +1643,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let index = arguments.firstIndex(of: "-WBPageProbe"), index + 1 < arguments.count
         {
             let probe = arguments[index + 1]
-            let delay = UserDefaults.standard.double(forKey: "WBPageProbeDelay")
+            let delay = LaunchArguments.current.double("WBPageProbeDelay")
             Task { [weak webView] in
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                 guard let webView else { return }

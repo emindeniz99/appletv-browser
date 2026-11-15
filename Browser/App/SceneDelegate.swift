@@ -44,7 +44,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
         // way to open a URL in the app.
-        if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
+        if let address = LaunchArguments.current.string("WBOpenURL"), let url = URL(string: address) {
             if let browser { browser.open(url) } else { ProfileSwitch.pendingTarget = url }
         }
         if TestMode.tabs > 0, let tabs = browser?.tabManager {
@@ -106,6 +106,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
         // A profile that locked again has the picker over its pages by now (`lockIfAwayLong`).
         browser?.removePrivacyCover()
+        if let command = TestMode.siriOnReturn, wasAway {
+            wasAway = false
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                SiriRouter.run(command)
+            }
+        }
     }
 
     var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
@@ -167,7 +174,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    /// The app went to the background since it last became active (`-WBTestSiriOnReturn`).
+    private var wasAway = false
+
     func sceneDidEnterBackground(_ scene: UIScene) {
+        wasAway = true
         if let window { Theme.holdAppearance(of: window) }
         leftFront = UnlockStamp.now()
         // tvOS may end the app from here: the moment it left, unlocked, is what Lock After counts

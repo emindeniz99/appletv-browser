@@ -8,6 +8,11 @@
 //  text (a search, an address) cannot be said in the first sentence (App Intents allow only
 //  entities there), so Siri asks for it; a favourite can.
 //
+//  Siri never gets past a profile's PIN (`SiriAccess`;
+//  docs/bugs/2026-11-15-siri-past-profile-lock.md): a command waits behind the locked picker, which
+//  it never closes, and runs once the PIN opened the profile, as a deep link does; Siri hears no
+//  favourite of a locked profile.
+//
 
 import AppIntents
 import BrowserCore
@@ -22,22 +27,35 @@ enum SiriCommand: Equatable {
 }
 
 /// Delivers intents to the browser. An intent that launches the app can run before the scene has
-/// its browser; the command then waits for `browserDidLoad`.
+/// its browser, and one can come while the profile waits for its PIN; the command then waits for
+/// `profileDidOpen`, and the picker stays.
 enum SiriRouter {
     private static var pending: SiriCommand?
 
     static func run(_ command: SiriCommand) {
-        if let browser = currentBrowser {
-            browser.perform(command)
-        } else {
+        let browser = currentBrowser
+        switch SiriAccess.decide(hasBrowser: browser != nil, isLocked: ProfileLockState.isLocked) {
+        case .run:
+            browser?.perform(command)
+        case .wait:
+            if browser != nil { Diagnostics.log(.storage, "Siri's command waits for the profile's PIN") }
             pending = command
         }
     }
 
-    static func browserDidLoad(_ browser: BrowserViewController) {
-        guard let command = pending else { return }
+    /// A profile is open and unlocked in `browser`: a launch, a switch, or the right PIN over the
+    /// locked picker.
+    static func profileDidOpen(_ browser: BrowserViewController) {
+        guard let command = pending, !ProfileLockState.isLocked else { return }
         pending = nil
         browser.perform(command)
+    }
+
+    /// Whether Siri may learn the active profile's favourites (`SiriAccess.mayListFavorites`).
+    static var mayListFavorites: Bool {
+        SiriAccess.mayListFavorites(
+            hasPIN: Profiles.shared.active?.hasPIN == true, isOpen: currentBrowser != nil,
+            isLocked: ProfileLockState.isLocked)
     }
 
     private static var currentBrowser: BrowserViewController? {
@@ -77,8 +95,10 @@ nonisolated struct FavoriteQuery: EntityStringQuery {
         await Self.favorites()
     }
 
+    /// None of a locked profile's, nor of a profile with a PIN that is not open.
     @MainActor private static func favorites() -> [FavoriteEntity] {
-        LibraryStore.shared.favorites.map { FavoriteEntity(id: $0.id, title: $0.title, url: $0.url) }
+        guard SiriRouter.mayListFavorites else { return [] }
+        return LibraryStore.shared.favorites.map { FavoriteEntity(id: $0.id, title: $0.title, url: $0.url) }
     }
 }
 

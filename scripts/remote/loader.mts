@@ -32,13 +32,40 @@ const outputs = {
 };
 const check = process.argv.includes('--check');
 
+// The npm packages with code in the last bundle built, by name (`bytesInOutput` above 0).
+let bundledPackages: string[] = [];
+
 async function bundle(entry: string, folder = source): Promise<string> {
   const result = await Bun.build({
     entrypoints: [join(folder, entry)], minify: true, target: 'browser', format: 'iife',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"' }, metafile: true,
   });
   if (!result.success) throw new Error(result.logs.map(String).join('\n'));
+  const names = new Set<string>();
+  for (const output of Object.values(result.metafile?.outputs ?? {})) {
+    for (const [path, input] of Object.entries(output.inputs)) {
+      const name = path.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1];
+      if (name && input.bytesInOutput > 0) names.add(name);
+    }
+  }
+  bundledPackages = [...names].sort();
   return (await result.outputs[0].text()).trim();
+}
+
+// app.js goes to every paired phone, so it names what it contains, and each of those packages,
+// at the version bundled, must be in THIRD_PARTY_NOTICES.md (where their licence texts are): a
+// new dependency or a version bump without its notice fails the build and `lint:loader`.
+function panelBanner(packages: string[]): string {
+  const notices = readFileSync(join(root, 'THIRD_PARTY_NOTICES.md'), 'utf8').toLowerCase().replaceAll('-', ' ');
+  const entries = packages.map((name) => {
+    const manifest = JSON.parse(readFileSync(join(panel, '..', 'node_modules', name, 'package.json'), 'utf8'));
+    const { version, license } = manifest as { version: string; license: string };
+    if (!notices.includes(name.toLowerCase().replaceAll('-', ' ')) || !notices.includes(version)) {
+      throw new Error(`app.js bundles ${name} ${version} (${license}), which THIRD_PARTY_NOTICES.md does not name`);
+    }
+    return `${name} ${version} (${license})`;
+  });
+  return `// Contains ${entries.join(', ')}. Their copyright notices and licence texts: THIRD_PARTY_NOTICES.md.\n`;
 }
 
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
@@ -47,6 +74,7 @@ const script = await bundle('loader.ts');
 const style = await bundle('loader.css');
 const worker = await bundle('sw.ts');
 const panelScript = await bundle('main.tsx', panel);
+const panelLicences = panelBanner(bundledPackages);
 const panelStyle = await bundle('panel.css', panel);
 // React's development build asks for its DevTools in the console; the production build does not.
 if (panelScript.includes('Download the React DevTools')) {
@@ -78,7 +106,7 @@ const files: [string, string][] = [
   [outputs.tv, html],
   [outputs.site, html],
   [outputs.worker, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/Loader/src/sw.ts. Do not edit.\n${worker}\n`],
-  [outputs.panelScript, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel. Do not edit. Licences: THIRD_PARTY_NOTICES.md.\n${panelScript}\n`],
+  [outputs.panelScript, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel. Do not edit.\n${panelLicences}${panelScript}\n`],
   [outputs.panelStyle, `/* Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel/src/panel.css. Do not edit. */\n${panelStyle}\n`],
 ];
 

@@ -269,8 +269,37 @@ fast-forwards this checkout only if every step passes; `--install` then
 puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
 
-With `--e2e` it also builds Release for the simulator (into
-`$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
+**It compiles the UI tests too.** Beside the Release build and the package
+tests, a third job builds the UI test target: a Debug `build-for-testing`
+for the simulator (arm64 only, as `build:sim` builds, so the app's sources
+come mostly from the compile cache), into
+`$WB_WORK_ROOT/DerivedData/merge-uitests`, under its own `xcode-build`
+lock. It runs no test. Neither of the other two jobs compiles that target,
+and on 2026-11-15 two merges that crossed broke it on main: one moved the
+focus helpers from `ToolbarPath` to `FocusLook`, the other added a call to
+the old place in `TapToClickUITests`. Every gate passed, and the next
+agent's `ui:only --build` was the first thing to fail (`TEST BUILD
+FAILED`). A failure now stops the gate with `UI TESTS DO NOT COMPILE` and
+the first errors. With `--e2e` the Release simulator build is a
+`build-for-testing` instead, which compiles the UI tests as well, and the
+Debug job is skipped.
+
+Measured on 2026-11-15 (load average 45 to 140, other agents building), in
+a throwaway clone with a local origin and its own `WB_WORK_ROOT` sharing
+the compile cache: a branch that put the broken call back failed after
+120 s with `UI TESTS DO NOT COMPILE` and the two errors, nothing pushed;
+a branch that compiled passed in 178 s (lint 11 s, the Release build done
+after 34 s, the UI tests after 70 s, the package tests after 161 s). The
+`xcode-build` lock lets one build run at a time, so the UI test job waits
+for the Release build or the other way round; the package tests took
+longer than both, so the job added no time to that run. On its own, the
+Debug `build-for-testing` took 60 s in new DerivedData and 7 s again with
+nothing changed. With `--e2e`, a Release `build-for-testing` for the
+simulator after a Release `build` in the same folder took 30 s (16 and
+10 s once both were warm), which is what the UI tests add there.
+
+With `--e2e` it also builds Release for the simulator, the UI tests
+included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
 runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
 and deletes the simulator, before it pushes (not for a docs-only merge,
 which skips the builds). Use it for a branch that
@@ -824,11 +853,12 @@ xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)" -WBTestFreshUpdates YES
 
 The UI tests (`UpdateCheckTests`) pass their own server with
 `-WBUpdateFeedURL`, and `-WBTestFreshUpdates YES` so each test starts
-from nothing. A Release build on the Apple TV can ask the mock too: put
-`UPDATE_FEED_URL = http:/$()/<mac-address>:8000/repos/example/web-browser/releases/latest`
-in `Config/Local.xcconfig` (`/$()/` keeps `//` from starting a comment),
-start the server on the Mac and build. Remove the line again before the
-repository's real address is set, or the local one wins.
+from nothing. A Release build cannot ask the mock: it asks only an https
+feed, and the mock is plain http (the server's https port has a
+self-signed certificate no device trusts). Try the notice in a simulator,
+and on the Apple TV once the real feed is set.
+The mock answers GitHub's page addresses for the owner and repository in
+its path, which is what the check requires of `html_url`.
 
 ### Userscripts and extensions
 
@@ -1146,6 +1176,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBProfilePIN <4 digits>` | with `-WBProfile <id>` (`default` too): that profile gets this PIN at launch (e2e-secure's per-session lock, and the default profile's PIN for deleting the open profile); 4 to 6 of the letters `U`, `D`, `L` and `R` give it that pattern instead (e2e-secure's pattern lock); `none` removes it (e2e.mts, so an interrupted run starts clean) |
 | `-WBPhoneRemoteSessionUnlocked YES` | with `-WBPhoneRemoteSecret`: the test phone's sessions skip the per-session PIN lock ([`remote.md`](remote.md#profiles)); other phones keep it |
 | `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
+| `-WBTestSiriOnReturn start`, `private`, `<address>` | a second after each return to the front, runs that Siri command (Go to Start Page, New Private Tab, Open Website) as an intent does, so a UI test can check that it waits behind the locked picker (`ProfileTests.testSiriWaitsForThePIN`); XCUITest on tvOS cannot speak to Siri. Read from the launch's arguments only |
 | `-WBTestSleepSeconds <n>` | every return from the background counts as if the Apple TV slept `n` seconds meanwhile, so a profile with a PIN or pattern locks (`ProfileTests.testReturnAfterASleepAsks`); a simulator never sleeps. It can only lock a profile, never keep one open |
 | `-WBStorageProbe YES` | measures UserDefaults and the Keychain for the compact storage: grows two throwaway suites to 400 KB each, then one to 640 KB, and logs where the size warning came; adds Keychain items of 64 KB, 256 KB and 1 MB up to 4 MB each and times them; times a 16 to 400 KB blob's write, read and delete in both stores, 5 runs each; holds off the fallback-tab cut meanwhile, deletes everything it wrote, and logs `storage` lines starting `STORAGE PROBE` ([`storage.md`](storage.md#userdefaults-and-keychain-limits)); it replaced `-WBDefaultsLimitProbe` |
 | `-WBStorageKillProbe YES`, `one`, `many` (with `-WBStorageKillProbeSuites <n>`, up to 100) | may end the app: writes two throwaway suites of 600 KB (`one`: one suite of 1.2 MB, the control; `many`: ten suites of 448 KB, 4.5 MB in all, or n of them) and logs a heartbeat with the app's memory footprint every 5 s for 60 s, and when the app leaves the front; every launch first deletes what a killed run left and logs it ([`storage.md`](storage.md#userdefaults-and-keychain-limits)) |
@@ -1159,12 +1190,25 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBWebGPU YES` | WebKit's WebGPU feature on in every web view of the launch, a probe left off by default; logs `WebGPU probe: …` once ([`engine.md`](engine.md#webgpu-a-probe), test page 45) |
 | `-WBReducedResourceUsage YES` | the app behaves as while tvOS 27 prefers reduced resource usage: no tab snapshots, idle extension pages stop sooner, a slower Let Clicks Through sweep, block-list conversions held ([`engine.md`](engine.md#doing-less-when-the-system-asks)) |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
+| `-WBTestAppOpener YES` | a fake stands in for opening another app (Infuse, YouTube): every app counts as installed, nothing opens, and the address goes to a toast and the diagnostics log, scheme only (`AppOpener`; `PlaybackHardening`) |
+| `-WBTestSidebar narrow`, `wide` | the sidebar opens at that width (`wide` is the default), to compare the two on the TV ([`engine.md`](engine.md#the-sidebar)) |
+| `-WBTestMove favorites`, `bookmarks`, `sidebar` | Move starts on the start page's first favourite, on the first tile of Bookmarks' own section, or on the current tab's row in the sidebar, as its held menu would: XCUIRemote cannot open a held menu (`RearrangeTests`) |
+| `-WBTestBookmarks <n>` | at launch, bookmarks that are not favourites (`https://bookmark<i>.example/`, 1 to n) where missing, so Bookmarks' own section has tiles to move (`RearrangeTests`) |
+| `-WBAppNowPlaying YES` | the trial of the app's own Now Playing: while the shown tab, or one playing behind it, has a page element that played sound, the app publishes Now Playing itself (title and site, "Private Tab" only in a private tab) and sends play and pause to the element ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)) |
+| `-WBNowPlayingSession YES` | with `-WBAppNowPlaying`: publishes through an `MPNowPlayingSession` around a silent player instead (the same bug's third variant) |
+| `-WBExclusiveAudio YES` | the app's audio session for a page's sound without `mixWithOthers`, so other apps' audio stops (the same bug) |
+| `-WBNativeSessionActive YES` | the native player activates its non-mixable audio session itself before it starts, instead of leaving it to AVPlayer (the same bug) |
 
-Only a launch argument sets them. Nothing in the app's UI or the phone
-remote writes these keys, and on a TV a launch argument comes only from a
-Mac that can launch the app there: Xcode or `devicectl` with the TV paired
-as a device. A normal launch from the Home screen has none, and the next
-one ends them. A build handed to anyone else should compile them out
+Only a launch argument sets them: the app reads them from its process
+arguments (`LaunchArguments` in BrowserCore), never from its defaults, so
+a value written into the app's container changes nothing. On a TV a launch
+argument comes only from a Mac that can launch the app there: Xcode or
+`devicectl` with the TV paired as a device. A normal launch from the Home
+screen has none, and the next one ends them. The one exception is
+`-WBRemotePortBase`, which the simulator pool also writes into each pool
+simulator's global defaults (`RemotePorts.key`); it only moves the phone
+remote's ports. `mise run lint:launch-flags` fails on a flag read any other
+way, or one missing from this table. A build handed to anyone else should compile them out
 (the roadmap's "Before the repository goes public"). For now they stay in
 Release (owner, 2026-11-15): with source distribution each person builds
 their own app, and only their own paired Mac can pass a launch argument.

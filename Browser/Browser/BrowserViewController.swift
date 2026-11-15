@@ -71,6 +71,16 @@ final class StartPageLeftCatcher: UIView {
     override var canBecomeFocused: Bool { isActive }
 }
 
+/// A strip just before the toolbar's leading control, on its line, while focus is in the expanded
+/// toolbar and the sidebar is closed: Left again from that control, a press or a swipe, finds
+/// nothing else that way and comes here, and the sidebar opens beside the toolbar, as Left at a
+/// page's leading edge and from the start page's first tile open it (owner, 2026-11-15;
+/// `BrowserViewController.didUpdateFocus`).
+final class ToolbarLeftCatcher: UIView {
+    var isActive = false
+    override var canBecomeFocused: Bool { isActive }
+}
+
 final class BrowserViewController: UIViewController {
     /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
     /// a click hides, Menu stops (`ElementPicker`).
@@ -121,6 +131,9 @@ final class BrowserViewController: UIViewController {
     private let shelvesToAddress = UIFocusGuide()
     /// Under the raised toolbar over a page: a swipe down lands here and closes it (`ToolbarDownCatcher`).
     private let toolbarDownCatcher = ToolbarDownCatcher()
+    /// Before the toolbar's leading control: Left from it lands here and opens the sidebar
+    /// (`ToolbarLeftCatcher`).
+    private let toolbarLeftCatcher = ToolbarLeftCatcher()
     private var pillTimer: DispatchWorkItem?
     /// For one focus update: the start page's toolbar before its shelves (Play/Pause there).
     private var prefersToolbarFocus = false
@@ -394,6 +407,9 @@ final class BrowserViewController: UIViewController {
         // control a swipe down starts from, the strip lies straight below it.
         toolbarDownCatcher.isAccessibilityElement = false
         view.addSubview(toolbarDownCatcher)
+        // Before the capsule, on its line (placed with the strip under it).
+        toolbarLeftCatcher.isAccessibilityElement = false
+        view.addSubview(toolbarLeftCatcher)
         sidebarRightCatcher.isAccessibilityElement = false
         view.addSubview(sidebarRightCatcher)
         // Left of the shelves' 80 pt safe area, from the toolbar's foot to the screen's.
@@ -609,6 +625,18 @@ final class BrowserViewController: UIViewController {
                 guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the start page's leading edge: the sidebar")
                 self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+            }
+        }
+        // The strip before the toolbar only while focus is in it and the sidebar is closed.
+        toolbarLeftCatcher.isActive =
+            toolbar.state == .expanded && presentedViewController == nil
+            && (context.nextFocusedItem.map { Self.environment($0, isInside: toolbarHost.view) } ?? false)
+        // Left from the toolbar's leading control reached the strip before it: the sidebar.
+        if context.nextFocusedItem === toolbarLeftCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.toolbar.state == .expanded else { return }
+                PressLog.note("Left at the toolbar's leading control: the sidebar")
+                self.handleToolbar(.leftAtToolbarStart)
             }
         }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
@@ -2932,6 +2960,11 @@ final class BrowserViewController: UIViewController {
             x: frame.leading, y: ToolbarGeometry.top + ToolbarGeometry.height + SpacingToken.md.value,
             width: frame.width, height: 2)
         toolbarDownCatcher.isActive = isToolbarRaisedOverPage
+        // Before the capsule's leading edge, on its line, so the leading control's Left meets it.
+        toolbarLeftCatcher.frame = CGRect(
+            x: frame.leading - SpacingToken.md.value - 2, y: ToolbarGeometry.top, width: 2,
+            height: ToolbarGeometry.height)
+        if toolbar.state != .expanded { toolbarLeftCatcher.isActive = false }
     }
 
     func applyToolbar(_ focus: ToolbarFocus?) {
@@ -4213,7 +4246,7 @@ final class BrowserViewController: UIViewController {
         // Now Playing trial (docs/bugs/2026-11-08-control-center-no-audio.md):
         // `-WBNativeSessionActive YES` activates the session here, not mixable, instead of leaving
         // it to AVPlayer; the log says what the session is either way.
-        if UserDefaults.standard.bool(forKey: "WBNativeSessionActive") {
+        if LaunchArguments.current.bool("WBNativeSessionActive") {
             do { try session.setActive(true) } catch {
                 Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
             }

@@ -261,6 +261,30 @@ import Testing
         #expect(kept == headers)
     }
 
+    @Test("A same-host hop from https to plain http is another host: the Referer and the cookie would go in clear")
+    func redirectDowngrade() throws {
+        let headers = ["Referer": "https://www.example.com/watch?v=1", "Cookie": "session=1", "User-Agent": "WB"]
+        let kept = MediaRequest.redirectHeaders(
+            headers, from: try url("https://www.example.com/r/1"), to: try url("http://www.example.com/a.mp4"))
+        #expect(kept == ["User-Agent": "WB"])
+        // The other way, http to https, gives nothing away and stays the same host.
+        let upgrade = MediaRequest.redirectHeaders(
+            headers, from: try url("http://www.example.com/r/1"), to: try url("https://www.example.com/a.mp4"))
+        #expect(upgrade == headers)
+    }
+
+    @Test("RedirectRule: only https to http downgrades, and a downgrade never stays on the host")
+    func redirectRule() throws {
+        #expect(RedirectRule.downgrades(from: try url("https://a.example/"), to: try url("http://a.example/")))
+        #expect(RedirectRule.downgrades(from: try url("HTTPS://a.example/"), to: try url("HTTP://b.example/")))
+        #expect(!RedirectRule.downgrades(from: try url("http://a.example/"), to: try url("http://a.example/x")))
+        #expect(!RedirectRule.downgrades(from: try url("https://a.example/"), to: try url("https://b.example/")))
+        #expect(!RedirectRule.downgrades(from: nil, to: try url("http://a.example/")))
+        #expect(RedirectRule.staysOnHost(from: try url("https://A.example/1"), to: try url("https://a.example/2")))
+        #expect(!RedirectRule.staysOnHost(from: try url("https://a.example/1"), to: try url("http://a.example/2")))
+        #expect(!RedirectRule.staysOnHost(from: try url("https://a.example/1"), to: try url("https://b.example/2")))
+    }
+
     @Test("Origin never goes with a media request, whatever the redirect and however the header is spelled")
     func originNeverGoes() throws {
         let headers = ["origin": "https://www.example.com", "ORIGIN": "x", "Referer": "https://www.example.com/"]

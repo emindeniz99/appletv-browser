@@ -837,9 +837,20 @@ server per session):
 - Switching to a profile with a PIN, a new PIN on the open profile, Lock
   After and the TV's sleep lock every session again. The phone that
   switched by typing the profile's PIN on the TV's pad itself stays
-  unlocked. A profile without a PIN, and Guest, need no unlocking. A new
+  unlocked: only when it typed every digit of the entry that was right
+  (`PinEntryTypists`, `PinPadModel.rightEntryPhone`). A PIN typed at the TV,
+  or one the phone typed only part of, unlocks the TV and no phone; before
+  2026-11-15 a count of the phone's digits since its request was enough, so
+  four wrong ones and the right PIN at the TV unlocked it too
+  ([bug](bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)). A profile without
+  a PIN, and Guest, need no unlocking. A new
   session (the panel reopened, the app back from the background) starts
   locked.
+- The lock is checked twice: when a message arrives, and again just before
+  the app runs its command on the main thread. A command that waited while
+  its session locked (a switch, Lock After) answers `locked` and does not
+  run (`RemoteServer.enqueue`, `SessionLocks.runsWhileLocked`;
+  [bug](bugs/2026-11-15-command-runs-after-session-locked.md)).
 - The panel shows a lock screen with the profile's picture and the pad
   instead of its modes. "This phone unlocks Kids" without the PIN
   (option C) is a later step.
@@ -1205,8 +1216,8 @@ shows "Restored from a backup", and answers `{"t":"restore","op":"done",
 preview waits ten minutes, and a profile switch drops it
 (`restore-gone`). Userscripts and extensions restored with their code then
 wait for the TV's Restored Add-ons question, as any code install waits for
-the install sheet; the phone lists its buttons as it lists the sheet's
-([`privacy.md`](privacy.md#userscripts-and-extensions)).
+the install sheet, and only the TV's remote answers either: the phone
+lists neither's buttons ([`privacy.md`](privacy.md#userscripts-and-extensions)).
 
 Opening the same profile again is not a switch to another person: the
 phone that restored stays unlocked, as every unlocked session does, where
@@ -1349,6 +1360,23 @@ scriptlets is asked about on the TV, never on the phone, and while that
 question is open the phone's commands answer `busy`
 ([`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)).
 
+**Trusted rules from the phone.** The phone is not the TV's owner, so its
+My Filters are not the owner's own rules (until 2026-11-15 they were, and
+their `trusted-` scriptlets ran with no question:
+[bug](bugs/2026-11-15-phone-approves-own-addons.md)). A save from the
+phone keeps every rule, but a `trusted-` rule the TV does not run already
+waits (`MyFilters.received`, `waiting`): it is left out of what converts
+(`textInUse`) and the TV asks "Allow Trusted Rules?" about My Filters, with
+how many, only on the TV (`tvOnly.trustedRules.*`), with the phones'
+commands answering `busy` meanwhile. Allow converts them with the rest;
+Don't Allow removes them from My Filters. The answer covers the rules the
+question named; one the phone saved after it opened waits for the next
+question. `get` carries `waiting`, how many rules wait, while any do. A rule the TV allowed is not
+asked about again, and one still waiting stays waiting through another save.
+A backup restored from the phone holds its new `trusted-` rules the same
+way (`RestoreContext.trustedRule`); a backup and iCloud carry only the
+rules that run. My Filters typed on the TV are the owner's, as before.
+
 **Quick add.** The This Site sheet's Add Rule for This Site opens My
 Filters with `<site>##` on a new line at the end of the box, the cursor
 after it. It is dimmed over a private tab, whose site the phone is not
@@ -1419,10 +1447,18 @@ manifest's name, so a newer file of the same extension installs over it.
 The TV answers `{"t":"addons","op":"sheet","id","open":true}` when its
 sheet is up, and `"open":false` (with `installed`, the name, when it
 installed) when it closes. Meanwhile the page says the TV is waiting and
-shows the sheet's buttons from the screen list, so the owner confirms on
-the TV with the remote or here; the sheet's Install, Cancel and Close
-carry identifiers (`installSheet.*`) so they are listed over a private tab
-too. With a sheet up already the answer is `addon-sheet-open`.
+that only the TV's remote can confirm. A paired phone never approves code
+(until 2026-11-15 the page listed the sheet's buttons and a tap pressed
+Install: [bug](bugs/2026-11-15-phone-approves-own-addons.md)): the sheet's
+Install, Save Changes, Cancel and Close
+are `tvOnly.installSheet.*`, so the screen list leaves them out and agent
+access refuses them, and while a sheet is up every phone's commands
+answer `busy` (`tvOnlyQuestion`, `PhoneRemote.perform`), as for "Install
+Restored Add-ons?" (`tvOnly.restoredAddOns.*`), except those that only
+read: the keepalive, agent access's `ui`, the add-ons' `list` and My
+Filters' `get`. The phone asks for the list as soon as the TV's answer
+changes it, which can be while the sheet is still closing. With a sheet up already
+the answer is `addon-sheet-open`.
 
 **The editor.** Edit Code asks for `{"t":"addons","op":"code","id"}`; the
 TV sends the script's code in parts of 256 K characters. New Userscript
@@ -1436,17 +1472,19 @@ site of the page on screen and its subdomains (`*://*.example.com/*`;
 wrapping off, and a line count. Save uploads the code as a file goes
 (`purpose: "save"` with `script`, or `"new"`). The TV reads the header
 again (`UserscriptEdit.review`): code without a header or `@name` answers
-`addon-no-header` or `addon-no-name`; a new script, or one whose `@match`,
-`@include`, `@exclude`, `@exclude-match`, `@noframes`, `@grant`,
-`@connect`, `@require`, `@resource`, `@inject-into` or `@unwrap` differ
-from the installed code, opens the sheet (with "Edited on the phone: what
-it may do has changed"); otherwise the TV saves the code at once
-(`UserscriptLibrary.saveEdit`), answers `{"t":"addons","op":"saved","id"}`
-and `addon-saved`, and the script runs from the next load. Taking a
-pattern away also opens the sheet: an `@exclude` removed widens where a
-script runs, and telling widening from narrowing would mean knowing what
-each pattern covers. An edited script is marked `edited` until an update
-or a new install replaces its code.
+`addon-no-header` or `addon-no-name`; any other save opens the sheet ("Save
+Changes", with "Edited on the phone. Check it before you save: none of the
+new code has run."), and the script runs its new code from the next load
+once the TV's remote pressed it. Before 2026-11-15 an edit that kept the
+script's permissions was saved at once, so a phone could run new code with
+grants the owner had approved for other code. The review
+still says what the edit widens: `@match`, `@include`, `@exclude`,
+`@exclude-match`, `@noframes`, `@grant`, `@connect`, `@require`,
+`@resource`, `@inject-into` or `@unwrap` that differ from the installed
+code, for the log. Taking a pattern away counts too: an `@exclude` removed
+widens where a script runs, and telling widening from narrowing would mean
+knowing what each pattern covers. An edited script is marked `edited`
+until an update or a new install replaces its code.
 
 **Site CSS and hidden elements.** Each site with CSS or hidden elements
 has a page: its CSS in a textarea (`css` with `site` and `css`; empty

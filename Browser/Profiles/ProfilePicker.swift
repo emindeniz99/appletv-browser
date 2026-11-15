@@ -343,6 +343,7 @@ enum ProfileActions {
                 browser.open(target, resume: ProfileSwitch.pendingResume)
                 ProfileSwitch.pendingResume = false
             }
+            SiriRouter.profileDidOpen(browser)
             // What waited behind the picker: restored add-ons, a list's trusted rules.
             TVQuestions.shared.ask(in: browser)
         }
