@@ -1063,6 +1063,10 @@ Top to bottom:
   first item, or wherever Left has nowhere else to go, opens the sidebar
   beside the toolbar, which stays. While a favourite is carried (Edit in
   place), Left carries it and never opens the sidebar.
+- **From the toolbar too** (owner, 2026-11-15): Left again from the
+  toolbar's first control (Sidebar), pressed or swiped, opens the sidebar
+  beside the toolbar, over a page and on the start page. Back from it
+  returns to the toolbar.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1359,7 +1363,7 @@ Where focus starts, and where it returns:
 
 | Input | On a page | In the toolbar | Start page | Sidebar | All Tabs | Menus, panels |
 | --- | --- | --- | --- | --- | --- | --- |
-| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
+| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus; Left from the first control opens the sidebar | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
 | Up, a fresh swipe at the top | Raises the toolbar | | To the toolbar | | To the header | |
 | Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
 | Hold Select | Switches this page to the pointer; again, back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |

@@ -168,6 +168,34 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "toolbar.address", "the toolbar after Back")
     }
 
+    /// Left again from the toolbar's leading control, where nothing lies further left, opens the
+    /// sidebar too, over a page and on the start page, and Back returns to the toolbar (owner,
+    /// 2026-11-15; `ToolbarLeftCatcher`).
+    @MainActor
+    func testLeftFromTheToolbarsLeadingControlOpensTheSidebar() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        // Along the toolbar to its leading control (Select would press it, so only Left).
+        moveFocus(app, .left, toAnyOf: ["toolbar.sidebar"])
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "the sidebar opened before the Left")
+        XCUIRemote.shared.press(.left)
+        expectFocus(
+            app, onAnyOf: ["sidebar.tab", "sidebar.newTab"], "the sidebar after Left from the toolbar's first control")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+
+        openNewTab(app)
+        XCUIRemote.shared.press(.up)
+        moveFocus(app, .left, toAnyOf: ["toolbar.sidebar"])
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "the sidebar opened before the Left on the start page")
+        XCUIRemote.shared.press(.left)
+        expectFocus(
+            app, onAnyOf: ["sidebar.tab", "sidebar.newTab"],
+            "the sidebar after Left from the toolbar's first control on the start page")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.address", "the start page's toolbar after Back")
+    }
+
     /// Back drops a carried row where it is now, as Select does, and the sidebar stays: Back while
     /// carrying keeps the item where it was carried, everywhere (owner, 2026-11-15). XCUIRemote
     /// cannot open the held menu, so `-WBTestMove sidebar` lifts the current tab's row, the last.
@@ -505,7 +533,8 @@ nonisolated final class SidebarTests: XCTestCase {
             }
             return ""
         }
-        let named = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true AND identifier != ''"))
+        let named = app.descendants(matching: .any).matching(
+            NSPredicate(format: "hasFocus == true AND identifier != ''"))
         if let element = FocusLook.read(named) { return element.identifier }
         return FocusLook.focused(app) == nil ? nil : ""
     }
