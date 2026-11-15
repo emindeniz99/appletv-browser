@@ -223,9 +223,10 @@ final class BrowserViewController: UIViewController {
     /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
     /// presses the clickpad's edges (`ArrowTouchGuard`).
     private var arrowTouchGuard = ArrowTouchGuard()
-    /// Tells a light tap on the clickpad from a rest, a swipe and a press (`TapToClick`); with
-    /// Settings > Siri Remote > Tap to Click on, a tap does what Select does (`handleTouchTap`).
-    private var tapToClick = TapToClick()
+    /// Play/Pause pressed twice while page media plays (`MediaDoublePress`), and the tab whose media
+    /// session got the last press.
+    private var mediaDoublePress = MediaDoublePress()
+    private weak var mediaSessionTab: BrowserTab?
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -298,7 +299,7 @@ final class BrowserViewController: UIViewController {
     }()
 
     private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPause))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -1228,6 +1229,17 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { stepPlayPauseCycle() }
     }
 
+    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
+    /// session command), this one is the second of a double press: the toolbar comes up as for any
+    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    @objc private func handlePlayPauseTap() {
+        if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
+            Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
+            mediaSessionTab?.undoMediaSessionCommand(first)
+        }
+        handlePlayPause()
+    }
+
     private func stepPlayPauseCycle() {
         let now = CACurrentMediaTime()
         applyToolbar(toolbar.handle(.playPause(focusInToolbar: isToolbarFocused), now: now))
@@ -1327,7 +1339,6 @@ final class BrowserViewController: UIViewController {
     // together, and a press that was looked past kept its arrow held
     // (docs/bugs/2026-11-07-pointer-glide.md).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressBegan(at: press.timestamp) }
         guard presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
             return
@@ -1348,7 +1359,6 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -1356,7 +1366,6 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -2090,7 +2099,6 @@ final class BrowserViewController: UIViewController {
             return
         }
         isTouching = true
-        tapToClick.touchBegan(at: touch.timestamp)
         touchPointer.begin()
         linkSwipe.begin()
         lastTouchPoint = touch.location(in: view)
@@ -2108,7 +2116,6 @@ final class BrowserViewController: UIViewController {
         }
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
-        tapToClick.touchMoved(dx: Double(delta.x), dy: Double(delta.y))
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
         // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
         // never moves it.
@@ -2146,9 +2153,7 @@ final class BrowserViewController: UIViewController {
             super.touchesEnded(touches, with: event)
             return
         }
-        let verdict = tapToClick.touchEnded(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
-        if settings.tapToClick { handleTouchTap(verdict) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2156,21 +2161,16 @@ final class BrowserViewController: UIViewController {
             super.touchesCancelled(touches, with: event)
             return
         }
-        tapToClick.touchCancelled(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
     }
 
-    /// Tap to Click: a tap on a page does what Select does there, a click at the pointer or the
-    /// highlighted element in smart focus (`TapToClick.acts`). Everywhere else the touch never
-    /// reached here (`touchesBegan`) or something came up meanwhile, and only a press selects:
-    /// the toolbar, the sidebar, menus, panels and the PIN pad are the system's focus engine.
-    private func handleTouchTap(_ verdict: TapToClick.Verdict) {
-        PressLog.note("Touch lifted: \(verdict)")
-        guard verdict == .tap, !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage,
-            TapToClick.acts(in: pageMode, isDragging: mode == .drag)
-        else { return }
-        PressLog.note("Tap to Click: Select")
-        handleSelectTap()
+    /// Tap to Click (`TapToClickInput`): the page takes a tap only with nothing over it, the
+    /// toolbar down, as it takes touches (`touchesBegan`); its pointer mode, a drag and the page's
+    /// own media (its reports, `isPlayingMedia`) decide what the tap does (`TapToClick.action`).
+    /// Nil when the tap is for another screen.
+    var tapScreen: TapToClick.Screen? {
+        guard !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage else { return nil }
+        return .page(pageMode, isDragging: mode == .drag, isMediaPlaying: currentTab?.isPlayingMedia == true)
     }
 
     private func endTouch() {
@@ -4476,6 +4476,22 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
         if tab === currentTab { syncContent() }
+    }
+
+    /// A Play/Pause press went to the page's media instead of the app, as tvOS does while page
+    /// media plays: the media played or paused already. The second of two within half a second
+    /// raises the toolbar as a held Play/Pause does, and the media, toggled twice, is as it was
+    /// (`MediaDoublePress`; design C of docs/bugs/2026-11-08-held-play-pause-missed.md).
+    func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool) {
+        guard tab === currentTab || tab.playsBehind else { return }
+        let handler = pageHandler ? "the page's handler" : "the browser's handler"
+        PressLog.note("Media session \(command.rawValue) (\(handler))")
+        guard mediaDoublePress.command(command, at: CACurrentMediaTime()) else {
+            mediaSessionTab = tab
+            return
+        }
+        Diagnostics.log(.input, "Play/Pause twice over page media: the toolbar")
+        raiseToolbarKeepingMedia()
     }
 
     /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown

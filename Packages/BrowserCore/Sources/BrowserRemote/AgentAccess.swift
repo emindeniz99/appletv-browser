@@ -73,6 +73,10 @@ public enum AgentKey: String, Sendable, CaseIterable {
     case playPause = "playpause"
     /// Closes the panel on top (the whole panel, not one level of it).
     case menu
+    /// A light tap on the clickpad, as Settings > Siri Remote > Tap to Click takes it: through the
+    /// same timing rule, so it does nothing within half a second of a press. For UI tests, since
+    /// the simulator sends no clickpad touches.
+    case tap
 }
 
 /// What is on screen, as the app's views and SwiftUI's accessibility elements describe it.
@@ -262,6 +266,8 @@ public struct AgentSnapshot: Sendable, Equatable {
                 height: Double(min(y + height, other.y + other.height) - top))
         }
 
+        var area: Int { width * height }
+
         /// Intersection over union, 0 to 1.
         public func overlapRatio(_ other: Frame) -> Double {
             let shared = intersection(other)
@@ -394,11 +400,20 @@ public struct AgentSnapshot: Sendable, Equatable {
     /// for telling which element holds focus when focus sits on an item that is not itself an
     /// accessibility element. A focused button grows, so its frame is never exactly the element's;
     /// a container around many elements matches none of them.
+    ///
+    /// Failing that, the one pressable element that lies wholly inside `frame`: a list row's cell
+    /// takes focus while its button is the size of its text, a quarter of the cell or less (the
+    /// sidebar's rows under XCUITest in the tvOS 27.2 simulator, 2026-11-15).
     public func bestOverlap(with frame: Frame) -> Int? {
         let scored = elements.indices.map { ($0, elements[$0].frame.overlapRatio(frame)) }.filter { $0.1 >= 0.25 }
         // Prefer pressable elements: the focused item is one, while a label inside it overlaps too.
         let pressable = scored.filter { elements[$0.0].isPressable }
-        return (pressable.isEmpty ? scored : pressable).max { $0.1 < $1.1 }?.0
+        if let best = (pressable.isEmpty ? scored : pressable).max(by: { $0.1 < $1.1 })?.0 { return best }
+        let inside = elements.indices.filter {
+            elements[$0].isPressable && elements[$0].frame.intersection(frame) == elements[$0].frame.area
+                && elements[$0].frame.area > 0
+        }
+        return inside.count == 1 ? inside.first : nil
     }
 
     /// A short name for a controller's type: `UIHostingController<ModifiedContent<SettingsView, …>>`

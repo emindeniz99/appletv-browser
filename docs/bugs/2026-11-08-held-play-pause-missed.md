@@ -75,3 +75,21 @@ commands to the page instead of pausing the element; two commands within
 about half a second open the menu, one pauses or plays as now. It needs a
 way to blank metadata in PIN profiles other than turning the Media Session
 API off, which Hide What's Playing does today. See ROADMAP, Later.
+
+**Design C built (2026-11-15, `feat/remote-input-round2`).** Play/Pause
+twice within half a second raises the toolbar while page media plays,
+the media as it was
+([`remote-controls.md`](../remote-controls.md#playpause-twice-over-page-media),
+[`engine.md`](../engine.md#playpause-twice-over-page-media)). The browser
+sets the page's media session play and pause handlers in its client world
+and wraps any the page sets, so a press that tvOS turns into a command
+still reaches the app. Pages with their own handlers broke the first
+plan, which only set the browser's: theirs replaced it. In the simulator
+the first press of a pair reached the browser's handler, and the page's
+own through the wrap, in 2 of 6 launches; there the second press reached
+the app. Hide What's Playing keeps the Media Session API off, so there a
+press only pauses or plays; blanking Now Playing another way is still
+open. The held press itself still never reaches the app over playing
+media on the TV, so this stays open until the TV shows the double press
+([`device-checklist.md`](../device-checklist.md), item 22e).
+

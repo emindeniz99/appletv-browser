@@ -1592,6 +1592,59 @@ nonisolated final class FocusTransitions: XCTestCase {
                 + "so the app never saw it (docs/bugs/2026-11-08-held-play-pause-missed.md)")
     }
 
+    /// Play/Pause pressed twice over playing page media raises the toolbar, the audio playing on
+    /// (design C of docs/bugs/2026-11-08-held-play-pause-missed.md). On the Apple TV, and in most
+    /// launches here, tvOS gives each press to WebKit's Now Playing player, and WebKit to the
+    /// page's media session handler, which the browser sets: the first press pauses the audio, the
+    /// second plays it again and raises the toolbar. When the second press reaches the app instead,
+    /// the app raises the toolbar and plays the audio again. A launch where tvOS gave both presses
+    /// to the app shows the old cycle (the toolbar, then the sidebar), which this does not check:
+    /// it is tried again, and the test is skipped when every launch went that way.
+    @MainActor
+    func testDoublePlayPauseRaisesTheToolbarWhileMediaPlays() throws {
+        let app = try doublePlayPause(page: "/audio?autoplay=1")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
+    }
+
+    /// A page that sets its own media session play and pause handlers keeps them: the browser
+    /// wraps them (`PageScripts.mediaSessionChain`), so a press still runs the page's handler, and
+    /// the double press still reaches the app. Before the wrap, the page's handler replaced the
+    /// browser's and the app never heard of the presses.
+    @MainActor
+    func testDoublePlayPauseKeepsThePagesOwnMediaHandlers() throws {
+        let app = try doublePlayPause(page: "/audio?autoplay=1&handlers=1")
+        let handled = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Page handler: p'")).firstMatch
+        XCTAssertTrue(handled.waitForExistence(timeout: 3), "the page's own handler never ran")
+    }
+
+    /// Launches `page`, waits for its audio, presses Play/Pause twice and expects the toolbar with
+    /// the audio playing. Skips after `holdLaunches` launches that all gave both presses to the app.
+    @MainActor
+    private func doublePlayPause(page: String) throws -> XCUIApplication {
+        for attempt in 1...Self.holdLaunches {
+            let app = launch(page: page)
+            let playing = app.buttons.matching(NSPredicate(format: "label == 'Pause'")).firstMatch
+            XCTAssertTrue(playing.waitForExistence(timeout: 5), "the audio did not start")
+            Thread.sleep(forTimeInterval: 2)
+            XCUIRemote.shared.press(.playPause)
+            XCUIRemote.shared.press(.playPause)
+            if ToolbarPath.waitForSidebar(app, timeout: 2) {
+                print("Attempt \(attempt): both presses reached the app (the toolbar, then the sidebar)")
+                app.terminate()
+                continue
+            }
+            expectFocus(app, on: "toolbar.address", "the toolbar after Play/Pause twice over playing audio")
+            XCTAssertTrue(playing.waitForExistence(timeout: 3), "the audio is not playing after the double press")
+            Thread.sleep(forTimeInterval: 2)
+            XCTAssertTrue(playing.exists, "the audio stopped under the toolbar")
+            return app
+        }
+        throw XCTSkip(
+            "tvOS gave both Play/Pause presses to the app in \(Self.holdLaunches) launches; "
+                + "the double press over the page's player was not seen")
+    }
+
     /// The toolbar's address field offers what the page has: Play Video on a page with a video,
     /// which opens the native player.
     @MainActor

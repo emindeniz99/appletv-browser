@@ -165,11 +165,44 @@ import Testing
         #expect(touch(&rule, at: 10.2, for: 0.05) == .tooSoon)
     }
 
-    @Test("Taps act in Pointer and smart focus, never in Click Only or while dragging")
+    private func onPage(_ mode: SitePointerMode, dragging: Bool = false, mediaPlaying: Bool = false)
+        -> TapToClick.Action
+    {
+        TapToClick.action(on: .page(mode, isDragging: dragging, isMediaPlaying: mediaPlaying))
+    }
+
+    @Test("On a page, taps act in Pointer and smart focus, never in Click Only or while dragging")
     func modes() {
-        #expect(TapToClick.acts(in: .pointer, isDragging: false))
-        #expect(TapToClick.acts(in: .smartFocus, isDragging: false))
-        #expect(!TapToClick.acts(in: .clicksOnly, isDragging: false), "Click Only keeps the surface for presses")
-        #expect(!TapToClick.acts(in: .pointer, isDragging: true), "in Drag mode Select drops the grab")
+        #expect(onPage(.pointer) == .pageSelect)
+        #expect(onPage(.smartFocus) == .pageSelect)
+        #expect(onPage(.clicksOnly) == .nothing, "Click Only keeps the surface for presses")
+        #expect(onPage(.pointer, dragging: true) == .nothing, "in Drag mode Select drops the grab")
+    }
+
+    /// A thumb resting on the clickpad during a film taps by accident, and a tap on the page clicks
+    /// the video (often a pause). So while the page's own media plays no tap clicks, with the
+    /// pointer or in smart focus; once it is paused, taps click again (owner, 2026-11-15).
+    @Test("No tap clicks the page while its media plays; paused media takes taps again")
+    func playingMedia() {
+        for mode in [SitePointerMode.pointer, .smartFocus] {
+            #expect(onPage(mode, mediaPlaying: true) == .nothing, "\(mode) over playing media")
+            #expect(onPage(mode, mediaPlaying: false) == .pageSelect, "\(mode) over paused media")
+        }
+    }
+
+    /// The owner asked for taps beyond the page (2026-11-15): every focus-engine screen, the PIN
+    /// pad among them, activates its focused control, as a press would.
+    @Test("Every focus-engine screen takes a tap on its focused control")
+    func focusedScreens() {
+        #expect(TapToClick.action(on: .focused) == .activateFocused)
+    }
+
+    /// Where a tap would mean nothing, or something nobody meant: a pattern step is a direction and
+    /// a tap has none; AVKit reads the touch surface itself; a stray tap on the keyboard types.
+    @Test("The pattern pad, the native player and the keyboard take no tap")
+    func screensWithoutTaps() {
+        #expect(TapToClick.action(on: .patternPad) == .nothing)
+        #expect(TapToClick.action(on: .nativePlayer) == .nothing)
+        #expect(TapToClick.action(on: .keyboard) == .nothing)
     }
 }

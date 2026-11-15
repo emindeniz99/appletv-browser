@@ -501,6 +501,56 @@ so the value was empty).
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
 
+### Tap to Click
+
+Settings > Siri Remote > Tap to Click, off by default. What a tap does on
+each screen is in [`remote-controls.md`](remote-controls.md#tap-to-click);
+this is how it is wired (`TapToClickInput`, `TapToClick` in BrowserCore).
+
+- **Two recognizers on the window.** One takes the clickpad's touches
+  (indirect touches) and no presses; the other takes every remote press
+  and no touches. Neither ever recognizes, prevents another recognizer or
+  can be prevented, so no view loses a touch or a press (the pattern of
+  `PressLog`'s observer). Both feed one `TapToClick`, so the timing rule
+  (0.18 s, 8 touch points, no press, the quiet times) is the same on every
+  screen. Before, the browser's own `touchesBegan` fed the rule, and only
+  the page got taps.
+- **What the screen is** when the touch lifts (`TapToClick.Screen`): AVKit's
+  player on top, the pattern pad (`PinPadModel.active` asks for a
+  pattern), the keyboard (the search screen, a page field's prompt, or a
+  presented controller whose type names a keyboard), the page (nothing over
+  it, the toolbar down: `BrowserViewController.tapScreen`), else a
+  focus-engine screen. The page's case carries the pointer mode, a drag and
+  whether the page's own media plays (`isPlayingMedia`: its reports,
+  without the 5 s grace, so a pause takes taps again at once).
+- **The page** runs `handleSelectTap`, as a Select press does.
+- **Every other screen** activates the focused control as the phone
+  remote's Select does (`PhoneScreen.select`, `AgentInspector.activate`):
+  the accessibility element under focus gets `accessibilityActivate`, a
+  `UIControl` its primary action, and a system alert's button chooses its
+  action (`SystemAlertPress`). `UIFocusSystem`'s focused item is matched to
+  the element by identity, else by its frame. SwiftUI's buttons, toggles,
+  navigation links and list rows answer `accessibilityActivate`; a made-up
+  press reaches nothing, since SwiftUI's focus items are not responders
+  (simulator, 2026-11-07). A collection or table view's cell is reached
+  the same way, through its accessibility element, not the view's
+  delegate.
+- **The accessibility runtime.** SwiftUI makes those elements only while it
+  runs, and only in hosting views made after it started
+  (`AgentInspector.startAccessibility`). The scene starts it before the
+  first view when any profile has Tap to Click on; Settings starts it when
+  the switch turns on, and so does the first tap. A hosting view made
+  before that, such as the toolbar when the switch was turned on in this
+  launch, may not answer until the next launch. Not measured: XCUITest
+  runs the accessibility runtime itself.
+- **Which profile's setting.** The open profile's. At the profile picker
+  at launch, before a profile opens, the PIN pad's profile, else the
+  default profile.
+- **Tests.** The simulator sends no clickpad touches, so agent access's
+  `key tap` (`mise run wb -- key tap`) runs one tap of 0.08 s through the
+  same rule and dispatch. `TapToClickUITests` and the two Tap to Click
+  tests in `ProfileTests` use it.
+
 ### Smart focus
 
 What a new profile gets since stage 6c (owner, 2026-11-13; DESIGN.md,
@@ -4975,6 +5025,54 @@ publishes Now Playing from the item's metadata and answers the remote
 commands itself, so the page's part steps aside. The player's metadata
 carries the title (in a private tab "Private Tab"), the site as subtitle
 and the page's image or icon.
+
+### Play/Pause twice over page media
+
+What it does: [`remote-controls.md`](remote-controls.md#playpause-twice-over-page-media).
+While page media plays, tvOS turns the Siri Remote's Play/Pause into a
+MediaRemote command for WebKit's Now Playing player
+([the bug](bugs/2026-11-08-held-play-pause-missed.md)), and WebKit calls the
+page's `navigator.mediaSession` action handler for `play` or `pause` when
+one is set, in place of playing or pausing the element itself.
+
+- **The browser's handlers.** `PageScripts.mediaState` sets both, in every
+  frame, in the client world, where the page cannot see them. Each does
+  what WebKit does without a handler: `pause` pauses every playing element
+  of the frame that is not a muted loop, `play` plays those again (else
+  the element that played last). Then it posts `{event: "session"}` to the
+  app. `MediaDoublePress` takes two within 0.5 s as a double press: the
+  toolbar comes up (`raiseToolbarKeepingMedia`), and the media, toggled
+  twice, is as it was. A Play/Pause press that reaches the app less than
+  0.5 s after a command is the same double press: the app raises the
+  toolbar and plays or pauses the media back (`window.__wbMediaUndo`).
+  A command counts as the user's media gesture, so This Site > Autoplay >
+  Block lets the media play.
+- **A page's own handlers.** A page may set its handlers in its own world,
+  and there the last one set wins: before, a page's handler replaced the
+  browser's and the app heard nothing. `PageScripts.mediaSessionChain`
+  runs first in the page's world and wraps `MediaSession.prototype.
+  setActionHandler` for `play` and `pause`: the page's handler is set
+  inside a wrapper that first sends an event on the window, which the
+  client world turns into the same message, then calls the page's handler.
+  A page that sets `null` gets the browser's handler back. The page can
+  send the same event itself; all it gains is raising the toolbar. It can
+  also see that `setActionHandler` is not the native function.
+- **Hide What's Playing** turns the Media Session API off
+  (`NowPlayingPrivacy`), so neither script finds `navigator.mediaSession`,
+  and a press only plays or pauses, as before. Keeping the double press
+  there needs another way to blank Now Playing's metadata (the bug's open
+  question).
+- **Seen in the tvOS 27.2 simulator** (2026-11-15,
+  `FocusTransitions.testDoublePlayPauseRaisesTheToolbarWhileMediaPlays`
+  and `testDoublePlayPauseKeepsThePagesOwnMediaHandlers`): in 2 of 6
+  launches the first press went to WebKit's player and reached the
+  browser's handler, and on the page with its own handlers, the page's
+  handler through the wrap; the second press reached the app, which
+  raised the toolbar and played the audio again. In the other 4 both
+  presses reached the app, the old cycle. Two commands in a row, the TV's
+  case, were not seen in the simulator; `MediaDoublePressTests` covers
+  them, and the TV check is item 22e of
+  [`device-checklist.md`](device-checklist.md).
 
 ## Keyboard shortcuts
 

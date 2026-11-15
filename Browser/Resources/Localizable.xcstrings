@@ -1069,6 +1069,16 @@
         }
       }
     },
+    "A light tap on the clickpad does what a press does: on a page, in the toolbar, menus and panels, and on the PIN pad. While a page's video or audio plays, only a press clicks the page. A tap right after a swipe, a press or another tap does nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıklama dörtgenine hafifçe dokunmak basmakla aynı işi yapar: sayfada, araç çubuğunda, menülerde, panellerde ve PIN tuşlarında. Sayfanın videosu ya da sesi oynarken sayfaya yalnızca basmak tıklar. Kaydırmanın, bir basışın ya da başka bir dokunuşun hemen ardından gelen dokunuş bir şey yapmaz."
+          }
+        }
+      }
+    },
     "A link a phone shares with Open on TV waits until you accept it here." : {
       "localizations" : {
         "tr" : {
@@ -5505,16 +5515,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfasında"
-          }
-        }
-      }
-    },
-    "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sayfada, tıklama dörtgenine hafifçe dokunmak basmakla aynı işi yapar. Kaydırmanın, bir basışın ya da başka bir dokunuşun hemen ardından gelen dokunuş bir şey yapmaz."
           }
         }
       }
