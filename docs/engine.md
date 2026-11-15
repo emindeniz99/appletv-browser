@@ -974,7 +974,9 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   and the page's changes are its events, each giving the next state and
   where focus goes. No idle timer. Play/Pause raises it on the address; the
   next opens the sidebar beside it ([The sidebar](#the-sidebar)); the next
-  ends the cycle on the page. Down or Back takes focus back to the page. On the start page it always
+  ends the cycle on the page. Down or Back takes focus back to the page, and so does a swipe
+  down: the browser takes the Down press itself, while a swipe goes to the focus engine, which
+  reaches a strip under the toolbar (`ToolbarDownCatcher`, active only over a page) and closes it. On the start page it always
   shows: Down goes into the shelves, and Play/Pause moves focus between the
   shelves and the address.
 - **Up at the top** raises it only when the page is already at its top: in
@@ -1079,7 +1081,8 @@ page that finishes loading shows "Press Play/Pause for the toolbar" once,
 as a 6 s toast (`TeachingHint.playPauseForToolbar`, `FirstPageHint` in
 BrowserCore; not in Guest, not behind the profile lock, not under a screen,
 and not with `settings.showHints` off, which the UI tests set). The guide
-is in Settings > Siri Remote, and its rows follow the code
+is in Settings > Siri Remote, over Settings, so Done and Back return to
+its row; its rows follow the code
 (`ControlsGuide`: the held Select's modes, the Play/Pause cycle from
 `ToolbarMachine`, the held Play/Pause's two cases).
 

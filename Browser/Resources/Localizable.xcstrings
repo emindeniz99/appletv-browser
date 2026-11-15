@@ -2540,6 +2540,7 @@
     },
     "Click" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2550,7 +2551,7 @@
       }
     },
     "Click & Hold" : {
-      "comment" : "Remote Controls Guide: an input\nSwitch Modes With setting",
+      "comment" : "Switch Modes With setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4400,7 +4401,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oynat / Duraklat'ı Basılı Tut"
+            "value" : "Oynat / Duraklat’ı Basılı Tutun"
           }
         }
       }
@@ -4934,7 +4935,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kenarda Sol"
+            "value" : "Kenarda Sola"
           }
         }
       }
@@ -6297,8 +6298,20 @@
         }
       }
     },
+    "Otherwise, play the highlighted video, or the page's main video, full screen." : {
+      "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aksi halde vurgulanan videoyu ya da sayfanın ana videosunu tam ekran oynatır."
+          }
+        }
+      }
+    },
     "Otherwise, play the video under the pointer full screen." : {
       "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8061,6 +8074,7 @@
       }
     },
     "Siri Remote Controls" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8387,7 +8401,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaydır, Yön Tuşları"
+            "value" : "Kaydırma ve Yön Tuşları"
           }
         }
       }
@@ -8467,11 +8481,23 @@
     },
     "Switch this page between %@. With the pointer on a slider, map or canvas, drag it." : {
       "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler."
+          }
+        }
+      }
+    },
+    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
           }
         }
       }
@@ -9903,7 +9929,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir şey çalarken araç çubuğunu gösterir; çalmaya devam eder."
+            "value" : "Bir şey oynatılırken araç çubuğunu gösterir; oynatma sürer."
           }
         }
       }
@@ -10089,6 +10115,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sekme Geçmişi kapanır"
+          }
+        }
+      }
+    },
+    "controlsGuide.holdSelect" : {
+      "comment" : "Remote Controls Guide: an input, Select held",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold Select"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç Düğmesini Basılı Tutun"
+          }
+        }
+      }
+    },
+    "controlsGuide.select" : {
+      "comment" : "Remote Controls Guide: an input, the Siri Remote's Select (the clickpad's press)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç Düğmesi"
           }
         }
       }

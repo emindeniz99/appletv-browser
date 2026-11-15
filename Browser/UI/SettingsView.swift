@@ -1068,8 +1068,8 @@ private struct ColorDot: View {
 
 struct ControlsGuideView: View {
     let dismiss: () -> Void
-    /// Play/Pause over the guide: it closes and the Play/Pause cycle takes its next step, as if the
-    /// guide were not there.
+    /// Play/Pause over the guide: it closes, as if the guide were not there; Settings under it takes
+    /// no Play/Pause.
     let onPlayPause: () -> Void
 
     /// The rows, in `ControlsGuide.Row`'s order. The held Select's, the Play/Pause cycle's and the
@@ -1089,7 +1089,10 @@ struct ControlsGuideView: View {
                 )
             case .click:
                 (
-                    "hand.tap.fill", String(localized: "Click", comment: "Remote Controls Guide: an input"),
+                    "hand.tap.fill",
+                    String(
+                        localized: "controlsGuide.select", defaultValue: "Select",
+                        comment: "Remote Controls Guide: an input, the Siri Remote's Select (the clickpad's press)"),
                     String(
                         localized: "Click the highlighted link, button or text field, or the one under the pointer.",
                         comment: "Remote Controls Guide: what a click does")
@@ -1097,10 +1100,12 @@ struct ControlsGuideView: View {
             case .holdSelect:
                 (
                     "hand.point.up.left.fill",
-                    String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
+                    String(
+                        localized: "controlsGuide.holdSelect", defaultValue: "Hold Select",
+                        comment: "Remote Controls Guide: an input, Select held"),
                     String(
                         localized:
-                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it.",
+                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices.",
                         comment:
                             "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”"
                     )
@@ -1175,13 +1180,14 @@ struct ControlsGuideView: View {
                 comment: "Remote Controls Guide: a held Play/Pause while media plays")
         case .playVideo:
             String(
-                localized: "Otherwise, play the video under the pointer full screen.",
+                localized: "Otherwise, play the highlighted video, or the page's main video, full screen.",
                 comment: "Remote Controls Guide: a held Play/Pause when nothing plays")
         }
     }
 
     var body: some View {
-        PanelContainer(title: "Siri Remote Controls", dismiss: dismiss) {
+        // Titled with the name of the Settings row that opens it, as tvOS titles a pushed screen.
+        PanelContainer(title: "Remote Controls Guide", dismiss: dismiss) {
             // Inside the safe area in English and Turkish, the button included: the panel draws
             // the safe area, so no padding of its own above or below, and the button follows the
             // rows instead of being pushed to the bottom edge, where its focus lift crossed it.
@@ -1191,10 +1197,13 @@ struct ControlsGuideView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 36) {
                         Image(systemName: row.symbol)
                             .font(.title3)
-                            .foregroundStyle(Theme.accent)
+                            // The accent marks on and current only (DESIGN.md); these are labels.
+                            .foregroundStyle(Theme.color(.secondary))
                             .frame(width: 80)
                             .accessibilityHidden(true)
-                        Text(verbatim: row.name).font(.headline).frame(width: 340, alignment: .leading)
+                        // A name wraps, never cut with an ellipsis (DESIGN.md).
+                        Text(verbatim: row.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+                            .frame(width: 340, alignment: .leading)
                         Text(verbatim: row.text).font(.callout).foregroundStyle(Theme.color(.secondary))
                             .fixedSize(horizontal: false, vertical: true)
                     }

@@ -80,26 +80,55 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "start.first", "the new start page after Close All Tabs")
     }
 
-    /// Over the Remote Controls Guide Play/Pause did nothing, so the first press a new user tried was
-    /// lost (owner, 2026-11-12): it closes the guide and takes the Play/Pause cycle's next step, as
-    /// if the guide were not there. Since stage 6d the guide opens from Settings > Siri Remote,
-    /// which the sidebar opened, so that step is the page.
+    /// The Remote Controls Guide opens over Settings > Siri Remote: Back (and Done) go back to the
+    /// row that opened it, as Back in Settings goes back one page and never closes Settings
+    /// (DESIGN.md). Before the review of stage 6d it closed Settings first and Back landed on the
+    /// page.
     @MainActor
-    func testPlayPauseOnTheControlsGuideRaisesTheToolbar() {
+    func testControlsGuideBackReturnsToSiriRemote() {
         let app = launch(page: "/find")
-        ToolbarPath.openSettings(app)
-        openSettingsPage(app, "Siri Remote")
-        let row = NSPredicate(format: "hasFocus == true AND label == 'Remote Controls Guide'")
-        XCTAssertTrue(pressDown(app, until: row, presses: 20), "Siri Remote has no Remote Controls Guide row")
-        XCUIRemote.shared.press(.select)
-        let done = app.buttons["controlsGuide.done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "the row opened no guide")
+        openControlsGuide(app)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(
+            app.buttons["controlsGuide.done"].waitForNonExistence(timeout: 5), "Back did not close the guide")
+        expectFocusedLabel(app, "Remote Controls Guide", "Settings > Siri Remote after Back on the guide")
+        XCUIRemote.shared.press(.menu)
+        expectFocusedLabel(app, "Siri Remote", "Settings' first page after Back on Siri Remote")
+    }
+
+    /// Over the Remote Controls Guide Play/Pause did nothing, so the first press a new user tried was
+    /// lost (owner, 2026-11-12): it closes the guide, as if it were not there. Settings, under it,
+    /// takes no Play/Pause, so focus is back on the row that opened the guide.
+    @MainActor
+    func testPlayPauseOnTheControlsGuideClosesIt() {
+        let app = launch(page: "/find")
+        openControlsGuide(app)
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Show the toolbar'")).firstMatch.exists,
             "the guide does not say what Play/Pause does today")
         XCUIRemote.shared.press(.playPause)
-        expectFocus(app, on: Self.surface, "the page, the step after the sidebar, after Play/Pause on the guide")
-        XCTAssertFalse(done.exists, "the guide stayed")
+        XCTAssertTrue(app.buttons["controlsGuide.done"].waitForNonExistence(timeout: 5), "the guide stayed")
+        expectFocusedLabel(app, "Remote Controls Guide", "Settings > Siri Remote after Play/Pause on the guide")
+    }
+
+    /// Settings > Siri Remote > Remote Controls Guide, titled with the row's name.
+    @MainActor
+    private func openControlsGuide(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        ToolbarPath.openSettings(app, file: file, line: line)
+        openSettingsPage(app, "Siri Remote", file: file, line: line)
+        let row = NSPredicate(format: "hasFocus == true AND label == 'Remote Controls Guide'")
+        XCTAssertTrue(
+            pressDown(app, until: row, presses: 20), "Siri Remote has no Remote Controls Guide row", file: file,
+            line: line)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.buttons["controlsGuide.done"].waitForExistence(timeout: 5), "the row opened no guide", file: file,
+            line: line)
+        // The title on the safe area's top; Settings' row of the same name lies under the guide, lower.
+        let titles = app.staticTexts.matching(NSPredicate(format: "label == 'Remote Controls Guide'"))
+        XCTAssertTrue(
+            titles.allElementsBoundByIndex.contains { $0.frame.minY < 160 },
+            "the guide is not titled with its row's name", file: file, line: line)
     }
 
     /// A new profile no longer opens on the Remote Controls Guide (stage 6d): the first page that
@@ -873,6 +902,25 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(stops.contains("toolbar.share"), "Share is a stop on a page since stage 6b: \(stops)")
     }
 
+    /// A swipe down from the toolbar over a page closes it as Down does (owner, on the TV,
+    /// 2026-11-15: after Up at the top raised it, only Back closed it). A swipe goes to the focus
+    /// engine, so the launch argument sends the Down press there too (XCUIRemote cannot swipe),
+    /// and the strip under the toolbar (`ToolbarDownCatcher`) must take it back to the page.
+    @MainActor
+    func testSwipeDownLeavesTheToolbar() {
+        let app = launch(page: "/find", arguments: ["-WBTestDownAsSwipe", "YES"])
+        ToolbarPath.raise(app)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: Self.surface, "the page after a swipe down from the toolbar")
+        XCTAssertFalse(ToolbarPath.focusedControl(app).exists, "the toolbar kept focus")
+        // From a control at the toolbar's trailing end too.
+        ToolbarPath.raise(app)
+        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: Self.surface, "the page after a swipe down from the toolbar's trailing end")
+    }
+
     /// Down and Back leave the toolbar for the page, and nothing collapses it by itself: the old
     /// chrome hid after 10 s while it was being read (owner, 2026-11-13).
     @MainActor
@@ -1598,6 +1646,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocusedLabel(app, "Pair a Phone", "Phone Remote's first row")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["phoneRemote.done"].waitForExistence(timeout: 5), "Pair a Phone showed no code")
+        let titles = app.staticTexts.matching(NSPredicate(format: "label == 'Pair a Phone'"))
+        XCTAssertTrue(
+            titles.allElementsBoundByIndex.contains { $0.frame.minY < 160 }, "the code is not titled Pair a Phone")
     }
 
     /// Waits up to 5 s for `element`'s label to read `label`.
