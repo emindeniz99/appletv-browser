@@ -1104,7 +1104,7 @@ async function checkBackupRestore() {
   // The block lists' section is three keys of the file: the choices, My Filters and the lists added by address.
   check('Back Up gives a JSON file named for the profile and the day, with the chosen sections, the favourite and the tab',
     /^WebBrowser-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.json$/.test(name) && file.format === 'web-browser-profile-backup'
-      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'customLists', 'myFilters', 'settings', 'tabs', 'website'])
+      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'customLists', 'myFilters', 'savedPages', 'settings', 'tabs', 'website'])
       && bookmarks.some((b) => b.url === onTV) && tabs.some((t) => t.url === onTV),
     `${name}, ${text.length} bytes in ${Date.now() - made} ms, ${JSON.stringify(sections)}`);
   check('the file holds no pairing, credential or cookie', ![b64url(secret), b64url(code), 'pairedPhones',
