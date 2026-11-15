@@ -1459,16 +1459,21 @@ private enum PairingKeychain {
         return result as? Data
     }
 
+    /// Updates the item in place, adding it only when there is none, as `ProfilePIN` does: a
+    /// delete followed by an add left a moment with no item, and a kill there lost every pairing.
     private static func write(_ data: Data, _ account: String) {
         let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(match as CFDictionary)
-        var add = match
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(add as CFDictionary, nil)
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(match as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(match.merging(update) { $1 } as CFDictionary, nil)
+        }
         if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the \(account) item (\(status))") }
     }
 
