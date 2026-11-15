@@ -269,6 +269,29 @@ simulator build (a few minutes the first time, less once its DerivedData
 exists). It is not on by default: most branches do not touch the remote,
 and the full suites remain the check before merging one that does.
 
+**It waits for a quiet Mac before the checks.** The checks have timeouts of
+seconds and run on the same Mac as other branches' builds and UI tests;
+under load a different one timed out each time
+([`2026-11-15-e2e-fails-under-heavy-load.md`](bugs/2026-11-15-e2e-fails-under-heavy-load.md)).
+So, after the simulator is booted and the app installed, the gate runs
+`scripts/gate/wait-for-quiet.mts`: it looks at the one-minute load average
+at once and every 15 s until it is under 2 times the logical cores (20 on
+this 10-core Mac), printing `[load]` lines with the load and the seconds
+waited. A quiet Mac costs no time. After 15 minutes it stops waiting, prints
+`WARNING: load … is still not under 20`, and runs the checks anyway: a
+busy Mac is a reason to doubt a failure, not to refuse the merge, and a
+load never makes a check pass by mistake. If the checks then fail, the gate
+says so and tells you to run it again before trusting the failure. The gate
+also prints the load average where the checks started and where they ended,
+so a failure's load is on record (it was not for one of the four).
+`WB_GATE_LOAD_MAX` and `WB_GATE_LOAD_WAIT_S` change the limit and the longest
+wait. The limit is a judgement: failures were seen from a load of 41 up
+(passes also happened at 195), and a gate with nothing else running
+measured 15 to 25. The wait does not hold `native-tests` slots, so a UI test
+run that starts during the roughly 90 s of checks can still disturb them,
+and the wait ends before the `remote-e2e` lock is taken, so a lock held by
+another e2e run delays the checks after the load was read.
+
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
 logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's

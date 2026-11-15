@@ -23,7 +23,9 @@ protocol BrowserTabDelegate: AnyObject {
         _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
-    func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    func tab(
+        _ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo,
+        trigger: NativePlaybackTrigger)
     /// The address the user typed as `text` could not be reached; offer a search for it instead.
     func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
@@ -1675,6 +1677,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         mediaFrames = [:]
         reattachTask?.cancel()
         reattachTask = nil
+        prerollHold = nil
         delegate?.tabMediaDidChange(self)
         streams.clear()
         probeBudget.reset()
@@ -1687,6 +1690,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// controls); a video's own request opens the native player either way (`FullScreenPlayer`).
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo) {
         guard let json = body as? String else { return }
+        if let started = StartedVideo.of(message: json) {
+            videoStarted(started, in: webView, frame: frame)
+            return
+        }
         let player = settings.fullScreenPlayer(for: webView.url ?? url, isPrivate: isPrivate)
         guard player.opensNativePlayer(for: .of(message: json)) else {
             Diagnostics.log(.video, "Page full screen left to the site's player")
@@ -1696,7 +1703,84 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
         else { return }
         lastPageClick = nil
-        delegate?.tab(self, requestsNativePlaybackOf: video, in: frame)
+        delegate?.tab(self, requestsNativePlaybackOf: video, in: frame, trigger: .pageFullScreen)
+    }
+
+    /// When You Start a Video: a video the viewer started (right after the browser's click, or
+    /// after an ad that followed it in the same player) opens in the native player on a site that
+    /// asks for it; previews, ads and a page's own starts stay in the page (`NativeOnPlay`). An ad
+    /// or a short clip holds the click's window open in its frame for the film after it
+    /// (`PrerollHold`). The click is used up only once the video has a source the player can
+    /// open, so a `blob:` player's `play` can wait for its `playing`, by when the stream it loaded
+    /// may have been captured. A video the player cannot open stays in the page without a word.
+    private func videoStarted(_ started: StartedVideo, in webView: BrowserWebView, frame: WebKitFrameInfo) {
+        let choice = settings.videoStart(for: webView.url ?? url, isPrivate: isPrivate)
+        let now = Date()
+        let key = PrerollHold.frameKey(isMainFrame: frame.isMainFrame, documentURL: frame.documentURL)
+        let held = prerollHold?.admits(frame: key, at: now) ?? false
+        if let skip = NativeOnPlay.skip(started, choice: choice, at: now, lastClick: lastPageClick, held: held) {
+            // The setting and the page's own starts are every play on every page: not logged.
+            if skip != .setting, skip != .noClick {
+                Diagnostics.log(.video, "A video that started stays in the page: \(skip.rawValue)")
+            }
+            if skip.holdsForTheFilm {
+                prerollHold = PrerollHold.after(ad: now, in: key, current: prerollHold, click: lastPageClick)
+                if prerollHold != nil {
+                    Diagnostics.log(.video, "Waiting for the film after it in the same player")
+                }
+            }
+            return
+        }
+        let click = lastPageClick
+        let serial = nativeOpenSerial
+        Task {
+            guard let json = await webView.evaluate(PageScripts.describeVideo(id: started.id), in: frame),
+                !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+            else { return }
+            // Another start (`play`, then `playing`) or a request opened the player meanwhile.
+            guard serial == nativeOpenSerial, held || (click != nil && lastPageClick == click) else { return }
+            guard NativeOnPlay.opens(StreamCapture.source(for: video, captured: streams.preferred)) else {
+                Diagnostics.log(.video, "A video that started stays in the page: no source the player can open")
+                return
+            }
+            forgetPageClick()
+            let since = click.map { ", \(Int(Date().timeIntervalSince($0) * 1000)) ms after the click" } ?? ""
+            Diagnostics.log(
+                .video,
+                "A video that started opens in the native player (\(started.event)\(held ? ", after an ad" : "")\(since))"
+            )
+            delegate?.tab(self, requestsNativePlaybackOf: video, in: frame, trigger: .pagePlay)
+        }
+    }
+
+    /// The ad's hold on the click's window, while one waits for its film (`PrerollHold`).
+    @ObservationIgnored private var prerollHold: PrerollHold?
+    /// Counts the times the page's click or an ad's hold opened the native player, so a start
+    /// that was looking up its video meanwhile does not open a second one.
+    @ObservationIgnored private var nativeOpenSerial = 0
+
+    /// The viewer asked for the native player, or a start or a Select opened it: the click
+    /// before it no longer lets the page open the player, and no ad holds the window open, so a
+    /// video that starts while the browser looks for a source (`VideoActivation` plays a
+    /// `preload=none` one) or after the hand-back does not open another one.
+    func forgetPageClick() {
+        lastPageClick = nil
+        prerollHold = nil
+        nativeOpenSerial += 1
+    }
+
+    /// What a Select at `point` (page coordinates) lands on, when it is a video or its play
+    /// control (`SelectedVideo`); nil otherwise.
+    func selectedVideo(at point: CGPoint) async -> SelectedVideo? {
+        guard let json = await evaluate(PageScripts.selectedVideo(x: Double(point.x), y: Double(point.y))),
+            !json.isEmpty
+        else { return nil }
+        return try? JSONDecoder().decode(SelectedVideo.self, from: Data(json.utf8))
+    }
+
+    /// Whether this page's site opens a video the viewer starts in the native player.
+    var opensStartedVideosNatively: Bool {
+        settings.videoStart(for: webView?.url ?? url, isPrivate: isPrivate) == .native
     }
 
     /// Messages from the page's bootstrap script: `{cmd: "open", value: url}` for popups and

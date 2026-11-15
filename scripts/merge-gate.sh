@@ -15,9 +15,11 @@
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
 #   Run it in the background: it takes about 70 s (lint, then build and tests side by side).
+#   Before the e2e checks it waits for the one-minute load average to fall under 2 x the cores
+#   (scripts/gate/wait-for-quiet.mts), at most 15 minutes, then runs them anyway with a WARNING.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
-# --install. Locks: devlock "merge-gate"
+# --install; WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S (the e2e's load limit and longest wait). Locks: devlock "merge-gate"
 # (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
 set -euo pipefail
 # One gate at a time: every run uses the same worktree, so a second run waits for the first
@@ -160,10 +162,21 @@ if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
     xcrun simctl boot "$sim"
     xcrun simctl bootstatus "$sim" -b >/dev/null
     xcrun simctl install "$sim" "$derived-sim/Build/Products/Release-appletvsimulator/Browser.app"
+    # The checks have timeouts of seconds and failed at random at load averages of 41 and up
+    # (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md), so wait for a quieter Mac first. A Mac
+    # that stays busy for 15 minutes does not stop the gate: the checks run, with a WARNING, and a
+    # failure is then reported as possibly caused by the load.
+    loaded=0
+    bun "$tree/scripts/gate/wait-for-quiet.mts" || loaded=1
+    echo "e2e starts at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
     if ! mise -C "$tree" run e2e:quick -- --sim "$sim" >"$logs/e2e.log" 2>&1; then
-        grep -E '^FAIL|checks passed' "$logs/e2e.log"; echo "E2E FAILED (log: $logs/e2e.log)"; exit 1
+        grep -E '^FAIL|checks passed' "$logs/e2e.log"
+        echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
+        [ "$loaded" = 0 ] || echo "WARNING: the e2e ran on a busy Mac (see the [load] lines): run the gate again before trusting this failure"
+        echo "E2E FAILED (log: $logs/e2e.log)"; exit 1
     fi
     grep -E 'checks passed' "$logs/e2e.log"
+    echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
 fi
 
 git -C "$tree" push -q origin HEAD:main

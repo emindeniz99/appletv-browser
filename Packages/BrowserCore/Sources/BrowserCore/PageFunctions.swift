@@ -219,6 +219,74 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(document, idOf, isAd, send)`: reports each video of `document` that starts
+    /// playing, for When You Start a Video (`StartedVideo`, `NativeOnPlay`). On `play` (as soon
+    /// as the page asks) and again on `playing` (once data came, when a player that set a `blob:`
+    /// source may have loaded a stream the browser could capture by then), `send` gets
+    /// `{via: 'play', id, event, width, height, muted, loop, ad, duration, live}`: the size is the
+    /// video's box in CSS pixels, `ad` is `isAd(video)`, `duration` the length in seconds or null
+    /// while it is unknown, `live` true for a live stream (an infinite length). Only that much: the source and tracks are asked for
+    /// only when the browser opens the video. A video the native player shows (`__wbNative`) is
+    /// not reported; audio is not either.
+    public static let startedVideos = """
+        function(doc, idOf, isAd, send) {
+          ['play', 'playing'].forEach(function(type) {
+            doc.addEventListener(type, function(e) {
+              var v = e.target;
+              if (!v || v.tagName !== 'VIDEO' || v.__wbNative) { return; }
+              var r = v.getBoundingClientRect();
+              var d = v.duration;
+              send({via: 'play', id: idOf(v), event: type, width: r.width, height: r.height,
+                    muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v),
+                    duration: d > 0 && isFinite(d) ? d : null, live: d === Infinity});
+            }, true);
+          });
+        }
+        """
+
+    /// `function(element, looksLikePlay) -> {v, how} | null`: the video a Select on `element`
+    /// means, for opening it at once (`SelectedVideo`, `NativeOnPlay.opensAtSelect`). The
+    /// element or one of its three nearest ancestors is the video (`how` 'video'), or is a play
+    /// control (`looksLikePlay`, `looksLikePlayControl`) whose nearest container with a video
+    /// holds exactly one, within four levels (`how` 'control'). Anything else, a bare overlay
+    /// over the video included, is not clear enough: null, and the page gets the click.
+    public static let selectedVideo = """
+        function(el, looksLikePlay) {
+          for (var n = el, depth = 0; n && n.nodeType === 1 && depth < 4; n = n.parentElement, depth++) {
+            if (n.tagName === 'VIDEO') { return {v: n, how: 'video'}; }
+            if (!looksLikePlay(n)) { continue; }
+            for (var up = n.parentElement, level = 0; up && level < 4; up = up.parentElement, level++) {
+              var videos = up.querySelectorAll ? up.querySelectorAll('video') : [];
+              if (videos.length === 1) { return {v: videos[0], how: 'control'}; }
+              if (videos.length > 1) { return null; }
+            }
+            return null;
+          }
+          return null;
+        }
+        """
+
+    /// `function(video) -> bool`: whether a video plays an ad, judged by names alone: the video
+    /// or one of its five nearest ancestors below the body has an id or class word that is `ad`, `ads`,
+    /// `advert`, `preroll`, `midroll`, `postroll`, `vast` or `ima` on its own or between dashes
+    /// and underscores (`ad-container`, `vjs-ad-playing`, `jw-flag-ads`, `ima-ad-container`).
+    /// Cheap, and only as good as the player's naming: an ad in a player that names nothing,
+    /// or one that plays in the film's own element under unmarked classes, is not seen. "Header",
+    /// "load" and "shadow" do not count, since the word must stand alone. The body and the root
+    /// are not read: sites mark them for their ads (`has-ads`, `no-ads`) whatever plays.
+    public static let looksLikeAdVideo = """
+        function(v) {
+          var word = /(^|[-_])(ad|ads|advert|advertisement|preroll|midroll|postroll|vast|ima)([-_]|$)/;
+          for (var el = v, depth = 0; el && el.nodeType === 1 && el.tagName !== 'BODY' && el.tagName !== 'HTML' && depth < 6;
+               el = el.parentElement, depth++) {
+            var cls = typeof el.className === 'string' ? el.className : (el.getAttribute && el.getAttribute('class')) || '';
+            var names = ((el.id || '') + ' ' + cls).toLowerCase().split(/\\s+/);
+            for (var i = 0; i < names.length; i++) { if (names[i] && word.test(names[i])) { return true; } }
+          }
+          return false;
+        }
+        """
+
     /// `function(videos, x, y) -> index`: which of several videos the user means when none is
     /// under the pointer. `videos` are `{l, t, r, b, paused, muted, loop}` (viewport rectangles);
     /// `x`, `y` the pointer, or null without one. Videos under 200 by 112 points and muted

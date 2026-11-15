@@ -62,6 +62,167 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(back, "the live stream stayed paused: \(state()?["reattach"] ?? "nothing")")
     }
 
+    // MARK: When You Start a Video
+
+    /// On a site set to Open the Native Player (owner, 2026-11-15: film sites), a player that
+    /// gets its film's address only from the click: the page gets the click, and the film opens
+    /// in the native player once it starts. Closing the player leaves the page's film paused at
+    /// the player's time, and the film does not open again by itself: the click that opened it is
+    /// used up, so the page's own start after the hand-back stays in the page.
+    @MainActor
+    func testStartedVideoOpensTheNativePlayerOnItsSite() throws {
+        resetState()
+        let app = launch(page: playNativePage(kind: "lazy"), arguments: siteChoosesNativePlayer())
+        let pressed = Date()
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the film the click started", timeout: 10)
+        print(
+            "WB-MEASURE Select to the native player, waiting for the start: \(Int(Date().timeIntervalSince(pressed) * 1000)) ms"
+        )
+        let under = try XCTUnwrap(
+            waitForReport("play-native") { $0["paused"] == "true" && $0["plays"] == "1" },
+            "the page's film plays on under the native player: \(state()?["play-native"] ?? "nothing")")
+        XCTAssertEqual(under["clicks"], "1", "a film with no address yet needs the page's click")
+        try expectHandBack(app)
+    }
+
+    /// The film has its address before the click: Select on it opens the native player at once,
+    /// without waiting for the page to start it, and the page gets no click (it would play its
+    /// own copy under the player). The time from Select to the player goes to the test log.
+    @MainActor
+    func testReadyVideoOpensAtOnceOnSelect() throws {
+        resetState()
+        let app = launch(page: playNativePage(), arguments: siteChoosesNativePlayer())
+        XCTAssertNotNil(waitForReport("play-native") { $0["clicks"] == "0" }, "the page does not report")
+        let pressed = Date()
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player at once for the ready film", timeout: 10)
+        print(
+            "WB-MEASURE Select to the native player (focus left the page): \(Int(Date().timeIntervalSince(pressed) * 1000)) ms"
+        )
+        let under = try XCTUnwrap(
+            waitForReport("play-native") { $0["paused"] == "true" }, "the page stopped reporting under the player")
+        XCTAssertEqual(under["clicks"], "0", "the page got the click the native player took")
+        XCTAssertEqual(under["plays"], "0", "the page played its own copy under the native player")
+        try expectHandBack(app, plays: "0")
+    }
+
+    /// A pre-roll ad, named by its player (video.js's `vjs-ad-playing`), plays in the page after
+    /// the click; the film that follows it in the same player, 6 s later and past the click's
+    /// window, opens in the native player.
+    @MainActor
+    func testFilmAfterANamedPrerollOpensTheNativePlayer() throws {
+        try filmAfterPreroll(named: true)
+    }
+
+    /// The same with an ad its player does not name: its 6-second length gives it away.
+    @MainActor
+    func testFilmAfterAnUnnamedPrerollOpensTheNativePlayer() throws {
+        try filmAfterPreroll(named: false)
+    }
+
+    @MainActor
+    private func filmAfterPreroll(named: Bool) throws {
+        resetState()
+        let page = playNativePage(kind: "preroll") + (named ? "" : "&named=0")
+        let app = launch(page: page, arguments: siteChoosesNativePlayer())
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("play-native") { $0["which"] == "ad" && $0["paused"] == "false" },
+            "the ad did not play in the page: \(state()?["play-native"] ?? "nothing")")
+        expectFocus(app, on: Self.surface, "the page while the ad plays: the ad never opens the native player")
+        let adStarted = Date()
+        expectFocus(app, notOn: Self.surface, "the native player for the film after the ad", timeout: 15)
+        print(
+            "WB-MEASURE Ad start seen to the native player for the film: \(Int(Date().timeIntervalSince(adStarted) * 1000)) ms"
+        )
+        let under = try XCTUnwrap(
+            waitForReport("play-native") { $0["paused"] == "true" }, "the page stopped reporting under the player")
+        XCTAssertEqual(under["which"], "film", "the native player opened before the film started")
+        Thread.sleep(forTimeInterval: 2)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// After the player closes: the page's film is paused at the player's time (the player ran
+    /// about four seconds), and nothing opens the player again past the click's window (5 s).
+    @MainActor
+    private func expectHandBack(_ app: XCUIApplication, plays: String = "1") throws {
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        let back = try XCTUnwrap(
+            waitForReport("play-native") { (Double($0["t"] ?? "") ?? 0) >= 3 },
+            "the page's film is not at the player's time: \(state()?["play-native"] ?? "nothing")")
+        XCTAssertEqual(back["paused"], "true", "a film handed back stays paused, as Play Video leaves it")
+        Thread.sleep(forTimeInterval: 6)
+        expectFocus(app, on: Self.surface, "the page, without the native player opening again")
+        let later = try XCTUnwrap(report("play-native"), "the page stopped reporting")
+        XCTAssertEqual(later["paused"], "true", "the film started again after the hand-back")
+        XCTAssertEqual(later["plays"], plays, "the film started again after the hand-back")
+    }
+
+    /// Play in the Page, the default: the same click plays the film in the page, and focus stays
+    /// on the page.
+    @MainActor
+    func testStartedVideoPlaysInThePageByDefault() throws {
+        resetState()
+        let app = launch(page: playNativePage())
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("play-native") { $0["paused"] == "false" && (Double($0["t"] ?? "") ?? 0) >= 1 },
+            "the film did not play in the page: \(state()?["play-native"] ?? "nothing")")
+        expectFocus(app, on: Self.surface, "the page playing its film, with no native player")
+    }
+
+    /// A muted looping preview never opens the native player, with Open the Native Player as
+    /// Settings' default: not as it starts by itself at load, and not when a click restarts it.
+    @MainActor
+    func testMutedPreviewNeverOpensTheNativePlayer() throws {
+        resetState()
+        let app = launch(page: playNativePage(kind: "preview"), arguments: ["-settings.videoStart", "native"])
+        XCTAssertNotNil(
+            waitForReport("play-native") { $0["paused"] == "false" }, "the preview does not play by itself")
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(
+            waitForReport("play-native") { $0["paused"] == "false" && (Int($0["plays"] ?? "") ?? 0) >= 2 },
+            "the click did not restart the preview: \(state()?["play-native"] ?? "nothing")")
+        Thread.sleep(forTimeInterval: 2)
+        expectFocus(app, on: Self.surface, "the page with its preview, with no native player")
+    }
+
+    /// Smart focus: Select on the ring (the film's Play button or the player) opens the ready film
+    /// at once, so on such a site the film goes ring, Select, native player, and the page gets no
+    /// click.
+    @MainActor
+    func testSelectOnThePlayerInSmartFocusOpensTheNativePlayer() throws {
+        resetState()
+        let app = launch(
+            page: playNativePage(), arguments: siteChoosesNativePlayer() + ["-settings.touchSurface", "links"])
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "the page opened without smart focus's highlight")
+        let pressed = Date()
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the film Select started", timeout: 10)
+        print("WB-MEASURE Smart focus Select to the native player: \(Int(Date().timeIntervalSince(pressed) * 1000)) ms")
+        let under = try XCTUnwrap(
+            waitForReport("play-native") { $0["paused"] == "true" }, "the page stopped reporting under the player")
+        XCTAssertEqual(under["clicks"], "0", "the page got the Select the native player took")
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// `/play-native` at an address no earlier run saved a resume position for.
+    private func playNativePage(kind: String = "film") -> String {
+        "/play-native?kind=\(kind)&run=\(UUID().uuidString.prefix(8))"
+    }
+
+    /// The test server's site set to Open the Native Player in Website Settings, Settings left at
+    /// Play in the Page: the stored list, as a launch argument (`<hex>` is plist data).
+    private func siteChoosesNativePlayer() -> [String] {
+        let site = URL(string: server)?.host() ?? "127.0.0.1"
+        let json = #"{"entries":[{"n":"native","s":"\#(site)"}]}"#
+        return ["-settings.sitePreferences", "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">"]
+    }
+
     // MARK: Redirects (C17)
 
     /// A redirect to another host: the native player's requests there carry no Referer and no
@@ -300,12 +461,12 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
-        // the default since stage 6c, has its own tests (LinkModeTests).
+        // the default since stage 6c, has its own tests (LinkModeTests), and a test here that
+        // needs it passes its own Touch Surface.
+        let surface = arguments.contains("-settings.touchSurface") ? [] : ["-settings.touchSurface", "movePointer"]
         app.launchArguments =
-            [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer",
-                "-WBOpenURL", server + page,
-            ] + arguments
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + ["-WBOpenURL", server + page]
+            + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)

@@ -314,6 +314,9 @@ public enum NativePlaybackTrigger: Equatable, Sendable {
     case pageFullScreen
     /// The user chose Play Video or held Play/Pause.
     case userRequest
+    /// A video the viewer started began playing, on a site whose videos open in the native
+    /// player (`VideoStart`, `NativeOnPlay`).
+    case pagePlay
 }
 
 public enum NativePlayback {
@@ -330,11 +333,12 @@ public enum NativePlayback {
     }
 
     /// Whether the native player starts playing. Asking for the player is asking to watch,
-    /// so it plays; the page's full-screen button keeps the state the video had, because a
-    /// paused video that goes full screen stays paused in every browser.
+    /// so it plays, as does a video that opens because it started playing; the page's
+    /// full-screen button keeps the state the video had, because a paused video that goes full
+    /// screen stays paused in every browser.
     public static func autoplays(trigger: NativePlaybackTrigger, pageWasPaused: Bool) -> Bool {
         switch trigger {
-        case .userRequest: true
+        case .userRequest, .pagePlay: true
         case .pageFullScreen: !pageWasPaused
         }
     }

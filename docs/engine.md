@@ -3447,6 +3447,105 @@ own AVPlayerViewController
   `testPageFullScreenOpensTheNativePlayer` and
   `testSitesPlayerKeepsThePageFullScreen` check both modes
   (`/fullscreen?anyclick=1`).
+- **When You Start a Video** (owner, 2026-11-15, for film sites):
+  Settings > General, after Full-Screen Player, and per site in This Site
+  and Website Settings: Play in the Page (the default) or Open the Native
+  Player. With the native player, a video the viewer starts opens in it as
+  it starts, without Play Video or a held Play/Pause. The video script
+  reports each video's `play` and again its `playing`, in every frame
+  (`PageFunctions.startedVideos`), with only its size in CSS pixels,
+  whether it is muted (or at volume 0) and loops, and an ad mark; the tab
+  decides from the page's site (`VideoStart`, `NativeOnPlay`,
+  `BrowserSettings.videoStart(for:isPrivate:)`), so a change applies at
+  once. It opens when the start comes within 5 s of the browser's click
+  (`NativePlayback.pageRequestWindow`, as a full-screen request), and the
+  video is at least 200 by 112 CSS pixels, not a muted loop, and not named
+  like an ad. The ad test is names only (`PageFunctions.looksLikeAdVideo`):
+  an id or class word of the video or its five nearest ancestors below the
+  body that is `ad`, `ads`, `advert`, `preroll`, `midroll`, `postroll`,
+  `vast` or `ima`, alone or between dashes and underscores
+  (`vjs-ad-playing`, `jw-flag-ads`, `ima-ad-container`). Then the tab asks
+  for the video (`describe`: source, time, tracks, what a full-screen
+  request sends) and hands it to the same player path with the trigger
+  `pagePlay`, which plays. A `blob:` video plays the captured stream when
+  there is one (`StreamCapture.source`, as Play Video does); with no
+  source the player can open, the video stays in the page with no toast,
+  and the click is kept for the `playing` that follows, by when the
+  player's stream may have been captured. The click is used up once the
+  player opens, so a page that starts the video again after the hand-back
+  (its own resume, the live stream's ladder) does not open the player
+  again; Play Video and a held Play/Pause use it up too, so the play that
+  `VideoActivation` gives a `preload=none` video does not open a second
+  one. Closing hands back as Play Video does: the page's video paused at
+  the player's time.
+  **At once on Select** (owner, 2026-11-15, second round: Nebula's speed).
+  Before the browser sends a Select's click (the pointer's, or smart
+  focus's on the ring), it asks the page what is there (`__wbVideo.at`,
+  `PageFunctions.selectedVideo`): the video itself or something inside
+  it, or a play control (`looksLikePlayControl`, the control or one of its
+  three nearest ancestors) whose nearest container with a video holds
+  exactly one. When that video is paused, is no preview or ad, and the
+  player can open its address now (its own http(s) source, or the stream
+  the page loaded for a `blob:` one), the native player opens at once and
+  the page gets no click (`NativeOnPlay.opensAtSelect`). The page is kept
+  from the click, as Nebula keeps the press: the click would start the
+  page's own copy under the player (sound twice until the browser pauses
+  it) and run whatever the overlay does on a click, an ad's pop-up
+  included, while the player already has the address and needs nothing
+  from the page. A bare overlay over the video, a play button whose
+  container holds two videos, a playing video and a video with no address
+  yet go to the page as before, and the start decides. On a site set to
+  Play in the Page the question is not asked, so Select there costs
+  nothing more. Measured in the simulator (tvOS 27.2, `/play-native`
+  from the local test server, three runs of each, 2026-11-15): the page
+  answered in 2 to 12 ms and the player was presented 101 to 484 ms after
+  Select; a film that gets its address on the click, which waits for its
+  start, was handed to the player 245 to 563 ms after the click. By the UI
+  test's clock (press to focus on the player, AVKit's animation and the
+  test's polling included) the ready film took 1.6 to 1.7 s and the one
+  that waits 1.1 to 1.4 s. So from a local server, where the page starts a
+  video within half a second, Select-first is not faster; what it removes
+  is the wait on the page (a slow start, a player's own delays) and the
+  page's copy playing under the player. The time against a real film
+  site's start is not measured.
+  **Pre-rolls** (same round). A video that starts after the click and is
+  named like an ad, or is 60 s or shorter (`NativeOnPlay.shortClip`: an ad
+  its player does not name), stays in the page and holds the click's
+  window open in its frame (`PrerollHold`): 90 s after the latest ad
+  there, an ad pod renewing it, and never past 180 s after the click. A
+  `play` before the video knows its length waits for its `playing`, so a
+  short ad is not taken for the film. While the hold lasts, a start in the
+  same frame that passes the other tests opens in the native player: the
+  film after the ad. The ad never does. Opening the player, a new
+  document, Play Video and a held Play/Pause end the hold. The cost: a
+  short video the viewer starts with a click on a site set to Open the
+  Native Player plays in the page, unless Select finds it ready, which
+  opens it at once.
+  In smart focus Select clicks the ring's element, so on such a site a
+  film goes ring, Select, native player. Nebula has the idea as one switch
+  for every site, "Full Screen Player: On" (off by default;
+  `BrowserVideoPlaybackCoordinator`'s `handleSelectPressForVideoAtDOMPoint`):
+  a Select press on a video, or on what looks like its play control, opens
+  the native player instead of reaching the page, priming or clicking the
+  page's own controls first when the video has no address. We took the
+  idea, its default (off), the preview rule its media bridge uses (200 by
+  112, muted loops) and, in the second round, the press kept from the page
+  for a video that is ready. For a video that is not ready, this browser
+  lets the page have its click and follows the start instead, so a player
+  that sets its source on the click, plays an ad first or loads lazily is
+  followed without the browser driving the page's controls. Not seen: an
+  ad over 60 s in a player whose names say nothing, a film that starts
+  more than 5 s after the click with no ad before it (a long buffer), and
+  a start from a Play/Pause press (only a click counts). A private tab's
+  choice is kept in memory for private tabs only, like every This Site
+  choice. In the simulator (tvOS 27.2, `/play-native`):
+  `PlaybackHardening` `testReadyVideoOpensAtOnceOnSelect`,
+  `testStartedVideoOpensTheNativePlayerOnItsSite` (`?kind=lazy`),
+  `testFilmAfterANamedPrerollOpensTheNativePlayer`,
+  `testFilmAfterAnUnnamedPrerollOpensTheNativePlayer`,
+  `testStartedVideoPlaysInThePageByDefault`,
+  `testMutedPreviewNeverOpensTheNativePlayer` and
+  `testSelectOnThePlayerInSmartFocusOpensTheNativePlayer`.
 - Three ways in: the page's full-screen button (either kind of request), Play Video in the
   menu's context slot (shown when the page has a video or a captured stream), and
   holding Play/Pause (the video under the pointer, else the one the user
