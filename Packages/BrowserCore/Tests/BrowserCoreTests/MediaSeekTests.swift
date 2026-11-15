@@ -1,0 +1,107 @@
+import BrowserCore
+import Testing
+
+/// A skip must land where the video can play. Past its end or before 0 a page's player can stall or
+/// report nonsense, and a live stream told to go to a time outside what it holds jumps or freezes; a
+/// skip that cannot move must do nothing at all, so the toast never claims a move that did not happen.
+@Suite struct MediaSeekTests {
+    @Test("A skip moves by ten seconds either way inside the video")
+    func plainSkip() {
+        let state = MediaSeek.State(time: 30, duration: 120)
+        #expect(MediaSeek.target(state, by: MediaSeek.step) == 40)
+        #expect(MediaSeek.target(state, by: -MediaSeek.step) == 20)
+    }
+
+    @Test("Back near the start stops at 0, and at 0 does nothing")
+    func clampsAtZero() {
+        #expect(MediaSeek.target(MediaSeek.State(time: 4, duration: 120), by: -10) == 0)
+        #expect(MediaSeek.target(MediaSeek.State(time: 0, duration: 120), by: -10) == nil)
+    }
+
+    @Test("Forward near the end stops at the duration, and at the end does nothing")
+    func clampsAtDuration() {
+        #expect(MediaSeek.target(MediaSeek.State(time: 115, duration: 120), by: 10) == 120)
+        #expect(MediaSeek.target(MediaSeek.State(time: 120, duration: 120), by: 10) == nil)
+    }
+
+    @Test("A live stream seeks only within its seekable range")
+    func liveWithinSeekable() {
+        // A stream holding the last two minutes, from 1000 s to 1120 s of its clock.
+        let live = MediaSeek.State(
+            time: 1115, duration: nil, seekable: [MediaSeek.Range(start: 1000, end: 1120)])
+        #expect(MediaSeek.target(live, by: 10) == 1120)
+        #expect(MediaSeek.target(live, by: -10) == 1105)
+        let atStart = MediaSeek.State(time: 1004, duration: nil, seekable: [MediaSeek.Range(start: 1000, end: 1120)])
+        #expect(MediaSeek.target(atStart, by: -10) == 1000)
+        // Several ranges: the span from the first start to the last end.
+        let gaps = MediaSeek.State(
+            time: 50, duration: nil,
+            seekable: [MediaSeek.Range(start: 40, end: 55), MediaSeek.Range(start: 60, end: 90)])
+        #expect(MediaSeek.target(gaps, by: -20) == 40)
+        #expect(MediaSeek.target(gaps, by: 60) == 90)
+    }
+
+    @Test("A live stream's edge is the end of what it holds; a video with a duration has none")
+    func liveEdge() {
+        let live = MediaSeek.State(
+            time: 50, duration: nil,
+            seekable: [MediaSeek.Range(start: 40, end: 55), MediaSeek.Range(start: 60, end: 90)])
+        #expect(MediaSeek.liveEdge(live) == 90)
+        #expect(MediaSeek.liveEdge(MediaSeek.State(time: 50, duration: nil)) == nil)
+        #expect(
+            MediaSeek.liveEdge(
+                MediaSeek.State(time: 5, duration: 30, seekable: [MediaSeek.Range(start: 0, end: 30)])) == nil)
+    }
+
+    @Test("A live stream with nothing to seek in does not move")
+    func liveWithoutSeekable() {
+        #expect(MediaSeek.target(MediaSeek.State(time: 500, duration: nil), by: -10) == nil)
+        let point = MediaSeek.State(time: 500, duration: nil, seekable: [MediaSeek.Range(start: 500, end: 500)])
+        #expect(MediaSeek.target(point, by: 10) == nil)
+    }
+
+    @Test("A time that is not a number moves nothing")
+    func notANumber() {
+        #expect(MediaSeek.target(MediaSeek.State(time: .nan, duration: 120), by: 10) == nil)
+        #expect(MediaSeek.target(MediaSeek.State(time: 10, duration: 120), by: .infinity) == nil)
+    }
+
+    @Test("The page script's answer is read; a live stream's duration of null or Infinity is none")
+    func readsPageAnswer() {
+        #expect(
+            MediaSeek.State(json: #"{"time": 12.5, "duration": 30, "seekable": [[0, 30]], "area": 2073600}"#)
+                == MediaSeek.State(
+                    time: 12.5, duration: 30, seekable: [MediaSeek.Range(start: 0, end: 30)], area: 2_073_600))
+        #expect(
+            MediaSeek.State(json: #"{"time": 3, "duration": null, "seekable": [[1, 9], [5]]}"#)
+                == MediaSeek.State(time: 3, duration: nil, seekable: [MediaSeek.Range(start: 1, end: 9)]))
+        #expect(MediaSeek.State(json: #"{"time": 3, "duration": 0}"#)?.duration == nil)
+        // No video: the script answers ''.
+        #expect(MediaSeek.State(json: "") == nil)
+        #expect(MediaSeek.State(json: nil) == nil)
+        #expect(MediaSeek.State(json: #"{"duration": 30}"#) == nil)
+    }
+
+    @Test("Left and Right skip over a full-screen video; Up, Down and the pointer's arrows keep their jobs")
+    func arrows() {
+        #expect(MediaSeek.arrowSkip(.left, arrow: .moveRing, videoFullScreen: true) == -10)
+        #expect(MediaSeek.arrowSkip(.right, arrow: .scroll, videoFullScreen: true) == 10)
+        // Up raises the toolbar, Down is the page's.
+        #expect(MediaSeek.arrowSkip(.up, arrow: .moveRing, videoFullScreen: true) == nil)
+        #expect(MediaSeek.arrowSkip(.down, arrow: .scroll, videoFullScreen: true) == nil)
+        // In Click Only and Drag mode the arrows are the only way to move the pointer or the grab.
+        #expect(MediaSeek.arrowSkip(.right, arrow: .movePointer, videoFullScreen: true) == nil)
+        // A game or a slide show in full screen keeps the arrows for the page.
+        #expect(MediaSeek.arrowSkip(.right, arrow: .moveRing, videoFullScreen: false) == nil)
+        #expect(MediaSeek.arrowSkip(nil, arrow: .scroll, videoFullScreen: true) == nil)
+    }
+
+    @Test("Positions read as the TV writes them")
+    func clock() {
+        #expect(MediaSeek.clock(42.9) == "0:42")
+        #expect(MediaSeek.clock(725) == "12:05")
+        #expect(MediaSeek.clock(3723) == "1:02:03")
+        #expect(MediaSeek.clock(-3) == "0:00")
+        #expect(MediaSeek.clock(.nan) == "0:00")
+    }
+}

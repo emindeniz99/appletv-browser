@@ -207,6 +207,14 @@ final class BrowserViewController: UIViewController {
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the toolbar keep working.
     private var isOverPageFullscreen = false
+    /// The tab whose page's full-screen element shows a video, so Left and Right skip it (C19).
+    /// Asked of the page when full screen changes and when its media reports a video during it.
+    private weak var fullScreenVideoTab: BrowserTab?
+    private var fullScreenVideoCheck: Task<Void, Never>?
+    /// Seconds Left and Right asked to skip that are not applied yet: clicks quicker than the page
+    /// answers add up, and each is applied from where the one before left the video.
+    private var pendingVideoSkip: Double = 0
+    private var isSkippingVideo = false
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -1540,6 +1548,13 @@ final class BrowserViewController: UIViewController {
                 isDragging: mode == .drag,
                 arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
                 linkMode: isLinkMode)
+            // Over a video in full screen, Left and Right skip it 10 s, as in the TV app (C19).
+            if let seconds = MediaSeek.arrowSkip(
+                Self.linkDirection(of: type), arrow: arrow, videoFullScreen: isVideoFullScreen(tab))
+            {
+                skipScreenVideo(in: tab, by: seconds)
+                return true
+            }
             if arrow == .movePointer, type != .pageUp, type != .pageDown {
                 beginArrowMove(press)
                 return true
@@ -4681,6 +4696,12 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
         if tab === currentTab { syncContent() }
+        // A player that makes its video after it went full screen: ask again once it reports one.
+        if tab === currentTab, fullScreenVideoTab !== tab, (tab.webView?.fullscreenState ?? 0) != 0,
+            tab.media.latest?.isVideo == true
+        {
+            checkFullScreenVideo(in: tab)
+        }
     }
 
     /// A Play/Pause press went to the page's media instead of the app, as tvOS does while page
@@ -4715,11 +4736,79 @@ extension BrowserViewController: BrowserTabDelegate {
     /// gets no full screen.
     func tabFullscreenDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else {
+            if fullScreenVideoTab === tab { fullScreenVideoTab = nil }
             tab.webView?.exitFullscreen()
             return
         }
         followPageFullscreen()
+        checkFullScreenVideo(in: tab)
         syncContent()
+    }
+
+    /// Asks the page whether its full-screen element shows a video (`fullScreenVideoTab`); out of
+    /// full screen it does not. A game, a map or a slide show keeps the arrows.
+    private func checkFullScreenVideo(in tab: BrowserTab) {
+        fullScreenVideoCheck?.cancel()
+        guard (tab.webView?.fullscreenState ?? 0) != 0 else {
+            if fullScreenVideoTab === tab { fullScreenVideoTab = nil }
+            return
+        }
+        fullScreenVideoCheck = Task { [weak self, weak tab] in
+            guard let tab else { return }
+            let holds = await tab.screenVideo(fullScreen: true) != nil
+            guard !Task.isCancelled, let self, tab === self.currentTab, (tab.webView?.fullscreenState ?? 0) != 0,
+                holds != (self.fullScreenVideoTab === tab)
+            else { return }
+            self.fullScreenVideoTab = holds ? tab : nil
+            Diagnostics.log(
+                .video, "Page full screen \(holds ? "shows a video: Left and Right skip it" : "has no video")")
+        }
+    }
+
+    /// Left and Right skip the video on screen in full screen (C19): the page's element full
+    /// screen when it shows one, or the in-page enlarged video.
+    private func isVideoFullScreen(_ tab: BrowserTab) -> Bool {
+        inPageVideoTab === tab || ((tab.webView?.fullscreenState ?? 0) != 0 && fullScreenVideoTab === tab)
+    }
+
+    /// Skips the full-screen video by `seconds`, within what it can reach (`MediaSeek.target`),
+    /// and says where it landed. Clicks that come while one is applied add up, as the TV app's do.
+    private func skipScreenVideo(in tab: BrowserTab, by seconds: Double) {
+        pendingVideoSkip += seconds
+        guard !isSkippingVideo else { return }
+        isSkippingVideo = true
+        Task { [weak self, weak tab] in
+            while let self, let tab, self.pendingVideoSkip != 0, tab === self.currentTab {
+                let step = self.pendingVideoSkip
+                self.pendingVideoSkip = 0
+                await self.applyVideoSkip(step, in: tab)
+            }
+            self?.pendingVideoSkip = 0
+            self?.isSkippingVideo = false
+        }
+    }
+
+    private func applyVideoSkip(_ seconds: Double, in tab: BrowserTab) async {
+        guard let found = await tab.screenVideo(fullScreen: inPageVideoTab !== tab) else {
+            Diagnostics.log(.video, "Skip: no video on screen")
+            return
+        }
+        guard let target = MediaSeek.target(found.state, by: seconds) else {
+            Diagnostics.log(.video, "Skip: the video cannot go further that way")
+            return
+        }
+        guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }
+        Diagnostics.log(.video, "Skip \(Int(seconds)) s in full screen")
+        let position = MediaSeek.clock(target)
+        if let duration = found.state.duration {
+            // The TV's own way to write it, the same in every language.
+            toast.show("\(position) / \(MediaSeek.clock(duration))")
+        } else if let edge = MediaSeek.liveEdge(found.state), edge - target >= 1 {
+            toast.show(
+                String(localized: "\(MediaSeek.clock(edge - target)) behind live", comment: "A live stream's position"))
+        } else {
+            toast.show(String(localized: "Live", comment: "A live stream at its newest point"))
+        }
     }
 
     /// While the page is full screen, other windows may become key after the browser's took it

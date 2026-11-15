@@ -691,6 +691,51 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the sidebar")
     }
 
+    /// C19: over a page's video in its own full screen (Site's Player), Left and Right skip it 10 s,
+    /// as a click on the clickpad's edge does in the TV app. Before, with the pointer Right scrolled
+    /// a page with nowhere to go and Left opened the sidebar, so a site's player in full screen
+    /// could not be skipped from the remote. Back still leaves full screen.
+    @MainActor
+    func testLeftAndRightSkipTheFullScreenVideo() {
+        skipInFullScreen(arguments: [])
+    }
+
+    /// The same in smart focus, the default, where Left and Right moved the highlight among the
+    /// player's buttons instead.
+    @MainActor
+    func testLeftAndRightSkipTheFullScreenVideoInSmartFocus() {
+        skipInFullScreen(arguments: ["-settings.touchSurface", "links"])
+    }
+
+    @MainActor
+    private func skipInFullScreen(arguments: [String]) {
+        let app = launch(
+            page: "/fullscreen?anyclick=1&time=1", arguments: ["-settings.fullScreenPlayer", "site"] + arguments)
+        // The page asks for player 1's full screen on a click anywhere but its buttons; in smart
+        // focus the first Select shows the highlight on a button, so the pointer's click is held
+        // Select's job there. Both start the same way: a click in the page's empty middle.
+        if !arguments.isEmpty { XCUIRemote.shared.press(.select, forDuration: 0.7) }
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        expectFocus(app, on: Self.surface, "the full-screen page with the site's player")
+        if !arguments.isEmpty {
+            // Back to smart focus, still full screen: the arrows there are smart focus's.
+            XCUIRemote.shared.press(.select, forDuration: 0.7)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCUIRemote.shared.press(.right)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.right)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.left)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Full screen: p1 at 10"),
+            "Right, Right, Left did not leave the video at 10 s: \(ToolbarPath.pageTitle(app))")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Full screen: none"), "Back did not leave full screen")
+    }
+
     /// Smart focus is the default, and the pointer is one held Select away, for this page only
     /// (DESIGN.md, "Hold Select for the pointer"): a hold shows the pointer and names it, a
     /// second hold returns to smart focus with no toast (the default is named nowhere), and the

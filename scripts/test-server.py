@@ -381,6 +381,15 @@ def fullscreen(handler, query):
         if query.get("anyclick", [""])[0] == "1"
         else ""
     )
+    # ?time=1: the videos load ahead (preload=auto), and each seek adds the video's new time to the
+    # title ("Full screen: p1 at 10"), for the UI test of Left and Right in full screen (C19).
+    if query.get("time", [""])[0] == "1":
+        anyclick += (
+            "document.querySelectorAll('video').forEach(function(v) { v.preload = 'auto'; v.load(); });"
+            "document.addEventListener('seeked', function(e) { var v = e.target;"
+            "document.title = document.title.split(' at ')[0] + ' at ' + Math.round(v.currentTime);"
+            "beacon('seeked&video=' + v.id + '&t=' + v.currentTime.toFixed(1)); }, true);"
+        )
     return page(
         "Full-screen requests",
         f"<div id=stage>{players}</div>"
