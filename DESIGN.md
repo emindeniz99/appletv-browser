@@ -1471,6 +1471,10 @@ gets.
   private tab offers only the private tab. The switch stays one hold and
   one press away on a link, one hold anywhere else
   ([`docs/remote-controls.md`](docs/remote-controls.md#link-actions)).
+  With the pointer, a link inside something draggable (a carousel of
+  linked cards) is grabbed when the pointer moves while Select is held,
+  and gets the menu when Select is let go without a move, as on the
+  iPhone (owner, 2026-11-16).
   Reason: Safari's touch and hold on a link, and the long press TV users
   asked for (comparison, C5).
 - **Pointer Mode in the page menu** is the lasting choice for a site:

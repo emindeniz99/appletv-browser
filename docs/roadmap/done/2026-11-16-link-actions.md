@@ -30,16 +30,23 @@ The inputs are in [`remote-controls.md`](../../remote-controls.md#link-actions).
 - **What changed:** on a link, the hold used to switch the page between
   smart focus and the pointer, or grab with the pointer. That switch is now
   the menu's last row, one hold and one press away; off a link the hold
-  works as before. A link inside something draggable opens the menu, not
-  the grab. Drag mode's hold and VoiceOver's are unchanged.
+  works as before. Drag mode's hold and VoiceOver's are unchanged.
+- **A link inside something draggable** (`fix/held-select-round`): with
+  the pointer, a move of 24 points while Select is held grabs and drags
+  it, as before; let go without the move, it gets the menu
+  (`LinkActions.holdBecomesGrab`). First built, the menu always won and a
+  carousel of linked cards could no longer be dragged.
 - **Send to Phone uses the same lookup.** Before, a link in a frame from
   another origin was never found, and with the highlight in such a frame
   the main frame's last highlighted link could be sent.
 
-Tests: `LinkActionsTests`, 12 cases (the walk through wrappers, named
+Tests: `LinkActionsTests`, 14 cases (the walk through wrappers, named
 anchors, shadow roots, `<area>` and SVG links; WebKit's resolved address;
 the scheme rule; the name; the rows for normal, private and Guest tabs,
-Add Bookmark, the switch row, and the holds that open no menu). UI tests:
+Add Bookmark, the switch row, the holds that open no menu, and the
+move that turns the pointer's hold into a grab). The carousel is test page
+13k, checked by hand in the simulator (XCUIRemote cannot move the pointer
+while Select is held). UI tests:
 `LinkModeTests.testHeldSelectOnALinkOpensItInANewTab` on the new
 `/link-actions` page (test page 13i), and
 `FocusTransitions.testHoldSelectSwitchesThisPageToThePointerAndBack`,
@@ -48,5 +55,16 @@ which now switches through the menu's row. The TV check is item 22f of
 
 Not built: Add to Favourites and Play in Native Player from the
 comparison's row, and Save for Later, which comes with `feat/save-for-later`.
+
+The owner's answers, made through the coordinator on 2026-11-16:
+
+- A held Select on a link inside something draggable: hold and move grabs
+  and drags, as before; hold and let go without moving opens the link
+  menu, as the iPhone does.
+- The pointer switch (Use Pointer, Use Smart Focus) stays the menu's last
+  row.
+- A private tab offers only Open in New Private Tab, of the two ways to
+  open the link.
+- No menu under VoiceOver for now: the hold does nothing there, as before.
 
 Commits: `a2d15f6` (the menu, its rules and tests), and the docs commit after it.

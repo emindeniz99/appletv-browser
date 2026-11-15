@@ -315,6 +315,12 @@ Record the tvOS build (Settings > General > About) with every result.
     article list, hold Select on a headline: the address is the
     article's. The phone's screen list shows the menu's rows and presses
     one; over a private tab it shows no link name or address.
+    On `/link-carousel` (page 13k) with the pointer on a card: hold
+    Select and let go: the menu. Hold Select and slide the thumb: the
+    track drags with no menu; Select drops it and opens no card. Then,
+    in All Tabs, the sidebar and the link menu: hold Select, Back, wait a
+    second, Select: the first Select acts
+    ([bug](bugs/2026-11-14-select-lost-after-held-menu.md)).
 
 ## Look and language
 

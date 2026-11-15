@@ -176,4 +176,23 @@ import Testing
         #expect(LinkActions.looksForLink(.showPointer(.pointer)))
         #expect(LinkActions.looksForLink(.grabElseSmartFocus))
     }
+
+    @Test("With the pointer, a move past the grab distance while held grabs; a thumb's drift does not")
+    func pointerMoveTurnsTheHoldIntoAGrab() {
+        // Hold and move: the carousel of linked cards is dragged, as before the link menu.
+        #expect(LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: LinkActions.grabDistance, dy: 0))
+        #expect(LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: -20, dy: 20))
+        // Hold and let go without moving (a resting thumb drifts a few points): the link menu.
+        #expect(!LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: 0, dy: 0))
+        #expect(!LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: 10, dy: -12))
+        // Small enough that a deliberate drag passes it at once.
+        #expect(LinkActions.grabDistance <= 40)
+    }
+
+    @Test("Smart focus, Drag mode and VoiceOver never turn the hold into a grab")
+    func onlyThePointerGrabs() {
+        for hold in [HeldSelect.showPointer(.pointer), .showPointer(.clicksOnly), .drop, .nothing] {
+            #expect(!LinkActions.holdBecomesGrab(hold, dx: 300, dy: 0))
+        }
+    }
 }

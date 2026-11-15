@@ -343,6 +343,10 @@ final class BrowserViewController: UIViewController {
     /// (`handleSelectHold`).
     private var isSelectHeldDown = false
     private var linkMenuAfterRelease: (() -> Void)?
+    /// With the pointer, a held Select over a link: where the pointer was when the hold began, and
+    /// the menu it opens. A move past `LinkActions.grabDistance` before Select is let go grabs
+    /// instead (`grabIfHeldLinkMoved`).
+    private var heldLink: (start: CGPoint, hold: HeldSelect, open: () -> Void)?
 
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
@@ -1201,11 +1205,12 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Drag mode
 
-    /// Grabs what is under the pointer and enters Drag mode: only something that is dragged
-    /// (`PageFunctions.grabKind`); anywhere else it calls `otherwise`.
-    private func beginGrab(otherwise: @escaping () -> Void) {
+    /// Grabs what is under the pointer (or under `start`, a screen point the pointer has moved on
+    /// from) and enters Drag mode: only something that is dragged (`PageFunctions.grabKind`);
+    /// anywhere else it calls `otherwise`.
+    private func beginGrab(at start: CGPoint? = nil, otherwise: @escaping () -> Void) {
         guard let tab = currentTab, let webView = tab.webView, !isPageCovered else { return }
-        let point = pagePoint(for: cursor.hotspot, in: webView)
+        let point = pagePoint(for: start ?? cursor.hotspot, in: webView)
         Task {
             let kind = await tab.evaluatePointer(
                 PageScripts.grabStart(x: Double(point.x), y: Double(point.y)), fallback: .client)
@@ -1221,6 +1226,8 @@ final class BrowserViewController: UIViewController {
             grabTab = tab
             grabURL = tab.url
             setMode(.drag)
+            // Grabbed where the hold began: the grab catches up with the pointer.
+            if start != nil { stepGrab() }
         }
     }
 
@@ -1302,6 +1309,7 @@ final class BrowserViewController: UIViewController {
         case .ended, .cancelled, .failed:
             if linkMenuAfterRelease != nil { PressLog.note("Select hold released: the link menu opens") }
             isSelectHeldDown = false
+            heldLink = nil
             if let menu = linkMenuAfterRelease {
                 linkMenuAfterRelease = nil
                 menu()
@@ -1316,8 +1324,10 @@ final class BrowserViewController: UIViewController {
             profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
         guard LinkActions.looksForLink(hold), let target = sendToPhoneTarget else { return performHold(hold, in: tab) }
         let url = tab.url
+        let start = cursor.hotspot
         isSelectHeldDown = true
         linkMenuAfterRelease = nil
+        heldLink = nil
         Task {
             let link: LinkActions.Link? =
                 switch target {
@@ -1336,7 +1346,33 @@ final class BrowserViewController: UIViewController {
                 }
                 self.presentLinkMenu(link, hold: hold, in: tab)
             }
-            if isSelectHeldDown { linkMenuAfterRelease = open } else { open() }
+            guard isSelectHeldDown else { return open() }
+            linkMenuAfterRelease = open
+            if hold == .grabElseSmartFocus {
+                heldLink = (start, hold, open)
+                grabIfHeldLinkMoved()
+            }
+        }
+    }
+
+    /// With the pointer, a move of `LinkActions.grabDistance` or more while Select still holds a
+    /// link turns the hold into a grab of what is under the point where it began, as the hold did
+    /// before the link menu: a carousel of linked cards is dragged (owner, 2026-11-16). With
+    /// nothing draggable there, the menu still opens when Select is let go.
+    private func grabIfHeldLinkMoved() {
+        guard let held = heldLink, isSelectHeldDown else { return }
+        let point = cursor.hotspot
+        guard
+            LinkActions.holdBecomesGrab(
+                held.hold, dx: Double(point.x - held.start.x), dy: Double(point.y - held.start.y))
+        else { return }
+        heldLink = nil
+        linkMenuAfterRelease = nil
+        PressLog.note("Select hold moved: a grab, not the link menu")
+        beginGrab(at: held.start) { [weak self] in
+            guard let self else { return }
+            PressLog.note("Select hold moved: nothing to grab, the link menu on release")
+            if self.isSelectHeldDown { self.linkMenuAfterRelease = held.open } else { held.open() }
         }
     }
 
@@ -2635,6 +2671,7 @@ final class BrowserViewController: UIViewController {
         hoverNeedsCheck = true
         lastPointerMove = CACurrentMediaTime()
         if mode == .drag { stepGrab() }
+        grabIfHeldLinkMoved()
         if delta != .zero { lastPointerHeading = CGVector(dx: delta.x, dy: delta.y) }
         hasLookedForSnap = false
         snapTask?.cancel()

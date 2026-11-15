@@ -117,6 +117,22 @@ public enum LinkActions {
         }
     }
 
+    /// How far, in screen points, the pointer moves while Select is still held before a hold over
+    /// a link becomes a grab (`holdBecomesGrab`): a thumb resting on the clickpad drifts a few
+    /// points; a drag is meant.
+    public static let grabDistance: Double = 24
+
+    /// Whether a held Select over a link becomes a grab (owner, 2026-11-16, through the
+    /// coordinator): with the pointer, a link inside something draggable (a carousel of linked
+    /// cards) is grabbed and dragged when the pointer moves `grabDistance` or more while Select is
+    /// down, and gets the link menu when Select is let go without that move, as touch and hold
+    /// does on the iPhone. `dx` and `dy` are the move since the hold began. Smart focus has no
+    /// pointer to move, so its hold always opens the menu.
+    public static func holdBecomesGrab(_ hold: HeldSelect, dx: Double, dy: Double) -> Bool {
+        guard hold == .grabElseSmartFocus else { return false }
+        return dx * dx + dy * dy >= grabDistance * grabDistance
+    }
+
     /// The rows, in order. A private tab's link opens only in a private tab: a normal tab would put
     /// it in History, which a private tab never does (docs/privacy.md, Private tabs). Every Guest
     /// tab is private, so Guest gets the same.
