@@ -120,6 +120,7 @@ def index(handler, query):
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
+            ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
@@ -2044,6 +2045,121 @@ def article(handler, query):
     return page("An article for Reader", "<article>" + paragraph * 6 + "</article>")
 
 
+READER_TEXT = {
+    "en": {
+        "title": "Lighthouses of the northern coast",
+        "byline": "By the Test Desk",
+        "lede": "Eleven lighthouses still stand along the northern coast. Most of them no longer need a keeper, but each one is lit every night, and sailors still steer by them.",
+        "paragraphs": [
+            "The oldest of them was built of local stone more than two hundred years ago. Its light first came from oil lamps, then from gas, and today from a small electric lamp behind the same great lens.",
+            "Keepers lived in the cottages at the foot of each tower. They wound the clockwork that turned the lens, trimmed the wicks and wrote the weather in a logbook three times a day.",
+            "When the lights were automated, the logbooks went to the town museum. Visitors can read them there, page by page, storms and calm days alike.",
+        ],
+        "heading": "How a light is seen from the sea",
+        "more": [
+            "Every lighthouse has a pattern of its own: a number of flashes, a colour and a pause. A sailor who counts the flashes knows which light is ahead, even on a dark night with no other mark.",
+            "The pattern is printed on every chart of the coast, so a light that shows the wrong one is reported at once.",
+        ],
+        "list": ["Two white flashes every ten seconds", "One red flash every five seconds", "A steady green light at the harbour wall"],
+        "quote": "A light that keeps its pattern is worth more than a brighter one that does not.",
+        "heading2": "Visiting the towers",
+        "end": [
+            "Four of the towers open to visitors in summer. The stairs are narrow and steep, and the view from the gallery reaches far out over the water.",
+            "The rest stay closed, but their grounds are open all year, and a path along the cliffs joins them.",
+            "Read the second part of this article for the history of the lenses.",
+        ],
+        "caption": "The tower on the headland at dusk.",
+        "link": "the second part of this article",
+        "nav": ["Home", "News", "Travel", "Weather"],
+        "ad": "Advertisement",
+        "related": "Related stories",
+        "footer": "About this site",
+    },
+    "tr": {
+        "title": "Kuzey kıyısının deniz fenerleri",
+        "byline": "Haber Masası",
+        "lede": "Kuzey kıyısı boyunca hâlâ on bir deniz feneri ayakta duruyor. Çoğunun artık bir bekçiye ihtiyacı yok, ama her biri her gece yanıyor ve denizciler hâlâ onlara bakarak yön buluyor.",
+        "paragraphs": [
+            "En eskisi iki yüz yıldan uzun bir süre önce yöresel taştan yapıldı. Işığı önce yağ lambalarından, sonra gazdan geldi; bugün ise aynı büyük merceğin arkasındaki küçük bir elektrik lambasından geliyor.",
+            "Bekçiler her kulenin dibindeki küçük evlerde yaşardı. Merceği döndüren saat mekanizmasını kurar, fitilleri keser ve günde üç kez havayı bir deftere yazarlardı.",
+            "Fenerler otomatik hale gelince defterler kasaba müzesine gitti. Ziyaretçiler onları orada sayfa sayfa okuyabiliyor; fırtınalı günleri de sakin günleri de.",
+        ],
+        "heading": "Bir fener denizden nasıl görünür",
+        "more": [
+            "Her fenerin kendine ait bir düzeni vardır: belli sayıda çakma, bir renk ve bir duraklama. Çakmaları sayan bir denizci, başka hiçbir işaretin olmadığı karanlık bir gecede bile önündeki fenerin hangisi olduğunu bilir.",
+            "Bu düzen kıyının her haritasında yazılıdır, bu yüzden yanlış düzeni gösteren bir fener hemen bildirilir.",
+        ],
+        "list": ["On saniyede bir iki beyaz çakma", "Beş saniyede bir tek kırmızı çakma", "Liman duvarında sabit yeşil bir ışık"],
+        "quote": "Düzenini koruyan bir ışık, korumayan daha parlak bir ışıktan daha değerlidir.",
+        "heading2": "Kuleleri ziyaret etmek",
+        "end": [
+            "Kulelerden dördü yazın ziyaretçilere açılıyor. Merdivenler dar ve dik; balkondan görülen manzara ise suyun çok uzaklarına uzanıyor.",
+            "Diğerleri kapalı kalıyor, ama bahçeleri bütün yıl açık ve uçurumların boyunca uzanan bir patika onları birbirine bağlıyor.",
+            "Merceklerin tarihi için bu yazının ikinci bölümünü okuyun.",
+        ],
+        "caption": "Burundaki kule, akşam karanlığında.",
+        "link": "bu yazının ikinci bölümünü",
+        "nav": ["Ana Sayfa", "Haberler", "Gezi", "Hava Durumu"],
+        "ad": "Reklam",
+        "related": "İlgili haberler",
+        "footer": "Bu site hakkında",
+    },
+}
+
+
+@route("/reader")
+def reader_article(handler, query):
+    # An article for Reader (docs/test-pages.md): a title, a byline, a picture with a caption,
+    # headings, a list, a quotation and links, inside a page full of what Reader leaves out (a fixed
+    # bar, navigation, advertisements, related links, a footer). ?lang=tr is the Turkish article;
+    # ?part=2 the second part. The title says where the page is scrolled ("| top", "| scrolled
+    # 1840"), so a UI test can tell that Back from Reader put the page back where it was.
+    lang = "tr" if query.get("lang", [""])[0] == "tr" else "en"
+    t = READER_TEXT[lang]
+    part = query.get("part", ["1"])[0]
+    esc = html.escape
+    suffix = "" if lang == "en" else "&lang=tr"
+    paragraphs = "".join(f"<p>{esc(x)}</p>" for x in t["paragraphs"])
+    more = "".join(f"<p>{esc(x)}</p>" for x in t["more"])
+    end = t["end"][:-1]
+    last = t["end"][-1].replace(t["link"], f'<a href="/reader?part=2{suffix}">{esc(t["link"])}</a>')
+    items = "".join(f"<li>{esc(x)}</li>" for x in t["list"])
+    nav = "".join(f'<a href="/reader?nav={i}{suffix}">{esc(x)}</a> ' for i, x in enumerate(t["nav"]))
+    ads = "".join(
+        f'<div class="ad">{esc(t["ad"])} {i}</div>' for i in range(1, 4)
+    )
+    title = t["title"] + (" (2)" if part == "2" else "")
+    article = (
+        f'<article><h1>{esc(title)}</h1><p class="byline">{esc(t["byline"])}</p>'
+        f'<p><b>{esc(t["lede"])}</b></p>{paragraphs}'
+        f'<figure><img src="/reader/picture.svg" width="1200" height="600" alt="">'
+        f"<figcaption>{esc(t['caption'])}</figcaption></figure>"
+        f'<h2>{esc(t["heading"])}</h2>{more}<ul>{items}</ul><blockquote><p>{esc(t["quote"])}</p></blockquote>'
+        f'<h2>{esc(t["heading2"])}</h2>' + "".join(f"<p>{esc(x)}</p>" for x in end) + f"<p>{last}</p></article>"
+    )
+    style = (
+        STYLE
+        + ".bar{position:fixed;top:0;left:0;right:0;background:#c00;color:#fff;padding:14px 90px;z-index:9}"
+        + "nav{margin-top:70px} nav a{margin-right:30px} main{display:flex;gap:60px}"
+        + "article{flex:1} aside{width:420px} .ad{background:#eee;height:220px;margin:0 0 30px;padding:20px}"
+        + "img{max-width:100%;height:auto} footer{margin-top:80px;color:#666}"
+    )
+    script = (
+        "<script>(function(){var base=document.title;function report(){var y=Math.round(window.scrollY/10)*10;"
+        "document.title=base+(y>0?' | scrolled '+y:' | top');}"
+        "window.addEventListener('scroll',report,{passive:true});report();})();</script>"
+    )
+    related = "".join(f'<li><a href="/reader?related={i}{suffix}">{esc(t["related"])} {i}</a></li>' for i in range(1, 6))
+    return (
+        f'<!doctype html><html lang="{lang}"><head><meta charset=utf-8>'
+        '<meta name="viewport" content="width=device-width">'
+        f"<title>{esc(title)}</title><style>{style}</style></head><body>"
+        f'<div class="bar">{esc(t["ad"])}: {esc(t["nav"][0])}</div><nav>{nav}</nav>'
+        f"<main>{article}<aside>{ads}<h3>{esc(t['related'])}</h3><ul>{related}</ul></aside></main>"
+        f'<footer>{esc(t["footer"])} · <a href="/">All test pages</a></footer>{script}</body></html>'
+    )
+
+
 @route("/dark-state")
 def dark_state(handler, query):
     # Dark Pages darkens a light page by adding a style element with the id "__wb-dark"
@@ -3768,6 +3884,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/icons/") and os.path.basename(url.path) in ICONS:
             size, rgb = ICONS[os.path.basename(url.path)]
             return self.send(200, png(size, rgb), "image/png")
+        if url.path == "/reader/picture.svg":
+            # The picture in /reader's article: a sky, a sea and a tower.
+            svg = (
+                "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600' viewBox='0 0 1200 600'>"
+                "<rect width='1200' height='360' fill='#f2a65a'/><rect y='360' width='1200' height='240' fill='#1f4e79'/>"
+                "<rect x='560' y='120' width='80' height='260' fill='#fafafa'/><rect x='560' y='180' width='80' height='40' fill='#c0392b'/>"
+                "<polygon points='540,120 660,120 600,70' fill='#333'/></svg>"
+            )
+            return self.send(200, svg, "image/svg+xml")
         if url.path == "/icons/any.svg":
             svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='purple'/></svg>"
             return self.send(200, svg, "image/svg+xml")
