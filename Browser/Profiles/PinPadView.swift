@@ -14,7 +14,9 @@
 //
 //  The entry state is `PinPadModel`, so the phone remote drives the same pad digit by digit
 //  through `PinPadModel.active` while it is on screen, and hears of each change through
-//  `PinPadModel.onChange` (the digit count, never the digits).
+//  `PinPadModel.onChange` (the digit count, never the digits). The pad keeps who typed each
+//  symbol (`PinEntryTypists`), so a phone that asked for a switch keeps its session only when it
+//  typed the right PIN itself (`rightEntryPhone`).
 //
 
 import BrowserCore
@@ -82,6 +84,11 @@ final class PinPadModel {
     @ObservationIgnored private var newPIN: String?
     /// Dropped once called, so a host it captures is not kept alive by the pad.
     @ObservationIgnored private var onFinish: ((Bool) -> Void)?
+    /// Who typed each symbol of `entry`: the TV, or a phone session.
+    @ObservationIgnored private var typists = PinEntryTypists()
+    /// The phone session that typed every symbol of the profile's PIN when it was right, if one
+    /// did; nil when the TV's remote or another phone typed any of it, or nothing was right.
+    @ObservationIgnored private(set) var rightEntryPhone: Int?
 
     /// `newLock`: what Set PIN, Set Pattern or a change makes; a PIN unless said otherwise.
     init(
@@ -109,22 +116,23 @@ final class PinPadModel {
         return false
     }
 
-    /// A digit, on a step that asks for a PIN.
-    func type(_ digit: Int) {
+    /// A digit, on a step that asks for a PIN: from the TV, or from phone session `phone`.
+    func type(_ digit: Int, from phone: Int? = nil) {
         guard lock.kind == .pin, (0...9).contains(digit) else { return }
-        add(String(digit))
+        add(String(digit), from: phone)
     }
 
     /// A pattern step, on a step that asks for a pattern.
-    func type(_ patternStep: PatternStep) {
+    func type(_ patternStep: PatternStep, from phone: Int? = nil) {
         guard lock.kind == .pattern else { return }
-        add(patternStep.rawValue)
+        add(patternStep.rawValue, from: phone)
     }
 
-    private func add(_ symbol: String) {
+    private func add(_ symbol: String, from phone: Int?) {
         guard !isFinished, entry.count < lock.length, !isWaiting() else { return }
         message = nil
         entry += symbol
+        typists.typed(by: phone)
         digitCount = entry.count
         if entry.count == lock.length { submit() }
         Self.onChange?()
@@ -133,6 +141,7 @@ final class PinPadModel {
     func deleteLast() {
         guard !isFinished, !entry.isEmpty else { return }
         entry.removeLast()
+        typists.deletedLast()
         digitCount = entry.count
         Self.onChange?()
     }
@@ -149,12 +158,15 @@ final class PinPadModel {
 
     private func submit() {
         let secret = entry
+        let typedBy = typists.phone
         entry = ""
+        typists.clear()
         digitCount = 0
         switch step {
         case .current:
             switch ProfilePIN.check(secret, for: profileID) {
             case .right:
+                rightEntryPhone = typedBy
                 switch purpose {
                 case .unlock, .restore: finish(true)
                 case .remove:
@@ -191,6 +203,7 @@ final class PinPadModel {
         guard !isFinished else { return }
         isFinished = true
         entry = ""
+        typists.clear()
         newPIN = nil
         digitCount = 0
         if Self.active === self { Self.active = nil } else { Self.onChange?() }
@@ -225,6 +238,11 @@ struct PinPadView: View {
                 purpose: purpose, profileID: profileID, profileName: profileName, newLock: newLock,
                 onFinish: onFinish)
         )
+    }
+
+    /// A pad on `model`, which its maker keeps to ask who typed the PIN (`rightEntryPhone`).
+    init(model: PinPadModel) {
+        _model = State(initialValue: model)
     }
 
     private var isPattern: Bool { model.lock.kind == .pattern }
