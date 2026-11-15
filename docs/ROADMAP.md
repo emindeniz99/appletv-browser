@@ -547,15 +547,33 @@ key-value store, which needs no container
 
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
-- **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
-  Dark Reader engine instead of an invert; Read Aloud with the system
-  voices (AVSpeechSynthesizer, English and Turkish); a text size that
-  scales text rather than the whole page.
+- **Reading.** Reader view and Read Aloud are built (`50ef8b5`,
+  [done entry](roadmap/done/2026-11-15-reader-view.md)). Left: dark pages
+  on the Dark Reader engine instead of an invert (owner, 2026-11-15:
+  later), and a text size that scales text rather than the whole page.
 - **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
   player, asking the SponsorBlock API by a hash prefix of the video id.
 
-Not possible on tvOS: on-device page translation (Apple's
-`TranslationSession` is unavailable on tvOS 27.2).
+Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
+"use what the web view can run"; later, in this order):
+
+- **Dark Pages on Dark Reader** (MIT), the engine of the browser extension
+  of that name, in place of today's invert.
+- **Translating pages on the TV.** Apple's `TranslationSession` is
+  unavailable on tvOS 27.2. Firefox's local translator (Bergamot, MPL-2.0)
+  runs in WebAssembly, which the web view has (threads and SIMD too,
+  measured in
+  [`research/2026-11-15-web-platform-support.md`](research/2026-11-15-web-platform-support.md)).
+  Research first: Turkish models, model size (about 20 to 40 MB a
+  language pair), speed and memory on the Apple TV.
+- **Videos the native player can't take.** The web view has no
+  MediaSource, so dash.js, Shaka Player and hls.js's MSE path cannot run
+  in a page. Find which sites that leaves out (DASH-only streams, WebM,
+  VP9 and AV1, Widevine-only DRM, WebRTC live streams) and whether the app
+  could turn an unencrypted DASH manifest into an HLS playlist for the
+  native player, which plays fMP4 segments.
+- **A JSON and text viewer**, as Firefox has, so a large JSON answer opens
+  folded and readable instead of as raw text.
 
 FilterLists.com as a third catalog waits until people ask for it.
 
