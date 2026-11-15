@@ -537,6 +537,11 @@ Apple TV and pushed before the next starts. Open bugs
     - Edit the address from the phone (`feat/phone-edit-address`).
     - Vision text recognition for smart focus, measured before it is
       built (API #3; `feat/vision-smart-focus`).
+    - The four userscripts that lost features get them back with all
+      three options of userscript-compat.md (owner, 2026-11-15):
+      `GM_openInTab` counted as page-safe, a per-script "Run among the
+      page's scripts" switch off by default, and a read-only view of
+      page values (`feat/userscript-worlds`).
     - The history rewrite, written and tried on a copy outside the
       repository.
     The path to public (owner, 2026-11-15: no fixed day, the weekend at
@@ -548,9 +553,8 @@ Apple TV and pushed before the next starts. Open bugs
     cut by hand, and `UPDATE_FEED_URL` set (CONTRIBUTING.md, Releases).
     The phone remote's public HTTPS loader stays off until its two
     transport findings are fixed.
-    Queued after that, in order: the owner's choice for the four
-    userscripts that lost features (above); our own generated subtitles
-    in Turkish (API #4); only allowed websites as a child profile (C36,
+    Queued after that, in order: our own generated subtitles in Turkish
+    (API #4); only allowed websites as a child profile (C36,
     owner: we will do it, later). Left out for now (owner: the phone
     remote is good enough): Send to Phone at the video's time and the
     phone keyboard opening by itself (C40). The stage 7 picks on the TV
