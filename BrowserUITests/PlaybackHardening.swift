@@ -465,6 +465,34 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
     }
 
+    // MARK: Skip buttons (C12)
+
+    /// The native player's transport bar has Skip Forward 10 Seconds, which AVKit draws beside
+    /// Subtitles: a skip someone can see and press, besides the clickpad's edge. Pressed once on a
+    /// paused video it moves it 10 s, and the page gets that position back when the player closes
+    /// (the page writes each seek's time into its title).
+    @MainActor
+    func testSkipForwardButtonMovesTheVideo() throws {
+        let app = launch(page: "/fullscreen?time=1")
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.playPause)
+        Thread.sleep(forTimeInterval: 1.5)
+        let forward = app.cells["Skip Forward 10 Seconds"].firstMatch
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertTrue(forward.exists, "no Skip Forward 10 Seconds in the transport bar")
+        XCTAssertTrue(app.cells["Skip Back 10 Seconds"].firstMatch.exists, "no Skip Back 10 Seconds")
+        moveFocus(app, to: forward)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+        let title = ToolbarPath.pageTitle(app)
+        let seconds = title.components(separatedBy: " at ").last.flatMap { Int($0) } ?? -1
+        // Paused within about 2 s of the start, so without the skip the page would be back near 2.
+        XCTAssertTrue((10...15).contains(seconds), "the page did not get the skipped position back: \(title)")
+    }
+
     // MARK: Remembered player choices (C15)
 
     /// Turkish subtitles chosen in the player come back by themselves when the next video opens,

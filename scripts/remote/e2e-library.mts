@@ -78,8 +78,8 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   await click('#libraryButton');
   await page.until("$live('#libraryRoot')", 5000);
   const rows = await page.run("return [...document.querySelectorAll('#libraryRoot [data-page]')].map((row) => row.dataset.page);");
-  check('Tabs > Library opens on its root list: Favorites, Bookmarks, History, Websites, Settings, Add-ons, My Filters, Diagnostics',
-    JSON.stringify(rows) === '["favorites","bookmarks","history","websites","settings","addons","filters","diagnostics"]', JSON.stringify(rows));
+  check('Tabs > Library opens on its root list: Favorites, Bookmarks, Save for Later, History, Websites, Settings, Add-ons, My Filters, Diagnostics',
+    JSON.stringify(rows) === '["favorites","bookmarks","saved","history","websites","settings","addons","filters","diagnostics"]', JSON.stringify(rows));
   const before = await bookmarks();
   const favoritesBefore = before.filter((bookmark) => bookmark.fav);
 
@@ -166,6 +166,12 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   await visit(`lib-${stamp}-one`);
   await visit(`lib-${stamp}-two`);
   await until(() => history(`lib-${stamp}`), (list) => list.length === 2);
+  // Save for Later: the TV answers the page's read (`lib saved`) with its list, empty or not.
+  await toPage('saved');
+  const savedRead = await page.until(
+    "$live('#libSavedSearch') && ($live('#libSaved [data-saved]') || ($live('#libEmpty') && !$live('#libEmpty').textContent.includes('…')))", 5000);
+  check('Save for Later: the page reads the TV\'s list', savedRead !== null);
+
   await toPage('history');
   await page.until("$live('#libHistorySearch')", 5000);
   await type('#libHistorySearch', `lib-${stamp}`);

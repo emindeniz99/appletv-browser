@@ -287,6 +287,15 @@ import Testing
         #expect(targets.frames == [LinkTargets.Frame(path: "0", box: CGRect(x: 300, y: 100, width: 600, height: 300))])
         #expect(LinkTargets(json: #"{"kind":"wrongFrame"}"#) == nil)
         #expect(LinkTargets(json: nil) == nil)
+        // Drawn surfaces come with the answer; one of no size is dropped, and an answer without
+        // them (an older frame script) has none.
+        let drawn = try #require(
+            LinkTargets(
+                json:
+                    #"{"vw":980,"vh":551,"items":[],"pics":[{"l":10,"t":20,"r":410,"b":220},{"l":5,"t":5,"r":5,"b":9}]}"#
+            ))
+        #expect(drawn.pictures == [CGRect(x: 10, y: 20, width: 400, height: 200)])
+        #expect(targets.pictures.isEmpty)
     }
 
     @Test("Select's hover marks are read: the targets that appeared, and the trigger kept on its element")

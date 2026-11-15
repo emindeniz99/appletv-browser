@@ -13,7 +13,7 @@ import UIKit
 
 /// All Tabs (DESIGN.md, All Tabs): a grid of page cards, four to a row, one side of the
 /// "N Tabs | Private N" switch at a time. Focus opens on the current tab's card. Select opens a tab;
-/// holding Select offers Close Tab first, then Close Other Tabs and Add Bookmark. Play/Pause
+/// holding Select offers Close Tab first, then Close Other Tabs, Add Bookmark and Save for Later. Play/Pause
 /// returns to the page. No swipe closes a card and no close button shows on focus: a hold teaches
 /// itself the first time the screen opens ("Hold Select to close a tab").
 struct TabSwitcherView: View {
@@ -23,6 +23,8 @@ struct TabSwitcherView: View {
     /// A new tab on the side being shown: a private one on the private side.
     let onNewTab: (_ isPrivate: Bool) -> Void
     let onReopen: () -> Void
+    /// Save for Later from a card's held menu (`BrowserViewController.saveForLater`).
+    let onSave: (String, URL) -> Void
     let dismiss: () -> Void
 
     @State private var side: TabSide
@@ -42,13 +44,14 @@ struct TabSwitcherView: View {
     init(
         tabManager: TabManager, library: LibraryStore, onSelect: @escaping (BrowserTab) -> Void,
         onNewTab: @escaping (_ isPrivate: Bool) -> Void, onReopen: @escaping () -> Void,
-        dismiss: @escaping () -> Void
+        onSave: @escaping (String, URL) -> Void, dismiss: @escaping () -> Void
     ) {
         self.tabManager = tabManager
         self.library = library
         self.onSelect = onSelect
         self.onNewTab = onNewTab
         self.onReopen = onReopen
+        self.onSave = onSave
         self.dismiss = dismiss
         _side = State(initialValue: tabManager.order.openingSide(current: tabManager.selectedTab?.id))
     }
@@ -175,8 +178,9 @@ struct TabSwitcherView: View {
                         ForEach(shown) { tab in
                             TabCard(
                                 tab: tab, isCurrent: tab.id == tabManager.selectedTab?.id,
-                                canBookmark: canBookmark(tab), onOpen: { onSelect(tab) }, onClose: { close(tab) },
-                                onCloseOthers: { closeOthers(than: tab) }, onBookmark: { bookmark(tab) }
+                                canBookmark: canBookmark(tab), canSave: canSave(tab), onOpen: { onSelect(tab) },
+                                onClose: { close(tab) }, onCloseOthers: { closeOthers(than: tab) },
+                                onBookmark: { bookmark(tab) }, onSave: { save(tab) }
                             )
                             .focused($focusedCard, equals: tab.id)
                             .accessibilityFocused($spokenCard, equals: tab.id)
@@ -240,6 +244,16 @@ struct TabSwitcherView: View {
         _ = library.toggleBookmark(title: tab.displayTitle, url: url)
     }
 
+    /// A web page of a normal tab that is not saved for later yet, as `canBookmark`.
+    private func canSave(_ tab: BrowserTab) -> Bool {
+        !tab.isPrivate && PageQRCode.payload(for: tab.url) != nil && !library.isSaved(tab.url)
+            && !ProfileContext.current.isGuest
+    }
+
+    private func save(_ tab: BrowserTab) {
+        guard let url = tab.url, canSave(tab) else { return }
+        onSave(tab.displayTitle, url)
+    }
 }
 
 /// A page card (DESIGN.md, Layout: 410 × 231 with its title under it): the page's picture, else its
@@ -250,10 +264,12 @@ private struct TabCard: View {
     let tab: BrowserTab
     let isCurrent: Bool
     let canBookmark: Bool
+    let canSave: Bool
     let onOpen: () -> Void
     let onClose: () -> Void
     let onCloseOthers: () -> Void
     let onBookmark: () -> Void
+    let onSave: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
 
@@ -294,10 +310,16 @@ private struct TabCard: View {
                     Label("Add Bookmark", systemImage: "book")
                 }
             }
+            if canSave {
+                Button(action: onSave) {
+                    Label("Save for Later", systemImage: "eyeglasses")
+                }
+            }
         }
         // ...and the same as accessibility actions, which VoiceOver lists and the phone remote
         // presses: a phone cannot hold Select (docs/remote.md, The screen list).
         // SwiftUI lists the last one first, so these are declared in the menu's order backwards.
+        .modifier(OptionalAction(title: Text("Save for Later"), isOn: canSave, action: onSave))
         .modifier(OptionalAction(title: Text("Add Bookmark"), isOn: canBookmark, action: onBookmark))
         .accessibilityAction(named: Text("Close Other Tabs"), onCloseOthers)
         .accessibilityAction(named: Text("Close Tab"), onClose)
@@ -461,6 +483,91 @@ struct BookmarksView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Save for Later
+
+/// Save for Later (DESIGN.md, Panels and Settings; Safari's Reading List): the saved pages, newest
+/// saved first, on the search screen's cards in the leading 1160 pt column, as History lists its
+/// visits. An unread page has the accent dot; Show Unread hides the read ones, as Safari's
+/// Reading List does. Select opens the page and marks it read; holding Select offers Mark as Read
+/// or Mark as Unread, and Delete, which VoiceOver and the phone get as actions.
+struct SavedForLaterView: View {
+    let library: LibraryStore
+    let onOpen: (URL) -> Void
+    let dismiss: () -> Void
+
+    @State private var unreadOnly = false
+
+    private var shown: [SavedPage] { unreadOnly ? library.savedPages.unread : library.savedPages.pages }
+
+    var body: some View {
+        PanelContainer(title: "Save for Later", width: .list, dismiss: dismiss) {
+            if !library.savedPages.pages.isEmpty {
+                Button {
+                    unreadOnly.toggle()
+                } label: {
+                    Label(unreadOnly ? "Show All" : "Show Unread", systemImage: "line.3.horizontal.decrease")
+                        .lineLimit(1).fixedSize()
+                }
+                .accessibilityIdentifier("saved.filter")
+            }
+        } content: {
+            if !shown.isEmpty {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 20) {
+                        ForEach(shown) { page in
+                            row(page)
+                        }
+                    }
+                    .frame(width: CGFloat(SpacingToken.listColumn.value), alignment: .leading)
+                    .padding(.vertical, SpacingToken.lg.value)
+                }
+                .scrollClipDisabled()
+            }
+        }
+        .overlay {
+            if library.savedPages.pages.isEmpty {
+                emptyState(
+                    icon: "eyeglasses",
+                    text: "Choose Save for Later in Share to keep a page here to read or watch later.")
+            } else if shown.isEmpty {
+                emptyState(icon: "eyeglasses", text: "You have read every page you saved.")
+            }
+        }
+    }
+
+    private func row(_ page: SavedPage) -> some View {
+        SiteRowCard(url: page.url, title: page.title) {
+            onOpen(page.url)
+        } trailing: {
+            if !page.isRead {
+                Circle().fill(Theme.accent).frame(width: 14, height: 14)
+                    .accessibilityLabel(Text("Unread"))
+            }
+        }
+        .contextMenu {
+            Button {
+                library.setSavedRead(!page.isRead, id: page.id)
+            } label: {
+                Label(
+                    page.isRead ? "Mark as Unread" : "Mark as Read",
+                    systemImage: page.isRead ? "circle.fill" : "circle")
+            }
+            Button(role: .destructive) {
+                library.removeSaved(ids: [page.id])
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+        // The same items for VoiceOver and the phone, which cannot hold Select; declared backwards,
+        // as SwiftUI lists the last one first.
+        .accessibilityAction(named: Text("Delete")) { library.removeSaved(ids: [page.id]) }
+        .accessibilityAction(named: Text(page.isRead ? "Mark as Unread" : "Mark as Read")) {
+            library.setSavedRead(!page.isRead, id: page.id)
+        }
+        .accessibilityIdentifier("saved.row")
     }
 }
 

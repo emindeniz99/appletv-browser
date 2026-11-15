@@ -528,6 +528,47 @@ enum PageScripts {
         })();
         """#
 
+    /// The video full screen shows in this frame, for Left and Right to skip it (`MediaSeek`, C19):
+    /// with `fullScreen`, the full-screen element when it is a video, else a video inside it; else
+    /// (the in-page enlarged video, `fillVideo`) a video covering most of the frame's viewport.
+    /// The playing one first, else the largest. Run in the client world: it keeps the element
+    /// there, out of the page's reach, for `seekScreenVideo`. Answers `MediaSeek.State`'s JSON
+    /// plus the video's area, or '' for none.
+    static func screenVideo(fullScreen: Bool) -> String {
+        """
+        (function(fullScreen){
+          window.__wbSeekVideo = null;
+          var list = [], view = window.innerWidth * window.innerHeight;
+          function area(v) { var r = v.getBoundingClientRect(); return Math.max(0, r.width) * Math.max(0, r.height); }
+          if (fullScreen) {
+            var fs = document.fullscreenElement || document.webkitFullscreenElement;
+            if (!fs) { return ''; }
+            list = fs.tagName === 'VIDEO' ? [fs] : Array.prototype.slice.call(fs.querySelectorAll('video'));
+          } else {
+            list = Array.prototype.slice.call(document.querySelectorAll('video'))
+              .filter(function(v) { return view > 0 && area(v) >= 0.8 * view; });
+          }
+          list = list.filter(function(v) { return area(v) > 0; });
+          if (!list.length) { return ''; }
+          list.sort(function(a, b) {
+            var pa = !a.paused && !a.ended, pb = !b.paused && !b.ended;
+            return pa !== pb ? (pa ? -1 : 1) : area(b) - area(a);
+          });
+          var v = list[0], ranges = [];
+          for (var i = 0; i < v.seekable.length; i++) { ranges.push([v.seekable.start(i), v.seekable.end(i)]); }
+          window.__wbSeekVideo = new WeakRef(v);
+          return JSON.stringify({time: v.currentTime || 0, duration: isFinite(v.duration) ? v.duration : null,
+            seekable: ranges, area: area(v)});
+        })(\(fullScreen));
+        """
+    }
+
+    /// Moves the video `screenVideo` found last in this frame to `time`; '1' when it is still there.
+    static func seekScreenVideo(to time: Double) -> String {
+        "(function(){ var r = window.__wbSeekVideo, v = r && r.deref(); if (!v) { return '0'; }"
+            + " try { v.currentTime = \(time.isFinite ? time : 0); } catch (err) { return '0'; } return '1'; })();"
+    }
+
     /// Runs at document start in every frame, in the page's own world, before the page's scripts:
     /// a page that sets its own media session handler for `play` or `pause` gets it wrapped, so a
     /// Play/Pause press still reaches the app (`mediaState`, `MediaDoublePress`) and then runs the
@@ -761,6 +802,77 @@ enum PageScripts {
           if (!el || !el.isConnected) { return ''; }
           \(linkAnswer)
         })(\(path.map(JavaScript.stringLiteral) ?? "null"));
+        """
+    }
+
+    // MARK: The link menu
+
+    /// The link (`PageFunctions.linkAround`) around the element at page point (x, y), in CSS
+    /// pixels, as `LinkActions.Link` JSON (`{u, n}`: WebKit's resolved address and the link's name),
+    /// or '' for none. On a frame from another origin it answers a frame target, as the click does
+    /// (`FrameClickTarget`), and the browser asks that frame with `frameLinkAt`. Run in the pointer
+    /// world, like the click, so the page cannot change what it reads.
+    static func linkAt(x: Double, y: Double) -> String {
+        """
+        (function(x,y){
+          x -= window.scrollX;
+          y -= window.scrollY;
+        \(linkAtBody)
+        })(\(x),\(y));
+        """
+    }
+
+    /// `linkAt` in the frame from another origin at `target`, in its client world, the point scaled
+    /// by the frame's own width over its box's, as `frameClick` does.
+    static func frameLinkAt(_ target: FrameClickTarget) -> String {
+        """
+        (function(path,x,y,w){
+          if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var scale = window.innerWidth > 0 && w > 0 ? w / window.innerWidth : 1;
+          if (!(scale > 0.05 && scale < 20)) { scale = 1; }
+          x /= scale;
+          y /= scale;
+        \(linkAtBody)
+        })(\(JavaScript.stringLiteral(target.path)),\(target.x),\(target.y),\(target.width));
+        """
+    }
+
+    private static let linkAtBody = """
+          var hit = (\(PageFunctions.deepElement))(document, x, y);
+          if (!hit) { return ''; }
+          var e = hit.el, tag = (e.tagName || '').toUpperCase();
+          if (tag === 'IFRAME' || tag === 'FRAME') {
+            var inside = null;
+            try { inside = e.contentDocument; } catch (err) { inside = null; }
+            if (!inside) {
+              var target = (\(PageFunctions.framePoint))(\(PageFunctions.framePath), e, hit.x, hit.y);
+              if (target) { target.kind = 'frame'; return JSON.stringify(target); }
+            }
+          }
+          \(linkAnswerOf("e"))
+        """
+
+    /// The link around the ring's element (`window.__wbLinkFocus`), as `linkAt` answers. `path`
+    /// names the frame from another origin that holds the ring's element; nil is the main frame, in
+    /// the pointer world.
+    static func ringLink(path: String?) -> String {
+        """
+        (function(path){
+          if (path !== null && (\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var e = window.__wbLinkFocus;
+          if (!e || !e.isConnected) { return ''; }
+          \(linkAnswerOf("e"))
+        })(\(path.map(JavaScript.stringLiteral) ?? "null"));
+        """
+    }
+
+    private static func linkAnswerOf(_ element: String) -> String {
+        """
+        var a = (\(PageFunctions.linkAround))(\(element));
+          if (!a) { return ''; }
+          var name = '';
+          try { name = (\(PageFunctions.linkName))(a); } catch (err) {}
+          return JSON.stringify({u: (\(PageFunctions.linkAddress))(a), n: name});
         """
     }
 

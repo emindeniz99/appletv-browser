@@ -987,13 +987,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Frames from other origins asked for their links on each move, at most.
     static let linkFramesAsked = 6
 
+    /// What `scanLinks` answers: the candidates, the main viewport's size and scroll position, and
+    /// the drawn surfaces on screen (`LinkTargets.pictures`) in the main viewport's CSS pixels.
+    typealias LinkScan = (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint, pictures: [CGRect])
+
     /// Every element the link ring can reach in the main frame and, through `runInFrame`, in up to
     /// `linkFramesAsked` frames from other origins that are near the screen, nested ones
     /// included. Boxes come back in the main viewport's CSS pixels; also the main viewport's size
     /// and scroll position. Nil when the page did not answer. `hoverBase` is the scan just before
     /// Select's hover: each frame asked keeps what it lists as what was there before
     /// (`PageFunctions.linkHoverMarks`).
-    func scanLinks(hoverBase: Bool = false) async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
+    func scanLinks(hoverBase: Bool = false) async -> LinkScan? {
         guard
             let top = LinkTargets(
                 json: await evaluatePointer(PageScripts.linkTargets(hoverBase: hoverBase), fallback: .client))
@@ -1005,6 +1009,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 isTrigger: index == top.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
                 isAutofocus: item.isAutofocus, frameBox: nil, frameWidth: 0)
         }
+        var pictures = top.pictures
         var queue = top.frames.map { (path: $0.path, box: $0.box) }
         var asked = 0
         while !queue.isEmpty, asked < Self.linkFramesAsked {
@@ -1026,9 +1031,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                         isTrigger: index == targets.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
                         isAutofocus: item.isAutofocus, frameBox: pageBox, frameWidth: width))
             }
+            pictures += targets.pictures.map { LinkTargets.map($0, fromFrameOf: width, into: box) }
             queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }
         }
-        return (candidates, top.viewport, top.scroll)
+        return (candidates, top.viewport, top.scroll, pictures)
     }
 
     /// The site's own Skip Intro, Skip Recap, Skip Ad and Next Episode controls on screen (C23),
@@ -1079,6 +1085,34 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case .frame(let frame, let path):
             let answer = await webView?.evaluateIsolated(PageScripts.linkRect(path: path), in: frame)
             return Self.pageRect(LinkReveal(json: answer), in: candidate)
+        }
+    }
+
+    // MARK: The link menu
+
+    /// The http or https link around the element at page point (x, y), in CSS pixels
+    /// (`LinkActions`), following frames from other origins as a click does, up to
+    /// `FrameClickTarget.maxDepth` deep. Nil for none.
+    func link(atX x: Double, y: Double) async -> LinkActions.Link? {
+        var answer = await evaluatePointer(PageScripts.linkAt(x: x, y: y), fallback: .client)
+        var depth = 0
+        while let target = FrameClickTarget(clickResult: answer), depth < FrameClickTarget.maxDepth {
+            depth += 1
+            guard let reply = await runInFrame(path: target.path, PageScripts.frameLinkAt(target)) else { return nil }
+            answer = reply.answer
+        }
+        return LinkActions.Link(json: answer)
+    }
+
+    /// The http or https link around the ring's element, asked where the element lives: the main
+    /// world keeps its own last ring element after the ring went into a frame from another origin,
+    /// so asking there would answer the wrong link.
+    func link(of candidate: LinkCandidate) async -> LinkActions.Link? {
+        switch candidate.owner {
+        case .main:
+            return LinkActions.Link(json: await evaluatePointer(PageScripts.ringLink(path: nil), fallback: .client))
+        case .frame(let frame, let path):
+            return LinkActions.Link(json: await webView?.evaluateIsolated(PageScripts.ringLink(path: path), in: frame))
         }
     }
 
@@ -1446,6 +1480,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard let webView, let frame = mediaFrames[item.report.frame] else { return }
         lastMediaGesture = Date()
         Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
+    }
+
+    /// The video on screen for Left and Right to skip (C19): in page full screen (`fullScreen`) the
+    /// full-screen element's video, else the in-page enlarged one. Asked in the main frame and in
+    /// each frame that reported media, since a player in another origin's frame goes full screen in
+    /// its own document; the largest that answers wins. Nil when no frame shows one.
+    func screenVideo(fullScreen: Bool) async -> (state: MediaSeek.State, frame: WebKitFrameInfo?)? {
+        guard let webView else { return nil }
+        let frames: [WebKitFrameInfo?] = [nil] + mediaFrames.values.filter { !$0.isMainFrame }
+        var best: (state: MediaSeek.State, frame: WebKitFrameInfo?)?
+        for frame in frames {
+            let json = await webView.evaluateIsolated(PageScripts.screenVideo(fullScreen: fullScreen), in: frame)
+            guard let state = MediaSeek.State(json: json) else { continue }
+            if best == nil || state.area > best?.state.area ?? 0 { best = (state, frame) }
+        }
+        return best
+    }
+
+    /// Moves the video `screenVideo` found in `frame` to `time`; false when it has gone.
+    func seekScreenVideo(to time: Double, in frame: WebKitFrameInfo?) async -> Bool {
+        await webView?.evaluateIsolated(PageScripts.seekScreenVideo(to: time), in: frame) == "1"
     }
 
     /// Plays or pauses the page's media as its media session's handler does, in the frame whose

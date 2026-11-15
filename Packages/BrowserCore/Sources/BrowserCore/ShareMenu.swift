@@ -7,11 +7,11 @@
 //  (`ShareLink` and `UIActivityViewController` are unavailable), so there is no AirDrop, Copy or
 //  Messages: Share is the app's own menu, and it holds only what works on an Apple TV.
 //
-//  Three groups, in this order: this page (Add Bookmark, Add to Favorites), send (Send to Phone,
+//  Three groups, in this order: this page (Add Bookmark, Add to Favorites, Save for Later), send (Send to Phone,
 //  QR Code), and Open In (Open in YouTube, Open in Infuse). The first two groups are always there,
 //  a row that cannot be pressed dimmed with the reason under it. A page that is saved already gets
-//  Remove Bookmark and Remove from Favorites in the same places, as Safari's share menu does, so
-//  it is unsaved from where it was saved. The Open In rows show only while their app is installed
+//  Remove Bookmark, Remove from Favorites and Remove from Save for Later in the same places, as
+//  Safari's share menu does, so it is unsaved from where it was saved. The Open In rows show only while their app is installed
 //  and the page has something it can open, so the group is often absent. Where Open in YouTube
 //  is offered, Infuse is not.
 //
@@ -20,8 +20,8 @@ import Foundation
 
 /// One row of the Share menu.
 public enum ShareRow: String, CaseIterable, Sendable {
-    case addBookmark, removeBookmark, addToFavorites, removeFromFavorites, sendToPhone, qrCode, openInYouTube
-    case openInInfuse
+    case addBookmark, removeBookmark, addToFavorites, removeFromFavorites, saveForLater, removeFromSaveForLater
+    case sendToPhone, qrCode, openInYouTube, openInInfuse
 
     /// A stable name for UI tests and the phone's screen list.
     public var identifier: String { "share.\(rawValue)" }
@@ -34,6 +34,8 @@ public enum ShareMenu {
         public var isGuest: Bool
         public var isBookmarked: Bool
         public var isFavorite: Bool
+        /// The page is in Save for Later.
+        public var isSaved: Bool
         /// The page has an http(s) address a phone or a QR code can carry (`PageQRCode.payload`).
         public var hasAddress: Bool
         /// The names of the phones connected now, sorted.
@@ -45,12 +47,13 @@ public enum ShareMenu {
         public var infuse: Bool
 
         public init(
-            isGuest: Bool = false, isBookmarked: Bool = false, isFavorite: Bool = false, hasAddress: Bool = true,
-            phones: [String] = [], youTube: Bool = false, infuse: Bool = false
+            isGuest: Bool = false, isBookmarked: Bool = false, isFavorite: Bool = false, isSaved: Bool = false,
+            hasAddress: Bool = true, phones: [String] = [], youTube: Bool = false, infuse: Bool = false
         ) {
             self.isGuest = isGuest
             self.isBookmarked = isBookmarked
             self.isFavorite = isFavorite
+            self.isSaved = isSaved
             self.hasAddress = hasAddress
             self.phones = phones
             self.youTube = youTube
@@ -62,6 +65,8 @@ public enum ShareMenu {
     public enum Note: Equatable, Sendable {
         /// Guest keeps no bookmarks.
         case guest
+        /// Guest keeps nothing for later either.
+        case guestSaved
         /// Remove Bookmark on a favourite: the favourite goes too, since a favourite is a bookmark.
         case alsoFavorite
         /// The page is not a web page (no http or https address).
@@ -96,11 +101,17 @@ public enum ShareMenu {
             ? [
                 Item(.addBookmark, isEnabled: false, note: .guest),
                 Item(.addToFavorites, isEnabled: false, note: .guest),
+                Item(.saveForLater, isEnabled: false, note: .guestSaved),
             ]
             : [
                 context.isBookmarked
                     ? Item(.removeBookmark, note: context.isFavorite ? .alsoFavorite : nil) : Item(.addBookmark),
                 context.isFavorite ? Item(.removeFromFavorites) : Item(.addToFavorites),
+                // Save for Later keeps a web address to open again, as Safari's Reading List does.
+                context.isSaved
+                    ? Item(.removeFromSaveForLater)
+                    : Item(
+                        .saveForLater, isEnabled: context.hasAddress, note: context.hasAddress ? nil : .notWebPage),
             ]
         let send: [Item] = [
             Item(

@@ -15,7 +15,9 @@
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
 //   state and sends one digit per key; Profiles adds, renames, copies into and deletes a profile, and
 //   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
-//   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
+//   file and edits, exports and deletes favourites (checkBookmarks); Type's address field fills
+//   with the TV's address on a tap, and an edited one sent with Open loads on the TV, while over a
+//   private tab it stays empty (checkEditAddress, e2e-address.mts); and outside the quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), My Filters:
 //   rules saved from the phone block and hide on a test page, a list added by address blocks,
@@ -53,6 +55,7 @@ import { checkManage, checkManagePIN, deleteFromPhone, makeRoom } from './e2e-pr
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
+import { checkEditAddress } from './e2e-address.mts';
 import { bundleID } from '../bundle-id.mts';
 import { cleanUp } from './e2e-secure-cleanup.mts';
 
@@ -754,6 +757,8 @@ timing.section('secure transport');
     timing.section('profiles on the phone');
     await checkManage({ page, watcher, check });
     await checkBookmarks(page);
+    timing.section('the address from the phone');
+    await checkEditAddress({ page, watcher, check, origin: loaderOrigin });
     if (!quick) {
       timing.section('the Library');
       await checkLibrary({ page, watcher, check, origin: loaderOrigin });
@@ -1099,7 +1104,7 @@ async function checkBackupRestore() {
   // The block lists' section is three keys of the file: the choices, My Filters and the lists added by address.
   check('Back Up gives a JSON file named for the profile and the day, with the chosen sections, the favourite and the tab',
     /^WebBrowser-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.json$/.test(name) && file.format === 'web-browser-profile-backup'
-      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'customLists', 'myFilters', 'settings', 'tabs', 'website'])
+      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'customLists', 'myFilters', 'savedPages', 'settings', 'tabs', 'website'])
       && bookmarks.some((b) => b.url === onTV) && tabs.some((t) => t.url === onTV),
     `${name}, ${text.length} bytes in ${Date.now() - made} ms, ${JSON.stringify(sections)}`);
   check('the file holds no pairing, credential or cookie', ![b64url(secret), b64url(code), 'pairedPhones',

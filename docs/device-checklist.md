@@ -305,6 +305,16 @@ Record the tvOS build (Settings > General > About) with every result.
     double `Play/Pause twice over page media: the toolbar`. In a profile
     with Hide What's Playing on, two presses only pause and play: record
     that it stays so.
+22f. **The link menu.** In a private tab on `/link-actions` (page 13i), in
+    smart focus: hold Select on Target one. The menu shows the link's
+    address and opens only once Select is let go; no row runs by itself.
+    Open in New Private Tab opens `Link target one` after the tab; Back
+    returns. With the pointer on the second link (its text in a shadow
+    root), hold Select: the same menu, `n=two`. On the script link and on
+    the button the hold switches the page as before. On a real site's
+    article list, hold Select on a headline: the address is the
+    article's. The phone's screen list shows the menu's rows and presses
+    one; over a private tab it shows no link name or address.
 
 ## Look and language
 
@@ -693,6 +703,16 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     document" in `sample.pdf`. Note how much memory the web content process
     takes on a large scanned file (Xcode's Debug Navigator, or the log if
     the process ends).
+72. **Text in Pictures on the TV.** Install with agent access, open test
+    page 13j (`/vision?kind=canvas`, then `image`, `webgl`, `small`) in a
+    normal tab, and run `mise run wb -- vision --width 960` five times on
+    each: note the recognize times, the first included, and the footprint
+    before, at its peak and after
+    ([research](research/2026-11-16-vision-smart-focus.md)). Then turn on
+    Settings > Siri Remote > Text in Pictures and on the canvas page press
+    Up from All test pages: note how long the highlight takes to reach
+    Quit, then Up and Select (the title reads `clicked=High Scores`). Turn
+    the setting off again.
 
 ## Results
 

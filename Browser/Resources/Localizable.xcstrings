@@ -189,6 +189,17 @@
         }
       }
     },
+    "%@ behind live" : {
+      "comment" : "A live stream's position",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı yayının %@ gerisinde"
+          }
+        }
+      }
+    },
     "%@ deleted." : {
       "localizations" : {
         "tr" : {
@@ -2483,6 +2494,16 @@
         }
       }
     },
+    "Choose Save for Later in Share to keep a page here to read or watch later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfayı sonra okumak ya da izlemek üzere burada saklamak için Paylaş'tan Sonraya Kaydet'i seçin."
+          }
+        }
+      }
+    },
     "Classic" : {
       "comment" : "Accent color name: white",
       "localizations" : {
@@ -3000,6 +3021,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kullanıcı Betiği Okunamadı"
+          }
+        }
+      }
+    },
+    "Couldn't save Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet kaydedilemedi"
           }
         }
       }
@@ -4200,6 +4231,16 @@
         }
       }
     },
+    "Guest keeps no pages for later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir sonrası için sayfa saklamaz"
+          }
+        }
+      }
+    },
     "HTTPS-Only" : {
       "localizations" : {
         "tr" : {
@@ -5040,6 +5081,17 @@
         }
       }
     },
+    "Live" : {
+      "comment" : "A live stream at its newest point",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "tr" : {
@@ -5097,6 +5149,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manifest sürümü %lld desteklenmiyor."
+          }
+        }
+      }
+    },
+    "Mark as Read" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okundu Olarak İşaretle"
+          }
+        }
+      }
+    },
+    "Mark as Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmadı Olarak İşaretle"
           }
         }
       }
@@ -5871,6 +5943,17 @@
         }
       }
     },
+    "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir bağlantıda bağlantının seçeneklerini açar: yeni sekmede açma, yer imi ekleme, telefona gönderme. Başka yerde bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
+          }
+        }
+      }
+    },
     "Once the page is ready" : {
       "localizations" : {
         "tr" : {
@@ -5918,6 +6001,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yalnızca bu Apple TV'de, başka yerde iCloud'dan kaldırıldı: %@."
+          }
+        }
+      }
+    },
+    "Only web pages can be saved for later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca web sayfaları sonraya kaydedilebilir"
           }
         }
       }
@@ -5988,6 +6081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Infuse'da Aç"
+          }
+        }
+      }
+    },
+    "Open in New Private Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Özel Sekmede Aç"
           }
         }
       }
@@ -7206,6 +7309,16 @@
         }
       }
     },
+    "Remove from Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet'ten Kaldır"
+          }
+        }
+      }
+    },
     "Remove from Start Page" : {
       "localizations" : {
         "tr" : {
@@ -7263,6 +7376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerden kaldırıldı"
+          }
+        }
+      }
+    },
+    "Removed from Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet'ten kaldırıldı"
           }
         }
       }
@@ -7611,6 +7734,36 @@
         }
       }
     },
+    "Save for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet"
+          }
+        }
+      }
+    },
+    "Save for Later is full. Remove a page to save another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya Kaydet dolu. Başka bir sayfa kaydetmek için birini kaldırın."
+          }
+        }
+      }
+    },
+    "Saved for Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraya kaydedildi"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "tr" : {
@@ -7950,6 +8103,16 @@
         }
       }
     },
+    "Show All" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü Göster"
+          }
+        }
+      }
+    },
     "Show All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -7996,6 +8159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuyucuyu Göster"
+          }
+        }
+      }
+    },
+    "Show Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmamışları Göster"
           }
         }
       }
@@ -8198,6 +8371,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklamı Atla"
+          }
+        }
+      }
+    },
+    "Skip Back 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye Geri Atla"
+          }
+        }
+      }
+    },
+    "Skip Forward 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye İleri Atla"
           }
         }
       }
@@ -8520,17 +8713,6 @@
         }
       }
     },
-    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
-          }
-        }
-      }
-    },
     "Sync with iCloud" : {
       "localizations" : {
         "tr" : {
@@ -8618,6 +8800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bundan küçük yazılar bu boyuta büyütülür."
+          }
+        }
+      }
+    },
+    "Text in Pictures" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resimlerdeki Metin"
           }
         }
       }
@@ -9845,6 +10037,16 @@
         }
       }
     },
+    "Unread" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmadı"
+          }
+        }
+      }
+    },
     "Up at the Top" : {
       "comment" : "Remote Controls Guide: an input",
       "localizations" : {
@@ -9886,12 +10088,45 @@
         }
       }
     },
+    "Use Click Only" : {
+      "comment" : "The link menu's row that switches this page to the pointer that only clicks",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklamayı Kullan"
+          }
+        }
+      }
+    },
+    "Use Pointer" : {
+      "comment" : "The link menu's row that switches this page to the pointer",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci Kullan"
+          }
+        }
+      }
+    },
     "Use Reader Automatically" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuyucuyu Otomatik Kullan"
+          }
+        }
+      }
+    },
+    "Use Smart Focus" : {
+      "comment" : "The link menu's row that switches this page back to smart focus",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odağı Kullan"
           }
         }
       }
@@ -10190,6 +10425,16 @@
         }
       }
     },
+    "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odak gidecek bir şey bulamadığında sayfanın tuvallerindeki, resimlerindeki ve oynatıcılarındaki metni okur; böylece oralarda çizilmiş düğmeler vurgulanabilir. Metin Apple TV'de okunur ve hiçbir şey saklanmaz. Böyle bir sayfadaki ilk hareket yaklaşık bir saniye sürer."
+          }
+        }
+      }
+    },
     "Which favorite?" : {
       "localizations" : {
         "tr" : {
@@ -10328,6 +10573,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnternete Bağlı Değilsiniz"
+          }
+        }
+      }
+    },
+    "You have read every page you saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydettiğiniz her sayfayı okudunuz."
           }
         }
       }

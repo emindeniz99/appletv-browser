@@ -24,7 +24,8 @@ import Foundation
 public enum BackupSection: String, CaseIterable, Codable, Sendable, Comparable {
     /// The profile's own settings (`BackupSettings.rules`).
     case settings
-    /// Bookmarks and favourites.
+    /// Bookmarks and favourites, and Save for Later beside them (`BackupContents.savedPages`), as
+    /// Safari keeps its Reading List with its bookmarks.
     case bookmarks
     /// Per-site zoom, This Site's choices, and the sites with ad blocking, cookie banners or
     /// tracking-parameter removal off.
@@ -58,6 +59,8 @@ public enum BackupSection: String, CaseIterable, Codable, Sendable, Comparable {
 public enum BackupKeys {
     /// `LibraryStore`: `[Bookmark]`, which `BackupBookmark` mirrors field for field.
     public static let bookmarks = "library.bookmarks"
+    /// `LibraryStore`: Save for Later (`SavedPageRows`), in the bookmarks' section.
+    public static let savedPages = "library.savedPages"
     /// `BrowserSettings`.
     public static let siteZooms = "settings.siteZoomList"
     public static let sitePreferences = "settings.sitePreferences"
@@ -336,6 +339,9 @@ public struct BackupMyFilters: Codable, Equatable, Sendable {
 public struct BackupContents: Codable, Equatable, Sendable {
     public var settings: [String: BackupValue]?
     public var bookmarks: [BackupBookmark]?
+    /// In the bookmarks' section, with `bookmarks`; nil in a file made before Save for Later, and
+    /// a restore of such a file leaves the saved pages alone.
+    public var savedPages: [SavedPage]?
     public var website: BackupWebsite?
     public var blockLists: [String: Bool]?
     /// In the block lists' section, with `blockLists`; nil in a file made before they were.
@@ -352,7 +358,8 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case settings, bookmarks, website, blockLists, myFilters, customLists, addOns, tabs, history, video
+        case settings, bookmarks, savedPages, website, blockLists, myFilters, customLists, addOns, tabs, history
+        case video
     }
 
     public init(from decoder: any Decoder) throws {
@@ -377,6 +384,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
             if read.dropped > 0 { unreadable[.settings, default: 0] += read.dropped }
         }
         bookmarks = list(.bookmarks, .bookmarks, BackupBookmark.self)
+        savedPages = list(.savedPages, .bookmarks, SavedPage.self)
         website = section(.website, .website, BackupWebsite.self)
         if let dropped = website?.unreadable, dropped > 0 { unreadable[.website, default: 0] += dropped }
         if let read = section(.blockLists, .blockLists, LossyDictionary<Bool>.self) {
@@ -397,7 +405,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public var sections: Set<BackupSection> {
         var present = Set(unreadable.keys)
         if settings != nil { present.insert(.settings) }
-        if bookmarks != nil { present.insert(.bookmarks) }
+        if bookmarks != nil || savedPages != nil { present.insert(.bookmarks) }
         if website != nil { present.insert(.website) }
         if blockLists != nil || myFilters != nil || customLists != nil { present.insert(.blockLists) }
         if addOns != nil { present.insert(.addOns) }
@@ -411,7 +419,10 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public func only(_ sections: Set<BackupSection>) -> BackupContents {
         var copy = BackupContents()
         if sections.contains(.settings) { copy.settings = settings }
-        if sections.contains(.bookmarks) { copy.bookmarks = bookmarks }
+        if sections.contains(.bookmarks) {
+            copy.bookmarks = bookmarks
+            copy.savedPages = savedPages
+        }
         if sections.contains(.website) { copy.website = website }
         if sections.contains(.blockLists) {
             copy.blockLists = blockLists

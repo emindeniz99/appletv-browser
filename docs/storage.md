@@ -132,7 +132,8 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | --- | --- |
 | Settings | keep, one plain key per setting |
 | Search engines of the user's and changed keywords, 20 engines | keep, `settings.searchEngines`, 3 KB share |
-| Bookmarks and favourites, up to 10,000 | keep, `library.bookmarks`, rows (`BookmarkRows`), 328 KB share as stored |
+| Bookmarks and favourites, up to 10,000 | keep, `library.bookmarks`, rows (`BookmarkRows`), 304 KB share as stored |
+| Save for Later, up to 500 pages: address, title, when saved and when read ([Save for Later](#save-for-later)) | keep, `library.savedPages`, rows (`SavedPageRows`), 24 KB share as stored |
 | History, at most 5,000 pages, the page visited longest ago going first | churn, `history` (cold), and hot, `hot` and `top` ([History: hot and cold](#history-hot-and-cold)) |
 | The full tab session, every normal tab, with its Back and Forward list, session storage and Tab History tree while the session's blob stays in its share | churn, `tabs` |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | churn, `positions` |
@@ -410,7 +411,8 @@ them. The churn suite's shares are in [The churn suite](#the-churn-suite):
 
 | Share | Items | Bytes | Largest item |
 | --- | --- | --- | --- |
-| Bookmarks, as stored (rows, sealed) | 10,000 | 328 KB | 2 KB as JSON |
+| Bookmarks, as stored (rows, sealed) | 10,000 | 304 KB | 2 KB as JSON |
+| Save for Later, as stored (rows, sealed) | 500 | 24 KB | 2 KB as JSON |
 | Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 8 KB | 320 bytes |
 | This Site's choices | 200 | 8 KB | 320 bytes |
@@ -493,7 +495,9 @@ take about 1 KB.
 My Filters and the lists added by address took 36 KB on 2026-11-10, and
 the total went from 400 to 436 KB: every share was sized for what it
 holds, and the bookmarks' 328 KB was then what 1,500 typical bookmarks
-took as JSON, so nothing could give room. 436 KB still leaves 76 KB under the warning.
+took as JSON, so nothing could give room. Save for Later's 24 KB came out
+of the bookmarks' share on 2026-11-15, when 10,000 typical bookmarks took
+227 KB of its 328 as rows; 304 KB still holds them. 436 KB still leaves 76 KB under the warning.
 My Filters is one record (`MyFilters`, one-letter keys): the text, its
 switch and the digest of the text in use. uBlock Origin's and AdGuard's
 own rules are usually a few KB, tens to a few hundred rules of about 40
@@ -569,6 +573,44 @@ largest keys to the diagnostics log and cuts the fallback to the selected
 tab for the rest of the run (`DefaultsSize`, `TabManager.shrinkFallback`).
 Since the app's own shares stay under 400 KB, the log line is what tells
 which key grew.
+
+## Save for Later
+
+Each profile keeps its own Save for Later in its keep suite beside the
+bookmarks (`library.savedPages`, `SavedPages` and `SavedPageRows` in
+BrowserCore, `storedSavedPages` in BrowserStore), newest saved first, as
+rows with one-letter keys: `n` the id (a `BookmarkID` number), `u` the
+address, `t` the title, `d` when it was saved and `r` when it was read,
+left out while unread. A page is one row per address
+(`URL.normalizedForComparison`, as the bookmarks compare): saving it
+again puts it first, unread, with the new title. Only http and https
+addresses with a host are kept (`BookmarkFile.webURL`).
+
+- **The share.** 24 KB as stored and 500 pages, counted compressed as the
+  bookmarks' share is (`ListJSON.measuredSize`). 500 typical pages fit
+  (`SavedPagesTests.typicalPagesFit`); articles' addresses compress worse
+  than a bookmark's, so a long list stops at the bytes first. Past the
+  share a new page is refused with a toast ("Save for Later is full") and
+  nothing saved is dropped, as for a bookmark.
+- **Read.** Opening a page from the list or the start page's shelf marks
+  it read, as Safari marks a Reading List item; Mark as Read and Mark as
+  Unread set it by hand. The shelf shows the unread pages only.
+- **Guest** keeps none (its defaults are in memory, and Share's row is
+  dimmed). A page saved from a private tab is kept like a bookmark made
+  there ([`privacy.md`](privacy.md#private-tabs)).
+- **No offline copy.** Only the address and title are kept; the page is
+  fetched again when it is opened. Safari's Reading List can keep a copy
+  for offline reading; a TV is always on the network, and a copy would
+  have to live in Caches, which tvOS empties.
+- **Backups and iCloud.** A backup carries the pages in the Bookmarks &
+  Favorites section (`savedPages` beside `bookmarks`, [Backup](#backup)),
+  as Safari keeps its Reading List with its bookmarks. A file made before
+  Save for Later has no `savedPages`, and a restore of it, Replace
+  included, leaves the pages alone. iCloud carries them in a key of their
+  own, `webbrowser.p.<id>.savedPages` ([iCloud](#icloud)), so that a
+  build from before it, which does not know the key, leaves it alone. A
+  field added to the bookmarks' unit would have been dropped by such a
+  build each time it wrote its own bookmark change.
 
 ## Userscripts and extensions
 
@@ -725,7 +767,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Section | On by default | What it holds | Where it comes from |
 | --- | --- | --- | --- |
 | Settings | yes | the profile's own settings that differ from the defaults: 36 keys, each with the values Settings offers, the search engines among them | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
-| Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
+| Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record, and Save for Later's pages with when each was saved and read | `library.bookmarks`, `library.savedPages` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
 | Block Lists | yes | which lists the profile turned on or off, My Filters' text and switch, the lists added by address | `blocking.lists` (the profile's choices only), `blocking.myFilters` (not which text last converted, the device's business), `blocking.customLists` |
 | Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values, their network rules (`dynamic` and `rulesets`), and their registered content scripts and menu items (a restored extension hears no `onInstalled`, so it would not make them again); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:`, `extension-rules:` and `extension-host:` owners) |
@@ -898,7 +940,7 @@ would take a suite past it ([The size guard](#the-size-guard)).
 
 | Suite | Holds | Written | Cap | Trimmed |
 | --- | --- | --- | --- | --- |
-| `<bundle id>.p.<id>.keep` | settings, bookmarks and favourites, per-site settings and lists, search engines, My Filters, lists added by address, per-site CSS and hidden elements, the add-on records (name, version, install address, SHA-256 digests, switches), which block lists are on, the fallback tabs | rarely, when the user changes something | 450 KB | never |
+| `<bundle id>.p.<id>.keep` | settings, bookmarks and favourites, Save for Later, per-site settings and lists, search engines, My Filters, lists added by address, per-site CSS and hidden elements, the add-on records (name, version, install address, SHA-256 digests, switches), which block lists are on, the fallback tabs | rarely, when the user changes something | 450 KB | never |
 | `<bundle id>.p.<id>.churn` | history (cold), open tabs with their Back and Forward lists, video positions, subtitle delays, subtitle files from the phone | often; history at each merge | 450 KB | each list inside its own share, oldest first |
 | `<bundle id>.p.<id>.hot` | history (hot) and Frequently Visited as of the last merge | a second after each visit | 64 KB | hot's oldest rows past its share are left out of what is written; merged into cold before that |
 | `<bundle id>.p.<id>.addondata` | what userscripts and extensions store | when an add-on writes | 400 KB | never; a write past it is refused |
@@ -1272,7 +1314,7 @@ and was already a `CompactBlob` codec.
   [Tab history](#tab-history)), which is what the tabs' share is for.
   Subtitle files from the phone fill their 48 KB with two or three films.
 - 10,000 typical bookmarks took 227 KB as rows sealed with LZMA, of the
-  share's 328 KB (`DefaultsBudgetTests`); as columns they took 204 KB.
+  share's 304 KB (`DefaultsBudgetTests`); as columns they took 204 KB.
 - Over 5,000 pages, a search that matches nothing took 11 ms and
   Frequently Visited 32 ms in the Debug build of the tests on the Mac.
 
@@ -1573,7 +1615,22 @@ is read.
 5. Update the table above and [What lives where](#what-lives-where).
 
 A new optional field, a new key, or a new enum value that reads as a
-fallback ([Blobs](#blobs)) is not a change of format and needs no step. The
+fallback ([Blobs](#blobs)) is not a change of format and needs no step.
+
+**Save for Later (2026-11-15): no step.** It is a new key in the keep
+suite (`library.savedPages`), a new optional section field in a backup
+(`savedPages`, read as absent from older files) and a new iCloud key, so
+no stored format changed: `storage.format` stays 2, `BackupFile` stays
+version 1 and `ICloudRecords` stays `v` 1. A build from before it reads
+none of the three and writes none over them: a keep suite keeps a key no
+code reads, an older restore ignores the unknown field, and an older
+build skips the unknown iCloud key (`ICloudKeys.parse`). Its rows carry
+their own version (`SavedPageRows.version`, 1), so a later change to
+them is read as newer and kept, never written over
+([Missing, damaged, newer](#missing-damaged-newer)). The bookmarks' share
+gave Save for Later 24 KB of its bytes; no stored bookmark is touched by
+that, and a list already past 304 KB keeps every bookmark and refuses
+only a new one. The
 two keys of [The old keys](#the-old-keys), which every launch deletes, came
 before steps existed.
 
@@ -1683,7 +1740,7 @@ never ran under the old wildcard profile and was removed (`960adbc`).
 
 ### What goes
 
-Each profile has six keys. Every key starts with `webbrowser.`, the app's
+Each profile has seven keys. Every key starts with `webbrowser.`, the app's
 one top-level name, so another app given the same App ID later cannot
 clash with it (ROADMAP); the app never reads or writes a key outside it.
 
@@ -1695,6 +1752,7 @@ clash with it (ROADMAP); the app never reads or writes a key outside it.
 | Website settings | `….website` | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off and tracking parameters kept |
 | Add-ons | `….addOns` | the userscript and extension records (name, version, address or file name, SHA-256 digests, switches) and the per-site CSS and hidden elements |
 | Bookmarks | `….bookmarks` | bookmarks and favourites as the keep suite's rows (`BookmarkRows`), icon records included; the icon images stay in Caches |
+| Save for Later | `….savedPages` | the saved pages as the keep suite's rows (`SavedPageRows`), read marks included |
 
 Never in iCloud: history, tabs (the fallback tabs too), video positions,
 subtitle delays and files, add-on code, what add-ons store, cookies and
@@ -1724,10 +1782,10 @@ The app holds itself to 900 KB and 1,000 keys under its name
 included, so a count on Apple's side a little different from ours never
 reaches the quota. A profile's units are a few KB except the bookmarks:
 1,500 real bookmarks take about 50 KB as stored, 10,000 up to the keep
-share's 328 KB. Five profiles at the keep suite's 436 KB could not fit, so
+share's 304 KB. Five profiles at the keep suite's 436 KB could not fit, so
 units go in a fixed order: the default profile first, then the others in
 the list's order; within a profile, the profile record, settings, block
-lists, website settings, add-ons, then bookmarks. A unit that would pass
+lists, website settings, add-ons, bookmarks, then Save for Later. A unit that would pass
 the budget is not written, and its copy in iCloud, if there is one, stays
 as it was, out of date. Settings > iCloud names each unit left out ("No
 room in iCloud for Bookmarks of profile 2"), and the log says it once per

@@ -45,7 +45,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case restoreTabs, tabSwitchMedia
     case blockAds
     case cursorSpeed, scrollSpeed, arrowButtons, touchSurface, edgeScrolling, snapToLinks, pageHover
-    case tapToClick, trustedClicks
+    case tapToClick, trustedClicks, pictureText
     case clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
 
     /// The key `BrowserSettings` stores it under.
@@ -75,7 +75,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds: .adBlocking
         case .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .edgeScrolling, .snapToLinks, .pageHover,
-            .tapToClick, .trustedClicks:
+            .tapToClick, .trustedClicks, .pictureText:
             .siriRemote
         case .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies: .privacy
         }

@@ -206,7 +206,7 @@ public enum RemoteCommand: Sendable, Equatable {
             self = .bookmarks(transfer)
         case "export":
             self = .bookmarks(.export)
-        case "lib", "bm", "hist", "web":
+        case "lib", "bm", "saved", "hist", "web":
             guard let command = LibraryCommand(message) else { return nil }
             self = .library(command)
         case "backup", "restore":

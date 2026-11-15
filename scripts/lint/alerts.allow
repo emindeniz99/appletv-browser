@@ -1,5 +1,9 @@
 # System alerts the lint would refuse, kept on purpose; checked by scripts/lint/alerts.py:
 # path | the line, trimmed. Each entry covers one occurrence; the comment above it says why.
-# None today (2026-11-12): every alert's titles are the app's words or marked as the page's
+# Every other alert's titles are the app's words or marked as the page's
 # (`SystemAlertPress.markPageWords`), and the questions only the Siri Remote may answer are SwiftUI
 # views with `tvOnly.` identifiers.
+
+# The link menu's rows (C5): `title(of:)` returns only `String(localized:)` literals, one per
+# `LinkActions.Row`, so the buttons carry the app's words and a phone may list them.
+Browser/Browser/BrowserViewController.swift | let action = UIAlertAction(title: Self.title(of: row), style: .default) { [weak self, weak tab] _ in

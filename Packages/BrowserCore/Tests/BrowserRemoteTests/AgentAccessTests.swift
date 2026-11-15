@@ -8,7 +8,7 @@ import Testing
         let messages: [[String: Any]] = [
             ["t": "ui"], ["t": "ui", "all": true], ["t": "press", "id": "sidebar.settings"],
             ["t": "press", "label": "Settings", "index": 1], ["t": "key", "key": "playpause"],
-            ["t": "key", "key": "menu"],
+            ["t": "key", "key": "menu"], ["t": "vision"], ["t": "vision", "level": "fast", "width": 960],
         ]
         for message in messages {
             #expect(RemoteCommand(message) == nil, "an ordinary pairing must never read \(message)")
@@ -30,6 +30,11 @@ import Testing
         #expect(RemoteCommand(["t": "key", "key": "playpause"], agentAccess: true) == .agent(.key(.playPause)))
         // A clickpad tap, which the simulator cannot send (Tap to Click's UI tests).
         #expect(RemoteCommand(["t": "key", "key": "tap"], agentAccess: true) == .agent(.key(.tap)))
+        // Vision's text on the page: accurate at the page's own width unless asked otherwise.
+        #expect(RemoteCommand(["t": "vision"], agentAccess: true) == .agent(.vision(fast: false, width: nil)))
+        #expect(
+            RemoteCommand(["t": "vision", "level": "fast", "width": 960], agentAccess: true)
+                == .agent(.vision(fast: true, width: 960)))
         // The phone's own commands still work with access on.
         #expect(RemoteCommand(["t": "c"], agentAccess: true) == .click)
     }
@@ -52,6 +57,9 @@ import Testing
             ["t": "press"], ["t": "press", "id": ""], ["t": "press", "id": 3], ["t": "press", "id": "a", "index": -1],
             ["t": "press", "id": "a", "index": 5_000], ["t": "press", "label": String(repeating: "a", count: 2_049)],
             ["t": "key"], ["t": "key", "key": "select"], ["t": "key", "key": "home"],
+            // A level Vision has no name for, and widths no snapshot is taken at.
+            ["t": "vision", "level": "best"], ["t": "vision", "width": 10], ["t": "vision", "width": 10_000],
+            ["t": "vision", "width": "960"],
         ]
         for message in bad { #expect(RemoteCommand(message, agentAccess: true) == nil, "\(message)") }
     }

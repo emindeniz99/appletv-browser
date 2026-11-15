@@ -544,6 +544,21 @@ three directions of the
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
+- **The address field works as Safari's address bar on the iPhone**
+  (owner, 2026-11-15). While it is empty it shows the site on the TV
+  (`example.com`) where it would show "Address or search". A tap puts the
+  page's whole address in it, selected, so typing replaces it and a second
+  tap places the cursor to edit it; ✕ (Clear Text) empties it. Open loads
+  the result in the tab on screen, Open in New Tab in a new one. An address
+  filled in and left as it was follows the next page the TV opens; one
+  being edited is kept. The address is the state's `page`, which the TV
+  already sends: the protocol is unchanged.
+- **A private tab's address never reaches the phone.** The TV sends no
+  `page` while a private tab is on screen, so the pill says "Private tab"
+  without its title, and the address field shows "Address or search" and
+  fills nothing. The address follows the same rule as the title: no
+  separate choice for it (decided 2026-11-15, when the field began to
+  fill). While a profile waits for its PIN there is no `page` either.
 - **Tabs:** the TV's normal tabs (select, close), New Tab, Tab History and
   Library, a sheet with the profile's favourites, bookmarks, history and
   website settings ([The Library on the phone](#the-library-on-the-phone)).
@@ -694,6 +709,7 @@ Phone to TV (`t`), over either transport:
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
 | `key` | `key`: `playpause`, `menu`, `tap`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), closes the panel on top, or a clickpad tap as Tap to Click takes it (the error says why one did nothing) |
+| `vision` | `level` (`accurate`, the default, or `fast`), `width` (64 to 3,840 points; the page's own width by default) | agent access only: reads the current page's text with Vision and answers, in `result`, what it cost and each line with its box in screen points ([research](research/2026-11-16-vision-smart-focus.md)); refused in a private tab |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
@@ -730,7 +746,7 @@ settings' description), `backup`
 (`info`, `ready` and `part`s, or `failed`), `restore` (`preview`,
 `done` or `failed`), `diag` (`ready` and `part`s) and `prof` (`pin`,
 `unlocked`, `preview`, `copied`).
-With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
+With agent access, `ui` answers `ui`, `press`, `key` and `vision`: `text`, and
 `result` or `error`. The answer to a press or key describes the screen 1.5 s
 later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
 scripts send `settle: 0` and then read the screen with `ui` until what they
@@ -1016,7 +1032,7 @@ a profile switch drops it (`import-gone`).
   `duplicates` and is not added. New bookmarks go after the others, in
   the file's order.
 - They are added while the bookmarks fit their share of the defaults
-  budget, 1,500 and 328 KB ([`storage.md`](storage.md#the-keep-suites-shares));
+  budget, 10,000 and 304 KB ([`storage.md`](storage.md#the-keep-suites-shares));
   the rest count as `full` and the panel says "Skipped, storage full".
   Nothing saved is changed or dropped.
 
@@ -1038,17 +1054,19 @@ without room; never an address or a title from a file.
 Tabs > Library (owner, 2026-11-10; branch `feat/phone-library`) is for
 the edits that are slow or impossible with a Siri Remote: many items at
 once, typed addresses, search. The sheet opens on a root list, Favorites,
-Bookmarks, History, Websites, Settings and Add-ons, and each row pushes its page, with Back
+Bookmarks, Save for Later, History, Websites, Settings and Add-ons, and each row pushes its page, with Back
 in the sheet's header; it starts at the root each time it opens. The rows
 are one list in `Library.tsx` (`PAGES`): a new row is one more entry.
 
 **Reading.** The TV answers each read to the phone that asked, never in
 the broadcast state: `{"t":"lib","op":"bookmarks","items":[{"id","title",
 "url","fav"}]}` (every bookmark, in the TV's order), `{"t":"lib","op":
+"saved","items":[{"id","title","url","read","at"}]}` (every page of Save for
+Later, newest saved first; `at` is when it was saved), `{"t":"lib","op":
 "history","q","from","more","items":[{"id","title","url","at"}]}` (`at`
 in seconds since 1970) and `{"t":"lib","op":"websites","items":[{"site",
 "set":[{"k","v"}]}]}`. The state carries `"library": {"bookmarks",
-"history","websites"}`, numbers that change when a list changes on the
+"saved","history","websites"}`, numbers that change when a list changes on the
 TV, whoever changed it (the bookmarks' and history's revisions in
 `LibraryStore`, a hash of the per-site lists); an open page asks for its
 list again then, after a profile switch and when the connection comes
@@ -1067,7 +1085,7 @@ Private tabs write no history, so they never appear.
 favourite or it is not, and the Favorites page is the bookmarks marked
 so, in the start page's order. Both pages search the list on the phone
 (title and address, case and accents ignored; the list is whole, held to
-the bookmarks' 328 KB share). Each row opens its page on the TV with a
+the bookmarks' 304 KB share). Each row opens its page on the TV with a
 tap; its menu has Open in New Tab, Edit…, Make Favorite or Remove from
 Favorites, and Delete (after a question).
 
@@ -1104,6 +1122,18 @@ selection goes in commands of 300. The TV makes the change against the
 bookmarks as they are (`BookmarkBatch` in BrowserCore), sets them once
 (`LibraryStore.apply`) and saves at once, so the start page shows it at
 once. Ids that are gone are left out; when none is left, `bookmark-gone`.
+
+**Save for Later.** The profile's saved pages
+([`storage.md`](storage.md#save-for-later)), whole, newest saved first,
+searched on the phone as the bookmarks are; an unread page says Unread
+under its title. A tap opens the page in the tab on screen and marks it
+read, as opening it from the TV's list does; the row's menu has Open in
+New Tab, Mark as Read or Mark as Unread, and Delete (after a question).
+Show Unread hides the read pages. Select marks many as read or deletes
+them (`{"t":"saved","op":"read","ids","on"}`, `{"t":"saved","op":"delete",
+"ids"}`, at most 300 ids each, `LibraryCommand`); ids that are all gone
+answer `saved-gone`. Pages are saved on the TV, from Share; the phone adds
+none. Guest answers `guest-library`.
 
 **History.** The profile's whole history, in the store. The TV searches
 title and address (case and diacritics ignored, `BrowserStore.historyPage`)
@@ -1570,11 +1600,15 @@ dimmed on the start page). It sends the link under the pointer when the pointer 
 one (in link mode, the ring's element), else the page on screen, to every
 connected phone whose session may see the active profile
 (`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
-`{"t":"sent","url","title","private"}`. A link is an `<a href>` or
-`<area href>` around the element under the pointer, in the main frame or
-a same-origin frame (`SendToPhone.script`, in the pointer world, where
-link mode keeps its ring); a frame from another origin is not searched,
-so there the page goes. Only an `http` or `https` address with a host, at
+`{"t":"sent","url","title","private"}`. The link is found by the link
+menu's rules ([`remote-controls.md`](remote-controls.md#link-actions),
+`LinkActions`): an `<a href>` or `<area href>` around the element under
+the pointer or the highlighted one, out of shadow roots, in the main frame,
+a same-origin frame or, since 2026-11-16, a frame from another origin,
+asked in that frame (before, the page went there, and with the highlight
+in such a frame the main frame's last highlighted link could go). In smart
+focus with no highlight on screen the page goes. The link menu's own Send
+to Phone sends its link the same way. Only an `http` or `https` address with a host, at
 most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
 can be sent to a phone". The toast names the phone ("Sent to iPhone ·
 Safari") or the count, and Share's row says the same before it is

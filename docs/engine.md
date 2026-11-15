@@ -665,6 +665,12 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   under its old key, `settings.touchSurface`, with its old values: `links`
   is Smart Focus). Its default is Smart Focus; putting the pointer back as
   the default is the one line in `BrowserSettings.register`.
+- **Held Select over a link opens the link menu** (`LinkActions`, C5,
+  [`remote-controls.md`](remote-controls.md#link-actions)): the browser asks
+  the page, in the pointer world or a frame's client world, for the link
+  around the highlighted element or the one under the pointer, and opens
+  the menu for an http or https link. Its last row is the switch below;
+  anywhere else the hold makes the switch itself.
 - **Held Select switches this page** (`HeldSelect`): smart focus to the
   pointer, which starts where the highlight was, with a toast naming it
   ("Pointer", or "Click Only" when the site or the profile chose that);
@@ -875,6 +881,25 @@ toast says it. While VoiceOver runs, every page is in smart focus.
 - **Holding an arrow** moves the ring again every 0.16 s after 0.45 s,
   one move at a time; a swipe of 260 touch points along one axis (about a
   fifth of the surface) is one move (`LinkSwipe`).
+- **Text in Pictures** (Settings > Siri Remote, `settings.pictureText`, off
+  by default; 2026-11-16, [research](research/2026-11-16-vision-smart-focus.md)).
+  `linkTargets` also reports the drawn surfaces on screen (`pics`:
+  `<canvas>`, `<img>`, `<svg>`, `<video>`, `<embed>`, `<object>`, at least
+  40 × 16 pixels). With the switch on, a move that finds nothing the page
+  lists that way, or whose next target lies past a drawn surface, reads
+  the screen when such a surface lies that way and no single target covers
+  80% of it (`VisionText.worthReading`); so does Select with no highlight.
+  The highlight a page gets as it opens never reads. A reading
+  (`PageTextRecognizer`) snapshots the web view at one pixel per point and
+  runs Vision's accurate `RecognizeTextRequest` off the main actor, about
+  a second in the simulator. The lines kept (`VisionText.targets`: at most
+  32 characters, at least 10 points tall, inside a surface, not inside a
+  listed target) join the page's targets for `LinkNavigation.step`. The
+  reading (`VisionText.Reading`) lives in memory for that tab, page, scroll
+  position and zoom, 10 s at most; a click on a label ends it for moves.
+  The ring on a label is drawn around its box; Select clicks its middle
+  with the pointer's click, and does nothing while a reading runs. Nothing
+  is logged, kept on disk or sent, private tabs included.
 
 Arrow Buttons does not apply in smart focus, and Snap to Links and the hover
 test are off. The ring moving does not hover its element: until
@@ -4447,6 +4472,17 @@ own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
+- The transport bar has Skip Back 10 Seconds and Skip Forward 10 Seconds
+  (C12), two `transportBarCustomMenuItems` actions after Subtitles and
+  Subtitle Delay (so Up from the progress bar still lands on Subtitles),
+  which AVKit draws as its own buttons. tvOS 27.2's SDK has no visible skip
+  control to switch on: `skippingBehavior` (`.default` or `.skipItem`)
+  and `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what a
+  click on the clickpad's edge does and its indicator, and AVKit already
+  skips 10 s on those clicks. The buttons seek exactly (zero tolerance, as
+  the phone's seek) within `MediaSeek`'s rule, and are added once the item
+  is ready only when it can seek: a live stream with no seekable range gets
+  none.
 - When AVPlayer cannot play the video (the item fails, or fails to play
   to the end), the player shows "Can't Play This Video" with the error's
   own description and the video's host; OK closes the player. A failure
@@ -5065,6 +5101,24 @@ for one focus update, which makes the window forget it
 in a full-screen element that scrolls: on `/page-fullscreen?long=1` (a box
 taller than the screen) the arrows scrolled it to its last line
 (`pfs=scroll&top=…` up to 2894), simulator, 2026-11-08.
+
+**Left and Right skip a full-screen video** (C19,
+[`remote-controls.md`](remote-controls.md#seeking-in-full-screen)). Each
+time `fullscreenState` changes, and when a video reports during full
+screen, the browser asks the page whether the full-screen element shows a
+video (`PageScripts.screenVideo`, in the client world, in the main frame
+and in every frame that reported media, since a player in another origin's
+frame goes full screen inside its own document). While one does, Left and
+Right do not reach the highlight or the pointer: the same script finds the
+video (the full-screen element if it is one, else a video inside it, the
+playing one first, then the largest), keeps it in the client world and
+answers its time, duration and seekable ranges; `MediaSeek.target` in
+BrowserCore picks the time, and `seekScreenVideo` sets `currentTime`. The
+in-page enlarged `blob:` video ([Video](#video)) gets the same, with the
+video that covers most of its frame's viewport. Clicks that arrive while
+one is applied add up. A held arrow takes another step every 0.5 s from
+the display link (`MediaSeek.HeldSkip`), and stops at the release or once
+a step cannot move the video.
 
 In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
 the screen with the box (`pfs=change&element=box`), WebKit's × showed at

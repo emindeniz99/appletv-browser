@@ -36,3 +36,8 @@ Next: check on the Apple TV with the Siri Remote, in All Tabs and in the
 sidebar. If the remote loses the press too, write a test that reproduces
 it before any fix; if it does not, close this as a simulator effect and
 say so here.
+
+Possibly seen again on 2026-11-15, in one `e2e:quick` run on
+`feat/phone-edit-address`: New Tab's held item New Private Tab opened no
+private tab, so the three private-tab checks after it failed too. The
+full `e2e` passed those checks afterwards. Not confirmed as this bug.
