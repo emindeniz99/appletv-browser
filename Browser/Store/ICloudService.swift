@@ -37,7 +37,8 @@ final class ICloudService {
 
     private init(device: UserDefaults = ProfileStorage.device) {
         self.device = device
-        isOn = device.object(forKey: Self.onKey) as? Bool ?? true
+        // On unless turned off; a launch argument's "NO" is a string (`optionalBool`).
+        isOn = device.optionalBool(forKey: Self.onKey) ?? true
     }
 
     // MARK: Starting

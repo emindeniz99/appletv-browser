@@ -1574,7 +1574,7 @@ Roadmap step 11, item 7 (owner, 2026-11-10). Tabs > Library >
 Diagnostics shows the TV's diagnostics log
 ([`storage.md`](storage.md#diagnostics-log)): the build the TV runs
 (Settings > About's), the line count, Reload, Save as File, and Clear Log
-after a question (as Settings > About has it; Guest gets
+after a question (Settings > Advanced has Clear Log too; Guest gets
 `guest-diagnostics`). Then Unexpected Ends, newest first, with time and
 build: the crash marker's lines ("Previous run ended unexpectedly while
 in front", with the build of the run that ended), web content process

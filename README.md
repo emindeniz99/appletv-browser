@@ -211,7 +211,7 @@ listed with its reason in `scripts/lint/concurrency-callbacks.allow`
 
 Engine, page and video failures and a marker per launch go to
 `Library/Caches/Diagnostics/` (at most 256 KB; private tabs' pages are never
-written). Settings > About shows its size and clears it. Copy it off the TV:
+written). Settings > Advanced shows its size and clears it. Copy it off the TV:
 
 ```bash
 xcrun devicectl device copy from --device <apple-tv-udid> \

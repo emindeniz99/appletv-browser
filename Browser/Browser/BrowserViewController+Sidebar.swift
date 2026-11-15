@@ -132,7 +132,8 @@ extension BrowserViewController {
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu)
         toolbarModel.openControl = .share
-        guard AppOpener.canOpen(InfuseLink.probe) else { return }
+        // Share offers no Infuse where it offers YouTube (`ShareMenu.groups`), so the page is not asked.
+        guard !model.context.youTube, AppOpener.canOpen(InfuseLink.probe) else { return }
         Task { [weak self, weak model, weak tab] in
             guard let self, let tab, await infuseLink(for: tab) != nil, tab === currentTab else { return }
             model?.context.infuse = true

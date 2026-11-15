@@ -12,7 +12,8 @@
 //  a row that cannot be pressed dimmed with the reason under it. A page that is saved already gets
 //  Remove Bookmark and Remove from Favorites in the same places, as Safari's share menu does, so
 //  it is unsaved from where it was saved. The Open In rows show only while their app is installed
-//  and the page has something it can open, so the group is often absent.
+//  and the page has something it can open, so the group is often absent. Where Open in YouTube
+//  is offered, Infuse is not.
 //
 
 import Foundation
@@ -39,7 +40,8 @@ public enum ShareMenu {
         public var phones: [String]
         /// The page is a YouTube video and the YouTube app is installed.
         public var youTube: Bool
-        /// Infuse is installed and the page's video has an address it can play.
+        /// Infuse is installed and the page's video has an address it can play. Not offered when
+        /// `youTube` is.
         public var infuse: Bool
 
         public init(
@@ -108,7 +110,9 @@ public enum ShareMenu {
         ]
         var openIn: [Item] = []
         if context.youTube { openIn.append(Item(.openInYouTube)) }
-        if context.infuse { openIn.append(Item(.openInInfuse, note: .withoutSignIn)) }
+        // Where Open in YouTube is offered, Infuse is not: YouTube's streams most likely do not play
+        // there (owner, 2026-11-15).
+        if context.infuse, !context.youTube { openIn.append(Item(.openInInfuse, note: .withoutSignIn)) }
         return [thisPage, send, openIn].filter { !$0.isEmpty }
     }
 

@@ -21,10 +21,18 @@ import Testing
     func openIn() {
         #expect(rows(.init(youTube: true)).last == [.openInYouTube])
         #expect(rows(.init(infuse: true)).last == [.openInInfuse])
-        #expect(rows(.init(youTube: true, infuse: true)).last == [.openInYouTube, .openInInfuse])
         #expect(rows(.init(youTube: true, infuse: true)).count == 3)
         let infuse = ShareMenu.groups(.init(infuse: true)).last?.first
         #expect(infuse?.note == .withoutSignIn, "Infuse must say the site's sign-in does not travel")
+    }
+
+    @Test("Where Open in YouTube is offered, Infuse is not: YouTube's streams most likely do not play there")
+    func youTubeHidesInfuse() {
+        // The owner's decision (2026-11-15): on a YouTube video page Infuse gets a stream it cannot
+        // play, so the YouTube app is the one way out.
+        #expect(rows(.init(youTube: true, infuse: true)).last == [.openInYouTube])
+        // Off YouTube, or without the YouTube app, Infuse is still offered.
+        #expect(rows(.init(youTube: false, infuse: true)).last == [.openInInfuse])
     }
 
     @Test("A saved page gets Remove in the same place, as in Safari, so it is unsaved from where it was saved")

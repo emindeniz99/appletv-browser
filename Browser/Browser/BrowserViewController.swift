@@ -311,8 +311,10 @@ final class BrowserViewController: UIViewController {
         return hold
     }()
 
-    private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
+    /// Play/Pause's tap; it waits for the hold (`playPauseHold`) to fail, and measures its press
+    /// (`handlePlayPauseTap`).
+    private lazy var playPauseTap: TimedPressTap = {
+        let tap = TimedPressTap(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -322,7 +324,7 @@ final class BrowserViewController: UIViewController {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handlePlayPauseHold(_:)))
         hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         hold.allowedTouchTypes = []
-        hold.minimumPressDuration = 0.6
+        hold.minimumPressDuration = PlayPauseHold.minimumPressDuration
         return hold
     }()
 
@@ -1257,10 +1259,20 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { stepPlayPauseCycle() }
     }
 
-    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
-    /// session command), this one is the second of a double press: the toolbar comes up as for any
-    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    /// The remote's Play/Pause press, once the hold has failed. A press that lasted the hold's
+    /// minimum is a hold all the same, as if the hold had fired: the hold's timer runs on the main
+    /// thread, and on a busy launch it fired after the press ended (`PlayPauseHold.isHold`,
+    /// docs/bugs/2026-11-15-held-play-pause-read-as-tap.md). Right after a press that went to the
+    /// page's media (a media session command), a tap is the second of a double press: the toolbar
+    /// comes up as for any press, and the first press's pause or play is put back
+    /// (`MediaDoublePress`).
     @objc private func handlePlayPauseTap() {
+        let lasted = playPauseTap.pressDuration
+        if PlayPauseHold.isHold(pressLasted: lasted) {
+            PressLog.note("Play/Pause tap lasted " + String(format: "%.2f", lasted ?? 0) + " s: a hold")
+            performPlayPauseHold()
+            return
+        }
         if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
             Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
             mediaSessionTab?.undoMediaSessionCommand(first)
@@ -1348,7 +1360,14 @@ final class BrowserViewController: UIViewController {
         PressLog.note(
             "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
                 + (isMediaPlaying ? "yes" : "no"))
-        guard gesture.state == .began, presentedViewController == nil else { return }
+        guard gesture.state == .began else { return }
+        performPlayPauseHold()
+    }
+
+    /// What a held Play/Pause does, from the hold or from a press the tap took that lasted as long
+    /// (`handlePlayPausePress`).
+    private func performPlayPauseHold() {
+        guard presentedViewController == nil else { return }
         // The Remote Controls Guide says both cases from the same rule (`ControlsGuide`). The
         // toolbar is not presented, so the media plays on under it.
         if PlayPauseHold.action(isMediaPlaying: isMediaPlaying) == .toolbarOverMedia {
