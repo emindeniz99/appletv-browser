@@ -191,8 +191,12 @@ nonisolated final class ProfileTests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any).matching(firstPage).firstMatch.waitForExistence(timeout: 5),
             "Settings' first page after Back in Profiles")
+        // Settings closes back to the sidebar it was opened from (DESIGN.md, The sidebar; stage 6b),
+        // and Play/Pause, the cycle's last step, returns to the page.
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: Self.surface, "the page after Settings")
+        XCTAssertTrue(ToolbarPath.waitForSidebar(app), "Settings did not close back to the sidebar")
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: Self.surface, "the page after the sidebar")
 
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
