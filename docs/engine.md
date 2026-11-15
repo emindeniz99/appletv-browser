@@ -1376,7 +1376,10 @@ footprint, 20 to 29 MB of it still held after All Tabs closed (the scrolled
 lazy grid: 18 to 21 MB, 10 to 13 held); and every card's site icon was requested when the screen
 opened (`FaviconView` loads in `.task`), where the lazy grid asks only for
 the cards it makes. Page pictures are in memory either way (`BrowserTab.snapshot`,
-640 points wide, only for tabs shown since launch). On the Apple TV the costs
+640 points wide). Before 2026-11-15 only tabs shown since launch had one; now
+each normal tab's latest picture is also kept in the profile's Caches and read
+back at launch, so the cards show them from the first frame after a restart
+([`storage.md`](storage.md#tab-history)). On the Apple TV the costs
 would be larger; the TV was not measured.
 
 The grid's scroll view is masked at its top edge and not its sides or foot:
@@ -2001,8 +2004,9 @@ History and Settings pinned at the bottom.
   New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
   sidebar stays open.
 - **The picture behind.** The focused tab's saved picture
-  (`BrowserTab.snapshot`) shows large in the dimmed area, from x 700 to the
-  trailing safe area, under where the toolbar will sit. The current tab
+  (`BrowserTab.snapshot`, kept across restarts for normal tabs:
+  [`storage.md`](storage.md#tab-history)) shows large in the dimmed area,
+  from x 700 to the trailing safe area, under where the toolbar will sit. The current tab
   shows none, since its page is the one under the sidebar, and a tab
   without a picture shows nothing there.
 - **The held menu** on a tab row: Close Tab, Close Other Tabs, Move (with

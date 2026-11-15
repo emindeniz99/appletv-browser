@@ -163,6 +163,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Fine to lose | Where |
 | --- | --- |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
+| Each normal tab's latest picture and Tab History's page snapshots | `Library/Caches/Profiles/<id>/TabSnapshots` ([Tab history](#tab-history)) |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/Profiles/<id>/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine, for every profile together: profiles with the same lists on share one set ([engine.md](engine.md#block-lists-and-profiles)) | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
@@ -210,7 +211,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
 | The profiles list, the paired phones' details, the phone remote's switches, block list fetch state | `Library/Preferences/<bundle id>.device.plist` (the device's suite), its last good copy in `Library/Caches/Device/keep-copy.plist` | no; the copy yes |
 | The install marker, the store format numbers | `Library/Preferences/<bundle id>.plist` (the standard suite) | no |
-| Tab snapshots | memory only | n/a |
+| Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots | `Library/Caches/Profiles/<id>/TabSnapshots/<tab>.jpg` and `<tab>-<node>.jpg`, 50 MB per profile together ([Tab history](#tab-history)) | yes; a tab's picture comes back when the tab is shown again |
+| The pictures and page snapshots of private tabs and of Guest | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
 ## Site storage on the Apple TV
@@ -1313,6 +1315,50 @@ snapshots go when it closes (a reopened tab starts a new history), when
 its tree lets a page go, and with Clear History; at launch, once the
 session is back, files of tabs that are gone are removed. Deleting a
 profile removes the folder with the rest of its Caches.
+
+Each normal tab's latest picture, the one All Tabs and the sidebar show
+(`BrowserTab.snapshot`), is kept in the same folder as `<tab>.jpg` since 2026-11-15 (owner: the pictures were gone after
+every restart). It is the picture as WebKit drew it, 640 points wide
+(640 × 360 pixels on a 1080p screen, 1,280 × 720 on a 4K one), as JPEG
+at Tab History's quality 0.6, encoded off the main thread, at most 512 KB.
+A new picture of the tab replaces it, so there is one file per tab; it
+counts against the folder's 50 MB with the page snapshots and goes with
+them, written longest ago first. It goes when the tab closes, with Clear
+History, Reset Everything and Clear History On Exit, at launch when its
+tab is no longer in the session, and with the profile's folder. At
+launch, once the session is back, each restored tab gets its file as
+its picture (`TabManager.showSavedPreviews`), decoded only when a card
+or the sidebar draws it; the log says `Tab pictures: <n> read from
+Caches in <ms> ms, <KB> KB`. A profile opened behind its locked picker
+reads none until the PIN or pattern is typed (`ProfileActions.unlock`),
+so nothing of its pages is in memory before that; the files are not
+encrypted (owner, 2026-11-15), like the page snapshots beside them. A
+private tab's picture and every Guest tab's stay the tab's own image in
+memory and are never written. When tvOS empties Caches a tab shows its
+site's colour and icon until it is shown again. With the system asking
+for reduced resource use no picture is taken, so the files keep the last
+ones ([`engine.md`](engine.md#doing-less-when-the-system-asks)).
+
+Measured in the tvOS 27.2 simulator on 2026-11-15, Debug, a 4K screen
+(pictures 1,280 × 720): one launch per page, each opening a well-known
+site (Wikipedia, BBC, YouTube, Apple, GitHub, news sites) in a new tab,
+then relaunches with On Launch restoring the tabs. Each launch was killed
+12 s after its page opened, so pages still loading then had no picture
+yet: 6 of 10 tabs and 23 of 40 had one.
+
+| Tabs | Pictures | On disk | Read at launch |
+| ---: | ---: | ---: | ---: |
+| 10 | 6 | 431 KB | 6.6–11.3 ms |
+| 40 | 23 | 2,020 KB (median 110 KB, largest 142 KB) | 9.9–17.7 ms |
+
+So a picture of a real page takes about 90 KB on a 4K screen, and a
+session of 10 to 40 tabs where every tab has one about 0.9 to 3.6 MB of
+the 50 MB, beside 22 page snapshots of 281 KB in all here. A 1080p screen
+has a quarter of the pixels. Until a card draws it, a picture is held as
+its JPEG; drawn, it is a bitmap of 3.7 MB at 1,280 × 720, as before. A
+launch that did not restore the tabs (On Launch set to Home Page) removed
+every file of the 40 tabs, pictures and page snapshots, 5 s in. The Apple
+TV was not measured.
 
 In the simulator (tvOS 27.2, 2026-11-07), `/session-storage` (visit 1,
 then it moves on to `/find`), then a kill and relaunch: the restored list
