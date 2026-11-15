@@ -148,20 +148,19 @@ public enum ReaderStyle {
     public static let columnEms = 32.0
 
     /// The style sheet. `textSize` is in percent; `largerText` is the system's text size over its
-    /// standard one (1 at the standard size); `zoom` is the page's zoom, which every CSS pixel of the
-    /// page is drawn at, so the reader's sizes are divided by it and keep their points whatever the
-    /// site's zoom. `accent` is the profile's accent for the look's appearance.
-    public static func css(
-        palette: ReaderPalette, accent: DesignColor, textSize: Int, largerText: Double, zoom: Double
-    ) -> String {
+    /// standard one (1 at the standard size); `accent` is the profile's accent for the look's
+    /// appearance. Every length is in points, as `--wb-pt`, the CSS length of one point on screen,
+    /// which the scripts measure on the page (`ReaderScript.pointScript`): a page is drawn larger than
+    /// its CSS pixels by the site's zoom and by its own viewport (Wikipedia lays out at 1,120 pixels
+    /// and is drawn over 1,920 points), and Reader keeps its points through both.
+    public static func css(palette: ReaderPalette, accent: DesignColor, textSize: Int, largerText: Double) -> String {
         let scale = Double(ReaderTextSize.nearest(textSize)) / 100 * max(largerText, 0.5)
-        let zoom = zoom > 0 ? zoom : 1
-        func px(_ points: Double) -> String { String(format: "%.2fpx", points / zoom) }
+        func px(_ points: Double) -> String { String(format: "calc(%.2f * var(--wb-pt, 1px))", points) }
         func size(_ style: TextStyleToken) -> String { px(max(style.size * scale, TextStyleToken.smallestSize)) }
         let mark = accent.withAlpha(ReaderPalette.markAlpha)
         let safeWidth = SpacingToken.canvasWidth.value - 2 * SpacingToken.safeSide.value
         return """
-            :host { all: initial; display: block; background: \(palette.background.css); \
+            :host { all: initial; display: block; width: 100%; background: \(palette.background.css); \
             color: \(palette.text.css); min-height: 100vh; }
             main { box-sizing: border-box; width: min(\(columnEms)em, \(px(safeWidth))); margin: 0 auto; \
             padding: \(px(150)) 0 \(px(220)); font: 400 \(size(.headline))/1.5 -apple-system, system-ui, sans-serif; \
@@ -200,7 +199,9 @@ public enum ReaderStyle {
         """
         html:root > body, html:root > :not(head):not(wb-reader) { display: none !important; }
         html:root { background: \(palette.background.css) !important; filter: none !important; \
-        overflow: auto !important; height: auto !important; }
+        overflow: auto !important; height: auto !important; display: block !important; }
+        html:root > wb-reader { display: block !important; position: static !important; float: none !important; \
+        width: 100% !important; margin: 0 !important; padding: 0 !important; transform: none !important; }
         """
     }
 }
@@ -238,6 +239,19 @@ public enum ReaderScript {
         public var texts: [String]
     }
 
+    /// Sets `--wb-pt` on the reader's element: one point of the screen, `viewWidth` points wide, in
+    /// the page's CSS pixels, through the page's viewport and the root's CSS zoom (`ReaderStyle.css`).
+    public static func pointScript(host: String, viewWidth: Double) -> String {
+        """
+        (function(h){
+          var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+          var pt = window.innerWidth / \(viewWidth > 0 ? viewWidth : 1920) / z;
+          if (!(pt > 0) || !isFinite(pt)) { pt = 1; }
+          h.style.setProperty('--wb-pt', pt.toFixed(4) + 'px');
+        })(\(host));
+        """
+    }
+
     /// Readability's `isProbablyReaderable` on the page: "1" or "0". `library` is
     /// `Readability-readerable.js`.
     public static func readerable(library: String) -> String {
@@ -256,7 +270,7 @@ public enum ReaderScript {
     /// `library` is `Readability.js`; `css` and `pageCSS` come from `ReaderStyle`. The article's
     /// markup is cleaned of scripts, frames, forms, styles and event handlers before it goes in.
     /// Answers `Shown` as JSON.
-    public static func show(library: String, css: String, pageCSS: String) -> String {
+    public static func show(library: String, css: String, pageCSS: String, viewWidth: Double) -> String {
         library + "\n" + """
             ;(function(css, pageCSS){
               var R = window.__wbReader;
@@ -305,6 +319,7 @@ public enum ReaderScript {
                 scroll: [window.scrollX || 0, window.scrollY || 0], blocks: [], marked: null, observer: null};
               document.documentElement.appendChild(hide);
               document.documentElement.appendChild(host);
+              \(pointScript(host: "host", viewWidth: viewWidth))
               window.scrollTo(0, 0);
               // A page that empties or rebuilds the root while Reader shows gets it back.
               R.observer = new MutationObserver(function(){
@@ -320,13 +335,14 @@ public enum ReaderScript {
 
     /// New looks for the reader on screen, without finding the article again: "1", or "0" when
     /// Reader does not show.
-    public static func restyle(css: String, pageCSS: String) -> String {
+    public static func restyle(css: String, pageCSS: String, viewWidth: Double) -> String {
         """
         (function(css, pageCSS){
           var R = window.__wbReader;
           if (!R || !R.host || !R.host.isConnected) { return '0'; }
           R.style.textContent = css;
           R.hide.textContent = pageCSS;
+          \(pointScript(host: "R.host", viewWidth: viewWidth))
           return '1';
         })(\(jsString(css)), \(jsString(pageCSS)));
         """

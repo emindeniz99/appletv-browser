@@ -1214,7 +1214,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let accent = settings.accentTheme.color(in: theme.isDark ? .dark : .light)
         let largerText = UIFont.preferredFont(forTextStyle: .body).pointSize / TextStyleToken.body.size
         let css = ReaderStyle.css(
-            palette: palette, accent: accent, textSize: look.textSize, largerText: largerText, zoom: zoom)
+            palette: palette, accent: accent, textSize: look.textSize, largerText: largerText)
         return (css, ReaderStyle.pageCSS(palette: palette), palette)
     }
 
@@ -1224,7 +1224,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard let webView, !isReaderActive, let library = PageScripts.readability else { return isReaderActive }
         let style = readerStyle()
         let document = documentCount
-        let script = ReaderScript.show(library: library, css: style.css, pageCSS: style.pageCSS)
+        let script = ReaderScript.show(
+            library: library, css: style.css, pageCSS: style.pageCSS, viewWidth: webView.bounds.width)
         guard let json = await webView.evaluateIsolated(script),
             let shown = try? JSONDecoder().decode(ReaderScript.Shown.self, from: Data(json.utf8)), shown.ok,
             webView === self.webView, document == documentCount
@@ -1257,7 +1258,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard isReaderActive, let webView else { return }
         let style = readerStyle()
         webView.pageBackgroundColor = style.palette.background.uiColor
-        Task { _ = await webView.evaluateIsolated(ReaderScript.restyle(css: style.css, pageCSS: style.pageCSS)) }
+        let script = ReaderScript.restyle(css: style.css, pageCSS: style.pageCSS, viewWidth: webView.bounds.width)
+        Task { _ = await webView.evaluateIsolated(script) }
     }
 
     /// The page just loaded: whether it has an article, and, where the site asks (Use Reader

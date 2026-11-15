@@ -118,22 +118,42 @@ import Testing
         #expect(ReaderAppearance(textSize: 999).textSize == 200)
     }
 
-    @Test("Reader's sizes are the app's text styles in points, whatever the page's zoom, and never under Caption 2")
+    @Test("Reader's sizes are the app's text styles in points, never under Caption 2")
     func styleSizes() {
         let palette = ReaderTheme.light.palette
         let accent = AccentTheme.ocean.color(in: .light)
-        let atStandard = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1, zoom: 1)
+        let atStandard = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1)
         // The article's text is Headline's 38 points.
-        #expect(atStandard.contains("400 38.00px/1.5"))
-        // At the site's 200% zoom every CSS pixel is drawn twice as large: the same 38 points.
-        let zoomed = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1, zoom: 2)
-        #expect(zoomed.contains("400 19.00px/1.5"))
+        #expect(atStandard.contains("400 calc(38.00 * var(--wb-pt, 1px))/1.5"))
         // Captions at 70% would be 17.5 points: they stay at Caption 2's 23.
-        let small = ReaderStyle.css(palette: palette, accent: accent, textSize: 70, largerText: 1, zoom: 1)
-        #expect(small.contains("figcaption, .caption { font-size: 23.00px"))
+        let small = ReaderStyle.css(palette: palette, accent: accent, textSize: 70, largerText: 1)
+        #expect(small.contains("figcaption, .caption { font-size: calc(23.00 * var(--wb-pt, 1px))"))
         // The system's Larger Text reaches it too.
-        let larger = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1.5, zoom: 1)
-        #expect(larger.contains("400 57.00px/1.5"))
+        let larger = ReaderStyle.css(palette: palette, accent: accent, textSize: 100, largerText: 1.5)
+        #expect(larger.contains("400 calc(57.00 * var(--wb-pt, 1px))/1.5"))
+    }
+
+    /// A point is measured on the page: Wikipedia lays out at 1,120 CSS pixels and is drawn over the
+    /// screen's 1,920 points, and a site at 175% reflows to 1,097 pixels. Reader trusted the site's
+    /// zoom alone until 2026-11-15, and drew Wikipedia's article 1.7 times too large.
+    @Test("One point is the page's width over the screen's, through the root's zoom")
+    func pointMeasure() throws {
+        func measure(innerWidth: Double, rootZoom: String) throws -> String? {
+            let context = try #require(JSContext())
+            context.evaluateScript(
+                """
+                var window = {innerWidth: \(innerWidth)}; var document = {documentElement: {}};
+                function getComputedStyle() { return {zoom: '\(rootZoom)'}; }
+                var measured = null; var host = {style: {setProperty: function(k, v) { measured = v; }}};
+                """)
+            context.evaluateScript(ReaderScript.pointScript(host: "host", viewWidth: 1920))
+            return context.objectForKeyedSubscript("measured")?.toString()
+        }
+        #expect(try measure(innerWidth: 1920, rootZoom: "1") == "1.0000px")
+        #expect(try measure(innerWidth: 1120, rootZoom: "1") == "0.5833px", "Wikipedia's 1,120-pixel viewport")
+        #expect(try measure(innerWidth: 1097.142857, rootZoom: "1") == "0.5714px", "a site at 175%")
+        #expect(try measure(innerWidth: 1920, rootZoom: "1.75") == "0.5714px", "175% as the root's CSS zoom")
+        #expect(try measure(innerWidth: 0, rootZoom: "normal") == "1.0000px", "a page that measures nothing")
     }
 
     // MARK: Scripts
@@ -147,8 +167,8 @@ import Testing
         let library = "function Readability(){} function isProbablyReaderable(){ return true; }"
         let scripts = [
             ReaderScript.readerable(library: library),
-            ReaderScript.show(library: library, css: tricky, pageCSS: tricky),
-            ReaderScript.restyle(css: tricky, pageCSS: tricky),
+            ReaderScript.show(library: library, css: tricky, pageCSS: tricky, viewWidth: 1920),
+            ReaderScript.restyle(css: tricky, pageCSS: tricky, viewWidth: 1920),
             ReaderScript.hide,
             ReaderScript.paragraphs,
             ReaderScript.mark(3),
