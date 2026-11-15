@@ -146,6 +146,12 @@ struct ExtensionInstallView: View {
                         .foregroundStyle(Theme.color(host == "<all_urls>" ? .warning : .primary))
                         .infoRow()
                 }
+                // Optional ones are off until turned on in Settings > Extensions
+                // (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+                ForEach(ExtensionPermissions.optional(in: manifest), id: \.self) { item in
+                    LabeledContent(
+                        optionalAccessName(item), value: String(localized: "Optional: off until you turn it on"))
+                }
                 ForEach(support, id: \.permission) { item in
                     // A blocker built on webRequest blocks nothing here, though it runs.
                     let warns = item.support == .missing || item.permission.hasPrefix("webRequest")
@@ -165,7 +171,7 @@ struct ExtensionInstallView: View {
             } footer: {
                 FormNote {
                     Text(
-                        "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says."
+                        "Missing parts stop with an error that names them; what works may still depend on them. Optional access is off until you turn it on in Settings > General > Extensions. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says."
                     )
                 }
             }
@@ -334,6 +340,25 @@ private struct ExtensionDetailView: View {
                         }
                     }
                 }
+                if let manifest = library.load(id)?.manifest, !ExtensionPermissions.optional(in: manifest).isEmpty {
+                    Section {
+                        ForEach(ExtensionPermissions.optional(in: manifest), id: \.self) { permission in
+                            Toggle(
+                                optionalAccessName(permission),
+                                isOn: Binding(
+                                    get: { item.granted.contains(permission) },
+                                    set: { library.setGranted(permission, $0, for: id) }))
+                        }
+                    } header: {
+                        FormNote { Text("Optional Access") }
+                    } footer: {
+                        FormNote {
+                            Text(
+                                "The extension may ask for these. It gets each one only while it is on here; pages take a change from their next load."
+                            )
+                        }
+                    }
+                }
                 if item.isEnabled,
                     library.load(id).map({ $0.manifest.popupPage != nil || $0.manifest.optionsPage != nil }) == true
                 {
@@ -401,4 +426,9 @@ private struct ExtensionPageButtons: View {
             }
         }
     }
+}
+
+/// An optional permission or host as Settings and the install sheet name it.
+private func optionalAccessName(_ item: String) -> String {
+    item == "<all_urls>" || item == "*://*/*" ? String(localized: "Every website") : item
 }

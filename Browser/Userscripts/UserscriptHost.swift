@@ -411,23 +411,6 @@ enum UserscriptHost {
         return allowed ?? false
     }
 
-    /// Refuses a redirect to a host the script may not reach.
-    private nonisolated final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
-        let allows: @Sendable (URL) -> Bool
-        init(allows: @escaping @Sendable (URL) -> Bool) { self.allows = allows }
-
-        func urlSession(
-            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-        ) {
-            guard let url = request.url, allows(url) else {
-                completionHandler(nil)
-                return
-            }
-            completionHandler(request)
-        }
-    }
-
     private static func perform(
         _ request: UserscriptRequest, cookies: [HTTPCookie], userAgent: String?,
         allows: @escaping @Sendable (URL) -> Bool
@@ -448,7 +431,7 @@ enum UserscriptHost {
         do {
             (data, response) = try await CappedFetch.data(
                 for: urlRequest, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes,
-                redirects: RedirectGuard(allows: allows))
+                redirects: FetchRedirectGuard(allows: allows))
         } catch CappedFetch.Failure.tooLarge {
             throw URLError(.dataLengthExceedsMaximum)
         }

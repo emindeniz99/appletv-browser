@@ -481,7 +481,7 @@ public enum ExtensionRuntime {
               request: api(function (p) { return apiCall('permissions', 'request', p || {}); }),
               contains: api(function (p) { return apiCall('permissions', 'contains', p || {}); }),
               getAll: api(function () { return apiCall('permissions', 'getAll', {}); }),
-              remove: api(function () { return false; }),
+              remove: api(function (p) { return apiCall('permissions', 'remove', p || {}); }),
               addHostAccessRequest: api(function () {}),
               removeHostAccessRequest: api(function () {}),
               onAdded: makeEvent(), onRemoved: makeEvent()
