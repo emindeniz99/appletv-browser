@@ -3471,8 +3471,11 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     background tabs, does not apply to it. What it adds: `active: false`
     puts the tab in the background, where it does not load until it is
     shown, with the toast "Opened in New Tab"; the tab has no `opener`, so
-    the page holds less than it does with `window.open`; with Settings'
-    pop-ups in the same tab, a script's tab is still a new tab. The URL must
+    the page holds less than it does with `window.open`. A script's tab
+    ignores Settings' choice to open pop-ups in the same tab: it is always a
+    new tab, a small extra a page that takes it gets (accepted by the
+    coordinator on 2026-11-16, for the owner to revisit; a possible
+    follow-up). The URL must
     be http or https. h5player, which grants nothing else beyond the
     page-safe set, runs in the page's world again.
   - **Its own world.** There `unsafeWindow` is that world's window, the

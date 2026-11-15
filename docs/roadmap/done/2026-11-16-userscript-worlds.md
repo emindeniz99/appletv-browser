@@ -35,6 +35,19 @@ The owner chose all three ways back; built on 2026-11-16, branch
   stay in the script's world. A page that takes the helper can only lie
   about its own variables.
 
+Decided by the coordinator on 2026-11-16, while the owner was away, for the
+owner to revisit:
+
+- The switch survives an update or a phone edit only when the patterns,
+  grants and `@connect` hosts are unchanged; any change to them turns it
+  off.
+- A script with `@inject-into content` gets no view of page values: it
+  asked for its own world.
+- A script's tab ignores Settings' choice to open pop-ups in the same tab,
+  so a page that takes `GM_openInTab` can open a new tab where its own
+  window would have replaced the page. Accepted for now; a possible
+  follow-up.
+
 Tests: `UserscriptWorldTests` (12: the tab rule, `GM_openInTab` in the
 page-safe set, no handler for a reaching grant in the page's world without
 the switch across every shape and run-at, the helper carrying no handler,
