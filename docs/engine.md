@@ -4967,6 +4967,60 @@ take the page's text out from behind the labels. Whether it ships, and
 what to do about fixed headers, is the owner's pick in stage 7; the
 comparison shots are outside the repository.
 
+## WebGPU (a probe)
+
+tvOS's WebKit has WebGPU built in but off: `+[WKPreferences _features]`
+lists `WebGPUEnabled`, off by default, and a page sees no `navigator.gpu`
+([`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)).
+The launch flag `-WBWebGPU YES` turns it on in every web view of that
+launch through the private `-[WKPreferences _setEnabled:forFeature:]`
+(`WebKitPreferenceFeatures` and `WebKitFeature`, optional bridge parts).
+The log says once a launch what it found: `WebGPU probe: WebGPUEnabled off
+by default, on now; other GPU features: …` with the other features whose
+key names the GPU, or that this WebKit has no such feature. Nothing else
+changes, and nothing in Settings shows it. Test page 45 (`/webgpu`) says
+whether `navigator.gpu` exists, asks for an adapter and a device, draws an
+orange triangle and reads its middle pixel back.
+
+In the simulator (tvOS 27.2, 2026-11-15):
+
+- Without the flag: `navigator.gpu: missing`.
+- With it: `navigator.gpu: yes; adapter: none`. `requestAdapter()`
+  answers null, so nothing draws. The log line: `WebGPUEnabled off by
+  default, on now`; the GPU process already does the page's canvas, DOM,
+  WebGL and media (`UseGPUProcessFor…Enabled` on), and `WebGPUHDREnabled`
+  and `WebXRWebGPUBindingsEnabled` stay off.
+- Safari in an iPhone simulator (iOS 27.2), where WebGPU is on by
+  default, answers the same: `navigator.gpu` and no adapter. So the
+  simulators give no adapter whatever the platform, and only the Apple TV
+  can say whether tvOS gives one. The tvOS 27.2 simulator runtime has
+  `WebGPU.framework` and `Metal.framework`.
+
+The screenshots are outside the repository.
+
+What it would give a TV browser: pages that need WebGPU would run at all
+(three.js and Babylon.js renderers that ask for it, WebGPU games and
+demos), and in-browser machine learning (transformers.js, WebLLM) could
+use the GPU instead of the CPU. Few sites need it: those that use it fall
+back to WebGL, which the TV already has.
+
+What it would cost, not measured since the simulator has no adapter:
+
+- Memory: what a page allocates on the GPU (buffers, textures) comes out of
+  the same memory the web content processes use, and the TV has a few
+  GB in all ([Idle tabs](#idle-tabs)). One page that asks for a large
+  texture or a model's weights could push the app into memory warnings or
+  end its own process at WebKit's limit.
+- GPU time: a page drawing every frame competes with the app's own glass
+  and focus animations and with video decoding.
+- A private API call, and a large new surface for pages to reach the GPU
+  through. WebKit ships WebGPU on by default on iOS, iPadOS, macOS and
+  visionOS 26, which says the engine is ready, not that tvOS is.
+
+The probe stays off by default. On the TV: launch with `-WBWebGPU YES`,
+open `/webgpu`. "triangle drawn" means it works there; the owner decides
+then whether it becomes a setting.
+
 ## What the simulator proved
 
 On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime

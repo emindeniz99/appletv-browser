@@ -208,6 +208,10 @@ final class BrowserWebView: UIView {
         {
             fullscreen.setElementFullscreenEnabled(true)
         }
+        // `-WBWebGPU YES` (C53, a probe): WebKit's WebGPU feature, off on tvOS, on for this launch.
+        if TestMode.webGPU, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences {
+            Self.enableWebGPU(in: access.preferences as AnyObject)
+        }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
@@ -394,6 +398,34 @@ final class BrowserWebView: UIView {
     /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
     /// the reading script does.
     var drawsMinimumFontSize: Bool { preferences != nil }
+
+    /// Whether the WebGPU probe has written its log line this launch.
+    private static var loggedWebGPU = false
+
+    /// Turns on WebKit's `WebGPUEnabled` feature in `preferences` (`-WBWebGPU`), and logs once a
+    /// launch what this WebKit has: whether the feature exists, its state before and after, and
+    /// the other features whose key names the GPU.
+    private static func enableWebGPU(in preferences: AnyObject) {
+        func log(_ line: String) {
+            guard !loggedWebGPU else { return }
+            loggedWebGPU = true
+            Diagnostics.log(.engine, "WebGPU probe: " + line)
+        }
+        guard let list = WebKitRuntime.preferenceFeatures, let switches = preferences as? WebKitPreferenceFeatures
+        else { return log("this WebKit has no feature switch") }
+        let features = list.features().compactMap { $0 as? WebKitFeature }
+        let others = features.filter { $0.key != "WebGPUEnabled" && $0.key.localizedCaseInsensitiveContains("gpu") }
+            .map { "\($0.key) \(switches.isEnabled(forFeature: $0) ? "on" : "off")" }.joined(separator: ", ")
+        guard let webGPU = features.first(where: { $0.key == "WebGPUEnabled" }) else {
+            return log("no WebGPUEnabled among \(features.count) features; GPU features: \(others)")
+        }
+        let before = switches.isEnabled(forFeature: webGPU)
+        switches.setEnabled(true, forFeature: webGPU)
+        let after = switches.isEnabled(forFeature: webGPU)
+        log(
+            "WebGPUEnabled \(before ? "on" : "off") by default, \(after ? "on" : "off") now; other GPU features: \(others)"
+        )
+    }
 
     /// Hide What's Playing changed: the page's Media Session API goes or comes back. The neutral
     /// title on its media elements comes with the next page load (`PageAddOns`).

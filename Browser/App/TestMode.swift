@@ -54,6 +54,10 @@ enum TestMode {
         return value > 0 ? value : nil
     }()
 
+    /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
+    /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
+    static let webGPU = UserDefaults.standard.bool(forKey: "WBWebGPU")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

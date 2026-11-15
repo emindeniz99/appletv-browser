@@ -615,6 +615,10 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     use; the first three come back where they were, with Back and Forward.
     A tab left playing a video, or with text typed into a field, comes back
     without loading again. `-WBIdleTabSeconds 30` shortens the wait.
+67. **WebGPU on the TV.** Launch with `-WBWebGPU YES` and open test page 45
+    (`/webgpu`). The page says whether there is an adapter and "triangle
+    drawn" or not; the log's `WebGPU probe:` line says what WebKit had.
+    Without the flag the page says `navigator.gpu: missing`.
 
 ## Results
 
