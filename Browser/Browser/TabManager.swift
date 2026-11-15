@@ -219,8 +219,12 @@ final class TabManager {
 
     func select(_ tab: BrowserTab) {
         if let previous = selectedTab, previous !== tab {
-            previous.lastShown = Date()
-            previous.mediaPlayedWhenLeft = previous.isPlayingMedia
+            // Only the tab that was on screen is being left: after the shown tab closed,
+            // `selectedTab` falls back to the first tab, whose own record must stay.
+            if previous.id == selectedID {
+                previous.lastShown = Date()
+                previous.mediaPlayedWhenLeft = previous.isPlayingMedia
+            }
             // A tab in the background keeps its page, but not its sound or moving picture: its
             // media is suspended, and plays on from there when the tab is shown again. A WebKit
             // that cannot suspend pauses it instead. With Keep Playing (Settings or This Site),
