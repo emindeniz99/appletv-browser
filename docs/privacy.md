@@ -199,18 +199,57 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   ignores any call without a per-launch secret. A script that goes in when
   the page has loaded (the default) comes after the page's own scripts, so
   the page can take that handler, the hook and the secret: it can then
-  write that script's values, add its menu commands and notices, and read
-  its tab objects, and nothing else, since the app checks every message
-  against what the script was granted.
-- A script that may send requests, read cookies or open tabs never runs
-  among the page's scripts, whatever it asks for (`unsafeWindow`,
-  `@inject-into page`): it runs in a WebKit content world of its own, as
-  every extension's content scripts do, which shares the page's DOM but not
-  its JavaScript, and its handler exists only in that world. There
-  `unsafeWindow` gives the page's document, not the page's own variables.
-  A page that could reach such a handler could send requests with your
-  cookies and read the site's `HttpOnly` cookies
-  ([`engine.md`](engine.md#userscripts)).
+  write that script's values, add its menu commands and notices, read its
+  tab objects, and open a tab, and nothing else, since the app checks every
+  message against what the script was granted.
+- `GM_openInTab` is one of those functions. A page that takes it can open
+  what its own `window.open` opens: one tab right after you click into the
+  page or run one of the script's commands, never from a timer or a load,
+  never on a site whose Pop-ups you set to Block, and only http or https.
+  It can open that tab in the background (`active: false`), where it does
+  not load until you show it, and a toast says "Opened in New Tab". It
+  cannot open a tab without a click, even where Pop-ups is Allow.
+- A script that may send requests or read cookies does not run among the
+  page's scripts, whatever it asks for (`unsafeWindow`, `@inject-into
+  page`), unless you turn that on for it (below): it runs in a WebKit
+  content world of its own, as every extension's content scripts do, which
+  shares the page's DOM but not its JavaScript, and its handler, hook and
+  secret exist only in that world. A page that could reach such a handler
+  could send requests with your cookies and read the site's `HttpOnly`
+  cookies ([`engine.md`](engine.md#userscripts)).
+- There `unsafeWindow` reads the page's own variables through a helper the
+  browser puts in the page's world at document start. The helper holds no
+  handler, hook or secret; the script's world asks it for a name and gets
+  back text, a copy of the value's data. A hostile page can take or replace
+  the helper, answer anything, or not answer: all it can do is lie about
+  its own variables, which it could do by setting them. It never receives
+  the script's handler, hook or secret, nor any object of the script's
+  world, so it cannot post as the script or run code there. Through the
+  helper the script cannot call the page's functions or change the page's
+  prototypes; what it writes to `unsafeWindow` stays in its own world. The
+  helper's event name changes every launch, so a page cannot detect it by a
+  fixed name. Tested with a page that replaced the built-ins and the helper
+  first (`UserscriptWorldTests`), and in WebKit on the test server's
+  `/userscripts/unsafe`, a page that wraps every built-in a bridge would
+  pass through and finds no handler, hook or secret name.
+- **Run Among the Page's Scripts**, off by default, puts one such script in
+  the page's world, where some need to be to work (RU AdList, h5player's
+  hooks, AdsBypasser's settings page). It is offered only for a script that
+  asks for the page's world. With it on, every site the script runs on can
+  take its handler and use its grants as its own; the switch's warning
+  lists what that is for the script: requests that carry your cookies to
+  the hosts it may reach (each named, or any website for `@connect *`, and
+  the page's own site for `@connect self`), asking you in the script's name
+  to let it reach others, reading the site's cookies with `HttpOnly` ones,
+  and opening tabs. Only the TV sets it: its controls are `tvOnly.`, so a
+  paired phone neither lists nor presses them, and no phone command
+  changes it. It is kept in the script's record, apart from its code, so no
+  version of the code turns it on. An update or a phone edit keeps it only
+  when it changes none of where the script runs, what it is granted and the
+  hosts it may reach; a look-alike from another source starts with it off.
+  A restored backup, a copy from another profile and iCloud bring every
+  script back with it off, whatever the file or the other TV had
+  ([`storage.md`](storage.md#userscripts-and-extensions)).
 - A userscript's requests carry the normal tab's cookies for the site they
   go to, as Tampermonkey's do, unless the script asks for `anonymous`; from a
   private tab they never do. A site outside its `@connect` list and its own
