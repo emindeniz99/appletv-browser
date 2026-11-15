@@ -168,7 +168,7 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
                   kinds: res.items.map(function(m) { return m.k; }),
                   autofocus: res.items.map(function(m) { return !!m.af; }),
                   names: res.els.map(function(e) { return e.getAttribute('id') || ''; }),
-                  frames: res.frames};
+                  frames: res.frames, pics: res.pics};
         })()
         """
     let value = try #require(context.evaluateScript(script))
@@ -181,6 +181,26 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
 }
 
 @Suite struct LinkTargetsScriptTests {
+    @Test("Drawn surfaces on screen are listed apart from the targets, for the Vision fallback")
+    func pictures() throws {
+        let (listed, value) = try list(
+            """
+            return Win(1000, 600, [
+              El('canvas', {rect: [10, 10, 400, 200], attrs: {id: 'game'}}),
+              El('img', {rect: [450, 10, 200, 60], attrs: {id: 'button-picture'}}),
+              El('svg', {rect: [700, 10, 20, 10], attrs: {id: 'icon'}}),
+              El('canvas', {rect: [10, 300, 300, 100], attrs: {id: 'hidden'}, style: {visibility: 'hidden'}}),
+              El('img', {rect: [10, 700, 300, 100], attrs: {id: 'below'}}),
+              El('a', {rect: [450, 300, 100, 30], attrs: {href: '/a', id: 'link'}}),
+            ]);
+            """)
+        // The canvas and the picture of a button; not the 20 x 10 icon, the hidden canvas or the
+        // picture below the screen. None of them is a target: nothing marks them as clickable.
+        let pics = (value.forProperty("pics").toArray() as? [[String: Double]]) ?? []
+        #expect(pics.map { [$0["l"], $0["t"], $0["r"], $0["b"]] } == [[10, 10, 410, 210], [450, 10, 650, 70]])
+        #expect(listed.names == ["link"])
+    }
+
     @Test("Links, buttons, fields and players are listed with their kind; things that cannot be used are not")
     func whatIsListed() throws {
         let (listed, _) = try list(

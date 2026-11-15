@@ -881,6 +881,25 @@ toast says it. While VoiceOver runs, every page is in smart focus.
 - **Holding an arrow** moves the ring again every 0.16 s after 0.45 s,
   one move at a time; a swipe of 260 touch points along one axis (about a
   fifth of the surface) is one move (`LinkSwipe`).
+- **Text in Pictures** (Settings > Siri Remote, `settings.pictureText`, off
+  by default; 2026-11-16, [research](research/2026-11-16-vision-smart-focus.md)).
+  `linkTargets` also reports the drawn surfaces on screen (`pics`:
+  `<canvas>`, `<img>`, `<svg>`, `<video>`, `<embed>`, `<object>`, at least
+  40 × 16 pixels). With the switch on, a move that finds nothing the page
+  lists that way, or whose next target lies past a drawn surface, reads
+  the screen when such a surface lies that way and no single target covers
+  80% of it (`VisionText.worthReading`); so does Select with no highlight.
+  The highlight a page gets as it opens never reads. A reading
+  (`PageTextRecognizer`) snapshots the web view at one pixel per point and
+  runs Vision's accurate `RecognizeTextRequest` off the main actor, about
+  a second in the simulator. The lines kept (`VisionText.targets`: at most
+  32 characters, at least 10 points tall, inside a surface, not inside a
+  listed target) join the page's targets for `LinkNavigation.step`. The
+  reading (`VisionText.Reading`) lives in memory for that tab, page, scroll
+  position and zoom, 10 s at most; a click on a label ends it for moves.
+  The ring on a label is drawn around its box; Select clicks its middle
+  with the pointer's click, and does nothing while a reading runs. Nothing
+  is logged, kept on disk or sent, private tabs included.
 
 Arrow Buttons does not apply in smart focus, and Snap to Links and the hover
 test are off. The ring moving does not hover its element: until

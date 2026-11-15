@@ -635,6 +635,12 @@ struct SettingsView: View {
                 )
                 .accessibilityIdentifier("settings.trustedClicks")
             }
+            SettingToggle(
+                "Text in Pictures", isOn: $settings.pictureText,
+                about:
+                    "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second."
+            )
+            .accessibilityIdentifier("settings.pictureText")
         }
         Section {
             Button("Remote Controls Guide", action: onShowControls)

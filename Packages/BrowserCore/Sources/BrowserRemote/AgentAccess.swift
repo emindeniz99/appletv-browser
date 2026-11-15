@@ -20,9 +20,14 @@ public enum AgentRequest: Sendable, Equatable {
     /// screen `settle` seconds later.
     case press(AgentTarget, index: Int, settle: Double = AgentRequest.settle)
     case key(AgentKey, settle: Double = AgentRequest.settle)
+    /// Reads the text on a snapshot of the current page with Vision and answers what it found and
+    /// what it cost (docs/research/2026-11-16-vision-smart-focus.md): `fast` or accurate
+    /// recognition, on a snapshot `width` points wide (nil: the page's own width). Refused in a
+    /// private tab.
+    case vision(fast: Bool, width: Int?)
 
     /// The message kinds (`t`) that are agent requests.
-    public static let kinds: Set<String> = ["ui", "press", "key"]
+    public static let kinds: Set<String> = ["ui", "press", "key", "vision"]
     /// How long the answer to a press or key waits for the screen to settle, unless the request
     /// asks for less (`settle`, 0 to this): 0.8 s after opening Settings, focus still sat on the
     /// field it passes on the way in (simulator, 2026-11-07). A script that waits for what it
@@ -53,6 +58,19 @@ public enum AgentRequest: Sendable, Equatable {
         case "key":
             guard let key = (message["key"] as? String).flatMap(AgentKey.init(rawValue:)) else { return nil }
             self = .key(key, settle: settle)
+        case "vision":
+            let fast: Bool
+            switch message["level"] as? String {
+            case nil, "accurate": fast = false
+            case "fast": fast = true
+            default: return nil
+            }
+            var width: Int?
+            if let value = message["width"] {
+                guard let number = value as? NSNumber, (64...3_840).contains(number.intValue) else { return nil }
+                width = number.intValue
+            }
+            self = .vision(fast: fast, width: width)
         default:
             return nil
         }

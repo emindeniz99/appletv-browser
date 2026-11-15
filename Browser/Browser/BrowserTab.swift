@@ -987,13 +987,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Frames from other origins asked for their links on each move, at most.
     static let linkFramesAsked = 6
 
+    /// What `scanLinks` answers: the candidates, the main viewport's size and scroll position, and
+    /// the drawn surfaces on screen (`LinkTargets.pictures`) in the main viewport's CSS pixels.
+    typealias LinkScan = (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint, pictures: [CGRect])
+
     /// Every element the link ring can reach in the main frame and, through `runInFrame`, in up to
     /// `linkFramesAsked` frames from other origins that are near the screen, nested ones
     /// included. Boxes come back in the main viewport's CSS pixels; also the main viewport's size
     /// and scroll position. Nil when the page did not answer. `hoverBase` is the scan just before
     /// Select's hover: each frame asked keeps what it lists as what was there before
     /// (`PageFunctions.linkHoverMarks`).
-    func scanLinks(hoverBase: Bool = false) async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
+    func scanLinks(hoverBase: Bool = false) async -> LinkScan? {
         guard
             let top = LinkTargets(
                 json: await evaluatePointer(PageScripts.linkTargets(hoverBase: hoverBase), fallback: .client))
@@ -1005,6 +1009,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 isTrigger: index == top.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
                 isAutofocus: item.isAutofocus, frameBox: nil, frameWidth: 0)
         }
+        var pictures = top.pictures
         var queue = top.frames.map { (path: $0.path, box: $0.box) }
         var asked = 0
         while !queue.isEmpty, asked < Self.linkFramesAsked {
@@ -1026,9 +1031,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                         isTrigger: index == targets.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
                         isAutofocus: item.isAutofocus, frameBox: pageBox, frameWidth: width))
             }
+            pictures += targets.pictures.map { LinkTargets.map($0, fromFrameOf: width, into: box) }
             queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }
         }
-        return (candidates, top.viewport, top.scroll)
+        return (candidates, top.viewport, top.scroll, pictures)
     }
 
     /// The site's own Skip Intro, Skip Recap, Skip Ad and Next Episode controls on screen (C23),

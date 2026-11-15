@@ -240,6 +240,11 @@ final class BrowserSettings {
     /// behaves; the switch is there because it rests on private WebKit API
     /// (docs/research/2026-11-09-pointer-hover.md).
     var pageHover: Bool { didSet { defaults.set(pageHover, forKey: Keys.pageHover) } }
+    /// Text in Pictures: where smart focus finds nothing that way, it reads the text drawn in the
+    /// page's canvases, images and players with Vision, on the TV, and offers each label as a
+    /// target (`VisionText`). Off by default: a reading takes about a second and 65 to 130 MB
+    /// while it runs (docs/research/2026-11-16-vision-smart-focus.md).
+    var pictureText: Bool { didSet { defaults.set(pictureText, forKey: Keys.pictureText) } }
     /// Whether this profile's media stays out of the system's Now Playing.
     var hidesNowPlaying: Bool {
         NowPlayingPrivacy.hides(choice: hideNowPlaying, profileHasPIN: Profiles.shared.active?.hasPIN == true)
@@ -311,6 +316,7 @@ final class BrowserSettings {
         static let hideNowPlaying = "settings.hideNowPlaying"
         static let trustedClicks = "settings.trustedClicks"
         static let pageHover = "settings.pageHover"
+        static let pictureText = "settings.pictureText"
         static let readerTheme = "settings.readerTheme"
         static let readerTextSize = "settings.readerTextSize"
         static let readAloudVoices = "settings.readAloudVoices"
@@ -373,6 +379,7 @@ final class BrowserSettings {
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
             Keys.pageHover: true,
+            Keys.pictureText: false,
             Keys.readerTheme: ReaderTheme.automatic.rawValue,
             Keys.readerTextSize: ReaderTextSize.standard,
             Keys.readAloudSpeed: ReadAloudSpeed.normal,
@@ -421,6 +428,7 @@ final class BrowserSettings {
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
         pageHover = defaults.bool(forKey: Keys.pageHover)
+        pictureText = defaults.bool(forKey: Keys.pictureText)
         readerTheme = ReaderTheme(rawValue: defaults.string(forKey: Keys.readerTheme) ?? "") ?? .automatic
         readerTextSize = ReaderTextSize.nearest(defaults.integer(forKey: Keys.readerTextSize))
         readAloudVoices = defaults.dictionary(forKey: Keys.readAloudVoices)?.compactMapValues { $0 as? String } ?? [:]
@@ -532,6 +540,7 @@ final class BrowserSettings {
         take(\.hideNowPlaying)
         take(\.trustedClicks)
         take(\.pageHover)
+        take(\.pictureText)
         take(\.readerTheme)
         take(\.readerTextSize)
         take(\.readAloudVoices)

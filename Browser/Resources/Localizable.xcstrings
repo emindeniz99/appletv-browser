@@ -8584,6 +8584,16 @@
         }
       }
     },
+    "Text in Pictures" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resimlerdeki Metin"
+          }
+        }
+      }
+    },
     "That address can't be used: %@ must be in its path or query, not its host." : {
       "localizations" : {
         "tr" : {
@@ -10171,6 +10181,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleç bir bağlantının ya da düğmenin yakınında durunca onun üstüne geçer."
+          }
+        }
+      }
+    },
+    "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odak gidecek bir şey bulamadığında sayfanın tuvallerindeki, resimlerindeki ve oynatıcılarındaki metni okur; böylece oralarda çizilmiş düğmeler vurgulanabilir. Metin Apple TV'de okunur ve hiçbir şey saklanmaz. Böyle bir sayfadaki ilk hareket yaklaşık bir saniye sürer."
           }
         }
       }

@@ -1320,6 +1320,7 @@ mise run wb -- press "All Tabs"      # or by label
 mise run wb -- press tabs.card --nth 1
 mise run wb -- key menu      # closes the panel on top
 mise run wb -- key tap       # a clickpad tap, through Tap to Click's rule
+mise run wb -- vision --width 960   # the page's text read by Vision, with its time and memory (not in a private tab)
 ```
 
 `ui` prints, for example:
