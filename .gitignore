@@ -15,6 +15,9 @@ Config/Local.xcconfig
 # Block lists built by scripts/blocklists/build.sh (multi-MB, rebuilt from the sources)
 Browser/Resources/Blocklists/
 
+# PDF.js for the PDF reader, copied from Vendor/pdfjs/node_modules by `mise run pdfjs`
+Browser/Resources/PDFjs.bundle/
+
 # Type declarations for bun check (scripts/package.json); the scripts need none to run
 node_modules/
 

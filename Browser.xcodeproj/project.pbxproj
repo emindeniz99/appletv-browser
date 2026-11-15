@@ -206,6 +206,7 @@
 			buildConfigurationList = 3A4B8115612A107B77F63EF8 /* Build configuration list for PBXNativeTarget "Browser" */;
 			buildPhases = (
 				B10C1157C4EC000000000001 /* Check Block Lists */,
+				B10C1157C4EC000000000003 /* Check PDF.js */,
 				17936A6276A7FFEBC4B8CC68 /* Sources */,
 				F6D76AC73A10A20272326755 /* Resources */,
 				E50B6681570CA00E912C30C3 /* Frameworks */,
@@ -367,6 +368,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/scripts/device/stamp-build-id.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		B10C1157C4EC000000000003 /* Check PDF.js */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Vendor/pdfjs/package.json",
+			);
+			name = "Check PDF.js";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "dir=\"${SRCROOT}/Browser/Resources/PDFjs.bundle\"\nwant=$(sed -n -E 's/.*\"pdfjs-dist\"[[:space:]]*:[[:space:]]*\"([^\"]+)\".*/\\1/p' \"${SRCROOT}/Vendor/pdfjs/package.json\")\nif [ ! -d \"${dir}/build\" ]; then\n    echo \"error: PDF.js is missing from Browser/Resources/PDFjs.bundle. Run mise run pdfjs (README.md, Steps).\"\n    exit 1\nfi\nif [ -z \"${want}\" ] || [ ! -f \"${dir}/pdfjs-dist@${want}\" ]; then\n    echo \"error: Browser/Resources/PDFjs.bundle is not PDF.js ${want}, which Vendor/pdfjs/package.json names. Run mise run pdfjs.\"\n    exit 1\nfi\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */

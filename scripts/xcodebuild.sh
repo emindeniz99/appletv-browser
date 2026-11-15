@@ -2,7 +2,10 @@
 # xcodebuild with the compile cache every checkout shares (docs/testing.md, Compile cache): a
 # worktree's build reuses what another worktree, or an earlier commit, already compiled.
 # Usage: scripts/xcodebuild.sh <xcodebuild arguments>
-#   Adds Config/CompileCache.xcconfig and the cache folder, runs xcodebuild, then deletes cache
+#   First installs and copies PDF.js (mise run pdfjs: Vendor/pdfjs/bun.lock into
+#   Browser/Resources/PDFjs.bundle, which git ignores), so every build from the scripts, the merge
+#   gate's Release build included, bundles the version the lockfile names. Then adds
+#   Config/CompileCache.xcconfig and the cache folder, runs xcodebuild, and deletes cache
 #   generations older than the two in use. Run it under devlock "xcode-build" like any build.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/): the cache is
 # $WB_WORK_ROOT/xcode-cas, so checkouts share it only when they share WB_WORK_ROOT.
@@ -23,6 +26,10 @@ for arg in "$@"; do
         fi
     fi
 done
+if ! mise -C "$root" run pdfjs >/dev/null; then
+    echo "error: mise run pdfjs failed: PDF.js could not be installed from Vendor/pdfjs/bun.lock" >&2
+    exit 1
+fi
 xcodebuild -xcconfig "$root/Config/CompileCache.xcconfig" COMPILATION_CACHE_CAS_PATH="$cas" "$@"
 status=$?
 if [ -d "$cas/builtin" ]; then

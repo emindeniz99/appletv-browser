@@ -22,8 +22,9 @@ your own Apple TV.
 ### What you need
 
 - A Mac with the Xcode named in `.xcode-version` (27.2, with the tvOS 27.2
-  SDK), and [mise](https://mise.jdx.dev) for the tools (see
-  [Toolchain](#toolchain)).
+  SDK), and [mise](https://mise.jdx.dev) for the tools (Bun and uv; see
+  [Toolchain](#toolchain)). The first `mise run pdfjs` downloads PDF.js
+  from npm.
 - An Apple TV with tvOS 26 or later, on the same network as the Mac.
 - An Apple account signed in to Xcode (Xcode > Settings > Accounts):
   - **A paid Apple Developer Program membership** builds everything:
@@ -51,11 +52,17 @@ your own Apple TV.
    git). The build stops with an error while that folder is missing, and
    the app then blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
-5. Pair the Apple TV with Xcode: on the TV, open Settings > Remotes and
+5. Run `mise run pdfjs`. It installs PDF.js, the PDF reader's engine, with
+   Bun (from `mise install`) from `Vendor/pdfjs/bun.lock`, and copies it
+   into `Browser/Resources/PDFjs.bundle/` (4.6 MB, ignored by git). The
+   build stops with an error while that folder is missing or holds another
+   version; run it again after a `git pull` that changes the lockfile.
+   `scripts/xcodebuild.sh` runs it for you before each build it makes.
+6. Pair the Apple TV with Xcode: on the TV, open Settings > Remotes and
    Devices > Remote App and Devices; on the Mac, open Window > Devices and
    Simulators in Xcode, choose the TV, press Pair and type the code the TV
    shows.
-6. Build and install. Either open `Browser.xcodeproj`, choose the Browser
+7. Build and install. Either open `Browser.xcodeproj`, choose the Browser
    scheme and your Apple TV, and press Run, or from the command line:
 
 ```bash
@@ -105,8 +112,8 @@ Check for Updates off to stop it), and its Update Available page shows a
 QR code of the release page. To install a new version:
 
 1. `git pull` (or check out the release's tag, such as `git checkout v0.2.0`).
-2. Run `mise install` and, if you want newer block lists,
-   `scripts/blocklists/build.sh`.
+2. Run `mise install` and `mise run pdfjs` and, if you want newer block
+   lists, `scripts/blocklists/build.sh`.
 3. Build and install as in [Steps](#steps), with the same `APP_BUNDLE_ID`
    and team. Installing over the old app keeps its data; deleting the app
    first loses it.
@@ -126,7 +133,8 @@ mise trust && mise install
 
 The scripts in `scripts/remote` and `scripts/monkey` are TypeScript run by
 Bun with no runtime dependencies; the only package is type declarations for
-`bun check`. `scripts/touch/atv.py` runs through uv from its own lock, with
+`bun check`. Bun also installs the one package the app bundles, PDF.js, from
+`Vendor/pdfjs/bun.lock` (`mise run pdfjs`). `scripts/touch/atv.py` runs through uv from its own lock, with
 dependencies at least seven days old (`exclude-newer`). Details, and why some
 Python scripts stay on `/usr/bin/python3`:
 [`docs/testing.md`](docs/testing.md#toolchain).
