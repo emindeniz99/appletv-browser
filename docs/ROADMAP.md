@@ -501,12 +501,15 @@ FilterLists.com as a third catalog waits until people ask for it.
 
 Decided on 2026-11-08, for later (owner):
 
-- **Double press Play/Pause opens the menu while media plays.** On the
-  Apple TV a press over playing page media never reaches the app (it
-  becomes a MediaRemote command for WebKit's player), so the old "hold"
-  cannot work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
+- **Double press Play/Pause raises the toolbar while media plays.** On
+  the Apple TV a press over playing page media never reaches the app (it
+  becomes a MediaRemote command for WebKit's player), so the hold cannot
+  work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
   Catch the commands in the page through `navigator.mediaSession`
-  handlers; two within about half a second open the menu.
+  handlers; two within about half a second raise the toolbar (the menu
+  this item first named is gone since stage 6d). The simulator shows the
+  same routing in most launches (31 of 37 on 2026-11-15), so it can be
+  built and tested there before the TV.
 - **Open on TV Shortcut distribution.** For now each person builds the
   Shortcut from the recipe the panel shows (no iCloud link configured,
   `OPEN_ON_TV_SHORTCUT_URL` empty, nothing signed or shared). An iCloud
