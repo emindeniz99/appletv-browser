@@ -561,6 +561,142 @@ def broken_video(handler, query):
     )
 
 
+def pack_report(name, query):
+    """`fetch('/<name>/report?…')` from a page of the video-site pack, kept for /test-state."""
+    return f"fetch('/{name}/report?{query}')"
+
+
+@route("/redirects")
+def redirects(handler, query):
+    # Block Automatic Redirects (C55). Each kind sends the page to the server's other name (another
+    # site) in its own way; the page it lands on reports `landed=<kind>` (/test-state "redirects").
+    # timer: 1.5 s after load; timer-click: a timer that clicks a hidden link; script: at once,
+    # on load; meta: a refresh tag after 1 s; click: a
+    # button in the middle whose click sets location; signin: a link in the middle to a "provider"
+    # on the other name that sends the user back to this host 1 s after it loads, by script, as a
+    # signed-in provider does (signin-post: by a form it posts itself, as SAML does).
+    kind = query.get("kind", ["timer"])[0]
+    port = handler.server.server_port
+    me = (handler.headers.get("Host") or f"127.0.0.1:{port}").rsplit(":", 1)[0]
+    other = f"//{other_host(handler)}:{port}"
+    target = f"{other}/redirect-landed?kind={html.escape(kind)}"
+    center = (
+        'style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:20px"'
+    )
+    head = ""
+    body = ""
+    if kind == "timer":
+        body = f"<script>setTimeout(function() {{ location.href = '{target}'; }}, 1500);</script>"
+    elif kind == "script":
+        body = f"<script>location.replace('{target}');</script>"
+    elif kind == "timer-click":
+        # A timer that clicks a link by script: WebKit reports it as a link activation.
+        body = (
+            f"<a id=hidden href='{target}' style='display:none'>x</a>"
+            "<script>setTimeout(function() { document.getElementById('hidden').click(); }, 1500);</script>"
+        )
+    elif kind == "meta":
+        head = f'<meta http-equiv="refresh" content="1;url={target}">'
+    elif kind == "click":
+        body = f"<button id=go {center} onclick=\"location.href='{target}'\">Go to the other site</button>"
+    elif kind in ("signin", "signin-post"):
+        back = f"//{me}:{port}/redirect-done?kind={html.escape(kind)}"
+        provider = f"{other}/redirect-provider?kind={html.escape(kind)}&back={back}"
+        body = f'<a id=go {center} href="{provider}">Sign in with the provider</a>'
+    return page(
+        f"Redirects: {kind}",
+        head + body + "<p>Expect with Block Automatic Redirects on: timer, script and meta stay on this page with "
+        "a toast naming the other site; click and signin reach the page that reports <code>landed</code>.</p>",
+    )
+
+
+@route("/redirect-landed")
+def redirect_landed(handler, query):
+    kind = html.escape(query.get("kind", [""])[0])
+    return page("Redirect landed", f"<p id=landed>Landed from {kind}</p><script>{pack_report('redirects', 'landed=' + kind)};</script>")
+
+
+@route("/redirect-provider")
+def redirect_provider(handler, query):
+    kind = query.get("kind", ["signin"])[0]
+    back = query.get("back", ["/"])[0]
+    if kind == "signin-post":
+        send = (
+            f'<form id=f method=post action="{html.escape(back)}"><input type=hidden name=code value=1></form>'
+            "<script>setTimeout(function() { document.getElementById('f').submit(); }, 1000);</script>"
+        )
+    else:
+        send = f"<script>setTimeout(function() {{ location.href = {json.dumps(back)}; }}, 1000);</script>"
+    return page("Provider", "<p>Signed in already: sending you back.</p>" + send)
+
+
+@route("/redirect-done")
+def redirect_done(handler, query):
+    kind = html.escape(query.get("kind", [""])[0])
+    return page("Signed in", f"<p>Back from the provider ({kind})</p><script>{pack_report('redirects', 'landed=' + kind)};</script>")
+
+
+@route("/skip-controls")
+def skip_controls(handler, query):
+    # C23: the site's own Skip Intro and Next Episode controls, and what must not be pressed: a
+    # Skip Ad inside a frame from another site (an ad's own), a Next Episode link to another site,
+    # and a heading that only mentions the next episode. Pressing reports `pressed=<what>`.
+    port = handler.server.server_port
+    other = f"//{other_host(handler)}:{port}"
+    return page(
+        "Skip controls",
+        "<h2>Next episode airs on Friday</h2>"
+        '<div style="position:relative; width:960px; height:400px; background:#222">'
+        '<button id=intro style="position:absolute; right:30px; bottom:30px; font-size:30px" '
+        f"onclick=\"{pack_report('skip-controls', 'pressed=intro')}\">Skip Intro</button>"
+        '<button id=next style="position:absolute; left:30px; bottom:30px; font-size:30px" '
+        f"onclick=\"{pack_report('skip-controls', 'pressed=next')}\">Sonraki Bölüm 5 sn</button></div>"
+        f'<p><a href="{other}/redirect-landed?kind=ad">Next Episode</a> (a link to another site)</p>'
+        f'<iframe src="{other}/skip-ad-frame" width=480 height=160></iframe>',
+    )
+
+
+@route("/skip-ad-frame")
+def skip_ad_frame(handler, query):
+    return (
+        "<!doctype html><html><body style='margin:0;background:#fc0'>"
+        f"<button style='font-size:30px;margin:40px' onclick=\"{pack_report('skip-controls', 'pressed=ad')}\">Skip Ad</button>"
+        "</body></html>"
+    )
+
+
+@route("/player-choices")
+def player_choices(handler, query):
+    # C15: a video with English and Turkish subtitles, neither shown by the page, so the player
+    # starts with subtitles off unless it remembers a language.
+    return page(
+        "Player choices",
+        '<video id=v controls playsinline width=960 src="/test.mp4">'
+        '<track kind=subtitles label="English" srclang=en src="/choices-en.vtt">'
+        '<track kind=subtitles label="Türkçe" srclang=tr src="/choices-tr.vtt"></video>'
+        "<p>Expect: choose Türkçe in the player's Subtitles menu and close it; the next time the "
+        "player opens it shows \"Turkish subtitle\" by itself.</p>",
+    )
+
+
+@route("/youtube-open")
+def youtube_open(handler, query):
+    # Open in YouTube, part b: YouTube's own Open App buttons. The middle button is the user's
+    # (a click); ?timer=1 tries the same address by itself 1.5 s after load, which opens nothing.
+    address = query.get("to", ["vnd.youtube://dQw4w9WgXcQ"])[0]
+    timer = (
+        f"<script>setTimeout(function() {{ location.href = {json.dumps(address)}; }}, 1500);</script>"
+        if query.get("timer", [""])[0] == "1"
+        else ""
+    )
+    return page(
+        "Open the YouTube app",
+        '<button id=open style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
+        f'font-size:36px; padding:20px" onclick="location.href={html.escape(json.dumps(address))}">Open App</button>'
+        + timer,
+    )
+
+
 @route("/embeds")
 def embeds(handler, query):
     # Two cross-origin players, muted and autoplaying, that report their state to the server log
@@ -3210,6 +3346,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path in ("/choices-en.vtt", "/choices-tr.vtt"):
+            word = "English" if url.path.endswith("en.vtt") else "Turkish"
+            return self.send(200, f"WEBVTT\n\n00:00:00.000 --> 00:00:30.000\n{word} subtitle\n", "text/vtt")
         if url.path in ("/my-filters/blocked.js", "/my-filters/custom.js"):
             # No cache: a check that loads the page again must ask again.
             return self.send(200, "window.wbLoaded = (window.wbLoaded || 0) + 1;", "text/javascript")
@@ -3258,6 +3397,8 @@ class Handler(BaseHTTPRequestHandler):
             "/visibility/report",
             "/script-cues/report",
             "/play-native/report",
+            "/redirects/report",
+            "/skip-controls/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
@@ -3419,6 +3560,9 @@ class Handler(BaseHTTPRequestHandler):
         form = parse_qs(self.rfile.read(length).decode())
         if path == "/login":
             return self.sign_in(form.get("user", [""])[0])
+        if path == "/redirect-done":
+            # The provider's posted form (/redirects?kind=signin-post) lands here.
+            return self.send(200, redirect_done(self, {"kind": ["signin-post"]}))
         if path == "/logout":
             cookie = f"{SESSION_COOKIE}=; Max-Age=0; Path=/"
             return self.send(303, "", headers=[("Location", "/signin"), ("Set-Cookie", cookie)])

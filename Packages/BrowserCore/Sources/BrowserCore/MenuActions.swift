@@ -44,12 +44,15 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case sendToPhone
     /// The profile picker over the page (the sidebar's profile row).
     case profiles
+    /// A row the page offers at the top of the page menu (`PageOffer`).
+    case offer(PageOffer)
 
     /// A stable name for UI tests and the phone's screen list (the page menu's `page.<name>`).
     public var identifier: String {
         switch self {
         case .sitePointerMode(let mode): "sitePointerMode.\(mode)"
         case .siteDarkPages(let choice): "siteDarkPages.\(choice?.rawValue ?? "default")"
+        case .offer(let offer): offer.identifier
         default: String(describing: self)
         }
     }
@@ -82,7 +85,7 @@ extension BrowserAction {
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote, .sendToPhone,
-            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages:
+            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer:
             .closes
         }
     }

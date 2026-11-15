@@ -1129,6 +1129,16 @@
         }
       }
     },
+    "A redirect this page tried by itself" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın kendiliğinden denediği bir yönlendirme"
+          }
+        }
+      }
+    },
     "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates." : {
       "localizations" : {
         "tr" : {
@@ -1155,6 +1165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli bir sayfada çalışan bir service worker"
+          }
+        }
+      }
+    },
+    "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir site sizi artık kendiliğinden, bir zamanlayıcıyla ya da bir betikle başka bir siteye gönderemez. Tıkladığınız şey yine açılır ve oturum açma sayfaları sizi yine geri gönderir. Durdurulan yönlendirmeyi sayfa menüsü sunar."
           }
         }
       }
@@ -1454,6 +1474,17 @@
         }
       }
     },
+    "All Sites" : {
+      "comment" : "Remember Speed setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Siteler"
+          }
+        }
+      }
+    },
     "All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -1470,6 +1501,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzin Ver"
+          }
+        }
+      }
+    },
+    "Allow Redirects on This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sitede Yönlendirmelere İzin Ver"
           }
         }
       }
@@ -1717,6 +1758,16 @@
         }
       }
     },
+    "Automatic Redirects" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Yönlendirmeler"
+          }
+        }
+      }
+    },
     "Automatic darkens pages while the Apple TV's Appearance is Dark (Settings > General > Appearance, where Automatic switches by time of day)." : {
       "localizations" : {
         "tr" : {
@@ -1844,6 +1895,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve özel sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+          }
+        }
+      }
+    },
+    "Block Automatic Redirects" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Yönlendirmeleri Engelle"
           }
         }
       }
@@ -2841,6 +2902,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan (Tıklamadan Sonra)"
+          }
+        }
+      }
+    },
+    "Default (Allow)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (İzin Ver)"
+          }
+        }
+      }
+    },
+    "Default (Block)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Engelle)"
           }
         }
       }
@@ -4103,6 +4184,26 @@
         }
       }
     },
+    "Infuse didn't open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse açılmadı"
+          }
+        }
+      }
+    },
+    "Infuse gets the address only, without the site's sign-in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse yalnızca adresi alır, sitedeki oturum olmadan."
+          }
+        }
+      }
+    },
     "Install" : {
       "localizations" : {
         "tr" : {
@@ -4855,6 +4956,16 @@
         }
       }
     },
+    "Next Episode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki Bölüm"
+          }
+        }
+      }
+    },
     "Next Match" : {
       "localizations" : {
         "tr" : {
@@ -5369,6 +5480,16 @@
         }
       }
     },
+    "Open %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sitesini Aç"
+          }
+        }
+      }
+    },
     "Open Favorite" : {
       "localizations" : {
         "tr" : {
@@ -5409,12 +5530,32 @@
         }
       }
     },
+    "Open in Infuse" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse'da Aç"
+          }
+        }
+      }
+    },
     "Open in New Tab" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeni Sekmede Aç"
+          }
+        }
+      }
+    },
+    "Open in YouTube" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube'da Aç"
           }
         }
       }
@@ -5822,6 +5963,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medyayı Duraklat"
+          }
+        }
+      }
+    },
+    "Per Site" : {
+      "comment" : "Remember Speed setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Başına"
+          }
+        }
+      }
+    },
+    "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Başına, bir sitedeki videoları orada en son seçtiğiniz hızda başlatır. Tüm Siteler, son hızı her yerde kullanır."
           }
         }
       }
@@ -6331,6 +6493,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yenile"
+          }
+        }
+      }
+    },
+    "Remember Audio Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses Dilini Hatırla"
+          }
+        }
+      }
+    },
+    "Remember Speed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızı Hatırla"
+          }
+        }
+      }
+    },
+    "Remember Subtitle Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altyazı Dilini Hatırla"
           }
         }
       }
@@ -7261,6 +7453,36 @@
         }
       }
     },
+    "Skip Ad" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklamı Atla"
+          }
+        }
+      }
+    },
+    "Skip Intro" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girişi Atla"
+          }
+        }
+      }
+    },
+    "Skip Recap" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özeti Atla"
+          }
+        }
+      }
+    },
     "Sky" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -7391,6 +7613,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durdur"
+          }
+        }
+      }
+    },
+    "Stopped a redirect to %@. The page menu can open it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sitesine giden bir yönlendirme durduruldu. Sayfa menüsünden açabilirsiniz."
           }
         }
       }
@@ -7701,6 +7933,26 @@
         }
       }
     },
+    "The Native Player starts the next video in the audio language you chose last, when it has it. Private tabs keep nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı bir sonraki videoyu, varsa en son seçtiğiniz ses diliyle başlatır. Özel sekmeler hiçbir şey saklamaz."
+          }
+        }
+      }
+    },
+    "The Native Player starts the next video with the subtitles you chose last, when it has them. Private tabs keep nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı bir sonraki videoyu, varsa en son seçtiğiniz altyazıyla başlatır. Özel sekmeler hiçbir şey saklamaz."
+          }
+        }
+      }
+    },
     "The address may not hold a user name or password." : {
       "localizations" : {
         "tr" : {
@@ -7987,6 +8239,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site diyor ki: “%@”"
+          }
+        }
+      }
+    },
+    "The site's button is gone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin düğmesi artık yok"
+          }
+        }
+      }
+    },
+    "The site's own button" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin kendi düğmesi"
           }
         }
       }
@@ -8327,6 +8599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tvOS’un bu sürümünde içerik engelleyici yok."
+          }
+        }
+      }
+    },
+    "This video has no address Infuse can open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu videonun Infuse'un açabileceği bir adresi yok"
           }
         }
       }
@@ -8967,6 +9249,16 @@
         }
       }
     },
+    "Without the site's sign-in" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitedeki oturum olmadan"
+          }
+        }
+      }
+    },
     "Works" : {
       "localizations" : {
         "tr" : {
@@ -9013,6 +9305,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnternete Bağlı Değilsiniz"
+          }
+        }
+      }
+    },
+    "YouTube didn't open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube açılmadı"
+          }
+        }
+      }
+    },
+    "YouTube isn't installed on this Apple TV" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de YouTube yüklü değil"
           }
         }
       }

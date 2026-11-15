@@ -3003,6 +3003,134 @@ final class BrowserViewController: UIViewController {
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
+        scanPageOffers(for: tab)
+    }
+
+    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode, a video
+    /// Infuse can open), found after the menu opened: its rows join the menu's top when the
+    /// answer comes, and focus stays where it is.
+    private func scanPageOffers(for tab: BrowserTab) {
+        pageScanOffers = []
+        Task {
+            var found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
+            if AppOpener.canOpen(InfuseLink.probe), await infuseLink(for: tab) != nil { found.append(.openInInfuse) }
+            guard tab === currentTab, pageMenuModel != nil else { return }
+            pageScanOffers = found
+            refreshMenu()
+        }
+    }
+
+    /// The offers the last scan found, for the page menu on screen.
+    private var pageScanOffers: [PageOffer] = []
+
+    /// The page menu's rows for what the page offers now, in their order (`PageOffer.ordered`).
+    private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
+        var offers = pageScanOffers
+        if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
+        if YouTubeLink.videoID(onPage: tab.url) != nil, AppOpener.canOpen(YouTubeLink.probe) {
+            offers.append(.openInYouTube)
+        }
+        return PageOffer.ordered(offers).map { offer in
+            switch offer {
+            case .pageControl(let kind):
+                let title =
+                    switch kind {
+                    case .skipIntro: String(localized: "Skip Intro")
+                    case .skipRecap: String(localized: "Skip Recap")
+                    case .skipAd: String(localized: "Skip Ad")
+                    case .nextEpisode: String(localized: "Next Episode")
+                    }
+                return PageOfferRow(
+                    offer: offer, title: title, subtitle: String(localized: "The site's own button"),
+                    symbol: kind == .nextEpisode ? "forward.end.fill" : "forward.end")
+            case .allowRedirect:
+                let host = tab.stoppedRedirect.map(URLResolver.displayHost) ?? ""
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open \(host)"),
+                    subtitle: String(localized: "A redirect this page tried by itself"), symbol: "arrow.uturn.right")
+            case .alwaysAllowRedirects:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Allow Redirects on This Site"), subtitle: nil,
+                    symbol: "arrow.triangle.turn.up.right.diamond")
+            case .openInYouTube:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open in YouTube"), subtitle: nil, symbol: "play.rectangle")
+            case .openInInfuse:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open in Infuse"),
+                    subtitle: String(localized: "Without the site's sign-in"), symbol: "arrow.up.forward.app")
+            }
+        }
+    }
+
+    /// Infuse's play link for the video Play Video would play, at the page's time; nil when it
+    /// has no http(s) address (a `blob:` stream nothing captured).
+    private func infuseLink(for tab: BrowserTab) async -> URL? {
+        let video = await tab.pickVideo(at: nil)
+        switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
+        case .video(let url): return InfuseLink.play(video: url, position: video?.time)
+        case .stream(let stream): return InfuseLink.play(video: stream.url, position: video?.time)
+        case .inPage, .unavailable: return nil
+        }
+    }
+
+    /// Opens Infuse at `link`. Only the address goes: the site's cookies, Referer and agent stay
+    /// here (docs/engine.md, Video).
+    func openInInfuse(_ link: URL) {
+        currentTab?.pauseMedia()
+        openApp(link, failure: String(localized: "Infuse didn't open"))
+    }
+
+    /// Opens another app at `url`; with the test opener the address shows in a toast instead.
+    private func openApp(_ url: URL, failure: String) {
+        AppOpener.open(url) { [weak self] opened in
+            guard let self else { return }
+            if !opened {
+                self.toast.show(failure)
+            } else if AppOpener.isFake {
+                // Test only (`-WBTestAppOpener`): what would have opened, for the UI test to read.
+                self.toast.show("App: " + url.absoluteString)
+            }
+        }
+    }
+
+    /// A row the page offers was pressed.
+    private func runOffer(_ offer: PageOffer, in tab: BrowserTab) {
+        switch offer {
+        case .pageControl(let kind):
+            Task {
+                guard let control = await tab.pageControls().first(where: { $0.kind == kind }) else {
+                    toast.show(String(localized: "The site's button is gone"))
+                    return
+                }
+                // The user's click, as Select would send it: pop-ups, redirects and the native
+                // player treat it so.
+                tab.noteUserClick()
+                _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
+                Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
+            }
+        case .openInYouTube:
+            guard let id = YouTubeLink.videoID(onPage: tab.url), let app = YouTubeLink.app(videoID: id) else { return }
+            tab.pauseMedia()
+            openApp(app, failure: String(localized: "YouTube didn't open"))
+        case .openInInfuse:
+            Task {
+                guard let link = await infuseLink(for: tab) else {
+                    toast.show(String(localized: "This video has no address Infuse can open"))
+                    return
+                }
+                openInInfuse(link)
+            }
+        case .allowRedirect:
+            guard let target = tab.stoppedRedirect else { return }
+            tab.load(target)
+        case .alwaysAllowRedirects:
+            guard let target = tab.stoppedRedirect else { return }
+            if var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) {
+                model.set(\.redirects, to: .allow)
+            }
+            tab.load(target)
+        }
     }
 
     /// What the page menu shows for `tab`, read again after each adjustment.
@@ -3026,7 +3154,8 @@ final class BrowserViewController: UIViewController {
             siteBlocking: !ContentBlocker.isEnabled || !ContentBlocker.isSupported
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
-            pointer: model?.pointer ?? settings.touchSurface.pointerMode)
+            pointer: model?.pointer ?? settings.touchSurface.pointerMode,
+            offers: pageOfferRows(for: tab))
     }
 
     /// A page menu button was pressed: an adjustment runs with the menu kept open, which then
@@ -3343,6 +3472,8 @@ final class BrowserViewController: UIViewController {
                     address: address, code: code, isPrivate: tab.isPrivate,
                     dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .sendEnter:
+            // A form Enter submits, and where it goes, is the user's (`RedirectGuard`).
+            tab.noteUserNavigation()
             Task {
                 switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
@@ -3430,6 +3561,8 @@ final class BrowserViewController: UIViewController {
             reloadForSiteChange(tab)
         case .sitePointerMode(let mode):
             chooseSitePointer(mode, in: tab)
+        case .offer(let offer):
+            runOffer(offer, in: tab)
         case .tabHistory:
             // A held Select on the toolbar's Back or Forward, and the phone's held Back
             // (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`). The page on screen gets its
@@ -3535,6 +3668,7 @@ final class BrowserViewController: UIViewController {
         library.clearHistory()
         settings.clearSiteZooms()
         settings.clearSitePreferences()
+        settings.clearPlayerChoices()
         ContentBlocker.clearOffSites()
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
@@ -3747,7 +3881,7 @@ final class BrowserViewController: UIViewController {
         // as they are; a file is fetched only for a track without them (`inlineTimeline`).
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
-                name: track.localizedDisplayName,
+                name: track.localizedDisplayName, language: track.language,
                 request: track.url.map {
                     subtitleRequest(
                         for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
@@ -3772,6 +3906,21 @@ final class BrowserViewController: UIViewController {
             isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
         }
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        // Remembered player choices (`PlayerChoices`): read in a private tab too, written only from
+        // a normal one. A track the page shows, or captions its own button shows on, win over a
+        // remembered subtitle choice: the viewer turned them on in the page.
+        let profileSettings = settings
+        let remembered = profileSettings.playerStart(for: pageURL)
+        var initialSubtitles = video?.startingSubtitleIndex(
+            captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
+            preferredLanguages: NativeVideoPlayer.systemCaptionLanguages)
+        if video?.initialSubtitleIndex == nil, video?.pageCaptionsOn != true {
+            switch PlayerChoices.subtitleStart(remembered: remembered.subtitles, languages: subtitles.map(\.language)) {
+            case .off?: initialSubtitles = nil
+            case .track(let index)?: initialSubtitles = index
+            case nil: break
+            }
+        }
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
             url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
@@ -3780,13 +3929,12 @@ final class BrowserViewController: UIViewController {
             headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
             userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
-            initialSubtitles: video?.startingSubtitleIndex(
-                captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
-                preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
+            initialSubtitles: initialSubtitles,
             isResuming: resumeTime != nil,
-            rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
+            rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
-            subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) })
+            subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
+            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }
@@ -3858,6 +4006,7 @@ final class BrowserViewController: UIViewController {
                     position, forKey: resumeKey, page: pageURL, title: title, duration: duration)
             }
         }
+        player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             // Before the hand-back below, which must reach a page that can move its video.
@@ -3865,6 +4014,11 @@ final class BrowserViewController: UIViewController {
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
+            // What the viewer changed in the player is kept for the next video (`PlayerChoices`);
+            // a private tab keeps nothing.
+            profileSettings.remember(
+                subtitles: ending.subtitles, audio: ending.audioLanguage,
+                speed: ending.rate.flatMap { $0 != source.rate ? Double($0) : nil }, on: pageURL, isPrivate: isPrivate)
             // A page that showed another document since, or closed, has no video to take it.
             guard let tab, let video, ending.handsBack else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
@@ -4444,5 +4598,25 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, showsNotice message: String) {
         guard tab === currentTab else { return }
         toast.show(message)
+    }
+
+    /// Block Automatic Redirects stopped the page: a toast names where it wanted to go, and the
+    /// page menu offers it (Open, Allow Redirects on This Site). A toast never asks.
+    func tab(_ tab: BrowserTab, stoppedRedirectTo target: URL) {
+        guard tab === currentTab else { return }
+        toast.show(
+            String(localized: "Stopped a redirect to \(URLResolver.displayHost(target)). The page menu can open it."))
+        refreshMenu()
+    }
+
+    /// A page's own Open App button for YouTube, pressed by the user.
+    func tab(_ tab: BrowserTab, opensApp url: URL) {
+        guard tab === currentTab else { return }
+        guard AppOpener.canOpen(YouTubeLink.probe) else {
+            toast.show(String(localized: "YouTube isn't installed on this Apple TV"))
+            return
+        }
+        tab.pauseMedia()
+        openApp(url, failure: String(localized: "YouTube didn't open"))
     }
 }

@@ -168,7 +168,7 @@ extension WebsiteSettingsIndex.Kind {
 
     private static let recordFields: Set<Self> = [
         .requestAs, .dark, .minimumFontSize, .textSize, .boldText, .hideStickyBars, .pointer, .autoplay, .popups,
-        .javaScript, .strict, .referrer, .tabSwitch, .fullScreen, .videoStart, .clickThrough,
+        .javaScript, .strict, .referrer, .tabSwitch, .fullScreen, .videoStart, .clickThrough, .redirects,
     ]
 
     /// What the site's own record holds for this kind, as the protocol names it: `on` and `off`
@@ -193,6 +193,7 @@ extension WebsiteSettingsIndex.Kind {
         case .fullScreen: return record.fullScreen?.rawValue
         case .videoStart: return record.videoStart?.rawValue
         case .clickThrough: return word(record.clickThrough)
+        case .redirects: return record.redirects?.rawValue
         case .zoom, .blockingOff, .bannersOff, .parametersKept, .siteRules: return nil
         }
     }
@@ -217,6 +218,7 @@ extension WebsiteSettingsIndex.Kind {
         case .fullScreen: copy.fullScreen = nil
         case .videoStart: copy.videoStart = nil
         case .clickThrough: copy.clickThrough = nil
+        case .redirects: copy.redirects = nil
         case .zoom, .blockingOff, .bannersOff, .parametersKept, .siteRules: return nil
         }
         return copy

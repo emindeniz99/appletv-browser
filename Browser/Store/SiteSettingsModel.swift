@@ -127,7 +127,11 @@ struct SiteSettingsModel {
     /// this tvOS cannot clear one site's data.
     func clearData() async -> Int? {
         let removed = await WebsiteData.clear(site: site, isPrivate: isPrivate)
-        if !isPrivate { CookieVault.scheduleBackup() }
+        if !isPrivate {
+            CookieVault.scheduleBackup()
+            // The site's remembered player speed goes with its data (`PlayerChoices`).
+            settings.forgetPlayerSpeed(site: site)
+        }
         return removed
     }
 

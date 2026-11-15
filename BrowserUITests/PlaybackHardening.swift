@@ -386,6 +386,180 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCUIRemote.shared.press(.menu)
     }
 
+    // MARK: Block Automatic Redirects (C55)
+
+    /// A timer that sends the page to another site is stopped while Block Automatic Redirects is
+    /// on, and goes through while it is off (the default): the owner turns it on per site, since
+    /// sign-ins redirect without a click too.
+    @MainActor
+    func testTimerRedirectIsStoppedOnlyWhenBlocking() throws {
+        resetState()
+        var app = launch(page: "/redirects?kind=timer", arguments: ["-settings.blockRedirects", "YES"])
+        // The toast names where the page wanted to go.
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Stopped a redirect to'")).firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 4), "no toast for the stopped redirect")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNil(report("redirects"), "the timer's redirect went through with blocking on")
+        // The page menu offers it once: Open <host> loads it.
+        openPageMenu(app)
+        let open = app.buttons["page.offer.allowRedirect"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 3), "the page menu does not offer the stopped redirect")
+        XCTAssertTrue(app.buttons["page.offer.alwaysAllowRedirects"].exists)
+        moveFocus(app, to: open)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(
+            waitForReport("redirects") { $0["landed"] == "timer" }?["landed"], "timer", "Open did not load it")
+        app.terminate()
+
+        resetState()
+        app = launch(page: "/redirects?kind=timer")
+        XCTAssertNotNil(
+            waitForReport("redirects") { $0["landed"] == "timer" }, "with the setting off the redirect was stopped")
+        app.terminate()
+    }
+
+    /// A script redirect at load, a refresh tag and a timer that clicks a link by script are
+    /// stopped as the timer is: none follows the user's click, though WebKit calls the last one a
+    /// link activation.
+    @MainActor
+    func testScriptAndRefreshRedirectsAreStopped() throws {
+        for kind in ["script", "meta", "timer-click"] {
+            resetState()
+            let app = launch(page: "/redirects?kind=\(kind)", arguments: ["-settings.blockRedirects", "YES"])
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertNil(report("redirects"), "the \(kind) redirect went through with blocking on")
+            app.terminate()
+        }
+    }
+
+    /// What the user clicks still goes to another site, and a sign-in provider that sends the
+    /// user back by itself, by script or by a form it posts, is let through: back to the site the
+    /// user came from.
+    @MainActor
+    func testClickAndSignInRedirectsGoThrough() throws {
+        for kind in ["click", "signin", "signin-post"] {
+            resetState()
+            let app = launch(page: "/redirects?kind=\(kind)", arguments: ["-settings.blockRedirects", "YES"])
+            XCUIRemote.shared.press(.select)
+            XCTAssertNotNil(
+                waitForReport("redirects", timeout: 12) { $0["landed"] == kind }, "\(kind) did not reach its page")
+            app.terminate()
+        }
+    }
+
+    // MARK: The site's own Skip Intro (C23)
+
+    /// The page menu offers the site's own Skip Intro and Next Episode (Turkish, with a countdown)
+    /// and presses them; not a Skip Ad in another site's frame, a link to another site, or a heading.
+    @MainActor
+    func testPageMenuPressesTheSitesSkipIntro() throws {
+        resetState()
+        let app = launch(page: "/skip-controls")
+        openPageMenu(app)
+        let intro = app.buttons["page.offer.skipIntro"].firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 4), "the page menu does not offer Skip Intro")
+        XCTAssertTrue(app.buttons["page.offer.nextEpisode"].exists, "Sonraki Bölüm is not offered")
+        XCTAssertFalse(app.buttons["page.offer.skipAd"].exists, "an ad frame's Skip Ad is offered")
+        moveFocus(app, to: intro)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
+    }
+
+    // MARK: Remembered player choices (C15)
+
+    /// Turkish subtitles chosen in the player come back by themselves when the next video opens,
+    /// though the page shows none.
+    @MainActor
+    func testChosenSubtitleLanguageIsRemembered() throws {
+        // Nothing remembered from an earlier run: the player starts with subtitles off.
+        let app = launch(page: "/player-choices", arguments: ["-settings.playerChoices", ""])
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.staticTexts["Turkish subtitle"].exists, "subtitles showed before any was chosen")
+        let subtitles = app.cells["Subtitles"].firstMatch
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        for _ in 0..<4 where !subtitles.hasFocus {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(subtitles.hasFocus, "Subtitles is not in the transport bar")
+        XCUIRemote.shared.press(.select)
+        let turkish = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'Türkçe'")).firstMatch
+        XCTAssertTrue(turkish.waitForExistence(timeout: 3), "no Türkçe in the Subtitles menu")
+        moveFocus(app, to: turkish)
+        XCUIRemote.shared.press(.select)
+        let line = app.staticTexts["Turkish subtitle"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "Türkçe did not show")
+        pressMenu(app, until: [Self.surface])
+        openNativePlayer(app)
+        XCTAssertTrue(
+            app.staticTexts["Turkish subtitle"].firstMatch.waitForExistence(timeout: 6),
+            "the next video did not start with the remembered language")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    // MARK: Other apps (C21, YouTube), with the test opener
+
+    /// Open in Infuse in the page menu hands Infuse the video's address and the page's time.
+    @MainActor
+    func testOpenInInfuseHandsOverTheVideo() throws {
+        let app = launch(page: "/video", arguments: ["-WBTestAppOpener", "YES"])
+        openPageMenu(app)
+        let infuse = app.buttons["page.offer.openInInfuse"].firstMatch
+        XCTAssertTrue(infuse.waitForExistence(timeout: 4), "the page menu does not offer Open in Infuse")
+        moveFocus(app, to: infuse)
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'App: infuse://x-callback-url/play?url='")
+        )
+        .firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 4), "Infuse was not opened")
+        XCTAssertTrue(opened.label.contains("test.mp4"), opened.label)
+    }
+
+    /// Can't Play This Video offers Infuse too.
+    @MainActor
+    func testCantPlayThisVideoOffersInfuse() throws {
+        let app = launch(page: "/broken-video", arguments: ["-WBTestAppOpener", "YES"])
+        openNativePlayer(app)
+        let infuse = app.buttons["Open in Infuse"].firstMatch
+        XCTAssertTrue(infuse.waitForExistence(timeout: 10), "Can't Play This Video has no Open in Infuse")
+        moveFocus(app, to: infuse)
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: infuse://'")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Infuse was not opened")
+    }
+
+    /// YouTube's own Open App button opens the YouTube app at its video when clicked; the same
+    /// address tried by a timer opens nothing.
+    @MainActor
+    func testYouTubeOpenAppButtonOpensTheApp() throws {
+        var app = launch(page: "/youtube-open", arguments: ["-WBTestAppOpener", "YES"])
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts["App: youtube://www.youtube.com/watch?v=dQw4w9WgXcQ"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 4), "the YouTube app was not opened")
+        app.terminate()
+        app = launch(page: "/youtube-open?timer=1", arguments: ["-WBTestAppOpener", "YES"])
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: '")).firstMatch.exists,
+            "a timer opened the YouTube app")
+    }
+
+    /// The page menu from the toolbar's page menu control.
+    @MainActor
+    private func openPageMenu(_ app: XCUIApplication) {
+        ToolbarPath.raise(app)
+        let control = app.buttons["toolbar.pageMenu"].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 3), "no page menu control")
+        moveFocus(app, to: control)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["page.zoomIn"].firstMatch.waitForExistence(timeout: 3), "the page menu did not open")
+        // The page's own rows join after the scan.
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     // MARK: Helpers
 
     /// The current delay as the open Subtitle Delay menu shows it under Reset ("Now -0.5 sec").
