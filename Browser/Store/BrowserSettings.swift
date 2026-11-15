@@ -92,6 +92,9 @@ final class BrowserSettings {
     /// smart focus (`TapToClick`). Off by default: Apple keeps the press for Select because a
     /// resting thumb taps by accident (docs/research/2026-11-15-pin-entry-and-clickpad-touch.md).
     var tapToClick: Bool { didSet { defaults.set(tapToClick, forKey: Keys.tapToClick) } }
+    /// Tap to Click as profile `defaults` keep it, without making their settings object: read
+    /// before the first view, when no profile is open yet (`TapToClickInput.isOnInAnyProfile`).
+    static func tapToClick(in defaults: UserDefaults) -> Bool { defaults.bool(forKey: Keys.tapToClick) }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     /// The profile's Pointer Mode (Settings > Siri Remote): smart focus (the default since stage
     /// 6c, owner 2026-11-13), the pointer moving with the thumb, or Clicks Only. A site's own
