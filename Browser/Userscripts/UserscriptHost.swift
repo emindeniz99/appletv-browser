@@ -216,7 +216,7 @@ enum UserscriptHost {
         case .unmenu(let id):
             commands[ObjectIdentifier(webView)]?.removeAll { $0.scriptID == record.id && $0.commandID == id }
         case .getTab(let id):
-            guard let tab else { return }
+            guard let tab, granted.contains("GM_getTab") else { return }
             let value = objects(for: tab).values[record.id] ?? "{}"
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["value": value]))
         case .saveTab(let value):
@@ -234,11 +234,13 @@ enum UserscriptHost {
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["tabs": tabs]))
         case .cookies(let id, let url, let name):
             guard granted.contains("GM_cookie") else { return }
-            // Only the page's own cookies: a script cannot read another site's through this tab.
-            guard let page = webView.url, url.host()?.lowercased() == page.host()?.lowercased() else {
+            // Only the asking frame's own cookies: a script in another site's frame cannot read the
+            // page's, nor a page's script another site's (`CookieMatch.mayList`).
+            guard CookieMatch.mayList(url, from: frame.documentURL) else {
                 answer(
                     UserscriptRuntime.deliver(
-                        channel, kind: "call", id: id, payload: ["error": "Only the page's own cookies can be listed"]))
+                        channel, kind: "call", id: id, payload: ["error": "Only the frame's own cookies can be listed"])
+                )
                 return
             }
             Task {

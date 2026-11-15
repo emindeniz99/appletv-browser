@@ -3489,10 +3489,12 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     (`GM.download` rejects).
   - `GM_getTab`, `GM_saveTab` and `GM_getTabs` keep one object per script
     and tab, in memory, for as long as the tab is open; `GM_getTabs` lists
-    the tabs of the same kind.
+    the tabs of the same kind. Each answers only a script that grants it.
   - `GM_cookie.list` (and `GM_cookie('list', …)`, `GM.cookie.list`) gives
-    the cookies the tab would send to the page's own host, `HttpOnly` ones
-    included; any other host is refused. `set` and `delete` are refused
+    the cookies the tab would send to the asking frame's own host,
+    `HttpOnly` ones included; any other host is refused
+    (`CookieMatch.mayList`), so a script running in another site's frame
+    cannot read the page's. `set` and `delete` are refused
     through the callback or a rejected promise.
   - `window.onurlchange`: with the grant, `window.onurlchange` starts as
     `null`, and an address change without a load (history calls, the back
