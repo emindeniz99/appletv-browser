@@ -88,7 +88,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Which compiled lists blocked the last few loads, so a blocked page can say which list
     /// stopped it (`PageBlocker`, C25). Memory only.
     @ObservationIgnored private var blockReports = BlockReports()
+    /// Reader shows the page's article over the page, which stays underneath where it was
+    /// (`showReader`, `ReaderScript`). Per tab and per document: a new document ends it.
     private(set) var isReaderActive = false
+    /// Readability's `isProbablyReaderable` said yes for the document on screen, so the page menu
+    /// offers Show Reader (`ReaderOffer`).
+    private(set) var isReaderable = false
     private(set) var lastError: String?
     /// Why the page is not on screen: a load that failed, or a web content process that ended
     /// more often than its reload budget allows (`CrashRecovery`), after which the tab waits for
@@ -116,7 +121,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     @ObservationIgnored private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
-    @ObservationIgnored private var readerSourceURL: URL?
+    /// The viewer left Reader on this document (Hide Reader, Back): Use Reader Automatically leaves
+    /// it alone until another document comes (`ReaderOffer.opensAutomatically`).
+    @ObservationIgnored private var readerClosedOnPage = false
     /// The reading choices the page on screen runs with (`ReadingScript`).
     @ObservationIgnored private var pageReading = ReadingOptions.standard
     /// When the browser last clicked into the page. A page may open the native player only
@@ -491,6 +498,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if url != nil { applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate)) }
         applyReading()
         applyClickThrough()
+        // Dark Pages may have changed Reader's Automatic; Use Reader Automatically, turned on, opens
+        // the article on screen now, as the next load would.
+        restyleReader()
+        if webView != nil,
+            ReaderOffer.opensAutomatically(
+                siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate), isReaderable: isReaderable,
+                isActive: isReaderActive, closedOnThisPage: readerClosedOnPage)
+        {
+            Task { _ = await showReader() }
+        }
         return false
     }
 
@@ -514,7 +531,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Reading changed in Settings or This Site: the page on screen follows at once, without a
     /// reload. The script undoes what the new choices no longer ask for (`ReadingScript`).
     func applyReading() {
-        guard let webView, let url, !isReaderActive else { return }
+        guard let webView, let url else { return }
         var wanted = settings.reading(for: url, isPrivate: isPrivate)
         webView.minimumFontSize = wanted.engineMinimumFontSize
         if webView.drawsMinimumFontSize { wanted.minimumFontSize = 0 }
@@ -544,7 +561,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         lastError = nil
         failure = nil
-        isReaderActive = false
         self.url = url
         if let webView {
             webView.customUserAgent = userAgent(for: url)
@@ -583,8 +599,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             closeDocument(showingPage: true)
             return
         }
-        if isReaderActive, let source = readerSourceURL {
-            load(source)
+        // Back from Reader is the page under it, where it was.
+        if isReaderActive {
+            Task { await hideReader(byViewer: true) }
             return
         }
         captureSnapshot()
@@ -612,6 +629,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// paused video again under the player). The media plays on when no reason remains.
     enum MediaSuspension: Hashable {
         case background, covered, nativePlayer
+        /// Reader shows over the page, which is hidden under it.
+        case reader
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
@@ -687,8 +706,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             if let webView { webView.load(URLRequest(url: document.address)) } else { load(document.address) }
             return
         }
-        if isReaderActive, let source = readerSourceURL {
-            load(source)
+        // The page under Reader reloads from where it was, not from the reader's place.
+        if isReaderActive {
+            Task {
+                await hideReader(byViewer: false)
+                reload()
+            }
             return
         }
         rememberScroll()
@@ -755,7 +778,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         url = nil
         title = ""
         pendingURL = nil
-        isReaderActive = false
+        if isReaderActive { Task { await hideReader(byViewer: false) } }
         delegate?.tabDidUpdate(self)
     }
 
@@ -1118,6 +1141,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if webView.zoomStyle == .scale, cssEvenAt100 || abs(parts.cssZoom - 1) > 0.01 {
             run(PageScripts.setZoom(parts.cssZoom))
         }
+        // Reader's sizes are in points whatever the zoom (`ReaderStyle.css`).
+        restyleReader()
     }
 
     /// The page's layout for Fit to Width (`PageScripts.layoutBoxes`), measured in the client
@@ -1140,7 +1165,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let loadedZoom = zoom
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
             Task { @MainActor in
-                guard let self, let webView, webView === self.webView, webView.url == loaded,
+                // Under Reader the page is hidden, and measures nothing.
+                guard let self, let webView, webView === self.webView, webView.url == loaded, !self.isReaderActive,
                     let measured = await self.measureLayout(),
                     let fit = FitToWidth.afterLoad(
                         measured.layout, measuredAt: measured.measuredAt, loadedAt: loadedZoom,
@@ -1164,25 +1190,109 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    func toggleReader() async -> Bool {
-        if isReaderActive, let source = readerSourceURL {
-            load(source)
-            return true
-        }
-        guard let json = await evaluate(PageScripts.extractArticle), !json.isEmpty,
-            let data = json.data(using: .utf8),
-            let article = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let body = article["html"] as? String
+    // MARK: Reader
+
+    /// Asks Readability whether the document on screen has an article (`isProbablyReaderable`) and
+    /// keeps the answer for the page menu. A document that changed meanwhile keeps what it had.
+    @discardableResult
+    func checkReaderable() async -> Bool {
+        guard let webView, url != nil, failure == nil, let library = PageScripts.readerable else { return false }
+        let document = documentCount
+        let answer = await webView.evaluateIsolated(ReaderScript.readerable(library: library)) == "1"
+        guard webView === self.webView, document == documentCount else { return isReaderable }
+        if answer != isReaderable { isReaderable = answer }
+        return answer
+    }
+
+    /// The reader's style sheets in its look and text size now: Automatic is Dark where Dark Pages
+    /// would darken the page or the app is drawn Dark (`ReaderTheme.resolved`).
+    private func readerStyle() -> (css: String, pageCSS: String, palette: ReaderPalette) {
+        let look = settings.readerAppearance(isPrivate: isPrivate)
+        let theme = look.theme.resolved(
+            pageIsDark: settings.isDarkPages(for: url, isPrivate: isPrivate), appearance: BrowserSettings.appearance)
+        let palette = theme.palette
+        let accent = settings.accentTheme.color(in: theme.isDark ? .dark : .light)
+        let largerText = UIFont.preferredFont(forTextStyle: .body).pointSize / TextStyleToken.body.size
+        let css = ReaderStyle.css(
+            palette: palette, accent: accent, textSize: look.textSize, largerText: largerText, zoom: zoom)
+        return (css, ReaderStyle.pageCSS(palette: palette), palette)
+    }
+
+    /// Shows the page's article in Reader, over the page, which is hidden where it was. False when
+    /// Readability finds no article. The page's media rests while Reader shows.
+    func showReader() async -> Bool {
+        guard let webView, !isReaderActive, let library = PageScripts.readability else { return isReaderActive }
+        let style = readerStyle()
+        let document = documentCount
+        let script = ReaderScript.show(library: library, css: style.css, pageCSS: style.pageCSS)
+        guard let json = await webView.evaluateIsolated(script),
+            let shown = try? JSONDecoder().decode(ReaderScript.Shown.self, from: Data(json.utf8)), shown.ok,
+            webView === self.webView, document == documentCount
         else { return false }
-        let html = PageScripts.readerDocument(
-            title: article["title"] as? String ?? title,
-            byline: article["byline"] as? String ?? "",
-            site: article["site"] as? String ?? "",
-            body: body)
-        readerSourceURL = url
-        webView?.loadHTML(html, baseURL: url)
         isReaderActive = true
+        isReaderable = true
+        if !suspendMedia(true, for: .reader) { pauseMedia() }
+        webView.pageBackgroundColor = style.palette.background.uiColor
+        if !isPrivate { Diagnostics.log(.navigation, "Reader on \(url?.host() ?? "")") }
+        // Back now closes Reader, even on a tab's first page (`BackPress`).
+        syncFromEngine()
         return true
+    }
+
+    /// Takes Reader away: the page shows again where it was, with its Dark Pages and its media as
+    /// they were. `byViewer`: the viewer left Reader (Hide Reader, Back), so Use Reader
+    /// Automatically leaves this document alone.
+    func hideReader(byViewer: Bool) async {
+        guard isReaderActive else { return }
+        isReaderActive = false
+        if byViewer { readerClosedOnPage = true }
+        _ = await webView?.evaluateIsolated(ReaderScript.hide)
+        suspendMedia(false, for: .reader)
+        applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate))
+        syncFromEngine()
+    }
+
+    /// Reader's look or text size changed, or the app's appearance: the reader on screen follows.
+    func restyleReader() {
+        guard isReaderActive, let webView else { return }
+        let style = readerStyle()
+        webView.pageBackgroundColor = style.palette.background.uiColor
+        Task { _ = await webView.evaluateIsolated(ReaderScript.restyle(css: style.css, pageCSS: style.pageCSS)) }
+    }
+
+    /// The page just loaded: whether it has an article, and, where the site asks (Use Reader
+    /// Automatically), Reader opens by itself. Pages that build their article after the load get
+    /// a second look a moment later.
+    private func offerReaderAfterLoad(in webView: BrowserWebView) {
+        let document = documentCount
+        Task {
+            var readerable = await checkReaderable()
+            if !readerable {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard webView === self.webView, document == documentCount else { return }
+                readerable = await checkReaderable()
+            }
+            guard webView === self.webView, document == documentCount,
+                ReaderOffer.opensAutomatically(
+                    siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate),
+                    isReaderable: readerable, isActive: isReaderActive, closedOnThisPage: readerClosedOnPage)
+            else { return }
+            _ = await showReader()
+        }
+    }
+
+    /// The blocks Read Aloud reads, and the language the page declares, or nil when Reader does
+    /// not show.
+    func readerParagraphs() async -> ReaderScript.Paragraphs? {
+        guard isReaderActive, let json = await webView?.evaluateIsolated(ReaderScript.paragraphs), !json.isEmpty
+        else { return nil }
+        return try? JSONDecoder().decode(ReaderScript.Paragraphs.self, from: Data(json.utf8))
+    }
+
+    /// Marks the block Read Aloud reads (an index into `readerParagraphs`), or none for -1.
+    func markReaderParagraph(_ index: Int) {
+        guard isReaderActive, let webView else { return }
+        Task { _ = await webView.evaluateIsolated(ReaderScript.mark(index)) }
     }
 
     /// Reads the icons the page declares and lets FaviconStore fetch the site's icon if it has
@@ -1349,13 +1459,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         let color = isReaderActive ? nil : webView.siteColor
         if color != siteColor { siteColor = color }
-        if !isReaderActive { syncTree(webView) }
+        syncTree(webView)
         canGoBack = webView.canGoBack || isReaderActive || navigationTree.backTarget != nil
-        canGoForward = webView.canGoForward || (!isReaderActive && navigationTree.forwardTarget != nil)
+        canGoForward = webView.canGoForward || navigationTree.forwardTarget != nil
         isLoading = webView.isLoading || documentProgress != nil
         progress =
             webView.isLoading ? max(0.08, webView.estimatedProgress) : documentProgress.map { max(0.08, $0) } ?? 0
-        if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),
+        if let current = webView.url, let scheme = current.scheme?.lowercased(),
             scheme == "http" || scheme == "https"
         {
             url = current
@@ -1398,7 +1508,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // Block Automatic Redirects: a main-frame navigation to another site that the user did
         // not start stops here, on the sites where it is on (`RedirectGuard`). First, so nothing
         // below loads it some other way.
-        if destination == .mainFrame, !isReaderActive {
+        if destination == .mainFrame {
             let verdict = redirectGuard.decide(
                 to: target, from: committedPage, kind: kind, method: request.httpMethod,
                 blocking: settings.blocksRedirects(for: committedPage, isPrivate: isPrivate), now: Date())
@@ -1446,8 +1556,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // blocked). This tab's address and user agent stay as they are.
         if destination == .newWindow { return true }
         let isMainFrame = destination == .mainFrame
-        if isMainFrame, !isReaderActive, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https"
-        {
+        if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             let wanted = userAgent(for: target)
             switch SiteUserAgent.decide(
                 current: webView.customUserAgent, wanted: wanted, kind: kind, httpMethod: request.httpMethod)
@@ -1465,14 +1574,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             }
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-            if kind.isUserNavigation {
-                isReaderActive = false
-                httpFallback = nil
-            }
-            if !isReaderActive {
-                if url?.host != target.host { resetBlockedCount() }
-                url = target
-            }
+            if kind.isUserNavigation { httpFallback = nil }
+            if url?.host != target.host { resetBlockedCount() }
+            url = target
         }
         return true
     }
@@ -1491,6 +1595,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         applyReading()
         if !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) { fitAfterLoad(in: webView) }
         restoreScroll(in: webView)
+        if !isReaderActive { offerReaderAfterLoad(in: webView) }
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
             fetchSiteIcon(for: url)
@@ -1978,7 +2083,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         blockReports.reset()
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
         // never lays out at the old site's width first (CSS zoom waits for the load as before).
-        if webView.zoomStyle == .reflow, !isReaderActive {
+        // Reader belonged to the old document.
+        if isReaderActive {
+            isReaderActive = false
+            suspendMedia(false, for: .reader)
+        }
+        isReaderable = false
+        readerClosedOnPage = false
+        if webView.zoomStyle == .reflow {
             zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
             webView.viewScale = zoom
         }

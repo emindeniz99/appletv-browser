@@ -1071,6 +1071,8 @@ extension View {
 
 /// The "about this setting" lines that Settings and This Site share.
 enum About {
+    static let readerAutomatically: LocalizedStringKey =
+        "Opens the site's articles in Reader as they load. Hide Reader shows the page."
     static let minimumFontSize: LocalizedStringKey = "Text drawn smaller than this grows to it."
     static let textSize: LocalizedStringKey = "Makes text larger or smaller and keeps the page's layout."
     static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."

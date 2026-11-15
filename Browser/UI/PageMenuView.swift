@@ -8,7 +8,9 @@
 //  Block Ads, Request Desktop Website) keeps the menu open with focus on it; the other rows close
 //  it (`MenuBehavior`). It opens on Zoom, or on the button last adjusted on this page in the last
 //  five minutes (`MenuFocusMemory`). Dark and Pointer Mode open their choices in place, as a system
-//  submenu does; Back goes back to the rows.
+//  submenu does; Back goes back to the rows. While Reader shows, Read Aloud joins under Reader, Theme
+//  takes Dark's place, Zoom steps Reader's text size, and the rows that act on the page under the
+//  reader are dimmed (`PageMenu.rows(inReader:)`).
 //
 //  It is not tvOS's own `Menu`: that cannot open on a chosen row, and its probe in the tvOS 27.2
 //  simulator is written down in docs/engine.md (The page menu).
@@ -25,6 +27,15 @@ struct PageMenuState {
     /// The level the page is drawn at, which an automatic fit may have set (`PageZoomLevel`).
     var zoom: PageZoomLevel
     var isReaderActive: Bool
+    /// Show Reader (pressable where Readability found an article, else dimmed) or Hide Reader.
+    var reader: ReaderOffer.Row = .unavailable
+    /// Read Aloud's state for this tab, while Reader shows.
+    var readAloud: ReadAloudPlayer.State = .off
+    /// Reader's look as chosen; Automatic names what it gives in its choices.
+    var readerTheme: ReaderTheme = .automatic
+    var readerThemeShown: ReaderTheme = .light
+    /// Reader's text size, in percent: the Zoom row's level while Reader shows.
+    var readerTextSize = ReaderTextSize.standard
     /// The page is darkened now.
     var isDark: Bool
     /// The site's own Dark Pages, nil for Default.
@@ -76,6 +87,8 @@ enum PageMenuFocus: Hashable {
 enum PageMenuSubmenu: Hashable {
     case dark
     case pointerMode
+    /// Reader's looks, in Dark's place while Reader shows.
+    case readerTheme
 }
 
 struct PageMenuView: View {
@@ -201,6 +214,7 @@ struct PageMenuView: View {
             switch (closed, opened) {
             case (_, .pointerMode): focus = .action(.sitePointerMode(state.pointer))
             case (_, .dark): focus = .action(.siteDarkPages(state.darkChoice))
+            case (_, .readerTheme): focus = .action(.readerTheme(state.readerTheme))
             case (let closed?, nil): focus = .submenu(closed)
             case (nil, nil): break
             }
@@ -237,18 +251,29 @@ struct PageMenuView: View {
         zoomRow
         divider
         row(
-            .reader, state.isReaderActive ? "Hide Reader" : "Show Reader", "doc.plaintext",
-            isOn: state.isReaderActive)
-        submenuRow(
-            .dark, "Dark", "moon", value: (state.darkChoice ?? state.darkFallback).localizedName, isOn: state.isDark)
-        if state.hasHiddenItems {
-            row(.showHiddenItems, "Show Hidden Items", "eye", isEnabled: state.canHideItems)
+            .reader, state.reader == .hide ? "Hide Reader" : "Show Reader", "doc.plaintext",
+            isOn: state.reader == .hide, isEnabled: state.reader != .unavailable)
+        if state.isReaderActive {
+            readAloudRow
+            submenuRow(
+                .readerTheme, "Theme", "textformat", value: state.readerTheme.localizedName)
         } else {
-            row(.hideItems, "Hide Distracting Items", "eye.slash", isEnabled: state.canHideItems)
+            submenuRow(
+                .dark, "Dark", "moon", value: (state.darkChoice ?? state.darkFallback).localizedName,
+                isOn: state.isDark)
         }
-        row(.clearOverlays, "Clear Overlays", "square.3.layers.3d.down.right.slash")
+        // These act on the page under the reader, so Reader dims them in their places.
+        if state.hasHiddenItems {
+            row(.showHiddenItems, "Show Hidden Items", "eye", isEnabled: state.canHideItems && !state.isReaderActive)
+        } else {
+            row(
+                .hideItems, "Hide Distracting Items", "eye.slash",
+                isEnabled: state.canHideItems && !state.isReaderActive)
+        }
+        row(
+            .clearOverlays, "Clear Overlays", "square.3.layers.3d.down.right.slash", isEnabled: !state.isReaderActive)
         divider
-        row(.find, "Find on Page", "text.magnifyingglass")
+        row(.find, "Find on Page", "text.magnifyingglass", isEnabled: !state.isReaderActive)
         topAndBottomRow
         divider
         row(
@@ -276,14 +301,24 @@ struct PageMenuView: View {
         .accessibilityIdentifier("page.\(action.identifier)")
     }
 
+    /// Read Aloud, then Pause Reading while it reads and Resume Reading while it is paused.
+    private var readAloudRow: some View {
+        switch state.readAloud {
+        case .off: row(.readAloud, "Read Aloud", "speaker.wave.2")
+        case .reading: row(.readAloud, "Pause Reading", "pause")
+        case .paused: row(.readAloud, "Resume Reading", "play")
+        }
+    }
+
     /// Smaller, the level, larger. Select on the level goes back to Default Page Zoom; it says
-    /// whether the level is the site's, Default or this page's fit.
+    /// whether the level is the site's, Default or this page's fit. While Reader shows they step
+    /// Reader's own text size, and Select on the level goes back to 100%.
     private var zoomRow: some View {
         HStack(spacing: SpacingToken.sm.value) {
             zoomButton(.zoomOut, "textformat.size.smaller", label: "Smaller")
             // At Default there is nothing to reset: the level is a label then, not a dimmed
             // button, since Default is what the owner sees most and must read clearly.
-            if state.zoom.canReset {
+            if canResetLevel {
                 Button {
                     onAction(.zoomReset)
                 } label: {
@@ -291,14 +326,14 @@ struct PageMenuView: View {
                 }
                 .buttonStyle(PageMenuRowStyle())
                 .focused($focus, equals: .action(.zoomReset))
-                .accessibilityLabel("Page Zoom")
+                .accessibilityLabel(state.isReaderActive ? "Text Size" : "Page Zoom")
                 .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
-                .accessibilityHint("Goes back to Default Page Zoom")
+                .accessibilityHint(state.isReaderActive ? "Goes back to 100%" : "Goes back to Default Page Zoom")
                 .accessibilityIdentifier("page.zoomReset")
             } else {
                 zoomLevel
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Page Zoom")
+                    .accessibilityLabel(state.isReaderActive ? "Text Size" : "Page Zoom")
                     .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
                     .accessibilityIdentifier("page.zoomReset")
             }
@@ -316,10 +351,18 @@ struct PageMenuView: View {
         .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
     }
 
-    private var percent: String { String(localized: "\(state.zoom.percent)%") }
+    private var percent: String {
+        String(localized: "\(state.isReaderActive ? state.readerTextSize : state.zoom.percent)%")
+    }
+
+    /// Whether the level can be pressed: away from Default Page Zoom, or from Reader's 100%.
+    private var canResetLevel: Bool {
+        state.isReaderActive ? state.readerTextSize != ReaderTextSize.standard : state.zoom.canReset
+    }
 
     private var zoomKind: LocalizedStringKey {
-        switch state.zoom.kind {
+        if state.isReaderActive { return "Reader" }
+        return switch state.zoom.kind {
         case .site: "This Site"
         case .standard: "Default"
         case .fitted: "Fitted"
@@ -337,7 +380,11 @@ struct PageMenuView: View {
                 .frame(minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle())
-        .disabled(ZoomSteps.step(from: state.zoom.zoom, direction: step) == nil)
+        .disabled(
+            state.isReaderActive
+                ? ReaderTextSize.step(from: state.readerTextSize, direction: step) == nil
+                : ZoomSteps.step(from: state.zoom.zoom, direction: step) == nil
+        )
         .focused($focus, equals: .action(action))
         .accessibilityLabel(label)
         .accessibilityIdentifier("page.\(action.identifier)")
@@ -395,7 +442,15 @@ struct PageMenuView: View {
         .focused($focus, equals: .submenu(submenu))
         .accessibilityValue(Text(verbatim: value))
         .accessibilityAddTraits(isOn == true ? .isSelected : [])
-        .accessibilityIdentifier(submenu == .dark ? "page.darkPages" : "page.pointerMode")
+        .accessibilityIdentifier(Self.identifier(of: submenu))
+    }
+
+    private static func identifier(of submenu: PageMenuSubmenu) -> String {
+        switch submenu {
+        case .dark: "page.darkPages"
+        case .pointerMode: "page.pointerMode"
+        case .readerTheme: "page.readerTheme"
+        }
     }
 
     /// The choices of `submenu`, the site's one checked. Choosing one closes the menu.
@@ -423,6 +478,21 @@ struct PageMenuView: View {
             }
             submenuNote(
                 state.isPrivate ? Self.darkNotePrivate : "For this site. Automatic follows the Apple TV's Appearance.")
+        case .readerTheme:
+            // Automatic names what it gives: Dark with Dark Pages or the Apple TV in Dark, else Light.
+            ForEach(ReaderTheme.allCases, id: \.self) { theme in
+                row(
+                    .readerTheme(theme),
+                    LocalizedStringKey(
+                        theme == .automatic
+                            ? String(localized: "Automatic (\(state.readerThemeShown.localizedName))")
+                            : theme.localizedName),
+                    theme.systemImage, isOn: theme == state.readerTheme)
+            }
+            submenuNote(
+                state.isPrivate
+                    ? "For Reader in private tabs, until they are closed."
+                    : "For Reader on every site. Automatic is Dark with Dark Pages or when the Apple TV is in Dark.")
         }
     }
 

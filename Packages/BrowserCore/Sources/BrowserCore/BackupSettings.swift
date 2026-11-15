@@ -111,6 +111,8 @@ public enum BackupSettings {
         "settings.hideNowPlaying": .flag,
         "settings.trustedClicks": .flag,
         "settings.pageHover": .flag,
+        "settings.readerTheme": .choice(ReaderTheme.allCases.map(\.rawValue)),
+        "settings.readerTextSize": .integer(ReaderTextSize.levels),
     ]
 
     /// The raw values of the app target's setting enums, which this library cannot see.

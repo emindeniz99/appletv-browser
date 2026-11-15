@@ -22,12 +22,12 @@ import Testing
 /// and 9 adjust the page and keep the menu open; the rest go somewhere and close it. Dark and Pointer
 /// Mode open their choices, and a choice closes the menu.
 @Suite struct PageMenuTests {
-    @Test("Eleven rows, Zoom first, in the design's order")
+    @Test("The rows, Zoom first, in the design's order, Reader's two beside the rows they stand by")
     func order() {
         #expect(
             PageMenuRow.allCases == [
-                .zoom, .reader, .dark, .hideItems, .clearOverlays, .find, .topAndBottom, .blockAds, .requestDesktop,
-                .pointerMode, .websiteSettings,
+                .zoom, .reader, .readAloud, .dark, .readerTheme, .hideItems, .clearOverlays, .find, .topAndBottom,
+                .blockAds, .requestDesktop, .pointerMode, .websiteSettings,
             ])
         #expect(PageMenuRow.zoom.actions() == [.zoomOut, .zoomReset, .zoomIn])
         #expect(PageMenuRow.topAndBottom.actions() == [.scrollToTop, .scrollToBottom])
