@@ -821,6 +821,18 @@ extension UserscriptRuntimeTests {
         #expect(CookieMatch.header(jar, for: URL(string: "https://b.test/")!, now: now) == nil)
     }
 
+    @Test("GM_cookie lists only the asking frame's own host: a script in an ad's frame cannot read the page's")
+    func cookieListFollowsTheFrame() {
+        let page = URL(string: "https://www.example.com/watch")!
+        let adFrame = URL(string: "https://ads.example.net/slot")!
+        #expect(CookieMatch.mayList(page, from: page))
+        #expect(CookieMatch.mayList(URL(string: "https://WWW.example.com/")!, from: page), "hosts match in any case")
+        #expect(!CookieMatch.mayList(page, from: adFrame), "the main frame's host was the old, wrong test")
+        #expect(CookieMatch.mayList(adFrame, from: adFrame), "the frame's own cookies, as in the main frame")
+        #expect(!CookieMatch.mayList(page, from: nil), "a frame with no document address lists nothing")
+        #expect(!CookieMatch.mayList(page, from: URL(string: "about:blank")!), "nor one without a host")
+    }
+
     @Test("Response text follows overrideMimeType's charset, then the server's, then UTF-8")
     func charsets() {
         let latin = UserscriptResponse(

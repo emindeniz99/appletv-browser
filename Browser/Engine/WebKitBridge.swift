@@ -3,9 +3,12 @@
 //  Browser
 //
 //  tvOS ships WebKit, but the tvOS SDK has no WebKit headers. The protocols below restate the
-//  part of Apple's WebKit API that the browser uses, copied from the iOS SDK headers
-//  (iPhoneOS27.2.sdk, WebKit.framework/Headers). Each requirement carries its Objective-C
-//  selector, so the compiler emits every message send from the declared signature.
+//  part of WebKit's API that the browser uses from WebKit's open-source headers
+//  (https://github.com/WebKit/WebKit, `Source/WebKit/UIProcess/API/Cocoa/*.h` and the private
+//  headers beside them; Copyright Apple Inc., BSD 2-Clause, the text in THIRD_PARTY_NOTICES.md).
+//  The public ones are the headers the iOS SDK ships (iPhoneOS27.2.sdk,
+//  WebKit.framework/Headers), which carry the same licence. Each requirement carries its
+//  Objective-C selector, so the compiler emits every message send from the declared signature.
 //
 //  `WebKitRuntime` loads the framework, finds each class by name and checks that it answers
 //  every required selector of its protocol (`BridgeCheck` in BrowserCore), so a tvOS update that

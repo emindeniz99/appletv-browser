@@ -183,7 +183,13 @@ enum UserscriptHost {
             }
             broadcast(record.id, key: key, value: nil, from: webView)
         case .error(let text):
-            Diagnostics.log(.engine, "Userscript \(record.name) stopped with an error: \(text)")
+            // The text comes from the page's run (a message, a URL in a stack); a private tab's
+            // must leave no trace of the site (AGENTS.md, Privacy rules).
+            Diagnostics.log(
+                .engine,
+                webView.isPrivate
+                    ? "Userscript \(record.name) stopped with an error in a private tab"
+                    : "Userscript \(record.name) stopped with an error: \(text)")
         case .unsupported(let name):
             if reportedUnsupported.insert(record.id + name).inserted {
                 Diagnostics.log(.engine, "Userscript \(record.name) called \(name), which this browser does not have")
@@ -222,7 +228,7 @@ enum UserscriptHost {
         case .unmenu(let id):
             commands[ObjectIdentifier(webView)]?.removeAll { $0.scriptID == record.id && $0.commandID == id }
         case .getTab(let id):
-            guard let tab else { return }
+            guard let tab, granted.contains("GM_getTab") else { return }
             let value = objects(for: tab).values[record.id] ?? "{}"
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["value": value]))
         case .saveTab(let value):
@@ -240,11 +246,13 @@ enum UserscriptHost {
             answer(UserscriptRuntime.deliver(channel, kind: "call", id: id, payload: ["tabs": tabs]))
         case .cookies(let id, let url, let name):
             guard granted.contains("GM_cookie") else { return }
-            // Only the page's own cookies: a script cannot read another site's through this tab.
-            guard let page = webView.url, url.host()?.lowercased() == page.host()?.lowercased() else {
+            // Only the asking frame's own cookies: a script in another site's frame cannot read the
+            // page's, nor a page's script another site's (`CookieMatch.mayList`).
+            guard CookieMatch.mayList(url, from: frame.documentURL) else {
                 answer(
                     UserscriptRuntime.deliver(
-                        channel, kind: "call", id: id, payload: ["error": "Only the page's own cookies can be listed"]))
+                        channel, kind: "call", id: id, payload: ["error": "Only the frame's own cookies can be listed"])
+                )
                 return
             }
             Task {
@@ -327,7 +335,10 @@ enum UserscriptHost {
                         from: webView)
                 else {
                     Diagnostics.log(
-                        .engine, "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
+                        .engine,
+                        isPrivate
+                            ? "Userscript \(record.name): a request from a private tab was refused"
+                            : "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
                     tasks[key] = nil
                     _ = await webView.evaluate(
                         UserscriptRuntime.reply(
@@ -408,7 +419,10 @@ enum UserscriptHost {
                         allowed ? "true" : "false", forKey: host, owner: UserscriptLibrary.connectOwner(record.id))
                 }
                 Diagnostics.log(
-                    .engine, "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
+                    .engine,
+                    isPrivate
+                        ? "Userscript \(record.name): \(allowed ? "allowed" : "refused") a host in a private tab"
+                        : "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
                 return allowed
             }
         asking[key] = question
@@ -417,7 +431,9 @@ enum UserscriptHost {
         return allowed ?? false
     }
 
-    /// Refuses a redirect to a host the script may not reach.
+    /// Refuses a redirect to a host the script may not reach, and any hop from https to plain
+    /// http (`RedirectRule`): the request's hand-set headers, its cookies among them, would go in
+    /// clear. The script then gets the redirect itself as the answer.
     private nonisolated final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         let allows: @Sendable (URL) -> Bool
         init(allows: @escaping @Sendable (URL) -> Bool) { self.allows = allows }
@@ -426,7 +442,10 @@ enum UserscriptHost {
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
-            guard let url = request.url, allows(url) else {
+            guard let url = request.url,
+                !RedirectRule.downgrades(from: response.url ?? task.currentRequest?.url, to: url),
+                allows(url)
+            else {
                 completionHandler(nil)
                 return
             }

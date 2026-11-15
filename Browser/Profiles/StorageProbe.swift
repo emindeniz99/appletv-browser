@@ -34,6 +34,7 @@
 //  (`cleanUpKillProbe`).
 //
 
+import BrowserCore
 import BrowserStore
 import Foundation
 import Security
@@ -93,11 +94,11 @@ enum StorageProbe {
     /// app's memory footprint, and leaving the front is logged and kept, so a run that stops can be
     /// told from a kill.
     static func runKillProbeIfAsked() {
-        guard let argument = UserDefaults.standard.string(forKey: "WBStorageKillProbe") else { return }
+        guard let argument = LaunchArguments.current.string("WBStorageKillProbe") else { return }
         let single = argument == "one"
         let many = argument == "many"
-        guard single || many || UserDefaults.standard.bool(forKey: "WBStorageKillProbe") else { return }
-        let asked = UserDefaults.standard.integer(forKey: "WBStorageKillProbeSuites")
+        guard single || many || LaunchArguments.current.bool("WBStorageKillProbe") else { return }
+        let asked = LaunchArguments.current.integer("WBStorageKillProbeSuites")
         let manyCount = asked > 0 ? min(asked, maxKillSuites) : 10
         let targets =
             single ? [killSuites[0]] : many ? Array(killSuites.prefix(manyCount)) : Array(killSuites.prefix(2))
@@ -183,7 +184,7 @@ enum StorageProbe {
     /// (`StoreBenchmark`), in throwaway suites deleted after. Starts 5 s after launch and holds the
     /// main actor while it runs (a few seconds): the screen does not answer meanwhile.
     static func runBenchmarkIfAsked() {
-        guard UserDefaults.standard.bool(forKey: "WBStoreBenchmark") else { return }
+        guard LaunchArguments.current.bool("WBStoreBenchmark") else { return }
         Task {
             try? await Task.sleep(for: .seconds(5))
             log("benchmark: start")
@@ -193,7 +194,7 @@ enum StorageProbe {
     }
 
     static func runIfAsked() {
-        guard UserDefaults.standard.bool(forKey: "WBStorageProbe") else { return }
+        guard LaunchArguments.current.bool("WBStorageProbe") else { return }
         isRunning = true
         clearSuites()
         deleteKeychainItems()

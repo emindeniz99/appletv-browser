@@ -44,7 +44,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
         // way to open a URL in the app.
-        if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
+        if let address = LaunchArguments.current.string("WBOpenURL"), let url = URL(string: address) {
             if let browser { browser.open(url) } else { ProfileSwitch.pendingTarget = url }
         }
         if TestMode.tabs > 0, let tabs = browser?.tabManager {

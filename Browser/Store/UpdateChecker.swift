@@ -31,15 +31,20 @@ final class UpdateChecker {
     static let stateKey = "updates.state"
 
     /// Where the check asks: `-WBUpdateFeedURL <address>` for this launch (an empty one turns it
-    /// off), else the build's `UPDATE_FEED_URL`. Nil: no check, no request.
-    let feed: URL? = {
-        let value =
-            UserDefaults.standard.string(forKey: "WBUpdateFeedURL") ?? AppInfo.updateFeedURL ?? ""
-        guard let url = URL(string: value.trimmingCharacters(in: .whitespaces)),
-            ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-        else { return nil }
-        return url
+    /// off), else the build's `UPDATE_FEED_URL`. Only https in a Release build; a Debug build also
+    /// asks an http one, the test server's mock. Nil: no check, no request.
+    static let feed: URL? = {
+        #if DEBUG
+            let allowsHTTP = true
+        #else
+            let allowsHTTP = false
+        #endif
+        return UpdateCheck.feed(
+            LaunchArguments.current.string("WBUpdateFeedURL") ?? AppInfo.updateFeedURL ?? "",
+            allowsHTTP: allowsHTTP)
     }()
+
+    var feed: URL? { Self.feed }
 
     /// The version running, as Info.plist names it.
     var running: String { AppInfo.version }
@@ -51,7 +56,8 @@ final class UpdateChecker {
         let stored =
             TestMode.freshUpdates
             ? nil : device.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(UpdateState.self, from: $0) }
-        state = UpdateCheck.reconciled(stored ?? UpdateState(), running: AppInfo.version)
+        state = UpdateCheck.reconciled(
+            UpdateCheck.sanitized(stored ?? UpdateState(), feed: Self.feed), running: AppInfo.version)
     }
 
     /// The newer release About offers, unless skipped.
@@ -113,7 +119,7 @@ final class UpdateChecker {
             isChecking = false
             if let answer {
                 state = UpdateCheck.answered(
-                    state, status: answer.status, headers: answer.headers, body: answer.body, at: Date())
+                    state, status: answer.status, headers: answer.headers, body: answer.body, at: Date(), feed: feed)
                 if ![200, 304].contains(answer.status) {
                     Diagnostics.log(.storage, "Updates: the feed answered \(answer.status)")
                 }

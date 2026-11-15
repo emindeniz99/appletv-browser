@@ -1670,7 +1670,9 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   request. It stays empty until the repository is public, since GitHub
   answers 404 for a private one. Debug builds ask the test server's mock
   on the Mac ([`testing.md`](testing.md#the-github-mock)).
-  `-WBUpdateFeedURL <address>` replaces it for one launch.
+  `-WBUpdateFeedURL <address>` replaces it for one launch. A Release build
+  asks only an https feed (`UpdateCheck.feed`); a Debug build also asks an
+  http one, which the mock is.
 - **When:** at launch and at every return to the front (from
   `sceneWillEnterForeground`, after the profile lock has decided, so a
   profile that just locked shows the picker and no notice), while Settings >
@@ -1687,6 +1689,17 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   `If-None-Match`, from the app's ephemeral session with no cookies. A 304
   keeps the stored release; a 404 or an answer that is not a release
   changes nothing and shows nothing.
+- **What an answer may name:** its `html_url` becomes the QR code and the
+  Send to Phone link, so it must be a release page of the feed's own
+  repository, `https://github.com/<owner>/<repo>/releases/…` with the
+  owner and repository from the feed's `/repos/<owner>/<repo>/releases/`
+  path (`UpdateCheck.isReleasePage`: no other host, scheme, port,
+  credentials, query, dot segments or percent escapes). An answer naming
+  any other page, or a tag over 64 characters, is not kept and counts as
+  Couldn't Check. An ETag over 256 characters or a publication time over
+  64 is dropped. A stored release that would fail these checks is dropped
+  at launch (`UpdateCheck.sanitized`), so a value written into the suite
+  by hand never shows.
 - **Versions** compare as three numbers (`0.10.0` is newer than `0.9.9`),
   with a leading `v` and a missing patch allowed. A tag with anything else
   (`0.2.0-beta.1`, `nightly`) does not parse and never causes a notice, so
@@ -3493,10 +3506,12 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     (`GM.download` rejects).
   - `GM_getTab`, `GM_saveTab` and `GM_getTabs` keep one object per script
     and tab, in memory, for as long as the tab is open; `GM_getTabs` lists
-    the tabs of the same kind.
+    the tabs of the same kind. Each answers only a script that grants it.
   - `GM_cookie.list` (and `GM_cookie('list', …)`, `GM.cookie.list`) gives
-    the cookies the tab would send to the page's own host, `HttpOnly` ones
-    included; any other host is refused. `set` and `delete` are refused
+    the cookies the tab would send to the asking frame's own host,
+    `HttpOnly` ones included; any other host is refused
+    (`CookieMatch.mayList`), so a script running in another site's frame
+    cannot read the page's. `set` and `delete` are refused
     through the callback or a rejected promise.
   - `window.onurlchange`: with the grant, `window.onurlchange` starts as
     `null`, and an address change without a load (history calls, the back
@@ -3538,7 +3553,9 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     is; the answer is kept for the script (in memory only from a private
     tab), and Settings' Delete forgets it. A tab in the background asks
     nothing and its request fails. Redirects may go only where the script
-    may already reach. Tampermonkey asks the same way; Violentmonkey does
+    may already reach, and never from https to plain http (`RedirectRule`):
+    the request's cookies would go in clear; the script then gets the
+    redirect itself as its answer. Tampermonkey asks the same way; Violentmonkey does
     not check at all. We ask because a script that runs everywhere and
     sends cookies would otherwise reach every site with them, and refusing
     outright broke scripts that call their own API without listing it.
@@ -4623,7 +4640,9 @@ own AVPlayerViewController
   `MediaRedirects`): no media request carries `Origin`, and once a
   redirect goes to another host the requests carry no Referer and no
   cookie matched to the first host. Hosts that hand out signed media
-  addresses behind a redirector refuse a request with either. A redirect
+  addresses behind a redirector refuse a request with either. A hop from
+  https to plain http counts as another host (`RedirectRule`), so the
+  Referer and the cookie never go in clear. A redirect
   within the host keeps everything, so hotlink protection there still sees
   the page. AVFoundation sends the asset's header option with every
   request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,

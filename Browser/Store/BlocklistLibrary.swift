@@ -497,7 +497,7 @@ final class BlocklistLibrary {
     }
 
     private var expiryOverride: TimeInterval? {
-        let seconds = device.double(forKey: "WBBlocklistExpiry")
+        let seconds = LaunchArguments.current.double("WBBlocklistExpiry")
         return seconds > 0 ? seconds : nil
     }
 

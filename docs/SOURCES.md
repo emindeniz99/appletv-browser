@@ -33,7 +33,8 @@ own understanding.
 | [darkreader/darkreader](https://github.com/darkreader/darkreader) | MIT | **Not shipped.** The extension the host was proved with: the Chrome MV2 release zip of `v4.9.135` (commit `dbf2a10`, `darkreader-chrome.zip`, SHA-256 `13b081f8…0921f3`), unchanged, installed from the test server in the simulator and on the TV. Its background uses `storage`, `tabs.query`/`sendMessage`, `alarms`, `runtime` messages and a cross-origin `fetch`; `browserAction`, `commands` and `contextMenus` do nothing here; `tabs.executeScript` fails with `lastError`. |
 | [dchest/tweetnacl-js](https://github.com/dchest/tweetnacl-js) | Unlicense (public domain) | **Vendored** for the phone remote's page: `nacl.js` of the npm release 1.0.3 (git `5bf1ff5`), unmodified, in `Packages/BrowserCore/Sources/BrowserRemote/Panel/`. The tarball matched the registry's `sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==`; the file's SHA-256 is `2555523ab79e980c7aec94aaf6c80e3c120fba04e9c4a95ab9faa7878602380e` (`RemoteServerTests` checks its size). Read on 2026-11-07: the Salsa20 core, the stream, Poly1305, secretbox, SHA-512, the high-level wrappers and the PRNG hookup (`crypto.getRandomValues`); no network, `eval` or DOM access. Audited by Cure53 in 2017. [`remote.md`](remote.md#crypto-choice) says why this and not ChaCha20-Poly1305. |
 | [TweetNaCl](https://tweetnacl.cr.yp.to) 20140427 | public domain | `crypto_secretbox` ported to Swift (`BrowserRemote/SecretBox.swift`), checked against NaCl's test vector and boxes from the vendored `nacl.js`. |
-| [RFC 7541](https://www.rfc-editor.org/rfc/rfc7541) Appendix B, [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204) Appendix A | IETF Trust Legal Provisions (code components under the Revised BSD License) | The HPACK Huffman code and the QPACK static table, generated from the RFC text into `BrowserRemote/WebTransport/QPACKTables.swift` by `scripts/remote/qpack-tables.py` for the phone remote's secure transport; `QPACKTests` checks entries and RFC 7541's example C.4.1. The HTTP/3 and WebTransport code around them is our own, from the prototype of 2026-11-08 ([`research/2026-11-08-webtransport-remote.md`](research/2026-11-08-webtransport-remote.md)). |
+| [RFC 7541](https://www.rfc-editor.org/rfc/rfc7541) Appendix B, [RFC 9204](https://www.rfc-editor.org/rfc/rfc9204) Appendix A | IETF Trust Legal Provisions (code components under the Revised BSD License) | The HPACK Huffman code and the QPACK static table, generated from the RFC text into `BrowserRemote/WebTransport/QPACKTables.swift` by `scripts/remote/qpack-tables.py` for the phone remote's secure transport; `QPACKTests` checks entries and RFC 7541's example C.4.1. The HTTP/3 and WebTransport code around them is our own, from the prototype of 2026-11-08 ([`research/2026-11-08-webtransport-remote.md`](research/2026-11-08-webtransport-remote.md)). The generated file carries the IETF Trust's notice, and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md#rfc-7541-and-rfc-9204-tables) its text. |
+| [WebKit/WebKit](https://github.com/WebKit/WebKit) | BSD 2-Clause (the API headers) | Declarations only: `Browser/Engine/WebKitBridge.swift` restates the classes, selectors and signatures the browser calls from WebKit's API headers (`Source/WebKit/UIProcess/API/Cocoa/`, the public ones as the iOS SDK ships them), since the tvOS SDK has none. No WebKit code is copied; the headers' licence is in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md#webkit-headers). |
 
 ## Filter lists
 
@@ -57,7 +58,17 @@ any other list in the two catalogs. Each list keeps its own licence;
 | uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
 | AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |
 
-Several of these have no license, so this repository stays private.
+Two of these state no licence: Peter Lowe's list and AdGuard's Safari
+catalog. Neither is in this repository, so the source can be public:
+`Browser/Resources/Blocklists/` is git-ignored, and
+`scripts/blocklists/build.sh` fetches and converts every list on the
+machine that builds the app (the build fails when they are missing). A
+built app is different. It bundles the converted rules of every list above
+and both catalogs, so a build handed to anyone else (TestFlight, the App
+Store, a shared build) would distribute the two with no stated licence.
+That needs a decision first: leave them out of the bundled set (the app
+can still fetch them when the user turns them on), get their authors'
+permission, or bundle no lists and fetch them at first launch.
 
 ## Also looked at
 

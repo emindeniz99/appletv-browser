@@ -490,9 +490,16 @@ TV user the app runs as, so the person's other Apple TVs get them
 the copy leaves the TV only through Apple's iCloud service; the app talks
 to no server of its own for it.
 
-- Never sent: history, open tabs, video positions, add-on code and what
-  add-ons store, cookies and website data, PINs, paired phones, the
-  diagnostics log, Guest and private tabs.
+- Never sent: the history list (the pages visited and when), open tabs,
+  video positions, add-on code and what add-ons store, cookies and website
+  data, PINs, paired phones, the diagnostics log, Guest and private tabs.
+- Site names are sent all the same: the website settings unit lists the
+  sites the person changed something for, up to 200 per list for per-site
+  zoom, This Site's choices and ad blocking turned off, and 100 each for
+  cookie banners and tracking parameters
+  ([`storage.md`](storage.md#icloud)). So the copy names some of the sites
+  visited, without the pages, times or counts. Private tabs' choices stay
+  in `PrivateSession` and are never in it.
 - A profile with a PIN sends nothing, and setting a PIN removes what it
   sent: its PIN stays on this TV, so on another TV the profile would
   arrive unlocked.

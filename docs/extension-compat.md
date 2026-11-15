@@ -151,7 +151,7 @@ From the first measurement, in `154d58f` and `dfbf352`:
 Possible, and not built:
 
 - **`cookies`.** WebKit's cookie store can list, set and delete cookies
-  (`GM_cookie.list` uses it for the page's own host). It stays out
+  (`GM_cookie.list` uses it for the asking frame's own host). It stays out
   because the permission would hand any extension every site's session
   cookies, `HttpOnly` ones included, and the only extension measured that
   needs it, Cookie AutoDelete, does what the browser's own website data
