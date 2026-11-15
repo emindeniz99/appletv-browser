@@ -488,7 +488,8 @@ private struct PanelSurface<S: InsettableShape>: ViewModifier {
 /// control's name and the hints (DESIGN.md, Colors and Accessibility; design stage 7 part B).
 ///
 /// - Over a page the system's glass is tinted with `Theme.chromeTint`, the one tint all the chrome
-///   shares; over the app's own screens it is untinted, where the dark tint left no visible body.
+///   shares; over the app's own screens with `surface-raised-2`, where the dark tint left no visible
+///   body and the untinted glass little more.
 /// - It always has a `hairline` edge, `hairline-contrast` and 2 pt under Increase Contrast: over a
 ///   white page the Light glass had none (stage 7 audit, L3 and L5), and on the start page the Dark
 ///   toolbar's body measured 1.17:1.
@@ -513,8 +514,10 @@ private struct ChromeSurface<S: InsettableShape>: ViewModifier {
             }
     }
 
+    /// Over the app's own screens the glass takes `surface-raised-2`: untinted, the start page's
+    /// toolbar body measured 1.17:1 on the Dark backdrop (design check of stage 6a).
     private var glass: Glass {
-        overPage ? .regular.tint(Theme.color(Theme.chromeTint(isPrivate: isPrivate))) : .regular
+        .regular.tint(Theme.color(overPage ? Theme.chromeTint(isPrivate: isPrivate) : .surfaceRaised2))
     }
 }
 
