@@ -646,8 +646,8 @@ enum ExtensionHost {
                 }
                 if let body { request.httpBody = Data(body.utf8) }
                 do {
-                    let (data, response) = try await UserscriptInstaller.session.data(for: request)
-                    guard data.count <= UserscriptResponse.maxBytes else { throw URLError(.dataLengthExceedsMaximum) }
+                    let (data, response) = try await CappedFetch.data(
+                        for: request, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes)
                     let http = response as? HTTPURLResponse
                     var fields: [String: String] = [:]
                     for (key, value) in http?.allHeaderFields ?? [:] { fields["\(key)"] = "\(value)" }

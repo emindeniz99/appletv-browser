@@ -114,7 +114,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
-            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, behind a cookie, too large"),
+            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages, opened by the page"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
@@ -2243,6 +2243,32 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 
+# unsafeWindow with GM_xmlhttpRequest: since 2026-11-15 such a script runs in its own world
+# (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). /userscripts/unsafe shows what it saw, and
+# how many reply hooks the page itself finds on its window (0 when the script is in its own world).
+UNSAFE_USERSCRIPT = """// ==UserScript==
+// @name         WB unsafeWindow Sample
+// @namespace    wb-test
+// @version      1.0
+// @match        http://*/userscripts/unsafe*
+// @grant        unsafeWindow
+// @grant        GM_xmlhttpRequest
+// @connect      self
+// @noframes
+// ==/UserScript==
+(function () {
+  var world = typeof unsafeWindow.pageSecret === 'undefined' ? 'own-world' : 'page-world';
+  var shared = unsafeWindow.document === document && !!document.getElementById('unsafe-box');
+  var done = function (xhr) {
+    var box = document.getElementById('unsafe-box');
+    if (box) { box.textContent = 'WB unsafeWindow Sample ran: ' + world + ', document ' + (shared ? 'shared' : 'apart') + ', xhr ' + xhr; }
+    fetch('/beacon?us=unsafe-' + world + '-' + (shared ? 'shared' : 'apart') + '-xhr-' + xhr);
+  };
+  GM_xmlhttpRequest({ url: '/userscripts/data.json', onload: function (r) { done(r.status); }, onerror: function () { done('error'); } });
+})();
+"""
+
+
 GM2_USERSCRIPT = """// ==UserScript==
 // @name         WB GM2 Sample
 // @namespace    wb-test
@@ -2377,6 +2403,24 @@ def addons(handler, query):
         "new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });"
         "setInterval(check, 300);</script>"
         '<p><a href="/addons/phone.user.js">Install WB Phone Sample</a></p>',
+    )
+
+
+@route("/userscripts/unsafe")
+def userscripts_unsafe(handler, query):
+    # Install /userscripts/unsafe.user.js first. The page keeps a variable the script must not see
+    # through unsafeWindow, and counts the reply hooks on its own window 3 s after loading.
+    return page(
+        "Userscript worlds",
+        "<p id=unsafe-box style='border:4px solid #c00; padding:16px'>No unsafeWindow script ran here.</p>"
+        "<p id=hooks-box>Reply hooks not counted yet.</p>"
+        '<p><a href="/userscripts/unsafe.user.js">Install WB unsafeWindow Sample (unsafeWindow, '
+        "GM_xmlhttpRequest)</a></p>"
+        "<script>window.pageSecret = 'page'; setTimeout(function () {"
+        " var n = Object.getOwnPropertyNames(window).filter(function (k) { return k.indexOf('__wbUSReply_') === 0; }).length;"
+        " document.getElementById('hooks-box').textContent = 'Reply hooks the page sees: ' + n;"
+        " fetch('/beacon?us=unsafe-page-hooks-' + n); }, 3000);</script>"
+        "<p>Expect after installing: <code>own-world, document shared, xhr 200</code> and 0 hooks.</p>",
     )
 
 
@@ -3716,8 +3760,16 @@ PDF_FILES = {
     "/pdf/sniff": ("application/octet-stream", None),
     "/pdf/members.pdf": ("application/pdf", None),
 }
-# Over the reader's 100 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
-PDF_TOO_LARGE = 101 * 1024 * 1024
+# Over the reader's 30 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
+PDF_TOO_LARGE = 31 * 1024 * 1024
+# The crafted samples of the 2026-11-15 scan (S4): /Root and /Catalog only in comments got past the
+# first catalog check, which searched the whole file, and stopped the app in CoreGraphics. The
+# structure check refuses them (PDFStructure); with -WBPDFNoPreCheck YES (Debug) they reach
+# CoreGraphics, for the crash marker's test.
+PDF_CRAFTED = {
+    "/pdf/comment-root.pdf": b"%PDF-1.4\n%/Root\nthis is not a usable PDF\n%%EOF\n",
+    "/pdf/comment-catalog.pdf": b"%PDF-1.4\ntrailer\n<< /Size 1 >>\n%/Catalog\nstartxref\n0\n%%EOF\n",
+}
 
 
 @route("/pdf")
@@ -3726,6 +3778,15 @@ def pdf_index(handler, query):
     # wherever the highlight starts (PDFReaderTests). ?signin=1 also signs in, as /login does, so
     # members.pdf answers.
     only = query.get("only", [""])[0]
+    # ?auto=<file>: the page sends itself to the PDF after a second, with no click, as a page's
+    # script can; the Open PDF screen then focuses Back.
+    auto = query.get("auto", [""])[0]
+    if re.fullmatch(r"[A-Za-z0-9.-]{1,40}", auto):
+        return page(
+            "A page that opens a PDF",
+            f"<p>This page opens {html.escape(auto)} by itself.</p>"
+            f'<script>setTimeout(() => {{ location.href = "/pdf/{auto}"; }}, 1000)</script>',
+        )
     if re.fullmatch(r"[A-Za-z0-9.-]{1,40}", only):
         return page(
             "One PDF link",
@@ -3740,9 +3801,13 @@ def pdf_index(handler, query):
         ("/pdf/sniff", "Sniffed (octet-stream, no name; the bytes say PDF)"),
         ("/pdf/not-a-pdf.pdf", "Not a PDF (octet-stream, .pdf, HTML bytes)"),
         ("/pdf/broken.pdf", "Broken PDF (application/pdf, not a PDF inside)"),
-        ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
+        ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; refused as broken)"),
+        ("/pdf/comment-root.pdf", "Crafted: /Root only in a comment (stopped the app before the structure check)"),
+        ("/pdf/comment-catalog.pdf", "Crafted: a /Size 1 trailer and /Catalog in a comment (the same)"),
         ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
-        ("/pdf/too-large.pdf", "Too large (101 MB)"),
+        ("/pdf/too-large.pdf", "Too large (31 MB)"),
+        ("/pdf/many-pages.pdf", "Too many pages (1,001 pages)"),
+        ("/pdf?auto=sample.pdf", "A page that opens sample.pdf by itself, with no click"),
     ]
     items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
     return page("PDF links", f"<ul>{items}</ul>")
@@ -4098,6 +4163,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PHONE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/unsafe.user.js":
+            return self.send(200, UNSAFE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
             return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
         if url.path == "/userscripts/data.json":
@@ -4235,8 +4302,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/pdf/not-a-pdf.pdf":
             body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
             return self.send(200, body, "application/octet-stream")
+        if path in PDF_CRAFTED:
+            return self.send(200, PDF_CRAFTED[path], "application/pdf")
+        if path == "/pdf/many-pages.pdf":
+            return self.send(200, make_pdf("Many Pages", 1001), "application/pdf")
         if path == "/pdf/truncated.pdf":
-            # Cut before its cross-reference table and trailer: CoreGraphics rebuilds it.
+            # Cut before its cross-reference table and trailer: CoreGraphics would rebuild it, the
+            # structure check refuses it as broken.
             data = make_pdf("Truncated Document", 3)
             return self.send(200, data[: data.rindex(b"xref")], "application/pdf")
         if path == "/pdf/broken.pdf":

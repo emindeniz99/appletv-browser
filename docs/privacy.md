@@ -8,7 +8,18 @@ Pages load in WebKit; everything below happens outside the page.
 Pages make their own requests through WebKit. Apart from those, the app
 sends exactly these, all from ephemeral `URLSession`s with no cookie
 storage, no URL cache and no credential storage
-(`Browser/Store/AppSession.swift`):
+(`URLSessionConfiguration.browserEphemeral` in BrowserCore's
+`CappedFetch.swift`; the userscript and extension session sets the same by
+hand). Every body is read through `CappedFetch`, which refuses a declared
+length over the request's cap before a byte of the body comes and stops a
+body without one as soon as it passes the cap, and every session bounds the
+whole request (`timeoutIntervalForResource`): 15 s for icons, 20 s for the
+Now Playing image and subtitles, 8 s for the playlist sniff, 10 s for
+suggestions and the redirect probe, 30 s for the update check, 2 minutes
+for installs, `GM_xmlhttpRequest` and an extension's `fetch`, 5 minutes for
+block lists ([`engine.md`](engine.md#the-apps-own-requests)). A PDF link's
+file is not among them: WebKit fetches it in the tab's own session
+([`engine.md`](engine.md#pdfs)).
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
@@ -121,7 +132,9 @@ library, with the list supplying only arguments; `trusted-` scriptlets,
 which click buttons, set cookies and change page code for you, only from
 uBlock Origin's own lists, AdGuard's fully trusted ones, My Filters, and a
 list added by address once you answered Allow to the TV's question about
-it, which asks once per list and keeps the answer with the list:
+it, which asks once per list and keeps the answer with the list. A rule is
+judged by the scriptlet it calls once the converter has read it, in
+whichever syntax it is written:
 [`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)), and CSS.
 Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
@@ -168,21 +181,34 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   script or extension. What one stores from a private tab stays in memory
   for the run.
 - A userscript with `@grant none` runs among the page's scripts with no way
-  to reach the app. One that asks for `unsafeWindow`, `@inject-into page`, or
-  only functions that touch its own values, the DOM and the browser's UI runs
-  there too; its GM functions post to a handler named at random for each
-  script and launch, which the runtime finds before the page's scripts run
-  and never exposes, and answers come through a hook that ignores any call
-  without a secret the page never sees. A page that reached the handler
-  anyway could at most write that script's values or ask what that script
-  may already ask. A script that may send requests, read cookies or open
-  tabs, and every extension's content scripts, runs in a WebKit content
-  world of its own, which shares the page's DOM but not its JavaScript; its
-  handler exists only in that world.
+  to reach the app. One whose GM functions only touch its own values, the
+  DOM and the browser's UI runs there too, with `unsafeWindow` or
+  `@inject-into page` or neither; its functions post to a handler named at
+  random for each script and launch, and answers come through a hook that
+  ignores any call without a per-launch secret. A script that goes in when
+  the page has loaded (the default) comes after the page's own scripts, so
+  the page can take that handler, the hook and the secret: it can then
+  write that script's values, add its menu commands and notices, and read
+  its tab objects, and nothing else, since the app checks every message
+  against what the script was granted.
+- A script that may send requests, read cookies or open tabs never runs
+  among the page's scripts, whatever it asks for (`unsafeWindow`,
+  `@inject-into page`): it runs in a WebKit content world of its own, as
+  every extension's content scripts do, which shares the page's DOM but not
+  its JavaScript, and its handler exists only in that world. There
+  `unsafeWindow` gives the page's document, not the page's own variables.
+  A page that could reach such a handler could send requests with your
+  cookies and read the site's `HttpOnly` cookies
+  ([`engine.md`](engine.md#userscripts)).
 - A userscript's requests carry the normal tab's cookies for the site they
   go to, as Tampermonkey's do, unless the script asks for `anonymous`; from a
   private tab they never do. A site outside its `@connect` list and its own
-  patterns is reached only after you allow it for that script.
+  patterns is reached only after you allow it for that script. `@connect
+  self` is the site of the frame the request came from, as WebKit reports
+  it, never what the request says. A script that replaces an installed one
+  only by having its name, from another address or file, starts without
+  the sites you allowed the old one and switched off in private tabs; the
+  install sheet says so. The install sheet opens with Cancel in focus.
 - The browser's own handlers (`__wbBridge`, `__wbVideo`, the cookie banner,
   stream and media handlers) are never added to a userscript's or an
   extension's world, and its own isolated scripts (the click and the sign-in
@@ -225,6 +251,8 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| A PDF link's file, while its Open PDF screen or reader is up | a normal tab's in `tmp/PDFs/`; a private tab's in memory only, its file removed once the structure check has read it ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
+| The PDF crash marker: the tab's id and the document's address (without its fragment) while CoreGraphics opens a normal tab's PDF; for a private tab's, only that one is open, with no tab or address | `Caches/PDFReader/opening.json` | the first page drawn or the file refused; the next launch reads and removes one a crash left |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
@@ -513,6 +541,10 @@ card out, its action rows with it. The search screen of a private tab is on the 
 "Private", shows no Recent and sends nothing to the engine. Tab History marks a
 private tab with the hand symbol and "Private · not saved", not a purple pill.
 
+- A PDF a private tab opens is on disk only while it downloads: once the
+  structure check has read it, it lives in memory and its file in
+  `tmp/PDFs/` is gone, before the Open PDF screen shows. Its crash marker
+  names no site and no tab ([`engine.md`](engine.md#pdfs)).
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a

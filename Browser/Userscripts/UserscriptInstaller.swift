@@ -39,6 +39,10 @@ struct PreparedUserscript {
     let missingResources: [String]
     /// The installed script this one would replace, for an update.
     let replaces: InstalledUserscript?
+    /// It replaces a script only by name and namespace, and comes from somewhere else
+    /// (`InstalledUserscript.isFromAnotherSource`): the sheet says so, and the install forgets the
+    /// hosts the old one was let reach and its private-tab switch.
+    let changesSource: Bool
     /// The script's own SHA-256.
     var sha256: String { RuleListIdentifier.sha256(Data(source.utf8)) }
     var totalBytes: Int {
@@ -85,18 +89,23 @@ enum UserscriptInstaller {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        // The whole fetch, redirects and body: an extension's 32 MB on a slow network fits.
+        configuration.timeoutIntervalForResource = 120
         // The app's own agent for downloads; an extension's fetch sets the browser's on itself.
-        configuration.httpAdditionalHeaders = ["User-Agent": AppInfo.userAgent]
+        configuration.httpAdditionalHeaders = ["User-Agent": AppAgent.running]
         return URLSession(configuration: configuration)
     }()
 
-    /// A fresh copy of `url` from `session`, with a server that offers only TLS 1.0 or 1.1 named as
-    /// such (`TLSFloor`): URLSession's own text says only that a TLS error happened.
-    static func data(from url: URL) async throws -> (Data, URLResponse) {
+    /// A fresh copy of `url` from `session`, stopped past `maxBytes` (`CappedFetch`), with a server
+    /// that offers only TLS 1.0 or 1.1 named as such (`TLSFloor`): URLSession's own text says only
+    /// that a TLS error happened.
+    static func data(from url: URL, maxBytes: Int) async throws -> (Data, URLResponse) {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         do {
-            return try await session.data(for: request)
+            return try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
+        } catch CappedFetch.Failure.tooLarge {
+            throw UserscriptFetchError.tooLarge(url)
         } catch {
             throw TLSFloor.isServerTooOld(error) ? UserscriptFetchError.oldTLS(url) : error
         }
@@ -109,11 +118,10 @@ enum UserscriptInstaller {
 
     /// Fetches `url`, with the type its server gave.
     static func fetchTyped(_ url: URL) async throws -> (data: Data, mimeType: String?) {
-        let (data, response) = try await data(from: url)
+        let (data, response) = try await data(from: url, maxBytes: maxBytes)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
-        guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
         return (data, response.mimeType)
     }
 
@@ -179,12 +187,11 @@ enum UserscriptInstaller {
                         data: data),
                     mimeType: type ?? "application/octet-stream"))
         }
-        let replaces =
-            replacing
-            ?? UserscriptLibrary.shared.scripts.first { !$0.isBuiltIn && $0.isSameScript(as: metadata) }
+        let sameName = UserscriptLibrary.shared.scripts.first { !$0.isBuiltIn && $0.isSameScript(as: metadata) }
         return PreparedUserscript(
             origin: origin, sourceURL: base, source: source, metadata: metadata, requires: requires,
-            resources: resources, missingResources: missing, replaces: replaces)
+            resources: resources, missingResources: missing, replaces: replacing ?? sameName,
+            changesSource: replacing == nil && sameName?.isFromAnotherSource(origin) == true)
     }
 
     enum UpdateCheck {

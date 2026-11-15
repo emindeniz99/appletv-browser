@@ -26,9 +26,10 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
     /// Which world the script asks for (`@inject-into`, Violentmonkey's key).
     public enum InjectInto: String, Equatable, Sendable, Codable {
         /// The browser chooses: the page's world unless a grant must stay out of the page's reach
-        /// (`UserscriptRuntime.world(for:)`).
+        /// (`UserscriptRuntime.runsInPageWorld`).
         case auto
-        /// The page's own world, whatever it grants.
+        /// The page's own world, as long as every grant is one the page may reach; else, as for
+        /// `auto`, a world of its own (`UserscriptRuntime.runsInPageWorld`).
         case page
         /// A world of its own, apart from the page's scripts, even with `@grant none`.
         case content

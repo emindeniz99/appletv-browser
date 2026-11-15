@@ -377,11 +377,10 @@ enum ExtensionInstaller {
 
     /// Fetches and reads the extension at `url` for the install sheet.
     static func prepare(from url: URL) async throws -> PreparedExtension {
-        let (data, response) = try await UserscriptInstaller.data(from: url)
+        let (data, response) = try await UserscriptInstaller.data(from: url, maxBytes: maxBytes)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
-        guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
         return try prepare(data: data, sourceURL: url, fileName: nil)
     }
 

@@ -1,3 +1,4 @@
+import BrowserBlocking
 import BrowserCore
 import Foundation
 import Testing

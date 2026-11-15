@@ -152,6 +152,21 @@ public enum SiteUserAgent {
 /// downloads, search suggestions, site icons): the app's name and version and the system, with no
 /// pretence of being Safari. "Web Browser/0.1.0" on tvOS 27.2 is `WebBrowser/0.1.0 (tvOS 27.2)`.
 public enum AppAgent {
+    /// This app's: its display name (`APP_DISPLAY_NAME`) and version (`MARKETING_VERSION` in
+    /// Config/Version.xcconfig) from the main bundle, and the running system.
+    public static let running: String = {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let name = info["CFBundleDisplayName"] as? String ?? info["CFBundleName"] as? String ?? ""
+        #if os(tvOS)
+            let systemName = "tvOS"
+        #else
+            let systemName = "macOS"
+        #endif
+        return string(
+            name: name, version: info["CFBundleShortVersionString"] as? String ?? "", systemName: systemName,
+            system: ProcessInfo.processInfo.operatingSystemVersion)
+    }()
+
     public static func string(name: String, version: String, systemName: String, system: OperatingSystemVersion)
         -> String
     {

@@ -3,8 +3,7 @@
 //  Browser
 //
 
-import BrowserCore
-import UIKit
+import Foundation
 
 /// Reads the app's identity from Info.plist, so the name lives only in Config/App.xcconfig.
 enum AppInfo {
@@ -35,12 +34,6 @@ enum AppInfo {
 
     /// The version, `MARKETING_VERSION` in Config/Version.xcconfig, such as "0.1.0".
     static let version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-
-    /// The agent of the app's own requests, such as "WebBrowser/0.1.0 (tvOS 27.2)" (`AppAgent`;
-    /// docs/engine.md, User agent). Pages send Safari's.
-    static let userAgent = AppAgent.string(
-        name: displayName, version: version, systemName: UIDevice.current.systemName,
-        system: ProcessInfo.processInfo.operatingSystemVersion)
 
     /// The release feed the update check asks (`UPDATE_FEED_URL` in Config/App.xcconfig), or nil
     /// when this build has none and the check is off.

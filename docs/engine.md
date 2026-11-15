@@ -262,8 +262,10 @@ tvOS 27.2 simulator on 2026-11-15 with the test server's `/agent` page
 - **The app's own requests** say what they are: `WebBrowser/0.1.0 (tvOS
   27.2)`, the app's name from `APP_DISPLAY_NAME` without its space,
   `MARKETING_VERSION` from `Config/Version.xcconfig`, and the system
-  (`AppAgent`, `AppInfo.userAgent`). That is the update check, block lists
-  and their catalogs, userscript and extension downloads, search
+  (`AppAgent.running`, sent by the shared `browserEphemeral` session
+  configuration in `CappedFetch.swift` and by the add-on download
+  session). That is the update check, block lists and their catalogs,
+  userscript and extension downloads, search
   suggestions, site icons and manifests, and the Now Playing image. Until
   2026-11-15 they sent CFNetwork's default, `Browser/1 CFNetwork/…
   Darwin/…`. Icons, manifests and the Now Playing image go to the sites a
@@ -2502,7 +2504,9 @@ for Peter Lowe's rule (audit finding 15), and `ScriptletTrust` drops `trusted-` 
 publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for; a list added by address is, once the
 TV's question was answered Allow,
-[below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
+[below](#trusted-rules-from-a-list-added-by-address)). It judges a rule by
+the scriptlet it calls once converted, read with the converter's own code
+([below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
 `ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
@@ -3179,8 +3183,22 @@ sets any value, and `trusted-replace-fetch-response` and the other
 `trusted-replace-*` change what a page's code gets. They run from the
 built-in lists whose publishers vouch for them and from My Filters; a
 catalog list its publisher does not vouch for never runs them
-(`ScriptletTrust`). A list added by address runs them only after the TV
-asked (owner, 2026-11-12):
+(`ScriptletTrust`, in BrowserBlocking). A list added by address runs them only after the TV
+asked (owner, 2026-11-12).
+
+`ScriptletTrust` reads each line that has the word "trusted" in it the way
+the conversion does: `ConverterInput`, then the converter's
+`RuleFactory.createRules`, which turns uBO's `+js()` and Adblock Plus's
+snippets into AdGuard's `//scriptlet()`, then `ScriptletParser`, the parser
+the engine reads the call with. A line goes when a call it becomes is named
+`trusted-…`, in any case, also as `ubo-trusted-…` (with or without `.js`)
+and `abp-trusted-…`; exceptions (`#@%#`, `#@#+js()`) go with their rules. A
+test of the text used to decide it, and the parser skips commas and spaces
+before the name, so `#%#//scriptlet(,'trusted-create-element', …)` ran
+from any list (docs/bugs/2026-11-15-trusted-scriptlet-comma.md). A line
+another newline splits (`\r`, U+2028) is judged as the pieces the converter
+sees. A name the bundled library would map to a trusted one without the
+word fails `ScriptletTrustTests` when the library is updated.
 
 - When the custom group converts and a list in it has trusted rules
   (counted after its includes are fetched), and the profile has no answer
@@ -3345,8 +3363,8 @@ names its world and is never moved to another:
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
-| Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
-| Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
+| Userscript with only page-safe grants (`unsafeWindow` or not, `@inject-into page` or `auto`) | page | `__wbUS_<launch token>_<id>`, page world |
+| Any other userscript (one that may send requests, read cookies or open tabs, whatever `@inject-into` says), or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
 | Extension popup and options page | its own web view in a panel | `__wbExtPage`, its main frame only |
@@ -3384,16 +3402,32 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   and `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
   later. `@noframes` is main frame only. `context-menu` never runs.
 - **World** (`UserscriptRuntime.runsInPageWorld`). `@inject-into content`
-  gives the script its own world even with `@grant none`; `@inject-into
-  page` puts it in the page's world whatever it grants. The default,
-  `auto`, follows Violentmonkey and BrownBear: the page's world for
-  `@grant none`, `unsafeWindow`, or grants that only touch the script's own
-  values, the DOM and the browser's UI (`pageSafeFunctions`: values,
-  styles, elements, menu commands, resources, notifications, tab objects);
-  its own world as soon as it asks for `GM_xmlhttpRequest`,
-  `GM_openInTab` or `GM_cookie`, which reach past the page. A script in
+  gives the script its own world even with `@grant none`. The default,
+  `auto`, and `@inject-into page` give the page's world when every
+  function the script grants only touches its own values, the DOM and the
+  browser's UI (`pageSafeFunctions`: values, styles, elements, menu
+  commands, resources, notifications, tab objects), with or without
+  `unsafeWindow`; as soon as it grants `GM_xmlhttpRequest`,
+  `GM_openInTab` or `GM_cookie`, which reach past the page, it gets its
+  own world, whatever `@inject-into` and `unsafeWindow` say. A script in
   the page's world sees the page's globals without `unsafeWindow`, and the
-  page could reach what it stores. Trusted Types (Safari 26 enforces them
+  page could reach what it stores. In its own world `unsafeWindow` is that
+  world's window: the page's document and elements, not the variables the
+  page's scripts set, as in Chrome's content scripts (Violentmonkey's
+  content mode on Chrome gives the same). WebKit has no way to hand one
+  world another's objects.
+  - Why: a script injected at document end (`document-end`,
+    `document-idle`, the default) goes in after the page's own scripts ran.
+    A page that replaced `Reflect.apply` or another built-in the runtime
+    calls is handed the handler with the script's first message, can wrap
+    the hook, and posts whatever the script was granted. With
+    `GM_xmlhttpRequest` that was a request to any host the script may
+    reach, with the user's cookies; with `GM_cookie`, the site's
+    `HttpOnly` cookies (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    Violentmonkey and Tampermonkey keep the privileged API in the
+    extension's own context for the same reason; here that context is the
+    script's own world. The install sheet says when a script that asked
+    for the page's world gets its own. Trusted Types (Safari 26 enforces them
   in the page's world only, WebKit PR 42707) apply to page-world scripts:
   on YouTube, which requires them, a page-world script that assigns
   `innerHTML` a string throws; the same script with `@inject-into content`
@@ -3503,19 +3537,35 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     the server's, else UTF-8.
 - **The page's world.** A page-world script's runtime takes its own
   references to the built-ins it calls (`Reflect.apply`, `JSON`,
-  `Object.keys`, constructors) before the page's scripts run, keeps no
-  prototype calls on its paths, and posts through the handler object it
-  found then. The app answers through a hook on `window` that cannot be
-  replaced or deleted, whose name (`__wbUSReply_<another token>_<id>`)
-  says nothing about the handler's, and that ignores any call without a
-  per-launch secret. The answer script calls it directly, never through
-  `Function.prototype`. A page can find the hook but cannot forge an
-  answer or learn the handler's name from it.
+  `Object.keys`, constructors) when it is injected and posts through the
+  handler object it found then. The app answers through a hook on
+  `window` that cannot be replaced or deleted, whose name
+  (`__wbUSReply_<another token>_<id>`) says nothing about the handler's,
+  and that ignores any call without a per-launch secret. The answer script
+  calls it directly, never through `Function.prototype`. That holds
+  against the page only for a script injected at document start, before
+  the page's scripts. One injected at document end comes after them, and a
+  page that replaced those built-ins first takes the handler, the hook and
+  the secret (the test `pageTakesTheHandlerAtDocumentEnd` does it). It can
+  then do what the script's page-safe grants allow: write its values, add
+  its menu commands and notices, read its tab objects. The app checks
+  every message against the script's grants, so nothing more.
+- **`@connect self`** is the host of the frame the message came from, as
+  WebKit reports it with the message (`WKFrameInfo`, its request's address
+  or else its security origin), never an address in the message: a page
+  holding a handler could name any site there
+  (docs/bugs/2026-11-15-connect-self-from-message.md).
 - **Installing.** A main-frame load of a `.user.js` address is cancelled
   and the install sheet opens (one at a time; the same address again within
   10 s of closing it is ignored), whether typed, clicked or sent from the
   phone remote; an `appletvbrowser://open` link to one opens the sheet
-  without a tab. The sheet's rows all take focus, so the remote can scroll
+  without a tab. Focus lands on Cancel, since a page can open the sheet
+  by loading the address (the extension sheet too). A script that takes an
+  installed one's place by name and namespace alone, from another address,
+  a file or the phone's editor, is flagged in the sheet; it keeps the old
+  one's stored values, but not the hosts the user let it reach or its
+  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
+  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,
@@ -5659,6 +5709,50 @@ without it), and a forced refresh (`-WBBlocklistExpiry 1`) fetched
 EasyPrivacy's new text and left the privacy group for later; the next
 launch without the flag converted and compiled it.
 
+## The app's own requests
+
+Everything the app fetches itself, outside WebKit, reads its body through
+`CappedFetch` in BrowserCore, over a session made by
+`URLSessionConfiguration.browserEphemeral(resourceTimeout:)` (the userscript
+and extension session, `UserscriptInstaller.session`, sets the same limits by
+hand). Until 2026-11-15 each one called `URLSession.data(for:)`, which reads
+the whole body before the caller can look at its size, and set only the
+request's timeout, which is the longest silence: a site's icon was held in
+memory whatever its size before the 512 KB check refused it, on every
+normal page load, and a server sending a byte a second held a request for ever
+([`bugs/2026-11-15-app-fetches-read-whole-bodies.md`](bugs/2026-11-15-app-fetches-read-whole-bodies.md)).
+
+`CappedFetch.data(for:session:maxBytes:)` runs a data task with its own
+delegate. A declared length over the cap is refused before a byte of the
+body comes; a body without one is stopped (the task cancelled) as soon as
+it passes the cap; both throw `CappedFetch.Failure.tooLarge`. The body
+arrives in the network's chunks, not byte by byte: `bytes(for:)` read one
+byte at a time took 39 s for a 2 MB list on the TV. `overflow: .keepPrefix`
+answers with the first bytes instead, for the playlist sniff, whose server
+may ignore `Range` and send the whole video. A redirect rule (a task
+delegate's `willPerformHTTPRedirection`) is passed through. `timeoutIntervalForResource`
+bounds the whole request, redirects and body.
+
+| Request | Cap | Whole request |
+| --- | --- | --- |
+| Site icons, a favourite's large icon (`FaviconStore`) | 512 KB | 15 s |
+| A favourite's web app manifest | 64 KB | 15 s |
+| Now Playing image (`PageMediaCenter`) | 4 MB | 20 s |
+| Subtitles for the native player (`NativeVideoPlayer`) | 2 MB, as for a file sent from the phone | 20 s |
+| The playlist sniff (`BrowserViewController.sniffPlaylist`) | the first 1 KB, the rest never read | 8 s |
+| The redirect probe (`MediaRedirects`) | no body: cancelled at the headers | 10 s |
+| Search suggestions | 256 KB | 10 s |
+| Update check | 1 MB | 30 s |
+| Block lists and catalogs (`BlocklistLibrary`) | 10 MB a list, 1 MB a catalog (`BlocklistRefresh`) | 5 min |
+| A userscript and its files, an extension (`UserscriptInstaller`, `ExtensionInstaller`) | 5 MB; 32 MB for an extension | 2 min |
+| `GM_xmlhttpRequest`, an extension's background `fetch` | 5 MB (`UserscriptResponse.maxBytes`) | 2 min |
+
+`CappedFetchTests` hold it to that against a stub server that counts how
+much of its body it sent: a body without a length stops a few chunks past
+the cap, a declared one before its body, a trickling server at the resource
+timeout. A block list that passes its cap now fails with "over the N KB
+cap" without the size, since the rest is never read.
+
 ## Our own downloads and TLS 1.2
 
 An app built with the tvOS 26 SDK gets TLS 1.2 as URLSession's lowest
@@ -5710,14 +5804,78 @@ in BrowserCore (tested there):
 
 Every downloaded file is read the same way before the reader opens, so a
 `.pdf` address that answers with HTML gets a toast, not a broken reader.
-It must also name a document catalog (`/Root` or `/Catalog`,
-`PDFResponse.namesCatalog`). In the tvOS 27.2 simulator CoreGraphics
-stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every file
-it could not make a document of (a `%PDF-` header and nothing usable, one
-of zeros, one with a trailer and no root), where macOS answers nil. A file
-cut before its cross-reference table still opens: CoreGraphics rebuilds it.
-The check keeps the files seen to crash away from CoreGraphics; it cannot
-prove that no other damaged file does.
+
+**CoreGraphics runs in the app's own process.** In the tvOS 27.2 simulator
+it stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every
+file it could not make a document of (a `%PDF-` header and nothing usable,
+one of zeros, one with a trailer and no root), where macOS answers nil. The
+crash report says `EXC_BAD_ACCESS`, `objc_msgSend` inside CoreGraphics,
+"possible pointer authentication failure": memory used wrongly, not a clean
+refusal. Until 2026-11-15 any main-frame navigation to a PDF reached that
+call with no click, and the only guard (a search of the whole file for
+`/Root` or `/Catalog`) passed a file with `%/Root` in a comment
+([`bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md`](bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md)).
+Four things now stand between a page and that call:
+
+1. **The Open PDF screen.** A downloaded PDF covers the page as a screen
+   (`PDFPromptView`) that names the file, the host it came from and its
+   size, with Open PDF and Back. CoreGraphics reads nothing until the user
+   chooses Open PDF. When the navigation was the user's (a click into the
+   page, or the browser's own load, within the 5 s of
+   `RedirectGuard.loadIsUserStarted`, and that load's server redirects),
+   Open PDF has the focus; when the page sent itself to the PDF (a timer, a
+   script), Back has it and the screen says "The page opened this PDF by
+   itself." Back, the remote's Back and the toolbar's leave the page as it
+   was. Reload over the reader fetches the document again and shows the
+   screen again, with Open PDF focused.
+2. **The crash marker** (`PDFOpening`, `PDFOpeningMarker`). Just before
+   CoreGraphics parses a file the reader writes
+   `Library/Caches/PDFReader/opening.json` (the tab's id and the document's
+   address without its fragment), and removes it once the first page has
+   drawn or CoreGraphics has refused the file. A marker found at launch
+   means the last run ended inside CoreGraphics: the launch log says so,
+   the tab that opened the file says "The last PDF opened in this tab
+   stopped the app. This tab will not open it again." after its first load,
+   and for the rest of the run that tab answers that document with "This
+   PDF stopped the app the last time it opened, so this tab does not open
+   it again." instead of the screen. So a page that sends itself to a
+   crashing PDF, restored at launch, cannot hold the app in a crash loop. A
+   private tab's marker names neither the tab nor the document; private
+   tabs do not come back after a launch. A marker covers the first page
+   only: a crash while drawing a later page is not recorded.
+3. **The caps**, below: 30 MB and 1,000 pages.
+4. **The structure check** (`PDFStructure.check`), a filter for broken
+   files and nothing more. It reads the file as PDF's lexer does, skipping
+   comments, literal strings and stream data, and wants `startxref` with an
+   offset, a trailer (the `trailer` keyword or a cross-reference stream), a
+   `/Root N G R` reference and an object `N G obj` that is a
+   `/Type /Catalog`. A file with object streams (`/Type /ObjStm`) passes on
+   its root reference alone, since its catalog may be compressed. The
+   offset is not checked, since CoreGraphics rebuilds a wrong one. Refused
+   files get "This PDF could not be opened." The files seen to crash, the
+   scan's two crafted samples (`/Root` only in a comment, a `/Size 1`
+   trailer with `%/Catalog`) and a file cut before its cross-reference
+   table (which CoreGraphics would rebuild, and which opened before
+   2026-11-15) are refused. **It does not stop an attacker:** anyone who
+   writes a file to crash the app can give it a real trailer and catalog.
+   The screen and the marker are the protection.
+
+The crash, with the crafted sample let past the check by the Debug-only
+launch flag `-WBPDFNoPreCheck YES`, is `PDFReaderTests`'
+`testAPDFThatStoppedTheAppIsNotOpenedAgain`. It was not reported to Apple
+(owner, 2026-11-15).
+
+**pdf.js instead of CoreGraphics (not done; the owner decides).** Mozilla's
+pdf.js in a WKWebView would move the parsing out of the app: WebKit runs
+page JavaScript in its sandboxed WebContent process, so a crafted file
+would at worst crash that process, which the browser already survives
+(`webViewWebContentProcessDidTerminate`, the "This Page Stopped Working"
+screen). The costs: about 3 MB of vendored code (the viewer and its worker)
+to read and keep up to date, a page-turn and zoom layer to write again for
+the remote over a web page, drawing speed on the TV's A12 to measure, and a
+JavaScript engine's own bugs in place of CoreGraphics'. The file would be
+handed to the web view (a custom scheme or a `blob:`) rather than parsed in
+the app.
 
 **The download.** The policy turns the navigation into a `WKDownload`
 (`PDFDownload`). WebKit fetches it in the web view's own network session,
@@ -5725,13 +5883,23 @@ so the site's cookies, its sign-in and the private store of a private tab
 apply, and nothing is requested twice. The navigation then fails quietly
 (WebKit's 102), and the page the link was on stays. The toolbar's bar shows
 the download's progress. The file goes to `tmp/PDFs/` under a new name.
+The download itself needs no click: it is WebKit's own fetch, and nothing
+parses the file but the structure check.
 
-**The cap: 100 MB** (`PDFResponse.maximumBytes`). The TV has no place to
-keep a file, tvOS may purge an app's temporary files under storage
-pressure, and a larger file would take minutes on the TV's network. A
-declared length over the cap is refused before a byte comes. Without one,
-the download stops once it passes the cap. Both say "This PDF is larger
-than 100 MB, too large to open on the TV."
+**The caps: 30 MB and 1,000 pages** (`PDFResponse.maximumBytes`,
+`maximumPages`; 100 MB and no page cap until 2026-11-15). What a person
+reads on a TV (a menu, a ticket, a paper, a manual) is a few MB; a scanned
+book can pass 30 MB, and it would take a long time on the TV's network.
+The TV has no place to keep a file, and tvOS may purge an app's temporary
+files under storage pressure. A declared length over the cap is refused
+before a byte comes. Without one, the download stops once it passes the
+cap. Both say "This PDF is larger than 30 MB, too large to open on the
+TV." The remote turns one page per press, so a document over 1,000 pages
+is not read on a TV, and a page count far past that (CoreGraphics reads it
+from the file's own page tree) is more often a broken or crafted file than
+a document: "This PDF has more than 1,000 pages, too many to open on the
+TV." Neither cap makes a crafted file safe (a crashing file is a few
+hundred bytes); they bound the memory and the time CoreGraphics spends.
 
 **The reader** (`PDFReaderViewController`) covers the page as the error
 screen does (`BrowserViewController.setCover`), so the pointer and the
@@ -5772,17 +5940,21 @@ another profile opens; private tabs keep it in `PrivateSession`, which ends
 with the last private tab. Nothing is written to disk.
 
 **Files and private tabs.** The tab's document and the reader on screen
-share the file (`TemporaryFile`), which removes itself when both let go:
-when the reader closes, the tab goes elsewhere or closes. Every launch
-empties `tmp/PDFs/` first, so a crash leaves nothing for long. The
-diagnostics log names the address through `DiagnosticsLog.page`, so a
+share the file (`DocumentFile`), which removes itself when both let go:
+when the reader closes, the tab goes elsewhere or closes. A private tab's
+file is read into memory and removed as soon as the structure check has
+read it, before the Open PDF screen shows, so it is on disk only while it
+downloads (at most 30 MB in memory while its screen or reader is up).
+Every launch empties `tmp/PDFs/` first, so a crash leaves nothing for long.
+The diagnostics log names the address through `DiagnosticsLog.page`, so a
 private tab's never appears.
 
 **What it says when it cannot.** "This file is not a PDF, and the TV cannot
 show it.", "The PDF could not be downloaded.", "This PDF is locked with a
 password, which the TV cannot open." (a file encrypted only against changes
-opens with the empty password) and "This PDF could not be opened." (no
-catalog, or CoreGraphics found no pages). The tab
+opens with the empty password), "This PDF could not be opened." (the
+structure check refused it, or CoreGraphics found no pages) and the caps'
+two sentences. The tab
 then shows the page the link was on, or the start page for an address
 typed into an empty tab.
 
@@ -5792,12 +5964,14 @@ touchpad, clicks and Page tab rest over the reader, as over the error
 screen, and it has no page buttons yet.
 
 **Checked** in the tvOS 27.2 simulator: `PDFReaderTests` (the reader, the
-page turns, Back and the place, Up to the toolbar, the cookie, the two
-toasts) and by hand every link of the `/pdf` page, the toolbar's Back and
-Reload over the reader, the page menu's toast, and a private tab's file
-gone once the reader closed. Not checked: the Apple TV, tvOS 26 (no runtime
-on this Mac), a locked PDF, a large scanned document's drawing time,
-VoiceOver.
+page turns, Back and the place, Up to the toolbar, the cookie, the toasts
+for HTML, 31 MB, the crafted file and 1,001 pages, the Open PDF screen's
+focus after a click and after the page's own navigation, and the crash
+marker across a relaunch) and by hand every link of the `/pdf` page, the
+toolbar's Back and Reload over the reader, the page menu's toast, and a
+private tab's file gone once the reader closed. Not checked: the Apple TV,
+tvOS 26 (no runtime on this Mac), a locked PDF, a large scanned document's
+drawing time, VoiceOver.
 
 ## The scroll edge effect under the toolbar
 

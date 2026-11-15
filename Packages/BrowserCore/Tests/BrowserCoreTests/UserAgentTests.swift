@@ -184,6 +184,17 @@ import Testing
         #expect(!agent.contains("Safari") && !agent.contains("Mozilla"))
     }
 
+    /// Every app-side fetch goes through this configuration (`CappedFetch`); without the header
+    /// URLSession sends CFNetwork's default, which names the target and build number instead.
+    @Test("The app's shared session configuration sends the app's agent")
+    func sharedSessionSendsIt() {
+        let headers = URLSessionConfiguration.browserEphemeral(resourceTimeout: 10).httpAdditionalHeaders
+        #expect(headers?["User-Agent"] as? String == AppAgent.running)
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        #expect(AppAgent.running.hasSuffix(" \(SafariAgent.version(of: os)))"), "\(AppAgent.running)")
+        #expect(!AppAgent.running.contains("Safari") && !AppAgent.running.contains("CFNetwork"))
+    }
+
     @Test("A name with characters a header token cannot carry keeps only the ones it can")
     func token() {
         let agent = AppAgent.string(name: "Tarayıcı (TV)/2", version: "1.2.3", systemName: "tvOS", system: tvOS272)

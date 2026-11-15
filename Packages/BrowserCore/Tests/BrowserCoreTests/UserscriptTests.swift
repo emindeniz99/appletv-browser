@@ -99,6 +99,44 @@ import Testing
         #expect(!UserscriptRuntime.needsBridge(local))
     }
 
+    /// The page's world is the page's: a page script that ran first can replace the built-ins a
+    /// script injected at document end calls, and take its handler and whatever it is answered. So a
+    /// function that reaches past the page (requests with the user's cookies, `HttpOnly` cookies, new
+    /// tabs) is never given there, whatever else the script asks for
+    /// (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    @Test(
+        "A script that may send requests, read cookies or open tabs runs in its own world, unsafeWindow or not",
+        arguments: ["GM_xmlhttpRequest", "GM.xmlHttpRequest", "GM_cookie", "GM.cookie", "GM_openInTab", "GM.openInTab"])
+    func privilegedGrantsStayOutOfThePage(grant: String) throws {
+        for lines in [
+            "// @grant unsafeWindow\n", "// @grant unsafeWindow\n// @grant GM_setValue\n",
+            "// @grant unsafeWindow\n// @inject-into page\n", "// @inject-into page\n",
+            "// @grant unsafeWindow\n// @inject-into auto\n",
+        ] {
+            let metadata = try UserscriptMetadata.parse(
+                "// ==UserScript==\n// @name A\n// @grant \(grant)\n\(lines)// ==/UserScript=="
+            ).get()
+            #expect(!UserscriptRuntime.runsInPageWorld(metadata), "\(grant) with \(lines)")
+            let injection = try #require(
+                UserscriptRuntime.injection(
+                    metadata: metadata, matcher: ScriptMatcher(userscript: metadata), id: "id1",
+                    channel: UserscriptRuntimeTests.channel, code: [""], values: [:], metadataBlock: ""))
+            #expect(injection.world == .isolated(name: "wb-userscript-id1"))
+        }
+    }
+
+    @Test("unsafeWindow alone, or with page-safe grants, still runs among the page's scripts")
+    func unsafeWindowStaysInThePage() throws {
+        for lines in [
+            "// @grant unsafeWindow\n", "// @grant unsafeWindow\n// @grant GM_getValue\n// @grant GM_addStyle\n",
+            "// @grant unsafeWindow\n// @grant window.onurlchange\n// @inject-into page\n",
+        ] {
+            let metadata = try UserscriptMetadata.parse("// ==UserScript==\n// @name A\n\(lines)// ==/UserScript==")
+                .get()
+            #expect(UserscriptRuntime.runsInPageWorld(metadata), "\(lines)")
+        }
+    }
+
     @Test("@inject-into picks the world over the grants; @unwrap is the page's world without the API")
     func injectInto() throws {
         func parse(_ lines: String) throws -> UserscriptMetadata {
@@ -107,7 +145,7 @@ import Testing
         let content = try parse("// @grant none\n// @inject-into content\n")
         #expect(content.injectInto == .content)
         #expect(!UserscriptRuntime.runsInPageWorld(content))
-        let page = try parse("// @grant GM_xmlhttpRequest\n// @inject-into page\n")
+        let page = try parse("// @grant GM_setValue\n// @inject-into page\n")
         #expect(UserscriptRuntime.runsInPageWorld(page))
         let unknown = try parse("// @inject-into somewhere\n")
         #expect(unknown.injectInto == .auto)
@@ -302,7 +340,8 @@ extension ScriptMatcher {
 
     private func run(
         _ grants: [String], code: String, values: [String: String] = [:], href: String = "https://a.test/x",
-        extra: String = "", runAt: String = "document-start", resources: [String: UserscriptResource] = [:]
+        extra: String = "", runAt: String = "document-start", resources: [String: UserscriptResource] = [:],
+        page: String = ""
     ) throws -> (JSContext, Posted, UserscriptInjection) {
         let header =
             "// ==UserScript==\n// @name T\n// @match https://a.test/*\n// @run-at \(runAt)\n"
@@ -336,6 +375,8 @@ extension ScriptMatcher {
             var console = { log: function () {}, warn: function (m) { errors.push(String(m)); }, error: function (m, e) { errors.push(String(m) + String(e || '')); } };
             window.webkit = { messageHandlers: { __wbUS_tok: { postMessage: function (m) { __post(m); } } } };
             """)
+        // The page's own scripts, which ran before a script injected at document end.
+        context.evaluateScript(page)
         context.evaluateScript(injection.source)
         return (context, posted, injection)
     }
@@ -435,7 +476,7 @@ extension ScriptMatcher {
         #expect(first["method"] as? String == "POST")
         #expect(first["data"] as? String == "body")
         #expect(first["responseType"] as? String == "json")
-        let request = try #require(UserscriptMessage(body: first))
+        let request = try #require(UserscriptMessage(body: first, page: nil))
         guard case .request(let parsed) = request else {
             Issue.record("not a request")
             return
@@ -601,7 +642,7 @@ extension UserscriptRuntimeTests {
         #expect(message["dataBase64"] as? String == "AP8H")
         #expect((message["headers"] as? [String: String])?["Authorization"] == "Basic bWU6cHc=")
         #expect(message["anonymous"] as? Bool == true)
-        guard case .request(let request) = try #require(UserscriptMessage(body: message)) else {
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: nil)) else {
             Issue.record("not a request")
             return
         }
@@ -639,6 +680,39 @@ extension UserscriptRuntimeTests {
         #expect(other.objectForKeyedSubscript("topLevel").isUndefined)
     }
 
+    /// Why only page-safe grants go into the page's world: a script injected at document end finds
+    /// the page's own scripts already ran, and a page that replaced `Reflect.apply` is handed the
+    /// handler with the first message. What it can post there is what the script was granted, so a
+    /// handler that sends requests or reads cookies must never be in that world.
+    @Test("A page that ran first takes a page-world script's handler at document end")
+    func pageTakesTheHandlerAtDocumentEnd() throws {
+        let page = """
+            var stolen = null, realApply = Reflect.apply;
+            Reflect.apply = function (f, self, args) {
+              if (self && typeof self.postMessage === 'function') { stolen = self; }
+              return realApply(f, self, args);
+            };
+            """
+        let (context, posted, injection) = try run(
+            ["GM_setValue", "unsafeWindow"], code: "GM_setValue('k', 1);", runAt: "document-idle", page: page)
+        #expect(injection.world == .page)
+        #expect(injection.injectionTime == 1, "injected after the page's scripts")
+        context.evaluateScript("flush();")
+        #expect(posted.messages.count == 1)
+        #expect(context.evaluateScript("stolen !== null").toBool(), "the page holds the handler")
+        // What it can post with it is what the script was granted: here its own values.
+        context.evaluateScript("stolen.postMessage({ op: 'set', key: 'k', value: '2' });")
+        #expect(posted.messages.count == 2)
+    }
+
+    @Test("A request names no page: the app takes it from the frame (@connect self)")
+    func requestNamesNoPage() throws {
+        let (_, posted, _) = try run(["GM_xmlhttpRequest"], code: "GM_xmlhttpRequest({ url: 'https://api.test/x' });")
+        #expect(posted.messages.first?["op"] as? String == "xhr")
+        #expect(posted.messages.first?["url"] as? String == "https://api.test/x")
+        #expect(posted.messages.first?["page"] == nil)
+    }
+
     @Test("The script's code sees its parameters, not the runtime's variables")
     func scope() throws {
         let (context, _, _) = try run(
@@ -654,15 +728,36 @@ extension UserscriptRuntimeTests {
             "op": "xhr", "id": 3, "method": "get", "url": "https://api.test/a",
             "headers": ["Cookie": "x", "Host": "evil", "X-Ok": "1", "Sec-Fetch-Site": "none"], "timeout": 500_000,
         ]
-        guard case .request(let request) = try #require(UserscriptMessage(body: message)) else {
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: nil)) else {
             Issue.record("not a request")
             return
         }
         #expect(request.method == "GET")
         #expect(request.headers == ["X-Ok": "1"])
         #expect(request.timeout == 120)
-        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "file:///etc/passwd"]) == nil)
-        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "https://a.test/", "method": "TRACE"]) == nil)
+        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "file:///etc/passwd"], page: nil) == nil)
+        #expect(
+            UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "https://a.test/", "method": "TRACE"], page: nil)
+                == nil)
+    }
+
+    /// A message's body is whatever posted it; only WebKit's record of the frame says where it came
+    /// from. Taken from the body, a page holding the handler could name any site as `self`
+    /// (docs/bugs/2026-11-15-connect-self-from-message.md).
+    @Test("@connect self is the frame the message came from, never the page the message names")
+    func connectSelfIsTheFrame() throws {
+        let message: [String: Any] = [
+            "op": "xhr", "id": 1, "url": "https://bank.example/account", "page": "https://bank.example/",
+        ]
+        let frame = URL(string: "https://site.test/p")
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: frame)) else {
+            Issue.record("not a request")
+            return
+        }
+        #expect(request.page == frame)
+        #expect(
+            ConnectPolicy.decide(request.url, connects: ["self"], page: request.page, ownHosts: [], answers: [:])
+                == .ask)
     }
 
     @Test("@connect covers the listed domain and its subdomains, self is the page, and nothing else")
