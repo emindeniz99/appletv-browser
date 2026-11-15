@@ -23,7 +23,9 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## Toolchain
 
 Xcode is pinned in `.xcode-version`; everything else in `mise.toml` (Bun, uv)
-and `.python-version`. Once per checkout: `mise trust && mise install`.
+and `.python-version`. Once per checkout: `mise trust && mise install`,
+and in a new worktree `mise run setup` (the block lists and PDF.js, which
+git ignores).
 Once per clone: the String Catalog merge driver
 ([`testing.md`](docs/testing.md#string-catalog-merges)).
 `mise tasks` lists the commands; the common ones:

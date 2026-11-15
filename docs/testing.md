@@ -186,6 +186,26 @@ environment, and `-Xswiftc -cache-compile-job` stops with "stat cache file
 not found". `swift test --scratch-path` keeps an incremental build per
 scratch folder, which the merge gate reuses.
 
+### A new worktree
+
+Git ignores four things a build needs: `Browser/Resources/Blocklists/`
+(built by `mise run blocklists`, [Block lists](#block-lists)), the PDF.js
+bundle (`mise run pdfjs`), `Config/Local.xcconfig` and `mise.local.toml`.
+A new worktree has none of them, so run this once after `mise trust &&
+mise install`:
+
+```bash
+mise run setup
+```
+
+It copies the block lists and the two files from the repository's main
+checkout, and bundles PDF.js when the bundle is missing or not the version
+`Vendor/pdfjs/package.json` names (`scripts/worktree-inputs.sh`). The merge
+gate runs it on its merge tree and the milestone check on its checkout, so
+neither fails at its first build. On 2026-11-15 the milestone check in a new
+worktree ran lint and every package test, then failed at the UI build for
+want of the block lists.
+
 ### Iterating on a change
 
 While a change is in progress, run what it touches and nothing more. Every
