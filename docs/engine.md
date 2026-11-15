@@ -1020,6 +1020,10 @@ shows.
 - Not shown here: a certificate problem the app asks about (its own dialog,
   `CertificateProblem`), HTTPS-Only's refusal and the search offered for a
   name that does not resolve. They keep their toasts and dialogs.
+- A page a block list or My Filters stopped gets its own version of this
+  screen: "This Website Was Blocked", what blocked it, and Go Back, Allow
+  This Website and Edit Address in place of Reload
+  ([A blocked page](#a-blocked-page)).
 
 #### The search screen
 
@@ -2970,6 +2974,99 @@ the URL just counted from a list that has not reported it yet counts as the
 same load (`BlockedLoadCounter`). If WebKit stops calling the method, the
 counter stays hidden. On the TV: `/trackers` 2, the BBC front page 23, a
 YouTube watch page 11, which still played in the native player.
+
+### A blocked page
+
+When a block list or My Filters stops a page's main document (C25), the
+page says so. Before, WebKit failed the load with its error 104
+(`WebKitErrorFrameLoadBlockedByContentBlocker`, "The URL was blocked by a
+content blocker"), and the app showed its general error screen: "Can't
+Open the Page", the address, and a Reload that was blocked again. WebKit
+itself draws nothing; without the error screen the tab would stay blank.
+
+`PageFailure` now reads error 104 as `blocked`, and the error screen
+(`LoadFailureView`) shows a raised hand, "This Website Was Blocked", one
+sentence naming what blocked it, the address, and three buttons:
+
+- **Go Back**, with focus at the start: the choice that keeps the block,
+  as a warning's safe button is. It does what the remote's Back does on
+  the error screen: the page before, or the tab's first-page step.
+- **Allow This Website**: turns blocking off for the blocked address's
+  site, the same switch as the page menu's Block Ads on This Site
+  (`BlockingOffSites`; in a private tab for private tabs only, in
+  `PrivateSession`), then loads the address. The toast says "Blocking off
+  for ads.example", as that switch's does. The site is the blocked
+  address's, which is not always the page the tab showed: a link to
+  another site, or a server's redirect to one (`PageFailure.siteToAllow`).
+  Nothing else is stored, so a private tab keeps nothing.
+- **Edit Address**, as on the error screen. Reload is left out: it would
+  only be blocked again.
+
+The page menu offers the same Allow This Website above Zoom while the
+screen shows, with "ads.example was blocked" under it, as it offers a
+stopped redirect ([Automatic redirects](#automatic-redirects)). That is the
+one other place the screen's choice appears; no new place was added.
+
+**Which list.** WebKit's content blocker tells the browser which compiled
+list blocked a load: the private
+`_webView:contentRuleListWithIdentifier:performedAction:forURL:` call, the
+one the counter uses, comes for the main document too, before the failure.
+The tab keeps the lists named for its last 16 blocked loads
+(`BlockReports`) and looks up the failed address. A compiled list is a
+group of lists ([The lists](#the-lists)), so WebKit names the group, never
+the list inside it (`PageBlocker.named`):
+
+| Group | The sentence |
+| --- | --- |
+| One list that blocks (badware, hosts, a list added by address) | "Blocked by the list uBlock filters – Badware risks." |
+| Several lists (ads, privacy) | "Blocked by one of the Privacy lists: EasyPrivacy, uBlock filters – Privacy, or Peter Lowe’s Ad and tracking server list." |
+| My Filters | "Blocked by your rule “/landing/*$document” in My Filters." |
+| An extension's network rules | "Blocked by the extension WB Extras. Its own settings decide what it blocks." |
+| No report came | "Blocked by a block list or My Filters." |
+
+uBlock Unbreak is in every group and holds only exceptions, so it is never
+named. Naming the list costs nothing: the identifier comes with WebKit's
+report, and the group's lists are already in memory. Naming the exact list
+inside a group of several would need each list's rules on their own, which
+the TV does not keep: the bundled groups ship as one JSON each, and the ads
+group's seven lists would each have to be converted alone, at every
+blocked page or once and kept. Converting the whole ads group took 7.4 s
+and peaked at 194 MB in the simulator. So the sentence names every list of
+the group.
+
+My Filters is short, so its line is found: each network rule is converted
+alone with the lists' converter and its JSON read the way WebKit reads it
+for a main document (`MyFiltersCheck.blockingRule`, `ContentRuleMatch`:
+the URL filter, `if-domain` and `unless-domain`, the resource and load
+types, the top URL, and `ignore-previous-rules` in order; a field it does
+not know means no match, so a rule is named only when it surely blocks).
+That takes a few milliseconds a rule, runs only when My Filters blocked
+the page, and only while the saved text is the one in use
+(`MyFilters.applied`). The screen shows the group at once and the rule
+when it is found.
+
+An extension's network rules follow the extension's switch, not the
+site's, so a page only an extension blocked is not offered Allow This
+Website. The diagnostics log says `Blocked the page <page> by <groups>`,
+through `DiagnosticsLog.page`, with group names only: a My Filters rule
+may name a site.
+
+No blocking badge in the address area. The comparison's candidate also
+had one, but DESIGN.md's toolbar keeps its places fixed, its address
+holds only the lock, the host and "Private", and slot 6 is the page's
+offer (Play Video, Send Enter). The blocked count already has its row in
+the page menu, and a blocked page has its own screen.
+
+In the simulator (tvOS 27.2, `/blocked-page` on the test server, Guest):
+with `/blocked-page/target` in My Filters, the link showed the screen
+naming the rule; with `/filters/blocked-page.txt` added by address, "the
+list WB blocked page list"; `https://ad.doubleclick.net/ddm/clk/1` with the
+default lists, "one of the Privacy lists". Allow This Website, from the
+screen or the page menu, opened the target, and Go Back showed
+`/blocked-page` again (`PlaybackHardening`
+`testBlockedPageNamesTheRuleAndAllowOpensIt`,
+`testPageMenuOffersAllowOnTheBlockedPage`,
+`testGoBackLeavesTheBlockedPage`).
 
 ## Userscripts and extensions
 

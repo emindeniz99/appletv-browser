@@ -4,9 +4,9 @@
 //
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
 //  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), Open in YouTube
-//  on a YouTube video, Open in Infuse for a video the player can open (C21), and a redirect the
-//  browser stopped (C55). They come and go with the page; the menu's own eleven rows keep their
-//  places under them.
+//  on a YouTube video, Open in Infuse for a video the player can open (C21), a redirect the
+//  browser stopped (C55), and Allow This Website over a page a block list stopped (C25). They come
+//  and go with the page; the menu's own eleven rows keep their places under them.
 //
 
 import Foundation
@@ -23,6 +23,8 @@ public enum PageOffer: Hashable, Sendable {
     case allowRedirect
     /// Sets the site's Automatic Redirects to Allow and opens the stopped redirect.
     case alwaysAllowRedirects
+    /// Turns blocking off for the site of the page a block list stopped and loads it (C25).
+    case allowBlockedSite
 
     /// A stable name for UI tests and the phone's screen list (`page.offer.<name>`).
     public var identifier: String {
@@ -32,17 +34,19 @@ public enum PageOffer: Hashable, Sendable {
         case .openInInfuse: "offer.openInInfuse"
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
+        case .allowBlockedSite: "offer.allowBlockedSite"
         }
     }
 
     /// The order the rows are listed in: what is gone in seconds first (a Skip Intro shows for a
-    /// few seconds), then the redirect, then the other apps.
+    /// few seconds), then the redirect and the blocked page, then the other apps.
     public static func ordered(_ offers: [PageOffer]) -> [PageOffer] {
         func rank(_ offer: PageOffer) -> Int {
             switch offer {
             case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
             case .allowRedirect: 10
             case .alwaysAllowRedirects: 11
+            case .allowBlockedSite: 12
             case .openInYouTube: 20
             case .openInInfuse: 21
             }

@@ -6,6 +6,8 @@
 //  (DESIGN.md, Dialogs, toasts, errors): a symbol, the reason in Title 3, the address in secondary,
 //  and Reload and Edit Address. It covers the page the way the start page does
 //  (`BrowserViewController.syncContent`), on the same solid backdrop, and Back goes back one page.
+//  A page a block list stopped says so and names the list (`PageBlocker`, C25): Go Back, Allow
+//  This Website and Edit Address take Reload's place, since a reload would only be blocked again.
 //
 
 import BrowserCore
@@ -16,9 +18,19 @@ struct LoadFailureView: View {
     let isPrivate: Bool
     let onReload: () -> Void
     let onEditAddress: () -> Void
+    /// The blocked page's Go Back: what the remote's Back does here.
+    let onGoBack: () -> Void
+    /// The blocked page's Allow This Website.
+    let onAllow: () -> Void
 
-    /// Reload is where focus lands: it is what most people want, and it does nothing harmful.
-    @FocusState private var reloadFocused: Bool
+    private enum Field { case reload, goBack }
+
+    /// Reload is where focus lands: it is what most people want, and it does nothing harmful. On
+    /// a blocked page it is Go Back, the choice that keeps the block, as a warning's safe button
+    /// is; Allow This Website is one press away.
+    @FocusState private var focus: Field?
+
+    private var isBlocked: Bool { failure.reason == .blocked }
 
     var body: some View {
         ZStack {
@@ -32,6 +44,12 @@ struct LoadFailureView: View {
                     .font(.title3)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
+                if let blocker = failure.blocker {
+                    Text(blocker.sentence)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("error.blockedBy")
+                }
                 if let address = failure.address {
                     Text(address.absoluteString)
                         .font(.body)
@@ -40,11 +58,25 @@ struct LoadFailureView: View {
                         .truncationMode(.middle)
                 }
                 HStack(spacing: 40) {
-                    Button(action: onReload) {
-                        Label("Reload", systemImage: "arrow.clockwise")
+                    if isBlocked {
+                        Button(action: onGoBack) {
+                            Label("Go Back", systemImage: "chevron.backward")
+                        }
+                        .focused($focus, equals: .goBack)
+                        .accessibilityIdentifier("error.goBack")
+                        if failure.siteToAllow != nil {
+                            Button(action: onAllow) {
+                                Label("Allow This Website", systemImage: "checkmark.shield")
+                            }
+                            .accessibilityIdentifier("error.allowSite")
+                        }
+                    } else {
+                        Button(action: onReload) {
+                            Label("Reload", systemImage: "arrow.clockwise")
+                        }
+                        .focused($focus, equals: .reload)
+                        .accessibilityIdentifier("error.reload")
                     }
-                    .focused($reloadFocused)
-                    .accessibilityIdentifier("error.reload")
                     Button(action: onEditAddress) {
                         Label("Edit Address", systemImage: "pencil")
                     }
@@ -55,7 +87,38 @@ struct LoadFailureView: View {
             .frame(maxWidth: CGFloat(SpacingToken.listColumn.value))
             .padding(.horizontal, StartPageGrid.safeSide)
         }
-        .defaultFocus($reloadFocused, true)
+        .defaultFocus($focus, isBlocked ? .goBack : .reload)
+    }
+}
+
+extension PageBlocker {
+    /// What stopped the page, in a sentence for each list or extension that did. WebKit names the
+    /// compiled group, so a group of several lists names them all.
+    var sentence: String {
+        guard !isUnknown else { return String(localized: "Blocked by a block list or My Filters.") }
+        var parts: [String] = []
+        for group in groups {
+            if group.isMyFilters {
+                parts.append(
+                    myFiltersRule.map { String(localized: "Blocked by your rule “\($0)” in My Filters.") }
+                        ?? String(localized: "Blocked by a rule in My Filters."))
+            } else if group.lists.count == 1, let title = group.lists.first {
+                parts.append(String(localized: "Blocked by the list \(title)."))
+            } else {
+                let name = BlocklistGroup(name: group.name, listIDs: [], estimatedRules: 0).localizedName
+                parts.append(
+                    group.lists.isEmpty
+                        ? String(localized: "Blocked by the \(name) lists.")
+                        : String(
+                            localized:
+                                "Blocked by one of the \(name) lists: \(group.lists.formatted(.list(type: .or))).")
+                )
+            }
+        }
+        for name in extensions {
+            parts.append(String(localized: "Blocked by the extension \(name). Its own settings decide what it blocks."))
+        }
+        return parts.joined(separator: " ")
     }
 }
 
@@ -71,6 +134,7 @@ extension PageFailure.Reason {
         case .secureConnection: "Can't Open the Page Securely"
         case .badAddress: "The Address Isn't Valid"
         case .stopped: "This Page Stopped Working"
+        case .blocked: "This Website Was Blocked"
         case .other: "Can't Open the Page"
         }
     }
@@ -83,6 +147,7 @@ extension PageFailure.Reason {
         case .timedOut: "clock"
         case .connectionLost: "wifi.exclamationmark"
         case .secureConnection: "lock.slash"
+        case .blocked: "hand.raised"
         case .badAddress, .stopped, .other: "exclamationmark.triangle"
         }
     }

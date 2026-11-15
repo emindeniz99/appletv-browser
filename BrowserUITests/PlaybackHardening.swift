@@ -3,9 +3,9 @@
 //  BrowserUITests
 //
 //  Playback ideas from the comparison with other TV browsers (docs/research/2026-11-08-comparison.md,
-//  C13, C16, C17, C27, and the subtitle and visibility checks): the page's video coming back after
-//  the native player closes, the native player's headers on a redirect, invisible layers that catch
-//  clicks, subtitles a page made in script, and the subtitle delay. Each test reads what the page or the server saw
+//  C13, C16, C17, C25, C27, and the subtitle and visibility checks): the page's video coming back
+//  after the native player closes, the native player's headers on a redirect, invisible layers that
+//  catch clicks, subtitles a page made in script, the subtitle delay, and the blocked page's screen. Each test reads what the page or the server saw
 //  from the test server (`/test-state`), because nothing of the page shows while the player covers
 //  it.
 //
@@ -545,6 +545,98 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertFalse(
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: '")).firstMatch.exists,
             "a timer opened the YouTube app")
+    }
+
+    // MARK: A blocked page says so (C25)
+
+    /// Guest (memory only, so nothing is left behind) with `/blocked-page/target` in My Filters,
+    /// passed as the profile's record: the rule converts at launch and compiles after the lists.
+    @MainActor
+    private func launchWithBlockedTarget() -> XCUIApplication {
+        let record = Data(#"{"t":"/blocked-page/target","on":true}"#.utf8)
+        return launch(
+            page: "/blocked-page",
+            arguments: [
+                "-WBProfile", "guest", "-blocking.myFilters",
+                "<" + record.map { String(format: "%02x", $0) }.joined() + ">",
+            ])
+    }
+
+    /// Selects the link in the middle of `/blocked-page`, under the pointer that starts there,
+    /// until the blocked page shows. On a fresh install My Filters' list compiles after every
+    /// block list (about 20 s in the simulator), so until then the target opens: Back, and again.
+    @MainActor
+    private func openBlockedLink(_ app: XCUIApplication) {
+        // The sentence that names what blocked it, found by its identifier (looking the title up
+        // by its text found nothing, though the screen showed it).
+        let named = app.staticTexts["error.blockedBy"].firstMatch
+        for _ in 0..<12 {
+            resetState()
+            XCUIRemote.shared.press(.select)
+            if named.waitForExistence(timeout: 4) {
+                resetState()
+                return
+            }
+            // Since the reset, however long ago: `report` takes only the last 3 s.
+            guard state()?["blocked-page"] != nil else { break }
+            pressMenu(app, until: [Self.surface])
+            Thread.sleep(forTimeInterval: 3)
+        }
+        XCTFail("no blocked page (the target \(state()?["blocked-page"] == nil ? "did not load either" : "loaded"))")
+    }
+
+    /// A page My Filters stopped gets the browser's own screen, not "Can't Open the Page" with a
+    /// Reload that is blocked again: it names the owner's rule, Go Back holds focus, and Allow
+    /// This Website opens the page.
+    @MainActor
+    func testBlockedPageNamesTheRuleAndAllowOpensIt() throws {
+        resetState()
+        let app = launchWithBlockedTarget()
+        openBlockedLink(app)
+        let named = app.staticTexts["error.blockedBy"].firstMatch
+        XCTAssertTrue(named.exists, "the blocked page does not say what blocked it")
+        XCTAssertTrue(named.label.contains("/blocked-page/target") && named.label.contains("My Filters"), named.label)
+        XCTAssertFalse(app.buttons["error.reload"].exists, "Reload would only be blocked again")
+        expectFocus(app, on: "error.goBack", "the blocked page")
+        XCTAssertNil(state()?["blocked-page"], "the blocked page loaded")
+        let allow = app.buttons["error.allowSite"].firstMatch
+        moveFocus(app, to: allow)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(
+            waitForReport("blocked-page") { $0["landed"] == "1" }?["landed"], "1", "Allow This Website did not open it")
+        app.terminate()
+    }
+
+    /// The page menu offers the same Allow above Zoom, as it offers a stopped redirect, and it
+    /// opens the page too.
+    @MainActor
+    func testPageMenuOffersAllowOnTheBlockedPage() throws {
+        resetState()
+        let app = launchWithBlockedTarget()
+        openBlockedLink(app)
+        openPageMenu(app)
+        let offer = app.buttons["page.offer.allowBlockedSite"].firstMatch
+        XCTAssertTrue(offer.exists, "the page menu does not offer Allow This Website")
+        moveFocus(app, to: offer)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(
+            waitForReport("blocked-page") { $0["landed"] == "1" }?["landed"], "1", "the menu's Allow did not open it")
+        app.terminate()
+    }
+
+    /// Go Back keeps the block: the page before shows again and the blocked one never loads.
+    @MainActor
+    func testGoBackLeavesTheBlockedPage() throws {
+        resetState()
+        let app = launchWithBlockedTarget()
+        openBlockedLink(app)
+        expectFocus(app, on: "error.goBack", "the blocked page")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page before the blocked one")
+        XCTAssertFalse(app.staticTexts["error.blockedBy"].exists, "the blocked page is still on screen")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNil(state()?["blocked-page"], "Go Back opened the blocked page")
+        app.terminate()
     }
 
     /// The page menu from the toolbar's page menu control.

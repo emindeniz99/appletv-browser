@@ -426,17 +426,38 @@ nonisolated final class SidebarTests: XCTestCase {
     /// that has one.
     @MainActor
     private func focusedIdentifier(_ app: XCUIApplication) -> String {
-        if let cell = focusedCell(app) {
-            let buttons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'"))
-            return buttons.allElementsBoundByIndex.first {
-                cell.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY))
-            }?.identifier ?? ""
+        readFocus(app)?.identifier ?? ""
+    }
+
+    /// What holds focus, read from one snapshot of the app: the identifier `focusedIdentifier`
+    /// gives, and the label of the first focused element, for the failure message. Nil when
+    /// nothing has focus.
+    ///
+    /// One snapshot, not a query per question. Each query takes a snapshot of its own, so focus
+    /// could move between finding the focused cell and reading the buttons in it; and a query
+    /// that matched nothing (focus on its way from the toolbar to the sidebar, on nothing with an
+    /// identifier) retried for about five seconds under load. That one look took all of
+    /// `expectFocus`'s time, and the test failed with focus on the right row
+    /// (docs/bugs/2026-11-15-sidebar-focus-on-pinned-row.md).
+    @MainActor
+    private func readFocus(_ app: XCUIApplication) -> (identifier: String, label: String)? {
+        guard let root = try? app.snapshot() else { return nil }
+        // In the tree's order, as a query's first match is.
+        var focused: [any XCUIElementSnapshot] = []
+        var rowButtons: [any XCUIElementSnapshot] = []
+        func walk(_ node: any XCUIElementSnapshot) {
+            if node.hasFocus { focused.append(node) }
+            if node.elementType == .button, node.identifier.hasPrefix("sidebar.") { rowButtons.append(node) }
+            node.children.forEach(walk)
         }
-        let named = NSPredicate(format: "hasFocus == true AND identifier != ''")
-        // A snapshot, not the element's own properties: focus can move between finding an element
-        // and reading it, and the element's properties then fail the test instead of answering.
-        let element = app.descendants(matching: .any).matching(named).firstMatch
-        return (try? element.snapshot())?.identifier ?? ""
+        root.children.forEach(walk)
+        guard let first = focused.first else { return nil }
+        // The sidebar's rows are system list rows: the cell holds focus, the row's button is in it.
+        if let cell = focused.first(where: { $0.elementType == .cell }) {
+            let button = rowButtons.first { cell.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            return (button?.identifier ?? "", first.label)
+        }
+        return (focused.first { !$0.identifier.isEmpty }?.identifier ?? "", first.label)
     }
 
     @MainActor
@@ -455,11 +476,9 @@ nonisolated final class SidebarTests: XCTestCase {
         let deadline = Date().addingTimeInterval(timeout)
         var seen = "nothing"
         repeat {
-            let element = focusedElement(app)
-            if element.exists {
-                let identifier = focusedIdentifier(app)
-                seen = "\(identifier)|\(element.label)"
-                if identifiers.contains(identifier) { return }
+            if let now = readFocus(app) {
+                seen = "\(now.identifier)|\(now.label)"
+                if identifiers.contains(now.identifier) { return }
             }
             Thread.sleep(forTimeInterval: 0.25)
         } while Date() < deadline

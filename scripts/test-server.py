@@ -115,6 +115,7 @@ def index(handler, query):
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
+            ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
@@ -1256,6 +1257,33 @@ def my_filters(handler, query):
         '<script src="/my-filters/blocked.js" onload="mark(\'script\', true)" onerror="mark(\'script\', false)"></script>'
         '<script src="/my-filters/custom.js" onload="mark(\'custom\', true)" onerror="mark(\'custom\', false)"></script>'
         '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>',
+    )
+
+
+@route("/blocked-page")
+def blocked_page(handler, query):
+    # A blocked page says so (C25). The link in the middle opens /blocked-page/target on the
+    # server's other name (another site, so allowing it leaves these pages blocked as before).
+    # Block it with My Filters' `/blocked-page/target` or the list /filters/blocked-page.txt; once
+    # it loads it reports `landed=1` (/test-state "blocked-page").
+    port = handler.server.server_port
+    target = f"//{other_host(handler)}:{port}/blocked-page/target"
+    center = (
+        'style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); font-size:36px; padding:20px"'
+    )
+    return page(
+        "Blocked page",
+        f'<a id=go {center} href="{target}">Open the blocked page</a>'
+        "<p>Expect with <code>/blocked-page/target</code> in My Filters: the browser's own page says the "
+        "website was blocked, names the rule, and Allow This Website opens it.</p>",
+    )
+
+
+@route("/blocked-page/target")
+def blocked_page_target(handler, query):
+    return page(
+        "Blocked page target",
+        f"<p id=landed>The blocked page loaded</p><script>{pack_report('blocked-page', 'landed=1')};</script>",
     )
 
 
@@ -3436,6 +3464,13 @@ class Handler(BaseHTTPRequestHandler):
                 "/my-filters/custom.js\n",
                 "text/plain; charset=utf-8",
             )
+        if url.path == "/filters/blocked-page.txt":
+            # A list to add by address that blocks /blocked-page's target page (C25).
+            return self.send(
+                200,
+                "! Title: WB blocked page list\n! Expires: 1 hours\n/blocked-page/target\n",
+                "text/plain; charset=utf-8",
+            )
         if url.path == "/filters/trusted.txt":
             # A list to add by address with one trusted and one plain scriptlet, for /trusted-rules.
             return self.send(
@@ -3480,6 +3515,7 @@ class Handler(BaseHTTPRequestHandler):
             "/script-cues/report",
             "/play-native/report",
             "/redirects/report",
+            "/blocked-page/report",
             "/skip-controls/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
