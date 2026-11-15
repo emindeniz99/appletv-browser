@@ -86,6 +86,10 @@ public struct RedirectGuard: Equatable, Sendable {
     private var activation: Date?
     private var loadStarted: Date?
     private var chain: [String] = []
+    /// Whether the main-frame load under way is one the user started: within the activation
+    /// window of their click or the browser's own load, or a server redirect of such a load. A PDF
+    /// it brings opens with Open PDF focused; otherwise with Back (docs/engine.md, PDFs).
+    public private(set) var loadIsUserStarted = false
 
     public init() {}
 
@@ -137,6 +141,9 @@ public struct RedirectGuard: Equatable, Sendable {
         case .allow, .block:
             loadStarted = nil
         }
+        // A server redirect keeps what its load was; Back, Forward and Reload count only within
+        // the window, since a page's script can call `history.back()` as well as the remote.
+        if verdict != .allow(.continuesLoad) { loadIsUserStarted = isUserActivated(at: now) }
         return verdict
     }
 

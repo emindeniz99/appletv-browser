@@ -133,6 +133,8 @@ final class BrowserViewController: UIViewController {
         case loadFailure(PageFailure, isPrivate: Bool)
         /// The PDF reader over the page its link was on (`BrowserTab.document`).
         case document(UUID)
+        /// The Open PDF screen, before the reader: the document's name and host, Open PDF and Back.
+        case documentPrompt(UUID)
     }
     private var coverHost: UIViewController?
     private var cover: Cover?
@@ -904,7 +906,7 @@ final class BrowserViewController: UIViewController {
                 applyScrollEdgeEffect(to: webView.scrollView)
             }
             if let document = tab.document {
-                setCover(.document(document.id))
+                setCover(tab.isDocumentOpen ? .document(document.id) : .documentPrompt(document.id))
             } else {
                 setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
             }
@@ -997,7 +999,7 @@ final class BrowserViewController: UIViewController {
     private func makeReader(for tab: BrowserTab?) -> UIViewController {
         guard let tab, let document = tab.document else { return UIViewController() }
         return PDFReaderViewController(
-            document: document, isPrivate: tab.isPrivate,
+            document: document, tabID: tab.id, isPrivate: tab.isPrivate,
             startPage: { [weak tab] count in tab?.documentPlaces.page(for: document.address, pageCount: count) ?? 0 },
             actions: .init(
                 pageChanged: { [weak tab] page in tab?.documentPlaces.set(page: page, for: document.address) },
@@ -1011,7 +1013,18 @@ final class BrowserViewController: UIViewController {
                     PressLog.note("Left at the PDF's first page: the sidebar")
                     self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
                 },
-                failed: { [weak tab] locked in tab?.documentFailedToOpen(locked: locked) }))
+                failed: { [weak tab] failure in tab?.documentFailedToOpen(failure) }))
+    }
+
+    /// The screen a PDF arrives as (`PDFPromptView`): CoreGraphics parses a file in the app's own
+    /// process, so it reads one only after the user chooses Open PDF. Back is the remote's Back.
+    private func makeDocumentPrompt(for tab: BrowserTab?) -> UIViewController {
+        guard let tab, let document = tab.document else { return UIViewController() }
+        return UIHostingController(
+            rootView: PDFPromptView(
+                document: document, isPrivate: tab.isPrivate,
+                onOpen: { [weak tab] in tab?.openDocument() },
+                onBack: { [weak tab] in tab?.closeDocument(showingPage: true) }))
     }
 
     /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
@@ -1030,7 +1043,11 @@ final class BrowserViewController: UIViewController {
     private func setCover(_ new: Cover?) {
         guard new != cover else { return }
         let previous = coverHost
-        let leavesDocument = if case .document = cover { true } else { false }
+        let leavesDocument =
+            switch cover {
+            case .document, .documentPrompt: true
+            default: false
+            }
         coverHost = nil
         cover = new
         switch new {
@@ -1040,6 +1057,7 @@ final class BrowserViewController: UIViewController {
             case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
             case .document: host = makeReader(for: currentTab)
+            case .documentPrompt: host = makeDocumentPrompt(for: currentTab)
             }
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
