@@ -3087,6 +3087,17 @@
         }
       }
     },
+    "Darker" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Koyu"
+          }
+        }
+      }
+    },
     "Data" : {
       "localizations" : {
         "tr" : {
@@ -3286,6 +3297,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reddet"
+          }
+        }
+      }
+    },
+    "Design Options" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasarım Seçenekleri"
           }
         }
       }
@@ -3951,6 +3973,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Motora en fazla 40 karakterlik bir ad verin."
+          }
+        }
+      }
+    },
+    "Glass" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cam"
           }
         }
       }
@@ -4910,6 +4943,17 @@
         }
       }
     },
+    "Lighter" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Açık"
+          }
+        }
+      }
+    },
     "Line %lld and %lld more could not be read (%@). The rules saved before stay in use." : {
       "localizations" : {
         "en" : {
@@ -5324,6 +5368,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ad Alanı"
+          }
+        }
+      }
+    },
+    "Narrow" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar"
           }
         }
       }
@@ -5859,6 +5914,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa hazır olduğunda"
+          }
+        }
+      }
+    },
+    "One Bar" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tek Çubuk"
           }
         }
       }
@@ -8310,6 +8376,17 @@
         }
       }
     },
+    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. They go once one is chosen." : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçici: araç çubuğunun, kenar çubuğunun ve camın bu TV'de karşılaştırılacak çizimleri. Biri seçilince kalkarlar."
+          }
+        }
+      }
+    },
     "Text Size" : {
       "localizations" : {
         "tr" : {
@@ -9071,6 +9148,17 @@
         }
       }
     },
+    "Three Groups" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üç Grup"
+          }
+        }
+      }
+    },
     "To add subtitles from the phone, play the video with Play Video." : {
       "localizations" : {
         "tr" : {
@@ -9642,6 +9730,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
+          }
+        }
+      }
+    },
+    "Wide" : {
+      "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geniş"
           }
         }
       }

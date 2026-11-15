@@ -699,6 +699,7 @@ struct SettingsView: View {
 
     /// What describes the engine and not a choice (DESIGN.md, Panels and Settings).
     @ViewBuilder private var advancedPage: some View {
+        designOptions
         Section {
             LabeledContent(
                 "Diagnostics Log",
@@ -724,6 +725,42 @@ struct SettingsView: View {
         .task { logBytes = await Diagnostics.size() }
         BlockingInternals(settings: settings, library: BlocklistLibrary.shared)
         AddOnInternals(scripts: UserscriptLibrary.shared, extensions: ExtensionLibrary.shared)
+    }
+
+    /// TEMPORARY (design stage 7 part B): three drawings of the chrome the owner compares on the TV
+    /// (`DesignOptions`, ROADMAP 6g). First on Advanced so it is found at once; it leaves, with its
+    /// settings, in one commit once the owner settles.
+    private var designOptions: some View {
+        Section {
+            ChoiceRow(
+                "Toolbar", selection: $settings.designOptions.toolbar,
+                choices: [
+                    (String(localized: "Three Groups"), ToolbarDrawing.threeGroups),
+                    (String(localized: "One Bar"), .oneBar),
+                ]
+            )
+            .accessibilityIdentifier("settings.design.toolbar")
+            ChoiceRow(
+                "Sidebar", selection: $settings.designOptions.sidebar,
+                choices: [(String(localized: "Wide"), SidebarWidth.wide), (String(localized: "Narrow"), .narrow)]
+            )
+            .accessibilityIdentifier("settings.design.sidebar")
+            ChoiceRow(
+                "Glass", selection: $settings.designOptions.glass,
+                choices: [(String(localized: "Darker"), GlassTone.darker), (String(localized: "Lighter"), .lighter)]
+            )
+            .accessibilityIdentifier("settings.design.glass")
+        } header: {
+            FormNote {
+                Text("Design Options")
+            }
+        } footer: {
+            FormNote {
+                Text(
+                    "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. They go once one is chosen."
+                )
+            }
+        }
     }
 
     /// What Set Current Page as Home Page stores: nil over the start page and over a private tab.

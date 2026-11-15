@@ -119,6 +119,9 @@ public enum ColorToken: String, CaseIterable, Sendable {
     case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus
     case surfaceRaised, surfaceRaised2, surfacePrivate
     case chromeTint, chromeTintPrivate, chromeOpaque, fieldWell
+    /// TEMPORARY (Design Options, design stage 7 part B): the lighter glass the owner compares on the
+    /// TV. Leaves with `DesignOptions`.
+    case chromeTintLighter, chromeTintPrivateLighter
     case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc
     case destructive, warning, favorite, positive
     case accentOcean, accentNebula, accentEmerald, accentSunset, accentRose
@@ -152,6 +155,8 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .chromeTint: Self.pair(Self.rgba(255, 255, 255, 0.60), Self.rgba(0, 0, 0, 0.60))
         case .chromeTintPrivate: Self.pair(Self.rgba(209, 209, 214, 0.72), Self.rgba(44, 44, 46, 0.72))
         case .chromeOpaque: Self.pair(Self.rgb(0xFFFFFF), Self.rgb(0x1C1C1E))
+        case .chromeTintLighter: Self.pair(Self.rgba(255, 255, 255, 0.45), Self.rgba(0, 0, 0, 0.45))
+        case .chromeTintPrivateLighter: Self.pair(Self.rgba(209, 209, 214, 0.55), Self.rgba(44, 44, 46, 0.55))
         case .fieldWell: Self.pair(Self.rgba(0, 0, 0, 0.06), Self.rgba(0, 0, 0, 0.28))
         case .hairline: Self.pair(Self.rgba(0, 0, 0, 0.12), Self.rgba(255, 255, 255, 0.16))
         case .hairlineContrast: Self.pair(Self.rgba(0, 0, 0, 0.60), Self.rgba(255, 255, 255, 0.60))

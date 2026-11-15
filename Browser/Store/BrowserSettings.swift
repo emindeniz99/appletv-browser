@@ -119,6 +119,15 @@ final class BrowserSettings {
     /// Ask Before Opening Shared Links: a link a phone shares (Open on TV) waits for an answer on
     /// the TV (`PhoneRemote`, `SharePromptView`). Off by default.
     var askBeforeSharedLinks: Bool { didSet { device.set(askBeforeSharedLinks, forKey: Keys.askBeforeSharedLinks) } }
+    /// TEMPORARY (design stage 7 part B): Settings > Advanced > Design Options, the drawings of the
+    /// chrome the owner compares on the TV. The TV's, not the profile's. Leaves with `DesignOptions`.
+    var designOptions: DesignOptions {
+        didSet {
+            device.set(designOptions.toolbar.rawValue, forKey: Keys.designToolbar)
+            device.set(designOptions.sidebar.rawValue, forKey: Keys.designSidebar)
+            device.set(designOptions.glass.rawValue, forKey: Keys.designGlass)
+        }
+    }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
     var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// What a tab's media does when another tab is shown (`TabSwitchMedia`); a site may choose its own.
@@ -219,6 +228,9 @@ final class BrowserSettings {
         static let hideStickyBars = "settings.hideStickyBars"
         static let phoneRemote = "settings.phoneRemote"
         static let phoneRemoteNetwork = "settings.phoneRemoteNetwork"
+        static let designToolbar = "settings.design.toolbar"
+        static let designSidebar = "settings.design.sidebar"
+        static let designGlass = "settings.design.glass"
         static let askBeforeSharedLinks = "settings.askBeforeSharedLinks"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
@@ -320,6 +332,9 @@ final class BrowserSettings {
         phoneRemoteNetwork =
             PhoneRemoteNetwork(rawValue: device.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
         askBeforeSharedLinks = device.bool(forKey: Keys.askBeforeSharedLinks)
+        designOptions = DesignOptions(
+            toolbar: device.string(forKey: Keys.designToolbar), sidebar: device.string(forKey: Keys.designSidebar),
+            glass: device.string(forKey: Keys.designGlass))
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
@@ -408,6 +423,7 @@ final class BrowserSettings {
         take(\.phoneRemote)
         take(\.phoneRemoteNetwork)
         take(\.askBeforeSharedLinks)
+        take(\.designOptions)
         take(\.pageMargins)
         take(\.tabSwitchMedia)
         take(\.fullScreenPlayer)
