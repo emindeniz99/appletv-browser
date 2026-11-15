@@ -178,7 +178,9 @@ import Testing
         for (name, sources) in directives {
             #expect(!sources.contains("'unsafe-eval'"), "\(name) allows eval")
             #expect(!sources.contains("'unsafe-inline'"), "\(name) allows inline code")
-            #expect(!sources.contains { $0.contains("http") || $0.contains("ws") || $0 == "*" }, "\(name) allows the network")
+            #expect(
+                !sources.contains { $0.contains("http") || $0.contains("ws") || $0 == "*" },
+                "\(name) allows the network")
         }
     }
 
@@ -214,7 +216,8 @@ import Testing
         #expect(
             PDFViewer.Message(body: ["type": "failed", "reason": "invalid", "detail": "InvalidPDFException"])
                 == .failed(locked: false, detail: "InvalidPDFException"))
-        #expect(PDFViewer.Message(body: ["type": "shown", "page": NSNumber(value: 2)]) == .shown(page: 2, failure: nil))
+        #expect(
+            PDFViewer.Message(body: ["type": "shown", "page": NSNumber(value: 2)]) == .shown(page: 2, failure: nil))
         #expect(PDFViewer.Message(body: ["type": "moved", "page": NSNumber(value: 7)]) == .moved(page: 7))
         #expect(
             PDFViewer.Message(body: ["type": "reply", "id": NSNumber(value: 4), "value": "2/9"])

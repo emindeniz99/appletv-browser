@@ -228,7 +228,8 @@ public enum PDFViewer {
     /// asks for. One rule per scheme: a content rule's `url-filter` takes no `|` (WebKit refused
     /// to compile `^(https?|wss?)://`, WKErrorDomain 6, tvOS 27.2 simulator).
     public static let ruleList =
-        "[" + ["^https?://", "^wss?://", "^ftps?://"].map {
+        "["
+        + ["^https?://", "^wss?://", "^ftps?://"].map {
             #"{"trigger":{"url-filter":"\#($0)"},"action":{"type":"block"}}"#
         }.joined(separator: ",") + "]"
 

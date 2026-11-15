@@ -41,7 +41,8 @@ final class PDFViewerSchemeHandler: NSObject, WebKitURLSchemeHandler {
         case .page(let name):
             let base = (name as NSString).deletingPathExtension
             let ext = (name as NSString).pathExtension
-            guard let file = Bundle.main.url(forResource: base, withExtension: ext), let data = try? Data(contentsOf: file)
+            guard let file = Bundle.main.url(forResource: base, withExtension: ext),
+                let data = try? Data(contentsOf: file)
             else { return respond(task, status: 404, data: Data(), type: "text/plain") }
             respond(task, status: 200, data: data, type: PDFViewer.contentType(for: name))
         case .library(let path):
