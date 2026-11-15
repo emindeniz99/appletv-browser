@@ -279,11 +279,13 @@ final class UserscriptLibrary {
         let existing =
             prepared.replaces.flatMap { old in scripts.first { $0.id == old.id && !$0.isBuiltIn } }
             ?? scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
-        // A script that takes another's place by name alone, from somewhere else, starts without
-        // the hosts the user let the old one reach and off in private tabs.
-        let fromElsewhere =
+        // A script that takes another's place by name alone, from somewhere else, starts afresh:
+        // without the old one's stored values, the hosts the user let it reach, and off in
+        // private tabs (`InstalledUserscript.carryOver`).
+        let carry =
             prepared.changesSource
-            || (prepared.replaces == nil && existing?.isFromAnotherSource(prepared.origin) == true)
+            ? .nothing
+            : InstalledUserscript.carryOver(from: existing, to: prepared.origin, isItsUpdate: prepared.replaces != nil)
         let provenance = InstalledUserscript.provenance(of: prepared.origin, replacing: existing)
         let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
         let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
@@ -296,7 +298,7 @@ final class UserscriptLibrary {
             resourcesSHA256: manifest.map(RuleListIdentifier.sha256),
             resourceBytes: pins.isEmpty ? nil : pins.reduce(0) { $0 + $1.file.bytes },
             isEnabled: existing?.isEnabled ?? true,
-            runsInPrivateTabs: fromElsewhere ? false : existing?.runsInPrivateTabs ?? false,
+            runsInPrivateTabs: carry.privateTabs ? existing?.runsInPrivateTabs ?? false : false,
             fileName: provenance.fileName,
             edited: provenance.edited)
         guard hasRoom(for: record) else { throw InstallError.full }
@@ -306,11 +308,19 @@ final class UserscriptLibrary {
             throw InstallError.noCopyRoom
         }
         try write(contents, id: id)
-        if fromElsewhere, let existing {
-            BrowserStore.shared.removeScriptValues(owner: Self.connectOwner(existing.id))
-            UserscriptHost.forgetAnswers(existing.id)
+        if let existing, carry != .everything {
+            if !carry.connectAnswers {
+                BrowserStore.shared.removeScriptValues(owner: Self.connectOwner(existing.id))
+                UserscriptHost.forgetAnswers(existing.id)
+            }
+            if !carry.values {
+                BrowserStore.shared.removeScriptValues(owner: Self.owner(existing.id))
+                UserscriptHost.forgetValues(existing.id)
+            }
             Diagnostics.log(
-                .engine, "Userscript \(record.name) came from somewhere else; the hosts it was let reach are forgotten")
+                .engine,
+                "Userscript \(record.name) came from somewhere else; its stored values and the hosts it was let reach are forgotten"
+            )
         }
         loaded[id] = nil
         broken.remove(id)

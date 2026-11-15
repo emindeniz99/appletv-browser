@@ -669,15 +669,17 @@ private struct Camera {
     }
 }
 
-/// An accessibility action that is there only while it applies.
+/// An accessibility action that is there only while it applies. The condition is inside the actions,
+/// so the view keeps its identity when it changes (`OptionalAction`).
 private struct OpenInNewTabAction: ViewModifier {
     let isOn: Bool
     let title: LocalizedStringKey
     let action: () -> Void
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if isOn { content.accessibilityAction(named: Text(title), action) } else { content }
+        content.accessibilityActions {
+            if isOn { Button(action: action) { Text(title) } }
+        }
     }
 }
 

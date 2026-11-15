@@ -156,7 +156,7 @@ struct UserscriptInstallView: View {
                             Text("Edited on the phone. Check it before you save: none of the new code has run.")
                         } else if let old = prepared.replaces, prepared.changesSource {
                             Text(
-                                "Replaces version \(old.version), which came from somewhere else: \(sourceText(old)). Its stored data stays; the sites you let it reach and its private-tab switch do not."
+                                "Replaces version \(old.version), which came from somewhere else: \(sourceText(old)). It starts afresh: its stored data, the sites you let it reach and its private-tab switch are not kept."
                             )
                             .foregroundStyle(Theme.color(.warning))
                         } else if let old = prepared.replaces {

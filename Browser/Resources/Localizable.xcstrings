@@ -7251,12 +7251,12 @@
         }
       }
     },
-    "Replaces version %@, which came from somewhere else: %@. Its stored data stays; the sites you let it reach and its private-tab switch do not." : {
+    "Replaces version %@, which came from somewhere else: %@. It starts afresh: its stored data, the sites you let it reach and its private-tab switch are not kept." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başka bir yerden gelmiş %1$@ sürümünün yerini alır: %2$@. Sakladığı veriler kalır; erişmesine izin verdiğiniz siteler ve gizli sekme anahtarı kalmaz."
+            "value" : "Başka bir yerden gelmiş %1$@ sürümünün yerini alır: %2$@. Sıfırdan başlar: sakladığı veriler, erişmesine izin verdiğiniz siteler ve gizli sekme anahtarı kalmaz."
           }
         }
       }

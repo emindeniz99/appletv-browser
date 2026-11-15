@@ -325,15 +325,23 @@ private struct TabCard: View {
     }
 }
 
-/// An accessibility action that is there only while it applies (All Tabs' cards, the sidebar's rows).
+/// An accessibility action that is there only while it applies (All Tabs' cards, the sidebar's rows,
+/// a carried tile's Move Left and Move Right).
+///
+/// The condition is inside the actions, never around the view. As `if isOn { content.… } else {
+/// content }` it gave the view another identity whenever `isOn` changed, so a tile whose Move Left
+/// came or went (places 1 and 2) or whose Move Right did (the last two) was built again instead of
+/// moved: it faded in place where the others slid (owner, on the TV, 2026-11-15). `mise run
+/// lint:conditional-modifier` refuses that shape.
 struct OptionalAction: ViewModifier {
     let title: Text
     let isOn: Bool
     let action: () -> Void
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if isOn { content.accessibilityAction(named: title, action) } else { content }
+        content.accessibilityActions {
+            if isOn { Button(action: action) { title } }
+        }
     }
 }
 

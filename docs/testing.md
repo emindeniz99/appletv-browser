@@ -269,8 +269,37 @@ fast-forwards this checkout only if every step passes; `--install` then
 puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
 
-With `--e2e` it also builds Release for the simulator (into
-`$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
+**It compiles the UI tests too.** Beside the Release build and the package
+tests, a third job builds the UI test target: a Debug `build-for-testing`
+for the simulator (arm64 only, as `build:sim` builds, so the app's sources
+come mostly from the compile cache), into
+`$WB_WORK_ROOT/DerivedData/merge-uitests`, under its own `xcode-build`
+lock. It runs no test. Neither of the other two jobs compiles that target,
+and on 2026-11-15 two merges that crossed broke it on main: one moved the
+focus helpers from `ToolbarPath` to `FocusLook`, the other added a call to
+the old place in `TapToClickUITests`. Every gate passed, and the next
+agent's `ui:only --build` was the first thing to fail (`TEST BUILD
+FAILED`). A failure now stops the gate with `UI TESTS DO NOT COMPILE` and
+the first errors. With `--e2e` the Release simulator build is a
+`build-for-testing` instead, which compiles the UI tests as well, and the
+Debug job is skipped.
+
+Measured on 2026-11-15 (load average 45 to 140, other agents building), in
+a throwaway clone with a local origin and its own `WB_WORK_ROOT` sharing
+the compile cache: a branch that put the broken call back failed after
+120 s with `UI TESTS DO NOT COMPILE` and the two errors, nothing pushed;
+a branch that compiled passed in 178 s (lint 11 s, the Release build done
+after 34 s, the UI tests after 70 s, the package tests after 161 s). The
+`xcode-build` lock lets one build run at a time, so the UI test job waits
+for the Release build or the other way round; the package tests took
+longer than both, so the job added no time to that run. On its own, the
+Debug `build-for-testing` took 60 s in new DerivedData and 7 s again with
+nothing changed. With `--e2e`, a Release `build-for-testing` for the
+simulator after a Release `build` in the same folder took 30 s (16 and
+10 s once both were warm), which is what the UI tests add there.
+
+With `--e2e` it also builds Release for the simulator, the UI tests
+included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
 runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
 and deletes the simulator, before it pushes (not for a docs-only merge,
 which skips the builds). Use it for a branch that

@@ -53,18 +53,20 @@ public struct TileMove: Equatable, Sendable {
 }
 
 /// The jiggle of the carried tile, the only one that jiggles, as on the Apple TV Home Screen (owner,
-/// 2026-11-15). tvOS publishes no numbers for its jiggle and none were found for it; these are iOS
-/// SpringBoard's as reverse-engineered and published
-/// (docs/roadmap/done/2026-11-15-rearrange-like-home-screen.md): a rotation of ±0.03525565 radians
-/// (about 2°) and a 1-point shake, a 0.25 s cycle, linear between keyframes. Under Reduce Motion
-/// nothing jiggles (`MotionPolicy`).
+/// 2026-11-15). tvOS publishes no numbers for its jiggle and none were found for it. The first
+/// numbers were iOS SpringBoard's as reverse-engineered and published
+/// (docs/roadmap/done/2026-11-15-rearrange-like-home-screen.md): ±0.03525565 radians (about 2°), a
+/// 1-point shake and a 0.25 s cycle. Seen from the couch on the TV that was too strong (owner,
+/// 2026-11-15), so it is half of each, at half the speed: about 1° either way, a 0.5-point shake
+/// and a 0.5 s cycle, linear between keyframes. Under Reduce Motion nothing jiggles
+/// (`MotionPolicy`).
 public enum TileJiggle {
     /// Radians either side of upright.
-    public static let angle = 0.03525565
+    public static let angle = 0.03525565 / 2
     /// Seconds per cycle.
-    public static let period = 0.25
-    /// The shake's keyframes in points, over one cycle, as SpringBoard's.
-    static let shake: [(x: Double, y: Double)] = [(-1, -1), (0, 0), (-1, 0), (0, -1), (-1, -1)]
+    public static let period = 0.5
+    /// The shake's keyframes in points, over one cycle: SpringBoard's path at half its size.
+    static let shake: [(x: Double, y: Double)] = [(-0.5, -0.5), (0, 0), (-0.5, 0), (0, -0.5), (-0.5, -0.5)]
 
     /// The tile's turn (radians) and shake (points) at `time` seconds; none under Reduce Motion.
     public static func pose(at time: Double, reduceMotion: Bool) -> (

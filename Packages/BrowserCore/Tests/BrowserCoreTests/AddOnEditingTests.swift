@@ -140,6 +140,33 @@ import Testing
         #expect(fromFile.isFromAnotherSource(.address("https://scripts.example/mine.user.js")))
     }
 
+    /// A look-alike from another source must not read what the old script saved (a sign-in, a
+    /// token): its stored values go with the hosts it was let reach and its private-tab switch
+    /// (owner, 2026-11-15). Its own update, an edit, or the same address again keep them all.
+    @Test("A look-alike from another source keeps none of the old script's data; an update or an edit keeps it all")
+    func carryOver() {
+        let record = InstalledUserscript(
+            id: "a", name: "Mine", namespace: "me", version: "1", sourceURL: "https://scripts.example/mine.user.js",
+            sha256: "", bytes: 0, requires: [], isEnabled: true, fileName: nil)
+        for origin in [
+            UserscriptOrigin.address("https://elsewhere.example/mine.user.js"), .file("mine.user.js"), .written,
+        ] {
+            let carry = InstalledUserscript.carryOver(from: record, to: origin, isItsUpdate: false)
+            #expect(!carry.values, "a look-alike from \(origin) would read the old script's stored values")
+            #expect(carry == .nothing)
+        }
+        #expect(
+            InstalledUserscript.carryOver(
+                from: record, to: .address("https://scripts.example/mine.user.js"), isItsUpdate: false) == .everything,
+            "the same address again is the same script")
+        #expect(InstalledUserscript.carryOver(from: record, to: .edit, isItsUpdate: true) == .everything)
+        // Check for Updates may follow @updateURL to another address: it is still that script's update.
+        #expect(
+            InstalledUserscript.carryOver(
+                from: record, to: .address("https://cdn.example/mine.user.js"), isItsUpdate: true) == .everything)
+        #expect(InstalledUserscript.carryOver(from: nil, to: .written, isItsUpdate: false) == .everything)
+    }
+
     // MARK: Site CSS and hidden elements
 
     private static func rules() -> SiteStyleRules {

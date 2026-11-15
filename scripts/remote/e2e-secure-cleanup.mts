@@ -9,9 +9,13 @@
 // a run that was killed. It
 //
 // - launches the app in the default profile with `-WBProfilePIN none`, so the PIN a check set on it
-//   (7b gives it one) is gone, and
+//   (7b gives it one) is gone,
+// - takes the lock off each test profile a run locks, whatever it is now, by launching that profile
+//   with `-WBProfilePIN none`: the run gives `Test e2e5ec00` the PIN 1234 and later the pattern
+//   U L D R U, and a cleanup that typed 1234 was refused once the pattern had replaced it
+//   (docs/bugs/2026-11-15-e2e-cleanup-profile-pin-refused.md),
 // - deletes the test profiles a run makes: `Test <id>` for the ids below (`-WBProfile` makes them) and
-//   `E2E <n>` (checkManage), a profile with a PIN after the PIN is typed on the phone's pad, and
+//   `E2E <n>` (checkManage), and
 // - with `--keep-tabs`, the default profile's tabs when the run started, closes every other tab
 //   (e2e-tabs.mts, docs/bugs/2026-11-14-held-menu-rows-missing.md).
 //
@@ -27,15 +31,29 @@ import { relaunch } from '../sim/relaunch.mts';
 import { bundleID } from '../bundle-id.mts';
 import { closeLeftBehind } from './e2e-tabs.mts';
 
-/** The test profiles e2e-secure.mts makes by id (`-WBProfile`), and the PIN each is given. */
-export const secureProfiles: Record<string, string | null> = { e2e5ec00: '1234', e2eb4c00: null, e2ede1e0: null };
+/** The test profiles e2e-secure.mts makes by id (`-WBProfile`), and whether a run locks it (a PIN, then
+ *  a pattern, for e2e5ec00). */
+export const secureProfiles: Record<string, { locked: boolean }> = {
+  e2e5ec00: { locked: true }, e2eb4c00: { locked: false }, e2ede1e0: { locked: false },
+};
 
-/** The PIN of the profile if it is one a run of e2e-secure made (null: it has none), or undefined for
- *  a profile that is not. Only these are deleted: the owner's and the UI tests' profiles stay. */
-export function ownedProfilePIN(profile: { id: string; name: string }): string | null | undefined {
+/** Whether the profile is one a run of e2e-secure made, and if so whether the run may have locked it;
+ *  undefined for a profile that is not. Only these are deleted: the owner's and the UI tests'
+ *  profiles stay. */
+export function ownedProfile(profile: { id: string; name: string }): { locked: boolean } | undefined {
   if (profile.id in secureProfiles && profile.name === `Test ${profile.id}`) return secureProfiles[profile.id];
-  if (/^E2E \d{6}/.test(profile.name)) return null;
+  if (/^E2E \d{6}/.test(profile.name)) return { locked: false };
   return undefined;
+}
+
+/** The launches the cleanup makes, in order, given the profiles the app listed in the default
+ *  profile: one into each owned profile a run locks, with `-WBProfilePIN none` (that takes off a PIN
+ *  and a pattern alike, so the cleanup need not know which the run left), then the default profile
+ *  again, from which they are deleted. None when nothing is locked. */
+export function unlockLaunches(profiles: readonly { id: string; name: string }[]): string[][] {
+  const locked = profiles.filter((profile) => ownedProfile(profile)?.locked).map((profile) => profile.id);
+  if (locked.length === 0) return [];
+  return [...locked.map((id) => ['-WBProfile', id, '-WBProfilePIN', 'none']), ['-WBProfile', 'default', '-WBProfilePIN', 'none']];
 }
 
 class Watcher extends Channel {
@@ -52,43 +70,55 @@ class Watcher extends Channel {
   }
 }
 
-/** Launches the app in the default profile without a PIN, deletes the test profiles, closes the
- *  tabs not in `keepTabs` (none without the list), and says what it did. True when the default
- *  profile is free of a PIN, none of the test profiles is left and no other tab is open. */
+/** Launches the app in the default profile without a PIN, takes the locks off the test profiles,
+ *  deletes them, closes the tabs not in `keepTabs` (none without the list), and says what it did.
+ *  True when the default profile is free of a PIN, none of the test profiles is left and no other
+ *  tab is open. */
 export async function cleanUp(sim: string, bundle = bundleID, keepTabs: readonly string[] = []): Promise<boolean> {
   usePortBase(simulatorPortBase(sim));
   const secret = new Uint8Array(randomBytes(32));
   const { key, token } = pairingKeys(secret);
-  relaunch(sim, bundle, [...portArgs(sim), '-WBPhoneRemoteSecret', b64url(secret),
+  /** Launches with `extra` and connects to the app; null when it did not answer. */
+  const launch = async (extra: string[]): Promise<Watcher | null> => {
     // No -WBPhoneRemoteSessionUnlocked: the state's `phoneLocked` below must show a PIN left on the profile.
-    '-WBProfile', 'default', '-WBProfilePIN', 'none']);
-  const port = await findPort('127.0.0.1', 20000, token);
-  if (!port) {
+    relaunch(sim, bundle, [...portArgs(sim), '-WBPhoneRemoteSecret', b64url(secret), ...extra]);
+    const port = await findPort('127.0.0.1', 20000, token);
+    if (!port) return null;
+    const watcher = new Watcher({ host: '127.0.0.1', port, key, token });
+    for (let tries = 0; ; tries++) {
+      try {
+        await watcher.open();
+        break;
+      } catch (error) {
+        if (tries === 4) throw error;
+        await sleep(1000);
+      }
+    }
+    await watcher.until(() => true, 15000);
+    return watcher;
+  };
+  let tv = await launch(['-WBProfile', 'default', '-WBProfilePIN', 'none']);
+  if (!tv) {
     console.log('CLEANUP  the app did not answer: the default profile may still have a PIN');
     return false;
   }
-  const tv = new Watcher({ host: '127.0.0.1', port, key, token });
-  for (let tries = 0; ; tries++) {
-    try {
-      await tv.open();
-      break;
-    } catch (error) {
-      if (tries === 4) throw error;
-      await sleep(1000);
+  const unlocks = unlockLaunches(tv.state?.profiles ?? []);
+  if (unlocks.length > 0) {
+    for (const extra of unlocks) {
+      tv.close();
+      tv = await launch(extra);
+      if (!tv) {
+        console.log(`CLEANUP  the app did not answer when launched with ${extra.join(' ')}`);
+        return false;
+      }
     }
+    console.log(`CLEANUP  took the lock off ${unlocks.length - 1} test profile${unlocks.length === 2 ? '' : 's'}`);
   }
-  await tv.until(() => true, 15000);
   let removed = 0;
   for (;;) {
-    const mine = (tv.state?.profiles ?? []).find((profile) => ownedProfilePIN(profile) !== undefined && profile.id !== tv.state?.profile?.id);
+    const state = tv.state;
+    const mine = (state?.profiles ?? []).find((profile) => ownedProfile(profile) !== undefined && profile.id !== state?.profile?.id);
     if (!mine) break;
-    const pin = ownedProfilePIN(mine);
-    // A profile with a PIN asks for it before it can be deleted: type it as the phone's pad does.
-    if (pin) {
-      const unlocked = tv.next((m) => m.t === 'prof' && m.op === 'unlocked' && m.id === mine.id, 5000);
-      tv.send({ t: 'prof', op: 'unlock', id: mine.id, pin });
-      await unlocked;
-    }
     tv.send({ t: 'prof', op: 'delete', id: mine.id });
     const gone = await tv.until((s) => !(s.profiles ?? []).some((profile) => profile.id === mine.id), 10000);
     if (!gone) {

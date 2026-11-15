@@ -85,6 +85,36 @@ import Testing
         #expect(plain.handle(.leftAtEdge, now: 1) == nil)
     }
 
+    @Test(
+        "Left from the toolbar's leading control opens the sidebar beside it, over a page and on the start page; Back returns to the toolbar"
+    )
+    func leftAtToolbarStart() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        // Only from the expanded toolbar: hidden, there is no toolbar control to press Left on.
+        #expect(machine.handle(.leftAtToolbarStart, now: 1) == nil)
+        #expect(machine.state == .hidden)
+        machine.handle(.playPause(focusInToolbar: false), now: 2)
+        #expect(machine.handle(.leftAtToolbarStart, now: 3) == .sidebar)
+        #expect(machine.state == .expandedWithSidebar)
+        #expect(machine.raisedBy == .playPause, "what raised the toolbar still says how Back closes it")
+        // In the open sidebar there is nothing more to open.
+        #expect(machine.handle(.leftAtToolbarStart, now: 4) == nil)
+        #expect(machine.handle(.back, now: 5) == .address)
+        #expect(machine.state == .expanded)
+        var start = ToolbarMachine(hasSidebar: true)
+        start.handle(.startPage(true), now: 0)
+        #expect(start.handle(.leftAtToolbarStart, now: 1) == .sidebar)
+        #expect(start.state == .expandedWithSidebar)
+        #expect(start.handle(.back, now: 2) == .address)
+        #expect(start.state == .expanded)
+        // Without a sidebar there is nothing to open.
+        var plain = ToolbarMachine(hasSidebar: false)
+        plain.handle(.startPage(true), now: 0)
+        #expect(plain.handle(.leftAtToolbarStart, now: 1) == nil)
+        #expect(plain.state == .expanded)
+    }
+
     @Test("A tab chosen in the sidebar closes it: on a page with the toolbar, on the start page to the shelves")
     func tabChosenClosesSidebar() {
         var machine = ToolbarMachine(hasSidebar: true)

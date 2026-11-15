@@ -131,6 +131,12 @@ enum UserscriptHost {
         privateAnswers[id] = nil
     }
 
+    /// The values a script stored in private tabs, kept in memory: a look-alike from another source
+    /// that takes its place starts without them (`InstalledUserscript.carryOver`).
+    static func forgetValues(_ id: String) {
+        privateValues[UserscriptLibrary.owner(id)] = nil
+    }
+
     /// Everything kept in memory for a script that was deleted.
     static func forget(_ id: String) {
         privateValues[UserscriptLibrary.owner(id)] = nil

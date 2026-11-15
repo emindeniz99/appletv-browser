@@ -1105,9 +1105,23 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   Back therefore has nothing to undo: it drops the tile where it is.
 - **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
   the whole grid jiggled at first): a `TimelineView` in the tile, paused
-  unless it is lifted and under Reduce Motion. The numbers are iOS's,
-  reverse-engineered by others and published (±0.0353 rad, a 1 pt shake, a
-  0.25 s cycle); nothing is published for tvOS.
+  unless it is lifted and under Reduce Motion. Nothing is published for
+  tvOS. The first numbers were iOS's, reverse-engineered by others and
+  published (±0.0353 rad, a 1 pt shake, a 0.25 s cycle); on the TV they
+  were too strong from the couch (owner, 2026-11-15), so the jiggle is half
+  of each at half the speed: ±0.0176 rad (about 1°), a 0.5 pt shake, a
+  0.5 s cycle.
+- **A tile keeps its identity as it moves.** Its Move Left and Move Right
+  (`OptionalAction`) come and go with its place, and were once applied
+  under an `if` with the bare tile in the `else`: SwiftUI took the two
+  branches for two views, so a tile whose Move Left changed (places 1 and
+  2) or whose Move Right did (the last two) was removed and inserted
+  instead of moved, and cross-faded where the others slid (owner, on the
+  TV, 2026-11-15;
+  [`2026-11-15-edge-swaps-no-slide.md`](bugs/2026-11-15-edge-swaps-no-slide.md)).
+  The condition now sits inside `accessibilityActions`, and
+  `mise run lint:conditional-modifier` refuses the old shape anywhere in
+  the app.
 - **Move to Front is gone** from both held menus: Move covers it.
 - **The host is a subclass, and the names see through it.** The phone and
   agent access name a screen by its controller's type, and the phone's Back
@@ -3570,10 +3584,14 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   without a tab. Focus lands on Cancel, since a page can open the sheet
   by loading the address (the extension sheet too). A script that takes an
   installed one's place by name and namespace alone, from another address,
-  a file or the phone's editor, is flagged in the sheet; it keeps the old
-  one's stored values, but not the hosts the user let it reach or its
-  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
-  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
+  a file or the phone's editor, is flagged in the sheet and starts afresh:
+  it keeps none of the old one's stored values (`GM_setValue`, in normal
+  and private tabs), the hosts the user let it reach, or its private-tab
+  switch, since anyone can give a script a popular one's name and what the
+  old one saved (a sign-in, a token) must not pass to it (owner,
+  2026-11-15; `InstalledUserscript.carryOver`,
+  docs/bugs/2026-11-15-install-sheet-focus.md). Its own update, an edit
+  on the phone, or the same address again keep all of it. The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,

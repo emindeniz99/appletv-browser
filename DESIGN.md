@@ -1063,6 +1063,10 @@ Top to bottom:
   first item, or wherever Left has nowhere else to go, opens the sidebar
   beside the toolbar, which stays. While a favourite is carried (Edit in
   place), Left carries it and never opens the sidebar.
+- **From the toolbar too** (owner, 2026-11-15): Left again from the
+  toolbar's first control (Sidebar), pressed or swiped, opens the sidebar
+  beside the toolbar, over a page and on the start page. Back from it
+  returns to the toolbar.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1168,11 +1172,13 @@ ROADMAP's Later list.
   where it was. Each step is saved, so iCloud and the phone see the new
   order.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide
-  says the app being moved jiggles (owner, 2026-11-15): about 2° either
-  way and a 1 pt shake, four times a second. tvOS publishes no numbers
-  for its own; these are the iPhone Home Screen's, as measured and
-  published by others (`TileJiggle`). Under Reduce Motion nothing
-  jiggles and the arrows on the held tile say it is lifted.
+  says the app being moved jiggles (owner, 2026-11-15): about 1° either
+  way and a 0.5 pt shake, twice a second. tvOS publishes no numbers
+  for its own. The iPhone Home Screen's, as measured and published by
+  others (2°, 1 pt, four times a second), were too strong from the
+  couch (owner, on the TV, 2026-11-15), so it is half of each at half
+  the speed (`TileJiggle`). Under Reduce Motion nothing jiggles and the
+  arrows on the held tile say it is lifted.
 - **Move replaces Move to Front.** Up and Left take a tile to the front
   in a few presses, and Move puts it anywhere.
 - **VoiceOver** hears "Moving" and how to go on when Move lifts a tile,
@@ -1357,7 +1363,7 @@ Where focus starts, and where it returns:
 
 | Input | On a page | In the toolbar | Start page | Sidebar | All Tabs | Menus, panels |
 | --- | --- | --- | --- | --- | --- | --- |
-| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
+| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus; Left from the first control opens the sidebar | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
 | Up, a fresh swipe at the top | Raises the toolbar | | To the toolbar | | To the header | |
 | Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
 | Hold Select | Switches this page to the pointer; again, back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
