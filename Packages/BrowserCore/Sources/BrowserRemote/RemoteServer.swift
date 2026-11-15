@@ -127,8 +127,6 @@ public final class RemoteServer: @unchecked Sendable {
     private var port: UInt16 = 0
     private var clients: [Int: Client] = [:]
     private var nextID = 1
-    /// Each session's lock while the active profile has a PIN (`SessionLocks`).
-    private var locks = SessionLocks()
     /// Bookmark files on their way from the phones, one per session (`BookmarkUploads`).
     private var uploads = BookmarkUploads()
     /// Backups to restore, the same way (`BackupTransfer.uploads`).
@@ -168,9 +166,16 @@ public final class RemoteServer: @unchecked Sendable {
     private let inbox = Mutex(Inbox())
 
     private struct Inbox {
-        var items: [(RemoteCommand, Int)] = []
+        /// Each command with its session and that session's phone.
+        var items: [(RemoteCommand, Int, String?)] = []
         var isScheduled = false
     }
+
+    /// Each session's lock while the active profile has a PIN (`SessionLocks`). Behind a lock,
+    /// not on the queue: the app changes it on the main thread, and a command is checked against
+    /// it twice, when it arrives and again just before the app runs it (`enqueue`), so a session
+    /// that locked while its command waited for the main thread runs nothing.
+    private let locks = Mutex(SessionLocks())
 
     /// A phone's session over either transport, as `receive` sees it.
     private protocol PhoneLink: AnyObject {
@@ -454,22 +459,22 @@ public final class RemoteServer: @unchecked Sendable {
 
     /// The active profile changed, or its PIN did (`SessionLocks.set`).
     public func setSessionLocks(required: Bool, relock: Bool) {
-        queue.async { [self] in locks.set(required: required, relock: relock) }
+        locks.withLock { $0.set(required: required, relock: relock) }
     }
 
     /// Testing only (`-WBPhoneRemoteSessionUnlocked YES`): this phone's sessions skip the lock.
     public func exemptFromSessionLocks(phone: String?) {
-        queue.async { [self] in locks.exemptPhone = phone }
+        locks.withLock { $0.exemptPhone = phone }
     }
 
     private func isLocked(_ link: PhoneLink) -> Bool {
         guard case .phone(let id) = link.holder else { return true }
-        return locks.isLocked(link.id, phone: id)
+        return locks.withLock { $0.isLocked(link.id, phone: id) }
     }
 
     /// The right PIN on session `clientID`'s phone: that session sees and controls the profile.
     public func unlockSession(_ clientID: Int) {
-        queue.async { [self] in locks.unlock(clientID) }
+        locks.withLock { $0.unlock(clientID) }
     }
 
     /// Sends `message` to every phone whose session may see the active profile (none locked to a
@@ -592,7 +597,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// A phone's session ended: it was last seen now. A phone that left while waiting for the TV
     /// takes its request with it.
     private func closed(_ link: PhoneLink) {
-        locks.forget(link.id)
+        locks.withLock { $0.forget(link.id) }
         uploads.forget(link.id)
         restores.forget(link.id)
         filterUploads.forget(link.id)
@@ -827,13 +832,13 @@ public final class RemoteServer: @unchecked Sendable {
                     .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
             }
             // A session to a profile with a PIN waits for it: only its own PIN keys get through.
-            if locks.isLocked(link.id, phone: id) {
+            if locks.withLock({ $0.isLocked(link.id, phone: id) }) {
                 guard let allowed = SessionLocks.gate(command) else {
                     // Pointer strokes come by the dozen; one notice per stroke would flood the phone.
                     if command.isCoalescable || command == .click || command == .doubleClick { return }
                     return reply(["t": "notice", "code": "locked", "warn": true], to: link)
                 }
-                if allowed != .keepAlive { enqueue(allowed, from: link.id) }
+                if allowed != .keepAlive { enqueue(allowed, from: link) }
                 return
             }
             if case .bookmarks(.part(let part)) = command { return upload(part, from: link) }
@@ -843,7 +848,7 @@ public final class RemoteServer: @unchecked Sendable {
             if case .subtitles(.part(let part, let name)) = command {
                 return subtitleUpload(part, name: name, from: link)
             }
-            if command != .keepAlive { enqueue(command, from: link.id) }
+            if command != .keepAlive { enqueue(command, from: link) }
         }
     }
 
@@ -854,7 +859,7 @@ public final class RemoteServer: @unchecked Sendable {
         case .waiting:
             return
         case .complete(let text):
-            enqueue(.bookmarks(.file(id: part.id, text: text)), from: link.id)
+            enqueue(.bookmarks(.file(id: part.id, text: text)), from: link)
         case .failed(let code):
             onEvent(.refused("bookmark file: \(code)"))
             reply(["t": "import", "op": "failed", "id": part.id, "code": code], to: link)
@@ -867,7 +872,7 @@ public final class RemoteServer: @unchecked Sendable {
         case .waiting:
             return
         case .complete(let text):
-            enqueue(.backup(.file(id: part.id, text: text)), from: link.id)
+            enqueue(.backup(.file(id: part.id, text: text)), from: link)
         case .failed(let code):
             onEvent(.refused("backup file: \(code)"))
             reply(["t": "restore", "op": "failed", "id": part.id, "code": code], to: link)
@@ -880,7 +885,7 @@ public final class RemoteServer: @unchecked Sendable {
         case .waiting:
             return
         case .complete(let text):
-            enqueue(.filters(.save(text: text)), from: link.id)
+            enqueue(.filters(.save(text: text)), from: link)
         case .failed(let code):
             onEvent(.refused("filters: \(code)"))
             reply(["t": "filters", "op": "failed", "id": part.id, "code": code], to: link)
@@ -893,7 +898,7 @@ public final class RemoteServer: @unchecked Sendable {
         case .waiting:
             return
         case .complete(let text):
-            enqueue(.addOns(.file(id: part.id, text: text)), from: link.id)
+            enqueue(.addOns(.file(id: part.id, text: text)), from: link)
         case .failed(let code):
             onEvent(.refused("add-on file: \(code)"))
             reply(["t": "addon", "op": "failed", "id": part.id, "code": code], to: link)
@@ -910,7 +915,7 @@ public final class RemoteServer: @unchecked Sendable {
             guard let data = Data(base64Encoded: text) else {
                 return subtitleFailed(part.id, SubtitleNotice.broken, link)
             }
-            enqueue(.subtitles(.file(id: part.id, name: name, data: data)), from: link.id)
+            enqueue(.subtitles(.file(id: part.id, name: name, data: data)), from: link)
         case .failed(let code):
             subtitleFailed(part.id, code, link)
         }
@@ -1288,16 +1293,21 @@ public final class RemoteServer: @unchecked Sendable {
 
     // MARK: Delivery
 
-    private func enqueue(_ command: RemoteCommand, from clientID: Int) {
+    /// Hands `command` to the app on `deliver`'s thread. A session that locked meanwhile (a
+    /// switch, Lock After, the TV's sleep: `setSessionLocks` on the main thread) gets `locked`
+    /// instead, and only its own PIN keys still run.
+    private func enqueue(_ command: RemoteCommand, from link: PhoneLink) {
+        let clientID = link.id
+        let phone: String? = if case .phone(let id) = link.holder { id } else { nil }
         let schedule = inbox.withLock { inbox -> Bool in
             if let last = inbox.items.last, last.1 == clientID {
                 if let merged = last.0.merged(with: command) {
                     inbox.items[inbox.items.count - 1].0 = merged
                 } else {
-                    inbox.items.append((command, clientID))
+                    inbox.items.append((command, clientID, phone))
                 }
             } else {
-                inbox.items.append((command, clientID))
+                inbox.items.append((command, clientID, phone))
             }
             defer { inbox.isScheduled = true }
             return !inbox.isScheduled
@@ -1311,7 +1321,18 @@ public final class RemoteServer: @unchecked Sendable {
                 }
                 return inbox.items
             }
-            for (command, client) in batch { onCommand(command, client) }
+            for (command, client, phone) in batch {
+                guard SessionLocks.runsWhileLocked(command) || !locks.withLock({ $0.isLocked(client, phone: phone) })
+                else {
+                    queue.async { [self] in onEvent(.refused("a command whose session locked before it ran")) }
+                    // Pointer strokes come by the dozen; one notice per stroke would flood the phone.
+                    if !command.isCoalescable, command != .click, command != .doubleClick {
+                        send(["t": "notice", "code": "locked", "warn": true], to: client)
+                    }
+                    continue
+                }
+                onCommand(command, client)
+            }
         }
     }
 }

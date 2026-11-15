@@ -45,6 +45,16 @@ public struct SessionLocks: Sendable, Equatable {
     /// The session closed; a new one from the same phone starts locked.
     public mutating func forget(_ client: Int) { unlocked.remove(client) }
 
+    /// Whether `command` may still run for a session that is locked when the app gets to it: its
+    /// own PIN key (what `gate` made of one) and the keepalive. A command that passed `gate`
+    /// unlocked but reaches the app after the session locked again does not run.
+    public static func runsWhileLocked(_ command: RemoteCommand) -> Bool {
+        switch command {
+        case .sessionPIN, .keepAlive: true
+        default: false
+        }
+    }
+
     /// What a locked session's command becomes: a PIN key goes to that session's own pad
     /// (`sessionPIN`), the keepalive stays, anything else is refused.
     public static func gate(_ command: RemoteCommand) -> RemoteCommand? {
