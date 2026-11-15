@@ -1,6 +1,6 @@
 # SidebarTests fail with focus on the current tab's row
 
-Status: fixed (88e2477)
+Status: fixed (88e2477, 8e2502c)
 
 The milestone check on main `359cc04` (Release, tvOS 27.2 simulator, each
 UI class on a fresh install, 2026-11-15) failed 2 of 13 SidebarTests, both
@@ -56,10 +56,8 @@ label for the message. A look then costs one snapshot, with no retry when
 nothing has focus, and what it reports is one moment's tree. The timeout
 and what the tests expect are unchanged.
 
-The other classes' `expectFocus` (FocusTransitions, ProfileTests,
-TabHistoryTests) have no cell path and no `snapshot()` lookup; they read
-the focused element's identifier right after `exists`, which is a smaller
-race of the same kind. They were not changed and have not failed this way.
+The other classes' `expectFocus` had a smaller race of the same kind; see
+[The class](#the-class) below.
 
 ## Runs
 
@@ -75,3 +73,45 @@ milestone check, on one pool Apple TV simulator (tvOS 27.2), 2026-11-15:
 The failure was not seen again on main, so the runs show the fix does no
 harm and that the retrying lookup is gone; that it removes the failure
 rests on the timings above. Not checked: the Debug UI tests, the TV.
+
+## The class
+
+Seven classes and ToolbarPath each had their own copy of `expectFocus` and
+of the arrow walks' "where is focus now". Each copy found the focused
+element, then read its identifier, label or frame one property at a time.
+Every property read resolves the query again, so focus could move in
+between, and reading an element that had just lost focus failed the test.
+
+`8e2502c` puts one reader in `BrowserUITests/FocusLook.swift`. A read asks
+`exists`, then takes one snapshot of the first match and reads every
+attribute from it, so a read where nothing matches answers at once. Every
+class's copies use it now; timeouts and expected focus are unchanged.
+
+It reads through queries again, not through one snapshot of the whole app
+as `88e2477` did. On 2026-11-15 `app.snapshot()` disagreed with the
+queries twice. With focus on a sidebar segment it marked every element of
+the web page beside it as focused, so `testPrivateSide` and
+`testRightFromALowerRowClosesIt` walked Left from the page. On the paired
+phones screen it listed nothing as focused while the query found the row,
+so `testRenamePairedPhone` and `testRemoveOnePairedPhone` stopped walking.
+
+Runs of `8e2502c`, Release, one pool simulator, each class once, load
+average 16 to 76:
+
+| Class | Result |
+| --- | --- |
+| SidebarTests | 13/13 |
+| TabHistoryTests | 8/8 |
+| ProfileTests | 9/9 |
+| StorageSurvivalTests | 2/2 |
+| PlayerAndSignIn | 5/5 |
+| PlaybackHardening | 26/28 |
+| LinkModeTests | 19/19 |
+| FocusTransitions | 65/65 |
+
+The two PlaybackHardening failures are the page not taking a Select
+pressed after launch, and neither involves a focus read.
+`testStartedVideoPlaysInThePageByDefault` passed in both reruns.
+`testInvisibleCatcherLetsTheClickThrough` ("the click did not reach the
+page") failed 1 of 3 runs on main `b740e06` too and passed 3 of 3 on the
+branch, so it fails now and then whatever reads focus. It is not filed yet.
