@@ -641,7 +641,9 @@ focus (#3), our own Turkish subtitles (#4), and the subtitle style row
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
-- The full check leaves out five UI test classes (`LinkModeTests`,
-  `PlaybackHardening`, `StorageSurvivalTests`, `TabHistoryTests`,
-  `TrustedClickTests`); adding them costs about 12 minutes a run. Decide before
-  the full check after stage 6.
+- The full check runs every UI test class but `Monkey` and `RemotePresses`,
+  each on a fresh install (decided after the check of 2026-11-15, where
+  `StorageSurvivalTests`, left out until then, failed in a path the other
+  classes never took). From that day's logs the ten classes take about 58
+  minutes of test time; the seven added ones about 21 of them
+  ([`testing.md`](testing.md#the-milestone-check)).

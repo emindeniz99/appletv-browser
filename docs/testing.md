@@ -334,9 +334,11 @@ on 2026-11-08.
 
 `mise run full-check` (`scripts/full-check.sh`) runs everything the
 repository can test without the Apple TV: `mise run lint`, every package
-test, a Release build of the app and the UI tests for a pool simulator, the
-UI test classes `FocusTransitions`, `PlayerAndSignIn` and `ProfileTests`,
-then the phone remote's full `e2e` and `e2e-secure` on that build. Each step
+test, a Release build of the app and the UI tests for a pool simulator,
+every UI test class but `Monkey` and `RemotePresses`, each on a fresh
+install (`ui:only`, below), then the phone remote's full `e2e` and
+`e2e-secure` on that build. The script reads the classes from
+`BrowserUITests/`, so a new class joins the check without an edit. Each step
 runs under its own lock, every step runs even after one failed, and it ends
 with one line per step and its time; the exit status is non-zero when any
 failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`.
@@ -355,6 +357,18 @@ tests 32 s, the build and 55 UI tests 26 minutes, `e2e` 102 s and
 and e2e's profile deletion
 ([`2026-11-08-e2e-profile-delete-alert.md`](bugs/2026-11-08-e2e-profile-delete-alert.md)). The monkey test and `RemotePresses` (presses on the Apple TV) are not
 part of it.
+
+Until 2026-11-15 it ran only three UI classes. The check on that day ran
+the other seven by hand, and `StorageSurvivalTests` failed in a path the
+three never took
+([`2026-11-15-ui-storage-survival-play-pause-address.md`](bugs/2026-11-15-ui-storage-survival-play-pause-address.md)).
+From that day's logs, the ten classes take about 58 minutes of test time
+(`FocusTransitions` 1,908 s, `LinkModeTests` 407 s, `PlaybackHardening`
+390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
+`PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
+`TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
+a reinstall and an xcodebuild start for each class. `WB_UI_TIMEOUT=2700`
+bounds each class's run.
 
 ### String Catalog merges
 
