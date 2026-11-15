@@ -12,4 +12,5 @@ PHONE_REMOTE_LOADER_URL =
 // Written like the loader's: OPEN_ON_TV_SHORTCUT_URL = https:/$()/www.icloud.com/shortcuts/<id>
 OPEN_ON_TV_SHORTCUT_URL =
 
+#include "Version.xcconfig"
 #include "Signing.xcconfig"
