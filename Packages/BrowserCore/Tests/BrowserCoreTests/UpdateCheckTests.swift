@@ -270,11 +270,23 @@ import Testing
         #expect(UpdateCheck.sanitized(good, feed: nil).latest == nil, "with no feed nothing stored shows")
     }
 
-    @Test("A Release build asks only an https feed; a Debug build may ask the test server's http mock")
+    @Test("A Release build asks an https feed or the loopback mock; a Debug build any http feed too")
     func feedScheme() {
         let mock = "http://127.0.0.1:8000/repos/example/web-browser/releases/latest"
-        #expect(UpdateCheck.feed(mock, allowsHTTP: false) == nil, "Release: plain http is never asked")
+        #expect(UpdateCheck.feed(mock, allowsHTTP: false)?.absoluteString == mock, "Release: the loopback mock")
         #expect(UpdateCheck.feed(mock, allowsHTTP: true)?.absoluteString == mock)
+        // What https protects against: a feed on the network that anyone on the way can rewrite.
+        for value in [
+            "http://192.0.2.10:8000/repos/example/web-browser/releases/latest",
+            "http://example.com/repos/example/web-browser/releases/latest",
+            "http://127.0.0.1.example.com/feed", "http://localhost.example.com/feed",
+            "http://1270.0.0.1/feed", "http://128.0.0.1/feed",
+        ] {
+            #expect(UpdateCheck.feed(value, allowsHTTP: false) == nil, "Release refuses \(value)")
+        }
+        for value in ["http://localhost:8200/feed", "http://[::1]:8200/feed", "http://127.1.2.3/feed"] {
+            #expect(UpdateCheck.feed(value, allowsHTTP: false) != nil, "Release asks loopback \(value)")
+        }
         #expect(UpdateCheck.feed(" \(Self.feed.absoluteString) ", allowsHTTP: false) == Self.feed)
         for value in ["", "ftp://example.com/feed", "file:///etc/passwd", "https://", "not a url"] {
             #expect(UpdateCheck.feed(value, allowsHTTP: true) == nil, "\(value)")

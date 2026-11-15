@@ -31,8 +31,9 @@ final class UpdateChecker {
     static let stateKey = "updates.state"
 
     /// Where the check asks: `-WBUpdateFeedURL <address>` for this launch (an empty one turns it
-    /// off), else the build's `UPDATE_FEED_URL`. Only https in a Release build; a Debug build also
-    /// asks an http one, the test server's mock. Nil: no check, no request.
+    /// off), else the build's `UPDATE_FEED_URL`. Only https in a Release build, or http to the
+    /// device's own loopback (the test server's mock in the simulator); a Debug build also asks
+    /// any http one. Nil: no check, no request.
     static let feed: URL? = {
         #if DEBUG
             let allowsHTTP = true
