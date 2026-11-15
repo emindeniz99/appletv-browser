@@ -614,6 +614,20 @@ agents running, so only roughly); an idle iPhone simulator's footprint was
 6.0 to 7.3 GB. On a 16 GB Mac shared with builds, one idle simulator is the
 limit.
 
+**Key presses.** A booted Apple TV simulator sometimes stops taking `axe key`
+presses until it reboots, while the agent channel still works
+(`docs/bugs/2026-11-15-sim-stops-taking-key-presses.md`). A new claim of one
+(not a renewal, which would put Settings in front of the holder's app)
+launches tvOS's Settings app, which needs none of ours, presses Down (then
+Up) with `axe key` and compares `axe describe-ui` before and after (an idle
+tree does not change; a moved focus does), then closes Settings. Output:
+`<name> takes key presses`. When neither press changed the screen the claim
+says `<name> does not take key presses: rebooting it`, shuts the simulator
+down, slims it again, boots it and checks once more; if it is still deaf it
+says so and hands it out anyway, with the advice to `release --erase`. It
+adds about 5 to 10 s to a claim. Without `axe`, or when the tree cannot be
+read, it checks nothing and says so. The iPhone simulator is not checked.
+
 To open a page from the Mac, use the app's URL scheme (the URL is
 percent-encoded):
 
