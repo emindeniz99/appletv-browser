@@ -85,6 +85,8 @@ enum UserscriptInstaller {
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
+        // The app's own agent for downloads; an extension's fetch sets the browser's on itself.
+        configuration.httpAdditionalHeaders = ["User-Agent": AppInfo.userAgent]
         return URLSession(configuration: configuration)
     }()
 

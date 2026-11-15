@@ -148,6 +148,22 @@ public enum SiteUserAgent {
     }
 }
 
+/// The agent of the app's own requests, outside WebKit (the update check, block lists, add-on
+/// downloads, search suggestions, site icons): the app's name and version and the system, with no
+/// pretence of being Safari. "Web Browser/0.1.0" on tvOS 27.2 is `WebBrowser/0.1.0 (tvOS 27.2)`.
+public enum AppAgent {
+    public static func string(name: String, version: String, systemName: String, system: OperatingSystemVersion)
+        -> String
+    {
+        // A product name is an HTTP token (RFC 9110): no spaces, slashes or brackets.
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "!#$%&'*+-.^_`|~"))
+        let product = String(
+            String.UnicodeScalarView(name.unicodeScalars.filter { $0.isASCII && allowed.contains($0) }))
+        return
+            "\(product.isEmpty ? "Browser" : product)/\(version.isEmpty ? "0" : version) (\(systemName) \(system.release))"
+    }
+}
+
 extension OperatingSystemVersion {
     /// "27.2", or "26.0.1" with a patch.
     fileprivate var release: String {

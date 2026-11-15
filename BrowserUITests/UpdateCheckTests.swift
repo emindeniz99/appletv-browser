@@ -98,6 +98,16 @@ nonisolated final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(second["accept"] as? String, "application/vnd.github+json")
         XCTAssertEqual(second["accept"] as? String, first["accept"] as? String)
         XCTAssertEqual(second["api-version"] as? String, "2026-03-10")
+        // The app's own agent, not Safari's or CFNetwork's: its name, version and the system
+        // (docs/engine.md, User agent).
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        let system = "tvOS \(os.majorVersion).\(os.minorVersion)" + (os.patchVersion > 0 ? ".\(os.patchVersion)" : "")
+        for request in [first, second] {
+            let agent = request["user-agent"] as? String ?? ""
+            XCTAssertTrue(
+                agent.range(of: #"^[A-Za-z0-9]+/\d+\.\d+\.\d+ \("# + system + #"\)$"#, options: .regularExpression)
+                    != nil, "the update check's agent: \(agent)")
+        }
     }
 
     /// Check for Updates off: no request at launch or on a return to the front.

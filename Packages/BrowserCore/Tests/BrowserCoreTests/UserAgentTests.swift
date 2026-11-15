@@ -171,3 +171,23 @@ import Testing
         #expect(SafariAgent.navigatorPlatform(for: "") == nil)
     }
 }
+
+/// The app's own requests say what they are: the app, its version and the system, never Safari, so a server
+/// such as GitHub's API can tell them from the pages a person browses.
+@Suite struct AppAgentTests {
+    private let tvOS272 = OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 0)
+
+    @Test("The app's name, its version from Version.xcconfig and the system")
+    func honest() {
+        let agent = AppAgent.string(name: "Web Browser", version: "0.1.0", systemName: "tvOS", system: tvOS272)
+        #expect(agent == "WebBrowser/0.1.0 (tvOS 27.2)")
+        #expect(!agent.contains("Safari") && !agent.contains("Mozilla"))
+    }
+
+    @Test("A name with characters a header token cannot carry keeps only the ones it can")
+    func token() {
+        let agent = AppAgent.string(name: "Tarayıcı (TV)/2", version: "1.2.3", systemName: "tvOS", system: tvOS272)
+        #expect(agent == "TaraycTV2/1.2.3 (tvOS 27.2)")
+        #expect(AppAgent.string(name: "", version: "", systemName: "tvOS", system: tvOS272) == "Browser/0 (tvOS 27.2)")
+    }
+}
