@@ -1585,11 +1585,15 @@ dimmed on the start page). It sends the link under the pointer when the pointer 
 one (in link mode, the ring's element), else the page on screen, to every
 connected phone whose session may see the active profile
 (`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
-`{"t":"sent","url","title","private"}`. A link is an `<a href>` or
-`<area href>` around the element under the pointer, in the main frame or
-a same-origin frame (`SendToPhone.script`, in the pointer world, where
-link mode keeps its ring); a frame from another origin is not searched,
-so there the page goes. Only an `http` or `https` address with a host, at
+`{"t":"sent","url","title","private"}`. The link is found by the link
+menu's rules ([`remote-controls.md`](remote-controls.md#link-actions),
+`LinkActions`): an `<a href>` or `<area href>` around the element under
+the pointer or the highlighted one, out of shadow roots, in the main frame,
+a same-origin frame or, since 2026-11-16, a frame from another origin,
+asked in that frame (before, the page went there, and with the highlight
+in such a frame the main frame's last highlighted link could go). In smart
+focus with no highlight on screen the page goes. The link menu's own Send
+to Phone sends its link the same way. Only an `http` or `https` address with a host, at
 most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
 can be sent to a phone". The toast names the phone ("Sent to iPhone ·
 Safari") or the count, and Share's row says the same before it is

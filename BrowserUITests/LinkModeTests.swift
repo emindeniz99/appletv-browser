@@ -395,6 +395,43 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCTAssertEqual(pageState(app).clicked, "play", "the second Select did not click Play")
     }
 
+    /// Held Select on a highlighted link opens the link menu (C5), which shows where the link goes,
+    /// and Open in New Tab opens that address in a new tab after this one: the relative link's
+    /// address is the one WebKit resolved, and Back on the new tab's first page returns to the page
+    /// the link was on. On a `javascript:` link the hold does what it does off a link: it switches
+    /// the page to the pointer.
+    @MainActor
+    func testHeldSelectOnALinkOpensItInANewTab() {
+        let app = launch(page: "/link-actions")
+        expectRing(app, "Target one", "the ring starts on the first link")
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        let open = app.buttons["Open in New Tab"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "holding Select on a link opened no link menu")
+        let address = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '/link-actions-target?n=one'"))
+        XCTAssertTrue(address.firstMatch.exists, "the menu does not show where the link goes")
+        XCTAssertTrue(app.buttons["Open in New Private Tab"].exists, "a normal tab's link menu has no private tab")
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 3), .completed, "focus did not start on the first row")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Link target one"), "the new tab did not open the link's address")
+        expectPageFocus(app)
+        // Back on the new tab's first page closes it, back to the tab the link was on.
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Link actions"), "the link did not open in a new tab")
+
+        // A javascript: link has no address to open elsewhere: no menu, the hold switches the page.
+        expectPageFocus(app)
+        XCTAssertTrue(press(.down, app, until: ["Script link"]), "Down never reached the script link")
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        let surface = app.descendants(matching: .any)["browser.surface"]
+        let pointer = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS 'Pointer mode'"), object: surface)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [pointer], timeout: 5), .completed, "the hold did not switch to the pointer")
+        XCTAssertFalse(app.buttons["Open in New Tab"].exists, "a javascript: link opened the link menu")
+    }
+
     // MARK: Helpers
 
     private var server: String {

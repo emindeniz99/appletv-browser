@@ -19,22 +19,30 @@ import BrowserRemote
 import Foundation
 
 enum SendToPhone {
-    /// Where to look for a link: under the pointer (a point on the page, CSS pixels), or link
-    /// mode's ring.
+    /// Where to look for a link: under the pointer (a point on the page, CSS pixels), or the element
+    /// smart focus's highlight is on, asked in the frame that holds it.
     enum Target {
         case point(CGPoint)
-        case ring
+        case ring(BrowserTab.LinkCandidate)
     }
 
-    /// Share's Send to Phone, for the tab on screen.
+    /// Share's Send to Phone, for the tab on screen: the link under `browser.sendToPhoneTarget`, else
+    /// the page.
     static func run(in browser: BrowserViewController, tab: BrowserTab) {
         let target = browser.sendToPhoneTarget
         Task {
-            var link: (url: URL, title: String)?
+            var link: LinkActions.Link?
             if let target { link = await self.link(at: target, in: tab) }
+            send(link, from: tab, in: browser)
+        }
+    }
+
+    /// Sends `link`, or with nil the page on screen; the link menu's Send to Phone sends its link.
+    static func send(_ link: LinkActions.Link?, from tab: BrowserTab, in browser: BrowserViewController) {
+        Task {
             guard let url = link?.url ?? tab.url,
                 let message = SentPage.message(
-                    url: url, title: link?.title ?? tab.displayTitle, isPrivate: tab.isPrivate)
+                    url: url, title: link?.name ?? tab.displayTitle, isPrivate: tab.isPrivate)
             else {
                 return browser.toast.show(String(localized: "Only web pages can be sent to a phone"))
             }
@@ -70,43 +78,11 @@ enum SendToPhone {
         }
     }
 
-    /// The link under `target`, with its text: an `<a href>` (or `<area href>`) around the element
-    /// there, in the main frame or a same-origin frame, with an http or https address.
-    private static func link(at target: Target, in tab: BrowserTab) async -> (url: URL, title: String)? {
-        let (x, y, ring): (Double, Double, Bool) =
-            switch target {
-            case .point(let point): (Double(point.x), Double(point.y), false)
-            case .ring: (0, 0, true)
-            }
-        guard let json = await tab.evaluatePointer(script(x: x, y: y, ring: ring), fallback: .client),
-            let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
-            let address = object["u"] as? String, let url = URL(string: address)
-        else { return nil }
-        return (url, object["n"] as? String ?? "")
-    }
-
-    /// Run in the pointer world, where link mode keeps its ring's element (`window.__wbLinkFocus`).
-    static func script(x: Double, y: Double, ring: Bool) -> String {
-        """
-        (function(x, y, ring){
-          var el = null;
-          if (ring) {
-            el = window.__wbLinkFocus || null;
-            if (el && !el.isConnected) { el = null; }
-          } else {
-            var hit = (\(PageFunctions.deepElement))(document, x - window.scrollX, y - window.scrollY);
-            el = hit ? hit.el : null;
-          }
-          var a = el && el.closest ? el.closest('a[href], area[href]') : null;
-          if (!a) { return ''; }
-          var href = '';
-          try {
-            href = typeof a.href === 'string' ? a.href : new URL(a.href.baseVal, a.ownerDocument.baseURI).href;
-          } catch (err) { return ''; }
-          if (!/^https?:/i.test(href)) { return ''; }
-          var name = (a.innerText || a.getAttribute('aria-label') || a.title || '').replace(/\\s+/g, ' ').trim();
-          return JSON.stringify({u: href, n: name.slice(0, 200)});
-        })(\(x), \(y), \(ring));
-        """
+    /// The http or https link under `target` (`LinkActions`, the link menu's rules).
+    private static func link(at target: Target, in tab: BrowserTab) async -> LinkActions.Link? {
+        switch target {
+        case .point(let point): await tab.link(atX: Double(point.x), y: Double(point.y))
+        case .ring(let candidate): await tab.link(of: candidate)
+        }
     }
 }

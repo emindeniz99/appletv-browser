@@ -665,6 +665,12 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   under its old key, `settings.touchSurface`, with its old values: `links`
   is Smart Focus). Its default is Smart Focus; putting the pointer back as
   the default is the one line in `BrowserSettings.register`.
+- **Held Select over a link opens the link menu** (`LinkActions`, C5,
+  [`remote-controls.md`](remote-controls.md#link-actions)): the browser asks
+  the page, in the pointer world or a frame's client world, for the link
+  around the highlighted element or the one under the pointer, and opens
+  the menu for an http or https link. Its last row is the switch below;
+  anywhere else the hold makes the switch itself.
 - **Held Select switches this page** (`HeldSelect`): smart focus to the
   pointer, which starts where the highlight was, with a toast naming it
   ("Pointer", or "Click Only" when the site or the profile chose that);

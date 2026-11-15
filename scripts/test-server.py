@@ -127,6 +127,7 @@ def index(handler, query):
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
             ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
+            ("/link-actions", "The link menu (held Select): a relative link, a link round a web component's shadow text, a javascript: link and a button; /link-actions-target?n=: where they go"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -2007,6 +2008,31 @@ def links(handler, query):
             f'<div class="grid">{cells}</div>' + "".join(filler)
         )
     return page("Link mode", body + LINKS_REPORT)
+
+
+@route("/link-actions")
+def link_actions(handler, query):
+    # The link menu (C5, held Select over a link). The first link is relative, so its address is
+    # what WebKit resolves it to (/link-actions-target?n=one on this server); the second's text is
+    # in a web component's shadow root, inside the link; the third is a javascript: link, which gets
+    # no menu; the button is no link, so the hold there switches the page as before.
+    body = (
+        "<style>body{font:32px sans-serif}p{margin:40px 0}a,button{font-size:32px}</style>"
+        '<p><a href="link-actions-target?n=one">Target one</a></p>'
+        '<p><a href="link-actions-target?n=two"><shadow-label></shadow-label></a></p>'
+        '<p><a href="javascript:void(0)">Script link</a></p>'
+        "<p><button>Plain button</button></p>"
+        "<script>customElements.define('shadow-label',class extends HTMLElement{constructor(){super();"
+        "this.attachShadow({mode:'open'}).innerHTML='<span>Target two</span>'}});</script>"
+    )
+    return page("Link actions", body)
+
+
+@route("/link-actions-target")
+def link_actions_target(handler, query):
+    # Where /link-actions' links go: the title names which one.
+    n = re.sub(r"[^a-z]", "", query.get("n", [""])[0])[:12]
+    return page(f"Link target {n}", f"<p>Link target {n}</p>")
 
 
 @route("/links-frame")
