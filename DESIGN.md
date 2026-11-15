@@ -765,6 +765,13 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   "about" line names what stays in the page (muted loops, small previews,
   recognized ads). Turkish: Video Başlatınca, Sayfada Oynat, Yerleşik
   Oynatıcıyı Aç.
+- **With Open the Native Player, Select on a ready video is the player**
+  (owner, 2026-11-15, second round): when the ring or the pointer is on a
+  paused video, or on its Play button, and the player can open the video
+  now, Select opens the native player at once and the page gets no click.
+  A video that is not ready gets the click and opens when it starts; the
+  film after an ad opens, the ad does not. The rows' words stay as they
+  are: the choice is the same, only quicker.
 - **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
