@@ -701,7 +701,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 5 | Address (the field's middle: lock or warning, host, "Private") | Opens the search screen | |
 | 6 | Page offer (inside the field): Play Video, or Send Enter | Does it | |
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
-| 8 | Share | Menu: Add Bookmark, Add to Favorites, Send to Phone, QR Code | |
+| 8 | Share | Menu: Add Bookmark, Add to Favorites; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
 | 10 | All Tabs | The grid of all tabs | Menu: Close This Tab, Close Other Tabs, New Private Tab |
 
@@ -746,9 +746,49 @@ the safe area (y 60). One focus row. Leading to trailing:
   x 700, with a 616 pt field, beside the wide sidebar. Every control stays
   on screen, and the page menu and Share hang from it where it is.
 - **Share** is one glass menu drawn as the page menu is and for its
-  reasons (a phone cannot press a system menu's items): Add Bookmark, Add
-  to Favorites, Send to Phone, QR Code. A row that does not apply is
-  dimmed.
+  reasons (a phone cannot press a system menu's items). tvOS has no
+  system share sheet: SwiftUI's `ShareLink` is unavailable on tvOS and
+  `UIActivityViewController` is prohibited there, so there is no AirDrop,
+  Copy (no `UIPasteboard` either) or Messages. Share is the app's own menu
+  and holds only rows that work on an Apple TV, in three groups with a
+  divider between them, as the page menu divides its rows (2026-11-15):
+  1. This page: Add Bookmark, Add to Favorites (Remove Bookmark, Remove
+     from Favorites on a saved page).
+  2. Send: Send to Phone, QR Code.
+  3. Open In: Open in YouTube, Open in Infuse.
+- **Why groups.** Safari's share sheet keeps the page's own actions, the
+  ways to send it and the apps that open it apart, and the eye finds a
+  row by its group. Headers are left out: each row's name already says
+  what it does, and the page menu has none.
+- **A saved page is unsaved from Share** (owner, 2026-11-15), as in
+  Safari: on a bookmarked page Add Bookmark reads Remove Bookmark, and on
+  a favourite Add to Favorites reads Remove from Favorites, in the same
+  places. Remove from Favorites keeps the bookmark, as Add to Favorites on
+  a bookmark only marked it. Remove Bookmark takes the favourite with it
+  (a favourite is a bookmark) and says so under its name: "Also removes it
+  from Favorites". Turkish: Yer İmini Kaldır, Favorilerden Kaldır.
+- **A row that cannot be pressed is dimmed and says why** under its name:
+  "Guest keeps no bookmarks", "Only for web pages". A dimmed row with no
+  reason left the viewer guessing.
+- **Send to Phone names where it goes before it is pressed**: "To iPhone ·
+  Safari" for the one connected phone, "To 2 phones", or "No phone
+  connected", when pressing it opens Phone Remote to connect one. Safari's
+  AirDrop row names its devices for the same reason.
+- **Open In moved here from the page menu** (owner, 2026-11-15). Opening
+  the page in another app hands it over rather than acting on it, which is
+  what Share is for. Its rows show only while they can work: Open in
+  YouTube on a YouTube video page with the YouTube app installed, Open in
+  Infuse when Infuse is installed and the page's video has an http(s)
+  address, with "Without the site's sign-in" under it. A row for an app
+  that is not installed would open nothing, so these are the one place
+  Share's rows come and go. Infuse's row joins a moment after the menu
+  opens, since it asks the page for its video; focus stays where it is.
+  Turkish: YouTube'da Aç, Infuse'da Aç.
+- **The QR code screen** puts the code in the middle, as large as fits
+  (up to 560 pt, whole points per module so every module stays sharp),
+  the address under it, one line, "Scan the code with your phone's camera
+  to open this page.", and Done. The code beside its text was 440 pt and
+  read from the couch only up close.
 - **A menu hangs from its own button**, on the side away from the
   toolbar's middle: the page menu's leading edge under its button's,
   Share's trailing edge under Share's. Share hung from the toolbar's end,
@@ -822,13 +862,14 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
     JavaScript, the players, site data)
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
-  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode, a
-  redirect the browser stopped (Open, Allow Redirects on This Site), Open
-  in YouTube and Open in Infuse, under a divider, only while they apply.
-  The eleven rows keep their order under them and the menu still opens on
-  Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla, Sonraki Bölüm,
-  YouTube'da Aç, Infuse'da Aç. To confirm with the owner: these rows appear
-  and go with the page, the one place the menu's rows move.
+  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
+  and a redirect the browser stopped (Open, Allow Redirects on This Site),
+  under a divider, only while they apply. The area holds only actions on
+  the page itself; opening the page in another app is Share's Open In
+  group (owner, 2026-11-15). The eleven rows keep their order under them
+  and the menu still opens on Zoom. Turkish: Girişi Atla, Özeti Atla,
+  Reklamı Atla, Sonraki Bölüm. To confirm with the owner: these rows
+  appear and go with the page, the one place the menu's rows move.
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
 - **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
@@ -1466,7 +1507,9 @@ gets.
   reason in Title 3, the address in `secondary`, and Reload and Edit
   Address. Today it is a blank white page.
 - **An action that cannot happen says why.** Send to Phone with no paired
-  phone opens Phone Remote's pairing screen.
+  phone opens Phone Remote's pairing screen, and Share's row says "No
+  phone connected" before it is pressed. A dimmed Share row says why
+  under its name.
 
 ### The native player
 

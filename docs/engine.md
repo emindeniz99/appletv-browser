@@ -1586,13 +1586,39 @@ Dark's row).
 - **What the page offers** (2026-11-15). Above Zoom, under a divider,
   the menu lists what the page offers right now (`PageOffer`), in this
   order, each once, and only while it applies: the site's own Skip Intro,
-  Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open and
-  Allow Redirects on This Site ([Automatic redirects](#automatic-redirects)),
-  Open in YouTube and Open in Infuse ([Video](#video)). Each does its one
-  thing and closes the menu. The menu still opens on Zoom; the offers are
-  one Up away. The site's controls and Infuse take asking the page, so
-  those rows join a moment after the menu opens, with focus left where it
-  is. Identifiers are `page.offer.<name>` (`page.offer.skipIntro`).
+  Skip Recap, Skip Ad and Next Episode (C23), and a stopped redirect's
+  Open and Allow Redirects on This Site
+  ([Automatic redirects](#automatic-redirects)). Each acts on the page
+  and closes the menu. The menu still opens on Zoom; the offers are one Up
+  away. The site's controls take asking the page, so those rows join a
+  moment after the menu opens, with focus left where it is. Identifiers
+  are `page.offer.<name>` (`page.offer.skipIntro`). A new offer is a case
+  of `PageOffer` with its `rank` (the list's order), a line in
+  `BrowserViewController.pageOfferRows` that adds it while it applies and
+  draws its row, and its action in `runOffer`. Open in YouTube and Open in
+  Infuse were offers until 2026-11-15 and are now Share's Open In group
+  ([Share](#share)).
+
+### Share
+
+The toolbar's Share menu (DESIGN.md, The toolbar: Share) is drawn as the
+page menu is. tvOS has no system share sheet (`ShareLink` is
+`@available(tvOS, unavailable)` and `UIActivityViewController` is
+`__TVOS_PROHIBITED` in the tvOS 27.2 SDK; `UIPasteboard` is unavailable
+too), so its rows are the app's own. `ShareMenu.groups` in BrowserCore
+decides them: this page (Add Bookmark, Add to Favorites), send (Send to
+Phone, QR Code) and Open In (Open in YouTube, Open in Infuse), each row
+enabled or dimmed with a note (`ShareMenu.Note`): Guest, not a web page,
+the connected phone's name or count, the favourite that Remove Bookmark
+takes with it, or the site's sign-in that Infuse does not get. A saved
+page gets Remove Bookmark (`share.removeBookmark`: every bookmark of the
+page goes) and Remove from Favorites (`share.removeFromFavorites`: the
+bookmark stays) in place of the add rows. The Open In rows exist only while
+they can work ([Video](#video)).
+Infuse's row needs the page's video (`infuseLink`), so it joins after the
+menu opens (`ShareMenuModel`). Identifiers are `share.<row>`
+(`share.openInInfuse`); each row's accessibility label is its name and its
+value the note, which is how the phone's screen list shows it.
 - **The site's Skip Intro** (C23). The scan is smart focus's own
   (`PageFunctions.linkTargets`: drawn, on screen, not covered, not
   disabled; under a modal only the modal's) and changes nothing on the page
@@ -3854,7 +3880,7 @@ own AVPlayerViewController
   Stopped" and the Mac's address, and OK returned to the page.
 - Open in Infuse (C21, 2026-11-15): with Infuse installed
   (`canOpenURL(infuse://)`; `infuse` is in `LSApplicationQueriesSchemes`),
-  the page menu offers Open in Infuse above Zoom whenever Play Video has an
+  Share offers Open in Infuse in its Open In group whenever Play Video has an
   http(s) address to play (the video's own, or the stream the page
   loaded), and Can't Play This Video offers it beside OK, at the player's
   position. The link is Infuse's documented play link
@@ -4263,7 +4289,7 @@ without a restart.
 
 Open in YouTube (2026-11-15): on a YouTube video page (`watch?v=`,
 `youtu.be/`, `/shorts/`, `/live/`, `/embed/`, youtube-nocookie.com too) the
-page menu offers Open in YouTube above Zoom when the YouTube app is
+Share offers Open in YouTube in its Open In group when the YouTube app is
 installed (`canOpenURL(youtube://)`), and it opens the app at that video
 with `youtube://www.youtube.com/watch?v=<id>` (`YouTubeLink`). That link is
 community-reported; YouTube documents no scheme for tvOS. A page's own
