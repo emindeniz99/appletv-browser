@@ -645,7 +645,14 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     the PIN. Past 5 minutes, after the TV slept (let it sleep a few minutes
     with the app in front), and after a restart, it asks. The diagnostics
     log says why ("asks for its PIN at launch (slept)" and so on). The
-    sleep and restart rules were seen only in unit tests.
+    sleep and restart rules were seen only in unit tests. Then a return
+    without a relaunch: Lock After at 30 minutes and Ask at Launch off,
+    type the PIN, let the TV sleep a few minutes with the app in front,
+    and wake it: the locked picker covers the pages, the log says "locked
+    after … s away (slept)", and the phone's session locks too. Home and
+    back within a minute, with no sleep, opens the pages as before. The
+    return after a sleep was seen only with `-WBTestSleepSeconds` in the
+    simulator.
 67. **One PIN on the phone unlocks the TV.** Lock the test profile (Lock
     After, or Home and wait). On a paired iPhone, type the PIN on the
     panel's lock screen: the phone and the TV both unlock. Again with the

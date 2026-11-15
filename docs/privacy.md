@@ -397,7 +397,9 @@ settings are stored as they are without a PIN
   easier to guess than a PIN ([`design/profiles.md`](design/profiles.md#the-pattern)).
 - A launch within Lock After of the last unlock opens the profile without
   its PIN, as a return from the background does; after the Apple TV
-  restarted or slept it always asks. The time of that unlock is in the
+  restarted or slept it always asks, and a return from the background
+  after a sleep asks too, whatever Lock After and Ask at Launch say
+  (2026-11-15). The time of that unlock is in the
   PIN's Keychain item ([`storage.md`](storage.md#the-pin-verifier)).
 - A profile the app opens by itself, the default one after the open
   profile was deleted or the open one again after a restore, opens behind

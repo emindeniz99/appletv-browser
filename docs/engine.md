@@ -4416,7 +4416,7 @@ How the browser handles it:
   tab's video plays, wherever it plays (`PrivacyCover`).
 - **Profiles.** A profile switch ends the session wherever the player is
   (`leaveProfile`). A profile with a PIN that locks again on the app's
-  return (Lock After, or the TV's sleep with Ask at Launch) ends it before
+  return (Lock After, or the TV's sleep) ends it before
   the picker comes up: whoever unlocked the profile may have left. While
   the app is away the small window plays on over the Home Screen and other
   apps, and the lock is checked only on return, as for the pages.
