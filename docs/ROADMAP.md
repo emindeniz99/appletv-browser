@@ -534,6 +534,37 @@ C36, C4, C13 (done, with C11) with C14, and C38 (done, the same as C31).
 
 ### Moved here by the owner
 
+Moved here by the owner on 2026-11-15, to discuss again later. None of
+these is decided, and any of them may never be built. The search screen
+is the system's (`UISearchController`): tvOS draws the field, the keyboard
+and dictation at the top, and the app fills the results below
+(`AddressSearchView.swift`).
+
+- **Search: Switch to Tab.** When what you type matches a page open in
+  another tab, a row that goes to that tab instead of opening it again, as
+  Safari does. Small.
+- **Search: a dictation hint.** One line before you type saying that
+  holding the Siri button dictates. Very small.
+- **Search: recent searches.** Your last few searches before you type.
+  This reverses the decision not to store searches, so it needs the
+  owner's privacy call first (for example only in normal tabs, per
+  profile). Small.
+- **Search: "Type on your iPhone".** A line saying the paired phone can
+  type, when one is paired. Small.
+- **Start page: a "From your iPhone" shelf.** The pages sent to the TV
+  from the phone (Send to TV, Open on TV). Medium.
+- **Start page: Edit.** Show, hide and order the shelves, as Safari's
+  start page does. Medium.
+- **Start page: a first-launch screen.** A new profile has no favourites
+  yet: say how to add them and offer a few sites. Small.
+- **Start page: a background picture**, as Safari has. Low value: it
+  fights the contrast that stage 7 balanced. Medium.
+
+Not possible on tvOS: iCloud Tabs, Shared with You and Siri Suggestions
+have no API for apps. New Tab itself stays the start page for now; the
+owner has not chosen between that and opening the search screen straight
+away, as iPhone Safari does.
+
 Moved here by the owner on 2026-11-12, from the design pass:
 
 - **Privacy Report on the start page.** A shelf with the trackers blocked
