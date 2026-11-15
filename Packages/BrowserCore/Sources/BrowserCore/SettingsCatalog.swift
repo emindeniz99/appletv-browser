@@ -39,7 +39,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage
     case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars
-    case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer
+    case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
     case clickThroughLayers, answerCookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds
@@ -55,7 +55,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .homePage: .text
         case .minimumFontSize, .textSize, .defaultZoom: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .restoreTabs, .pageMargins, .tabSwitchMedia,
-            .fullScreenPlayer,
+            .fullScreenPlayer, .videoStart,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .modeSwitch:
             .choice
         default: .toggle
@@ -68,7 +68,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
         case .userAgent, .answerCookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
-            .fullScreenPlayer, .clickThroughLayers:
+            .fullScreenPlayer, .videoStart, .clickThroughLayers:
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds: .adBlocking

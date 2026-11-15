@@ -23,7 +23,9 @@ protocol BrowserTabDelegate: AnyObject {
         _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
-    func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    func tab(
+        _ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo,
+        trigger: NativePlaybackTrigger)
     /// The address the user typed as `text` could not be reached; offer a search for it instead.
     func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
@@ -1687,6 +1689,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// controls); a video's own request opens the native player either way (`FullScreenPlayer`).
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo) {
         guard let json = body as? String else { return }
+        if let started = StartedVideo.of(message: json) {
+            videoStarted(started, in: webView, frame: frame)
+            return
+        }
         let player = settings.fullScreenPlayer(for: webView.url ?? url, isPrivate: isPrivate)
         guard player.opensNativePlayer(for: .of(message: json)) else {
             Diagnostics.log(.video, "Page full screen left to the site's player")
@@ -1696,7 +1702,46 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
         else { return }
         lastPageClick = nil
-        delegate?.tab(self, requestsNativePlaybackOf: video, in: frame)
+        delegate?.tab(self, requestsNativePlaybackOf: video, in: frame, trigger: .pageFullScreen)
+    }
+
+    /// When You Start a Video: a video the viewer started (right after the browser's click) opens
+    /// in the native player on a site that asks for it; previews, ads and a page's own starts stay
+    /// in the page (`NativeOnPlay`). The click is used up only once the video has a source the
+    /// player can open, so a `blob:` player's `play` can wait for its `playing`, by when the
+    /// stream it loaded may have been captured. A video the player cannot open stays in the page
+    /// without a word.
+    private func videoStarted(_ started: StartedVideo, in webView: BrowserWebView, frame: WebKitFrameInfo) {
+        let choice = settings.videoStart(for: webView.url ?? url, isPrivate: isPrivate)
+        if let skip = NativeOnPlay.skip(started, choice: choice, at: Date(), lastClick: lastPageClick) {
+            // The setting and the page's own starts are every play on every page: not logged.
+            if skip != .setting, skip != .noClick {
+                Diagnostics.log(.video, "A video that started stays in the page: \(skip.rawValue)")
+            }
+            return
+        }
+        let click = lastPageClick
+        Task {
+            guard let json = await webView.evaluate(PageScripts.describeVideo(id: started.id), in: frame),
+                !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+            else { return }
+            // The click went to another start (`play`, then `playing`) or to a request meanwhile.
+            guard let click, lastPageClick == click else { return }
+            guard NativeOnPlay.opens(StreamCapture.source(for: video, captured: streams.preferred)) else {
+                Diagnostics.log(.video, "A video that started stays in the page: no source the player can open")
+                return
+            }
+            lastPageClick = nil
+            Diagnostics.log(.video, "A video that started opens in the native player (\(started.event))")
+            delegate?.tab(self, requestsNativePlaybackOf: video, in: frame, trigger: .pagePlay)
+        }
+    }
+
+    /// The viewer asked for the native player (Play Video, a held Play/Pause): the click before
+    /// it no longer lets the page open the player, so a video that starts while the browser looks
+    /// for a source (`VideoActivation` plays a `preload=none` one) does not open a second one.
+    func forgetPageClick() {
+        lastPageClick = nil
     }
 
     /// Messages from the page's bootstrap script: `{cmd: "open", value: url}` for popups and

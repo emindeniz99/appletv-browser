@@ -59,7 +59,8 @@ enum PageScripts {
         })();
         """#
 
-    /// The script message handler any frame posts a video's full-screen request to.
+    /// The script message handler any frame posts a video's full-screen request, and each video
+    /// that starts playing, to.
     static let videoBridgeName = "__wbVideo"
 
     /// Runs at document start in every frame, embedded players included. tvOS WebKit hands a
@@ -315,6 +316,12 @@ enum PageScripts {
             window.Document && Document.prototype, post, function(el) {
               return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
             });
+          // Each video that starts playing, for When You Start a Video: the browser decides from
+          // the site's choice and its last click whether it opens in the native player
+          // (`NativeOnPlay`), and only then asks for the video (`describe`).
+          (\#(PageFunctions.startedVideos))(document, idOf, \#(PageFunctions.looksLikeAdVideo), function(message) {
+            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(message)); } catch (err) {}
+          });
         })();
         """#
 

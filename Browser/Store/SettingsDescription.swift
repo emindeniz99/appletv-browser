@@ -204,6 +204,15 @@ enum SettingsDescription {
             item.about = String(
                 localized: "Keep Playing lets a tab's music or radio go on while you browse in another tab.")
             return item
+        case .videoStart:
+            var item = choice(
+                id, String(localized: "When You Start a Video"), s, \.videoStart,
+                VideoStart.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Open the Native Player plays a video you start in the Native Player. Muted loops, small previews and recognized ads stay in the page."
+            )
+            return item
         case .fullScreenPlayer:
             var item = choice(
                 id, String(localized: "Full-Screen Player"), s, \.fullScreenPlayer,

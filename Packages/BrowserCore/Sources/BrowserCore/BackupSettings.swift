@@ -98,6 +98,7 @@ public enum BackupSettings {
         "settings.pageMargins": .choice(appChoices["settings.pageMargins"] ?? []),
         "settings.tabSwitchMedia": .choice(TabSwitchMedia.allCases.map(\.rawValue)),
         "settings.fullScreenPlayer": .choice(FullScreenPlayer.allCases.map(\.rawValue)),
+        "settings.videoStart": .choice(VideoStart.allCases.map(\.rawValue)),
         "settings.clickThroughLayers": .flag,
         "settings.blockAllCookies": .flag,
         "settings.hideNowPlaying": .flag,

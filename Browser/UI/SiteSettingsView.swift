@@ -234,6 +234,13 @@ struct SiteSettingsForm: View {
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.fullScreen")
             ChoiceRow(
+                "When You Start a Video", selection: preference(\.videoStart), choices: videoStartChoices,
+                about:
+                    "Open the Native Player plays a video you start on this site in the Native Player. Muted loops, small previews and recognized ads stay in the page."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.videoStart")
+            ChoiceRow(
                 "Let Clicks Through", selection: preference(\.clickThrough),
                 choices: onOffChoices(fallback: inherited.clicksThrough(settings: settings.clickThroughLayers)),
                 about: About.clickThrough
@@ -257,6 +264,12 @@ struct SiteSettingsForm: View {
         let fallback = inherited.fullScreen(settings: settings.fullScreenPlayer)
         return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
             + FullScreenPlayer.allCases.map { ($0.localizedName, Optional($0)) }
+    }
+
+    private var videoStartChoices: [(String, VideoStart?)] {
+        let fallback = inherited.videoStart(settings: settings.videoStart)
+        return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
+            + VideoStart.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
@@ -565,6 +578,7 @@ struct WebsiteSettingsView: View {
         case .referrer: String(localized: "Referrer")
         case .tabSwitch: String(localized: "When You Switch Tabs")
         case .fullScreen: String(localized: "Full-Screen Player")
+        case .videoStart: String(localized: "When You Start a Video")
         case .clickThrough: String(localized: "Let Clicks Through")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")

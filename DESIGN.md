@@ -809,7 +809,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 9. Request Desktop Website
 10. Pointer Mode for this site: Smart Focus, Pointer, Click Only
 11. Website Settings (opens the full panel: pop-ups, autoplay,
-    JavaScript, the player, site data)
+    JavaScript, the players, site data)
 
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
@@ -826,6 +826,15 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
+- **The video rows sit together in the panel's Page section**, in this
+  order: Full-Screen Player (what the site's full-screen button opens),
+  then When You Start a Video (owner, 2026-11-15): Default, Play in the
+  Page or Open the Native Player. The same two rows, without Default, sit
+  together in Settings > General. The row names say when it happens, as
+  When You Switch Tabs does, and the choices say what happens; the
+  "about" line names what stays in the page (muted loops, small previews,
+  recognized ads). Turkish: Video Başlatınca, Sayfada Oynat, Yerleşik
+  Oynatıcıyı Aç.
 - **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
