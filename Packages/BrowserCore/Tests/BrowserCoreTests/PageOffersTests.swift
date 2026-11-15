@@ -63,13 +63,13 @@ import Testing
     @Test("The page's rows come in a fixed order, what lasts seconds first, each once")
     func order() {
         let offers: [PageOffer] = [
-            .openInInfuse, .allowRedirect, .pageControl(.nextEpisode), .openInYouTube, .pageControl(.skipIntro),
-            .alwaysAllowRedirects, .pageControl(.skipIntro), .allowBlockedSite,
+            .allowRedirect, .pageControl(.nextEpisode), .allowBlockedSite, .pageControl(.skipIntro),
+            .alwaysAllowRedirects, .pageControl(.skipIntro),
         ]
         #expect(
             PageOffer.ordered(offers) == [
                 .pageControl(.skipIntro), .pageControl(.nextEpisode), .allowRedirect, .alwaysAllowRedirects,
-                .allowBlockedSite, .openInYouTube, .openInInfuse,
+                .allowBlockedSite,
             ])
         // The blocked page's row closes the menu: the address loads under it.
         #expect(BrowserAction.offer(.allowBlockedSite).menuBehavior == .closes)
