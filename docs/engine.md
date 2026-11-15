@@ -5525,21 +5525,48 @@ the page can neither see it nor forge its answers.
 
 Read Aloud reads the Reader article with the system's voices
 (`ReadAloudPlayer`, `AVSpeechSynthesizer`), one utterance per heading,
-paragraph, list item, quotation or caption (`ReaderScript.paragraphs`),
-with the viewer's Spoken Content settings where tvOS has them
-(`prefersAssistiveTechnologySettings`). The block being read gets the
-accent's wash and scrolls into view when it is not on screen in full
-(`ReaderScript.mark`).
+paragraph, list item, quotation or caption (`ReaderScript.paragraphs`).
+The block being read gets the accent's wash and scrolls into view when it
+is not on screen in full (`ReaderScript.mark`).
 
 - **The language** is the page's `lang` unless the system's language
   detector is at least 90% sure of another one in the text; with no `lang`,
   the detector's; else the app's (`ReadAloudVoice.language`). Pages built
   from a template often keep `lang="en"` over another language.
-- **The voice** is one for that language and region, then that language in
-  the viewer's region, then any region, the better quality first
-  (`ReadAloudVoice.choose`). With no voice for the language it does not read
-  and says "This Apple TV has no voice for Turkish": an English voice reads
-  Turkish as noise.
+- **The voice** is the one chosen for the language in Settings > Reading >
+  Voices, while the Apple TV still has it. Otherwise it is Best Available:
+  premium, then enhanced, then default quality; among equals the page's
+  region, then the viewer's region, then the system's own default for the
+  language (Samantha for English) (`ReadAloudVoice.choose`). Quality comes
+  before region (owner, 2026-11-15: "the voice is pretty bad"), so an
+  enhanced British voice reads an American page. Novelty voices (Bubbles,
+  Zarvox) are never picked or listed. The log names the voice, its quality,
+  whether it was chosen or Best Available, and the speed. With no voice for
+  the language it does not read and says "This Apple TV has no voice for
+  Turkish": an English voice reads Turkish as noise.
+- **Settings > Reading > Read Aloud** (`ReadAloudVoicesView`,
+  `SettingsView.readAloudSection`): Voices, a choice row per language the
+  Apple TV has voices for, its own language first, each Best Available or
+  one of its voices, named with the region where the language has several
+  ("Daniel, United Kingdom") and the quality where it is better than
+  default ("Ava (Premium)"); Play/Pause on a row plays that language's
+  sample. The Form takes the press, not the row: `onPlayPauseCommand` on a
+  row inside a `Form` never fired in the simulator, so the Form's handler
+  plays the sample for the row that has focus (`@FocusState`). Speed: 0.8×, 0.9×, Normal, 1.1×, 1.25×, 1.5× (`ReadAloudSpeed`).
+  Play Sample reads a sentence in the Apple TV's language with its voice
+  and speed. The choices are the profile's (`settings.readAloudVoices`, by
+  language; `settings.readAloudSpeed`, in percent). A backup carries the
+  speed, not the voices, which name this Apple TV's downloads. The phone's
+  Settings has Read Aloud Speed under Reading and a Read Aloud Voices
+  section of `readAloudVoice.<language>` items (`SettingsDescription`).
+- **Speed is not the rate.** `AVSpeechUtterance.rate` runs from 0 to 1 with
+  0.5 natural; it slows little below and speeds up steeply above. Rendered
+  with `write` in the simulator, one sentence took 6.81 s at 0.5, 8.16 s at
+  0.30, 7.48 s at 0.40, 6.31 s at 0.52, 5.51 s at 0.54 and 4.53 s at 0.59,
+  so the steps use those rates for 0.8×, 0.9×, 1.1×, 1.25× and 1.5×.
+- **VoiceOver.** While VoiceOver is on, its voice and rate win over Best
+  Available and Normal (`prefersAssistiveTechnologySettings`), but not over
+  a voice or speed chosen in Settings.
 - **It stops** when Reader closes, the tab shows another page, another tab
   is shown or the tab closes. The synthesizer keeps its own audio session
   (`usesApplicationAudioSession = false`), so the page media's session,
@@ -5568,6 +5595,25 @@ was read with the Turkish voice (`Read Aloud: 17 blocks in tr, voice
 tr-TR`). On en.wikipedia.org (Lighthouse) and a BBC News article Reader
 showed the title, byline, text and pictures without the sites' menus,
 banners and related links.
+
+**The voices tvOS offers apps** (2026-11-15). In the tvOS 27.2 simulator
+`speechVoices()` lists 68 voices in 39 languages, every one default quality
+(`com.apple.voice.super-compact.*`): 25 English (Samantha, Fred, Junior,
+Kathy and Ralph in American English, Daniel, Karen, Moira, Rishi and Tessa
+in other regions, and 15 novelty voices), one Turkish (Yelda). Before this
+change Read Aloud took the first listed voice among equals, which happened
+to be Samantha super-compact. The simulator's Settings has no VoiceOver and
+no Spoken Content, so no voice can be downloaded there. On an Apple TV,
+Apple's tvOS guide gives Settings > Accessibility > VoiceOver > Voice
+(Turkish: Ayarlar > Erişilebilirlik > VoiceOver > Ses), where choosing a
+voice downloads it. Whether tvOS then offers that voice to apps, as iOS
+does, is not verified on a real Apple TV: Voices lists every voice apps
+get, so the list itself shows it. tvOS has no Spoken Content page. The
+API has premium (tvOS 16) and Personal Voice (tvOS 17) on tvOS, but
+Personal Voice is recorded on iOS and macOS only, and no Siri or neural
+voice is open to apps through `AVSpeechSynthesizer` on iOS or tvOS
+(developer forum reports; the `siri_*` identifiers some iOS versions
+leaked are gone since iOS 18.6 or 26).
 
 ## Scroll position
 
