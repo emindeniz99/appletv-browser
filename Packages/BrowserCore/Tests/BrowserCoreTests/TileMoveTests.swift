@@ -76,28 +76,32 @@ import Testing
     }
 }
 
-/// The carried tile's jiggle (DESIGN.md, Edit in place): small and quick, and still under Reduce
-/// Motion.
+/// The carried tile's jiggle (DESIGN.md, Edit in place): calm enough to watch from the couch (the
+/// iPhone's 2° at four cycles a second was too much on the TV, owner 2026-11-15), and still under
+/// Reduce Motion.
 @Suite struct TileJiggleTests {
-    @Test("It turns about 2 degrees either way and shakes 1 point, no more")
+    @Test("It turns about 1 degree either way and shakes half a point, no more")
     func amplitude() {
         var largest = 0.0
+        var largestShake = 0.0
         for step in 0..<1000 {
             let pose = TileJiggle.pose(at: Double(step) / 1000, reduceMotion: false)
             largest = max(largest, abs(pose.angle))
-            #expect(abs(pose.x) <= 1 && abs(pose.y) <= 1)
+            largestShake = max(largestShake, abs(pose.x), abs(pose.y))
         }
-        #expect(abs(largest * 180 / .pi - 2.02) < 0.05)
+        #expect(abs(largest * 180 / .pi - 1.01) < 0.05)
+        #expect(abs(largestShake - 0.5) < 1e-9)
     }
 
-    @Test("A cycle is a quarter of a second and repeats")
+    @Test("A cycle is half a second, twice as slow as the iPhone's, and repeats")
     func period() {
-        for time in [0.0, 0.03, 0.11, 0.2] {
+        #expect(TileJiggle.period == 0.5)
+        for time in [0.0, 0.03, 0.11, 0.2, 0.37] {
             let first = TileJiggle.pose(at: time, reduceMotion: false)
             let next = TileJiggle.pose(at: time + TileJiggle.period, reduceMotion: false)
             #expect(abs(first.angle - next.angle) < 1e-9 && abs(first.x - next.x) < 1e-9)
         }
-        #expect(TileJiggle.pose(at: 0.125, reduceMotion: false).angle > 0)
+        #expect(TileJiggle.pose(at: 0.25, reduceMotion: false).angle > 0)
         #expect(TileJiggle.pose(at: 0, reduceMotion: false).angle < 0)
     }
 

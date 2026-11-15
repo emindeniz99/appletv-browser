@@ -1168,11 +1168,13 @@ ROADMAP's Later list.
   where it was. Each step is saved, so iCloud and the phone see the new
   order.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide
-  says the app being moved jiggles (owner, 2026-11-15): about 2° either
-  way and a 1 pt shake, four times a second. tvOS publishes no numbers
-  for its own; these are the iPhone Home Screen's, as measured and
-  published by others (`TileJiggle`). Under Reduce Motion nothing
-  jiggles and the arrows on the held tile say it is lifted.
+  says the app being moved jiggles (owner, 2026-11-15): about 1° either
+  way and a 0.5 pt shake, twice a second. tvOS publishes no numbers
+  for its own. The iPhone Home Screen's, as measured and published by
+  others (2°, 1 pt, four times a second), were too strong from the
+  couch (owner, on the TV, 2026-11-15), so it is half of each at half
+  the speed (`TileJiggle`). Under Reduce Motion nothing jiggles and the
+  arrows on the held tile say it is lifted.
 - **Move replaces Move to Front.** Up and Left take a tile to the front
   in a few presses, and Move puts it anywhere.
 - **VoiceOver** hears "Moving" and how to go on when Move lifts a tile,
