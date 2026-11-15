@@ -21,7 +21,7 @@ import sys
 import time
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "build", "test-pages")
@@ -127,6 +127,7 @@ def index(handler, query):
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
             ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
+            ("/vision?kind=canvas", "Targets smart focus cannot read: a game menu on a canvas (?kind=image: pictures of text; webgl: a WebGL player's controls; small: the menu at a third of the size)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -2035,6 +2036,98 @@ def links_player_frame(handler, query):
         "<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-id]');"
         "if(t){parent.postMessage({linkClicked:t.getAttribute('data-id')},'*')}});</script></body></html>"
     )
+
+
+@route("/vision")
+def vision(handler, query):
+    # Pages smart focus cannot read (docs/research/2026-11-16-vision-smart-focus.md): every target
+    # is drawn, not marked up, and each takes its clicks through addEventListener, with no role,
+    # tabindex, onclick attribute or pointer cursor, so `linkTargets` finds nothing on it.
+    # ?kind=canvas: a game menu drawn on one 2D canvas (four buttons, a title and a score line
+    # that are not buttons). ?kind=image: four buttons that are pictures of text (SVG <img>), and a
+    # paragraph of plain text with no links. ?kind=webgl: a player whose picture and control bar
+    # (Play, Subtitles, Audio, Skip Intro, Next Episode) are one WebGL canvas, the bar drawn from a
+    # texture. ?kind=small: the canvas menu at a third of the size (labels about 12 px high).
+    # The title reads `Vision clicked=<name> clicks=<n>`; `/beacon?vision=` logs each click.
+    kind = query.get("kind", ["canvas"])[0]
+    report = (
+        "var clicks = 0;"
+        "function hit(name) { clicks++; document.title = 'Vision clicked=' + name + ' clicks=' + clicks;"
+        " fetch('/beacon?vision=' + encodeURIComponent(name)); }"
+        "document.title = 'Vision clicked=none clicks=0';"
+    )
+    menu = (
+        "function drawMenu(c, s) { var x = c.getContext('2d'); x.fillStyle = '#123'; x.fillRect(0, 0, c.width, c.height);"
+        " x.fillStyle = '#fff'; x.font = 'bold ' + (64 * s) + 'px sans-serif'; x.fillText('Space Garden', 60 * s, 110 * s);"
+        " x.font = (26 * s) + 'px sans-serif'; x.fillStyle = '#9ab'; x.fillText('Level 3   Score 12 400', 60 * s, 160 * s);"
+        " var names = ['Play', 'Options', 'High Scores', 'Quit'], boxes = [];"
+        " for (var i = 0; i < names.length; i++) { var bx = 60 * s, by = (210 + i * 110) * s, bw = 420 * s, bh = 84 * s;"
+        "  x.fillStyle = '#2a6'; x.fillRect(bx, by, bw, bh); x.fillStyle = '#fff'; x.font = (36 * s) + 'px sans-serif';"
+        "  x.fillText(names[i], bx + 30 * s, by + 55 * s); boxes.push([bx, by, bw, bh, names[i]]); }"
+        " c.addEventListener('click', function(e) { var r = c.getBoundingClientRect(), px = (e.clientX - r.left) * c.width / r.width,"
+        "  py = (e.clientY - r.top) * c.height / r.height;"
+        "  for (var k = 0; k < boxes.length; k++) { var b = boxes[k];"
+        "   if (px >= b[0] && px <= b[0] + b[2] && py >= b[1] && py <= b[1] + b[3]) { hit(b[4]); return; } } hit('canvas'); }); }"
+    )
+    if kind in ("canvas", "small"):
+        scale = 1 if kind == "canvas" else 0.34
+        width, height = round(1200 * scale), round(680 * scale)
+        body = (
+            f'<canvas id=c width={width} height={height} style="display:block; width:{width}px; height:{height}px"></canvas>'
+            f"<script>{report}{menu}drawMenu(document.getElementById('c'), {scale});</script>"
+        )
+    elif kind == "image":
+        def button(name, fill):
+            svg = (
+                "<svg xmlns='http://www.w3.org/2000/svg' width='360' height='96'>"
+                f"<rect width='360' height='96' rx='20' fill='{fill}'/>"
+                "<text x='180' y='62' font-family='sans-serif' font-size='38' fill='white' text-anchor='middle'>"
+                f"{name}</text></svg>"
+            )
+            return f'<img data-name="{name}" alt="" width=360 height=96 style="margin:14px" src="data:image/svg+xml,{quote(svg)}">'
+
+        body = (
+            "<div id=row>"
+            + button("Sign Up", "#c33") + button("Watch Trailer", "#36c") + button("Continue", "#383") + button("Settings", "#555")
+            + "</div><p>A paragraph of plain text with no links in it, so the only things to press are the pictures above.</p>"
+            f"<script>{report}document.querySelectorAll('#row img').forEach(function(i) {{"
+            " i.addEventListener('click', function() { hit(i.getAttribute('data-name')); }); });</script>"
+        )
+    elif kind == "webgl":
+        body = (
+            '<canvas id=g width=1600 height=800 style="display:block; width:1600px; height:800px"></canvas>'
+            "<script>" + report + "var g = document.getElementById('g'), gl = g.getContext('webgl');"
+            "var bar = document.createElement('canvas'); bar.width = 1600; bar.height = 120; var b = bar.getContext('2d');"
+            "b.fillStyle = 'rgba(0,0,0,0.75)'; b.fillRect(0, 0, 1600, 120); b.fillStyle = '#fff'; b.font = '34px sans-serif';"
+            "var names = ['Play', 'Subtitles', 'Audio', 'Skip Intro', 'Next Episode'], xs = [40, 220, 460, 900, 1260];"
+            "for (var i = 0; i < names.length; i++) { b.fillText(names[i], xs[i], 72); }"
+            "b.fillStyle = '#e33'; b.fillRect(40, 100, 600, 6);"
+            "var vs = 'attribute vec2 p; varying vec2 v; void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0, 1); }';"
+            "var fs = 'precision mediump float; varying vec2 v; uniform sampler2D t; uniform float time;"
+            " void main() { vec4 film = vec4(0.2 + 0.2 * sin(time + v.x * 6.0), 0.3, 0.5 + 0.3 * v.y, 1.0);"
+            " vec4 c = v.y < 0.15 ? texture2D(t, vec2(v.x, 1.0 - v.y / 0.15)) : vec4(0.0);"
+            " gl_FragColor = mix(film, vec4(c.rgb, 1.0), c.a); }';"
+            "function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }"
+            "var prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));"
+            "gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);"
+            "var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);"
+            "gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);"
+            "var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);"
+            "var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);"
+            "gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);"
+            "gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);"
+            "gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bar);"
+            "var timeLoc = gl.getUniformLocation(prog, 'time');"
+            "function frame(t) { gl.uniform1f(timeLoc, t / 1000); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); requestAnimationFrame(frame); }"
+            "requestAnimationFrame(frame);"
+            "g.addEventListener('click', function(e) { var r = g.getBoundingClientRect(), px = (e.clientX - r.left) * 1600 / r.width,"
+            " py = (e.clientY - r.top) * 800 / r.height; if (py < 680) { hit('picture'); return; }"
+            " for (var k = names.length - 1; k >= 0; k--) { if (px >= xs[k] - 10) { hit(names[k]); return; } } hit('bar'); });"
+            "</script>"
+        )
+    else:
+        body = "<p>Unknown kind.</p>"
+    return page("Vision", body)
 
 
 @route("/article")
