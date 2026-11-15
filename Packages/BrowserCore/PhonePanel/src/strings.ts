@@ -295,7 +295,7 @@ const en = {
   pinHint: 'Each digit goes to the TV encrypted and fills the same dots there.',
   phoneLocked: 'This phone is locked',
   phoneLockedText: '{0} has a PIN. Type it here to use this phone with the TV.',
-  phoneLockedHint: 'The PIN unlocks this phone only, until the TV locks again or opens another profile.',
+  phoneLockedHint: 'The PIN unlocks this phone, and the TV too if it waits for it, until the TV locks again or opens another profile.',
   pinClear: 'Clear',
   // Notices from the TV (`notice` codes)
   sent: 'Sent',
@@ -987,7 +987,7 @@ const tr: Record<Key, string> = {
   pinHint: 'Her rakam TV’ye şifreli gider ve oradaki noktaları doldurur.',
   phoneLocked: 'Bu telefon kilitli',
   phoneLockedText: '{0} profilinin PIN’i var. Bu telefonu TV ile kullanmak için PIN’i buraya girin.',
-  phoneLockedHint: 'PIN yalnızca bu telefonun kilidini açar; TV yeniden kilitlenene veya başka bir profil açılana kadar.',
+  phoneLockedHint: 'PIN bu telefonun kilidini, TV de bekliyorsa onunkini de açar; TV yeniden kilitlenene veya başka bir profil açılana kadar.',
   pinClear: 'Temizle',
   sent: 'Gönderildi',
   opened: 'TV’de açıldı',
