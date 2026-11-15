@@ -1,6 +1,6 @@
 # A page could open an install sheet with Install in focus
 
-Status: open
+Status: fixed (56c2a93e)
 
 Found by the publishing checks before the repository goes public, by
 reading the code; the first part is reproduced by

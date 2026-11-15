@@ -1,6 +1,6 @@
 # `@connect self` took the page's address from the message
 
-Status: open
+Status: fixed (b83acac6)
 
 Found by the publishing checks before the repository goes public, by
 reading the code, and confirmed in `UserscriptBridgeTests`.

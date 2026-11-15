@@ -1,6 +1,6 @@
 # A page could take a userscript's GM bridge, with requests and cookies
 
-Status: open
+Status: fixed (a3f7690d)
 
 Found by the publishing checks before the repository goes public, by
 reading the code, and confirmed in `UserscriptTests`.

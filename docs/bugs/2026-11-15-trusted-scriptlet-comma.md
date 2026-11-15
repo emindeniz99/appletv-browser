@@ -1,6 +1,6 @@
 # A block list could run trusted scriptlets by putting a comma before the name
 
-Status: open
+Status: fixed (a7bcd144)
 
 Found by the publishing checks before the repository goes public, by
 reading the code, then reproduced by `ScriptletTrustTests` in
