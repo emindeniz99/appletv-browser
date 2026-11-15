@@ -7,7 +7,6 @@
 //
 
 import BrowserCore
-import SwiftUI
 import UIKit
 
 final class CursorView: UIView {
@@ -506,47 +505,67 @@ final class ToastView: UIView {
     }
 }
 
-/// The chrome's surface for the UIKit chrome that floats over the page (the reading pill and toasts):
-/// SwiftUI's `chromeSurface` in a hosting view, so it is the same glass as the toolbar's, with the same
-/// tint, edge and Reduce Transparency look, and follows the appearance, the contrast and the Design
-/// Options by itself (design stage 7 part B: three greys). The scheme is pinned to the app's
-/// appearance: Liquid Glass adapts a small piece to what is behind it. The Design Options' lighter
-/// glass does not reach it (`Theme.chromeTint`).
+/// The chrome's surface for the UIKit chrome that floats over the page (the reading pill and toasts),
+/// a capsule: the UIKit side of `chromeSurface`. The system's glass with the chrome's tint (never the
+/// Design Options' lighter one: here the tint alone carries the text), a `hairline` edge
+/// (`hairline-contrast`, 2 pt, under Increase Contrast), `chrome-opaque` or `surface-private` under
+/// Reduce Transparency, and in Light the `shadow-chrome` shadow.
+///
+/// It is UIKit, not SwiftUI's surface in a hosting controller outside the view controller tree: that
+/// rendered the same grey and is the less usual setup. Over a white page in Dark the pill and the toast
+/// read lighter than the toolbar (#757575 against #3A3A3A), with the scheme pinned or not (DESIGN.md,
+/// Colors).
 final class ChromeBackdropView: UIView {
-    private let host = UIHostingController(rootView: ChromeBackdrop(isPrivate: false, scheme: .dark))
+    private let glass = UIVisualEffectView(effect: nil)
 
     /// A private tab's chrome takes the private grey (DESIGN.md, Private browsing).
     var isPrivate = false {
-        didSet { if oldValue != isPrivate { update() } }
+        didSet { if oldValue != isPrivate { restyle() } }
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        host.safeAreaRegions = []
-        host.view.backgroundColor = .clear
-        host.view.frame = bounds
-        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(host.view)
-        update()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ChromeBackdropView, _) in view.update() }
+        glass.frame = bounds
+        glass.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        glass.clipsToBounds = true
+        glass.layer.cornerCurve = .continuous
+        addSubview(glass)
+        layer.cornerCurve = .continuous
+        restyle()
+        registerForTraitChanges(Theme.colorTraits) { (view: ChromeBackdropView, _) in view.restyle() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(restyle), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    private func update() {
-        let style = traitCollection.userInterfaceStyle
-        host.overrideUserInterfaceStyle = style
-        host.rootView = ChromeBackdrop(isPrivate: isPrivate, scheme: style == .light ? .light : .dark)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let radius = bounds.height / 2
+        layer.cornerRadius = radius
+        glass.layer.cornerRadius = radius
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
     }
-}
 
-private struct ChromeBackdrop: View {
-    let isPrivate: Bool
-    let scheme: ColorScheme
-
-    var body: some View {
-        Color.clear.chromeSurface(Capsule(), isPrivate: isPrivate, followsGlassOption: false)
-            .environment(\.colorScheme, scheme)
+    @objc private func restyle() {
+        let traits = traitCollection
+        if UIAccessibility.isReduceTransparencyEnabled {
+            glass.effect = nil
+            glass.backgroundColor = Theme.uiColor(isPrivate ? .surfacePrivate : .chromeOpaque)
+        } else {
+            let effect = UIGlassEffect(style: .regular)
+            effect.tintColor = Theme.uiColor(Theme.chromeTint(isPrivate: isPrivate, followsGlassOption: false))
+            glass.effect = effect
+            glass.backgroundColor = .clear
+        }
+        layer.borderColor = Theme.cgColor(.hairline, for: traits)
+        layer.borderWidth = traits.increasedContrast ? 2 : 1
+        let light = traits.designAppearance == .light
+        layer.shadowColor = Theme.cgColor(.shadowChrome, for: traits)
+        layer.shadowOpacity = light ? 1 : 0
+        layer.shadowRadius = 10
+        layer.shadowOffset = CGSize(width: 0, height: 6)
     }
 }

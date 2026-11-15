@@ -496,8 +496,8 @@ Rules:
 - **One tint for all the chrome over a page** (design stage 7 part B): the
   toolbar and its name chip, the page menu, Share, the sidebar, the reading
   pill, toasts and the sidebar's hint draw the same glass with the same
-  tint (`Theme.chromeTint`, `chromeSurface`; the UIKit pill and toast host
-  it in `ChromeBackdropView`). Before, they drew three different greys
+  tint (`Theme.chromeTint`; `chromeSurface` in SwiftUI, `ChromeBackdropView`
+  for the UIKit pill and toast). Before, they drew three different greys
   over one page (design check of stage 6a). Two remain in the 27.2
   simulator: over a white page in Dark the pill and the toast read lighter
   (about `#777`) than the toolbar and the menus (about `#3A3A3A`) with the

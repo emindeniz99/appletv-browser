@@ -1027,8 +1027,8 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   start page, where the dark tint on the dark backdrop left it no visible
   body and untinted glass little more (1.17:1). Since
   design stage 7 part B every chrome surface draws through one helper,
-  `chromeSurface`, which the UIKit pill and toast host in
-  `ChromeBackdropView`: the one tint (`Theme.chromeTint`), a `hairline` edge
+  `chromeSurface`, or its UIKit twin `ChromeBackdropView` for the pill and
+  the toast: the one tint (`Theme.chromeTint`), a `hairline` edge
   (`hairline-contrast`, 2 pt, under Increase Contrast) and, under Reduce
   Transparency, `chrome-opaque` in place of the glass. The toolbar is three
   glass groups by default and one capsule as the other Design Option

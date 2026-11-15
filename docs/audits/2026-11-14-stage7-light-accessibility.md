@@ -197,8 +197,8 @@ Settings pages are right (value under label, picture dropped).
   the page menu, `ChromeGlass`, the hint.
   **Part B: fixed.** The chrome draws `chrome-opaque` (`surface-private`
   in a private tab) with a `hairline` edge instead of the system's opaque
-  glass (`chromeSurface`, hosted by the UIKit pill and toast in
-  `ChromeBackdropView`).
+  glass (`chromeSurface`, and `ChromeBackdropView` for the UIKit pill and
+  toast).
 - R2 (unreadable focus). As L2 (white platter on `#F5F5F5`, 1.1:1).
   **Left for part B.** **Part B: fixed** as L2: the platter's edge and
   shadow, on `chrome-opaque`.
