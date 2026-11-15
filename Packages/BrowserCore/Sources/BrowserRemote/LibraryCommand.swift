@@ -3,8 +3,8 @@
 //  BrowserRemote
 //
 //  The phone's Library (docs/remote.md, The Library on the phone): what it reads (`lib`, answered
-//  to that phone only) and the edits of bookmarks (`bm`), history (`hist`) and Website Settings
-//  (`web`). An edit of many items is one command with a list of ids, applied together on the TV.
+//  to that phone only) and the edits of bookmarks (`bm`), Save for Later (`saved`), history
+//  (`hist`) and Website Settings (`web`). An edit of many items is one command with a list of ids, applied together on the TV.
 //  Everything is checked here, as in `RemoteCommand`: ids are UUIDs, lists have a length limit,
 //  text is one line.
 //
@@ -21,6 +21,13 @@ public enum LibraryCommand: Sendable, Equatable {
     case history(query: String, from: Int, count: Int)
     /// Every site with a setting of its own (`lib` with `op: websites`).
     case websites
+    /// Every page of Save for Later, newest saved first (`lib` with `op: saved`).
+    case savedPages
+
+    /// Delete pages from Save for Later (`saved` with `op: delete`).
+    case deleteSaved([UUID])
+    /// Mark as Read (`on`) or Mark as Unread (`saved` with `op: read`).
+    case markSaved([UUID], read: Bool)
 
     /// A typed address as a bookmark, or a favourite (`bm` with `op: add`); the TV reads the
     /// address as the address bar does, and an empty title becomes the site's name.
@@ -73,6 +80,7 @@ public enum LibraryCommand: Sendable, Equatable {
             switch op {
             case "bookmarks": self = .bookmarks
             case "websites": self = .websites
+            case "saved": self = .savedPages
             case "history":
                 let query = message["q"] == nil ? "" : RemoteCommand.text(message["q"])
                 let from = message["from"] == nil ? 0 : Self.integer(message["from"])
@@ -108,6 +116,16 @@ public enum LibraryCommand: Sendable, Equatable {
                 case "all": self = .deleteAllBookmarks(favoritesOnly: false)
                 default: return nil
                 }
+            default: return nil
+            }
+        case "saved":
+            switch op {
+            case "delete":
+                guard let ids = Self.ids(message["ids"]) else { return nil }
+                self = .deleteSaved(ids)
+            case "read":
+                guard let ids = Self.ids(message["ids"]), let on = Self.bool(message["on"]) else { return nil }
+                self = .markSaved(ids, read: on)
             default: return nil
             }
         case "hist":
@@ -207,12 +225,15 @@ public struct LibraryRevisions: Codable, Sendable, Equatable {
     public var websites: Int
     /// The add-ons and site rules (`AddOnCommand.list`).
     public var addOns: Int
+    /// Save for Later.
+    public var saved: Int
 
-    public init(bookmarks: Int, history: Int, websites: Int, addOns: Int = 0) {
+    public init(bookmarks: Int, history: Int, websites: Int, addOns: Int = 0, saved: Int = 0) {
         self.bookmarks = bookmarks
         self.history = history
         self.websites = websites
         self.addOns = addOns
+        self.saved = saved
     }
 }
 
@@ -227,6 +248,8 @@ public enum LibraryNotice {
     public static let bookmarkExists = "bookmark-exists"
     /// The typed text is not a web address the TV keeps.
     public static let bookmarkInvalid = "bookmark-invalid"
+    /// None of the saved pages named is there any more.
+    public static let savedGone = "saved-gone"
     /// None of the history entries named is there any more.
     public static let historyGone = "history-gone"
     /// Done: Clear took what it said.
@@ -240,7 +263,7 @@ public enum LibraryNotice {
 
     public static let done: Set<String> = [bookmarkAdded, historyCleared, websitesReset, BookmarkNotice.added]
     public static let all = [
-        bookmarkAdded, bookmarkGone, bookmarkExists, bookmarkInvalid, historyGone, historyCleared, siteGone,
-        websitesReset, guest,
+        bookmarkAdded, bookmarkGone, bookmarkExists, bookmarkInvalid, savedGone, historyGone, historyCleared,
+        siteGone, websitesReset, guest,
     ]
 }

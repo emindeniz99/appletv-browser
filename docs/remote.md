@@ -1016,7 +1016,7 @@ a profile switch drops it (`import-gone`).
   `duplicates` and is not added. New bookmarks go after the others, in
   the file's order.
 - They are added while the bookmarks fit their share of the defaults
-  budget, 1,500 and 328 KB ([`storage.md`](storage.md#the-keep-suites-shares));
+  budget, 10,000 and 304 KB ([`storage.md`](storage.md#the-keep-suites-shares));
   the rest count as `full` and the panel says "Skipped, storage full".
   Nothing saved is changed or dropped.
 
@@ -1038,17 +1038,19 @@ without room; never an address or a title from a file.
 Tabs > Library (owner, 2026-11-10; branch `feat/phone-library`) is for
 the edits that are slow or impossible with a Siri Remote: many items at
 once, typed addresses, search. The sheet opens on a root list, Favorites,
-Bookmarks, History, Websites, Settings and Add-ons, and each row pushes its page, with Back
+Bookmarks, Save for Later, History, Websites, Settings and Add-ons, and each row pushes its page, with Back
 in the sheet's header; it starts at the root each time it opens. The rows
 are one list in `Library.tsx` (`PAGES`): a new row is one more entry.
 
 **Reading.** The TV answers each read to the phone that asked, never in
 the broadcast state: `{"t":"lib","op":"bookmarks","items":[{"id","title",
 "url","fav"}]}` (every bookmark, in the TV's order), `{"t":"lib","op":
+"saved","items":[{"id","title","url","read","at"}]}` (every page of Save for
+Later, newest saved first; `at` is when it was saved), `{"t":"lib","op":
 "history","q","from","more","items":[{"id","title","url","at"}]}` (`at`
 in seconds since 1970) and `{"t":"lib","op":"websites","items":[{"site",
 "set":[{"k","v"}]}]}`. The state carries `"library": {"bookmarks",
-"history","websites"}`, numbers that change when a list changes on the
+"saved","history","websites"}`, numbers that change when a list changes on the
 TV, whoever changed it (the bookmarks' and history's revisions in
 `LibraryStore`, a hash of the per-site lists); an open page asks for its
 list again then, after a profile switch and when the connection comes
@@ -1067,7 +1069,7 @@ Private tabs write no history, so they never appear.
 favourite or it is not, and the Favorites page is the bookmarks marked
 so, in the start page's order. Both pages search the list on the phone
 (title and address, case and accents ignored; the list is whole, held to
-the bookmarks' 328 KB share). Each row opens its page on the TV with a
+the bookmarks' 304 KB share). Each row opens its page on the TV with a
 tap; its menu has Open in New Tab, Edit…, Make Favorite or Remove from
 Favorites, and Delete (after a question).
 
@@ -1104,6 +1106,18 @@ selection goes in commands of 300. The TV makes the change against the
 bookmarks as they are (`BookmarkBatch` in BrowserCore), sets them once
 (`LibraryStore.apply`) and saves at once, so the start page shows it at
 once. Ids that are gone are left out; when none is left, `bookmark-gone`.
+
+**Save for Later.** The profile's saved pages
+([`storage.md`](storage.md#save-for-later)), whole, newest saved first,
+searched on the phone as the bookmarks are; an unread page says Unread
+under its title. A tap opens the page in the tab on screen and marks it
+read, as opening it from the TV's list does; the row's menu has Open in
+New Tab, Mark as Read or Mark as Unread, and Delete (after a question).
+Show Unread hides the read pages. Select marks many as read or deletes
+them (`{"t":"saved","op":"read","ids","on"}`, `{"t":"saved","op":"delete",
+"ids"}`, at most 300 ids each, `LibraryCommand`); ids that are all gone
+answer `saved-gone`. Pages are saved on the TV, from Share; the phone adds
+none. Guest answers `guest-library`.
 
 **History.** The profile's whole history, in the store. The TV searches
 title and address (case and diacritics ignored, `BrowserStore.historyPage`)
