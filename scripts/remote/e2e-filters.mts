@@ -164,14 +164,16 @@ export async function checkFilters({ page, watcher, check, sim }: {
       }
       return false;
     };
-    /** The question's button `id` with the TV's remote: Right until it has focus, then Select. */
+    /** The question's button `id` with the TV's remote: Right (Allow) or Left (Don't Allow) until
+     *  it has focus, then Select. Don't Allow has focus when the question opens. */
     const remote = async (id: string) => {
-      for (let i = 0; i < 4; i++) {
+      const toward = id.endsWith('.allow') ? '79' : '80';
+      for (let i = 0; i < 6; i++) {
         if ((await ui()).includes(`focus: [${id}]`)) {
           execFileSync('axe', ['key', '40', '--udid', sim], { stdio: 'ignore' });
           return true;
         }
-        execFileSync('axe', ['key', '79', '--udid', sim], { stdio: 'ignore' });
+        execFileSync('axe', ['key', toward, '--udid', sim], { stdio: 'ignore' });
         await sleep(400);
       }
       return false;

@@ -127,6 +127,9 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     }
     return false;
   };
+  /** Waits until the TV's sheet has gone from the screen: while it closes, the TV still refuses
+   *  the phones' commands (`busy`), a reload of the test page included. */
+  const sheetGone = () => agent({ t: 'ui' }, (text) => !text.includes('[tvOnly.installSheet.'));
   /** What a paired phone can do about the TV's sheet: list its buttons, press them (`ctl`, Select,
    *  agent access). Every one must fail while the sheet stays up. The phone reads nothing else
    *  meanwhile: every command but agent access answers `busy`. */
@@ -195,6 +198,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
       pressedInstall && installed !== null && !!script && script.on && !script.edited, JSON.stringify(script));
     await click('#addOnStatusClose');
     if (!script) return;
+    await sheetGone();
     await load();
     check('it runs on the test page from the next load', await shows('script=v1'), title());
 
@@ -229,6 +233,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     const editedList = await until(list, (l) => ours(l)?.edited === true);
     check('Save Changes with the TV\'s remote saves it, marked edited',
       pressedSave && saved !== null && ours(editedList)?.edited === true);
+    await sheetGone();
     await load();
     check('the edited code runs on the test page from the next load', await shows('script=v2'), title());
     // Adding a host it may reach goes to the sheet as well; Cancel there changes nothing.
@@ -240,6 +245,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     const asks = await page.until("$live('#addOnStatus[data-phase=open]')", 10000);
     const pressedCancel = await remote('tvOnly.installSheet.cancel', true);
     const cancelled = await page.until("$live('#addOnStatus[data-phase=closed]')", 10000);
+    await sheetGone();
     await load();
     check('Save with a new @connect host opens the TV\'s sheet; Cancel there keeps the code as it was',
       asks !== null && pressedCancel && cancelled !== null && await shows('script=v2'), title());
