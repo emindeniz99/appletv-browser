@@ -305,6 +305,16 @@ Record the tvOS build (Settings > General > About) with every result.
     double `Play/Pause twice over page media: the toolbar`. In a profile
     with Hide What's Playing on, two presses only pause and play: record
     that it stays so.
+22f. **The link menu.** In a private tab on `/link-actions` (page 13i), in
+    smart focus: hold Select on Target one. The menu shows the link's
+    address and opens only once Select is let go; no row runs by itself.
+    Open in New Private Tab opens `Link target one` after the tab; Back
+    returns. With the pointer on the second link (its text in a shadow
+    root), hold Select: the same menu, `n=two`. On the script link and on
+    the button the hold switches the page as before. On a real site's
+    article list, hold Select on a headline: the address is the
+    article's. The phone's screen list shows the menu's rows and presses
+    one; over a private tab it shows no link name or address.
 
 ## Look and language
 

@@ -1366,7 +1366,7 @@ Where focus starts, and where it returns:
 | Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus; Left from the first control opens the sidebar | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
 | Up, a fresh swipe at the top | Raises the toolbar | | To the toolbar | | To the header | |
 | Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
-| Hold Select | Switches this page to the pointer; again, back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
+| Hold Select | On a link, the link's menu; elsewhere switches this page to the pointer, again back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
 | Play/Pause | To the toolbar, focus on the address | To the sidebar | To the toolbar | To the page | To the page | To the page |
 | Hold Play/Pause | The focused video in the native player (as today) | | | | | |
 | Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To the toolbar | Closes it | One level back |
@@ -1463,6 +1463,16 @@ gets.
   page to smart focus.
   Reason: when smart focus fails on a page, the pointer must be one
   gesture away, not three menus away.
+- **Hold Select on a link for its menu** (C5, 2026-11-16). Over an http
+  or https link, highlighted or under the pointer, the hold opens tvOS's
+  action sheet with the link's name and address: Open in New Tab, Open in
+  New Private Tab, Add Bookmark, Send to Phone, QR Code, and last the
+  switch the hold makes elsewhere (Use Pointer, Use Smart Focus). A
+  private tab offers only the private tab. The switch stays one hold and
+  one press away on a link, one hold anywhere else
+  ([`docs/remote-controls.md`](docs/remote-controls.md#link-actions)).
+  Reason: Safari's touch and hold on a link, and the long press TV users
+  asked for (comparison, C5).
 - **Pointer Mode in the page menu** is the lasting choice for a site:
   Smart Focus, Pointer or Click Only. Click Only is reached only there.
 - **The trial still settles the rest:** long text without links, custom
