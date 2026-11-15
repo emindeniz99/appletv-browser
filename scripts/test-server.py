@@ -2242,6 +2242,32 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 
+# unsafeWindow with GM_xmlhttpRequest: since 2026-11-15 such a script runs in its own world
+# (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). /userscripts/unsafe shows what it saw, and
+# how many reply hooks the page itself finds on its window (0 when the script is in its own world).
+UNSAFE_USERSCRIPT = """// ==UserScript==
+// @name         WB unsafeWindow Sample
+// @namespace    wb-test
+// @version      1.0
+// @match        http://*/userscripts/unsafe*
+// @grant        unsafeWindow
+// @grant        GM_xmlhttpRequest
+// @connect      self
+// @noframes
+// ==/UserScript==
+(function () {
+  var world = typeof unsafeWindow.pageSecret === 'undefined' ? 'own-world' : 'page-world';
+  var shared = unsafeWindow.document === document && !!document.getElementById('unsafe-box');
+  var done = function (xhr) {
+    var box = document.getElementById('unsafe-box');
+    if (box) { box.textContent = 'WB unsafeWindow Sample ran: ' + world + ', document ' + (shared ? 'shared' : 'apart') + ', xhr ' + xhr; }
+    fetch('/beacon?us=unsafe-' + world + '-' + (shared ? 'shared' : 'apart') + '-xhr-' + xhr);
+  };
+  GM_xmlhttpRequest({ url: '/userscripts/data.json', onload: function (r) { done(r.status); }, onerror: function () { done('error'); } });
+})();
+"""
+
+
 GM2_USERSCRIPT = """// ==UserScript==
 // @name         WB GM2 Sample
 // @namespace    wb-test
@@ -2376,6 +2402,24 @@ def addons(handler, query):
         "new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });"
         "setInterval(check, 300);</script>"
         '<p><a href="/addons/phone.user.js">Install WB Phone Sample</a></p>',
+    )
+
+
+@route("/userscripts/unsafe")
+def userscripts_unsafe(handler, query):
+    # Install /userscripts/unsafe.user.js first. The page keeps a variable the script must not see
+    # through unsafeWindow, and counts the reply hooks on its own window 3 s after loading.
+    return page(
+        "Userscript worlds",
+        "<p id=unsafe-box style='border:4px solid #c00; padding:16px'>No unsafeWindow script ran here.</p>"
+        "<p id=hooks-box>Reply hooks not counted yet.</p>"
+        '<p><a href="/userscripts/unsafe.user.js">Install WB unsafeWindow Sample (unsafeWindow, '
+        "GM_xmlhttpRequest)</a></p>"
+        "<script>window.pageSecret = 'page'; setTimeout(function () {"
+        " var n = Object.getOwnPropertyNames(window).filter(function (k) { return k.indexOf('__wbUSReply_') === 0; }).length;"
+        " document.getElementById('hooks-box').textContent = 'Reply hooks the page sees: ' + n;"
+        " fetch('/beacon?us=unsafe-page-hooks-' + n); }, 3000);</script>"
+        "<p>Expect after installing: <code>own-world, document shared, xhr 200</code> and 0 hooks.</p>",
     )
 
 
@@ -4035,6 +4079,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PHONE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/unsafe.user.js":
+            return self.send(200, UNSAFE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
             return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
         if url.path == "/userscripts/data.json":

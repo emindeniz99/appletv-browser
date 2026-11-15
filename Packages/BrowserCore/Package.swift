@@ -42,7 +42,10 @@ let package = Package(
         // The panel's files, with tweetnacl-js 1.0.3 vendored unmodified (docs/SOURCES.md).
         .target(name: "BrowserRemote", resources: [.copy("Panel")]),
         // Fixtures: bookmark files in the shape of Safari's and Chrome's exports (BookmarkFilesTests).
-        .testTarget(name: "BrowserCoreTests", dependencies: ["BrowserCore"], resources: [.copy("Fixtures")]),
+        // BrowserBlocking for a group's text (`GroupConversion.prepare`), which reads each rule
+        // with the converter's code (`ScriptletTrust`).
+        .testTarget(
+            name: "BrowserCoreTests", dependencies: ["BrowserCore", "BrowserBlocking"], resources: [.copy("Fixtures")]),
         .testTarget(name: "BrowserStoreTests", dependencies: ["BrowserCore", "BrowserStore"]),
         .testTarget(name: "BrowserBlockingTests", dependencies: ["BrowserCore", "BrowserBlocking"]),
         // BrowserCore too, to hold the remote's copies of BrowserCore's values to them.
