@@ -3086,10 +3086,13 @@ as such, on the TV and the phone), and holding Select on one offers Remove.
 clicks a button, `trusted-set-cookie` sets a cookie, `trusted-set-constant`
 sets any value, and `trusted-replace-fetch-response` and the other
 `trusted-replace-*` change what a page's code gets. They run from the
-built-in lists whose publishers vouch for them and from My Filters; a
-catalog list its publisher does not vouch for never runs them
-(`ScriptletTrust`, in BrowserBlocking). A list added by address runs them only after the TV
-asked (owner, 2026-11-12).
+built-in lists whose publishers vouch for them and from My Filters typed
+on the TV; a catalog list its publisher does not vouch for never runs them
+(`ScriptletTrust`, in BrowserBlocking). Those a paired phone adds to My
+Filters, saved or in a restored backup, wait for the same question as a
+list's, about My Filters, and convert only after Allow; Don't Allow removes
+them ([`remote.md`](remote.md#my-filters-on-the-phone)). A list added by
+address runs them only after the TV asked (owner, 2026-11-12).
 
 `ScriptletTrust` reads each line that has the word "trusted" in it the way
 the conversion does: `ConverterInput`, then the converter's
@@ -3482,12 +3485,12 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   ([`remote.md`](remote.md#add-ons-on-the-phone)) opens the same sheet for
   a pasted address, a `.user.js` file from the phone (installed with no
   address; the record keeps the file's name, and a relative `@require`
-  cannot resolve), and New Userscript. Its editor saves an installed
-  script's code without the sheet only when `UserscriptEdit.review` finds
-  the same patterns, `@noframes`, grants, `@connect` hosts, `@require` and
-  `@resource` files and world as in the installed code; any change opens
-  the sheet ("Edited on the phone: what it may do has changed"), whose
-  Install (Save Changes) keeps the script's id, switches and values. An
+  cannot resolve), and New Userscript. Every save of its editor opens the
+  sheet too ("Edited on the phone. Check it before you save: none of the new
+  code has run."), whose Save Changes keeps the script's id, switches and
+  values; only the TV's remote answers it
+  ([bug](bugs/2026-11-15-phone-approves-own-addons.md): an edit that kept
+  the permissions was saved directly). An
   edited script is marked edited (`InstalledUserscript.edited`) until an
   update or another install replaces its code; the sheet for an update
   says the edits are replaced.
