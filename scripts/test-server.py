@@ -114,7 +114,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
-            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, behind a cookie, too large"),
+            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
@@ -3546,6 +3546,15 @@ PDF_FILES = {
 }
 # Over the reader's 100 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
 PDF_TOO_LARGE = 101 * 1024 * 1024
+# Files that stopped the app inside CoreGraphics before the reader moved to PDF.js (docs/bugs/
+# 2026-11-15-pdf-parsed-in-app-process.md), with broken.pdf: a header and zeros, a trailer with no
+# root, and the scan's crafted file (finding S4) whose /Root is only in a comment, which got past
+# the old catalog check. PDF.js refuses each one inside the web content process.
+PDF_UNREADABLE = {
+    "/pdf/zeros.pdf": b"%PDF-1.4\n" + b"0" * 2000,
+    "/pdf/no-root.pdf": b"%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nendobj\ntrailer\n<< /Size 2 >>\n%%EOF\n",
+    "/pdf/comment-root.pdf": b"%PDF-1.4\n%/Root\nthis is not a usable PDF\n%%EOF\n",
+}
 
 
 @route("/pdf")
@@ -3567,7 +3576,10 @@ def pdf_index(handler, query):
         ("/pdf/attachment", "Attachment (octet-stream, a .pdf file name)"),
         ("/pdf/sniff", "Sniffed (octet-stream, no name; the bytes say PDF)"),
         ("/pdf/not-a-pdf.pdf", "Not a PDF (octet-stream, .pdf, HTML bytes)"),
-        ("/pdf/broken.pdf", "Broken PDF (application/pdf, not a PDF inside)"),
+        ("/pdf/broken.pdf", "Broken PDF (application/pdf, a header and a line of text)"),
+        ("/pdf/zeros.pdf", "Broken PDF (a header and zeros)"),
+        ("/pdf/no-root.pdf", "Broken PDF (a trailer with no root)"),
+        ("/pdf/comment-root.pdf", "Crafted: /Root only in a comment (got past the old catalog check)"),
         ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
         ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
         ("/pdf/too-large.pdf", "Too large (101 MB)"),
@@ -4043,9 +4055,11 @@ class Handler(BaseHTTPRequestHandler):
             body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
             return self.send(200, body, "application/octet-stream")
         if path == "/pdf/truncated.pdf":
-            # Cut before its cross-reference table and trailer: CoreGraphics rebuilds it.
+            # Cut before its cross-reference table and trailer: PDF.js rebuilds it.
             data = make_pdf("Truncated Document", 3)
             return self.send(200, data[: data.rindex(b"xref")], "application/pdf")
+        if path in PDF_UNREADABLE:
+            return self.send(200, PDF_UNREADABLE[path], "application/pdf")
         if path == "/pdf/broken.pdf":
             return self.send(200, b"%PDF-1.4\nthis is not a usable PDF\n%%EOF\n", "application/pdf")
         if path not in PDF_FILES:

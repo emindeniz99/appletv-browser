@@ -77,6 +77,23 @@ nonisolated final class PDFReaderTests: XCTestCase {
         XCTAssertFalse(large.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "a reader opened for 101 MB")
     }
 
+    /// The files that stopped the app inside CoreGraphics, the scan's crafted one (finding S4)
+    /// included: PDF.js refuses each in the web content process, the reader says so, and the app
+    /// and its page are still there (docs/bugs/2026-11-15-pdf-parsed-in-app-process.md).
+    @MainActor
+    func testFilesThatStoppedTheAppEndInCantOpen() {
+        for file in ["broken.pdf", "zeros.pdf", "no-root.pdf", "comment-root.pdf"] {
+            let app = launch(page: "/pdf?only=\(file)")
+            selectUntil(app.staticTexts["Can't Open This PDF"])
+            XCTAssertEqual(app.state, .runningForeground, "\(file) stopped the app")
+            XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "\(file) left a reader")
+            XCTAssertTrue(
+                app.descendants(matching: .any)["browser.surface"].firstMatch.exists,
+                "\(file) did not return to the page")
+            app.terminate()
+        }
+    }
+
     // MARK: Helpers
 
     private var server: String {
