@@ -293,62 +293,96 @@ struct SiteTile: View {
     var icon: FavoriteIcon? = nil
     /// Set on the first tile of the first shelf, where the start page's focus begins.
     var focus: FocusState<Bool>.Binding? = nil
+    /// Move is under way on this tile's grid: the tile jiggles (`TileCarry`, `TileJiggle`).
+    var jiggles = false
+    /// The tile Move lifted: it carries the move glyph, which says so under Reduce Motion too,
+    /// where nothing jiggles.
+    var isLifted = false
+    /// Where in the jiggle's cycle this tile starts (`TileJiggle.phase`).
+    var jigglePhase = 0.0
     let action: () -> Void
 
     /// The icon's side (DESIGN.md: "icon 132").
     static let iconSize: CGFloat = 132
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: StartPageGrid.tileTitleGap) {
-                FaviconView(
-                    url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
-                    smallIconsGiveWay: true
-                )
-                // The system's lift and highlight on the icon alone, whatever it holds (an image
-                // or a letter); the title stays put.
-                .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
-                .hoverEffectDisabled()
-                .hoverEffect(.highlight)
-                .overlay(alignment: .topTrailing) {
-                    if let badge {
-                        // The star always sits on the dark `badge-disc`, so it is always the Dark
-                        // star: the Light one is 1.1:1 there. It is part of the picture, so it
-                        // grows with Larger Text only up to the largest size that is not an
-                        // accessibility size; past that it covered the icon (stage 7 audit, L7, T2).
-                        Image(systemName: badge)
-                            .accessibilityLabel("On Start Page")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.color(.favorite, in: .dark))
-                            .padding(6)
-                            .background(Theme.color(.badgeDisc), in: Circle())
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .offset(x: 10, y: -10)
-                    }
-                }
-                VStack(spacing: 2) {
-                    // Two lines at the accessibility sizes, where one held only a few letters.
-                    Text(title)
-                        .font(.caption)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                        .multilineTextAlignment(.center)
-                    if let subtitle {
-                        Text(subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.color(.secondary))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                }
-                .frame(maxWidth: .infinity)
+            // The whole tile turns and shakes, icon and title, as the Home Screen's apps do.
+            TimelineView(.animation(paused: !jiggles || reduceMotion)) { timeline in
+                let pose = TileJiggle.pose(
+                    at: timeline.date.timeIntervalSinceReferenceDate, phase: jigglePhase,
+                    reduceMotion: reduceMotion || !jiggles)
+                label
+                    .rotationEffect(.radians(pose.angle))
+                    .offset(x: pose.x, y: pose.y)
             }
-            .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
         .startFocus(focus)
         .accessibilityElement(children: .combine)
+    }
+
+    private var label: some View {
+        VStack(spacing: StartPageGrid.tileTitleGap) {
+            FaviconView(
+                url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
+                smallIconsGiveWay: true
+            )
+            // The system's lift and highlight on the icon alone, whatever it holds (an image
+            // or a letter); the title stays put.
+            .contentShape(.hoverEffect, Theme.iconShape(Self.iconSize))
+            .hoverEffectDisabled()
+            .hoverEffect(.highlight)
+            .overlay(alignment: .topLeading) {
+                if isLifted {
+                    // Arrows every way: Left, Right, Up and Down carry it. On the dark disc, as
+                    // the star is, and hidden from VoiceOver, which announces the move instead.
+                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.primary, in: .dark))
+                        .padding(8)
+                        .background(Theme.color(.badgeDisc), in: Circle())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .offset(x: -10, y: -10)
+                        .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let badge {
+                    // The star always sits on the dark `badge-disc`, so it is always the Dark
+                    // star: the Light one is 1.1:1 there. It is part of the picture, so it
+                    // grows with Larger Text only up to the largest size that is not an
+                    // accessibility size; past that it covered the icon (stage 7 audit, L7, T2).
+                    Image(systemName: badge)
+                        .accessibilityLabel("On Start Page")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.favorite, in: .dark))
+                        .padding(6)
+                        .background(Theme.color(.badgeDisc), in: Circle())
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .offset(x: 10, y: -10)
+                }
+            }
+            VStack(spacing: 2) {
+                // Two lines at the accessibility sizes, where one held only a few letters.
+                Text(title)
+                    .font(.caption)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .multilineTextAlignment(.center)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

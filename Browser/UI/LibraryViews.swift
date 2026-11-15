@@ -346,6 +346,10 @@ struct BookmarksView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The hint line shows the first time Bookmarks opens in this profile only (`TeachingHint`).
     @State private var showsHint = false
+    /// Move on a bookmark (DESIGN.md, Edit in place).
+    @State private var carry = TileCarry()
+    /// Which tile has focus, so a carried tile keeps it as it moves (`carriedTile`).
+    @FocusState private var focusedTile: UUID?
 
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
@@ -373,25 +377,49 @@ struct BookmarksView: View {
                 }
                 .scrollClipDisabled()
                 .onAppear { showsHint = TeachingHintStore.takeFirstTime(.holdForBookmarkOptions) }
+                .onDisappear { carry.drop() }
             }
         }
+    }
+
+    /// One section's tiles as Move's grid (`TileCarry`): a tile moves among its own section, the
+    /// favourites through `moveFavorite` (the start page's order), the others through `moveBookmark`.
+    private func grid(favorites: Bool) -> TileCarry.Grid {
+        let library = library
+        return TileCarry.Grid(
+            ids: { library.bookmarks.filter { $0.isFavorite == favorites }.map(\.id) },
+            columns: StartPageGrid.columns(.siteTile, typeSize).count,
+            title: { id in library.bookmarks.first { $0.id == id }?.tileTitle ?? "" },
+            place: { id, place in
+                _ = favorites ? library.moveFavorite(id, to: place) : library.moveBookmark(id, to: place)
+            })
     }
 
     /// A titled grid of bookmarks; nothing when there are none.
     @ViewBuilder
     private func section(_ title: LocalizedStringKey, _ bookmarks: [Bookmark]) -> some View {
         if !bookmarks.isEmpty {
+            let isFavorites = bookmarks[0].isFavorite
+            // Only the grid with the carried tile jiggles: a tile moves within its own section.
+            let jiggles = bookmarks.contains { carry.isLifted($0.id) }
             SectionHeader(title: title)
             // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
             LazyVGrid(
                 columns: StartPageGrid.columns(.siteTile, typeSize),
                 alignment: .leading, spacing: StartPageGrid.gutter
             ) {
-                ForEach(bookmarks) { bookmark in
+                ForEach(Array(bookmarks.enumerated()), id: \.element.id) { index, bookmark in
                     SiteTile(
                         title: bookmark.tileTitle, url: bookmark.url,
-                        subtitle: URLResolver.displayHost(bookmark.url), icon: bookmark.icon
-                    ) { onOpen(bookmark.url) }
+                        subtitle: URLResolver.displayHost(bookmark.url), icon: bookmark.icon, jiggles: jiggles,
+                        isLifted: carry.isLifted(bookmark.id), jigglePhase: TileJiggle.phase(for: bookmark.id)
+                    ) {
+                        if carry.isLifted(bookmark.id) {
+                            carry.drop()
+                        } else {
+                            onOpen(bookmark.url)
+                        }
+                    }
                     .contextMenu {
                         Button {
                             library.toggleFavorite(bookmark)
@@ -400,10 +428,13 @@ struct BookmarksView: View {
                                 bookmark.isFavorite ? "Remove from Start Page" : "Show on Start Page",
                                 systemImage: bookmark.isFavorite ? "star.slash" : "star")
                         }
-                        Button {
-                            library.moveToFront(bookmark)
-                        } label: {
-                            Label("Move to Front", systemImage: "arrow.left.to.line")
+                        // Move replaces Move to Front, as on the start page (DESIGN.md, Edit in place).
+                        if bookmarks.count > 1 {
+                            Button {
+                                carry.lift(bookmark.id, in: grid(favorites: isFavorites))
+                            } label: {
+                                Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                            }
                         }
                         Button(role: .destructive) {
                             library.remove(bookmark)
@@ -411,9 +442,18 @@ struct BookmarksView: View {
                             Label("Delete", systemImage: "trash")
                         }
                     }
+                    .carriedTile(
+                        bookmark.id, carry: carry, grid: { grid(favorites: isFavorites) }, count: bookmarks.count,
+                        index: index, focus: $focusedTile)
                 }
             }
             .padding(.bottom, StartPageGrid.titleGap)
+            .onAppear {
+                // `-WBTestMove bookmarks`: the UI tests cannot open a held menu (docs/testing.md).
+                if TestMode.move == "bookmarks", !isFavorites, !carry.isCarrying, bookmarks.count > 1 {
+                    carry.lift(bookmarks[0].id, in: grid(favorites: false))
+                }
+            }
         }
     }
 }

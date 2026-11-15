@@ -57,6 +57,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 if pages == "pictures", !last { tab.snapshot = Self.testPicture(count) }
             }
         }
+        // `-WBTestBookmarks <n>`: each is put first, so adding the last first leaves 1 to n in order.
+        if TestMode.bookmarks > 0, browser != nil {
+            for index in stride(from: TestMode.bookmarks, through: 1, by: -1) {
+                guard let url = URL(string: "https://bookmark\(index).example/") else { continue }
+                _ = LibraryStore.shared.addBookmark(title: "Bookmark \(index)", url: url)
+            }
+        }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
         Task { [weak self] in

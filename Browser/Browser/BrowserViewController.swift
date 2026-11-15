@@ -64,7 +64,8 @@ final class ToolbarDownCatcher: UIView {
 /// A strip along the screen's leading edge, under the toolbar, while focus is in the start page's
 /// shelves: Left from a shelf's first item, a press or a swipe, finds nothing else that way and
 /// comes here, and the sidebar opens, as Left at a page's leading edge opens it (owner,
-/// 2026-11-15; `BrowserViewController.didUpdateFocus`).
+/// 2026-11-15; `BrowserViewController.didUpdateFocus`). A tile being carried never reaches it: its
+/// host turns that Left into a step (`TileCarryHost`).
 final class StartPageLeftCatcher: UIView {
     var isActive = false
     override var canBecomeFocused: Bool { isActive }
@@ -1015,7 +1016,7 @@ final class BrowserViewController: UIViewController {
         case .some(let kind):
             let host: UIViewController
             switch kind {
-            case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
+            case .startPage: host = TileCarryHost(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
             }
             host.view.backgroundColor = .clear
@@ -3248,7 +3249,8 @@ final class BrowserViewController: UIViewController {
 
     @discardableResult
     func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
-        let host = UIHostingController(rootView: content)
+        // Bookmarks' tiles can be carried (`TileCarryHost`); on the other panels it changes nothing.
+        let host = TileCarryHost(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear

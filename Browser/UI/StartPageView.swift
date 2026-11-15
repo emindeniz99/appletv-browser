@@ -71,6 +71,14 @@ struct StartPageView: View {
     /// Where focus starts (DESIGN.md, The start page): the first item of the first shelf. With no
     /// shelf the page has nothing to focus, and the browser puts focus on the toolbar's address.
     @FocusState private var firstFocused: Bool
+    /// Move on a favourite (DESIGN.md, Edit in place).
+    @State private var carry = TileCarry()
+    /// Which tile has focus, so a carried tile keeps it as it moves (`carriedTile`).
+    @FocusState private var focusedTile: UUID?
+    /// The favourite that was first when the page showed, which keeps the start focus binding
+    /// while tiles move: bound to whichever tile is first, the binding pulled focus onto the tile
+    /// that a carry had just put first (simulator, 2026-11-15).
+    @State private var firstFavoriteAtStart: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -178,26 +186,50 @@ struct StartPageView: View {
         }
     }
 
+    /// The favourites the shelf shows, as Move's grid (`TileCarry`): its places are the
+    /// favourites' own, since the shelf shows the first of them.
+    private var favoritesGrid: TileCarry.Grid {
+        let library = library
+        let limit = StartPageShelf.favorites.limit
+        return TileCarry.Grid(
+            ids: { library.favorites.prefix(limit).map(\.id) },
+            columns: StartPageGrid.columns(.siteTile, typeSize).count,
+            title: { id in library.favorites.first { $0.id == id }?.tileTitle ?? "" },
+            place: { id, place in _ = library.moveFavorite(id, to: place) })
+    }
+
     private var favoritesShelf: some View {
         shelf("Favorites") {
+            let shown = Array(library.favorites.prefix(StartPageShelf.favorites.limit))
             LazyVGrid(
                 columns: StartPageGrid.columns(.siteTile, typeSize), alignment: .leading,
                 spacing: StartPageGrid.gutter
             ) {
-                ForEach(library.favorites.prefix(StartPageShelf.favorites.limit)) { favorite in
-                    let isFirstFavorite = favorite.id == library.favorites.first?.id
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, favorite in
+                    let anchor = firstFavoriteAtStart.flatMap { id in shown.contains { $0.id == id } ? id : nil }
+                    let isFirstFavorite = favorite.id == (anchor ?? library.favorites.first?.id)
                     SiteTile(
                         title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
                         allowsNetwork: !isPrivate, icon: favorite.icon,
-                        focus: firstBinding(.favorites, isFirstFavorite)
+                        focus: firstBinding(.favorites, isFirstFavorite), jiggles: carry.isCarrying,
+                        isLifted: carry.isLifted(favorite.id), jigglePhase: TileJiggle.phase(for: favorite.id)
                     ) {
-                        onOpen(favorite.url)
+                        // Select drops a carried tile where it is (DESIGN.md, Edit in place).
+                        if carry.isLifted(favorite.id) {
+                            carry.drop()
+                        } else {
+                            onOpen(favorite.url)
+                        }
                     }
+                    // Move replaces Move to Front: Up and Left take a tile to the front in a few
+                    // presses, and Move puts it anywhere, as the Home Screen does.
                     .contextMenu {
-                        Button {
-                            library.moveToFront(favorite)
-                        } label: {
-                            Label("Move to Front", systemImage: "arrow.left.to.line")
+                        if shown.count > 1 {
+                            Button {
+                                carry.lift(favorite.id, in: favoritesGrid)
+                            } label: {
+                                Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                            }
                         }
                         Button(role: .destructive) {
                             library.toggleFavorite(favorite)
@@ -205,8 +237,19 @@ struct StartPageView: View {
                             Label("Remove from Start Page", systemImage: "star.slash")
                         }
                     }
+                    .carriedTile(
+                        favorite.id, carry: carry, grid: { favoritesGrid }, count: shown.count, index: index,
+                        focus: $focusedTile)
                 }
             }
+            .onAppear {
+                if firstFavoriteAtStart == nil { firstFavoriteAtStart = shown.first?.id }
+                // `-WBTestMove favorites`: the UI tests cannot open a held menu (docs/testing.md).
+                if TestMode.move == "favorites", !carry.isCarrying, let first = shown.first {
+                    carry.lift(first.id, in: favoritesGrid)
+                }
+            }
+            .onDisappear { carry.drop() }
             .padding(.vertical, StartPageGrid.titleGap)
             .padding(.horizontal, StartPageGrid.safeSide)
         }

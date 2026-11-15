@@ -117,6 +117,16 @@ enum TestMode {
     /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.
     static let logPresses = UserDefaults.standard.bool(forKey: "WBLogPresses")
 
+    /// `-WBTestMove favorites|bookmarks`: Move starts on the start page's first favourite, or on
+    /// the first tile of Bookmarks' own section, when it shows: XCUIRemote's long press does not
+    /// open a held menu (docs/testing.md, Focus tests in the simulator).
+    static let move = UserDefaults.standard.string(forKey: "WBTestMove")
+
+    /// `-WBTestBookmarks <n>`: at launch, bookmarks that are not favourites
+    /// (`https://bookmark<i>.example/`, 1 to n) are added where missing, so Bookmarks' own section
+    /// has tiles to move. 0 without the flag.
+    static let bookmarks = UserDefaults.standard.integer(forKey: "WBTestBookmarks")
+
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).
