@@ -1093,7 +1093,7 @@ struct ControlsGuideView: View {
                     String(localized: "Click & Hold", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On a tab, New Tab or All Tabs, show more choices.",
+                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it.",
                         comment:
                             "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”"
                     )
@@ -1115,7 +1115,7 @@ struct ControlsGuideView: View {
                     String(localized: "Back", comment: "Remote Controls Guide: an input"),
                     String(
                         localized:
-                            "Close the sidebar, then the toolbar, else go back a page. On a tab's first page, return to the tab that opened it, or show the toolbar; Back again leaves the app.",
+                            "Close the sidebar, then the toolbar, else go back a page. On a tab's first page: the tab that opened it, or the toolbar; again, leave the app.",
                         comment: "Remote Controls Guide: what Back does")
                 )
             case .upAtTop:

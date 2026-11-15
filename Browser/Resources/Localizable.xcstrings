@@ -2779,13 +2779,13 @@
         }
       }
     },
-    "Close the sidebar, then the toolbar, else go back a page. On a tab's first page, return to the tab that opened it, or show the toolbar; Back again leaves the app." : {
+    "Close the sidebar, then the toolbar, else go back a page. On a tab's first page: the tab that opened it, or the toolbar; again, leave the app." : {
       "comment" : "Remote Controls Guide: what Back does",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Önce kenar çubuğunu, sonra araç çubuğunu kapatır, yoksa bir sayfa geri gider. Sekmenin ilk sayfasında onu açan sekmeye döner ya da araç çubuğunu gösterir; yeniden Geri uygulamadan çıkar."
+            "value" : "Kenar çubuğunu, sonra araç çubuğunu kapatır, yoksa geri gider. Sekmenin ilk sayfasında açan sekmeye ya da araç çubuğuna gider; yeniden basınca uygulamadan çıkar."
           }
         }
       }
@@ -8345,7 +8345,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaydırma veya Yön Tuşları"
+            "value" : "Kaydır, Yön Tuşları"
           }
         }
       }
@@ -8425,23 +8425,11 @@
     },
     "Switch this page between %@. With the pointer on a slider, map or canvas, drag it." : {
       "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler."
-          }
-        }
-      }
-    },
-    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On a tab, New Tab or All Tabs, show more choices." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler. Bir sekmede, Yeni Sekme’de veya Tüm Sekmeler’de başka seçenekleri gösterir."
           }
         }
       }
