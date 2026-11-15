@@ -32,6 +32,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, showsNotice message: String)
     /// Block Automatic Redirects stopped the page's navigation to `target` (`RedirectGuard`).
     func tab(_ tab: BrowserTab, stoppedRedirectTo target: URL)
+    /// A page's own Open App button asked for the YouTube app (`YouTubeLink`).
+    func tab(_ tab: BrowserTab, opensApp url: URL)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
@@ -1293,6 +1295,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         destination: NavigationTarget
     ) -> Bool {
         guard let target = request.url else { return true }
+        // YouTube's own Open App buttons (`youtube:`, `vnd.youtube:`, a YouTube `intent:`) open the
+        // YouTube app, when the user pressed them; any other address of an app is cancelled below.
+        if destination != .subframe, let app = YouTubeLink.appAddress(forNavigationTo: target) {
+            if redirectGuard.isUserActivated(at: Date()) {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.delegate?.tab(self, opensApp: app)
+                }
+            } else {
+                Diagnostics.log(.navigation, "A page asked for the YouTube app without a click; nothing opened")
+            }
+            return false
+        }
         guard NavigationPolicy.allows(target) else { return false }
         // Block Automatic Redirects: a main-frame navigation to another site that the user did
         // not start stops here, on the sites where it is on (`RedirectGuard`). First, so nothing

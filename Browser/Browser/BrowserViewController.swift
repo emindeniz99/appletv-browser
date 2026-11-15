@@ -3003,6 +3003,9 @@ final class BrowserViewController: UIViewController {
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
         var offers = pageScanOffers
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
+        if YouTubeLink.videoID(onPage: tab.url) != nil, AppOpener.canOpen(YouTubeLink.probe) {
+            offers.append(.openInYouTube)
+        }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
             case .pageControl(let kind):
@@ -3025,6 +3028,9 @@ final class BrowserViewController: UIViewController {
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Allow Redirects on This Site"), subtitle: nil,
                     symbol: "arrow.triangle.turn.up.right.diamond")
+            case .openInYouTube:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open in YouTube"), subtitle: nil, symbol: "play.rectangle")
             case .openInInfuse:
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Open in Infuse"),
@@ -3079,6 +3085,10 @@ final class BrowserViewController: UIViewController {
                 _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
                 Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
             }
+        case .openInYouTube:
+            guard let id = YouTubeLink.videoID(onPage: tab.url), let app = YouTubeLink.app(videoID: id) else { return }
+            tab.pauseMedia()
+            openApp(app, failure: String(localized: "YouTube didn't open"))
         case .openInInfuse:
             Task {
                 guard let link = await infuseLink(for: tab) else {
@@ -4573,5 +4583,16 @@ extension BrowserViewController: BrowserTabDelegate {
         toast.show(
             String(localized: "Stopped a redirect to \(URLResolver.displayHost(target)). The page menu can open it."))
         refreshMenu()
+    }
+
+    /// A page's own Open App button for YouTube, pressed by the user.
+    func tab(_ tab: BrowserTab, opensApp url: URL) {
+        guard tab === currentTab else { return }
+        guard AppOpener.canOpen(YouTubeLink.probe) else {
+            toast.show(String(localized: "YouTube isn't installed on this Apple TV"))
+            return
+        }
+        tab.pauseMedia()
+        openApp(url, failure: String(localized: "YouTube didn't open"))
     }
 }

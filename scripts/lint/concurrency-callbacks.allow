@@ -76,6 +76,7 @@ Browser/UI/UserscriptInstallView.swift | force-unwrap | url: URL(string: "https:
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | string: "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json")!
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | public static let adGuardCatalogURL = URL(string: "https://filters.adtidy.org/extension/safari/filters.json")!
 Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "infuse://")!
+Packages/BrowserCore/Sources/BrowserCore/AppLinks.swift | force-unwrap | public static let probe = URL(string: "youtube://")!
 # `list(...)` is called only with literal addresses, in `defaults`.
 Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
 Packages/BrowserCore/Sources/BrowserCore/SearchEngine.swift | force-unwrap | return URL(string: string) ?? URL(string: "https://duckduckgo.com")!

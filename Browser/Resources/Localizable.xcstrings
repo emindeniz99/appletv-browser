@@ -5540,6 +5540,16 @@
         }
       }
     },
+    "Open in YouTube" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube'da Aç"
+          }
+        }
+      }
+    },
     "Open on Your Phone" : {
       "localizations" : {
         "tr" : {
@@ -9275,6 +9285,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnternete Bağlı Değilsiniz"
+          }
+        }
+      }
+    },
+    "YouTube didn't open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube açılmadı"
+          }
+        }
+      }
+    },
+    "YouTube isn't installed on this Apple TV" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de YouTube yüklü değil"
           }
         }
       }

@@ -96,6 +96,13 @@ public struct RedirectGuard: Equatable, Sendable {
         chain = Self.site(of: page).map { [$0] } ?? []
     }
 
+    /// Whether the user's last action is recent enough to count for a navigation now: what an
+    /// app's link needs before it opens another app.
+    public func isUserActivated(at now: Date) -> Bool {
+        guard let activation else { return false }
+        return Self.within(now, since: activation, Self.activationWindow)
+    }
+
     /// A main-frame load committed `url`: the activation ends with the document it was given to,
     /// and the page's site joins the chain.
     public mutating func committed(_ url: URL?) {

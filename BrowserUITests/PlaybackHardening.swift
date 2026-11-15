@@ -531,6 +531,22 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertTrue(opened.waitForExistence(timeout: 5), "Infuse was not opened")
     }
 
+    /// YouTube's own Open App button opens the YouTube app at its video when clicked; the same
+    /// address tried by a timer opens nothing.
+    @MainActor
+    func testYouTubeOpenAppButtonOpensTheApp() throws {
+        var app = launch(page: "/youtube-open", arguments: ["-WBTestAppOpener", "YES"])
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts["App: youtube://www.youtube.com/watch?v=dQw4w9WgXcQ"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 4), "the YouTube app was not opened")
+        app.terminate()
+        app = launch(page: "/youtube-open?timer=1", arguments: ["-WBTestAppOpener", "YES"])
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertFalse(
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: '")).firstMatch.exists,
+            "a timer opened the YouTube app")
+    }
+
     /// The page menu from the toolbar's page menu control.
     @MainActor
     private func openPageMenu(_ app: XCUIApplication) {

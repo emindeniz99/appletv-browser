@@ -679,6 +679,24 @@ def player_choices(handler, query):
     )
 
 
+@route("/youtube-open")
+def youtube_open(handler, query):
+    # Open in YouTube, part b: YouTube's own Open App buttons. The middle button is the user's
+    # (a click); ?timer=1 tries the same address by itself 1.5 s after load, which opens nothing.
+    address = query.get("to", ["vnd.youtube://dQw4w9WgXcQ"])[0]
+    timer = (
+        f"<script>setTimeout(function() {{ location.href = {json.dumps(address)}; }}, 1500);</script>"
+        if query.get("timer", [""])[0] == "1"
+        else ""
+    )
+    return page(
+        "Open the YouTube app",
+        '<button id=open style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
+        f'font-size:36px; padding:20px" onclick="location.href={html.escape(json.dumps(address))}">Open App</button>'
+        + timer,
+    )
+
+
 @route("/embeds")
 def embeds(handler, query):
     # Two cross-origin players, muted and autoplaying, that report their state to the server log
