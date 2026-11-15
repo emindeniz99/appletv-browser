@@ -10,6 +10,7 @@ build/test-pages/ (git ignores build/). Standard library only.
 """
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -3404,6 +3405,66 @@ def digest_ok(header, method):
     return fields.get("response") == expected
 
 
+# A mock of GitHub's "Get the latest release", GET /repos/{owner}/{repo}/releases/latest, for the
+# app's update check while the repository is private (docs/testing.md, The GitHub mock). Any owner
+# and repository answer. The body has the fields and types of a real answer (googleapis/
+# release-please, 2026-11-15); the headers are GitHub's: a weak ETag over the body (a matching
+# If-None-Match gets 304), max-age=60, the API version it answered as, and the core rate limit.
+# By default it names the version in Config/Version.xcconfig, so a Debug build sees no notice.
+# /github/release sets what it answers: ?tag=v0.3.0, ?status=200|404|403|429 (403: the primary
+# limit, x-ratelimit-reset `wait` seconds ahead, 3600 unless given; 429: a secondary limit with
+# retry-after `retry` seconds, 60 unless given), ?reset=1 back to the default. /github/state lists
+# what it was asked (each request's If-None-Match, Accept, X-GitHub-Api-Version and User-Agent),
+# ?clear=1 empties the list. Both answer the mock's state as JSON.
+GITHUB_API_VERSIONS = ("2026-03-10", "2022-11-28")
+
+
+def own_version():
+    try:
+        with open(os.path.join(ROOT, "Config", "Version.xcconfig")) as file:
+            match = re.search(r"^MARKETING_VERSION\s*=\s*([0-9.]+)", file.read(), re.MULTILINE)
+            return match.group(1) if match else "0.1.0"
+    except OSError:
+        return "0.1.0"
+
+
+def github_default():
+    return {"tag": "v" + own_version(), "status": 200, "reset": 3600, "retry": 60, "set": time.time()}
+
+
+GITHUB = github_default() | {"requests": []}
+
+
+def github_user(login, user_id):
+    base = f"https://api.github.com/users/{login}"
+    return {
+        "login": login, "id": user_id, "node_id": "MDQ6VXNlcjE=",
+        "avatar_url": f"https://avatars.githubusercontent.com/u/{user_id}?v=4", "gravatar_id": "",
+        "url": base, "html_url": f"https://github.com/{login}", "followers_url": f"{base}/followers",
+        "following_url": f"{base}/following{{/other_user}}", "gists_url": f"{base}/gists{{/gist_id}}",
+        "starred_url": f"{base}/starred{{/owner}}{{/repo}}", "subscriptions_url": f"{base}/subscriptions",
+        "organizations_url": f"{base}/orgs", "repos_url": f"{base}/repos", "events_url": f"{base}/events{{/privacy}}",
+        "received_events_url": f"{base}/received_events", "type": "User", "user_view_type": "public",
+        "site_admin": False,
+    }
+
+
+def github_release(owner, repo, tag, published):
+    """The release object in the order and with the types GitHub sends."""
+    api = f"https://api.github.com/repos/{owner}/{repo}"
+    when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(published))
+    return {
+        "url": f"{api}/releases/1", "assets_url": f"{api}/releases/1/assets",
+        "upload_url": f"https://uploads.github.com/repos/{owner}/{repo}/releases/1/assets{{?name,label}}",
+        "html_url": f"https://github.com/{owner}/{repo}/releases/tag/{tag}", "id": 1,
+        "author": github_user(owner, 1), "node_id": "RE_kwDOAAAAAM4AAAAB", "tag_name": tag,
+        "target_commitish": "main", "name": tag, "draft": False, "immutable": False, "prerelease": False,
+        "created_at": when, "updated_at": when, "published_at": when, "assets": [],
+        "tarball_url": f"{api}/tarball/{tag}", "zipball_url": f"{api}/zipball/{tag}",
+        "body": f"## [{tag.lstrip('v')}](https://github.com/{owner}/{repo}/compare/v0.1.0...{tag})\n\n### Features\n\n* a test release\n",
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -3431,11 +3492,114 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    def send_github(self, url):
+        """GET /repos/{owner}/{repo}/releases/latest, as GitHub answers it (see GITHUB)."""
+        parts = url.path.split("/")
+        owner, repo = parts[2], parts[3]
+        GITHUB["requests"].append(
+            {
+                "path": url.path, "if-none-match": self.headers.get("If-None-Match"),
+                "accept": self.headers.get("Accept"), "api-version": self.headers.get("X-GitHub-Api-Version"),
+                "user-agent": self.headers.get("User-Agent"), "at": round(time.time(), 2),
+            }
+        )
+        del GITHUB["requests"][:-200]
+        now = int(time.time())
+        recent = [r for r in GITHUB["requests"] if r["at"] > now - 3600]
+        remaining = max(0, 60 - len(recent))
+        asked = self.headers.get("X-GitHub-Api-Version")
+        if asked and asked not in GITHUB_API_VERSIONS:
+            return self.send_github_json(400, {
+                "message": "Bad Request",
+                "errors": f'The version you specified in the "X-GitHub-API-Version" request header, "{asked}", is not a supported version.',
+                "documentation_url": "https://docs.github.com/rest", "status": "400"}, [])
+        limits = [
+            ("x-ratelimit-limit", "60"), ("x-ratelimit-remaining", str(remaining)),
+            ("x-ratelimit-reset", str(now + 3600)), ("x-ratelimit-used", str(60 - remaining)),
+            ("x-ratelimit-resource", "core"),
+        ]
+        status = GITHUB["status"]
+        if status == 404:
+            return self.send_github_json(404, {
+                "message": "Not Found",
+                "documentation_url": "https://docs.github.com/rest/releases/releases#get-the-latest-release",
+                "status": "404"}, limits)
+        if status == 403:
+            limits = [
+                ("x-ratelimit-limit", "60"), ("x-ratelimit-remaining", "0"),
+                ("x-ratelimit-reset", str(now + int(GITHUB["reset"]))), ("x-ratelimit-used", "60"),
+                ("x-ratelimit-resource", "core"),
+            ]
+            return self.send_github_json(403, {
+                "message": f"API rate limit exceeded for {self.client_address[0]}. (But here's the good news: "
+                "Authenticated requests get a higher rate limit. Check out the documentation for more details.)",
+                "documentation_url": "https://docs.github.com/rest/overview/rate-limits-for-the-rest-api"}, limits)
+        if status == 429:
+            return self.send_github_json(429, {
+                "message": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+                "documentation_url": "https://docs.github.com/rest/overview/rate-limits-for-the-rest-api"},
+                limits + [("retry-after", str(int(GITHUB["retry"])))])
+        body = json.dumps(github_release(owner, repo, GITHUB["tag"], GITHUB["set"]), indent=2).encode()
+        etag = 'W/"' + hashlib.sha256(body).hexdigest() + '"'
+        common = [
+            ("Cache-Control", "public, max-age=60, s-maxage=60"), ("ETag", etag),
+            ("Last-Modified", time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(GITHUB["set"]))),
+            ("Vary", "Accept,Accept-Encoding, Accept, X-Requested-With"),
+            ("X-GitHub-Media-Type", "github.v3; format=json"),
+            ("X-GitHub-Api-Version-Selected", asked or "2022-11-28"),
+        ] + limits
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            for name, value in common:
+                self.send_header(name, value)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_github_body(200, body, common)
+
+    def send_github_json(self, status, payload, headers):
+        self.send_github_body(status, json.dumps(payload).encode(), headers)
+
+    def send_github_body(self, status, body, headers):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        names = {name.lower() for name, _ in headers}
+        if "cache-control" not in names:
+            self.send_header("Cache-Control", "no-store")
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def github_control(self, url):
+        """/github/release and /github/state: set the mock's answer, read what it was asked."""
+        query = parse_qs(url.query)
+        if url.path == "/github/release":
+            if "reset" in query:
+                GITHUB.update(github_default())
+            if "tag" in query:
+                GITHUB["tag"] = query["tag"][0]
+                GITHUB["set"] = time.time()
+            if "status" in query:
+                GITHUB["status"] = int(query["status"][0])
+            for key, field in (("wait", "reset"), ("retry", "retry")):
+                if key in query and query[key][0].isdigit():
+                    GITHUB[field] = int(query[key][0])
+        elif "clear" in query:
+            GITHUB["requests"].clear()
+        return self.send(200, json.dumps(GITHUB), "application/json")
+
     def do_HEAD(self):
         self.do_GET()
 
     def do_GET(self):
         url = urlparse(self.path)
+        if re.fullmatch(r"/repos/[^/]+/[^/]+/releases/latest", url.path):
+            return self.send_github(url)
+        if url.path in ("/github/release", "/github/state"):
+            return self.github_control(url)
         if url.path == "/test.mp4":
             return self.send_video()
         if url.path == "/test-25.mp4":
