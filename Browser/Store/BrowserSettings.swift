@@ -88,6 +88,10 @@ final class BrowserSettings {
     /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
     /// Snap to Links: a pointer coming to rest beside something clickable eases onto it.
     var snapToLinks: Bool { didSet { defaults.set(snapToLinks, forKey: Keys.snapToLinks) } }
+    /// Tap to Click: a light tap on the clickpad does what Select does, on a page in Pointer or
+    /// smart focus (`TapToClick`). Off by default: Apple keeps the press for Select because a
+    /// resting thumb taps by accident (docs/research/2026-11-15-pin-entry-and-clickpad-touch.md).
+    var tapToClick: Bool { didSet { defaults.set(tapToClick, forKey: Keys.tapToClick) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     /// The profile's Pointer Mode (Settings > Siri Remote): smart focus (the default since stage
     /// 6c, owner 2026-11-13), the pointer moving with the thumb, or Clicks Only. A site's own
@@ -250,6 +254,7 @@ final class BrowserSettings {
         static let arrowButtons = "settings.arrowButtons"
         static let touchSurface = "settings.touchSurface"
         static let snapToLinks = "settings.snapToLinks"
+        static let tapToClick = "settings.tapToClick"
         static let defaultZoom = "settings.defaultZoom"
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
@@ -315,6 +320,7 @@ final class BrowserSettings {
             // Putting the pointer back as the default is this one line.
             Keys.touchSurface: TouchSurface.links.rawValue,
             Keys.snapToLinks: true,
+            Keys.tapToClick: false,
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
@@ -357,6 +363,7 @@ final class BrowserSettings {
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
+        tapToClick = defaults.bool(forKey: Keys.tapToClick)
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .links
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
@@ -459,6 +466,7 @@ final class BrowserSettings {
         take(\.scrollSpeed)
         take(\.edgeScrolling)
         take(\.snapToLinks)
+        take(\.tapToClick)
         take(\.arrowButtons)
         take(\.touchSurface)
         take(\.defaultZoom)

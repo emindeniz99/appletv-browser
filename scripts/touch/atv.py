@@ -14,6 +14,8 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py pair                                   pair once; type the PIN the TV shows
     atv.py swipe X1 Y1 X2 Y2 MS                   swipe, 0-1000 coordinates, MS milliseconds
     atv.py click                                  click the touch surface
+    atv.py steps "tap"                            touch the centre and lift, no click (Tap to Click)
+    atv.py steps "tap:500:500:400"                a touch at X Y held MS milliseconds (default 80)
     atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
     atv.py steps "key:play_pause:hold"            hold Play/Pause for a second (plays a page's video)
@@ -42,7 +44,7 @@ import sys
 import time
 
 import pyatv
-from pyatv.const import InputAction, Protocol
+from pyatv.const import InputAction, Protocol, TouchAction
 from pyatv.protocols.companion import keyed_archiver
 from pyatv.protocols.companion.api import HidCommand
 from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
@@ -216,6 +218,14 @@ async def run(loop, storage, steps):
                 await atv.touch.swipe(x1, y1, x2, y2, ms)
             elif name == "click":
                 await atv.touch.click(InputAction.SingleTap)
+            elif name == "tap":
+                # A touch with no press: down, still for MS milliseconds, up. With Tap to Click on,
+                # a short one does what Select does; a long one is a resting thumb and does nothing.
+                given = [int(a) for a in args]
+                x, y, ms = (given + [500, 500, 80][len(given) :])[:3]
+                await atv.touch.action(x, y, TouchAction.Press)
+                await asyncio.sleep(ms / 1000)
+                await atv.touch.action(x, y, TouchAction.Release)
             elif name == "key":
                 # A button press like the physical remote's, with no Automation Mode:
                 # up, down, left, right, select, menu (Back), home, play_pause.

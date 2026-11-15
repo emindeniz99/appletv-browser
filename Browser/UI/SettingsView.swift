@@ -544,6 +544,12 @@ struct SettingsView: View {
                 about: "When the pointer stops near a link or button, it moves onto it."
             )
             .accessibilityIdentifier("settings.snapToLinks")
+            SettingToggle(
+                "Tap to Click", isOn: $settings.tapToClick,
+                about:
+                    "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing."
+            )
+            .accessibilityIdentifier("settings.tapToClick")
             if WebKitRuntime.hoverInteraction != nil {
                 SettingToggle(
                     "Hover", isOn: $settings.pageHover,

@@ -99,7 +99,7 @@ outside a page are worked out from the single press, not watched.
 | **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Click Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | Glides the grab | Focus repeats | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
 | **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`); a swipe up begun with the page at its top raises the toolbar, and a swipe left begun at its leading edge opens the sidebar, when nothing lies that way. Pointer: moves it (BVC:1027). Click Only: nothing | Move Pointer: drags. Click Only: nothing | Moves focus (system); a swipe down over a page closes it, as Down does: the focus engine reaches a strip under the toolbar (`ToolbarDownCatcher`). In the sidebar: moves focus (system); a swipe right from a row below the top one closes the sidebar, as Right does: the focus engine reaches a strip past the rows (`SidebarRightCatcher`) | Moves focus (system) | Moves focus | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
-| **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | System | System | System | System | System | System | AVKit | Nothing |
+| **Touch tap, no click** | Nothing: 8 touch points of travel before a move. With Settings > Siri Remote > Tap to Click on, a light tap does what Select does, in smart focus and with the pointer, not in Click Only ([Tap to Click](#tap-to-click)) | Nothing | System | System | System | System | System | System | AVKit | As Cursor |
 | **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | As Cursor | System | System | System | System | System | System | AVKit | As Cursor |
 | **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
 | **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
@@ -287,6 +287,41 @@ Built 2026-11-09 as link mode (candidate C1), the default since stage 6c
 - **No focus click.** tvOS gives an app its focus sound only for its own
   focus engine's updates, and the highlight is not one
   ([`engine.md`](engine.md#smart-focus)), so it moves in silence.
+
+## Tap to Click
+
+Settings > Siri Remote > Tap to Click, off by default (built 2026-11-15,
+[research](research/2026-11-15-pin-entry-and-clickpad-touch.md), part B).
+With it on, a light tap on the clickpad does what a Select press does on a
+page: a click at the pointer, or in smart focus the highlighted element
+(with no highlight on screen, the tap shows it). Held Select stays a press:
+a tap never switches the page to the pointer or grabs. Click Only and Drag
+mode ignore taps.
+
+A touch is a tap only when all of these hold (`TapToClick` in BrowserCore,
+with tests):
+
+- It lifts within 0.18 s of landing (libinput's tap timeout; its own
+  measurement put 95% of taps under 0.12 s).
+- It travels no more than 8 touch points, the pointer's dead zone, so a
+  touch that moved the pointer never clicks.
+- No press began or ended while it was down, and none was held when it
+  landed. A click on the clickpad is the Select; the touch under it adds
+  no second click.
+- It landed at least 0.3 s after the last touch lifted and 0.5 s after the
+  last press. This keeps a thumb that comes back down after a swipe, or
+  settles after an arrow, from clicking. It also means a quick double tap
+  clicks once; a double click needs two presses.
+
+Only the page takes taps. The toolbar, the sidebar, menus, panels, the
+start page, the error screen and the PIN pad use the system's focus
+engine, and there only a press selects, as Apple's guidelines ask.
+
+What only the TV can show: whether a resting thumb, picking the remote up
+or handing it over makes taps that pass the rule
+([`device-checklist.md`](device-checklist.md), item 22b). The simulator
+sends no clickpad touches; `atv.py`'s `tap` step sends one to the TV
+([`testing.md`](testing.md#touch-surface-swipes-and-clicks-pyatv)).
 
 ## What other TV browsers map
 
