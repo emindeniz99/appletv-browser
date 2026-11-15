@@ -1595,6 +1595,38 @@ History and Settings pinned at the bottom.
   browser's, ends the cycle; a tab chosen in it, or New Tab, is a page
   chosen and closes it. The page's media plays on under it.
   `-WBTestSidebar narrow` opens it at the narrow width, to compare.
+- **Right closes it** (owner, 2026-11-15), as the TV app's sidebar does.
+  To the right of the rows below the top one lies only the page, whose
+  surface takes no focus under the raised toolbar, so the focus engine
+  found nothing: focus stayed on the row, and a press went on to the page
+  under the sidebar. A 2 pt strip now runs
+  down the panel's trailing edge, past the rows, from the toolbar's foot
+  to the screen's (`SidebarRightCatcher`, focusable only while the
+  sidebar shows). Right from those rows reaches it, and the browser hands
+  `.rightFromSidebar` to `ToolbarMachine`, which ends the cycle as
+  Play/Pause does: the sidebar and the toolbar raised with it close and
+  focus goes to the page, where the highlight was; on the start page the
+  toolbar stays and focus goes to the shelves. The strip is the same
+  device as the one under the toolbar that a swipe down reaches
+  (`ToolbarDownCatcher`), and for the same reason: a touch-surface swipe
+  goes to the focus engine and never to the browser's press handling, so
+  only something focusable can answer it, for a press, a swipe and the
+  iPhone's remote alike. The top row (the switch, or the profile row
+  from the second profile on) sits on the toolbar's line, y 72 to 138,
+  and its Right goes into the toolbar: the strip takes focus only while
+  the focused row's middle lies below the toolbar's foot (y 150), so the
+  focus engine never weighs the strip, 12 pt under that row's corner,
+  against the toolbar. Under a profile row the switch (y 150 to 216) is a
+  lower row, and its Right closes the sidebar. `SidebarTests` checks a
+  tab row, the Private side's New Tab, the profile row and the switch
+  under it; the switch as the top row needs a simulator with one
+  profile, which the pool's are not.
+  The highlight stays where it was for another reason too: an arrow
+  pressed in the sidebar also reached the browser's own press handling,
+  which walked the page's highlight under the sidebar (four Downs and
+  three Ups moved it one item, simulator, 2026-11-15). While the sidebar
+  is open the browser now leaves arrows and Page Up and Down to the focus
+  engine.
 - **Rows.** The profile row shows only from the second profile on, and for
   Guest, whose picture is the way back to a profile
   (`SidebarRows.showsProfile`). A side lists only its own tabs, in All
