@@ -1166,10 +1166,16 @@ gets.
   element whose hover changes the page the same way.
 - **A dialog keeps the highlight.** While a modal covers the page, the
   arrows move only among the modal's own controls, its close button
-  included, even when the button sits inside a larger link.
+  included, even when the button sits inside a larger link. A popup that
+  opens after the page loaded takes the highlight at once, onto its
+  default button, else its first.
 - **A player is one stop.** A play poster, a player in a frame and a video
   under its own controls are each one element for the highlight, and
-  Select starts it.
+  Select starts it. Down from links over a player's picture stops on the
+  player first. A player without a name is read as "Video". When Select
+  replaces a poster with its player, or shows the player's controls, the
+  highlight moves onto the player or its play button, so the next Select
+  plays (second trial, 2026-11-15).
 - **No mode is shown.** There is no mode name on screen and no toast for
   the default.
 - **The highlight slides** from one element to the next and takes its

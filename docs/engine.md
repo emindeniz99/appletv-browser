@@ -505,6 +505,16 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   where the frame's own scan measures it against the frame's viewport.
   Before the trial every such element was left out, so Down jumped past a
   full-width player.
+- **Players.** A `<video>`, a box that clicks and holds a `<video>`, and a
+  play surface are players (kind `m`). Up or Down from an element inside a
+  player's box goes to the player before anything past the player's middle
+  (`LinkNavigation.playerStep`): on a video page Down from the links over
+  the top of the picture went straight to the progress bar under it (second
+  trial, 2026-11-15). Only Up and Down, so Left and Right still walk a row
+  of links over a picture; a card is no player, so Down from a link in a
+  card still goes to the card's next link or the next card. A player with
+  no name of its own reads as its frame's title, else its video's label or
+  title (`PageFunctions.playerName`), else "Video".
 - **Under a modal** only the modal's targets are listed, on screen and off:
   the page round it is under it, and the page below would scroll under it
   (Down used to go to cards below the screen, and Select then clicked the
@@ -515,7 +525,14 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   round its panel (`pointer-events: none`) is found by the panel, and a
   fixed layer drawn under the page's content (a background) is not. A
   fixed layer that holds no target is no modal; a sheet fixed to the
-  bottom edge, such as a large cookie bar, is not one either.
+  bottom edge, such as a large cookie bar, is not one either
+  (`PageFunctions.linkModal`). A modal that comes up after the ring has
+  landed (a popup a moment after the page loads) takes the ring: when the
+  page reports a change, or at Select, the ring's element is checked
+  against it (`linkOutsideModal`), and if the modal covers it the ring
+  moves onto the modal's `autofocus` element or the page's focus, else its
+  first target (`LinkNavigation.modalStart`), and Select clicks nothing
+  that time. Before, the ring stayed on the covered logo until an arrow.
 - **Frames from other origins.** The main frame lists each one near the
   screen with its path and content box; the tab asks up to six of them for
   their own list in their client world (`frameLinkTargets`, through the
@@ -589,6 +606,17 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   another origin gets the click by its path. The hidden pointer sits on
   the element, so a held Play/Pause plays a ringed video and a held Select
   grabs a ringed slider (Drag mode shows the pointer until the drop).
+- **After Select** (`followSelect`), for about two seconds, unless the
+  ring moves or the page goes: when the clicked element went away and
+  something took its place (`LinkNavigation.replacement`: a box sharing at
+  least half of their joint area, such as the player frame a play poster
+  became), the ring moves onto it, so a film starts with two Selects, not
+  three; when the element now holds targets it did not hold when the ring
+  came (`LinkNavigation.added`: a player that showed its controls), the
+  ring moves onto the new one nearest the hidden pointer, which sat on the
+  element's middle, its play button.
+  Whether a site's player then starts on the browser's click is the
+  site's: a player that ignores untrusted clicks needs Trusted Clicks.
 - **Hover on Select** (owner's rule A,
   [bug](bugs/2026-11-14-hover-menu-traps-down.md)). With [Hover](#hover)
   on, Select on an element WebKit's mouse is not over first scans the page

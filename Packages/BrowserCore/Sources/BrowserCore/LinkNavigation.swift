@@ -56,8 +56,14 @@ public enum LinkNavigation {
     /// When nothing lies that way, a candidate nested with the origin (inside its box, or holding
     /// it) is next if its middle lies that way from the origin's middle (`nestedStep`): a modal's
     /// close button in the corner of the panel's one big link (owner's trial, 2026-11-14).
+    ///
+    /// `players` marks the candidates that are players (`LinkTargets.Item.isPlayer`). Up or Down
+    /// from an element inside a player's box goes to the player before anything past the
+    /// player's middle (`playerStep`): links at the top of a player's picture went straight to
+    /// its progress bar under the picture, past the player (second trial, 2026-11-15).
     public static func step(
-        from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil
+        from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil,
+        players: [Bool] = []
     ) -> Step {
         var best: (index: Int, score: CGFloat)?
         let reach = sideReach * viewport.height
@@ -65,6 +71,12 @@ public enum LinkNavigation {
             if direction.isHorizontal, max(rect.minY - origin.maxY, origin.minY - rect.maxY) > reach { continue }
             guard let score = distance(from: origin, to: rect, direction) else { continue }
             if score < best?.score ?? .infinity { best = (index, score) }
+        }
+        if let player = playerStep(
+            from: origin, direction: direction, candidates: candidates, skip: skip, players: players,
+            before: best.map { candidates[$0.index] })
+        {
+            return .focus(player)
         }
         guard let best else {
             return nestedStep(from: origin, direction: direction, candidates: candidates, skip: skip).map(Step.focus)
@@ -93,6 +105,75 @@ public enum LinkNavigation {
             if score < best?.score ?? .infinity { best = (index, score) }
         }
         return best?.index
+    }
+
+    /// The player whose box holds `origin` (not a player itself), whose middle lies `direction`
+    /// from the origin's middle, nearest first, when `before` (the best candidate that way, if
+    /// any) does not begin before that middle. Only Up and Down: Left and Right along a row of
+    /// links over a picture still go to the next link. Cards are not players, so on a grid of
+    /// cards with links inside them Down still goes to the next card.
+    static func playerStep(
+        from origin: CGRect, direction: LinkDirection, candidates: [CGRect], skip: Int?, players: [Bool],
+        before: CGRect?
+    ) -> Int? {
+        guard !direction.isHorizontal, !origin.isEmpty, skip.map({ $0 < players.count && players[$0] }) != true
+        else { return nil }
+        let middle = CGRect(x: origin.midX, y: origin.midY, width: 0, height: 0)
+        var found: (index: Int, score: CGFloat)?
+        for (index, rect) in candidates.enumerated() where index != skip && index < players.count && players[index] {
+            guard rect != origin, rect.insetBy(dx: -1, dy: -1).contains(origin),
+                let score = distance(
+                    from: middle, to: CGRect(x: rect.midX, y: rect.midY, width: 0, height: 0), direction)
+            else { continue }
+            if score < found?.score ?? .infinity { found = (index, score) }
+        }
+        guard let found else { return nil }
+        let playerMiddle = candidates[found.index].midY
+        if let before, direction == .down ? before.minY < playerMiddle : before.maxY > playerMiddle { return nil }
+        return found.index
+    }
+
+    /// What took the place of an element that went away (`old`, in the candidates' coordinates):
+    /// the candidate whose box overlaps it most, if they share at least half of their joint area.
+    /// Select on a play poster that the page replaces with its player keeps the ring on the player
+    /// (second trial, 2026-11-15); a small link that happens to lie where the poster was does not
+    /// take its place.
+    public static func replacement(of old: CGRect, candidates: [CGRect]) -> Int? {
+        var best: (index: Int, share: CGFloat)?
+        for (index, rect) in candidates.enumerated() {
+            let common = old.intersection(rect)
+            guard !common.isNull, !common.isEmpty else { continue }
+            let shared = common.width * common.height
+            let joint = old.width * old.height + rect.width * rect.height - shared
+            let share = joint > 0 ? shared / joint : 0
+            if share >= 0.5, share > best?.share ?? 0 { best = (index, share) }
+        }
+        return best?.index
+    }
+
+    /// The candidates inside `rect` (to a pixel), other than `skip`: what an element holds.
+    public static func contained(in rect: CGRect, candidates: [CGRect], skip: Int?) -> [Int] {
+        let box = rect.insetBy(dx: -1, dy: -1)
+        return candidates.indices.filter { $0 != skip && candidates[$0] != rect && box.contains(candidates[$0]) }
+    }
+
+    /// The boxes of `now` that match none of `before` (to 2 points): what an element holds that it
+    /// did not when the ring came onto it, such as the controls a player showed after a click.
+    /// Both are in the same coordinates (the page's, so a scroll between does not count).
+    public static func added(_ now: [CGRect], since before: [CGRect]) -> [Int] {
+        now.indices.filter { index in
+            !before.contains { old in
+                abs(old.minX - now[index].minX) <= 2 && abs(old.minY - now[index].minY) <= 2
+                    && abs(old.maxX - now[index].maxX) <= 2 && abs(old.maxY - now[index].maxY) <= 2
+            }
+        }
+    }
+
+    /// Where the ring goes in a modal that came up over it: the element with `autofocus` or the
+    /// page's focus, else the first one (the scan's order is the document's), both on screen.
+    public static func modalStart(autofocus: [Bool], visible: [Bool]) -> Int? {
+        let shown = visible.indices.filter { visible[$0] }
+        return shown.first { $0 < autofocus.count && autofocus[$0] } ?? shown.first
     }
 
     /// The candidate to start from when there is no ring yet: the one on screen nearest `point`.

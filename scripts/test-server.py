@@ -1553,8 +1553,69 @@ def links(handler, query):
     # ?kind=hover-menu: a sticky bar of Home, Products and Help over a 3 x 3 grid, where hovering
     # Products opens a CSS :hover menu of six links over the grid; hover-preview: two cards, one
     # whose hover shows a caption (no target), one whose hover shows a preview player (a target).
+    # The second round of the trial (2026-11-15): ?kind=late-modal: a logo and cards, then 1 s after
+    # load a modal with Decline and Accept (autofocus; &autofocus=0 drops it); player-links: links
+    # over the top of a player's picture and a progress button in its control row; player-swap: an
+    # unnamed play poster that a click replaces with a player frame from another origin, titled
+    # "Film frame", whose layer has no name; player-controls: a player whose click shows its
+    # controls, Play in the middle, which reports "play".
     kind = query.get("kind", ["grid"])[0]
-    if kind == "hover-menu":
+    if kind == "late-modal":
+        cards = "".join(f'<a href="#" data-id="card-{i}">Card {i}</a>' for i in range(1, 7))
+        autofocus = " autofocus" if query.get("autofocus", ["1"])[0] != "0" else ""
+        modal = (
+            '<div style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;'
+            'align-items:center;justify-content:center"><div style="background:#fff;padding:40px;width:50%">'
+            '<p>A popup that opened after the page loaded.</p>'
+            '<button data-id="decline">Decline</button> '
+            f'<button data-id="accept"{autofocus}>Accept</button></div></div>'
+        )
+        body = (
+            "<style>.cards{display:grid;grid-template-columns:repeat(3,260px);gap:30px;margin-top:30px}"
+            ".cards a{display:block;padding:40px;border:2px solid #99c}</style>"
+            '<p><a href="#" data-id="logo">Logo</a></p>'
+            f'<div class="cards">{cards}</div>'
+            "<script>setTimeout(function(){var d=document.createElement('div');"
+            f"d.innerHTML={json.dumps(modal)};document.body.appendChild(d.firstChild)}},1000)</script>"
+        )
+    elif kind == "player-links":
+        body = (
+            '<div data-id="player" aria-label="Main player" style="position:relative;width:70%;cursor:pointer;'
+            'background:#111">'
+            '<video aria-label="Main video" style="display:block;width:100%;aspect-ratio:16/9;background:#000"></video>'
+            '<div style="position:absolute;left:12px;top:8px"><a href="#" data-id="channel" style="color:#fff">Channel</a> '
+            '<a href="#" data-id="episode" style="color:#fff">Episode title</a></div>'
+            '<div style="padding:10px"><button data-id="progress" aria-label="Progress" '
+            'style="width:100%;height:14px"></button></div></div>'
+        )
+    elif kind == "player-swap":
+        port = handler.server.server_port
+        frame = (
+            f'<iframe src="//{other_host(handler)}:{port}/links-player-frame?bare=1" '
+            'style="display:block;width:100%;height:100%;border:0"></iframe>'
+        )
+        body = (
+            '<p><a href="#" data-id="above">Above the player</a></p>'
+            '<div id="box" style="width:100%;aspect-ratio:16/9;background:#222">'
+            '<div data-id="poster" style="width:100%;height:100%;cursor:pointer"></div></div>'
+            "<script>document.querySelector('[data-id=poster]').addEventListener('click',function(){"
+            f"setTimeout(function(){{document.getElementById('box').innerHTML={json.dumps(frame)}}},50)}})</script>"
+        )
+    elif kind == "player-controls":
+        body = (
+            "<style>#ep{position:relative;width:60%;aspect-ratio:16/9;background:#123;cursor:pointer}"
+            "#ep video{width:100%;height:100%}#controls{display:none}#ep.shown #controls{display:block}"
+            "#play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;height:80px}"
+            "#row{position:absolute;left:0;right:0;bottom:0;padding:10px;background:rgba(0,0,0,.5)}</style>"
+            '<p><a href="#" data-id="above">Above the player</a></p>'
+            '<div id="ep" data-id="player" aria-label="Episode player"><video></video><div id="controls">'
+            '<button id="play" data-id="play">Play</button><div id="row">'
+            '<button data-id="episodes">Episodes</button> <button data-id="next">Next episode</button> '
+            '<button data-id="subtitles">Subtitles</button></div></div></div>'
+            "<script>document.getElementById('ep').addEventListener('click',function(){this.classList.add('shown')})"
+            "</script>"
+        )
+    elif kind == "hover-menu":
         items = "".join(f'<li><a href="#" data-id="menu-{i}">Menu item {i}</a></li>' for i in range(1, 7))
         cells = "".join(f'<a href="#" data-id="r{r}c{c}">r{r}c{c}</a>' for r in range(1, 4) for c in range(1, 4))
         body = (
@@ -1686,11 +1747,15 @@ def links_frame(handler, query):
 @route("/links-player-frame")
 def links_player_frame(handler, query):
     # The player frame of /links?kind=player, from another origin: a layer over the whole frame,
-    # with a pointer cursor, starts the player and tells the page.
+    # with a pointer cursor, starts the player and tells the page. ?bare=1 (player-swap): the layer
+    # has no name, and the frame's title is "Film frame".
+    bare = query.get("bare", ["0"])[0] == "1"
+    label = "" if bare else ' aria-label="Play in frame"'
     return (
-        "<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#335}"
-        "</style></head><body>"
-        '<div data-id="frame-play" aria-label="Play in frame" style="position:absolute;inset:0;cursor:pointer"></div>'
+        "<!doctype html><html><head><meta charset=utf-8>"
+        + ("<title>Film frame</title>" if bare else "")
+        + "<style>html,body{margin:0;height:100%;background:#335}</style></head><body>"
+        f'<div data-id="frame-play"{label} style="position:absolute;inset:0;cursor:pointer"></div>'
         "<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-id]');"
         "if(t){parent.postMessage({linkClicked:t.getAttribute('data-id')},'*')}});</script></body></html>"
     )

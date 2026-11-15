@@ -593,6 +593,7 @@ enum PageScripts {
         var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
           \(PageFunctions.framePath));
           window.__wbLinks = res.els;
+          window.__wbLinkKinds = res.items.map(function(m) { return m.k; });
           res.cur = window.__wbLinkFocus ? res.els.indexOf(window.__wbLinkFocus) : -1;
           res.trig = (\(PageFunctions.linkHoverMarks))(window, res.items, res.els, window.__wbLinkFocus || null, \(hoverBase));
           delete res.els;
@@ -613,6 +614,7 @@ enum PageScripts {
           var el = (window.__wbLinks || [])[i];
           if (!el || !el.isConnected) { return ''; }
           window.__wbLinkFocus = el;
+          window.__wbLinkFocusKind = (window.__wbLinkKinds || [])[i] || '';
           try { (\(PageFunctions.leaveField))(document, el); } catch (err) {}
           try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
           \(linkAnswer)
@@ -632,14 +634,19 @@ enum PageScripts {
         """
     }
 
+    /// The ring's element's answer (`LinkReveal`): its box, a name (a player with none of its own
+    /// gets `PageFunctions.playerName`), its corner, whether it is a player (`m`), and whether a
+    /// modal now covers it (`out`, `PageFunctions.linkOutsideModal`).
     private static let linkAnswer = """
         var b = (\(PageFunctions.linkBox))(el, null);
           if (!b) { return ''; }
-          var name = '', corner = 0;
+          var name = '', corner = 0, player = window.__wbLinkFocusKind === 'm', out = false;
           try { name = (\(PageFunctions.linkName))(el); } catch (err) {}
+          try { if (!name && player) { name = (\(PageFunctions.playerName))(el); } } catch (err) {}
           try { corner = (\(PageFunctions.linkCorner))(el); } catch (err) {}
+          try { out = (\(PageFunctions.linkOutsideModal))(window, el, '\(PageFunctions.linkSelector)'); } catch (err) {}
           return JSON.stringify({l: b.l, t: b.t, r: b.r, b: b.b, sx: window.scrollX, sy: window.scrollY,
-                                 vw: window.innerWidth, n: name, rr: corner});
+                                 vw: window.innerWidth, n: name, rr: corner, m: player ? 1 : 0, out: out ? 1 : 0});
         """
 
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
