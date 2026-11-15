@@ -151,6 +151,9 @@ final class NativeVideoPlayer: NSObject {
     private var startedLegible: AVMediaSelectionOption?
     private var audibleGroup: AVMediaSelectionGroup?
     private var legibleGroup: AVMediaSelectionGroup?
+    /// Called when the viewer chooses Open in Infuse on Can't Play This Video, with Infuse's play
+    /// link (the address and the player's position).
+    var onOpenInInfuse: ((URL) -> Void)?
     private var failureObserver: (any NSObjectProtocol)?
     private var mediaSelectionObserver: (any NSObjectProtocol)?
 
@@ -295,10 +298,31 @@ final class NativeVideoPlayer: NSObject {
         showFailure(failure)
     }
 
-    /// An alert over the player; OK closes the player too, since there is nothing to watch.
+    /// An alert over the player; OK closes the player too, since there is nothing to watch. With
+    /// Infuse installed it offers the video there (C21), at the player's position; only the
+    /// address goes, which the message says.
     private func showFailure(_ failure: PlaybackFailure) {
+        let position = player.currentTime().seconds
+        let infuse =
+            onOpenInInfuse != nil && AppOpener.canOpen(InfuseLink.probe)
+            ? InfuseLink.play(video: sourceURL, position: position.isFinite ? position : nil) : nil
+        let message =
+            infuse == nil
+            ? failure.message
+            : failure.message + "\n\n" + String(localized: "Infuse gets the address only, without the site's sign-in.")
         let alert = UIAlertController(
-            title: String(localized: "Can't Play This Video"), message: failure.message, preferredStyle: .alert)
+            title: String(localized: "Can't Play This Video"), message: message, preferredStyle: .alert)
+        if let infuse {
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Open in Infuse"), style: .default) { [weak self] _ in
+                    guard let self else { return }
+                    let open = self.onOpenInInfuse
+                    self.controller.presentingViewController?.dismiss(animated: true) {
+                        self.finish()
+                        open?(infuse)
+                    }
+                })
+        }
         alert.addAction(
             UIAlertAction(title: String(localized: "OK"), style: .default) { [weak self] _ in
                 guard let self else { return }
@@ -439,6 +463,7 @@ final class NativeVideoPlayer: NSObject {
                 rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
                 handsBack: session.handsBack, subtitles: chosen.subtitles, audioLanguage: chosen.audio))
         onFinish = nil
+        onOpenInInfuse = nil
         restoreUserInterface = nil
         onPictureInPictureChange = nil
     }

@@ -4184,6 +4184,26 @@
         }
       }
     },
+    "Infuse didn't open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse açılmadı"
+          }
+        }
+      }
+    },
+    "Infuse gets the address only, without the site's sign-in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse yalnızca adresi alır, sitedeki oturum olmadan."
+          }
+        }
+      }
+    },
     "Install" : {
       "localizations" : {
         "tr" : {
@@ -5496,6 +5516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ cihazından gelen bağlantı açılsın mı?"
+          }
+        }
+      }
+    },
+    "Open in Infuse" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infuse'da Aç"
           }
         }
       }
@@ -8543,6 +8573,16 @@
         }
       }
     },
+    "This video has no address Infuse can open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu videonun Infuse'un açabileceği bir adresi yok"
+          }
+        }
+      }
+    },
     "This video has no source the player can open" : {
       "localizations" : {
         "tr" : {
@@ -9175,6 +9215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JavaScript kapalıyken birçok site çalışmaz."
+          }
+        }
+      }
+    },
+    "Without the site's sign-in" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitedeki oturum olmadan"
           }
         }
       }

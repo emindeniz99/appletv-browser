@@ -499,6 +499,38 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    // MARK: Other apps (C21, YouTube), with the test opener
+
+    /// Open in Infuse in the page menu hands Infuse the video's address and the page's time.
+    @MainActor
+    func testOpenInInfuseHandsOverTheVideo() throws {
+        let app = launch(page: "/video", arguments: ["-WBTestAppOpener", "YES"])
+        openPageMenu(app)
+        let infuse = app.buttons["page.offer.openInInfuse"].firstMatch
+        XCTAssertTrue(infuse.waitForExistence(timeout: 4), "the page menu does not offer Open in Infuse")
+        moveFocus(app, to: infuse)
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'App: infuse://x-callback-url/play?url='")
+        )
+        .firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 4), "Infuse was not opened")
+        XCTAssertTrue(opened.label.contains("test.mp4"), opened.label)
+    }
+
+    /// Can't Play This Video offers Infuse too.
+    @MainActor
+    func testCantPlayThisVideoOffersInfuse() throws {
+        let app = launch(page: "/broken-video", arguments: ["-WBTestAppOpener", "YES"])
+        openNativePlayer(app)
+        let infuse = app.buttons["Open in Infuse"].firstMatch
+        XCTAssertTrue(infuse.waitForExistence(timeout: 10), "Can't Play This Video has no Open in Infuse")
+        moveFocus(app, to: infuse)
+        XCUIRemote.shared.press(.select)
+        let opened = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'App: infuse://'")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Infuse was not opened")
+    }
+
     /// The page menu from the toolbar's page menu control.
     @MainActor
     private func openPageMenu(_ app: XCUIApplication) {

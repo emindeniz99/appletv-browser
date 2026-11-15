@@ -3,9 +3,9 @@
 //  BrowserCore
 //
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
-//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), and a redirect
-//  the browser stopped (C55). They come and go with the page; the menu's own eleven rows keep
-//  their places under them.
+//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), Open in Infuse
+//  for a video the player can open (C21), and a redirect the browser stopped (C55). They come and
+//  go with the page; the menu's own eleven rows keep their places under them.
 //
 
 import Foundation
@@ -14,6 +14,8 @@ import Foundation
 public enum PageOffer: Hashable, Sendable {
     /// Clicks the site's own control of this kind.
     case pageControl(PageControl.Kind)
+    /// Opens the page's video in Infuse (`InfuseLink`).
+    case openInInfuse
     /// Opens the redirect the browser stopped, once.
     case allowRedirect
     /// Sets the site's Automatic Redirects to Allow and opens the stopped redirect.
@@ -23,6 +25,7 @@ public enum PageOffer: Hashable, Sendable {
     public var identifier: String {
         switch self {
         case .pageControl(let kind): "offer.\(kind.rawValue)"
+        case .openInInfuse: "offer.openInInfuse"
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
         }
@@ -36,6 +39,7 @@ public enum PageOffer: Hashable, Sendable {
             case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
             case .allowRedirect: 10
             case .alwaysAllowRedirects: 11
+            case .openInInfuse: 21
             }
         }
         var seen = Set<PageOffer>()

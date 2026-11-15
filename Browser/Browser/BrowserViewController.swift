@@ -2982,13 +2982,14 @@ final class BrowserViewController: UIViewController {
         scanPageOffers(for: tab)
     }
 
-    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
-    /// after the menu opened: its rows join the menu's top when the answer comes, and focus stays
-    /// where it is.
+    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode, a video
+    /// Infuse can open), found after the menu opened: its rows join the menu's top when the
+    /// answer comes, and focus stays where it is.
     private func scanPageOffers(for tab: BrowserTab) {
         pageScanOffers = []
         Task {
-            let found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
+            var found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
+            if AppOpener.canOpen(InfuseLink.probe), await infuseLink(for: tab) != nil { found.append(.openInInfuse) }
             guard tab === currentTab, pageMenuModel != nil else { return }
             pageScanOffers = found
             refreshMenu()
@@ -3024,6 +3025,41 @@ final class BrowserViewController: UIViewController {
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Allow Redirects on This Site"), subtitle: nil,
                     symbol: "arrow.triangle.turn.up.right.diamond")
+            case .openInInfuse:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open in Infuse"),
+                    subtitle: String(localized: "Without the site's sign-in"), symbol: "arrow.up.forward.app")
+            }
+        }
+    }
+
+    /// Infuse's play link for the video Play Video would play, at the page's time; nil when it
+    /// has no http(s) address (a `blob:` stream nothing captured).
+    private func infuseLink(for tab: BrowserTab) async -> URL? {
+        let video = await tab.pickVideo(at: nil)
+        switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
+        case .video(let url): return InfuseLink.play(video: url, position: video?.time)
+        case .stream(let stream): return InfuseLink.play(video: stream.url, position: video?.time)
+        case .inPage, .unavailable: return nil
+        }
+    }
+
+    /// Opens Infuse at `link`. Only the address goes: the site's cookies, Referer and agent stay
+    /// here (docs/engine.md, Video).
+    func openInInfuse(_ link: URL) {
+        currentTab?.pauseMedia()
+        openApp(link, failure: String(localized: "Infuse didn't open"))
+    }
+
+    /// Opens another app at `url`; with the test opener the address shows in a toast instead.
+    private func openApp(_ url: URL, failure: String) {
+        AppOpener.open(url) { [weak self] opened in
+            guard let self else { return }
+            if !opened {
+                self.toast.show(failure)
+            } else if AppOpener.isFake {
+                // Test only (`-WBTestAppOpener`): what would have opened, for the UI test to read.
+                self.toast.show("App: " + url.absoluteString)
             }
         }
     }
@@ -3042,6 +3078,14 @@ final class BrowserViewController: UIViewController {
                 tab.noteUserClick()
                 _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
                 Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
+            }
+        case .openInInfuse:
+            Task {
+                guard let link = await infuseLink(for: tab) else {
+                    toast.show(String(localized: "This video has no address Infuse can open"))
+                    return
+                }
+                openInInfuse(link)
             }
         case .allowRedirect:
             guard let target = tab.stoppedRedirect else { return }
@@ -3928,6 +3972,7 @@ final class BrowserViewController: UIViewController {
                     position, forKey: resumeKey, page: pageURL, title: title, duration: duration)
             }
         }
+        player.onOpenInInfuse = { [weak self] link in self?.openInInfuse(link) }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             // Before the hand-back below, which must reach a page that can move its video.
