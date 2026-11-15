@@ -1,6 +1,6 @@
 # No page loaded with Request Websites As set to Apple TV
 
-Status: open
+Status: fixed (af26a70, 316a20e)
 
 Found while measuring every user agent the app sends, on 2026-11-15, in
 the tvOS 27.2 simulator. With Settings > General > Request Websites As (or

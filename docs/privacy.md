@@ -22,7 +22,7 @@ storage, no URL cache and no credential storage
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
 | `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
-| An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
+| An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. An address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file. Before playing, the browser asks for the video's first byte once, with the same headers, to see whether the address redirects to another host; no media request carries an `Origin`, and after a redirect to another host none carries the Referer or the first host's cookies (the subtitle and 1 KB requests on every hop) | same, with the private tab's in-memory cookies; nothing reaches disk |
 
@@ -39,8 +39,9 @@ GitHub's handling of what it logs is in its
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
 it to your signed-in session. The block list servers see the TV's IP
-address, the time, the app's URL session user agent (app name, build,
-CFNetwork and Darwin versions) and, for a list the TV already has, its ETag
+address, the time, the app's own user agent (its name, version and the
+tvOS version, such as `WebBrowser/0.1.0 (tvOS 27.2)`; [`engine.md`](engine.md#user-agent))
+and, for a list the TV already has, its ETag
 or Last-Modified date. They get no cookies and nothing about the pages you
 visit. The suggestion endpoints all answer in the
 OpenSearch format; Ecosia's answers come from Bing. Yahoo and Startpage

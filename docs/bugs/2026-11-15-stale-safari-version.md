@@ -1,6 +1,6 @@
 # The browser said it was Safari 18.0 on a Safari 27.2 engine
 
-Status: open
+Status: fixed (316a20e, 29d5029)
 
 Found by the web platform measurement of 2026-11-15
 (`docs/research/2026-11-15-web-platform-support.md`, on the
@@ -28,10 +28,12 @@ Webby and never followed the system. Since Safari 26 (2025) Safari's
 version is the OS release's, so a constant goes stale with every tvOS
 update.
 
-**Reproduced** by `SafariAgentTests.runningIsThisSystem` (BrowserCore) and
-the UI tests in `UserAgentTests`, which read what a page sees, on the
-build before the fix: `Version/18.0` in the header and in
-`navigator.userAgent`, and `MacIntel` with the iPhone agent.
+**Reproduced** on the build before the fix with the test server's
+`/agent` page, the one the UI tests `UserAgentTests` read:
+`Version/18.0` in the header and in `navigator.userAgent` in every mode,
+and `MacIntel` with the iPhone and iPad agents. `SafariAgentTests` in
+BrowserCore now hold each string, and `runningIsThisSystem` fails if a
+string stops following the system.
 
 **Fix.** `SafariAgent` in BrowserCore builds Safari's strings with the
 version of the running system and Safari's frozen parts, `navigator.platform`
