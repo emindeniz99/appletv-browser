@@ -710,6 +710,13 @@ const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.text.split('\n')[0]);
+// The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
+// check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the sidebar
+// and both checks failed whenever an earlier run had left only a start page open
+// (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md).
+agent.send({ t: 'open', text: pageURL, newTab: true });
+await agent.until((s) => s.page?.url === pageURL && s.page.title === 'ready', 15000);
+await act({ t: 'ui' }, (text) => text.includes(`page: "ready" ${pageURL}`) && !inToolbar(text));
 reply = await act({ t: 'key', key: 'playpause' }, inToolbar);
 check('key playpause raises the toolbar, and its controls are listed by identifier',
   inToolbar(reply.text) && reply.text.includes('[toolbar.allTabs] button'), reply.error || reply.text.split('\n')[0]);
