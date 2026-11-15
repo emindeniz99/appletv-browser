@@ -4343,6 +4343,17 @@ own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
+- The transport bar has Skip Back 10 Seconds and Skip Forward 10 Seconds
+  (C12), two `transportBarCustomMenuItems` actions after Subtitles and
+  Subtitle Delay (so Up from the progress bar still lands on Subtitles),
+  which AVKit draws as its own buttons. tvOS 27.2's SDK has no visible skip
+  control to switch on: `skippingBehavior` (`.default` or `.skipItem`)
+  and `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what a
+  click on the clickpad's edge does and its indicator, and AVKit already
+  skips 10 s on those clicks. The buttons seek exactly (zero tolerance, as
+  the phone's seek) within `MediaSeek`'s rule, and are added once the item
+  is ready only when it can seek: a live stream with no seekable range gets
+  none.
 - When AVPlayer cannot play the video (the item fails, or fails to play
   to the end), the player shows "Can't Play This Video" with the error's
   own description and the video's host; OK closes the player. A failure
@@ -4961,6 +4972,22 @@ for one focus update, which makes the window forget it
 in a full-screen element that scrolls: on `/page-fullscreen?long=1` (a box
 taller than the screen) the arrows scrolled it to its last line
 (`pfs=scroll&top=…` up to 2894), simulator, 2026-11-08.
+
+**Left and Right skip a full-screen video** (C19,
+[`remote-controls.md`](remote-controls.md#seeking-in-full-screen)). Each
+time `fullscreenState` changes, and when a video reports during full
+screen, the browser asks the page whether the full-screen element shows a
+video (`PageScripts.screenVideo`, in the client world, in the main frame
+and in every frame that reported media, since a player in another origin's
+frame goes full screen inside its own document). While one does, Left and
+Right do not reach the highlight or the pointer: the same script finds the
+video (the full-screen element if it is one, else a video inside it, the
+playing one first, then the largest), keeps it in the client world and
+answers its time, duration and seekable ranges; `MediaSeek.target` in
+BrowserCore picks the time, and `seekScreenVideo` sets `currentTime`. The
+in-page enlarged `blob:` video ([Video](#video)) gets the same, with the
+video that covers most of its frame's viewport. Clicks that arrive while
+one is applied add up.
 
 In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
 the screen with the box (`pfs=change&element=box`), WebKit's × showed at

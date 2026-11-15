@@ -84,7 +84,11 @@ File names in the cells are short:
   The same column covers a page's own element full screen
   (`requestFullscreen`, shown in WebKit's window under the browser's):
   everything is as on a page, and Back ends the full screen
-  ([`engine.md`](engine.md#page-full-screen)).
+  ([`engine.md`](engine.md#page-full-screen)). Over a video in either,
+  Left and Right skip it 10 s
+  ([Seeking in full screen](#seeking-in-full-screen)).
+- **Native player**'s transport bar has Skip Back and Skip Forward 10
+  Seconds after Subtitles (C12, [Seeking in full screen](#seeking-in-full-screen)).
 
 ## The table
 
@@ -103,9 +107,9 @@ outside a page are worked out from the single press, not watched.
 | **Play/Pause press** | The toolbar, focus on the address (`ToolbarMachine`) | The toolbar; drops the grab | The sidebar beside it, focus on the current tab's row; from the sidebar, the page: the cycle's end (stage 6b) | Closes it (PM) | Focus to the toolbar's address, and from it back to the shelves; over a card or a tile too: Continue Watching's Remove moved to held Select (stage 3, 2026-11-14) | Returns to the page: closes the screen and closes no card (owner, 2026-11-13; Lib) | Tab History: returns to the page, as everywhere (owner, 2026-11-14; before, it opened the focused page in a new tab, which is held Select now). Remote Controls Guide: closes it, back to Settings > Siri Remote, as if it were not there (owner, 2026-11-12; `handlePlayPause`); Settings takes no Play/Pause. Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | The toolbar |
 | **Play/Pause double** | The toolbar, then the sidebar. While page media plays and tvOS gives the presses to it: the toolbar, the media as it was (`MediaDoublePress`) | Same | The sidebar, then the page | Closes it, then the sidebar (unverified) | The address, then the shelves | Returns to the page, then raises the toolbar | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | While page media plays: raises the toolbar, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`). Any press of 0.6 s or more counts, also one the tap took (`PlayPauseHold.isHold`) | Drops, then as Cursor | As on the page under it | Unverified (SwiftUI's command) | Free | Unverified | Free | Free | AVKit | As Cursor |
-| **Arrow press** | Smart focus (default): moves the highlight that way, or jumps the page when nothing is near (`LinkNavigation`); Up with nothing above, pressed with the page and the highlight's scroller already at the top: the toolbar. Left with nothing further left, pressed with the page at its leading edge: the sidebar, the toolbar beside it (stage 6b). Pointer: jumps what scrolls under the pointer, a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`ArrowPress`, `jumpScroll`; owner 2026-11-08: the thumb already moves the pointer). Click Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page) Up whose jump would go up (Pointer), with the page and what scrolls under the pointer already at the top: the toolbar | Moves the grab one step | Moves focus along it; Down: back to the page. In the sidebar: moves focus; Right from a row below the top one closes the sidebar and the toolbar raised with it, focus back on the page where the highlight was (on the start page the toolbar stays, focus to the shelves); Right from the top row (the switch or the profile row) goes into the toolbar (owner, 2026-11-15; `SidebarRightCatcher`) | Moves focus | Moves focus; Left from a shelf's first item: the sidebar, the toolbar beside it (owner, 2026-11-15; `StartPageLeftCatcher`); a carried tile: one cell that way, nothing at an edge (`TileCarryHost`) | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91); a carried tile in Bookmarks: one cell that way | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
-| **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Click Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | Glides the grab | Focus repeats | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
-| **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`); a swipe up begun with the page at its top raises the toolbar, and a swipe left begun at its leading edge opens the sidebar, when nothing lies that way. Pointer: moves it (BVC:1027). Click Only: nothing | Move Pointer: drags. Click Only: nothing | Moves focus (system); a swipe down over a page closes it, as Down does: the focus engine reaches a strip under the toolbar (`ToolbarDownCatcher`). In the sidebar: moves focus (system); a swipe right from a row below the top one closes the sidebar, as Right does: the focus engine reaches a strip past the rows (`SidebarRightCatcher`) | Moves focus (system) | Moves focus; as the arrows, a carried tile and the sidebar from a shelf's first item included | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
+| **Arrow press** | Smart focus (default): moves the highlight that way, or jumps the page when nothing is near (`LinkNavigation`); Up with nothing above, pressed with the page and the highlight's scroller already at the top: the toolbar. Left with nothing further left, pressed with the page at its leading edge: the sidebar, the toolbar beside it (stage 6b). Pointer: jumps what scrolls under the pointer, a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`ArrowPress`, `jumpScroll`; owner 2026-11-08: the thumb already moves the pointer). Click Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page) Up whose jump would go up (Pointer), with the page and what scrolls under the pointer already at the top: the toolbar | Moves the grab one step | Moves focus along it; Down: back to the page. In the sidebar: moves focus; Right from a row below the top one closes the sidebar and the toolbar raised with it, focus back on the page where the highlight was (on the start page the toolbar stays, focus to the shelves); Right from the top row (the switch or the profile row) goes into the toolbar (owner, 2026-11-15; `SidebarRightCatcher`) | Moves focus | Moves focus; Left from a shelf's first item: the sidebar, the toolbar beside it (owner, 2026-11-15; `StartPageLeftCatcher`); a carried tile: one cell that way, nothing at an edge (`TileCarryHost`) | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91); a carried tile in Bookmarks: one cell that way | Moves on the keyboard | AVKit: Left and Right skip back or ahead | Over a video: Left and Right skip it 10 s back or ahead, Up and Down as Cursor; Click Only and Drag keep the arrows for the pointer ([Seeking in full screen](#seeking-in-full-screen)). Else as Cursor |
+| **Arrow hold** | Smart focus: the highlight moves on every 0.16 s from 0.45 s. Pointer: one jump. Click Only: glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | Glides the grab | Focus repeats | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | Over a video: Left and Right skip once, no scan. Else as Cursor |
+| **Touch swipe** | Smart focus: each 260 touch points along one axis moves the highlight once (`LinkSwipe`); a swipe up begun with the page at its top raises the toolbar, and a swipe left begun at its leading edge opens the sidebar, when nothing lies that way. Pointer: moves it (BVC:1027). Click Only: nothing | Move Pointer: drags. Click Only: nothing | Moves focus (system); a swipe down over a page closes it, as Down does: the focus engine reaches a strip under the toolbar (`ToolbarDownCatcher`). In the sidebar: moves focus (system); a swipe right from a row below the top one closes the sidebar, as Right does: the focus engine reaches a strip past the rows (`SidebarRightCatcher`) | Moves focus (system) | Moves focus; as the arrows, a carried tile and the sidebar from a shelf's first item included | Moves focus: no swipe closes a card (owner, 2026-11-12) | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor: no scrubbing ([Seeking in full screen](#seeking-in-full-screen)) |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
 | **Touch tap, no click** | Nothing: 8 touch points of travel before a move. With Settings > Siri Remote > Tap to Click on, a light tap does what Select does, in smart focus and with the pointer, not in Click Only, and not while the page's own media plays ([Tap to Click](#tap-to-click)) | Nothing | Tap to Click: activates the focused control; else nothing | Tap to Click: activates the focused row | Tap to Click: activates the focused item | Tap to Click: opens the tab | Tap to Click: activates the row, the PIN pad's key; the pattern pad takes none | Nothing: a tap would type | AVKit | As Cursor |
 | **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | As Cursor | System | System | System | System | System | System | AVKit | As Cursor |
@@ -417,17 +421,47 @@ The phone has its own Back button, which the app does see: a held Back on
 the phone can open Tab History through `BrowserAction.tabHistory` once the
 phone panel sends it (left to the phone remote's rewrite).
 
-## Proposal: Left and Right seek a page's video
+## Seeking in full screen
 
-Not built. On a page, Left and Right move the highlight or the pointer, or
-jump the page, so seeking there would take the arrows from them.
-Two narrower places would not:
+Built 2026-11-15 (candidates C19 and C12). The TV app's way: a click on the
+clickpad's left or right edge jumps 10 s back or ahead.
 
-- **In-page full screen** (a `blob:` video the native player cannot open):
-  the pointer is rarely needed there, and Left and Right could seek 10 s,
-  as AVKit does in the native player.
-- **The phone remote** already skips and seeks the page's video
-  (Phone:436).
-
-The native player keeps AVKit's own keys. Worth building only if in-page
-full screen gets used: most page videos open in the native player.
+- **Over a page's video in full screen** (its own element full screen, or
+  a `blob:` video enlarged in the page), Left and Right skip the video
+  10 s. A full-screen element that shows no video (a game, a map, a slide
+  show) keeps the arrows for the page. Up still raises the toolbar, Down
+  is the page's, and Back ends the full screen.
+- **Smart focus and the pointer alike.** In smart focus Left and Right
+  moved the highlight among the player's buttons; with the pointer Right
+  scrolled a page with nowhere to go and Left opened the sidebar, so a
+  site's player in full screen could not be skipped. A swipe still moves
+  the highlight or the pointer, so the player's buttons stay in reach.
+  Click Only and Drag mode keep the arrows: there they are the only way to
+  move the pointer or the grab.
+- **Where it lands:** within 0 and the video's duration; a live stream,
+  which has none, only within the range it can seek in, and not at all
+  with none (`MediaSeek` in BrowserCore). Clicks quicker than the page
+  answers add up. A toast says where the video is ("0:52 / 3:00", "0:30
+  behind live", "Live"); at an end nothing moves and no toast shows.
+- **Not built: swipe to scrub and held arrows that scan.** The TV app
+  scrubs with a swipe while paused, over its own timeline with a preview
+  picture, and scans with a held edge. A page's full screen has no
+  timeline of ours to scrub along: drawing one would put the browser's own
+  transport bar over the site's, and a swipe there is what moves the
+  highlight or the pointer onto the site's own controls. A held Left or
+  Right skips once. Scanning would need a negative `playbackRate`, which
+  WebKit's media elements do not play.
+- **The native player** keeps AVKit's own Left and Right (skip), held
+  arrows (scan) and swipes (scrub). Its transport bar adds Skip Back 10
+  Seconds and Skip Forward 10 Seconds after Subtitles
+  (`transportBarCustomMenuItems`): tvOS 27.2's AVKit has no visible skip
+  buttons to turn on (`skippingBehavior`, `isSkipForwardEnabled` and
+  `isSkipBackwardEnabled` change only what the clicks do and their
+  indicator). They follow the same `MediaSeek` rule, and a live stream
+  with nothing to seek in gets none.
+- **What stays:** Tap to Click still never clicks over a playing page
+  video; Play/Pause twice raises the toolbar over page media; a Play/Pause
+  of 0.6 s or more is a hold; Siri's and Control Center's skip commands
+  are untouched (WebKit's Now Playing player for page media, AVKit in the
+  native player; C18 is still open). The phone remote's skip is its own
+  (`PhoneRemoteScripts`).
