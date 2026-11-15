@@ -21,11 +21,14 @@ public struct LinkTargets: Equatable, Sendable {
         public var isHidden: Bool
         /// "f" a field, "m" a player, "l" a link, "b" anything else that clicks.
         public var kind: String
+        /// Not there before Select's last hover in its frame (`PageFunctions.linkHoverMarks`).
+        public var appeared: Bool
 
-        public init(rect: CGRect, isHidden: Bool = false, kind: String = "b") {
+        public init(rect: CGRect, isHidden: Bool = false, kind: String = "b", appeared: Bool = false) {
             self.rect = rect
             self.isHidden = isHidden
             self.kind = kind
+            self.appeared = appeared
         }
     }
 
@@ -47,19 +50,23 @@ public struct LinkTargets: Equatable, Sendable {
     public var items: [Item]
     /// The index of the element the ring is on, if it is still among `items`.
     public var current: Int?
+    /// The index of the element Select's last hover in this frame was on, if it is among `items`.
+    public var trigger: Int?
     public var frames: [Frame]
 
     public init(
-        viewport: CGSize, scroll: CGPoint = .zero, items: [Item], current: Int? = nil, frames: [Frame] = []
+        viewport: CGSize, scroll: CGPoint = .zero, items: [Item], current: Int? = nil, trigger: Int? = nil,
+        frames: [Frame] = []
     ) {
         self.viewport = viewport
         self.scroll = scroll
         self.items = items
         self.current = current
+        self.trigger = trigger
         self.frames = frames
     }
 
-    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k}], cur, frames: [{path, l, t, w, h}]}`.
+    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a}], cur, trig, frames: [{path, l, t, w, h}]}`.
     /// Nil for anything else, a `wrongFrame` answer included. Items of no size and frame paths
     /// that are not paths (`FrameClickTarget.isPath`) are dropped.
     public init?(json: String?) {
@@ -78,10 +85,11 @@ public struct LinkTargets: Equatable, Sendable {
             items.append(
                 Item(
                     rect: rect, isHidden: Self.number(raw["o"]).map { $0 != 0 } ?? false,
-                    kind: raw["k"] as? String ?? "b"))
+                    kind: raw["k"] as? String ?? "b", appeared: Self.number(raw["a"]).map { $0 != 0 } ?? false))
         }
         self.items = items
         current = Self.number(object["cur"]).flatMap { indexes[Int($0)] }
+        trigger = Self.number(object["trig"]).flatMap { indexes[Int($0)] }
         frames = (object["frames"] as? [[String: Any]] ?? []).compactMap { raw in
             guard let path = raw["path"] as? String, FrameClickTarget.isPath(path),
                 let left = Self.number(raw["l"]), let top = Self.number(raw["t"]),

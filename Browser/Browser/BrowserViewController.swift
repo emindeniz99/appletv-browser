@@ -266,6 +266,17 @@ final class BrowserViewController: UIViewController {
     /// One move asks the page at a time; presses that come meanwhile wait here, two at most.
     private var isLinkMoveInFlight = false
     private var pendingLinkMoves: [LinkDirection?] = []
+    /// Where WebKit's mouse is in link mode (`LinkHover`): the ring does not hover its element as
+    /// it moves; Select puts the mouse on it (`selectStopsAtHover`).
+    private enum LinkHoverState {
+        case none
+        /// On the ring's element, which opened nothing, until the ring moves (`linkFocusSerial`).
+        case element(serial: Int)
+        /// Select's hover opened targets in `owner`'s frame: the mouse follows the ring on the
+        /// trigger and among them (`followLinkHover`).
+        case menu(tab: BrowserTab, url: URL?, owner: BrowserTab.LinkOwner)
+    }
+    private var linkHover = LinkHoverState.none
     /// A page opened or another tab came up: once it has loaded, smart focus puts the highlight
     /// on its first element on screen (`syncContent`).
     private var needsFirstHighlight = false
@@ -1703,7 +1714,21 @@ final class BrowserViewController: UIViewController {
                 to: pointerInViewport, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
         }
         guard let index else { return }
+        followLinkHover(onto: scan.candidates[index], tab: tab)
         await focusLink(scan.candidates[index], tab: tab, webView: webView, scrolls: scrolls)
+    }
+
+    /// The ring is moving onto `candidate`. After Select's hover opened a menu, WebKit's mouse
+    /// follows it on the trigger and among the targets that appeared, so the menu stays open
+    /// while the arrows walk it; anywhere else the mouse leaves the page (`hoverPoint`) and the
+    /// menu closes. Decided before the ring moves, so the mouse never visits the new element.
+    private func followLinkHover(onto candidate: BrowserTab.LinkCandidate, tab: BrowserTab) {
+        if case .menu(let hovered, _, let owner) = linkHover, hovered === tab, Self.sameOwner(owner, candidate.owner),
+            candidate.isTrigger || candidate.appeared
+        {
+            return
+        }
+        linkHover = .none
     }
 
     private static func sameOwner(_ a: BrowserTab.LinkOwner, _ b: BrowserTab.LinkOwner) -> Bool {
@@ -1742,6 +1767,7 @@ final class BrowserViewController: UIViewController {
     /// Select never acts on what the viewer cannot see highlighted. An arrow with nothing that
     /// way scrolls the page and the ring's element off screen; the next Select clicked where that
     /// element had been, on something else, with no ring drawn (owner's trial, 2026-11-14).
+    /// Before the click, Select may hover the element first and stop there (`selectStopsAtHover`).
     private func activateLink() {
         guard let focus = linkFocus, linkRing.isShown, let tab = currentTab, focus.tab === tab,
             let webView = tab.webView
@@ -1770,7 +1796,63 @@ final class BrowserViewController: UIViewController {
             }
             linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
             placeLinkPointer(on: ring)
+            if await selectStopsAtHover(on: focus.candidate, tab: tab, webView: webView, serial: serial) { return }
+            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, presentedViewController == nil else {
+                return
+            }
+            // The click's own move (`hoverBeforeClick`) puts the mouse here; it stays until the ring moves.
+            if !isMouseOnRing { linkHover = .element(serial: serial) }
             performClick()
+        }
+    }
+
+    /// Hover on Select (docs/bugs/2026-11-14-hover-menu-traps-down.md, rule A): the ring does not
+    /// hover its element as it moves, so a `:hover` menu stays shut and the arrows pass it. Select
+    /// on an element WebKit's mouse is not over first moves the mouse there, waits
+    /// `LinkHover.settle` and asks the page again. True when Select stops there and clicks
+    /// nothing: targets appeared on screen in the element's frame (a menu opened), and the mouse
+    /// then follows the ring on the trigger and among them (`followLinkHover`); or the ring moved
+    /// or the page went meanwhile. False when the click goes ahead: nothing appeared, the mouse
+    /// was already there (the second Select on a trigger, an item of the open menu), Hover is
+    /// off, or a move is still asking the page (its answer would mix with this one's).
+    private func selectStopsAtHover(
+        on candidate: BrowserTab.LinkCandidate, tab: BrowserTab, webView: BrowserWebView, serial: Int
+    ) async -> Bool {
+        guard canHover, !isMouseOnRing, !isLinkMoveInFlight else { return false }
+        isLinkMoveInFlight = true
+        defer {
+            isLinkMoveInFlight = false
+            if !pendingLinkMoves.isEmpty { moveLinkFocus(pendingLinkMoves.removeFirst()) }
+        }
+        func gone() -> Bool {
+            tab !== currentTab || !isLinkMode || serial != linkFocusSerial || presentedViewController != nil
+        }
+        let before = await tab.scanLinks(hoverBase: true)
+        if gone() { return true }
+        guard before != nil else { return false }
+        linkHover = .element(serial: serial)
+        let point = convert(cursor.hotspot, from: view, to: webView)
+        hoverPacer.noteReported(point)
+        await webView.hoverAsUser(.move(point))
+        try? await Task.sleep(for: .seconds(LinkHover.settle))
+        if gone() { return true }
+        let after = await tab.scanLinks()
+        if gone() { return true }
+        guard let after else { return false }
+        let items = after.candidates.filter { Self.sameOwner($0.owner, candidate.owner) }.map {
+            LinkTargets.Item(rect: $0.rect, isHidden: $0.isHidden, appeared: $0.appeared)
+        }
+        guard LinkHover.opened(items, in: after.viewport) else { return false }
+        linkHover = .menu(tab: tab, url: tab.url, owner: candidate.owner)
+        return true
+    }
+
+    /// Whether WebKit's mouse is on the ring's element (`LinkHoverState`), so Select clicks at once.
+    private var isMouseOnRing: Bool {
+        switch linkHover {
+        case .none: false
+        case .element(let serial): serial == linkFocusSerial
+        case .menu(let tab, let url, _): tab === currentTab && linkFocus?.tab === tab && tab.url == url
         }
     }
 
@@ -2334,12 +2416,19 @@ final class BrowserViewController: UIViewController {
 
     /// Where the page should be hovered, in `webView`'s coordinates, or nil for nowhere: the
     /// pointer in Cursor mode, and in link mode the ring's element (the hidden pointer sits at
-    /// its middle, `placeLinkPointer`) while the ring shows.
+    /// its middle, `placeLinkPointer`) while the ring shows and Select has put the mouse there
+    /// (`isMouseOnRing`). The ring moving on its own hovers nothing, so a `:hover` menu opens on
+    /// Select, not under the passing ring (`selectStopsAtHover`).
     private func hoverPoint(in webView: BrowserWebView) -> CGPoint? {
-        guard settings.pageHover, WebKitRuntime.hoverInteraction != nil, mode == .cursor, !isPageCovered,
-            !cursor.isHidden, !isLinkMode || linkRing.isShown
-        else { return nil }
+        guard canHover, !isLinkMode || (linkRing.isShown && isMouseOnRing) else { return nil }
         return convert(cursor.hotspot, from: view, to: webView)
+    }
+
+    /// Whether the page may be hovered at all: Settings > Siri Remote > Hover, on a WebKit that has
+    /// it, with the pointer (shown or hidden for smart focus) over an uncovered page.
+    private var canHover: Bool {
+        settings.pageHover && WebKitRuntime.hoverInteraction != nil && mode == .cursor && !isPageCovered
+            && !cursor.isHidden
     }
 
     /// Before a click, the mouse moves to where it clicks, as a real one has: the last report may

@@ -1520,13 +1520,15 @@ def scroller_frame(handler, query):
 
 
 LINKS_REPORT = (
-    # Every page of /links reports the last click, the page's scroll and its list panel's scroll in
-    # its title ("Links clicked=r2c2 page=0 list=0"), which a UI test reads from the menu's header,
+    # Every page of /links reports the last click, how many clicks it got, the page's scroll and its
+    # list panel's scroll in its title ("Links clicked=r2c2 clicks=1 page=0 list=0"), which a UI test
+    # reads from the menu's header,
     # and to the log (/beacon?links=). Links have data-id and href="#"; the click is kept from
     # navigating. A frame's buttons report through postMessage, so another origin's frame can too.
-    "<script>var clicked='none';function update(){var p=document.getElementById('panel');"
-    "document.title='Links clicked='+clicked+' page='+Math.round(scrollY)+' list='+(p?Math.round(p.scrollTop):0)}"
-    "function report(id){clicked=id;update();fetch('/beacon?links='+encodeURIComponent(id))}"
+    "<script>var clicked='none',clicks=0;function update(){var p=document.getElementById('panel');"
+    "document.title='Links clicked='+clicked+' clicks='+clicks+' page='+Math.round(scrollY)+' list='"
+    "+(p?Math.round(p.scrollTop):0)}"
+    "function report(id){clicked=id;clicks++;update();fetch('/beacon?links='+encodeURIComponent(id))}"
     "document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-id]');"
     "if(t&&t.tagName!=='INPUT'&&t.tagName!=='SELECT'){e.preventDefault();report(t.getAttribute('data-id'))}});"
     "addEventListener('message',function(e){if(e.data&&e.data.linkClicked){report(e.data.linkClicked)}});"
@@ -1547,9 +1549,39 @@ def links(handler, query):
     # player: a click-to-play poster, a player frame from another origin whose whole frame is
     # the play layer, and a video under its own transparent controls layer; modal: a page of cards
     # under a modal that lets clicks through round its panel, a big link with a close button
-    # in its corner.
+    # in its corner. Hover on Select (docs/bugs/2026-11-14-hover-menu-traps-down.md):
+    # ?kind=hover-menu: a sticky bar of Home, Products and Help over a 3 x 3 grid, where hovering
+    # Products opens a CSS :hover menu of six links over the grid; hover-preview: two cards, one
+    # whose hover shows a caption (no target), one whose hover shows a preview player (a target).
     kind = query.get("kind", ["grid"])[0]
-    if kind == "gap":
+    if kind == "hover-menu":
+        items = "".join(f'<li><a href="#" data-id="menu-{i}">Menu item {i}</a></li>' for i in range(1, 7))
+        cells = "".join(f'<a href="#" data-id="r{r}c{c}">r{r}c{c}</a>' for r in range(1, 4) for c in range(1, 4))
+        body = (
+            "<style>#bar{position:sticky;top:0;display:flex;background:#223;padding:14px 0;z-index:5}"
+            "#bar a{color:#fff;margin-right:40px}.drop{position:relative}"
+            ".drop ul{display:none;position:absolute;left:0;top:100%;width:320px;margin:0;padding:6px 0;"
+            "list-style:none;background:#fff;border:2px solid #446}.drop:hover ul{display:block}"
+            ".drop li a{display:block;padding:8px 16px;color:#111}"
+            ".grid{display:grid;grid-template-columns:repeat(3,260px);gap:30px 40px;margin:30px 0}"
+            ".grid a{display:block;padding:18px;border:2px solid #99c;text-align:center}</style>"
+            '<div id="bar"><a href="#" data-id="home">Home</a>'
+            f'<div class="drop"><a href="#" data-id="products">Products</a><ul>{items}</ul></div>'
+            '<a href="#" data-id="help">Help</a></div>'
+            f'<div class="grid">{cells}</div>'
+        )
+    elif kind == "hover-preview":
+        body = (
+            "<style>.cards{display:flex;gap:60px;margin-top:40px}.card{width:320px}"
+            ".card>a{display:block;padding:40px;border:2px solid #99c}"
+            ".caption{visibility:hidden;margin:10px 0}.card:hover .caption{visibility:visible}"
+            ".preview{display:none;width:320px;height:180px;background:#000}.card:hover .preview{display:block}"
+            '</style><div class="cards">'
+            '<div class="card"><a href="#" data-id="still">Still card</a><p class="caption">A caption the hover shows</p></div>'
+            '<div class="card"><a href="#" data-id="moving">Moving card</a>'
+            '<video class="preview" muted aria-label="Preview"></video></div></div>'
+        )
+    elif kind == "gap":
         text = "".join(
             f'<p data-id="para-{i}">Paragraph {i} of plain text with no link in it, long enough to wrap once '
             "on a wide screen, so that the page runs for several screens.</p>" for i in range(1, 81))

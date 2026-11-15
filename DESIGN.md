@@ -1154,6 +1154,15 @@ gets.
 - **Select acts only on what is highlighted** (owner's trial, 2026-11-14).
   With no highlight on screen, Select brings the highlight back and clicks
   nothing.
+- **A hover menu opens on Select, not on focus** (owner, 2026-11-15). The
+  highlight passing a navigation link does not open its menu, so Down
+  passes the bar in one press. Select on it opens the menu and clicks
+  nothing; Down then enters the menu, and leaving the link and its menu
+  closes it. A second Select clicks the link. A link whose hover opens
+  nothing clicks on the first Select, about a quarter of a second later than
+  before.
+  Reason: tvOS menus open on Select; WebKit on iOS treats a tap on an
+  element whose hover changes the page the same way.
 - **A dialog keeps the highlight.** While a modal covers the page, the
   arrows move only among the modal's own controls, its close button
   included, even when the button sits inside a larger link.

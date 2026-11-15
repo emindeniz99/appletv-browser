@@ -372,6 +372,24 @@ extension PageFunctions {
         }
         """
 
+    /// `function(window, items, els, focus, base) -> number`: the bookkeeping for Select's hover
+    /// (`LinkHover`), run on each `linkTargets` answer (`items`, with `els` one element per item).
+    /// With `base` true, just before the hover, `els` are kept on `window` as what was there and
+    /// `focus`, the ring's element, as the hover's trigger. On every later answer, an item whose
+    /// element was not there gets `a: 1`: the targets the hover brought out, a menu's items and a
+    /// nested menu's too. Answers the trigger's index in `els`, or -1. Nothing is marked before
+    /// the first `base`; the next one starts again.
+    public static let linkHoverMarks = """
+        function(win, items, els, focus, base) {
+          if (base) { win.__wbHoverBase = new WeakSet(els); win.__wbHoverTrigger = focus || null; }
+          var before = win.__wbHoverBase;
+          if (!base && before) {
+            for (var i = 0; i < els.length; i++) { if (!before.has(els[i])) { items[i].a = 1; } }
+          }
+          return win.__wbHoverTrigger ? els.indexOf(win.__wbHoverTrigger) : -1;
+        }
+        """
+
     /// `function(scrollChain, linkBox, element, margin)`: scrolls every box that scrolls around
     /// `element` (`scrollChain`: overflow `auto` or `scroll`, and the pages of same-origin frames;
     /// not the top page, which the browser scrolls itself) just enough that `element`'s box sits
