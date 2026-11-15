@@ -389,22 +389,30 @@ public enum ProfileLaunch: Equatable, Sendable {
 
 /// Whether coming back to the front locks the profile again (the picker over its pages).
 public enum ProfileLock {
-    /// How much longer the wall clock ran than the system's uptime while the app was away for the
-    /// TV to count as having slept: uptime stops while the device sleeps.
+    /// How much longer the continuous clock ran than the system's uptime for the TV to count as
+    /// having slept: uptime stops while the device sleeps (`UnlockStamp`).
     public static let sleepGap: TimeInterval = 60
 
-    /// `awayWall` is the wall-clock time the app was in the background, `awayUptime` the
-    /// system uptime that passed meanwhile. `scale` is 1, or a test launch's time scale
-    /// (`TestTimeScale`), which shortens Lock After; the sleep gap measures a real sleep and stays.
+    /// Whether the TV slept between `left` and `now`, by the clocks a cold launch reads
+    /// (`ProfileRelaunch`). The wall clock plays no part: it can be set.
+    public static func slept(from left: UnlockStamp, to now: UnlockStamp) -> Bool {
+        now.asleep(since: left) >= sleepGap
+    }
+
+    /// Whether the profile locks as the app comes back to the front. `left` is the moment the app
+    /// went to the background. A profile with a PIN (or a pattern) locks after the TV slept,
+    /// whatever Lock After and Ask at Launch say (owner, 2026-11-15): a TV sleeps when it is
+    /// turned off or left alone, which is when the person at it may change, and a cold launch
+    /// after a sleep already asked. Without a sleep, Lock After on the wall clock, as before.
+    /// `scale` is 1, or a test launch's time scale (`TestTimeScale`), which shortens Lock After;
+    /// the sleep gap measures a real sleep and stays.
     public static func locksOnReturn(
-        hasPIN: Bool, lockAfter: LockAfter, askAtLaunch: Bool, awayWall: TimeInterval, awayUptime: TimeInterval,
-        scale: Double = 1
+        hasPIN: Bool, lockAfter: LockAfter, left: UnlockStamp, now: UnlockStamp, scale: Double = 1
     ) -> Bool {
         guard hasPIN else { return false }
-        if let limit = lockAfter.seconds, awayWall >= limit * scale { return true }
-        // Ask at Launch comes back after the TV slept, but only for a profile with a PIN
-        // (owner, 2026-11-08).
-        return askAtLaunch && awayWall - awayUptime >= sleepGap
+        if slept(from: left, to: now) { return true }
+        guard let limit = lockAfter.seconds else { return false }
+        return now.wall.timeIntervalSince(left.wall) >= limit * scale
     }
 }
 

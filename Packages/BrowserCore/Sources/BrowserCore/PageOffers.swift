@@ -3,10 +3,11 @@
 //  BrowserCore
 //
 //  What the page on screen offers right now, as rows at the top of the page menu above Zoom:
-//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23) and a redirect
-//  the browser stopped (C55). Each acts on the page itself. They come and go with the page; the
-//  menu's own eleven rows keep their places under them. Opening the page in another app (Infuse,
-//  YouTube) is Share's Open In group (`ShareMenu`), not an offer.
+//  the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode control (C23), a redirect the
+//  browser stopped (C55), and Allow This Website over a page a block list stopped (C25). Each acts
+//  on the page itself. They come and go with the page; the menu's own eleven rows keep their places
+//  under them. Opening the page in another app (Infuse, YouTube) is Share's Open In group
+//  (`ShareMenu`), not an offer.
 //
 
 import Foundation
@@ -19,6 +20,8 @@ public enum PageOffer: Hashable, Sendable {
     case allowRedirect
     /// Sets the site's Automatic Redirects to Allow and opens the stopped redirect.
     case alwaysAllowRedirects
+    /// Turns blocking off for the site of the page a block list stopped and loads it (C25).
+    case allowBlockedSite
 
     /// A stable name for UI tests and the phone's screen list (`page.offer.<name>`).
     public var identifier: String {
@@ -26,17 +29,19 @@ public enum PageOffer: Hashable, Sendable {
         case .pageControl(let kind): "offer.\(kind.rawValue)"
         case .allowRedirect: "offer.allowRedirect"
         case .alwaysAllowRedirects: "offer.alwaysAllowRedirects"
+        case .allowBlockedSite: "offer.allowBlockedSite"
         }
     }
 
     /// Where the row is listed: what is gone in seconds first (a Skip Intro shows for a few
-    /// seconds), then the redirect. A new offer takes a rank of its own here; ranks leave gaps so
-    /// one fits between two others.
+    /// seconds), then the redirect and the blocked page. A new offer takes a rank of its own here;
+    /// ranks leave gaps so one fits between two others.
     var rank: Int {
         switch self {
         case .pageControl(let kind): PageControl.Kind.allCases.firstIndex(of: kind) ?? 0
         case .allowRedirect: 10
         case .alwaysAllowRedirects: 11
+        case .allowBlockedSite: 12
         }
     }
 

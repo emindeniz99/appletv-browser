@@ -863,13 +863,14 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
   pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode,
-  and a redirect the browser stopped (Open, Allow Redirects on This Site),
-  under a divider, only while they apply. The area holds only actions on
-  the page itself; opening the page in another app is Share's Open In
-  group (owner, 2026-11-15). The eleven rows keep their order under them
-  and the menu still opens on Zoom. Turkish: Girişi Atla, Özeti Atla,
-  Reklamı Atla, Sonraki Bölüm. To confirm with the owner: these rows
-  appear and go with the page, the one place the menu's rows move.
+  a redirect the browser stopped (Open, Allow Redirects on This Site), and
+  Allow This Website over a page a block list stopped, under a divider,
+  only while they apply. The area holds only actions on the page itself;
+  opening the page in another app is Share's Open In group (owner,
+  2026-11-15). The eleven rows keep their order under them and the menu
+  still opens on Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla,
+  Sonraki Bölüm. To confirm with the owner: these rows appear and go with
+  the page, the one place the menu's rows move.
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
 - **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
@@ -1506,6 +1507,16 @@ gets.
 - **A page that cannot load gets a native error screen**: a symbol, the
   reason in Title 3, the address in `secondary`, and Reload and Edit
   Address. Today it is a blank white page.
+- **A page a block list stopped says so** (C25): the same screen with a
+  raised hand, "This Website Was Blocked", one Body sentence naming the
+  list or the owner's rule, and Go Back, Allow This Website and Edit
+  Address. Focus starts on Go Back, the choice that keeps the block, as a
+  warning's safe button does. Reload is left out: it would be blocked
+  again. Allow uses the existing per-site switch (Block Ads on This Site),
+  and the page menu offers it too, as it offers a stopped redirect. No
+  blocking badge in the toolbar: its places are fixed and its address
+  holds only the lock, the host and "Private". Turkish: Bu Web Sitesi
+  Engellendi, Bu Web Sitesine İzin Ver.
 - **An action that cannot happen says why.** Send to Phone with no paired
   phone opens Phone Remote's pairing screen, and Share's row says "No
   phone connected" before it is pressed. A dimmed Share row says why

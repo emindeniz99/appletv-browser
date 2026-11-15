@@ -974,7 +974,26 @@ final class BrowserViewController: UIViewController {
                 onReload: { [weak self] in self?.currentTab?.retryAfterFailure() },
                 onEditAddress: { [weak self] in
                     self?.presentSearch(editing: self?.currentTab?.failure?.address)
+                },
+                onGoBack: { [weak self] in
+                    guard let self, let tab = self.currentTab, !self.back(in: tab) else { return }
+                    _ = self.backOnFirstPage(of: tab)
+                },
+                onAllow: { [weak self] in
+                    guard let self, let tab = self.currentTab else { return }
+                    self.allowBlockedSite(in: tab)
                 }))
+    }
+
+    /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
+    /// off for the blocked address's site, as Block Ads on This Site turns it off, and the address
+    /// loads. The toast says so in the same words.
+    private func allowBlockedSite(in tab: BrowserTab) {
+        guard let site = tab.allowBlockedSite() else { return }
+        toast.show(
+            tab.isPrivate
+                ? String(localized: "Blocking off for \(site) in private tabs")
+                : String(localized: "Blocking off for \(site)"))
     }
 
     /// Puts `new` over the page, or takes the cover off for nil. The screen fades in from alpha 0,
@@ -3043,6 +3062,7 @@ final class BrowserViewController: UIViewController {
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
         var offers = pageScanOffers
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
+        if tab.failure?.siteToAllow != nil { offers.append(.allowBlockedSite) }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
             case .pageControl(let kind):
@@ -3065,6 +3085,11 @@ final class BrowserViewController: UIViewController {
                 return PageOfferRow(
                     offer: offer, title: String(localized: "Allow Redirects on This Site"), subtitle: nil,
                     symbol: "arrow.triangle.turn.up.right.diamond")
+            case .allowBlockedSite:
+                let site = tab.failure?.siteToAllow ?? ""
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Allow This Website"),
+                    subtitle: String(localized: "\(site) was blocked"), symbol: "checkmark.shield")
             }
         }
     }
@@ -3124,6 +3149,8 @@ final class BrowserViewController: UIViewController {
                 model.set(\.redirects, to: .allow)
             }
             tab.load(target)
+        case .allowBlockedSite:
+            allowBlockedSite(in: tab)
         }
     }
 

@@ -109,36 +109,36 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ICloudService.shared.cameToFront()
     }
 
-    /// When the app went to the background, by the wall clock and by the system's uptime, which
-    /// stops while the TV sleeps (`ProfileLock`).
-    private var leftFront: (wall: Date, uptime: TimeInterval)?
+    /// When the app went to the background, on the wall clock, the continuous clock and the
+    /// uptime (`UnlockStamp`); the last two part while the TV sleeps (`ProfileLock`).
+    private var leftFront: UnlockStamp?
 
-    /// A profile with a PIN locks again after Lock After away, or after the TV slept with Ask at
-    /// Launch on: the picker comes up over its pages, its own card focused, before the privacy
-    /// cover goes.
+    /// A profile with a PIN locks again after Lock After away, or after the TV slept whatever Lock
+    /// After and Ask at Launch say: the picker comes up over its pages, its own card focused,
+    /// before the privacy cover goes.
     private func lockIfAwayLong() {
         guard let leftFront, let browser, let profile = Profiles.shared.active, !ProfileLockState.isLocked else {
             return
         }
         self.leftFront = nil
-        let awayWall = Date().timeIntervalSince(leftFront.wall)
-        let awayUptime = ProcessInfo.processInfo.systemUptime - leftFront.uptime
+        var now = UnlockStamp.now()
+        // `-WBTestSleepSeconds`: as if the TV slept that long while the app was away.
+        if let asleep = TestMode.sleepSeconds { now.running += asleep }
+        let awayWall = now.wall.timeIntervalSince(leftFront.wall)
         let locks =
             ProfileLock.locksOnReturn(
-                hasPIN: profile.hasPIN, lockAfter: Profiles.shared.lockAfter, askAtLaunch: Profiles.shared.askAtLaunch,
-                awayWall: awayWall, awayUptime: awayUptime, scale: TestMode.timeScale)
+                hasPIN: profile.hasPIN, lockAfter: Profiles.shared.lockAfter, left: leftFront, now: now,
+                scale: TestMode.timeScale)
             || (profile.hasPIN && TestMode.profileLockSeconds.map { awayWall >= $0 } == true)
-        // The phones' sessions lock again after Lock After and after the TV slept, whatever Ask
-        // at Launch says: the TV itself may stay open, but a phone's session is not its owner.
-        if profile.hasPIN, locks || awayWall - awayUptime >= ProfileLock.sleepGap {
-            PhoneRemote.shared.updateSessionLocks(relock: true)
-        }
         guard locks else { return }
+        // The phones' sessions lock with the TV.
+        PhoneRemote.shared.updateSessionLocks(relock: true)
         ProfileLockState.isLocked = true
         // A kill while locked must not open it at the next launch.
         ProfilePIN.clearUnlocked(profile.id)
+        let slept = ProfileLock.slept(from: leftFront, to: now) ? " (slept)" : ""
         Diagnostics.log(
-            .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away")
+            .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away\(slept)")
         // A video in Picture in Picture ends with the lock: whoever unlocked the profile may have
         // left (`NativePlayerSession.Event.profileLocked`). A full-screen one ends as it is dismissed.
         if browser.presentedViewController != nil {
@@ -154,7 +154,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidEnterBackground(_ scene: UIScene) {
         if let window { Theme.holdAppearance(of: window) }
-        leftFront = (Date(), ProcessInfo.processInfo.systemUptime)
+        leftFront = UnlockStamp.now()
         // tvOS may end the app from here: the moment it left, unlocked, is what Lock After counts
         // from at the next launch (`ProfileRelaunch`).
         if let profile = Profiles.shared.active, profile.hasPIN, !ProfileLockState.isLocked {
