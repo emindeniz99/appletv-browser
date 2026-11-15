@@ -18,15 +18,15 @@ import UIKit
 /// document. Everything is answered at once in `start`, so a stop has nothing to cancel.
 @MainActor
 final class PDFViewerSchemeHandler: NSObject, WebKitURLSchemeHandler {
-    /// The document; nil once the reader closes, so the file can go even while WebKit still holds
-    /// the configuration.
-    var file: TemporaryFile?
+    /// The document; nil once the reader closes, so the file (or a private tab's bytes) can go
+    /// even while WebKit still holds the configuration.
+    var file: DocumentFile?
 
-    /// Pieces of the document, so a 100 MB file does not cross to the web content process as one
+    /// Pieces of the document, so a 30 MB file does not cross to the web content process as one
     /// message.
     private static let chunk = 1 << 20
 
-    init(file: TemporaryFile) {
+    init(file: DocumentFile) {
         self.file = file
     }
 
@@ -54,8 +54,8 @@ final class PDFViewerSchemeHandler: NSObject, WebKitURLSchemeHandler {
             else { return respond(task, status: 404, data: Data(), type: "text/plain") }
             respond(task, status: 200, data: data, type: PDFViewer.contentType(for: path))
         case .document:
-            // Mapped, not read: up to the download's cap.
-            guard let file, let data = try? Data(contentsOf: file.url, options: .alwaysMapped) else {
+            // A normal tab's file mapped, not read; a private tab's bytes from memory.
+            guard let data = file?.data else {
                 return respond(task, status: 404, data: Data(), type: "text/plain")
             }
             respond(task, status: 200, data: data, type: PDFViewer.contentType(for: "document.pdf"))

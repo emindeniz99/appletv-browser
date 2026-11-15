@@ -66,7 +66,7 @@ nonisolated final class PDFReaderTests: XCTestCase {
     }
 
     /// A file the reader cannot show says why and leaves the page: bytes that are not a PDF behind a
-    /// .pdf name, and a document over the 100 MB cap, refused before its bytes come.
+    /// .pdf name, and a document over the 30 MB cap, refused before its bytes come.
     @MainActor
     func testFilesTheReaderCannotShowSayWhy() {
         let app = launch(page: "/pdf?only=not-a-pdf.pdf")
@@ -75,16 +75,16 @@ nonisolated final class PDFReaderTests: XCTestCase {
         app.terminate()
 
         let large = launch(page: "/pdf?only=too-large.pdf")
-        selectUntil(large.staticTexts["This PDF is larger than 100 MB, too large to open on the TV."])
-        XCTAssertFalse(large.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "a reader opened for 101 MB")
+        selectUntil(large.staticTexts["This PDF is larger than 30 MB, too large to open on the TV."])
+        XCTAssertFalse(large.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "a reader opened for 31 MB")
     }
 
-    /// The files that stopped the app inside CoreGraphics, the scan's crafted one (finding S4)
+    /// The files that stopped the app inside CoreGraphics, the scan's two crafted ones (finding S4)
     /// included: PDF.js refuses each in the web content process, the reader says so, and the app
     /// and its page are still there (docs/bugs/2026-11-15-pdf-parsed-in-app-process.md).
     @MainActor
     func testFilesThatStoppedTheAppEndInCantOpen() {
-        for file in ["broken.pdf", "zeros.pdf", "no-root.pdf", "comment-root.pdf"] {
+        for file in ["broken.pdf", "zeros.pdf", "no-root.pdf", "comment-root.pdf", "comment-catalog.pdf"] {
             let app = launch(page: "/pdf?only=\(file)")
             selectUntil(app.staticTexts["Can't Open This PDF"])
             XCTAssertEqual(app.state, .runningForeground, "\(file) stopped the app")
@@ -94,6 +94,16 @@ nonisolated final class PDFReaderTests: XCTestCase {
                 "\(file) did not return to the page")
             app.terminate()
         }
+    }
+
+    /// A document over 1,000 pages is refused as soon as PDF.js has counted them, before a page is
+    /// drawn: the remote turns one page a press, and a count that high is more often a broken file.
+    @MainActor
+    func testADocumentOverThePageCapSaysWhy() {
+        let app = launch(page: "/pdf?only=many-pages.pdf")
+        selectUntil(app.staticTexts["This PDF has more than 1,000 pages, too many to open on the TV."])
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "the reader stayed open")
+        XCTAssertEqual(app.state, .runningForeground, "1,001 pages stopped the app")
     }
 
     /// Find on Page searches the document over the reader: the page menu has it as its one row, the

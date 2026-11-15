@@ -54,9 +54,12 @@ import Testing
         #expect(verdict("application/octet-stream", "https://docs.example/a.pdf", main: false) == .leave)
     }
 
-    @Test("The cap: a declared length over 100 MB is refused before a byte comes; unknown waits for the bytes")
+    @Test("The cap: a declared length over 30 MB is refused before a byte comes; unknown waits for the bytes")
     func cap() {
-        #expect(PDFResponse.maximumBytes == 100 * 1024 * 1024)
+        // Lowered from 100 MB on 2026-11-15: the whole file goes to the reader's web content process
+        // on the TV. The toasts name both numbers, so a change must change them too.
+        #expect(PDFResponse.maximumBytes == 30 * 1024 * 1024)
+        #expect(PDFResponse.maximumPages == 1000)
         #expect(!PDFResponse.isTooLarge(expectedLength: -1))
         #expect(!PDFResponse.isTooLarge(expectedLength: PDFResponse.maximumBytes))
         #expect(PDFResponse.isTooLarge(expectedLength: PDFResponse.maximumBytes + 1))
@@ -240,7 +243,7 @@ import Testing
         #expect(call == #"viewer.find(1, "a\"); alert(1); (\"\u2028")"#)
     }
 
-    @Test("A page that stays silent gives up in half a minute, long after a 100 MB file would open")
+    @Test("A page that stays silent gives up in half a minute, long after a 30 MB file would open")
     func timeout() {
         #expect(PDFViewer.openTimeout == .seconds(30))
     }

@@ -8879,12 +8879,22 @@
         }
       }
     },
-    "This PDF is larger than 100 MB, too large to open on the TV." : {
+    "This PDF has more than 1,000 pages, too many to open on the TV." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu PDF 100 MB'tan büyük; TV'de açılamayacak kadar büyük."
+            "value" : "Bu PDF'in 1.000'den fazla sayfası var; TV'de açılamayacak kadar çok."
+          }
+        }
+      }
+    },
+    "This PDF is larger than 30 MB, too large to open on the TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF 30 MB'tan büyük; TV'de açılamayacak kadar büyük."
           }
         }
       }

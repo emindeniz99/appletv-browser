@@ -93,7 +93,8 @@ final class BlocklistLibrary {
     /// The profile whose lists and advanced rules are in use: the one `apply` last ran for with
     /// blocking on.
     @ObservationIgnored private var attachedProfile: String?
-    @ObservationIgnored private let session = URLSession(configuration: .browserEphemeral)
+    /// A list may be several MB on a slow network: the whole fetch may take 5 minutes.
+    @ObservationIgnored private let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 300))
     /// The lane the running refresh's downloads use: background unless the owner asked for it.
     @ObservationIgnored private var lane = RefreshLane()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -814,10 +815,10 @@ final class BlocklistLibrary {
         }
         return hosts
     }
-    /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), refused
-    /// past `maxBytes`. The body goes to a temporary file first: reading it as an async byte
-    /// sequence, one byte at a time, took 39 s for EasyList's 2 MB on the TV. HTTPS only, but for
-    /// a list added by address (`allowsHTTP`), which the owner may host on plain HTTP.
+    /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), stopped
+    /// at `maxBytes` (`CappedFetch`, which reads the network's chunks: an async byte sequence read
+    /// one byte at a time took 39 s for EasyList's 2 MB on the TV). HTTPS only, but for a list
+    /// added by address (`allowsHTTP`), which the owner may host on plain HTTP.
     private func fetch(
         _ url: URL, ifNoneMatch: String? = nil, ifModifiedSince: String? = nil, maxBytes: Int,
         allowsHTTP: Bool = false
@@ -827,8 +828,7 @@ final class BlocklistLibrary {
         if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
         if let ifModifiedSince { request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since") }
         do {
-            let (file, response) = try await session.download(for: request)
-            defer { try? FileManager.default.removeItem(at: file) }
+            let (body, response) = try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
             guard let http = response as? HTTPURLResponse,
                 url.scheme == "https" || (allowsHTTP && url.scheme == "http")
             else {
@@ -836,13 +836,11 @@ final class BlocklistLibrary {
             }
             if http.statusCode == 304 { return .notModified }
             guard http.statusCode == 200 else { return .failed("HTTP \(http.statusCode)") }
-            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? .max
-            guard size <= maxBytes else {
-                return .failed("\(size / 1024) KB, over the \(maxBytes / 1024) KB cap")
-            }
             return .ok(
-                body: try Data(contentsOf: file), etag: http.value(forHTTPHeaderField: "ETag"),
+                body: body, etag: http.value(forHTTPHeaderField: "ETag"),
                 lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
+        } catch CappedFetch.Failure.tooLarge {
+            return .failed("over the \(maxBytes / 1024) KB cap")
         } catch let error as URLError {
             // URLSession's text for it says only "A TLS error caused the secure connection to fail."
             if TLSFloor.isServerTooOld(error) { return .oldTLS }

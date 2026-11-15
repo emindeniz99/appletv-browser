@@ -6,20 +6,37 @@
 //  page becomes a `WKDownload` in the web view's own network session, so the site's cookies and
 //  sign-in apply and nothing is requested twice. The file goes to a folder of temporary files that
 //  holds nothing else; it is removed when the reader no longer needs it, and the folder is emptied
-//  at every launch, so a private tab's document never outlives the app (docs/engine.md, PDFs).
+//  at every launch. A private tab's file is read into memory and removed as soon as it is checked,
+//  so it is on disk only while it downloads (docs/engine.md, PDFs).
 //
 
 import BrowserCore
 import Foundation
 
-/// A downloaded file that removes itself when the last owner lets go of it: the tab's document
-/// and the reader on screen both hold it.
-nonisolated final class TemporaryFile: Sendable {
-    let url: URL
+/// A downloaded document, held by the tab's document and the reader on screen. A normal tab's stays
+/// a file in `tmp/PDFs/`, removed when the last owner lets go of it; a private tab's is in memory
+/// only, its file already gone.
+nonisolated final class DocumentFile: Sendable {
+    enum Storage {
+        case file(URL)
+        case memory(Data)
+    }
 
-    init(url: URL) { self.url = url }
+    let storage: Storage
 
-    deinit { try? FileManager.default.removeItem(at: url) }
+    init(_ storage: Storage) { self.storage = storage }
+
+    /// The document's bytes, for the reader's scheme handler: a file mapped, not read.
+    var data: Data? {
+        switch storage {
+        case .file(let url): try? Data(contentsOf: url, options: .alwaysMapped)
+        case .memory(let data): data
+        }
+    }
+
+    deinit {
+        if case .file(let url) = storage { try? FileManager.default.removeItem(at: url) }
+    }
 }
 
 /// A PDF the tab shows in the reader over its page.
@@ -27,7 +44,7 @@ struct OpenDocument: Equatable {
     let id = UUID()
     /// The address the link led to.
     let address: URL
-    let file: TemporaryFile
+    let file: DocumentFile
     /// URLResponse's file name, from Content-Disposition or the address.
     let suggestedFilename: String?
 
@@ -56,20 +73,22 @@ final class PDFDownload: NSObject, WebKitDownloadDelegate {
 
     let address: URL
     let suggestedFilename: String?
+    private let isPrivate: Bool
     private let download: WebKitDownload
     private var destination: URL?
     private var poll: Task<Void, Never>?
     private var isFinished = false
     private let onProgress: (Double) -> Void
-    private let onFinish: (Result<TemporaryFile, Failure>) -> Void
+    private let onFinish: (Result<DocumentFile, Failure>) -> Void
 
     init(
-        download: WebKitDownload, address: URL, suggestedFilename: String?,
-        onProgress: @escaping (Double) -> Void, onFinish: @escaping (Result<TemporaryFile, Failure>) -> Void
+        download: WebKitDownload, address: URL, suggestedFilename: String?, isPrivate: Bool,
+        onProgress: @escaping (Double) -> Void, onFinish: @escaping (Result<DocumentFile, Failure>) -> Void
     ) {
         self.download = download
         self.address = address
         self.suggestedFilename = suggestedFilename
+        self.isPrivate = isPrivate
         self.onProgress = onProgress
         self.onFinish = onFinish
         super.init()
@@ -106,7 +125,7 @@ final class PDFDownload: NSObject, WebKitDownloadDelegate {
         if progress.totalUnitCount > 0 { onProgress(progress.fractionCompleted) }
     }
 
-    private func finish(_ result: Result<TemporaryFile, Failure>) {
+    private func finish(_ result: Result<DocumentFile, Failure>) {
         guard !isFinished else { return }
         isFinished = true
         poll?.cancel()
@@ -145,14 +164,29 @@ final class PDFDownload: NSObject, WebKitDownloadDelegate {
 
     func downloadDidFinish(_ download: AnyObject) {
         guard let destination, !isFinished else { return }
-        // Mapped, not read: up to the 100 MB cap.
-        guard let data = try? Data(contentsOf: destination, options: .alwaysMapped),
-            PDFResponse.looksLikePDF(data.prefix(PDFResponse.prefixLength))
-        else {
-            finish(.failure(.notPDF))
-            return
+        let isPrivate = isPrivate
+        // Up to 30 MB read once, off the main thread.
+        Task { [weak self] in
+            let outcome = await Task.detached { Self.check(destination, isPrivate: isPrivate) }.value
+            guard let self else { return }
+            switch outcome {
+            case .failure(let failure): self.finish(.failure(failure))
+            case .success(let checked): self.finish(.success(checked))
+            }
         }
-        finish(.success(TemporaryFile(url: destination)))
+    }
+
+    /// The file's bytes, which must start as a PDF's (`looksLikePDF`); whether they make a usable
+    /// document is PDF.js's question, in the reader's web content process. A normal tab's stays a
+    /// file, mapped rather than read for the check; a private tab's is read into memory and its
+    /// file removed here, so it is on disk only while it downloads.
+    private nonisolated static func check(_ file: URL, isPrivate: Bool) -> Result<DocumentFile, Failure> {
+        guard let data = try? Data(contentsOf: file, options: isPrivate ? Data.ReadingOptions() : .alwaysMapped) else {
+            return .failure(.failed)
+        }
+        if isPrivate { try? FileManager.default.removeItem(at: file) }
+        guard PDFResponse.looksLikePDF(data.prefix(PDFResponse.prefixLength)) else { return .failure(.notPDF) }
+        return .success(DocumentFile(isPrivate ? .memory(data) : .file(file)))
     }
 
     func download(_ download: AnyObject, didFailWithError error: any Error, resumeData: Data?) {

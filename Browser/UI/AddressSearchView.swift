@@ -334,10 +334,12 @@ struct AddressSearchResults: View {
 /// Fetches search suggestions. Its session keeps nothing: no cookies, no cache, no credentials,
 /// so one request cannot be linked to another or to the user's signed-in session.
 enum SuggestionService {
-    private static let session = URLSession(configuration: .browserEphemeral)
+    private static let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 10))
+    /// A suggestion list is a few KB; a larger answer is not one.
+    private static let maxBytes = 256 * 1024
 
     static func suggestions(for request: URLRequest) async -> [String] {
-        guard let (data, response) = try? await session.data(for: request),
+        guard let (data, response) = try? await CappedFetch.data(for: request, session: session, maxBytes: maxBytes),
             (response as? HTTPURLResponse)?.statusCode == 200
         else { return [] }
         return SearchSuggestions.parse(data)

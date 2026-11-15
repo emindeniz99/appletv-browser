@@ -1752,6 +1752,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         documentProgress = 0
         documentDownload = PDFDownload(
             download: download, address: address, suggestedFilename: response.suggestedFilename,
+            isPrivate: isPrivate,
             onProgress: { [weak self] fraction in
                 self?.documentProgress = fraction
                 self?.syncFromEngine()
@@ -1759,19 +1760,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             onFinish: { [weak self] result in self?.documentDownloaded(result) })
     }
 
-    private func documentDownloaded(_ result: Result<TemporaryFile, PDFDownload.Failure>) {
+    private func documentDownloaded(_ result: Result<DocumentFile, PDFDownload.Failure>) {
         guard let download = documentDownload else { return }
         documentDownload = nil
         documentProgress = nil
         switch result {
         case .success(let file):
+            // Opens at once: PDF.js parses it in the reader's sandboxed web content process.
             document = OpenDocument(
                 address: download.address, file: file, suggestedFilename: download.suggestedFilename)
         case .failure(let failure):
             Diagnostics.log(.navigation, "PDF not opened: \(failure)")
             let message =
                 switch failure {
-                case .tooLarge: String(localized: "This PDF is larger than 100 MB, too large to open on the TV.")
+                case .tooLarge: String(localized: "This PDF is larger than 30 MB, too large to open on the TV.")
                 case .notPDF: String(localized: "This file is not a PDF, and the TV cannot show it.")
                 case .failed: String(localized: "The PDF could not be downloaded.")
                 }
@@ -1786,16 +1788,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The reader could not open the downloaded file (PDF.js found it damaged or locked with a
-    /// password, or the reader's web content process ended): the tab goes back to its page and
-    /// says so. `detail` is PDF.js's own error, for the diagnostics log.
-    func documentFailedToOpen(locked: Bool, detail: String) {
-        Diagnostics.log(.navigation, "PDF not opened: \(locked ? "locked" : "PDF.js could not read it") (\(detail))")
+    /// password, it has too many pages, or the reader's web content process ended): the tab goes
+    /// back to its page and says so. `detail` is PDF.js's own error, for the diagnostics log.
+    func documentFailedToOpen(_ failure: PDFReaderViewController.Failure, detail: String) {
+        Diagnostics.log(.navigation, "PDF not opened: \(failure) (\(detail))")
         closeDocument(showingPage: true)
-        delegate?.tab(
-            self,
-            showsNotice: locked
-                ? String(localized: "This PDF is locked with a password, which the TV cannot open.")
-                : String(localized: "Can't Open This PDF"))
+        let message =
+            switch failure {
+            case .locked: String(localized: "This PDF is locked with a password, which the TV cannot open.")
+            case .unreadable: String(localized: "Can't Open This PDF")
+            case .tooManyPages: String(localized: "This PDF has more than 1,000 pages, too many to open on the TV.")
+            }
+        delegate?.tab(self, showsNotice: message)
     }
 
     /// Where the reader stood in each document this session: memory only, a private tab's with

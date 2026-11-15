@@ -18,7 +18,8 @@ final class FaviconStore {
     /// Responses larger than this are not icons.
     private let maxBytes = 512 * 1024
 
-    private let session = URLSession(configuration: .browserEphemeral)
+    /// A whole fetch, redirects and body, takes at most 15 s (`CappedFetch`).
+    private let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 15))
     private let disk: FaviconDiskCache?
     private var memory: [String: UIImage] = [:]
     /// Sites that had no usable icon this session, so views do not ask again on every redraw.
@@ -80,12 +81,12 @@ final class FaviconStore {
     }
 
     /// The body of `url` when it answers 200 with at most `maxBytes`, over the icon session:
-    /// ephemeral, no cookies sent or kept. Nil otherwise.
+    /// ephemeral, no cookies sent or kept. Nil otherwise; a larger body is stopped at the cap.
     func download(_ url: URL, maxBytes: Int) async -> Data? {
         var request = URLRequest(url: url, timeoutInterval: 6)
         request.httpShouldHandleCookies = false
-        guard let (data, response) = try? await session.data(for: request),
-            (response as? HTTPURLResponse)?.statusCode == 200, data.count <= maxBytes
+        guard let (data, response) = try? await CappedFetch.data(for: request, session: session, maxBytes: maxBytes),
+            (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return data
     }

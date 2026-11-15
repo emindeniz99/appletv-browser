@@ -114,7 +114,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
-            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large"),
+            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
@@ -3705,16 +3705,18 @@ PDF_FILES = {
     "/pdf/sniff": ("application/octet-stream", None),
     "/pdf/members.pdf": ("application/pdf", None),
 }
-# Over the reader's 100 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
-PDF_TOO_LARGE = 101 * 1024 * 1024
+# Over the reader's 30 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
+PDF_TOO_LARGE = 31 * 1024 * 1024
 # Files that stopped the app inside CoreGraphics before the reader moved to PDF.js (docs/bugs/
 # 2026-11-15-pdf-parsed-in-app-process.md), with broken.pdf: a header and zeros, a trailer with no
-# root, and the scan's crafted file (finding S4) whose /Root is only in a comment, which got past
-# the old catalog check. PDF.js refuses each one inside the web content process.
+# root, and the 2026-11-15 scan's crafted files (finding S4) with /Root or /Catalog only in a
+# comment, which got past the first catalog check. PDF.js refuses each one inside the web content
+# process.
 PDF_UNREADABLE = {
     "/pdf/zeros.pdf": b"%PDF-1.4\n" + b"0" * 2000,
     "/pdf/no-root.pdf": b"%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nendobj\ntrailer\n<< /Size 2 >>\n%%EOF\n",
     "/pdf/comment-root.pdf": b"%PDF-1.4\n%/Root\nthis is not a usable PDF\n%%EOF\n",
+    "/pdf/comment-catalog.pdf": b"%PDF-1.4\ntrailer\n<< /Size 1 >>\n%/Catalog\nstartxref\n0\n%%EOF\n",
 }
 
 
@@ -3740,10 +3742,12 @@ def pdf_index(handler, query):
         ("/pdf/broken.pdf", "Broken PDF (application/pdf, a header and a line of text)"),
         ("/pdf/zeros.pdf", "Broken PDF (a header and zeros)"),
         ("/pdf/no-root.pdf", "Broken PDF (a trailer with no root)"),
-        ("/pdf/comment-root.pdf", "Crafted: /Root only in a comment (got past the old catalog check)"),
+        ("/pdf/comment-root.pdf", "Crafted: /Root only in a comment (got past the first catalog check)"),
+        ("/pdf/comment-catalog.pdf", "Crafted: a /Size 1 trailer and /Catalog in a comment (the same)"),
         ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
         ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
-        ("/pdf/too-large.pdf", "Too large (101 MB)"),
+        ("/pdf/too-large.pdf", "Too large (31 MB)"),
+        ("/pdf/many-pages.pdf", "Too many pages (1,001 pages)"),
     ]
     items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
     return page("PDF links", f"<ul>{items}</ul>")
@@ -4226,6 +4230,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/pdf/not-a-pdf.pdf":
             body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
             return self.send(200, body, "application/octet-stream")
+        if path == "/pdf/many-pages.pdf":
+            return self.send(200, make_pdf("Many Pages", 1001), "application/pdf")
         if path == "/pdf/truncated.pdf":
             # Cut before its cross-reference table and trailer: PDF.js rebuilds it.
             data = make_pdf("Truncated Document", 3)

@@ -130,9 +130,12 @@ final class UpdateChecker {
     private static func send(
         _ request: URLRequest
     ) async -> (status: Int, headers: [String: String], body: Data)? {
-        let session = URLSession(configuration: .browserEphemeral)
+        let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 30))
         defer { session.finishTasksAndInvalidate() }
-        guard let answer = try? await session.data(for: request), let http = answer.1 as? HTTPURLResponse else {
+        // GitHub's latest-release answer is a few KB, its notes included.
+        guard let answer = try? await CappedFetch.data(for: request, session: session, maxBytes: 1024 * 1024),
+            let http = answer.1 as? HTTPURLResponse
+        else {
             return nil
         }
         let data = answer.0

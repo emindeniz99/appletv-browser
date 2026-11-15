@@ -683,12 +683,16 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     document: note how long a page takes to draw. Back returns to the
     page, and the link opens again where the reader was. Play/Pause raises
     the toolbar over the reader. `/pdf/broken.pdf`, `zeros.pdf`,
-    `no-root.pdf` and `comment-root.pdf` say "Can't Open This PDF" and the
-    app stays up (each crashed CoreGraphics in the simulator; PDF.js draws
-    in the web content process since 2026-11-15). Find on Page from the
-    page menu finds "local test document" in `sample.pdf`. Note how much
-    memory the web content process takes on a large scanned file (Xcode's
-    Debug Navigator, or the log if the process ends).
+    `no-root.pdf` and the two crafted files, `comment-root.pdf` (`%PDF-1.4`,
+    then `%/Root` in a comment) and `comment-catalog.pdf` (a `/Size 1`
+    trailer, then `%/Catalog` in a comment), say "Can't Open This PDF" and
+    the app stays up (each crashed CoreGraphics in the simulator; PDF.js
+    draws in the web content process since 2026-11-15). `truncated.pdf`
+    opens. `too-large.pdf` (31 MB) and `many-pages.pdf` (1,001 pages) give
+    their toasts. Find on Page from the page menu finds "local test
+    document" in `sample.pdf`. Note how much memory the web content process
+    takes on a large scanned file (Xcode's Debug Navigator, or the log if
+    the process ends).
 
 ## Results
 

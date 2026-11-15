@@ -32,9 +32,18 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         var pageChanged: (Int) -> Void
         var raiseToolbar: () -> Void
         var openSidebar: () -> Void
-        /// PDF.js could not open the file (`locked` when it needs a password), or the reader's web
-        /// content process ended. `detail` is for the diagnostics log.
-        var failed: (_ locked: Bool, _ detail: String) -> Void
+        /// The reader cannot show the file; `detail` is for the diagnostics log.
+        var failed: (_ failure: Failure, _ detail: String) -> Void
+    }
+
+    enum Failure {
+        /// Locked with a password.
+        case locked
+        /// PDF.js made no document of it, the reader's web content process ended, or the page
+        /// stayed silent.
+        case unreadable
+        /// More than `PDFResponse.maximumPages`.
+        case tooManyPages
     }
 
     private let document: OpenDocument
@@ -121,7 +130,7 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         openTimeout = Task { [weak self] in
             try? await Task.sleep(for: PDFViewer.openTimeout)
             guard !Task.isCancelled, let self, self.pageCount == 0 else { return }
-            self.fail(locked: false, detail: "no answer from PDF.js in \(PDFViewer.openTimeout)")
+            self.fail(.unreadable, detail: "no answer from PDF.js in \(PDFViewer.openTimeout)")
         }
         Task { [weak self] in
             let rules = await PDFViewerRules.list()
@@ -153,11 +162,11 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         guard WebKitRuntime.canServeSchemes, let configurationClass = WebKitRuntime.configuration,
             let webViewClass = WebKitRuntime.webView,
             let store = WebKitRuntime.websiteDataStore?.nonPersistentDataStore?()
-        else { return fail(locked: false, detail: "this WebKit cannot host the reader's page") }
+        else { return fail(.unreadable, detail: "this WebKit cannot host the reader's page") }
         let configuration = configurationClass.init()
         guard let setStore = configuration.setWebsiteDataStore,
             let schemes = (configuration as AnyObject) as? WebKitURLSchemeHandlers
-        else { return fail(locked: false, detail: "this WebKit cannot host the reader's page") }
+        else { return fail(.unreadable, detail: "this WebKit cannot host the reader's page") }
         setStore(store)
         let handler = PDFViewerSchemeHandler(file: document.file)
         schemeHandler = handler
@@ -168,7 +177,7 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         let engine = webViewClass.init(frame: surface.bounds, configuration: configuration)
         engine.navigationDelegate = self
         if TestMode.inspectable { engine.setInspectable?(true) }
-        guard let engineView = engine as? UIView else { return fail(locked: false, detail: "no web view") }
+        guard let engineView = engine as? UIView else { return fail(.unreadable, detail: "no web view") }
         self.engine = engine
         self.engineView = engineView
         // The surface keeps focus and the remote; the page only draws.
@@ -192,12 +201,16 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         case .opened(let count, let title):
             guard pageCount == 0 else { return }
             openTimeout?.cancel()
+            // PDF.js counts the pages from the file's page tree as it opens it, before any is drawn.
+            guard count <= PDFResponse.maximumPages else {
+                return fail(.tooManyPages, detail: "\(count) pages")
+            }
             pageCount = count
             documentTitle = PDFTitle.display(
                 documentTitle: title, suggestedFilename: document.suggestedFilename, url: document.address)
             show(page: startPage(count), announce: false)
         case .failed(let locked, let detail):
-            fail(locked: locked, detail: detail)
+            fail(locked ? .locked : .unreadable, detail: detail)
         case .shown(let shown, let failure):
             if let failure { Diagnostics.log(.navigation, "PDF page \(shown + 1) not drawn: \(failure)") }
         case .moved(let target):
@@ -209,12 +222,12 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         }
     }
 
-    private func fail(locked: Bool, detail: String) {
+    private func fail(_ failure: Failure, detail: String) {
         guard !isFinished else { return }
         isFinished = true
         openTimeout?.cancel()
         // After this pass: the browser takes the reader away in answer.
-        DispatchQueue.main.async { [actions] in actions.failed(locked, detail) }
+        DispatchQueue.main.async { [actions] in actions.failed(failure, detail) }
     }
 
     /// The reader is off screen for good: the page stops, the document is let go of, and waiting
@@ -263,12 +276,12 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
     func webView(
         _ webView: WebKitWebView, didFailProvisionalNavigation navigation: AnyObject?, withError error: any Error
     ) {
-        fail(locked: false, detail: "the reader's page did not load: \((error as NSError).code)")
+        fail(.unreadable, detail: "the reader's page did not load: \((error as NSError).code)")
     }
 
     /// A file that took PDF.js's process down ends here, with the app still running.
     func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
-        fail(locked: false, detail: "the reader's web content process ended")
+        fail(.unreadable, detail: "the reader's web content process ended")
     }
 
     // MARK: Pages

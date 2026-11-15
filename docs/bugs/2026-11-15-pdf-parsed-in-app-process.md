@@ -29,10 +29,13 @@ in WebKit's web content process, which is sandboxed and holds none of the
 app's data; a bug there is script in a page that can reach no network
 (its policy and a content rule list) or that process ending, which the
 reader answers with "Can't Open This PDF" ([`engine.md`](../engine.md#pdfs)).
-CoreGraphics' drawing and `namesCatalog` are gone. The class, a file from a
-site parsed by native code in the app's process, is checked by the four
+CoreGraphics' drawing and `namesCatalog` are gone, and so are the
+stopgaps of [`2026-11-15-pdf-reaches-coregraphics-unasked.md`](2026-11-15-pdf-reaches-coregraphics-unasked.md)
+that only made sense with CoreGraphics in the app (the Open PDF screen,
+the crash marker and `PDFStructure`); its caps stayed. The class, a file from a
+site parsed by native code in the app's process, is checked by the five
 files the test server serves (`/pdf/broken.pdf`, `zeros.pdf`, `no-root.pdf`,
-`comment-root.pdf`): `PDFReaderTests.testFilesThatStoppedTheAppEndInCantOpen`
+`comment-root.pdf`, `comment-catalog.pdf`): `PDFReaderTests.testFilesThatStoppedTheAppEndInCantOpen`
 opens each one and expects the message with the app still running. PDF.js
 answers each with `InvalidPDFException: Invalid PDF structure.`
 

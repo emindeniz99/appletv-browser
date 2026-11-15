@@ -55,11 +55,27 @@ ranked first, on the owner's terms of the same day. It fixes
 - **Test server.** `/pdf` serves `zeros.pdf`, `no-root.pdf` and
   `comment-root.pdf` beside `broken.pdf`.
 
+## Merged with the caps
+
+`fix/pdf-and-fetch-caps` reached main while this branch was open
+([its record](2026-11-15-pdf-and-fetch-caps.md)). Its stopgaps for
+CoreGraphics in the app's process went in the merge, on the owner's word:
+the Open PDF screen (`PDFPromptView`, its strings and `RedirectGuard`'s
+user-started flag that only it read), the crash marker (`PDFOpening`,
+`Caches/PDFReader/opening.json`, the launch check and the two notices) and
+`PDFStructure`'s pre-check, with their tests and the test server's `?auto`
+page. A PDF opens at once again. Kept: `CappedFetch` for the app's own
+requests, the 30 MB cap, a private tab's file read into memory and removed
+from `tmp/PDFs/` (the scheme handler serves those bytes), and the 1,000-page
+cap, which the reader checks as soon as PDF.js reports the count, before a
+page is drawn. The crafted `comment-catalog.pdf` joined the malformed files.
+
 ## The malformed files
 
-In the tvOS 27.2 simulator, each of the four files that stopped the app in
+In the tvOS 27.2 simulator, each of the five files that stopped the app in
 CoreGraphics (`broken.pdf`, a header and a line of text; `zeros.pdf`;
-`no-root.pdf`; `comment-root.pdf`, the scan's `%PDF-1.4\n%/Root\n…`) ends
+`no-root.pdf`; `comment-root.pdf`, the scan's `%PDF-1.4\n%/Root\n…`;
+`comment-catalog.pdf`, its `/Size 1` trailer with `%/Catalog`) ends
 in `InvalidPDFException: Invalid PDF structure.` in the log, "Can't Open
 This PDF" on screen, and the page the link was on, with the app running.
 `truncated.pdf` (no cross-reference table) opens: PDF.js rebuilds it.
@@ -71,13 +87,16 @@ This PDF" on screen, and the page the link was on, with the app running.
   the timeout), with `PDFResponseTests`, `PDFTitleTests`,
   `PDFPageTurnTests` and `PDFPlacesTests`: 22 tests in 5 suites.
   `PDFCatalogTests` and `PDFPageLayoutTests` went with what they tested.
-  The whole package suite once: 2,086 tests, all passing.
+  `PDFStructureTests`, `PDFOpeningTests` and the user-started load in
+  `AutomaticRedirectsTests` went in the merge with the caps. The whole
+  package suite: 2,086 tests before the merge, 2,120 after it, all passing.
 - `scripts/pdfjs/layout.test.mts` (bun, in `mise run test:scripts`): 7
   tests of the fitting, the pixel cap, Find on Page's folding, line joins
   and marks, and Next and Previous.
-- UI (`PDFReaderTests`, 7, all passing in the tvOS 27.2 simulator): open,
-  turn pages, Back and reopen at the same page; Up to the toolbar; the
-  site's cookie; not a PDF and too large; the four malformed files end in
+- UI (`PDFReaderTests`, 8 after the merge, all passing in the tvOS 27.2
+  simulator): open, turn pages, Back and reopen at the same page; Up to
+  the toolbar; the site's cookie; not a PDF and 31 MB; 1,001 pages (the log
+  says `tooManyPages (1001 pages)`); the five malformed files end in
   "Can't Open This PDF" with the app running; Find on Page from the page
   menu ("1 of 5", Next turns to page 2); a private tab keeps its place for
   the run and not after a relaunch.

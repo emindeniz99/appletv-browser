@@ -25,11 +25,18 @@ public enum PDFResponse {
         case leave
     }
 
-    /// The largest file the reader downloads: 100 MB. The TV has no place to keep a file and no
-    /// way to show a download's progress but the toolbar's bar, and tvOS may purge an app's
-    /// temporary files under storage pressure. Most documents a person reads on a TV are a few
-    /// MB; a scanned book can pass 100 MB, and it would take minutes on the TV's network.
-    public static let maximumBytes: Int64 = 100 * 1024 * 1024
+    /// The largest file the reader downloads: 30 MB (100 MB until 2026-11-15). What a person reads
+    /// on a TV (a menu, a ticket, a paper, a manual) is a few MB; a scanned book can pass 30 MB, and
+    /// it would take a long time on the TV's network. The whole file goes to the reader's web
+    /// content process, and PDF.js holds it and its pages in memory there, so the cap also bounds
+    /// that process's memory on the TV.
+    public static let maximumBytes: Int64 = 30 * 1024 * 1024
+
+    /// The most pages the reader opens: 1,000. The remote turns one page per press, so a longer
+    /// document is not read on a TV; a long book is 500 to 1,000 pages. PDF.js reads the count from
+    /// the file's page tree as it opens it, before any page is drawn, so the check costs nothing; a
+    /// count far past that is more often a broken or crafted file than a document.
+    public static let maximumPages = 1000
 
     /// Types that say PDF, the official one and the ones servers still send.
     static let pdfTypes: Set<String> = [
@@ -149,7 +156,7 @@ public enum PDFViewer {
     /// The script message handler the page posts to (`Message`).
     public static let handlerName = "pdf"
     /// How long the page may take to open the document before the reader gives up: PDF.js reads a
-    /// 100 MB file in a few seconds, so a page still silent after this is stuck in a damaged file.
+    /// 30 MB file in a few seconds, so a page still silent after this is stuck in a damaged file.
     public static let openTimeout: Duration = .seconds(30)
 
     /// What a `wbpdf:` address asks for.
