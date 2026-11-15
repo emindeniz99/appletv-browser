@@ -9,15 +9,18 @@
 //
 //  Three groups, in this order: this page (Add Bookmark, Add to Favorites), send (Send to Phone,
 //  QR Code), and Open In (Open in YouTube, Open in Infuse). The first two groups are always there,
-//  a row that cannot be pressed dimmed with the reason under it. The Open In rows show only while
-//  their app is installed and the page has something it can open, so the group is often absent.
+//  a row that cannot be pressed dimmed with the reason under it. A page that is saved already gets
+//  Remove Bookmark and Remove from Favorites in the same places, as Safari's share menu does, so
+//  it is unsaved from where it was saved. The Open In rows show only while their app is installed
+//  and the page has something it can open, so the group is often absent.
 //
 
 import Foundation
 
 /// One row of the Share menu.
 public enum ShareRow: String, CaseIterable, Sendable {
-    case addBookmark, addToFavorites, sendToPhone, qrCode, openInYouTube, openInInfuse
+    case addBookmark, removeBookmark, addToFavorites, removeFromFavorites, sendToPhone, qrCode, openInYouTube
+    case openInInfuse
 
     /// A stable name for UI tests and the phone's screen list.
     public var identifier: String { "share.\(rawValue)" }
@@ -57,8 +60,8 @@ public enum ShareMenu {
     public enum Note: Equatable, Sendable {
         /// Guest keeps no bookmarks.
         case guest
-        case inBookmarks
-        case inFavorites
+        /// Remove Bookmark on a favourite: the favourite goes too, since a favourite is a bookmark.
+        case alsoFavorite
         /// The page is not a web page (no http or https address).
         case notWebPage
         /// The one connected phone, by its name.
@@ -85,14 +88,18 @@ public enum ShareMenu {
 
     /// The groups, in order, each with its rows; an empty group is left out.
     public static func groups(_ context: Context) -> [[Item]] {
-        let thisPage: [Item] = [
-            Item(
-                .addBookmark, isEnabled: !context.isGuest && !context.isBookmarked,
-                note: context.isGuest ? .guest : context.isBookmarked ? .inBookmarks : nil),
-            Item(
-                .addToFavorites, isEnabled: !context.isGuest && !context.isFavorite,
-                note: context.isGuest ? .guest : context.isFavorite ? .inFavorites : nil),
-        ]
+        // Guest keeps nothing, so its page is never saved: both add rows, dimmed, saying why.
+        let thisPage: [Item] =
+            context.isGuest
+            ? [
+                Item(.addBookmark, isEnabled: false, note: .guest),
+                Item(.addToFavorites, isEnabled: false, note: .guest),
+            ]
+            : [
+                context.isBookmarked
+                    ? Item(.removeBookmark, note: context.isFavorite ? .alsoFavorite : nil) : Item(.addBookmark),
+                context.isFavorite ? Item(.removeFromFavorites) : Item(.addToFavorites),
+            ]
         let send: [Item] = [
             Item(
                 .sendToPhone, isEnabled: context.hasAddress, note: context.hasAddress ? phoneNote(context) : .notWebPage

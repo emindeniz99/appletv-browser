@@ -1535,22 +1535,12 @@
         }
       }
     },
-    "Already in Bookmarks" : {
+    "Also removes it from Favorites" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zaten Yer İmlerinde"
-          }
-        }
-      }
-    },
-    "Already in Favorites" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaten Favorilerde"
+            "value" : "Favorilerden de kaldırır"
           }
         }
       }
@@ -6607,6 +6597,16 @@
         }
       }
     },
+    "Remove Bookmark" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmini Kaldır"
+          }
+        }
+      }
+    },
     "Remove List" : {
       "localizations" : {
         "tr" : {
@@ -6633,6 +6633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzlemeye Devam Et'ten Kaldır"
+          }
+        }
+      }
+    },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilerden Kaldır"
           }
         }
       }
@@ -6674,6 +6684,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud'dan %lld öğe kaldırıldı. iCloud ile Eşzamanla kapalı."
+          }
+        }
+      }
+    },
+    "Removed from Bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmlerinden kaldırıldı"
           }
         }
       }

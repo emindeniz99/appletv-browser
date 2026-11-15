@@ -8,8 +8,9 @@
 //  Favorites), send (Send to Phone, QR Code) and Open In (Open in YouTube, Open in Infuse), with a
 //  divider between groups as the page menu has. It is drawn as the page menu is, for the page menu's
 //  reasons (docs/engine.md, The page menu): the phone's screen list cannot open or read a system
-//  `Menu`. A row that cannot be pressed is dimmed with the reason under it; the Open In rows show
-//  only when they can work. Every row closes the menu.
+//  `Menu`. A saved page gets Remove Bookmark and Remove from Favorites in place of the add rows. A
+//  row that cannot be pressed is dimmed with the reason under it; the Open In rows show only when
+//  they can work. Every row closes the menu.
 //
 
 import BrowserCore
@@ -143,7 +144,9 @@ struct ShareMenuView: View {
     private static func title(_ row: ShareRow) -> LocalizedStringKey {
         switch row {
         case .addBookmark: "Add Bookmark"
+        case .removeBookmark: "Remove Bookmark"
         case .addToFavorites: "Add to Favorites"
+        case .removeFromFavorites: "Remove from Favorites"
         case .sendToPhone: "Send to Phone"
         case .qrCode: "QR Code"
         case .openInYouTube: "Open in YouTube"
@@ -154,7 +157,9 @@ struct ShareMenuView: View {
     private static func symbol(_ row: ShareRow) -> String {
         switch row {
         case .addBookmark: "book"
+        case .removeBookmark: "book.fill"
         case .addToFavorites: "star"
+        case .removeFromFavorites: "star.slash"
         case .sendToPhone: "iphone"
         case .qrCode: "qrcode"
         case .openInYouTube: "play.rectangle"
@@ -165,8 +170,7 @@ struct ShareMenuView: View {
     private static func text(_ note: ShareMenu.Note) -> String {
         switch note {
         case .guest: String(localized: "Guest keeps no bookmarks")
-        case .inBookmarks: String(localized: "Already in Bookmarks")
-        case .inFavorites: String(localized: "Already in Favorites")
+        case .alsoFavorite: String(localized: "Also removes it from Favorites")
         case .notWebPage: String(localized: "Only for web pages")
         case .phone(let name):
             String(localized: "To \(name)", comment: "Send to Phone's one connected phone, by its name")

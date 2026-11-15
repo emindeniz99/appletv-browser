@@ -187,6 +187,49 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertTrue(app.buttons["toolbar.pageMenu"].isSelected, "the page menu's button does not show it open")
     }
 
+    /// A saved page is unsaved from where it was saved, as in Safari (owner, 2026-11-15): Share's add
+    /// rows turn into Remove Bookmark and Remove from Favorites. Remove from Favorites leaves the
+    /// bookmark, and Remove Bookmark takes the page out of both, so the rows read Add again.
+    @MainActor
+    func testShareAddsThenRemovesTheBookmarkAndFavorite() {
+        let app = launch(page: "/hop?p=share-remove")
+        openShare(app)
+        choose(app, "share.addToFavorites")
+        expectToast(app, "★ Added to Favorites")
+        openShare(app)
+        let removeBookmark = app.buttons["share.removeBookmark"]
+        XCTAssertTrue(removeBookmark.exists, "a favourite's Share has no Remove Bookmark")
+        XCTAssertEqual(
+            removeBookmark.value as? String, "Also removes it from Favorites", "Remove Bookmark does not warn")
+        XCTAssertFalse(app.buttons["share.addBookmark"].exists, "Add Bookmark beside Remove Bookmark")
+        choose(app, "share.removeFromFavorites")
+        expectToast(app, "Removed from Favorites")
+        openShare(app)
+        XCTAssertTrue(app.buttons["share.addToFavorites"].exists, "the page is still a favourite")
+        XCTAssertTrue(app.buttons["share.removeBookmark"].exists, "Remove from Favorites removed the bookmark too")
+        choose(app, "share.removeBookmark")
+        expectToast(app, "Removed from Bookmarks")
+        openShare(app)
+        XCTAssertTrue(app.buttons["share.addBookmark"].exists, "the bookmark was not removed")
+        XCTAssertTrue(app.buttons["share.addToFavorites"].exists)
+        XCUIRemote.shared.press(.menu)
+    }
+
+    /// Share from the toolbar, on its first row.
+    @MainActor
+    private func openShare(_ app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 1)
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.share")
+        XCTAssertTrue(app.buttons["share.qrCode"].waitForExistence(timeout: 3), "Share did not open")
+    }
+
+    /// The toast that says what a row did.
+    @MainActor
+    private func expectToast(_ app: XCUIApplication, _ text: String) {
+        XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 3), "no toast \"\(text)\"")
+    }
+
     /// Down from the last tab row reaches the pinned rows, and Select on History opens History.
     @MainActor
     func testPinnedRowsOpenTheirScreens() {

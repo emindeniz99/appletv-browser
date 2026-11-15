@@ -116,12 +116,12 @@ extension BrowserViewController {
     func presentShareMenu() {
         guard let tab = currentTab, tab.url != nil else { return }
         let library = LibraryStore.shared
-        let bookmark = library.bookmarks.first { $0.url.normalizedForComparison == tab.url?.normalizedForComparison }
+        let saved = library.bookmarks.filter { $0.url.normalizedForComparison == tab.url?.normalizedForComparison }
         let model = ShareMenuModel(
             isPrivate: tab.isPrivate,
             context: ShareMenu.Context(
-                isGuest: ProfileContext.current.isGuest, isBookmarked: bookmark != nil,
-                isFavorite: bookmark?.isFavorite == true, hasAddress: PageQRCode.payload(for: tab.url) != nil,
+                isGuest: ProfileContext.current.isGuest, isBookmarked: !saved.isEmpty,
+                isFavorite: saved.contains(where: \.isFavorite), hasAddress: PageQRCode.payload(for: tab.url) != nil,
                 phones: PhoneRemote.shared.connectedPhoneNames,
                 youTube: YouTubeLink.videoID(onPage: tab.url) != nil && AppOpener.canOpen(YouTubeLink.probe)))
         let frame = toolbarModel.frame
@@ -149,6 +149,22 @@ extension BrowserViewController {
             case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
             case .removed?, nil: break
             }
+        case .removeBookmark:
+            // Every bookmark of the page (an import can bring two), its favourite with it: a
+            // favourite is a bookmark. Share showed Remove because `isBookmarked` found one.
+            let page = url.normalizedForComparison
+            for bookmark in library.bookmarks where bookmark.url.normalizedForComparison == page {
+                library.remove(bookmark)
+            }
+            toast.show(String(localized: "Removed from Bookmarks"))
+        case .removeFromFavorites:
+            // They stay bookmarks, as Add to Favorites on a bookmark only marked it.
+            let page = url.normalizedForComparison
+            for bookmark in library.bookmarks where bookmark.isFavorite && bookmark.url.normalizedForComparison == page
+            {
+                library.toggleFavorite(bookmark)
+            }
+            toast.show(String(localized: "Removed from Favorites"))
         case .addToFavorites:
             switch library.addFavorite(title: tab.displayTitle, url: url) {
             case .added, .madeFavorite:

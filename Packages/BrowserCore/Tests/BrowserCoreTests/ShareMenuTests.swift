@@ -27,14 +27,22 @@ import Testing
         #expect(infuse?.note == .withoutSignIn, "Infuse must say the site's sign-in does not travel")
     }
 
-    @Test("A saved page dims its row and says where it already is; Guest saves nothing")
+    @Test("A saved page gets Remove in the same place, as in Safari, so it is unsaved from where it was saved")
     func saved() {
-        let bookmarked = ShareMenu.groups(.init(isBookmarked: true))[0]
-        #expect(bookmarked[0] == ShareMenu.Item(.addBookmark, isEnabled: false, note: .inBookmarks))
-        #expect(bookmarked[1].isEnabled)
+        #expect(rows(.init(isBookmarked: true))[0] == [.removeBookmark, .addToFavorites])
+        // A favourite is a bookmark too; removing the bookmark takes the favourite with it, and says so.
         let favorite = ShareMenu.groups(.init(isBookmarked: true, isFavorite: true))[0]
-        #expect(favorite[1] == ShareMenu.Item(.addToFavorites, isEnabled: false, note: .inFavorites))
+        #expect(
+            favorite == [
+                ShareMenu.Item(.removeBookmark, note: .alsoFavorite), ShareMenu.Item(.removeFromFavorites),
+            ])
+        #expect(ShareRow.removeFromFavorites.identifier == "share.removeFromFavorites")
+    }
+
+    @Test("Guest saves nothing: both add rows are dimmed with the reason, and focus starts on Send")
+    func guest() {
         let guest = ShareMenu.groups(.init(isGuest: true))[0]
+        #expect(guest.map { $0.row } == [.addBookmark, .addToFavorites])
         #expect(guest.allSatisfy { !$0.isEnabled && $0.note == .guest })
         #expect(ShareMenu.initialFocus(.init(isGuest: true)) == .sendToPhone, "focus starts on a row that works")
     }
