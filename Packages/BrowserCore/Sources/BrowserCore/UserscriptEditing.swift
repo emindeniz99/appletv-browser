@@ -174,6 +174,58 @@ extension InstalledUserscript {
         guard let existing, !isItsUpdate, existing.isFromAnotherSource(origin) else { return .everything }
         return .nothing
     }
+
+    /// Whether "Run among the page's scripts" starts on for `new`, the code taking `existing`'s
+    /// place (`old` is the metadata of the code installed now): only when the user had it on, the
+    /// script keeps what it had (`carry`; a look-alike from another source starts afresh), the new
+    /// code still offers the choice, and it changes none of what the switch's warning listed: where
+    /// it runs (the pages that could take its grants), what it is granted, the hosts it may reach.
+    public static func keepsRunningAmongPageScripts(
+        _ existing: InstalledUserscript?, carry: UserscriptCarryOver, old: UserscriptMetadata?,
+        new: UserscriptMetadata
+    ) -> Bool {
+        guard let existing, existing.isAmongPageScripts, carry.values, let old,
+            UserscriptRuntime.offersPageWorldChoice(new)
+        else { return false }
+        let changed = UserscriptPermissions(new).changes(from: UserscriptPermissions(old))
+        return !changed.contains { $0 == .patterns || $0 == .grants || $0 == .connects }
+    }
+}
+
+/// What a page could do with a script's grants once the user puts the script among the page's
+/// scripts: what the switch's warning lists. The page can then take the script's handler and post
+/// anything its grants allow (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+public struct UserscriptPageWorldRisk: Equatable, Sendable {
+    /// `GM_xmlhttpRequest`: requests carrying the user's cookies (from normal tabs).
+    public var sendsRequests: Bool
+    /// The hosts its requests may reach without asking: `@connect` names and the sites its own
+    /// patterns name, in order.
+    public var hosts: [String]
+    /// `@connect *`: any host.
+    public var anyHost: Bool
+    /// `@connect self`: the site of the page it runs on.
+    public var pageHost: Bool
+    /// `GM_cookie`: the site's cookies, `HttpOnly` ones included.
+    public var readsCookies: Bool
+    /// `GM_openInTab`: tabs, under the rule for the page's own windows.
+    public var opensTabs: Bool
+
+    public init(_ metadata: UserscriptMetadata) {
+        let granted = Set(metadata.grantsNone ? [] : metadata.grantedFunctions)
+        sendsRequests = granted.contains("GM_xmlhttpRequest")
+        readsCookies = granted.contains("GM_cookie")
+        opensTabs = granted.contains("GM_openInTab")
+        anyHost = sendsRequests && metadata.connects.contains("*")
+        pageHost = sendsRequests && metadata.connects.contains { $0.lowercased() == "self" }
+        var hosts: [String] = []
+        if sendsRequests {
+            for host in metadata.connects.map({ $0.lowercased() }) + ConnectPolicy.ownHosts(of: metadata)
+            where host != "*" && host != "self" && !hosts.contains(host) {
+                hosts.append(host)
+            }
+        }
+        self.hosts = hosts
+    }
 }
 
 /// What a script installed in an installed one's place keeps of it

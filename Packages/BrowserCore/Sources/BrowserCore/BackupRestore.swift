@@ -222,6 +222,9 @@ public struct RestorePlan: Sendable {
     /// The profile's settings afterwards: every key of `BackupSettings.rules` not in it is removed.
     public var settings: [String: BackupValue]?
     public var bookmarks: [BackupBookmark]?
+    /// Save for Later afterwards; nil leaves it as it is (a file made before it, a unit of iCloud
+    /// that holds only the bookmarks).
+    public var savedPages: [SavedPage]?
     public var website: BackupWebsite?
     public var blockLists: [String: Bool]?
     /// My Filters and the lists added by address afterwards; nil leaves them as they are.
@@ -303,6 +306,8 @@ extension ProfileBackup {
         }
         if sections.contains(.bookmarks) {
             contents.bookmarks = BookmarkRows.decode(source.storedValue(forKey: BackupKeys.bookmarks) as? Data) ?? []
+            contents.savedPages =
+                SavedPageRows.decode(source.storedValue(forKey: BackupKeys.savedPages) as? Data) ?? []
         }
         if sections.contains(.website) {
             contents.website = BackupWebsite(
@@ -389,9 +394,15 @@ extension ProfileBackup {
             out[section] = SectionSummary(count: parts.values.reduce(0, +), bytes: bytes(section), parts: parts)
         }
         if let settings = contents.settings { put(.settings, ["settings": settings.count]) }
-        if let bookmarks = contents.bookmarks {
+        if contents.bookmarks != nil || contents.savedPages != nil {
+            let bookmarks = contents.bookmarks ?? []
             let favorites = bookmarks.filter(\.isFavorite).count
-            put(.bookmarks, ["favorites": favorites, "bookmarks": bookmarks.count - favorites])
+            put(
+                .bookmarks,
+                [
+                    "favorites": favorites, "bookmarks": bookmarks.count - favorites,
+                    "savedPages": contents.savedPages?.count ?? 0,
+                ])
         }
         if let website = contents.website {
             put(
@@ -494,7 +505,15 @@ extension ProfileBackup {
                 plan.settings = planSettings(
                     file.settings ?? [:], current.settings ?? [:], replace: replace, &report)
             case .bookmarks:
-                plan.bookmarks = planBookmarks(file.bookmarks ?? [], current.bookmarks ?? [], replace: replace, &report)
+                // A unit or file with only the saved pages leaves the bookmarks alone, and one
+                // with only the bookmarks (made before Save for Later) leaves the saved pages.
+                if file.bookmarks != nil || file.savedPages == nil {
+                    plan.bookmarks = planBookmarks(
+                        file.bookmarks ?? [], current.bookmarks ?? [], replace: replace, &report)
+                }
+                if let saved = file.savedPages {
+                    plan.savedPages = planSavedPages(saved, current.savedPages ?? [], replace: replace, &report)
+                }
             case .website:
                 plan.website = planWebsite(
                     file.website ?? BackupWebsite(), current.website ?? BackupWebsite(), replace: replace, &report)
@@ -608,6 +627,42 @@ extension ProfileBackup {
         report.added = added
         report.skip(.full, full)
         if replace { report.removed = current.count }
+        return result
+    }
+
+    /// Save for Later: a page by its address, as a bookmark; the file's read mark comes with it.
+    /// Merge keeps what is here, read marks too, and adds the file's other pages after them.
+    private static func planSavedPages(
+        _ file: [SavedPage], _ current: [SavedPage], replace: Bool, _ report: inout SectionReport
+    ) -> [SavedPage] {
+        let base = replace ? [] : current
+        var seen = Set(base.map { $0.url.normalizedForComparison })
+        var ids = Set(base.map(\.id))
+        var candidates: [SavedPage] = []
+        for page in file {
+            guard let url = BookmarkFile.webURL(page.url.absoluteString) else {
+                report.skip(.invalid)
+                continue
+            }
+            guard seen.insert(url.normalizedForComparison).inserted else {
+                if !replace, current.contains(where: { $0.url.normalizedForComparison == url.normalizedForComparison })
+                {
+                    report.kept += 1
+                } else {
+                    report.skip(.invalid)
+                }
+                continue
+            }
+            var clean = page
+            clean.url = url
+            clean.title = BookmarkFile.cleanTitle(page.title, url: url)
+            if !ids.insert(clean.id).inserted { clean.id = UUID() }
+            candidates.append(clean)
+        }
+        let (result, added, full) = appendFitting(candidates, to: base, share: DefaultsBudget.savedPages)
+        report.added += added
+        report.skip(.full, full)
+        if replace { report.removed += current.count }
         return result
     }
 
@@ -946,7 +1001,7 @@ extension ProfileBackup {
         }
         var seenScripts = Set<String>()
         for script in file.userscripts {
-            var record = script.record
+            var record = RestoredAddOns.arriving(script.record)
             guard AddOnPaths.isUserscriptID(record.id), seenScripts.insert(record.id).inserted,
                 record.isBuiltIn == record.id.hasPrefix("builtin.")
             else {
@@ -1236,6 +1291,9 @@ extension ProfileBackup {
         }
         if let bookmarks = plan.bookmarks {
             sink.setStoredValue(BookmarkRows.encode(bookmarks), forKey: BackupKeys.bookmarks)
+        }
+        if let saved = plan.savedPages {
+            sink.setStoredValue(SavedPageRows.encode(saved), forKey: BackupKeys.savedPages)
         }
         // The per-site lists are kept compressed, as the app writes them.
         func setCompact(_ value: some Encodable, _ key: String) {

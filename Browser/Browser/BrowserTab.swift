@@ -2017,9 +2017,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// `GM_openInTab`, under the same rule as a page's windows: one tab right after a click into
-    /// the page or a script command, none from a timer or a load.
+    /// the page or a script command, none from a timer or a load, and none where This Site >
+    /// Pop-ups is Block. A page in the script's world can call it too (`PopupPolicy.allowsScriptTab`).
     func userscriptOpensTab(_ url: URL, active: Bool, insert: Bool, script: String) -> BrowserTab? {
-        guard PopupPolicy.allows(at: Date(), lastClick: popupActivation) else {
+        let sitePopups = settings.sitePreferences(for: self.url ?? webView?.url, isPrivate: isPrivate).popups
+        guard PopupPolicy.allowsScriptTab(at: Date(), lastClick: popupActivation, site: sitePopups) else {
             delegate?.tab(self, showsNotice: String(localized: "Blocked a tab \(script) tried to open"))
             return nil
         }

@@ -199,18 +199,57 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   ignores any call without a per-launch secret. A script that goes in when
   the page has loaded (the default) comes after the page's own scripts, so
   the page can take that handler, the hook and the secret: it can then
-  write that script's values, add its menu commands and notices, and read
-  its tab objects, and nothing else, since the app checks every message
-  against what the script was granted.
-- A script that may send requests, read cookies or open tabs never runs
-  among the page's scripts, whatever it asks for (`unsafeWindow`,
-  `@inject-into page`): it runs in a WebKit content world of its own, as
-  every extension's content scripts do, which shares the page's DOM but not
-  its JavaScript, and its handler exists only in that world. There
-  `unsafeWindow` gives the page's document, not the page's own variables.
-  A page that could reach such a handler could send requests with your
-  cookies and read the site's `HttpOnly` cookies
-  ([`engine.md`](engine.md#userscripts)).
+  write that script's values, add its menu commands and notices, read its
+  tab objects, and open a tab, and nothing else, since the app checks every
+  message against what the script was granted.
+- `GM_openInTab` is one of those functions. A page that takes it can open
+  what its own `window.open` opens: one tab right after you click into the
+  page or run one of the script's commands, never from a timer or a load,
+  never on a site whose Pop-ups you set to Block, and only http or https.
+  It can open that tab in the background (`active: false`), where it does
+  not load until you show it, and a toast says "Opened in New Tab". It
+  cannot open a tab without a click, even where Pop-ups is Allow.
+- A script that may send requests or read cookies does not run among the
+  page's scripts, whatever it asks for (`unsafeWindow`, `@inject-into
+  page`), unless you turn that on for it (below): it runs in a WebKit
+  content world of its own, as every extension's content scripts do, which
+  shares the page's DOM but not its JavaScript, and its handler, hook and
+  secret exist only in that world. A page that could reach such a handler
+  could send requests with your cookies and read the site's `HttpOnly`
+  cookies ([`engine.md`](engine.md#userscripts)).
+- There `unsafeWindow` reads the page's own variables through a helper the
+  browser puts in the page's world at document start. The helper holds no
+  handler, hook or secret; the script's world asks it for a name and gets
+  back text, a copy of the value's data. A hostile page can take or replace
+  the helper, answer anything, or not answer: all it can do is lie about
+  its own variables, which it could do by setting them. It never receives
+  the script's handler, hook or secret, nor any object of the script's
+  world, so it cannot post as the script or run code there. Through the
+  helper the script cannot call the page's functions or change the page's
+  prototypes; what it writes to `unsafeWindow` stays in its own world. The
+  helper's event name changes every launch, so a page cannot detect it by a
+  fixed name. Tested with a page that replaced the built-ins and the helper
+  first (`UserscriptWorldTests`), and in WebKit on the test server's
+  `/userscripts/unsafe`, a page that wraps every built-in a bridge would
+  pass through and finds no handler, hook or secret name.
+- **Run Among the Page's Scripts**, off by default, puts one such script in
+  the page's world, where some need to be to work (RU AdList, h5player's
+  hooks, AdsBypasser's settings page). It is offered only for a script that
+  asks for the page's world. With it on, every site the script runs on can
+  take its handler and use its grants as its own; the switch's warning
+  lists what that is for the script: requests that carry your cookies to
+  the hosts it may reach (each named, or any website for `@connect *`, and
+  the page's own site for `@connect self`), asking you in the script's name
+  to let it reach others, reading the site's cookies with `HttpOnly` ones,
+  and opening tabs. Only the TV sets it: its controls are `tvOnly.`, so a
+  paired phone neither lists nor presses them, and no phone command
+  changes it. It is kept in the script's record, apart from its code, so no
+  version of the code turns it on. An update or a phone edit keeps it only
+  when it changes none of where the script runs, what it is granted and the
+  hosts it may reach; a look-alike from another source starts with it off.
+  A restored backup, a copy from another profile and iCloud bring every
+  script back with it off, whatever the file or the other TV had
+  ([`storage.md`](storage.md#userscripts-and-extensions)).
 - A userscript's requests carry the normal tab's cookies for the site they
   go to, as Tampermonkey's do, unless the script asks for `anonymous`; from a
   private tab they never do. A site outside its `@connect` list and its own
@@ -280,6 +319,7 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
+| Save for Later: each page's address and title, when it was saved and when it was read, at most 500 | the profile's keep suite beside the bookmarks ([`storage.md`](storage.md#save-for-later)); in a backup's Bookmarks & Favorites and in iCloud with the bookmarks | Delete in Save for Later (the TV's list, the start page's shelf, the phone's Library), Remove from Save for Later in Share; deleting the profile for good. Clear History and Reset Everything keep it, as they keep bookmarks; Guest keeps none |
 | History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store, with the tab ([`storage.md`](storage.md#tab-history)); past the session's 120 KB share the lists of the tabs opened longest ago are not written | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots, JPEGs of the page as it looked | the profile's Caches, `Caches/Profiles/<id>/TabSnapshots`, 50 MB at most, not encrypted, also for a profile with a PIN (owner, 2026-11-15); a profile opened behind its locked picker reads none until its PIN or pattern ([`storage.md`](storage.md#tab-history)) | closing the tab, Clear History, Reset Everything, Clear History On Exit, deleting the profile for good; tvOS may empty Caches. Private tabs and Guest: memory only, never written |
@@ -504,6 +544,8 @@ TV user the app runs as, so the person's other Apple TVs get them
 the copy leaves the TV only through Apple's iCloud service; the app talks
 to no server of its own for it.
 
+- Save for Later goes with the bookmarks, in a key of its own: the pages'
+  addresses and titles, and when each was saved and read.
 - Never sent: the history list (the pages visited and when), open tabs,
   video positions, add-on code and what add-ons store, cookies and website
   data, PINs, paired phones, the diagnostics log, Guest and private tabs.
@@ -671,7 +713,11 @@ private tab with the hand symbol and "Private · not saved", not a purple pill.
   memory and ends with the last private tab.
 
 Bookmarking a page from a private tab is your explicit choice: the bookmark
-behaves like any other, Top Shelf included.
+behaves like any other, Top Shelf included. Save for Later from a private
+tab's Share is the same choice and keeps the page like any other saved
+page. All Tabs' and the sidebar's held menus offer neither for a private
+tab, and a private tab's start page shows no Save for Later shelf, as it
+shows no Frequently Visited.
 
 QR Code in the menu works in a private tab too (decided 2026-11-07). The code holds
 only the address already on screen, it is drawn on the TV and nothing is

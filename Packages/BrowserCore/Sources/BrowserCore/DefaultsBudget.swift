@@ -24,9 +24,14 @@ public enum DefaultsBudget {
     /// Bookmarks, newest first, stored as rows (`BookmarkRows`) the keep suite seals with LZMA,
     /// and counted as stored (`ListJSON.measuredSize`). 1,500 real ones took 40.7 KB as columns
     /// (2026-11-10) and rows take 12 to 24% more; addresses and titles that do not compress fill
-    /// the bytes before the count.
+    /// the bytes before the count. The share was 328 KB until 24 KB of it went to `savedPages`
+    /// (2026-11-15); 10,000 typical bookmarks take 227 KB.
     public static let bookmarks = Share(
-        maxItems: 10_000, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024, compressed: true)
+        maxItems: 10_000, maxBytes: 304 * 1024, maxItemBytes: 2 * 1024, compressed: true)
+    /// Save for Later (`SavedPages`), newest saved first, stored as rows (`SavedPageRows`) and
+    /// counted as stored, as the bookmarks are. Articles' addresses are longer and compress worse
+    /// than a bookmark's site, so the bytes, not the 500, are what limit a long list.
+    public static let savedPages = Share(maxItems: 500, maxBytes: 24 * 1024, maxItemBytes: 2 * 1024, compressed: true)
     /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
     /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes, so
     /// 21 take about 3 KB; the rest of the share is for long addresses.
@@ -95,7 +100,7 @@ public enum DefaultsBudget {
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
-        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
+        bookmarks, savedPages, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
         blocklistChoices, blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
         searchEngines, myFilters, customBlocklists,
     ]

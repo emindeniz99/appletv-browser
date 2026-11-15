@@ -3470,16 +3470,16 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   `auto`, and `@inject-into page` give the page's world when every
   function the script grants only touches its own values, the DOM and the
   browser's UI (`pageSafeFunctions`: values, styles, elements, menu
-  commands, resources, notifications, tab objects), with or without
-  `unsafeWindow`; as soon as it grants `GM_xmlhttpRequest`,
-  `GM_openInTab` or `GM_cookie`, which reach past the page, it gets its
-  own world, whatever `@inject-into` and `unsafeWindow` say. A script in
-  the page's world sees the page's globals without `unsafeWindow`, and the
-  page could reach what it stores. In its own world `unsafeWindow` is that
-  world's window: the page's document and elements, not the variables the
-  page's scripts set, as in Chrome's content scripts (Violentmonkey's
-  content mode on Chrome gives the same). WebKit has no way to hand one
-  world another's objects.
+  commands, resources, notifications, tab objects, `GM_openInTab`), with or
+  without `unsafeWindow`; as soon as it grants `GM_xmlhttpRequest` or
+  `GM_cookie` (`reachingFunctions`), which reach past the page, it gets its
+  own world, whatever `@inject-into` and `unsafeWindow` say, unless the user
+  turned on Run Among the Page's Scripts for it (below). A script in the
+  page's world sees the page's globals without `unsafeWindow`, and the page
+  could reach what it stores. Trusted Types (Safari 26 enforces them in the
+  page's world only, WebKit PR 42707) apply to page-world scripts: on
+  YouTube, which requires them, a page-world script that assigns `innerHTML`
+  a string throws; the same script with `@inject-into content` does not.
   - Why: a script injected at document end (`document-end`,
     `document-idle`, the default) goes in after the page's own scripts ran.
     A page that replaced `Reflect.apply` or another built-in the runtime
@@ -3490,12 +3490,65 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     `HttpOnly` cookies (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
     Violentmonkey and Tampermonkey keep the privileged API in the
     extension's own context for the same reason; here that context is the
-    script's own world. The install sheet says when a script that asked
-    for the page's world gets its own. Trusted Types (Safari 26 enforces them
-  in the page's world only, WebKit PR 42707) apply to page-world scripts:
-  on YouTube, which requires them, a page-world script that assigns
-  `innerHTML` a string throws; the same script with `@inject-into content`
-  does not.
+    script's own world.
+  - `GM_openInTab` counts as page-safe since 2026-11-16. A page that took
+    it gets what its own `window.open` gets: one tab right after a click
+    into the page or a script command, none from a timer or a load, and
+    none on a site whose This Site > Pop-ups is Block
+    (`PopupPolicy.allowsScriptTab`; before, a script's tab ignored Block).
+    Pop-ups Allow, which lets a page's windows open without a click in
+    background tabs, does not apply to it. What it adds: `active: false`
+    puts the tab in the background, where it does not load until it is
+    shown, with the toast "Opened in New Tab"; the tab has no `opener`, so
+    the page holds less than it does with `window.open`. A script's tab
+    ignores Settings' choice to open pop-ups in the same tab: it is always a
+    new tab, a small extra a page that takes it gets (accepted by the
+    coordinator on 2026-11-16, for the owner to revisit; a possible
+    follow-up). The URL must
+    be http or https. h5player, which grants nothing else beyond the
+    page-safe set, runs in the page's world again.
+  - **Its own world.** There `unsafeWindow` is that world's window, the
+    page's document and elements, with a read-only view of the page's own
+    variables. A name the script's world lacks is looked up in the page's
+    world by a helper injected there at document start
+    (`UserscriptRuntime.pageValueHelper`, one per page, in frames when a
+    reading script runs in them): the script's world dispatches a
+    `CustomEvent` on the document with the name as its detail, the helper
+    answers synchronously with a second event whose detail is a JSON copy
+    of the value, and the view returns that copy. Only text crosses.
+    Strings, numbers, booleans, `null`, arrays and plain objects are
+    copied, eight levels deep and 20 000 values at most, an answer of at
+    most 1 MB; page functions and DOM nodes are left out (a function reads
+    as missing), cycles are cut. So the script cannot call page functions,
+    patch the page's prototypes, or hand the page anything: each read is a
+    fresh copy, and a write (`unsafeWindow.x = 1`) lands in the script's
+    own world, where a later read finds it. Names its world has (the DOM,
+    built-ins, what it set itself) are its own world's; its own window
+    methods called on the view keep their window. `Object.keys` and
+    `hasOwnProperty` see only its world. The event's name is random per
+    launch, so a page cannot tell from a fixed name that such a script is
+    installed; it is not a secret. A script with `@inject-into content` gets
+    no view: it asked for its own world.
+  - **Run Among the Page's Scripts**, a switch on the install sheet and in
+    the script's settings, off by default, offered only for a script that
+    asks for the page's world (`unsafeWindow` or `@inject-into page`) and
+    is kept out of it (`offersPageWorldChoice`). On, the script runs in the
+    page's world, as Tampermonkey's and Violentmonkey's page injection
+    does, and `unsafeWindow` is the page's own window: RU AdList's wrappers,
+    h5player's hooks and AdsBypasser's settings page need that. The page
+    can then take the script's handler and use its grants as its own; the
+    warning under the switch lists what that is (`UserscriptPageWorldRisk`:
+    the hosts its requests may reach without asking, `@connect *` and
+    `self`, asking the user in the script's name for others, the site's
+    cookies, tabs). The switch lives in the script's record
+    (`InstalledUserscript.runsAmongPageScripts`), apart from its code, and
+    only the TV sets it: its controls are `tvOnly.installSheet.pageWorld`
+    and `tvOnly.userscript.pageWorld`. An update or an edit keeps it only
+    when it changes none of the patterns, grants or `@connect` hosts the
+    warning was about, and a look-alike from another source starts with it
+    off (`InstalledUserscript.keepsRunningAmongPageScripts`); the install
+    sheet shows it as the install would keep it. A record from a backup,
+    another profile or iCloud comes with it off (`RestoredAddOns.arriving`).
 - **Code.** The `@require` files and the script run inside one function
   that takes the granted names, `GM`, `unsafeWindow`, `cloneInto` and
   `exportFunction` (Firefox's helpers, which here return what they are
@@ -3524,8 +3577,8 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     `active: false` or `loadInBackground`, private when the script runs in a
     private tab. It follows the rule for a page's windows: one tab right
     after a click into the page or a script command, none from a timer or a
-    load ("Blocked a tab … tried to open"). The handle's `close()` closes
-    that tab.
+    load ("Blocked a tab … tried to open"), and none on a site whose
+    Pop-ups is Block. The handle's `close()` closes that tab.
   - `GM_notification` shows the browser's toast, "Script: title: text",
     while the tab is on screen. `onclick` and `ondone` never run.
   - `GM_setClipboard` does nothing: tvOS has no pasteboard
@@ -3616,8 +3669,10 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   page that replaced those built-ins first takes the handler, the hook and
   the secret (the test `pageTakesTheHandlerAtDocumentEnd` does it). It can
   then do what the script's page-safe grants allow: write its values, add
-  its menu commands and notices, read its tab objects. The app checks
-  every message against the script's grants, so nothing more.
+  its menu commands and notices, read its tab objects, open a tab after a
+  click. The app checks every message against the script's grants, so
+  nothing more; with Run Among the Page's Scripts on, that is every grant
+  the script has.
 - **`@connect self`** is the host of the frame the message came from, as
   WebKit reports it with the message (`WKFrameInfo`, its request's address
   or else its security origin), never an address in the message: a page

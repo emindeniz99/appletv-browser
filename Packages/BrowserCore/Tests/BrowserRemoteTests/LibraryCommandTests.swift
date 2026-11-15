@@ -31,6 +31,26 @@ import Testing
                 == .history(query: "news site", from: 100, count: 150))
     }
 
+    @Test("Save for Later: the list is read whole, and Delete and Mark as Read name pages by their ids")
+    func savedPages() {
+        #expect(command(["t": "lib", "op": "saved"]) == .savedPages)
+        #expect(command(["t": "saved", "op": "delete", "ids": [a.uuidString]]) == .deleteSaved([a]))
+        #expect(
+            command(["t": "saved", "op": "read", "ids": [a.uuidString, b.uuidString], "on": false])
+                == .markSaved([a, b], read: false))
+        // A list with one bad id is refused whole, and `on` must be a JSON boolean.
+        for message: [String: Any] in [
+            ["t": "saved", "op": "delete", "ids": [a.uuidString, "x"]],
+            ["t": "saved", "op": "read", "ids": [a.uuidString]],
+            ["t": "saved", "op": "read", "ids": [a.uuidString], "on": 1], ["t": "saved", "op": "add"],
+            ["t": "saved", "op": "delete", "ids": []],
+        ] {
+            #expect(command(message) == nil, "\(message)")
+        }
+        #expect(SessionLocks.gate(.library(.savedPages)) == nil, "a locked session reads none of it")
+        #expect(SessionLocks.gate(.library(.deleteSaved([a]))) == nil)
+    }
+
     @Test("A history read with a bad page or count is refused")
     func badReads() {
         for message: [String: Any] in [
@@ -158,9 +178,10 @@ import Testing
     func revisionsInState() throws {
         var state = RemoteState.make(tabs: [], selected: nil, favorites: [], prompt: nil, media: nil)
         #expect(state.message["library"] == nil)
-        state.library = LibraryRevisions(bookmarks: 3, history: 4, websites: 5, addOns: 6)
+        state.library = LibraryRevisions(bookmarks: 3, history: 4, websites: 5, addOns: 6, saved: 7)
         let library = try #require(state.message["library"] as? [String: any Sendable])
-        #expect(Set(library.keys) == ["bookmarks", "history", "websites", "addOns"])
+        #expect(Set(library.keys) == ["bookmarks", "history", "websites", "addOns", "saved"])
+        #expect(library["saved"] as? Int == 7)
         #expect(library["addOns"] as? Int == 6)
         #expect(library["history"] as? Int == 4)
     }

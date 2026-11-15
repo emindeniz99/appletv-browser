@@ -530,20 +530,30 @@ Apple TV and pushed before the next starts. Open bugs
     - The phone's address field fills with the TV's address, selected,
       to edit and open; while it is empty it shows the site's name, as
       Safari does (owner, 2026-11-16) (`9b126b7`).
+    - Seeking: Left and Right skip a page video's own full screen 10 s,
+      a held arrow keeps skipping every half second, with a position
+      toast; the native player gets Skip Back and Skip Forward after
+      Subtitles (C19, C12; `ad7be5a`, `cfc2b16`).
+    - A held Select over a link opens its actions: new tab, private tab,
+      bookmark, Send to Phone, QR code; the pointer switch is its last
+      row (C5, `2fc1739`).
+    - Text in Pictures, off by default: smart focus reaches labels drawn
+      in canvases and images through Vision; the TV's timing decides
+      whether it stays (device checklist 72, `7a3bf0d`).
+    - Save for Later: a Share row, a start page shelf, a sidebar list and
+      the phone's Library, per profile, in backups and iCloud (`fe67419`).
+    - The owner left the open questions of these merges to the
+      coordinator on 2026-11-16 (each done entry says which); the Turkish
+      name "Sonraya Kaydet" waits for the owner.
     Running:
-    - Seeking with Left and Right in a page's own full screen and ±10 s
-      buttons in the native player (C19, C12; `feat/seeking`).
-    - Save for Later: a Share row, a start page shelf and a list; not
-      "Watchlist" (`feat/save-for-later`).
-    - Actions for the link under the highlight on a held Select (C5;
-      `feat/link-actions`).
-    - Vision text recognition for smart focus, measured before it is
-      built (API #3; `feat/vision-smart-focus`).
     - The four userscripts that lost features get them back with all
-      three options of userscript-compat.md (owner, 2026-11-15):
-      `GM_openInTab` counted as page-safe, a per-script "Run among the
-      page's scripts" switch off by default, and a read-only view of
-      page values (`feat/userscript-worlds`).
+      three options of userscript-compat.md (owner, 2026-11-15)
+      (`feat/userscript-worlds`).
+    - The first Select after a held menu, a held Select on a link inside
+      something draggable (hold and move drags, release opens the menu),
+      and Save for Later in the link menu (`fix/held-select-round`).
+    - One failed check no longer ends a phone remote suite, and the
+      phone's skip stops at the end too (`fix/test-flakes-1116`).
     The path to public (owner, 2026-11-15: no fixed day, the weekend at
     the earliest, once everything is right): a full check green on main;
     the history rewrite that removes the owner's name and email, home
@@ -563,8 +573,9 @@ Apple TV and pushed before the next starts. Open bugs
     cut by hand, and `UPDATE_FEED_URL` set (CONTRIBUTING.md, Releases).
     The phone remote's public HTTPS loader stays off until its two
     transport findings are fixed.
-    Queued after that, in order: our own generated subtitles in Turkish
-    (API #4); only allowed websites as a child profile (C36,
+    Queued after that, in order (paused until the week's usage resets,
+    2026-11-20): our own generated subtitles in Turkish (API #4), its
+    research stopped before it measured anything; only allowed websites as a child profile (C36,
     owner: we will do it, later). Left out for now (owner: the phone
     remote is good enough): Send to Phone at the video's time and the
     phone keyboard opening by itself (C40). The stage 7 picks on the TV

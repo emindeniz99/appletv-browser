@@ -8,6 +8,7 @@
 
 import type { Message, State } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
+import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
 
 interface Item { id: string; kind: string; value: boolean | string; choices?: { v: string }[]; hidden?: boolean }
 interface Engine { id: string; name: string; keyword?: string; url?: string; builtIn: boolean }
@@ -40,10 +41,8 @@ export async function checkSettings({ page, watcher, check, origin }: {
     watcher.send(message);
     return (await answer)?.code as string | undefined;
   };
-  const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
-  const type = (selector: string, text: string) => page.run(`const input = $live(${JSON.stringify(selector)});
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
-    input.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((done) => setTimeout(done, 100)); return true;`);
+  const click = (selector: string) => panelClick(page, selector);
+  const type = (selector: string, text: string) => panelType(page, selector, text);
   const shown = () => page.run("return [...document.querySelectorAll('[data-setting]')].map((row) => row.dataset.setting);") as Promise<string[]>;
 
   // The page: Tabs > Library > Settings, drawn from the TV's description.

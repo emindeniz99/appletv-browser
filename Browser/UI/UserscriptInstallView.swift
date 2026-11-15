@@ -57,6 +57,10 @@ struct UserscriptInstallView: View {
 
     @State private var phase = Phase.loading
     @State private var installError: String?
+    /// "Run among the page's scripts", offered for a script that asks for the page's world but is
+    /// kept out of it (`UserscriptRuntime.offersPageWorldChoice`): off for a new script, else what the
+    /// install would keep (`UserscriptLibrary.startsAmongPageScripts`).
+    @State private var amongPageScripts = false
 
     /// Cancel is where focus lands: a page can open this sheet by loading a `.user.js` address, and
     /// one press of Select must not install what it sent (docs/bugs/2026-11-15-install-sheet-focus.md).
@@ -111,22 +115,27 @@ struct UserscriptInstallView: View {
     private func load() async {
         do {
             if let code {
-                phase = .ready(
+                ready(
                     try await UserscriptInstaller.prepare(
                         source: code.source, origin: code.origin,
                         base: code.replacing?.sourceURL.flatMap(URL.init(string:)), replacing: code.replacing))
             } else if let updating {
                 switch try await UserscriptInstaller.checkForUpdate(updating) {
-                case .available(let prepared): phase = .ready(prepared)
+                case .available(let prepared): ready(prepared)
                 case .upToDate(let version): phase = .upToDate(version)
                 case .noAddress: phase = .failed(String(localized: "This script names no address to update from."))
                 }
             } else if let url {
-                phase = .ready(try await UserscriptInstaller.prepare(from: url))
+                ready(try await UserscriptInstaller.prepare(from: url))
             }
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    private func ready(_ prepared: PreparedUserscript) {
+        amongPageScripts = UserscriptLibrary.shared.startsAmongPageScripts(prepared)
+        phase = .ready(prepared)
     }
 
     private func details(_ prepared: PreparedUserscript) -> some View {
@@ -213,6 +222,10 @@ struct UserscriptInstallView: View {
 
             Section {
                 LabeledContent("Runs In", value: worldText(metadata))
+                if UserscriptRuntime.offersPageWorldChoice(metadata) {
+                    Toggle("Run Among the Page's Scripts", isOn: $amongPageScripts)
+                        .accessibilityIdentifier("tvOnly.installSheet.pageWorld")
+                }
                 if metadata.grantsNone {
                     Text("No special permissions").infoRow()
                 } else {
@@ -242,11 +255,11 @@ struct UserscriptInstallView: View {
                 }
             } footer: {
                 FormNote {
-                    if !UserscriptRuntime.runsInPageWorld(metadata),
-                        metadata.grantsUnsafeWindow || metadata.injectInto == .page
-                    {
+                    if UserscriptRuntime.offersPageWorldChoice(metadata) {
+                        PageWorldWarning(metadata: metadata, isOn: amongPageScripts)
+                    } else if metadata.grantsUnsafeWindow, !UserscriptRuntime.runsInPageWorld(metadata) {
                         Text(
-                            "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables."
+                            "It asks for its own space: it sees the page's elements, not the page's own variables."
                         )
                     } else if metadata.grantsUnsafeWindow {
                         Text(
@@ -338,7 +351,7 @@ struct UserscriptInstallView: View {
 
     private func install(_ prepared: PreparedUserscript) {
         do {
-            done(try UserscriptLibrary.shared.install(prepared))
+            done(try UserscriptLibrary.shared.install(prepared, amongPageScripts: amongPageScripts))
         } catch UserscriptLibrary.InstallError.full {
             installError = String(localized: "There's no room for another script. Delete one first.")
         } catch UserscriptLibrary.InstallError.noCopyRoom {
@@ -383,9 +396,53 @@ struct UserscriptInstallView: View {
     }
 
     private func worldText(_ metadata: UserscriptMetadata) -> String {
-        UserscriptRuntime.runsInPageWorld(metadata)
+        UserscriptRuntime.runsInPageWorld(metadata, amongPageScripts: amongPageScripts)
             ? String(localized: "The page's own scripts")
             : String(localized: "Its own space, apart from the page's scripts")
+    }
+}
+
+/// What "Run Among the Page's Scripts" hands the page, under the switch on the install sheet and in
+/// the script's settings: with it on, a page the script runs on can take the script's handler and
+/// use its grants as its own (`UserscriptPageWorldRisk`, docs/privacy.md, Userscripts and extensions).
+struct PageWorldWarning: View {
+    let metadata: UserscriptMetadata
+    let isOn: Bool
+
+    var body: some View {
+        let risk = UserscriptPageWorldRisk(metadata)
+        VStack(alignment: .leading, spacing: 6) {
+            if isOn {
+                Text("It runs among the page's scripts, as it asks: it can call the page's functions and change them.")
+            } else {
+                Text(
+                    "It asks to run among the page's scripts, but it may also send requests or read cookies, so it runs in its own space: it sees the page's elements and copies of the page's own values, and cannot call the page's functions or change them."
+                )
+            }
+            Text("With the switch on, every site it runs on could use its permissions as its own:")
+                .foregroundStyle(Theme.color(isOn ? .warning : .secondary))
+            Group {
+                if risk.anyHost {
+                    Text("Send requests that carry your cookies to any website")
+                } else if !risk.hosts.isEmpty {
+                    Text("Send requests that carry your cookies to \(risk.hosts.formatted(.list(type: .and)))")
+                }
+                if risk.pageHost {
+                    Text("Send requests that carry your cookies to the page's own site")
+                }
+                if risk.sendsRequests, !risk.anyHost {
+                    Text("Ask you, in the script's name, to let it reach other websites")
+                }
+                if risk.readsCookies {
+                    Text("Read the site's cookies, HttpOnly ones included")
+                }
+                if risk.opensTabs {
+                    Text("Open tabs right after a click, as its own windows can")
+                }
+            }
+            .foregroundStyle(Theme.color(isOn ? .warning : .secondary))
+            Text("Turn it on only for a script you need there and sites you trust.")
+        }
     }
 }
 

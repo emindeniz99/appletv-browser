@@ -15,6 +15,7 @@ import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
+import { click as panelClick } from './e2e-panel.mts';
 
 interface Filters {
   text: string; on: boolean; status: string; failure?: { code: string; line?: number }; waiting?: number;
@@ -81,7 +82,7 @@ export async function checkFilters({ page, watcher, check, sim }: {
       }
       return title;
     };
-    const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
+    const click = (selector: string) => panelClick(page, selector);
     const typeRules = async (text: string) => {
       await page.run(`const box = $live('#filtersText');
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, ${JSON.stringify(text)});

@@ -1,7 +1,8 @@
 // The Library's lists (docs/remote.md, The Library on the phone): the TV answers each read to this
 // phone only (`lib`), and the state says when a list changed (`library`), so a page asks again. The
 // TV keeps the lists; this holds the copy the open page shows. History comes a page at a time,
-// searched on the TV; bookmarks and websites come whole (the bookmarks fit their 328 KB share).
+// searched on the TV; bookmarks, Save for Later and websites come whole (each fits its share of the
+// keep suite).
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { listen, send, useStore } from './store';
@@ -12,6 +13,16 @@ export interface LibraryBookmark {
   title: string;
   url: string;
   fav: boolean;
+}
+
+/** A page of Save for Later, newest saved first. */
+export interface SavedPage {
+  id: string;
+  title: string;
+  url: string;
+  read: boolean;
+  /** Seconds since 1970, when it was saved. */
+  at: number;
 }
 
 export interface HistoryEntry {
@@ -43,6 +54,7 @@ export interface HistoryList {
 
 interface Lists {
   bookmarks: LibraryBookmark[] | null;
+  saved: SavedPage[] | null;
   history: HistoryList;
   websites: Website[] | null;
 }
@@ -52,7 +64,7 @@ export const MAX_IDS = 300;
 export const HISTORY_PAGE = 50;
 const MAX_HISTORY = 500;
 
-let lists: Lists = { bookmarks: null, history: { q: '', items: [], more: false, loading: false }, websites: null };
+let lists: Lists = { bookmarks: null, saved: null, history: { q: '', items: [], more: false, loading: false }, websites: null };
 const listeners = new Set<() => void>();
 
 function update(fields: Partial<Lists>): void {
@@ -73,6 +85,7 @@ listen((message: Message) => {
   if (message.t !== 'lib') return;
   if (message.op === 'bookmarks') update({ bookmarks: array<LibraryBookmark>(message.items) });
   else if (message.op === 'websites') update({ websites: array<Website>(message.items) });
+  else if (message.op === 'saved') update({ saved: array<SavedPage>(message.items) });
   else if (message.op === 'history') {
     // An answer to an older search is dropped; a later page joins the one shown.
     if (message.q !== lists.history.q) return;
@@ -85,6 +98,7 @@ listen((message: Message) => {
 
 export const loadBookmarks = () => send({ t: 'lib', op: 'bookmarks' });
 export const loadWebsites = () => send({ t: 'lib', op: 'websites' });
+export const loadSaved = () => send({ t: 'lib', op: 'saved' });
 
 /** History for `q` from the start: one page, or as many as are shown when it is asked again. */
 export function loadHistory(q: string, count = HISTORY_PAGE): void {
@@ -107,7 +121,7 @@ export function sendIds(message: Message, ids: string[]): void {
 
 /** Loads a list when its page opens, and again when the TV says it changed, the profile changed or
  *  the connection came back. */
-export function useList(which: 'bookmarks' | 'history' | 'websites' | 'addOns', load: () => void): void {
+export function useList(which: 'bookmarks' | 'saved' | 'history' | 'websites' | 'addOns', load: () => void): void {
   const { state, status } = useStore();
   const revision = state?.library?.[which];
   const profile = state?.profile?.id;

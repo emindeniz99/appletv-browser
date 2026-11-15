@@ -183,9 +183,11 @@ public enum ListJSON {
 
     /// The bytes `items` take as stored, sealed with LZMA: how `DefaultsBudget` measures a
     /// compressed share. Items with a bookmark's fields (the app's `Bookmark`, `BackupBookmark`)
-    /// are measured as `BookmarkRows` writes them; anything else as its JSON array.
+    /// are measured as `BookmarkRows` writes them, saved pages as `SavedPageRows` does; anything
+    /// else as its JSON array.
     public static func measuredSize<Item: Encodable>(_ items: [Item]) -> Int {
         if let marks = items as? [BackupBookmark] { return sealedSize(BookmarkRows.encode(marks)) }
+        if let pages = items as? [SavedPage] { return sealedSize(SavedPageRows.encode(pages)) }
         guard let json = try? JSONEncoder().encode(items) else { return Int.max }
         if let marks = try? JSONDecoder().decode([BackupBookmark].self, from: json) {
             return sealedSize(BookmarkRows.encode(marks))

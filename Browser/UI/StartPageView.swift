@@ -3,7 +3,8 @@
 //  Browser
 //
 //  What a new tab shows (DESIGN.md, The start page): shelves on the grid over a solid backdrop,
-//  Continue Watching first, then Favorites, Frequently Visited and Recently Closed. A shelf with
+//  Continue Watching first, then Favorites, Frequently Visited, Save for Later and Recently Closed.
+//  A shelf with
 //  nothing in it is not drawn (`StartPageShelf`). The toolbar stands over it, expanded, in its own
 //  hosting controller (`ToolbarView`); the shelves start under it.
 //
@@ -86,10 +87,16 @@ struct StartPageView: View {
         isPrivate ? [] : Array(library.topSites.prefix(StartPageShelf.frequentlyVisited.limit))
     }
 
+    /// The unread saved pages, newest saved first; never in a private tab.
+    private var savedForLater: [SavedPage] {
+        isPrivate ? [] : Array(library.savedPages.unread.prefix(StartPageShelf.savedForLater.limit))
+    }
+
     private var shelves: [StartPageShelf] {
         StartPageShelf.shelves(
             isPrivate: isPrivate, continueWatching: watching.count, favorites: library.favorites.count,
-            frequentlyVisited: frequentlyVisited.count, recentlyClosed: recentlyClosed.count)
+            frequentlyVisited: frequentlyVisited.count, savedForLater: savedForLater.count,
+            recentlyClosed: recentlyClosed.count)
     }
 
     var body: some View {
@@ -111,6 +118,7 @@ struct StartPageView: View {
                         case .continueWatching: continueWatchingShelf
                         case .favorites: favoritesShelf
                         case .frequentlyVisited: frequentlyVisitedShelf
+                        case .savedForLater: savedForLaterShelf
                         case .recentlyClosed: recentlyClosedShelf
                         }
                     }
@@ -271,6 +279,47 @@ struct StartPageView: View {
         }
     }
 
+    /// What is left to read, as Safari's start page shows its Reading List: text cells, two rows.
+    /// Select opens the page and marks it read, so it leaves the shelf; holding Select offers Mark
+    /// as Read and Remove, which VoiceOver and the phone get as actions.
+    private var savedForLaterShelf: some View {
+        shelf("Save for Later") {
+            LazyVGrid(
+                columns: StartPageGrid.columns(.textCell, typeSize), alignment: .leading,
+                spacing: StartPageGrid.gutter
+            ) {
+                ForEach(savedForLater) { page in
+                    TextCell(
+                        title: page.title, detail: URLResolver.displayHost(page.url),
+                        focus: firstBinding(.savedForLater, page.id == savedForLater.first?.id),
+                        identifier: "start.saved"
+                    ) {
+                        library.openedSaved(page.url)
+                        onOpen(page.url)
+                    }
+                    .contextMenu {
+                        Button {
+                            library.setSavedRead(true, id: page.id)
+                        } label: {
+                            Label("Mark as Read", systemImage: "circle")
+                        }
+                        Button(role: .destructive) {
+                            library.removeSaved(ids: [page.id])
+                        } label: {
+                            Label("Remove from Save for Later", systemImage: "eyeglasses.slash")
+                        }
+                    }
+                    .accessibilityAction(named: Text("Remove from Save for Later")) {
+                        library.removeSaved(ids: [page.id])
+                    }
+                    .accessibilityAction(named: Text("Mark as Read")) { library.setSavedRead(true, id: page.id) }
+                }
+            }
+            .padding(.vertical, StartPageGrid.titleGap)
+            .padding(.horizontal, StartPageGrid.safeSide)
+        }
+    }
+
     private var recentlyClosedShelf: some View {
         shelf("Recently Closed") {
             LazyVGrid(
@@ -298,6 +347,8 @@ private struct TextCell: View {
     let title: String
     let detail: String
     var focus: FocusState<Bool>.Binding? = nil
+    /// The cell's name for the UI tests when it is not where focus starts (`start.first`).
+    var identifier: String? = nil
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -322,7 +373,7 @@ private struct TextCell: View {
         }
         .buttonStyle(.card)
         .buttonBorderShape(.roundedRectangle(radius: RadiusToken.md.radius))
-        .startFocus(focus)
+        .startFocus(focus, otherwise: identifier)
         .accessibilityElement(children: .combine)
     }
 }
@@ -332,9 +383,11 @@ extension View {
     /// the agent tool: it is where the start page's focus begins, and which item that is changes
     /// with the shelves, the name does not.
     @ViewBuilder
-    func startFocus(_ focus: FocusState<Bool>.Binding?) -> some View {
+    func startFocus(_ focus: FocusState<Bool>.Binding?, otherwise identifier: String? = nil) -> some View {
         if let focus {
             self.focused(focus).accessibilityIdentifier("start.first")
+        } else if let identifier {
+            self.accessibilityIdentifier(identifier)
         } else {
             self
         }

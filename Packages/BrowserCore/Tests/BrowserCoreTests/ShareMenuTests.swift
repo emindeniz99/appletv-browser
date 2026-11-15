@@ -12,7 +12,7 @@ import Testing
 
     @Test("A web page gets this page's rows and the send rows, with no Open In group")
     func plainPage() {
-        #expect(rows(.init()) == [[.addBookmark, .addToFavorites], [.sendToPhone, .qrCode]])
+        #expect(rows(.init()) == [[.addBookmark, .addToFavorites, .saveForLater], [.sendToPhone, .qrCode]])
         #expect(ShareMenu.groups(.init()).joined().allSatisfy { $0.isEnabled })
         #expect(ShareMenu.initialFocus(.init()) == .addBookmark)
     }
@@ -37,21 +37,24 @@ import Testing
 
     @Test("A saved page gets Remove in the same place, as in Safari, so it is unsaved from where it was saved")
     func saved() {
-        #expect(rows(.init(isBookmarked: true))[0] == [.removeBookmark, .addToFavorites])
+        #expect(rows(.init(isBookmarked: true))[0] == [.removeBookmark, .addToFavorites, .saveForLater])
+        #expect(rows(.init(isSaved: true))[0] == [.addBookmark, .addToFavorites, .removeFromSaveForLater])
         // A favourite is a bookmark too; removing the bookmark takes the favourite with it, and says so.
         let favorite = ShareMenu.groups(.init(isBookmarked: true, isFavorite: true))[0]
         #expect(
             favorite == [
                 ShareMenu.Item(.removeBookmark, note: .alsoFavorite), ShareMenu.Item(.removeFromFavorites),
+                ShareMenu.Item(.saveForLater),
             ])
         #expect(ShareRow.removeFromFavorites.identifier == "share.removeFromFavorites")
     }
 
-    @Test("Guest saves nothing: both add rows are dimmed with the reason, and focus starts on Send")
+    @Test("Guest saves nothing: every add row is dimmed with the reason, and focus starts on Send")
     func guest() {
         let guest = ShareMenu.groups(.init(isGuest: true))[0]
-        #expect(guest.map { $0.row } == [.addBookmark, .addToFavorites])
-        #expect(guest.allSatisfy { !$0.isEnabled && $0.note == .guest })
+        #expect(guest.map { $0.row } == [.addBookmark, .addToFavorites, .saveForLater])
+        #expect(guest.prefix(2).allSatisfy { !$0.isEnabled && $0.note == .guest })
+        #expect(guest[2] == ShareMenu.Item(.saveForLater, isEnabled: false, note: .guestSaved))
         #expect(ShareMenu.initialFocus(.init(isGuest: true)) == .sendToPhone, "focus starts on a row that works")
     }
 
@@ -67,10 +70,13 @@ import Testing
         #expect(ShareMenu.groups(.init())[1][0].isEnabled)
     }
 
-    @Test("A page with no web address dims the send rows and says why")
+    @Test("A page with no web address dims the send rows and Save for Later, and says why")
     func notWebPage() {
-        let send = ShareMenu.groups(.init(hasAddress: false, phones: ["iPhone"]))[1]
-        #expect(send.allSatisfy { !$0.isEnabled && $0.note == .notWebPage })
+        let groups = ShareMenu.groups(.init(hasAddress: false, phones: ["iPhone"]))
+        #expect(groups[1].allSatisfy { !$0.isEnabled && $0.note == .notWebPage })
+        // Save for Later keeps an address to open again; a page without one has nothing to keep.
+        #expect(groups[0][2] == ShareMenu.Item(.saveForLater, isEnabled: false, note: .notWebPage))
+        #expect(groups[0].prefix(2).allSatisfy { $0.isEnabled }, "a bookmark of any page still works")
     }
 
     @Test("Identifiers stay share.<row> for UI tests and the phone's screen list")

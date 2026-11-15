@@ -105,6 +105,7 @@ extension BrowserViewController {
                 // All Tabs itself, not the sidebar; the rest as the toolbar and the menu open them.
                 if action == .tabs { presentAllTabs() } else { run(action) }
             },
+            onSave: { [weak self] title, url in self?.saveForLater(title: title, url: url) },
             onBack: { [weak self] in self?.handleToolbar(.back) })
     }
 
@@ -121,7 +122,8 @@ extension BrowserViewController {
             isPrivate: tab.isPrivate,
             context: ShareMenu.Context(
                 isGuest: ProfileContext.current.isGuest, isBookmarked: !saved.isEmpty,
-                isFavorite: saved.contains(where: \.isFavorite), hasAddress: PageQRCode.payload(for: tab.url) != nil,
+                isFavorite: saved.contains(where: \.isFavorite), isSaved: library.isSaved(tab.url),
+                hasAddress: PageQRCode.payload(for: tab.url) != nil,
                 phones: PhoneRemote.shared.connectedPhoneNames,
                 youTube: YouTubeLink.videoID(onPage: tab.url) != nil && AppOpener.canOpen(YouTubeLink.probe)))
         let frame = toolbarModel.frame
@@ -137,6 +139,22 @@ extension BrowserViewController {
         Task { [weak self, weak model, weak tab] in
             guard let self, let tab, await infuseLink(for: tab) != nil, tab === currentTab else { return }
             model?.context.infuse = true
+        }
+    }
+
+    /// Saves a page for later and says so: Share's row and the held menus of All Tabs and the
+    /// sidebar. From a private tab too, as Add Bookmark there: saving is the person's own choice
+    /// (docs/privacy.md, Private tabs). Guest keeps nothing.
+    func saveForLater(title: String, url: URL) {
+        guard !ProfileContext.current.isGuest else {
+            toast.show(String(localized: "Guest keeps no pages for later"))
+            return
+        }
+        switch LibraryStore.shared.saveForLater(title: title, url: url) {
+        case .added?, .again?: toast.show(String(localized: "Saved for Later"))
+        case .full?: toast.show(String(localized: "Save for Later is full. Remove a page to save another."))
+        case .notWebPage?: toast.show(String(localized: "Only web pages can be saved for later"))
+        case nil: break
         }
     }
 
@@ -174,6 +192,10 @@ extension BrowserViewController {
             case .exists: break
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
             }
+        case .saveForLater: saveForLater(title: tab.displayTitle, url: url)
+        case .removeFromSaveForLater:
+            library.removeFromSaved(url)
+            toast.show(String(localized: "Removed from Save for Later"))
         case .sendToPhone: run(.sendToPhone)
         case .qrCode: run(.showQRCode)
         case .openInYouTube:

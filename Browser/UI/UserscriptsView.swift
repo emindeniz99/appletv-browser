@@ -184,6 +184,22 @@ struct UserscriptDetailView: View {
                         }
                     }
                 }
+                if let metadata = library.metadata(of: script), UserscriptRuntime.offersPageWorldChoice(metadata) {
+                    Section {
+                        // The TV's alone: `tvOnly.`, so a paired phone neither lists nor presses it.
+                        Toggle(
+                            "Run Among the Page's Scripts",
+                            isOn: Binding(
+                                get: { script.isAmongPageScripts },
+                                set: { library.setRunsAmongPageScripts($0, for: script.id) })
+                        )
+                        .accessibilityIdentifier("tvOnly.userscript.pageWorld")
+                    } footer: {
+                        FormNote {
+                            PageWorldWarning(metadata: metadata, isOn: script.isAmongPageScripts)
+                        }
+                    }
+                }
                 Section {
                     LabeledContent("Version", value: script.version)
                     if !script.namespace.isEmpty { LabeledContent("Namespace", value: script.namespace) }

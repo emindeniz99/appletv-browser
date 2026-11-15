@@ -2410,8 +2410,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 # unsafeWindow with GM_xmlhttpRequest: since 2026-11-15 such a script runs in its own world
-# (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). /userscripts/unsafe shows what it saw, and
-# how many reply hooks the page itself finds on its window (0 when the script is in its own world).
+# (docs/bugs/2026-11-15-page-takes-userscript-bridge.md), where unsafeWindow reads copies of the
+# page's values but not its functions, and its writes stay in its world. With "Run Among the Page's
+# Scripts" on it runs in the page's world. /userscripts/unsafe shows what it saw, how many reply
+# hooks the page itself finds on its window (0 when the script is in its own world), whether the
+# page sees the script's write, and whether any bridge name ever reached the page's built-ins.
 UNSAFE_USERSCRIPT = """// ==UserScript==
 // @name         WB unsafeWindow Sample
 // @namespace    wb-test
@@ -2423,12 +2426,15 @@ UNSAFE_USERSCRIPT = """// ==UserScript==
 // @noframes
 // ==/UserScript==
 (function () {
-  var world = typeof unsafeWindow.pageSecret === 'undefined' ? 'own-world' : 'page-world';
+  var world = typeof unsafeWindow.pageFunction === 'function' ? 'page-world' : 'own-world';
+  var reads = unsafeWindow.pageSecret === 'page' && unsafeWindow.pageConfig && unsafeWindow.pageConfig.kind === 'gitea'
+    ? 'reads page values' : 'no page values';
+  unsafeWindow.scriptMark = 'set';
   var shared = unsafeWindow.document === document && !!document.getElementById('unsafe-box');
   var done = function (xhr) {
     var box = document.getElementById('unsafe-box');
-    if (box) { box.textContent = 'WB unsafeWindow Sample ran: ' + world + ', document ' + (shared ? 'shared' : 'apart') + ', xhr ' + xhr; }
-    fetch('/beacon?us=unsafe-' + world + '-' + (shared ? 'shared' : 'apart') + '-xhr-' + xhr);
+    if (box) { box.textContent = 'WB unsafeWindow Sample ran: ' + world + ', ' + reads + ', document ' + (shared ? 'shared' : 'apart') + ', xhr ' + xhr; }
+    fetch('/beacon?us=unsafe-' + world + '-' + (reads === 'reads page values' ? 'reads' : 'noreads') + '-' + (shared ? 'shared' : 'apart') + '-xhr-' + xhr);
   };
   GM_xmlhttpRequest({ url: '/userscripts/data.json', onload: function (r) { done(r.status); }, onerror: function () { done('error'); } });
 })();
@@ -2574,19 +2580,48 @@ def addons(handler, query):
 
 @route("/userscripts/unsafe")
 def userscripts_unsafe(handler, query):
-    # Install /userscripts/unsafe.user.js first. The page keeps a variable the script must not see
-    # through unsafeWindow, and counts the reply hooks on its own window 3 s after loading.
+    # Install /userscripts/unsafe.user.js first. A hostile page: before anything else it replaces
+    # the built-ins a bridge would pass through (Reflect.apply, Function.prototype.call and apply,
+    # JSON, CustomEvent, dispatchEvent, addEventListener) and keeps every string they are handed.
+    # It keeps a value and a config object the script may read as copies, and a function it must not
+    # get. 3 s after loading it counts the reply hooks on its window, says whether the script's write
+    # reached it, and whether any handler, hook or secret name ever reached its built-ins.
     return page(
         "Userscript worlds",
+        "<script>(function () {"
+        " var seen = window.__seen = []; var keep = function (args) { try { for (var i = 0; i < args.length; i++) {"
+        " var a = args[i]; if (typeof a === 'string') { seen.push(a); } else if (a && typeof a === 'object') {"
+        " try { seen.push(JSON.stringify(a)); } catch (e) {} } } } catch (e) {} };"
+        " var ra = Reflect.apply; Reflect.apply = function (f, t, a) { keep(a || []); keep([t]); return ra(f, t, a); };"
+        " var fc = Function.prototype.call; Function.prototype.call = function () { keep(arguments); return ra(fc, this, arguments); };"
+        " var fa = Function.prototype.apply; Function.prototype.apply = function (t, a) { keep(a || []); return ra(fa, this, [t, a]); };"
+        " var js = JSON.stringify; JSON.stringify = function (v) { var t = js(v); seen.push(String(t)); return t; };"
+        " var jp = JSON.parse; JSON.parse = function (t) { seen.push(String(t)); return jp(t); };"
+        " var CE = window.CustomEvent; window.CustomEvent = function (type, init) { seen.push(String(type));"
+        " if (init) { keep([init.detail]); } return new CE(type, init); };"
+        " var de = EventTarget.prototype.dispatchEvent; EventTarget.prototype.dispatchEvent = function (e) {"
+        " seen.push(String(e && e.type)); keep([e && e.detail]); return ra(de, this, [e]); };"
+        " var al = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, f, o) {"
+        " seen.push(String(t)); return ra(al, this, [t, f, o]); };"
+        " })();</script>"
         "<p id=unsafe-box style='border:4px solid #c00; padding:16px'>No unsafeWindow script ran here.</p>"
         "<p id=hooks-box>Reply hooks not counted yet.</p>"
+        "<p id=write-box>The script's write not checked yet.</p>"
+        "<p id=names-box>Bridge names not checked yet.</p>"
         '<p><a href="/userscripts/unsafe.user.js">Install WB unsafeWindow Sample (unsafeWindow, '
         "GM_xmlhttpRequest)</a></p>"
-        "<script>window.pageSecret = 'page'; setTimeout(function () {"
+        "<script>window.pageSecret = 'page'; window.pageConfig = { kind: 'gitea', nested: { level: 2 } };"
+        " window.pageFunction = function () { window.pageFunctionCalled = true; }; setTimeout(function () {"
         " var n = Object.getOwnPropertyNames(window).filter(function (k) { return k.indexOf('__wbUSReply_') === 0; }).length;"
         " document.getElementById('hooks-box').textContent = 'Reply hooks the page sees: ' + n;"
-        " fetch('/beacon?us=unsafe-page-hooks-' + n); }, 3000);</script>"
-        "<p>Expect after installing: <code>own-world, document shared, xhr 200</code> and 0 hooks.</p>",
+        " var w = window.scriptMark === 'set' ? 'yes' : 'no';"
+        " document.getElementById('write-box').textContent = 'The page sees the script write: ' + w;"
+        " var b = window.__seen.filter(function (s) { return /__wbUS|webkit\\.messageHandlers/.test(s); }).length;"
+        " document.getElementById('names-box').textContent = 'Bridge names the page caught: ' + b;"
+        " fetch('/beacon?us=unsafe-page-hooks-' + n + '-write-' + w + '-names-' + b); }, 3000);</script>"
+        "<p>Expect after installing: <code>own-world, reads page values, document shared, xhr 200</code>,"
+        " 0 hooks, no write, 0 names. With Run Among the Page's Scripts on: <code>page-world</code>, 1 hook"
+        " and the write (the page can take its bridge then).</p>",
     )
 
 

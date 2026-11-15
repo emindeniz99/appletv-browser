@@ -5,12 +5,13 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { Activity, Bookmark, ChevronRight, Globe, History, ListFilter, Puzzle, Settings, Star } from 'lucide-react';
+import { Activity, Bookmark, ChevronRight, Glasses, Globe, History, ListFilter, Puzzle, Settings, Star } from 'lucide-react';
 import { useStore } from './store';
 import { t, type Key } from './strings';
 import { Sheet } from './ui';
 import { BookmarksPage, FavoritesPage } from './LibraryBookmarks';
 import { HistoryPage } from './LibraryHistory';
+import { SavedPage } from './LibrarySaved';
 import { WebsitesPage } from './LibraryWebsites';
 import { SettingsPage, settingsDetailTitle } from './LibrarySettings';
 import { AddOnsPage, addOnTitle } from './AddOns';
@@ -30,6 +31,7 @@ const PAGES: {
 }[] = [
   { id: 'favorites', title: 'favorites', hint: 'libFavoritesHint', icon: <Star aria-hidden />, Page: FavoritesPage },
   { id: 'bookmarks', title: 'libBookmarks', hint: 'libBookmarksHint', icon: <Bookmark aria-hidden />, Page: BookmarksPage },
+  { id: 'saved', title: 'libSaved', hint: 'libSavedHint', icon: <Glasses aria-hidden />, Page: SavedPage },
   { id: 'history', title: 'libHistory', hint: 'libHistoryHint', icon: <History aria-hidden />, Page: HistoryPage },
   { id: 'websites', title: 'libWebsites', hint: 'libWebsitesHint', icon: <Globe aria-hidden />, Page: WebsitesPage },
   { id: 'settings', title: 'libSettings', hint: 'libSettingsHint', icon: <Settings aria-hidden />, Page: SettingsPage,

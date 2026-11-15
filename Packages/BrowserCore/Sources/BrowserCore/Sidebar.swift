@@ -21,12 +21,13 @@ public enum SidebarRow: Hashable, Sendable {
     /// A tab of the side shown.
     case tab(UUID)
     /// The pinned rows at the bottom.
-    case bookmarks, history, settings
+    case bookmarks, savedForLater, history, settings
 }
 
 public enum SidebarRows {
-    /// Bookmarks, History and Settings, pinned under the tabs in this order.
-    public static let pinned: [SidebarRow] = [.bookmarks, .history, .settings]
+    /// Bookmarks, Save for Later, History and Settings, pinned under the tabs in this order: iPad
+    /// and visionOS Safari list Bookmarks, Reading List and History in their sidebars.
+    public static let pinned: [SidebarRow] = [.bookmarks, .savedForLater, .history, .settings]
 
     /// Whether the profile row shows: with one profile nothing about profiles shows (owner,
     /// 2026-11-14; DESIGN.md, Profiles), so it needs a second one. Guest keeps it, since its picture

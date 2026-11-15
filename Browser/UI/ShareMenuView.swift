@@ -5,10 +5,11 @@
 //  The toolbar's Share menu (DESIGN.md, The toolbar: Share), in one glass menu that hangs from the
 //  Share button, its trailing edge under the button's (`ToolbarLayout.shareTrailing`), as the page
 //  menu hangs from its own. Its rows come in groups (`ShareMenu`): this page (Add Bookmark, Add to
-//  Favorites), send (Send to Phone, QR Code) and Open In (Open in YouTube, Open in Infuse), with a
+//  Favorites, Save for Later), send (Send to Phone, QR Code) and Open In (Open in YouTube, Open in Infuse), with a
 //  divider between groups as the page menu has. It is drawn as the page menu is, for the page menu's
 //  reasons (docs/engine.md, The page menu): the phone's screen list cannot open or read a system
-//  `Menu`. A saved page gets Remove Bookmark and Remove from Favorites in place of the add rows. A
+//  `Menu`. A saved page gets Remove Bookmark, Remove from Favorites and Remove from Save for Later
+//  in place of the add rows. A
 //  row that cannot be pressed is dimmed with the reason under it; the Open In rows show only when
 //  they can work. Every row closes the menu.
 //
@@ -147,6 +148,8 @@ struct ShareMenuView: View {
         case .removeBookmark: "Remove Bookmark"
         case .addToFavorites: "Add to Favorites"
         case .removeFromFavorites: "Remove from Favorites"
+        case .saveForLater: "Save for Later"
+        case .removeFromSaveForLater: "Remove from Save for Later"
         case .sendToPhone: "Send to Phone"
         case .qrCode: "QR Code"
         case .openInYouTube: "Open in YouTube"
@@ -160,6 +163,9 @@ struct ShareMenuView: View {
         case .removeBookmark: "book.fill"
         case .addToFavorites: "star"
         case .removeFromFavorites: "star.slash"
+        // Safari's Reading List glyph.
+        case .saveForLater: "eyeglasses"
+        case .removeFromSaveForLater: "eyeglasses.slash"
         case .sendToPhone: "iphone"
         case .qrCode: "qrcode"
         case .openInYouTube: "play.rectangle"
@@ -170,6 +176,7 @@ struct ShareMenuView: View {
     private static func text(_ note: ShareMenu.Note) -> String {
         switch note {
         case .guest: String(localized: "Guest keeps no bookmarks")
+        case .guestSaved: String(localized: "Guest keeps no pages for later")
         case .alsoFavorite: String(localized: "Also removes it from Favorites")
         case .notWebPage: String(localized: "Only for web pages")
         case .phone(let name):

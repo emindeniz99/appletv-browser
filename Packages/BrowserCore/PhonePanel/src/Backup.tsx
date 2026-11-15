@@ -21,7 +21,8 @@ export const SECTION_NAMES: Record<SectionId, Key> = {
   addOns: 'sectionAddOns', tabs: 'sectionTabs', history: 'sectionHistory', video: 'sectionVideo',
 };
 const PART_NAMES: Record<string, Key> = {
-  settings: 'partSettings', favorites: 'partFavorites', bookmarks: 'partBookmarks', zooms: 'partZooms',
+  settings: 'partSettings', favorites: 'partFavorites', bookmarks: 'partBookmarks', savedPages: 'partSaved',
+  zooms: 'partZooms',
   preferences: 'partPreferences', blockingOff: 'partBlockingOff', cookieBannersOff: 'partCookieBannersOff',
   trackingKept: 'partTrackingKept', on: 'partOn', off: 'partOff', userscripts: 'partUserscripts',
   extensions: 'partExtensions', siteRules: 'partSiteRules', tabs: 'partTabs', pages: 'partPages',
