@@ -2013,24 +2013,30 @@ Delete Now; the app drops old entries when it needs room, and releasing a pool
 simulator resets it all).
 Cause and history: `docs/bugs/2026-11-15-e2e-secure-leaves-profile-pin.md`.
 
-**The tabs a run leaves open.** A check that failed before its own close left
-its tab open, and the next run in that simulator started with one more: in
-one simulator over a day the full runs went from 8 to 14 to 17 tabs, and All
-Tabs' held-menu check failed past 12
-(`docs/bugs/2026-11-14-held-menu-rows-missing.md`). The tabs a run opened were
-e2e.mts's own test page (closed at the end of the first part, so left on any
-early stop), the held-menu check's new tab (closed by the press it checks, so
-left whenever that check failed, which made the next run fail too), and
-e2e-secure's tab for The Tab on Screen (`?base`, never closed until
-2026-11-15). Now each script notes the default profile's tabs when it starts,
-and its exit handler closes every tab that was not there then, through the same
+**The tabs a run leaves open.** Runs left tabs open, and the next run in that
+simulator started with more: in one simulator over a day the full runs went
+from 8 to 14 to 17 tabs, and All Tabs' held-menu check failed past 12
+(`docs/bugs/2026-11-14-held-menu-rows-missing.md`). What they left:
+
+- e2e.mts's own test page, in every run. The run closed it at the end of its
+  first part, then relaunched the app for agent access before the store wrote
+  the session (two seconds after a change), so the tab came back. e2e.mts now
+  waits 3 s after the close, as e2e-secure's backup check does before a
+  relaunch.
+- The held-menu check's new tab, whenever that check failed: its close is the
+  press it checks.
+- e2e-secure's tab for The Tab on Screen (`?base`), which no full run closed.
+
+Each script now also notes the default profile's tabs when it starts, and its
+exit handler closes every tab that was not there then, through the same
 cleanup (`--keep-tabs <ids>`, `scripts/remote/e2e-tabs.mts`), with a line such
-as `CLEANUP  closed 1 tab the run left open: <its address>`. e2e-secure runs the
-cleanup at every exit; e2e.mts only when the TV still lists a tab it did not
-start with, since the cleanup relaunches the app. Both are simulator only; on
-the Apple TV e2e.mts prints a `NOTE` with the count instead. The held-menu check
-now opens tabs up to 20 itself, so its result no longer depends on how many
-were there, and closes them again.
+as `CLEANUP  closed 1 tab the run left open: <its address>`, and waits for the
+session to be written. e2e-secure runs the cleanup at every exit; e2e.mts only
+when the TV still lists a tab it did not start with, since the cleanup
+relaunches the app. Both are simulator only; on the Apple TV e2e.mts prints a
+`NOTE` with the count instead. The held-menu check opens tabs up to 20 itself,
+so its result no longer depends on what earlier runs left, and closes them
+again.
 
 A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`)
 gives the same page an HTTPS address an iPhone can open; launch the app

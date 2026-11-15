@@ -1,6 +1,6 @@
 # A new tab's card is missing from All Tabs' screen list past 12 tabs
 
-Status: open
+Status: fixed (be979dd, 731eb75, 554593b, 5ff86fb)
 
 Found on 2026-11-14 in full `e2e` runs on `fix/open-bugs-1114` (`6c73c3f`
 with the relaunch fix, Debug, `WB-Pool-tv1`, slim). "the phone lists a
@@ -29,3 +29,51 @@ app) or the check should not depend on the tab count (the scripts), and
 which script leaves tabs behind. All Tabs is being redesigned (design
 stage 6), so decide after that lands. The check now prints the tab count
 and each row's card (`Close Tab/<card title>`).
+
+## Cause
+
+Two causes in the app and one in the scripts, all three found on
+2026-11-15 in the tvOS 27.2 simulator (`WB-Pool-tv4`, Debug).
+
+- **The grid was lazy.** All Tabs' cards were a `LazyVGrid`, which makes only
+  the cards near the screen. With 20 tabs it made 12 (three rows of four), so
+  the current tab's card, the last, did not exist when the screen opened.
+  `defaultFocus` and the `onAppear` focus had nothing to land on: focus opened
+  on the first card and the grid stayed at the top. Agent access showed it
+  directly: 12 `tabs.card` elements, focus on the first.
+- **The screen list dropped what is off screen.** `AgentInspector` kept only
+  elements whose frame meets the screen, so even with every card made, the
+  cards scrolled out of the grid were not listed, and the phone has no arrows
+  to scroll with.
+- **The scripts left tabs.** Every e2e.mts run left its test page open: it
+  closed it, then relaunched the app for agent access within the two seconds
+  before the store writes the session, and the tab came back. That is why the
+  grid held only test pages ("ready"). The held-menu check also left its new
+  tab whenever it failed, which past 12 tabs was every run, and e2e-secure
+  never closed the tab it opened for The Tab on Screen (`?base`).
+
+## Fix
+
+- **The app** (`be979dd`): All Tabs lays out every card (`CardGrid`, a
+  `Layout`), so focus opens on the current tab's card and the scroll view
+  brings it on screen, on both sides. The scroll view is masked at its top, so
+  cards scrolled up no longer cover the header.
+- **The phone's list** (`731eb75`): every card, not only those on screen. The
+  phone is how a viewer reaches what the remote can't, and the lazy grid had no
+  element for a card it had not made, so listing on-screen cards plus scrolling
+  was not possible either. The list now holds what is on screen and what is
+  scrolled out of a scroll view that is on screen, in reading order with that
+  scroll view's content (`Element.isReachable`, `RemoteScreen.readingOrder`).
+  It stops at 200 rows, about 48 cards with their action rows.
+- **The scripts** (`554593b`, `5ff86fb`): e2e.mts and e2e-secure.mts note the
+  default profile's tabs when they start and close any other at exit
+  (`--keep-tabs`, `scripts/remote/e2e-tabs.mts`); e2e.mts waits for the session
+  write before its relaunch; e2e-secure closes `?base`. The held-menu check opens
+  tabs up to 20 itself, checks that the phone lists every card and the current
+  card's Close Tab, and closes them.
+
+Tests: `AllTabsTests` (20 tabs, the normal and the private side; both failed
+against the lazy grid with 12 of 20 cards and pass now), `RemoteScreenTests`
+(every card of a 20-card grid in order, scrolled-out items stay with their
+shelf, off-screen controls outside a scroll view stay out), `e2e-tabs.test.mts`,
+and e2e's held-menu check with 20 tabs. Not checked on the Apple TV.
