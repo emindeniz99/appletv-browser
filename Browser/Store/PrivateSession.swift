@@ -17,12 +17,15 @@ enum PrivateSession {
     static var subtitleDelays = SubtitleDelay.Memory()
     /// Subtitle files sent from the phone for private tabs' videos.
     static var subtitleFiles = SubtitleFile.Memory()
+    /// Where the PDF reader stood in each document private tabs opened.
+    static var pdfPlaces = PDFPlaces()
 
     /// The last private tab closed: its choices go with its cookies and storage.
     static func end() {
         choices.end()
         subtitleDelays = SubtitleDelay.Memory()
         subtitleFiles = SubtitleFile.Memory()
+        pdfPlaces = PDFPlaces()
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
     }
 }

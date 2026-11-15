@@ -131,6 +131,8 @@ final class BrowserViewController: UIViewController {
     private enum Cover: Equatable {
         case startPage
         case loadFailure(PageFailure, isPrivate: Bool)
+        /// The PDF reader over the page its link was on (`BrowserTab.document`).
+        case document(UUID)
     }
     private var coverHost: UIViewController?
     private var cover: Cover?
@@ -891,7 +893,7 @@ final class BrowserViewController: UIViewController {
     private func syncContent() {
         guard let tab = currentTab else { return }
 
-        if tab.isStartPage {
+        if tab.isStartPage, tab.document == nil {
             setCover(.startPage)
         } else if isEngineReady, let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
@@ -900,7 +902,11 @@ final class BrowserViewController: UIViewController {
                 webContainer.addSubview(webView)
                 applyScrollEdgeEffect(to: webView.scrollView)
             }
-            setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
+            if let document = tab.document {
+                setCover(.document(document.id))
+            } else {
+                setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
+            }
         }
 
         updateToolbar(for: tab)
@@ -985,6 +991,28 @@ final class BrowserViewController: UIViewController {
                 }))
     }
 
+    /// The PDF reader for the tab's document. It keeps the document's place as it turns pages,
+    /// and hands the edges to the toolbar and the sidebar as a page's top and leading edge do.
+    private func makeReader(for tab: BrowserTab?) -> UIViewController {
+        guard let tab, let document = tab.document else { return UIViewController() }
+        return PDFReaderViewController(
+            document: document, isPrivate: tab.isPrivate,
+            startPage: { [weak tab] count in tab?.documentPlaces.page(for: document.address, pageCount: count) ?? 0 },
+            actions: .init(
+                pageChanged: { [weak tab] page in tab?.documentPlaces.set(page: page, for: document.address) },
+                raiseToolbar: { [weak self] in
+                    guard let self, self.presentedViewController == nil, !self.toolbar.state.isExpanded else { return }
+                    PressLog.note("Up at the PDF's first page: the toolbar")
+                    self.applyToolbar(self.toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
+                },
+                openSidebar: { [weak self] in
+                    guard let self, self.presentedViewController == nil else { return }
+                    PressLog.note("Left at the PDF's first page: the sidebar")
+                    self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                },
+                failed: { [weak tab] locked in tab?.documentFailedToOpen(locked: locked) }))
+    }
+
     /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
     /// off for the blocked address's site, as Block Ads on This Site turns it off, and the address
     /// loads. The toast says so in the same words.
@@ -1001,6 +1029,7 @@ final class BrowserViewController: UIViewController {
     private func setCover(_ new: Cover?) {
         guard new != cover else { return }
         let previous = coverHost
+        let leavesDocument = if case .document = cover { true } else { false }
         coverHost = nil
         cover = new
         switch new {
@@ -1009,6 +1038,7 @@ final class BrowserViewController: UIViewController {
             switch kind {
             case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
+            case .document: host = makeReader(for: currentTab)
             }
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
@@ -1033,6 +1063,9 @@ final class BrowserViewController: UIViewController {
         case .none:
             surface.isCovered = false
             cursor.isHidden = isToolbarRaisedOverPage
+            // Back from the PDF reader: the highlight comes back on the link that opened it, so
+            // Select opens the document again rather than first showing the highlight.
+            if leavesDocument { refreshLinkRing() }
         }
         if let previous {
             previous.willMove(toParent: nil)
@@ -1458,6 +1491,11 @@ final class BrowserViewController: UIViewController {
             inPageVideoTab = nil
             tab.webView?.reachesScreenEdges = false
             tab.run(PageScripts.unfillVideo)
+            return true
+        }
+        // The PDF reader closes onto the page its link was on.
+        if tab.document != nil {
+            tab.closeDocument(showingPage: true)
             return true
         }
         if let failure = tab.failure, !failure.isStopped, tab.hasPageBehindFailure {
@@ -2780,21 +2818,24 @@ final class BrowserViewController: UIViewController {
         let fullScreen = (tab.webView?.fullscreenState ?? 0) != 0 || inPageVideoTab === tab
         toolbar.handle(.fullScreen(fullScreen), now: now)
 
+        // Over the PDF reader the toolbar names the document's address, and Back closes the reader.
+        let shown = tab.isStartPage && tab.document == nil ? nil : tab.shownAddress
         let context = ToolbarContext(
-            isStartPage: tab.isStartPage, canGoBack: tab.canGoBack || tab.webView?.canGoBack == true,
+            isStartPage: tab.isStartPage && tab.document == nil,
+            canGoBack: tab.canGoBack || tab.webView?.canGoBack == true || tab.document != nil,
             canGoForward: tab.canGoForward, hasSite: BlockingOffSites.site(of: tab.url) != nil,
             offer: tab.isStartPage ? nil : toolbarModel.context.offer, hasSidebar: true, hasShare: tab.url != nil,
             hasOpener: tabManager.opener(of: tab) != nil)
         if context != toolbarModel.context { toolbarModel.context = context }
-        let host = tab.isStartPage ? nil : tab.url.map { URLResolver.displayHost($0) }
+        let host = shown.map { URLResolver.displayHost($0) }
         if host != toolbarModel.host { toolbarModel.host = host }
-        let isSecure = tab.url?.scheme == "https"
+        let isSecure = shown?.scheme == "https"
         if isSecure != toolbarModel.isSecure { toolbarModel.isSecure = isSecure }
         if tab.isPrivate != toolbarModel.isPrivate { toolbarModel.isPrivate = tab.isPrivate }
         if tab.isLoading != toolbarModel.isLoading { toolbarModel.isLoading = tab.isLoading }
         if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
         pill.update(
-            url: tab.isStartPage ? nil : tab.url, isPrivate: tab.isPrivate,
+            url: shown, isPrivate: tab.isPrivate,
             progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor,
             spokenMode: modeName)
         applyToolbar(focus)
@@ -3046,6 +3087,11 @@ final class BrowserViewController: UIViewController {
     /// adjusted on this page (`MenuFocusMemory`), from the toolbar's address field.
     private func presentPageMenu() {
         guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return }
+        // Its rows act on the web page, which the PDF reader covers.
+        if tab.document != nil {
+            toast.show(String(localized: "The page menu is for web pages. Back closes the PDF."))
+            return
+        }
         let model = PageMenuModel(
             state: pageMenuState(for: tab),
             initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))

@@ -54,6 +54,7 @@ final class ProfileContext {
         ExtensionRules.reset()
         UserscriptHost.endProfile()
         PrivateSession.end()
+        PDFReaderSession.places = PDFPlaces()
         let storage = ProfileStorage(id: id)
         ProfileStorage.activate(storage)
         current = ProfileContext(storage: storage)
