@@ -425,7 +425,9 @@ enum UserscriptHost {
         return allowed ?? false
     }
 
-    /// Refuses a redirect to a host the script may not reach.
+    /// Refuses a redirect to a host the script may not reach, and any hop from https to plain
+    /// http (`RedirectRule`): the request's hand-set headers, its cookies among them, would go in
+    /// clear. The script then gets the redirect itself as the answer.
     private nonisolated final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         let allows: @Sendable (URL) -> Bool
         init(allows: @escaping @Sendable (URL) -> Bool) { self.allows = allows }
@@ -434,7 +436,10 @@ enum UserscriptHost {
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
-            guard let url = request.url, allows(url) else {
+            guard let url = request.url,
+                !RedirectRule.downgrades(from: response.url ?? task.currentRequest?.url, to: url),
+                allows(url)
+            else {
                 completionHandler(nil)
                 return
             }

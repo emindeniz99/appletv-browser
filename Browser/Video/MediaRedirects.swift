@@ -11,6 +11,9 @@
 //  callback short of a resource loader, so the browser follows the first hop itself: when the
 //  video's address redirects to another host, the player gets that host's address and the headers
 //  for it. A redirect within the host keeps everything, and the rest of the chain is AVPlayer's.
+//  A hop from https to plain http is not "within the host" (`RedirectRule`): it is treated as
+//  another host, so the player gets its address without the Referer or the cookie, which would
+//  otherwise go in clear.
 //  The subtitle and playlist-sniff requests go through URLSession, which also keeps its headers
 //  on a redirect; their task delegate applies the same rule to every hop.
 //
@@ -58,7 +61,7 @@ enum MediaRedirects {
         }
     }
 
-    /// Stops at the first hop to another host and keeps its address.
+    /// Stops at the first hop to another host, or from https to http, and keeps its address.
     private nonisolated final class StopAtOtherHost: NSObject, URLSessionTaskDelegate, Sendable {
         private let stoppedAt = Mutex<URL?>(nil)
 
@@ -72,7 +75,7 @@ enum MediaRedirects {
                 completionHandler(request)
                 return
             }
-            guard from.host()?.lowercased() == to.host()?.lowercased() else {
+            guard RedirectRule.staysOnHost(from: from, to: to) else {
                 stoppedAt.withLock { $0 = to }
                 completionHandler(nil)
                 return

@@ -3536,7 +3536,9 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     is; the answer is kept for the script (in memory only from a private
     tab), and Settings' Delete forgets it. A tab in the background asks
     nothing and its request fails. Redirects may go only where the script
-    may already reach. Tampermonkey asks the same way; Violentmonkey does
+    may already reach, and never from https to plain http (`RedirectRule`):
+    the request's cookies would go in clear; the script then gets the
+    redirect itself as its answer. Tampermonkey asks the same way; Violentmonkey does
     not check at all. We ask because a script that runs everywhere and
     sends cookies would otherwise reach every site with them, and refusing
     outright broke scripts that call their own API without listing it.
@@ -4617,7 +4619,9 @@ own AVPlayerViewController
   `MediaRedirects`): no media request carries `Origin`, and once a
   redirect goes to another host the requests carry no Referer and no
   cookie matched to the first host. Hosts that hand out signed media
-  addresses behind a redirector refuse a request with either. A redirect
+  addresses behind a redirector refuse a request with either. A hop from
+  https to plain http counts as another host (`RedirectRule`), so the
+  Referer and the cookie never go in clear. A redirect
   within the host keeps everything, so hotlink protection there still sees
   the page. AVFoundation sends the asset's header option with every
   request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,
