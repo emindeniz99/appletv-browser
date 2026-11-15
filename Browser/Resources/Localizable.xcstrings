@@ -1069,6 +1069,16 @@
         }
       }
     },
+    "A light tap on the clickpad does what a press does: on a page, in the toolbar, menus and panels, and on the PIN pad. While a page's video or audio plays, only a press clicks the page. A tap right after a swipe, a press or another tap does nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıklama dörtgenine hafifçe dokunmak basmakla aynı işi yapar: sayfada, araç çubuğunda, menülerde, panellerde ve PIN tuşlarında. Sayfanın videosu ya da sesi oynarken sayfaya yalnızca basmak tıklar. Kaydırmanın, bir basışın ya da başka bir dokunuşun hemen ardından gelen dokunuş bir şey yapmaz."
+          }
+        }
+      }
+    },
     "A link a phone shares with Open on TV waits until you accept it here." : {
       "localizations" : {
         "tr" : {
@@ -5519,16 +5529,6 @@
         }
       }
     },
-    "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sayfada, tıklama dörtgenine hafifçe dokunmak basmakla aynı işi yapar. Kaydırmanın, bir basışın ya da başka bir dokunuşun hemen ardından gelen dokunuş bir şey yapmaz."
-          }
-        }
-      }
-    },
     "Once the page is ready" : {
       "localizations" : {
         "tr" : {
@@ -5871,6 +5871,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa %1$lld / %2$lld"
           }
         }
       }
@@ -8053,6 +8069,16 @@
         }
       }
     },
+    "The PDF could not be downloaded." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF indirilemedi."
+          }
+        }
+      }
+    },
     "The address may not hold a user name or password." : {
       "localizations" : {
         "tr" : {
@@ -8229,6 +8255,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa açılmadı; böylece gönderdiğiniz hiçbir şey kendini site gibi gösteren birine ulaşamaz."
+          }
+        }
+      }
+    },
+    "The page menu is for web pages. Back closes the PDF." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa menüsü web sayfaları içindir. Geri, PDF'yi kapatır."
           }
         }
       }
@@ -8473,6 +8509,36 @@
         }
       }
     },
+    "This PDF could not be opened." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF açılamadı."
+          }
+        }
+      }
+    },
+    "This PDF is larger than 100 MB, too large to open on the TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF 100 MB'tan büyük; TV'de açılamayacak kadar büyük."
+          }
+        }
+      }
+    },
+    "This PDF is locked with a password, which the TV cannot open." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF parolayla kilitli ve TV onu açamıyor."
+          }
+        }
+      }
+    },
     "This Page" : {
       "localizations" : {
         "tr" : {
@@ -8589,6 +8655,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu dosya bir .crx, .xpi ya da .zip eklentisi değil."
+          }
+        }
+      }
+    },
+    "This file is not a PDF, and the TV cannot show it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dosya PDF değil ve TV onu gösteremiyor."
           }
         }
       }

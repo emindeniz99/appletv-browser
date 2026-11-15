@@ -144,6 +144,8 @@ final class BrowserViewController: UIViewController {
     private enum Cover: Equatable {
         case startPage
         case loadFailure(PageFailure, isPrivate: Bool)
+        /// The PDF reader over the page its link was on (`BrowserTab.document`).
+        case document(UUID)
     }
     private var coverHost: UIViewController?
     private var cover: Cover?
@@ -234,9 +236,10 @@ final class BrowserViewController: UIViewController {
     /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
     /// presses the clickpad's edges (`ArrowTouchGuard`).
     private var arrowTouchGuard = ArrowTouchGuard()
-    /// Tells a light tap on the clickpad from a rest, a swipe and a press (`TapToClick`); with
-    /// Settings > Siri Remote > Tap to Click on, a tap does what Select does (`handleTouchTap`).
-    private var tapToClick = TapToClick()
+    /// Play/Pause pressed twice while page media plays (`MediaDoublePress`), and the tab whose media
+    /// session got the last press.
+    private var mediaDoublePress = MediaDoublePress()
+    private weak var mediaSessionTab: BrowserTab?
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -309,7 +312,7 @@ final class BrowserViewController: UIViewController {
     }()
 
     private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPause))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -919,7 +922,7 @@ final class BrowserViewController: UIViewController {
     private func syncContent() {
         guard let tab = currentTab else { return }
 
-        if tab.isStartPage {
+        if tab.isStartPage, tab.document == nil {
             setCover(.startPage)
         } else if isEngineReady, let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
@@ -928,7 +931,11 @@ final class BrowserViewController: UIViewController {
                 webContainer.addSubview(webView)
                 applyScrollEdgeEffect(to: webView.scrollView)
             }
-            setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
+            if let document = tab.document {
+                setCover(.document(document.id))
+            } else {
+                setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
+            }
         }
 
         updateToolbar(for: tab)
@@ -1013,6 +1020,28 @@ final class BrowserViewController: UIViewController {
                 }))
     }
 
+    /// The PDF reader for the tab's document. It keeps the document's place as it turns pages,
+    /// and hands the edges to the toolbar and the sidebar as a page's top and leading edge do.
+    private func makeReader(for tab: BrowserTab?) -> UIViewController {
+        guard let tab, let document = tab.document else { return UIViewController() }
+        return PDFReaderViewController(
+            document: document, isPrivate: tab.isPrivate,
+            startPage: { [weak tab] count in tab?.documentPlaces.page(for: document.address, pageCount: count) ?? 0 },
+            actions: .init(
+                pageChanged: { [weak tab] page in tab?.documentPlaces.set(page: page, for: document.address) },
+                raiseToolbar: { [weak self] in
+                    guard let self, self.presentedViewController == nil, !self.toolbar.state.isExpanded else { return }
+                    PressLog.note("Up at the PDF's first page: the toolbar")
+                    self.applyToolbar(self.toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
+                },
+                openSidebar: { [weak self] in
+                    guard let self, self.presentedViewController == nil else { return }
+                    PressLog.note("Left at the PDF's first page: the sidebar")
+                    self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                },
+                failed: { [weak tab] locked in tab?.documentFailedToOpen(locked: locked) }))
+    }
+
     /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
     /// off for the blocked address's site, as Block Ads on This Site turns it off, and the address
     /// loads. The toast says so in the same words.
@@ -1029,6 +1058,7 @@ final class BrowserViewController: UIViewController {
     private func setCover(_ new: Cover?) {
         guard new != cover else { return }
         let previous = coverHost
+        let leavesDocument = if case .document = cover { true } else { false }
         coverHost = nil
         cover = new
         switch new {
@@ -1037,6 +1067,7 @@ final class BrowserViewController: UIViewController {
             switch kind {
             case .startPage: host = TileCarryHost(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
+            case .document: host = makeReader(for: currentTab)
             }
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
@@ -1061,6 +1092,9 @@ final class BrowserViewController: UIViewController {
         case .none:
             surface.isCovered = false
             cursor.isHidden = isToolbarRaisedOverPage
+            // Back from the PDF reader: the highlight comes back on the link that opened it, so
+            // Select opens the document again rather than first showing the highlight.
+            if leavesDocument { refreshLinkRing() }
         }
         if let previous {
             previous.willMove(toParent: nil)
@@ -1223,6 +1257,17 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { stepPlayPauseCycle() }
     }
 
+    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
+    /// session command), this one is the second of a double press: the toolbar comes up as for any
+    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    @objc private func handlePlayPauseTap() {
+        if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
+            Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
+            mediaSessionTab?.undoMediaSessionCommand(first)
+        }
+        handlePlayPause()
+    }
+
     private func stepPlayPauseCycle() {
         let now = CACurrentMediaTime()
         applyToolbar(toolbar.handle(.playPause(focusInToolbar: isToolbarFocused), now: now))
@@ -1322,7 +1367,6 @@ final class BrowserViewController: UIViewController {
     // together, and a press that was looked past kept its arrow held
     // (docs/bugs/2026-11-07-pointer-glide.md).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressBegan(at: press.timestamp) }
         guard presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
             return
@@ -1343,7 +1387,6 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -1351,7 +1394,6 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -1470,6 +1512,11 @@ final class BrowserViewController: UIViewController {
             inPageVideoTab = nil
             tab.webView?.reachesScreenEdges = false
             tab.run(PageScripts.unfillVideo)
+            return true
+        }
+        // The PDF reader closes onto the page its link was on.
+        if tab.document != nil {
+            tab.closeDocument(showingPage: true)
             return true
         }
         if let failure = tab.failure, !failure.isStopped, tab.hasPageBehindFailure {
@@ -2080,7 +2127,6 @@ final class BrowserViewController: UIViewController {
             return
         }
         isTouching = true
-        tapToClick.touchBegan(at: touch.timestamp)
         touchPointer.begin()
         linkSwipe.begin()
         lastTouchPoint = touch.location(in: view)
@@ -2098,7 +2144,6 @@ final class BrowserViewController: UIViewController {
         }
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
-        tapToClick.touchMoved(dx: Double(delta.x), dy: Double(delta.y))
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
         // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
         // never moves it.
@@ -2136,9 +2181,7 @@ final class BrowserViewController: UIViewController {
             super.touchesEnded(touches, with: event)
             return
         }
-        let verdict = tapToClick.touchEnded(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
-        if settings.tapToClick { handleTouchTap(verdict) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2146,21 +2189,16 @@ final class BrowserViewController: UIViewController {
             super.touchesCancelled(touches, with: event)
             return
         }
-        tapToClick.touchCancelled(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
     }
 
-    /// Tap to Click: a tap on a page does what Select does there, a click at the pointer or the
-    /// highlighted element in smart focus (`TapToClick.acts`). Everywhere else the touch never
-    /// reached here (`touchesBegan`) or something came up meanwhile, and only a press selects:
-    /// the toolbar, the sidebar, menus, panels and the PIN pad are the system's focus engine.
-    private func handleTouchTap(_ verdict: TapToClick.Verdict) {
-        PressLog.note("Touch lifted: \(verdict)")
-        guard verdict == .tap, !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage,
-            TapToClick.acts(in: pageMode, isDragging: mode == .drag)
-        else { return }
-        PressLog.note("Tap to Click: Select")
-        handleSelectTap()
+    /// Tap to Click (`TapToClickInput`): the page takes a tap only with nothing over it, the
+    /// toolbar down, as it takes touches (`touchesBegan`); its pointer mode, a drag and the page's
+    /// own media (its reports, `isPlayingMedia`) decide what the tap does (`TapToClick.action`).
+    /// Nil when the tap is for another screen.
+    var tapScreen: TapToClick.Screen? {
+        guard !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage else { return nil }
+        return .page(pageMode, isDragging: mode == .drag, isMediaPlaying: currentTab?.isPlayingMedia == true)
     }
 
     private func endTouch() {
@@ -2789,21 +2827,24 @@ final class BrowserViewController: UIViewController {
         let fullScreen = (tab.webView?.fullscreenState ?? 0) != 0 || inPageVideoTab === tab
         toolbar.handle(.fullScreen(fullScreen), now: now)
 
+        // Over the PDF reader the toolbar names the document's address, and Back closes the reader.
+        let shown = tab.isStartPage && tab.document == nil ? nil : tab.shownAddress
         let context = ToolbarContext(
-            isStartPage: tab.isStartPage, canGoBack: tab.canGoBack || tab.webView?.canGoBack == true,
+            isStartPage: tab.isStartPage && tab.document == nil,
+            canGoBack: tab.canGoBack || tab.webView?.canGoBack == true || tab.document != nil,
             canGoForward: tab.canGoForward, hasSite: BlockingOffSites.site(of: tab.url) != nil,
             offer: tab.isStartPage ? nil : toolbarModel.context.offer, hasSidebar: true, hasShare: tab.url != nil,
             hasOpener: tabManager.opener(of: tab) != nil)
         if context != toolbarModel.context { toolbarModel.context = context }
-        let host = tab.isStartPage ? nil : tab.url.map { URLResolver.displayHost($0) }
+        let host = shown.map { URLResolver.displayHost($0) }
         if host != toolbarModel.host { toolbarModel.host = host }
-        let isSecure = tab.url?.scheme == "https"
+        let isSecure = shown?.scheme == "https"
         if isSecure != toolbarModel.isSecure { toolbarModel.isSecure = isSecure }
         if tab.isPrivate != toolbarModel.isPrivate { toolbarModel.isPrivate = tab.isPrivate }
         if tab.isLoading != toolbarModel.isLoading { toolbarModel.isLoading = tab.isLoading }
         if tab.progress != toolbarModel.progress { toolbarModel.progress = tab.progress }
         pill.update(
-            url: tab.isStartPage ? nil : tab.url, isPrivate: tab.isPrivate,
+            url: shown, isPrivate: tab.isPrivate,
             progress: tab.isLoading ? tab.progress : nil, siteColor: tab.isStartPage ? nil : tab.siteColor,
             spokenMode: modeName)
         applyToolbar(focus)
@@ -3055,6 +3096,11 @@ final class BrowserViewController: UIViewController {
     /// adjusted on this page (`MenuFocusMemory`), from the toolbar's address field.
     private func presentPageMenu() {
         guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return }
+        // Its rows act on the web page, which the PDF reader covers.
+        if tab.document != nil {
+            toast.show(String(localized: "The page menu is for web pages. Back closes the PDF."))
+            return
+        }
         let model = PageMenuModel(
             state: pageMenuState(for: tab),
             initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
@@ -4459,6 +4505,22 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
         if tab === currentTab { syncContent() }
+    }
+
+    /// A Play/Pause press went to the page's media instead of the app, as tvOS does while page
+    /// media plays: the media played or paused already. The second of two within half a second
+    /// raises the toolbar as a held Play/Pause does, and the media, toggled twice, is as it was
+    /// (`MediaDoublePress`; design C of docs/bugs/2026-11-08-held-play-pause-missed.md).
+    func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool) {
+        guard tab === currentTab || tab.playsBehind else { return }
+        let handler = pageHandler ? "the page's handler" : "the browser's handler"
+        PressLog.note("Media session \(command.rawValue) (\(handler))")
+        guard mediaDoublePress.command(command, at: CACurrentMediaTime()) else {
+            mediaSessionTab = tab
+            return
+        }
+        Diagnostics.log(.input, "Play/Pause twice over page media: the toolbar")
+        raiseToolbarKeepingMedia()
     }
 
     /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown

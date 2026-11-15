@@ -183,8 +183,9 @@ final class PhoneScreen {
 
     /// The Siri Remote's Select on a screen without the pointer: activates the focused control, as
     /// VoiceOver does; on a system alert, chooses the focused button's action. Nil, or a notice
-    /// code (`nothing-focused` when nothing listed has focus).
-    static func select(in browser: BrowserViewController) -> String? {
+    /// code (`nothing-focused` when nothing listed has focus). Also a Tap to Click tap
+    /// (`TapToClickInput`), which may come before any profile is open: `browser` is nil then.
+    static func select(in browser: BrowserViewController?) -> String? {
         let capture = AgentInspector.capture(browser)
         guard let index = capture.snapshot.elements.firstIndex(where: \.isFocused),
             !capture.snapshot.elements[index].traits.contains(.disabled)

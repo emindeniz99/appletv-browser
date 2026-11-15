@@ -67,7 +67,8 @@ enum AgentInspector {
         var alertActions: [Int: Int] = [:]
     }
 
-    static func capture(_ browser: BrowserViewController) -> Capture {
+    /// `browser` is nil before a profile is open (the profile picker at launch, its PIN pad).
+    static func capture(_ browser: BrowserViewController?) -> Capture {
         // The scene's window, not `browser.view.window`: that is nil while the native player is
         // full screen (UIKit takes the presenting view out of its window), so agent access read
         // "no window" exactly while a video played (docs/bugs/2026-11-08-agent-no-window.md).
@@ -80,15 +81,14 @@ enum AgentInspector {
             controllers.append(controller)
             next = controller.presentedViewController
         }
-        let top = controllers.last ?? browser
         var walker = Walker(screen: window.bounds)
-        if let view = top.view { walker.visit(view, depth: 0) }
+        if let view = controllers.last?.view ?? browser?.view { walker.visit(view, depth: 0) }
         walker.sortByPosition()
 
         var snapshot = AgentSnapshot(
             screens: controllers.map { AgentSnapshot.shortTypeName(String(describing: type(of: $0))) },
-            page: page(of: browser), elements: walker.elements)
-        let alert = top as? UIAlertController
+            page: browser.flatMap(page(of:)), elements: walker.elements)
+        let alert = controllers.last as? UIAlertController
         let alertActions = alert.map { SystemAlertPress.identify(&snapshot, in: $0) } ?? [:]
         if let focusSystem = UIFocusSystem.focusSystem(for: window), let item = focusSystem.focusedItem {
             if let index = walker.objects.firstIndex(where: { $0 === (item as AnyObject) }) {
@@ -327,6 +327,8 @@ enum AgentInspector {
             guard top !== browser else { return "nothing to close: Menu on a page goes back, use pyatv for that" }
             top.presentingViewController?.dismiss(animated: true)
             return nil
+        case .tap:
+            return TapToClickInput.testTap()
         }
     }
 }

@@ -1192,6 +1192,7 @@ mise run wb -- press sidebar.settings   # by identifier
 mise run wb -- press "All Tabs"      # or by label
 mise run wb -- press tabs.card --nth 1
 mise run wb -- key menu      # closes the panel on top
+mise run wb -- key tap       # a clickpad tap, through Tap to Click's rule
 ```
 
 `ui` prints, for example:
@@ -1207,7 +1208,10 @@ elements (9):
 ```
 
 `press` and `key` answer with `result:` or `error:` and the screen 1.5 s
-later; they exit 1 on an error. The toolbar's controls are
+later; they exit 1 on an error. `key tap` does what a light tap on the
+clickpad does with Settings > Siri Remote > Tap to Click on, through the
+same timing rule (so not within half a second of a press); its error says
+why a tap did nothing ([`engine.md`](engine.md#tap-to-click)). The toolbar's controls are
 `toolbar.<name>`, the sidebar's rows `sidebar.*`, the page menu's
 `page.<action>`, Share's `share.*`, the start page's first item `start.first` (where focus starts; with no shelf the
 search field `start.search`), All Tabs' buttons `tabs.*`,

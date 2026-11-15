@@ -185,6 +185,12 @@ enum WebKitRuntime {
         .init(
             className: "_WKTextExtractionInteractionResult", proto: WebKitTextExtractionInteractionResult.self,
             isRequired: false, feature: "Trusted Clicks (the script's click instead)"),
+        .init(
+            className: "WKNavigationResponse", proto: WebKitNavigationResponse.self, isRequired: false,
+            feature: "the PDF reader (a PDF link shows WebKit's blank page)"),
+        .init(
+            className: "WKDownload", proto: WebKitDownload.self, isRequired: false,
+            feature: "the PDF reader (a PDF link shows WebKit's blank page)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -320,6 +326,12 @@ enum WebKitRuntime {
     /// Whether the cookie store of a data store answers what the app calls on it.
     static var hasCookieStore: Bool {
         websiteDataStore != nil && passes("WKHTTPCookieStore", WebKitHTTPCookieStore.self)
+    }
+
+    /// Whether a PDF link can open in the reader: WebKit hands over the response and turns it into
+    /// a download.
+    static var canOpenPDFs: Bool {
+        passes("WKNavigationResponse", WebKitNavigationResponse.self) && passes("WKDownload", WebKitDownload.self)
     }
 
     /// Whether the content blocker's callback object can be read (the blocked counter).
@@ -909,6 +921,24 @@ enum WebKitRuntime {
     @objc(targetFrame) var targetFrame: WebKitFrameInfo? { get }
 }
 
+/// `WKNavigationResponse` (WKNavigationResponse.h): a response WebKit asks about before it shows
+/// it. The browser takes PDFs out of WebKit with it (`PDFResponse`).
+@objc protocol WebKitNavigationResponse: NSObjectProtocol {
+    @objc(isForMainFrame) var isForMainFrame: Bool { get }
+    @objc(response) var response: URLResponse { get }
+    @objc(canShowMIMEType) var canShowMIMEType: Bool { get }
+}
+
+/// `WKDownload` (WKDownload.h, iOS 14.5): a navigation turned into a download, fetched by the web
+/// view's own network session, so the site's cookies and sign-in apply.
+@objc protocol WebKitDownload: NSObjectProtocol {
+    /// A `WKDownloadDelegate`; WebKit keeps it weakly.
+    @objc(delegate) var delegate: AnyObject? { get set }
+    /// From `NSProgressReporting`: bytes received, and the expected total when the server said.
+    @objc(progress) var progress: Progress { get }
+    @objc(cancel:) func cancel(_ completionHandler: ((Data?) -> Void)?)
+}
+
 /// `WKFrameInfo` (WKFrameInfo.h).
 @objc protocol WebKitFrameInfo: NSObjectProtocol {
     @objc(isMainFrame) var isMainFrame: Bool { get }
@@ -1011,6 +1041,16 @@ extension WebKitFrameInfo {
     optional func webView(
         _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction, preferences: AnyObject,
         decisionHandler: @escaping (Int, AnyObject) -> Void)
+    /// `WKNavigationResponsePolicy`: 0 cancel, 1 allow, 2 download (iOS 14.5). The response is a
+    /// `WKNavigationResponse`, cast to `WebKitNavigationResponse` where it passed the check.
+    @objc(webView:decidePolicyForNavigationResponse:decisionHandler:)
+    optional func webView(
+        _ webView: WebKitWebView, decidePolicyForNavigationResponse response: AnyObject,
+        decisionHandler: @escaping (Int) -> Void)
+    /// After the download policy: the `WKDownload` that now fetches the response.
+    @objc(webView:navigationResponse:didBecomeDownload:)
+    optional func webView(
+        _ webView: WebKitWebView, navigationResponse response: AnyObject, didBecomeDownload download: AnyObject)
     @objc(webView:didStartProvisionalNavigation:)
     optional func webView(_ webView: WebKitWebView, didStartProvisionalNavigation navigation: AnyObject?)
     @objc(webView:didFailProvisionalNavigation:withError:)
@@ -1064,6 +1104,19 @@ extension WebKitFrameInfo {
     optional func webView(
         _ webView: WebKitWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
         initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (String?) -> Void)
+}
+
+/// The `WKDownloadDelegate` methods the PDF reader's download implements (WKDownloadDelegate.h).
+@objc protocol WebKitDownloadDelegate: NSObjectProtocol {
+    /// Where to write the file; nil cancels the download.
+    @objc(download:decideDestinationUsingResponse:suggestedFilename:completionHandler:)
+    func download(
+        _ download: AnyObject, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+        completionHandler: @escaping (URL?) -> Void)
+    @objc(downloadDidFinish:)
+    func downloadDidFinish(_ download: AnyObject)
+    @objc(download:didFailWithError:resumeData:)
+    func download(_ download: AnyObject, didFailWithError error: any Error, resumeData: Data?)
 }
 
 /// `WKURLSchemeHandler` (WKURLSchemeHandler.h).

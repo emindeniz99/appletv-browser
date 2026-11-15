@@ -255,6 +255,7 @@ final class TabManager {
         // A reopened tab starts a new history, so its snapshots have nothing to show.
         ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
         tab.stop()
+        tab.discardDocument()
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
         liveEngines.remove(tab.id)
@@ -291,6 +292,7 @@ final class TabManager {
             onClose?(tab)
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
+            tab.discardDocument()
             tab.webView?.removeFromSuperview()
         }
         tabs.removeAll { ids.contains($0.id) }
@@ -340,6 +342,7 @@ final class TabManager {
             // Normal tabs come back with the profile, their snapshots with them; private ones end.
             if tab.isPrivate { ProfileStorage.current.pageSnapshots.remove(tab: tab.id) }
             tab.stop()
+            tab.discardDocument()
             tab.webView?.removeFromSuperview()
         }
         tabs.removeAll()

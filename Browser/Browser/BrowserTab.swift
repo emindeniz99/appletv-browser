@@ -36,6 +36,10 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, opensApp url: URL)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
+    /// The page's media session got `command`: tvOS sent a Play/Pause press to WebKit's player
+    /// (`MediaDoublePress`), and the media has played or paused already. `pageHandler`: the page's
+    /// own handler took it.
+    func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
@@ -95,6 +99,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
     private(set) var siteColor: SiteColor?
+    /// The PDF the native reader shows over the page, nil for none (`PDFReaderViewController`).
+    /// The page the link was on stays underneath, and Back closes the reader onto it.
+    private(set) var document: OpenDocument?
+    /// The PDF on its way, fetched by WebKit as a download, and how far it has come (0 to 1)
+    /// while it does; its progress is the toolbar's bar.
+    @ObservationIgnored private var documentDownload: PDFDownload?
+    private var documentProgress: Double?
     var snapshot: UIImage?
 
     /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
@@ -160,6 +171,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
+    /// The frame (`mediaFrames`' key) whose media session last got a Play/Pause command.
+    @ObservationIgnored private var lastSessionFrame: String?
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
@@ -218,13 +231,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var lastError: String?
         var failure: PageFailure?
         var siteColor: SiteColor?
+        var document: UUID?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, failure: failure, siteColor: siteColor)
+            lastError: lastError, failure: failure, siteColor: siteColor, document: document?.id)
     }
+
+    /// The address the toolbar shows: the reader's document while it is open, else the page's.
+    var shownAddress: URL? { document?.address ?? url }
 
     var displayTitle: String {
         if !title.isEmpty { return title }
@@ -242,7 +259,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
-                allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
+                allFramesScript: PageScripts.videoBridge + "\n" + PageScripts.mediaSessionChain,
+                messageName: PageScripts.bridgeName,
                 videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
@@ -356,6 +374,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Tab History: goes to the page `id` stands for. On WebKit's list it steps there as Back and
     /// Forward do; on another branch it loads the page again.
     func openFromHistory(_ id: Int) {
+        closeDocument(showingPage: false)
         captureSnapshot()
         go(toNode: id)
     }
@@ -513,6 +532,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
+        closeDocument(showingPage: false)
         let url = TrackingParameterRemoval.cleaned(url, isPrivate: isPrivate)
         // The user went somewhere else before the saved list was put back.
         historyRestore?.cancel()
@@ -558,6 +578,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// remote's Back, the menu's and the phone's all come here. WebKit's own Back is left for a
     /// page the tree has no parent for.
     func goBack() {
+        // Back from the PDF reader is the page its link was on, which is still underneath.
+        if document != nil || documentDownload != nil {
+            closeDocument(showingPage: true)
+            return
+        }
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return
@@ -570,6 +595,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Forward follows the tree: to the current page's child visited most recently
     /// (`NavigationTree.forwardTarget`), else WebKit's own Forward.
     func goForward() {
+        closeDocument(showingPage: true)
         captureSnapshot()
         if let child = navigationTree.forwardTarget, go(toNode: child) { return }
         webView?.goForward()
@@ -655,6 +681,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func reload() {
         failure = nil
+        // The reader's document is fetched again, and opens where the reader was.
+        if let document {
+            closeDocument(showingPage: true)
+            if let webView { webView.load(URLRequest(url: document.address)) } else { load(document.address) }
+            return
+        }
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return
@@ -709,11 +741,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func stop() {
         webView?.stopLoading()
+        if documentDownload != nil { closeDocument(showingPage: true) }
         resetProgress()
     }
 
     /// Shows the native start page. The engine keeps its page underneath so Menu can return to it.
     func showStartPage() {
+        closeDocument(showingPage: false)
         captureSnapshot()
         webView?.stopLoading()
         resetProgress()
@@ -1272,6 +1306,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
+    /// Plays or pauses the page's media as its media session's handler does, in the frame whose
+    /// session last got a command: puts back a Play/Pause press the app saw second
+    /// (`MediaDoublePress.pressReachedApp`).
+    func undoMediaSessionCommand(_ command: MediaDoublePress.Command) {
+        guard let webView, let token = lastSessionFrame, let frame = mediaFrames[token] else { return }
+        lastMediaGesture = Date()
+        let script =
+            "(function(){ return window.__wbMediaUndo ? window.__wbMediaUndo('\(command.undo.rawValue)') : '0'; })();"
+        Task { _ = await webView.evaluateIsolated(script, in: frame) }
+    }
+
     /// The page's share image address (`og:image`), or nil.
     func shareImageURL() async -> URL? {
         guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
@@ -1307,8 +1352,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if !isReaderActive { syncTree(webView) }
         canGoBack = webView.canGoBack || isReaderActive || navigationTree.backTarget != nil
         canGoForward = webView.canGoForward || (!isReaderActive && navigationTree.forwardTarget != nil)
-        isLoading = webView.isLoading
-        progress = webView.isLoading ? max(0.08, webView.estimatedProgress) : 0
+        isLoading = webView.isLoading || documentProgress != nil
+        progress =
+            webView.isLoading ? max(0.08, webView.estimatedProgress) : documentProgress.map { max(0.08, $0) } ?? 0
         if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),
             scheme == "http" || scheme == "https"
         {
@@ -1578,6 +1624,103 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return site
     }
 
+    // MARK: PDF documents
+
+    func webView(_ webView: BrowserWebView, takesDocument response: URLResponse) -> Bool {
+        documentDownload?.cancel()
+        documentDownload = nil
+        Diagnostics.log(
+            .navigation,
+            "PDF from \(DiagnosticsLog.page(response.url, isPrivate: isPrivate)) (\(response.mimeType ?? "no type"), "
+                + "\(response.expectedContentLength < 0 ? "no length" : "\(response.expectedContentLength) bytes")): "
+                + "downloading for the reader")
+        return true
+    }
+
+    func webView(_ webView: BrowserWebView, downloadsDocument download: WebKitDownload, response: URLResponse) {
+        guard let address = response.url else {
+            download.cancel(nil)
+            return
+        }
+        documentProgress = 0
+        documentDownload = PDFDownload(
+            download: download, address: address, suggestedFilename: response.suggestedFilename,
+            onProgress: { [weak self] fraction in
+                self?.documentProgress = fraction
+                self?.syncFromEngine()
+            },
+            onFinish: { [weak self] result in self?.documentDownloaded(result) })
+    }
+
+    private func documentDownloaded(_ result: Result<TemporaryFile, PDFDownload.Failure>) {
+        guard let download = documentDownload else { return }
+        documentDownload = nil
+        documentProgress = nil
+        switch result {
+        case .success(let file):
+            document = OpenDocument(
+                address: download.address, file: file, suggestedFilename: download.suggestedFilename)
+        case .failure(let failure):
+            Diagnostics.log(.navigation, "PDF not opened: \(failure)")
+            let message =
+                switch failure {
+                case .tooLarge: String(localized: "This PDF is larger than 100 MB, too large to open on the TV.")
+                case .notPDF: String(localized: "This file is not a PDF, and the TV cannot show it.")
+                case .failed: String(localized: "The PDF could not be downloaded.")
+                case .unreadable: String(localized: "This PDF could not be opened.")
+                }
+            delegate?.tab(self, showsNotice: message)
+            // The navigation became a download and failed quietly: the tab shows the page the link
+            // was on again, or the start page for an address typed into an empty tab. Not sooner:
+            // until WebKit drops the navigation its address is still the document's.
+            showPageAfterIntercept()
+        }
+        syncFromEngine()
+        delegate?.tabDidUpdate(self)
+    }
+
+    /// The reader could not open the downloaded file (damaged, or locked with a password): the
+    /// tab goes back to its page and says so.
+    func documentFailedToOpen(locked: Bool) {
+        Diagnostics.log(.navigation, locked ? "PDF not opened: locked" : "PDF not opened: PDFKit could not read it")
+        closeDocument(showingPage: true)
+        delegate?.tab(
+            self,
+            showsNotice: locked
+                ? String(localized: "This PDF is locked with a password, which the TV cannot open.")
+                : String(localized: "This PDF could not be opened."))
+    }
+
+    /// Where the reader stood in each document this session: memory only, a private tab's with
+    /// the private session.
+    var documentPlaces: PDFPlaces {
+        get { isPrivate ? PrivateSession.pdfPlaces : PDFReaderSession.places }
+        set {
+            if isPrivate { PrivateSession.pdfPlaces = newValue } else { PDFReaderSession.places = newValue }
+        }
+    }
+
+    /// Closes the reader, or stops the download on its way; `showingPage` puts the page the link
+    /// was on back in the chrome (a load that follows does that itself). The file goes once the
+    /// reader on screen lets go of it too.
+    func closeDocument(showingPage: Bool) {
+        guard document != nil || documentDownload != nil else { return }
+        discardDocument()
+        if showingPage {
+            showPageAfterIntercept()
+            syncFromEngine()
+        }
+        delegate?.tabDidUpdate(self)
+    }
+
+    /// The same without telling anyone: the tab is closing.
+    func discardDocument() {
+        documentDownload?.cancel()
+        documentDownload = nil
+        documentProgress = nil
+        document = nil
+    }
+
     /// A load that did not happen (a userscript's address, which opens the install sheet): the
     /// tab shows the page it had, or the start page when it had none.
     private func showPageAfterIntercept() {
@@ -1768,6 +1911,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             case .drop: break
             }
         case PageScripts.mediaBridgeName:
+            if let message = body as? [String: Any], message["event"] as? String == "session" {
+                guard let frameToken = message["frame"] as? String,
+                    let command = (message["action"] as? String).flatMap(MediaDoublePress.Command.init(rawValue:))
+                else { return }
+                // The press played the media: Autoplay > Block must let it.
+                lastMediaGesture = Date()
+                mediaFrames[frameToken] = frame
+                lastSessionFrame = frameToken
+                delegate?.tab(self, mediaSessionGot: command, pageHandler: message["pageHandler"] as? Bool ?? false)
+                return
+            }
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
                 mediaFrames[report.frame] = nil

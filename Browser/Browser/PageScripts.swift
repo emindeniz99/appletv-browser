@@ -482,6 +482,76 @@ enum PageScripts {
             } catch (err) { return '0'; }
             return '1';
           };
+          // Play/Pause over playing media (`MediaDoublePress`): tvOS sends the Siri Remote's press
+          // to WebKit, which calls the media session's play or pause handler. This handler does
+          // what WebKit does without one, plays or pauses the media, and tells the app, which takes
+          // two within half a second as a double press. A page that sets its own handler gets it
+          // wrapped in the page's world (`mediaSessionChain`), and the wrapper tells this script
+          // through an event on the window. `window.__wbMediaUndo(action)` does `action` the same
+          // way, to put back a press the app saw second.
+          var session = navigator.mediaSession, lastPlayed = null, pausedByCommand = [];
+          document.addEventListener('play', function(e) {
+            var m = e.target;
+            if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { lastPlayed = new WeakRef(m); }
+          }, true);
+          function act(action) {
+            if (action === 'pause') {
+              pausedByCommand = [];
+              Object.keys(elements).forEach(function(id) {
+                var m = elements[id].deref();
+                if (m && !m.paused && !m.ended && !(m.muted && m.loop)) { pausedByCommand.push(new WeakRef(m)); m.pause(); }
+              });
+              return;
+            }
+            var list = pausedByCommand.length ? pausedByCommand : (lastPlayed ? [lastPlayed] : []);
+            pausedByCommand = [];
+            list.forEach(function(ref) {
+              var m = ref.deref();
+              if (m && (m.paused || m.ended)) { var p = m.play(); if (p && p.catch) { p.catch(function() {}); } }
+            });
+          }
+          function tell(action, pageHandler) {
+            try {
+              handler.postMessage({frame: frame, event: 'session', action: action, pageHandler: pageHandler});
+            } catch (err) {}
+          }
+          function register(action) {
+            if (!session || !session.setActionHandler) { return; }
+            try { session.setActionHandler(action, function() { tell(action, false); act(action); }); } catch (err) {}
+          }
+          ['play', 'pause'].forEach(function(action) {
+            register(action);
+            window.addEventListener('__wbMediaSession.' + action, function() { tell(action, true); });
+            window.addEventListener('__wbMediaSession.reset.' + action, function() { register(action); });
+          });
+          window.__wbMediaUndo = function(action) { act(action === 'play' ? 'play' : 'pause'); return '1'; };
+        })();
+        """#
+
+    /// Runs at document start in every frame, in the page's own world, before the page's scripts:
+    /// a page that sets its own media session handler for `play` or `pause` gets it wrapped, so a
+    /// Play/Pause press still reaches the app (`mediaState`, `MediaDoublePress`) and then runs the
+    /// page's handler as before. A page that removes its handler gets the browser's back. The
+    /// wrapper tells the client world through an event on the window, which the page can send
+    /// too: the most a page gains by it is raising the toolbar. Does nothing where the Media
+    /// Session API is off (Hide What's Playing).
+    static let mediaSessionChain = #"""
+        (function(){
+          var proto = window.MediaSession && window.MediaSession.prototype;
+          var original = proto && proto.setActionHandler;
+          if (typeof original !== 'function') { return; }
+          function tell(type) { try { window.dispatchEvent(new Event('__wbMediaSession.' + type)); } catch (err) {} }
+          Object.defineProperty(proto, 'setActionHandler', {configurable: true, enumerable: true, writable: true,
+            value: function setActionHandler(action, handler) {
+              if (action !== 'play' && action !== 'pause') { return original.apply(this, arguments); }
+              if (typeof handler === 'function') {
+                var own = handler;
+                return original.call(this, action, function() { tell(action); return own.apply(this, arguments); });
+              }
+              var done = original.apply(this, arguments);
+              tell('reset.' + action);
+              return done;
+            }});
         })();
         """#
 
