@@ -17,16 +17,22 @@
 //  - `content`: its own named WKContentWorld (`wb-userscript-<id>`), which shares the DOM but not
 //    the page's JavaScript, whatever it grants. Never WebKit's default client world, where the
 //    browser's own click, fill and sign-in scripts live.
-//  - `page`: the page's world, whatever it grants.
-//  - `auto` (the default): the page's world for `@grant none`, `unsafeWindow`, or grants that only
-//    touch the script's own values, the DOM and the browser's UI (`pageSafeFunctions`); its own
-//    world when it asks for one that reaches past the page (requests, cookies, new tabs).
+//  - `auto` (the default) and `page`: the page's world when every function it grants only touches
+//    the script's own values, the DOM and the browser's UI (`pageSafeFunctions`), `unsafeWindow`
+//    or not; its own world as soon as it grants one that reaches past the page (requests with the
+//    user's cookies, cookies, new tabs), whatever it says. There `unsafeWindow` is the window of
+//    its world: the page's document, not the page's own variables (Chrome's content scripts, and
+//    Violentmonkey's content mode there, give the same).
 //  - `@unwrap`: the page's world, the code as written at the top level, no GM API.
 //
-//  In the page's world the page could reach what the script keeps, so the runtime takes its own
-//  references to the built-ins it calls before the page's scripts run, posts through the handler
-//  object it found then, and takes answers only through a hook that cannot be replaced and that
-//  checks a secret the page never sees. The hook's name says nothing about the handler's.
+//  In the page's world the page could reach what the script keeps. A script that goes in at
+//  document end finds the page's scripts already ran: a page that replaced a built-in the runtime
+//  calls is handed the handler with the first message, and can post what the script was granted
+//  (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). That is why nothing that reaches past
+//  the page is granted there. The runtime still takes its own references to the built-ins when it
+//  is injected (before the page's scripts at document start), posts through the handler object it
+//  found then, and takes answers only through a hook that cannot be replaced and that checks a
+//  secret the answer carries. The hook's name says nothing about the handler's.
 //
 //  GM storage is synchronous in the API, so the script starts with a copy of its values taken
 //  when the page began loading; writes go to that copy at once and to the app's store by message,
@@ -109,8 +115,9 @@ public enum UserscriptRuntime {
     ])
 
     /// Functions that touch only the script's own values, the DOM and the browser's UI: a page that
-    /// reached them gains nothing it could not do itself, so `@inject-into auto` keeps a script that
-    /// asks for nothing else in the page's world.
+    /// reached them could write the script's values, add its menu commands and notices, and read
+    /// its tab objects, nothing beyond the page. Only a script that asks for nothing else goes into
+    /// the page's world (`runsInPageWorld`).
     public static let pageSafeFunctions: Set<String> = [
         "GM_info", "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues", "GM_getValues", "GM_setValues",
         "GM_deleteValues", "GM_addValueChangeListener", "GM_removeValueChangeListener", "GM_addStyle",
@@ -129,12 +136,15 @@ public enum UserscriptRuntime {
     public static func runsInPageWorld(_ metadata: UserscriptMetadata) -> Bool {
         if metadata.unwrap { return true }
         switch metadata.injectInto {
-        case .page: return true
         case .content: return false
-        case .auto:
-            return metadata.grantsNone || metadata.grantsUnsafeWindow
-                || Set(metadata.grantedFunctions).isSubset(of: pageSafeFunctions)
+        case .page, .auto: return isPageSafe(metadata)
         }
+    }
+
+    /// Whether every function `metadata` grants is one a page may reach (`pageSafeFunctions`).
+    /// `unsafeWindow` and `window.onurlchange` are no functions, so they never decide it.
+    static func isPageSafe(_ metadata: UserscriptMetadata) -> Bool {
+        metadata.grantsNone || Set(metadata.grantedFunctions).isSubset(of: pageSafeFunctions)
     }
 
     /// Whether the script's GM functions post to the app.
@@ -655,7 +665,7 @@ public enum UserscriptRuntime {
             if (request.done) { return; }
             if (body && body.type && !hasHeader(headers, 'content-type')) { headers['Content-Type'] = body.type; }
             var message = { op: 'xhr', id: id, method: String(details.method || 'GET'), url: url, headers: headers,
-              timeout: Number(details.timeout) || 0, page: location.href, responseType: String(details.responseType || ''),
+              timeout: Number(details.timeout) || 0, responseType: String(details.responseType || ''),
               anonymous: !!details.anonymous, overrideMimeType: details.overrideMimeType ? String(details.overrideMimeType) : '' };
             if (body && body.base64 != null) { message.dataBase64 = body.base64; }
             else if (body) { message.data = body.text; }

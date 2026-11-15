@@ -32,7 +32,10 @@ public enum UserscriptMessage: Equatable, Sendable {
     /// `GM_addElement('script', …)`: code to run in the page's world.
     case pageScript(String)
 
-    public init?(body: Any) {
+    /// `body` as the handler received it; `page` is the address of the frame it came from, as
+    /// WebKit gives it with the message (`WKFrameInfo`), never what the body says: a page that
+    /// reached the handler could write any address there.
+    public init?(body: Any, page: URL?) {
         guard let message = body as? [String: Any], let op = message["op"] as? String else { return nil }
         let id = (message["id"] as? NSNumber)?.intValue
         func text(_ key: String, max: Int = 1000) -> String? {
@@ -46,7 +49,7 @@ public enum UserscriptMessage: Equatable, Sendable {
             guard let key = message["key"] as? String else { return nil }
             self = .delete(key: key)
         case "xhr":
-            guard let request = UserscriptRequest(message: message) else { return nil }
+            guard let request = UserscriptRequest(message: message, page: page) else { return nil }
             self = .request(request)
         case "error":
             guard let text = text("message", max: 300) else { return nil }
@@ -108,7 +111,7 @@ public struct UserscriptRequest: Equatable, Sendable {
     public var body: Data?
     /// Seconds; 0 for the default.
     public var timeout: Double
-    /// The page that asked, for `@connect self`.
+    /// The frame that asked, for `@connect self`: WebKit's record of it, not the message's.
     public var page: URL?
     /// `responseType`, lowercased.
     public var responseType: String
@@ -128,7 +131,7 @@ public struct UserscriptRequest: Equatable, Sendable {
         "te", "trailer", "expect",
     ]
 
-    init?(message: [String: Any]) {
+    init?(message: [String: Any], page: URL?) {
         guard let id = (message["id"] as? NSNumber)?.intValue, let address = message["url"] as? String,
             let url = URL(string: address), let scheme = url.scheme?.lowercased(),
             scheme == "http" || scheme == "https", url.host() != nil
@@ -156,7 +159,7 @@ public struct UserscriptRequest: Equatable, Sendable {
         responseType = ((message["responseType"] as? String) ?? "").lowercased()
         anonymous = (message["anonymous"] as? Bool) ?? false
         overrideMimeType = (message["overrideMimeType"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        page = (message["page"] as? String).flatMap(URL.init(string:))
+        self.page = page
     }
 }
 

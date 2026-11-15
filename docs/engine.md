@@ -2409,7 +2409,9 @@ for Peter Lowe's rule (audit finding 15), and `ScriptletTrust` drops `trusted-` 
 publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for; a list added by address is, once the
 TV's question was answered Allow,
-[below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
+[below](#trusted-rules-from-a-list-added-by-address)). It judges a rule by
+the scriptlet it calls once converted, read with the converter's own code
+([below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
 `ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
@@ -3086,8 +3088,22 @@ sets any value, and `trusted-replace-fetch-response` and the other
 `trusted-replace-*` change what a page's code gets. They run from the
 built-in lists whose publishers vouch for them and from My Filters; a
 catalog list its publisher does not vouch for never runs them
-(`ScriptletTrust`). A list added by address runs them only after the TV
-asked (owner, 2026-11-12):
+(`ScriptletTrust`, in BrowserBlocking). A list added by address runs them only after the TV
+asked (owner, 2026-11-12).
+
+`ScriptletTrust` reads each line that has the word "trusted" in it the way
+the conversion does: `ConverterInput`, then the converter's
+`RuleFactory.createRules`, which turns uBO's `+js()` and Adblock Plus's
+snippets into AdGuard's `//scriptlet()`, then `ScriptletParser`, the parser
+the engine reads the call with. A line goes when a call it becomes is named
+`trusted-…`, in any case, also as `ubo-trusted-…` (with or without `.js`)
+and `abp-trusted-…`; exceptions (`#@%#`, `#@#+js()`) go with their rules. A
+test of the text used to decide it, and the parser skips commas and spaces
+before the name, so `#%#//scriptlet(,'trusted-create-element', …)` ran
+from any list (docs/bugs/2026-11-15-trusted-scriptlet-comma.md). A line
+another newline splits (`\r`, U+2028) is judged as the pieces the converter
+sees. A name the bundled library would map to a trusted one without the
+word fails `ScriptletTrustTests` when the library is updated.
 
 - When the custom group converts and a list in it has trusted rules
   (counted after its includes are fetched), and the profile has no answer
@@ -3252,8 +3268,8 @@ names its world and is never moved to another:
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
-| Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
-| Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
+| Userscript with only page-safe grants (`unsafeWindow` or not, `@inject-into page` or `auto`) | page | `__wbUS_<launch token>_<id>`, page world |
+| Any other userscript (one that may send requests, read cookies or open tabs, whatever `@inject-into` says), or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
 | Extension popup and options page | its own web view in a panel | `__wbExtPage`, its main frame only |
@@ -3291,16 +3307,32 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   and `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
   later. `@noframes` is main frame only. `context-menu` never runs.
 - **World** (`UserscriptRuntime.runsInPageWorld`). `@inject-into content`
-  gives the script its own world even with `@grant none`; `@inject-into
-  page` puts it in the page's world whatever it grants. The default,
-  `auto`, follows Violentmonkey and BrownBear: the page's world for
-  `@grant none`, `unsafeWindow`, or grants that only touch the script's own
-  values, the DOM and the browser's UI (`pageSafeFunctions`: values,
-  styles, elements, menu commands, resources, notifications, tab objects);
-  its own world as soon as it asks for `GM_xmlhttpRequest`,
-  `GM_openInTab` or `GM_cookie`, which reach past the page. A script in
+  gives the script its own world even with `@grant none`. The default,
+  `auto`, and `@inject-into page` give the page's world when every
+  function the script grants only touches its own values, the DOM and the
+  browser's UI (`pageSafeFunctions`: values, styles, elements, menu
+  commands, resources, notifications, tab objects), with or without
+  `unsafeWindow`; as soon as it grants `GM_xmlhttpRequest`,
+  `GM_openInTab` or `GM_cookie`, which reach past the page, it gets its
+  own world, whatever `@inject-into` and `unsafeWindow` say. A script in
   the page's world sees the page's globals without `unsafeWindow`, and the
-  page could reach what it stores. Trusted Types (Safari 26 enforces them
+  page could reach what it stores. In its own world `unsafeWindow` is that
+  world's window: the page's document and elements, not the variables the
+  page's scripts set, as in Chrome's content scripts (Violentmonkey's
+  content mode on Chrome gives the same). WebKit has no way to hand one
+  world another's objects.
+  - Why: a script injected at document end (`document-end`,
+    `document-idle`, the default) goes in after the page's own scripts ran.
+    A page that replaced `Reflect.apply` or another built-in the runtime
+    calls is handed the handler with the script's first message, can wrap
+    the hook, and posts whatever the script was granted. With
+    `GM_xmlhttpRequest` that was a request to any host the script may
+    reach, with the user's cookies; with `GM_cookie`, the site's
+    `HttpOnly` cookies (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    Violentmonkey and Tampermonkey keep the privileged API in the
+    extension's own context for the same reason; here that context is the
+    script's own world. The install sheet says when a script that asked
+    for the page's world gets its own. Trusted Types (Safari 26 enforces them
   in the page's world only, WebKit PR 42707) apply to page-world scripts:
   on YouTube, which requires them, a page-world script that assigns
   `innerHTML` a string throws; the same script with `@inject-into content`
@@ -3410,19 +3442,35 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     the server's, else UTF-8.
 - **The page's world.** A page-world script's runtime takes its own
   references to the built-ins it calls (`Reflect.apply`, `JSON`,
-  `Object.keys`, constructors) before the page's scripts run, keeps no
-  prototype calls on its paths, and posts through the handler object it
-  found then. The app answers through a hook on `window` that cannot be
-  replaced or deleted, whose name (`__wbUSReply_<another token>_<id>`)
-  says nothing about the handler's, and that ignores any call without a
-  per-launch secret. The answer script calls it directly, never through
-  `Function.prototype`. A page can find the hook but cannot forge an
-  answer or learn the handler's name from it.
+  `Object.keys`, constructors) when it is injected and posts through the
+  handler object it found then. The app answers through a hook on
+  `window` that cannot be replaced or deleted, whose name
+  (`__wbUSReply_<another token>_<id>`) says nothing about the handler's,
+  and that ignores any call without a per-launch secret. The answer script
+  calls it directly, never through `Function.prototype`. That holds
+  against the page only for a script injected at document start, before
+  the page's scripts. One injected at document end comes after them, and a
+  page that replaced those built-ins first takes the handler, the hook and
+  the secret (the test `pageTakesTheHandlerAtDocumentEnd` does it). It can
+  then do what the script's page-safe grants allow: write its values, add
+  its menu commands and notices, read its tab objects. The app checks
+  every message against the script's grants, so nothing more.
+- **`@connect self`** is the host of the frame the message came from, as
+  WebKit reports it with the message (`WKFrameInfo`, its request's address
+  or else its security origin), never an address in the message: a page
+  holding a handler could name any site there
+  (docs/bugs/2026-11-15-connect-self-from-message.md).
 - **Installing.** A main-frame load of a `.user.js` address is cancelled
   and the install sheet opens (one at a time; the same address again within
   10 s of closing it is ignored), whether typed, clicked or sent from the
   phone remote; an `appletvbrowser://open` link to one opens the sheet
-  without a tab. The sheet's rows all take focus, so the remote can scroll
+  without a tab. Focus lands on Cancel, since a page can open the sheet
+  by loading the address (the extension sheet too). A script that takes an
+  installed one's place by name and namespace alone, from another address,
+  a file or the phone's editor, is flagged in the sheet; it keeps the old
+  one's stored values, but not the hosts the user let it reach or its
+  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
+  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,

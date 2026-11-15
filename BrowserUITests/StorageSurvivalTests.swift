@@ -97,9 +97,11 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
     private func pressInstall(_ app: XCUIApplication, _ what: String) {
         let install = app.buttons["installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet for \(what)")
-        // Install is the sheet's first button and has focus once the sheet has loaded (seen in the
-        // simulator; the button does not report `hasFocus` to the test).
+        // Cancel has focus once the sheet has loaded, and Install is the button above it (the
+        // buttons do not report `hasFocus` to the test).
         Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             XCTWaiter().wait(
