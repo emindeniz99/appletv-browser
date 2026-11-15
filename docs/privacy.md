@@ -120,7 +120,9 @@ library, with the list supplying only arguments; `trusted-` scriptlets,
 which click buttons, set cookies and change page code for you, only from
 uBlock Origin's own lists, AdGuard's fully trusted ones, My Filters, and a
 list added by address once you answered Allow to the TV's question about
-it, which asks once per list and keeps the answer with the list:
+it, which asks once per list and keeps the answer with the list. A rule is
+judged by the scriptlet it calls once the converter has read it, in
+whichever syntax it is written:
 [`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)), and CSS.
 Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
@@ -167,21 +169,34 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   script or extension. What one stores from a private tab stays in memory
   for the run.
 - A userscript with `@grant none` runs among the page's scripts with no way
-  to reach the app. One that asks for `unsafeWindow`, `@inject-into page`, or
-  only functions that touch its own values, the DOM and the browser's UI runs
-  there too; its GM functions post to a handler named at random for each
-  script and launch, which the runtime finds before the page's scripts run
-  and never exposes, and answers come through a hook that ignores any call
-  without a secret the page never sees. A page that reached the handler
-  anyway could at most write that script's values or ask what that script
-  may already ask. A script that may send requests, read cookies or open
-  tabs, and every extension's content scripts, runs in a WebKit content
-  world of its own, which shares the page's DOM but not its JavaScript; its
-  handler exists only in that world.
+  to reach the app. One whose GM functions only touch its own values, the
+  DOM and the browser's UI runs there too, with `unsafeWindow` or
+  `@inject-into page` or neither; its functions post to a handler named at
+  random for each script and launch, and answers come through a hook that
+  ignores any call without a per-launch secret. A script that goes in when
+  the page has loaded (the default) comes after the page's own scripts, so
+  the page can take that handler, the hook and the secret: it can then
+  write that script's values, add its menu commands and notices, and read
+  its tab objects, and nothing else, since the app checks every message
+  against what the script was granted.
+- A script that may send requests, read cookies or open tabs never runs
+  among the page's scripts, whatever it asks for (`unsafeWindow`,
+  `@inject-into page`): it runs in a WebKit content world of its own, as
+  every extension's content scripts do, which shares the page's DOM but not
+  its JavaScript, and its handler exists only in that world. There
+  `unsafeWindow` gives the page's document, not the page's own variables.
+  A page that could reach such a handler could send requests with your
+  cookies and read the site's `HttpOnly` cookies
+  ([`engine.md`](engine.md#userscripts)).
 - A userscript's requests carry the normal tab's cookies for the site they
   go to, as Tampermonkey's do, unless the script asks for `anonymous`; from a
   private tab they never do. A site outside its `@connect` list and its own
-  patterns is reached only after you allow it for that script.
+  patterns is reached only after you allow it for that script. `@connect
+  self` is the site of the frame the request came from, as WebKit reports
+  it, never what the request says. A script that replaces an installed one
+  only by having its name, from another address or file, starts without
+  the sites you allowed the old one and switched off in private tabs; the
+  install sheet says so. The install sheet opens with Cancel in focus.
 - The browser's own handlers (`__wbBridge`, `__wbVideo`, the cookie banner,
   stream and media handlers) are never added to a userscript's or an
   extension's world, and its own isolated scripts (the click and the sign-in
