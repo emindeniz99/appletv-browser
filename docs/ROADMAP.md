@@ -675,11 +675,13 @@ close it, and what was ruled out:
 **tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14):
 [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
 The ones that touch what already ships are 6h under Next. The rest come
-after stage 7 (owner, 2026-11-14: first make it usable), in this order:
-AVMetrics in the diagnostics log (#6), the PDFKit probe (#10), the
-super-resolution probe on the TV (#8), Vision text recognition for smart
-focus (#3), our own Turkish subtitles (#4), and the subtitle style row
-(#5) if tvOS 27's player menu does not already offer one.
+after stage 7 and after step 14's everyday items (owner, 2026-11-14:
+first make it usable; 2026-11-15: AVMetrics, only diagnostics, moves to
+the end), in this order: the PDFKit probe (#10), the super-resolution
+probe on the TV (#8), Vision text recognition for smart focus (#3), our
+own Turkish subtitles (#4), the subtitle style row (#5) if tvOS 27's
+player menu does not already offer one, and AVMetrics in the diagnostics
+log (#6).
 
 **Other ways to unlock a profile, and a clickpad tap** (owner's questions,
 2026-11-15):
