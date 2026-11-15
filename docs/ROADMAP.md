@@ -388,8 +388,10 @@ Apple TV and pushed before the next starts. Open bugs
      plain words for a TLS 1.0 or 1.1 server, and the accent-colour check.
      `networkResourcePriority` was left out: it ranks only players within
      the app. The lever that does what it was meant for is
-     `networkServiceType = .background` on the block-list session, for
-     automatic refreshes only, so a refresh the owner starts stays fast.
+     `networkServiceType = .background` on the block-list downloads, for
+     automatic refreshes only, so a refresh the owner starts stays fast:
+     done 2026-11-15 (`RefreshLane`,
+     [`engine.md`](engine.md#which-network-lane-a-refresh-uses)).
      Still for the TV in stage 7: whether generated subtitles appear on
      top of a page's own.
    - After the toolbar merges and before stage 7's tint pick: the scroll

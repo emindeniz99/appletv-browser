@@ -26,9 +26,10 @@ built on 2026-11-14 and 15 on `feat/tvos-apis-shipped`. Described in
 - **`AVPlayer.networkResourcePriority`:** not set. The header says it
   ranks a player only among the other players in the same process, and
   the app has one; it does nothing against URLSession's block-list
-  downloads. If playback must win over them, the lever is the block-list
-  session's `networkServiceType` (`.background`), which may also slow a
-  refresh the owner starts; not done without the owner's say.
+  downloads. The lever that does is `networkServiceType = .background` on
+  those downloads; it is set for refreshes the app starts by itself, and a
+  refresh the owner starts keeps the default lane
+  ([`engine.md`](../../engine.md#which-network-lane-a-refresh-uses)).
 - **Scroll edge effect (#2, added by the coordinator):** probed behind
   `-WBScrollEdgeEffect YES`, off by default. It draws over WebKit's tiles
   and looks right on a white and a dark page, but washes out a page's fixed
