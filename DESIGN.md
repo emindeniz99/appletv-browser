@@ -1468,10 +1468,20 @@ gets.
 - **The trial still settles the rest:** long text without links, custom
   video players, overlays and iframes. The current modes stay in the code
   until the owner's decision after it.
-- **Research, not design yet:** where a page offers nothing to focus (a
-  canvas, a player drawn as one picture), a screenshot read by Apple's
-  Vision framework on the TV could offer text and button-like areas as
-  targets. Nothing would leave the TV.
+- **Text in Pictures** (Settings > Siri Remote, off by default; measured
+  and built 2026-11-16, the TV's numbers still to come). Where a page
+  draws its controls (a canvas, a player drawn as one picture, buttons
+  that are images of text) and nothing the page lists lies that way, the
+  browser reads the text in those pictures with Apple's Vision framework
+  on the TV and offers each short line as a stop. The highlight takes
+  the line's box; Select clicks its middle. A reading takes about a
+  second in the simulator, so it happens once per screen, and only when a
+  picture lies that way. Headings drawn in a picture are stops too:
+  nothing in a picture says which words click. Nothing leaves the TV and
+  nothing is kept.
+  Reason for off by default: each reading costs about a second and 65 to
+  130 MB, and the TV has not been measured
+  ([research](docs/research/2026-11-16-vision-smart-focus.md)).
 - **The pointer disc and the link ring** keep their
   drawing. Their sizes are the `pointer` group of the front matter and
   their colours `pointer-disc`, `pointer-edge`, `link-ring-outline` and

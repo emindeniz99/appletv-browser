@@ -693,6 +693,16 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     document" in `sample.pdf`. Note how much memory the web content process
     takes on a large scanned file (Xcode's Debug Navigator, or the log if
     the process ends).
+72. **Text in Pictures on the TV.** Install with agent access, open test
+    page 13i (`/vision?kind=canvas`, then `image`, `webgl`, `small`) in a
+    normal tab, and run `mise run wb -- vision --width 960` five times on
+    each: note the recognize times, the first included, and the footprint
+    before, at its peak and after
+    ([research](research/2026-11-16-vision-smart-focus.md)). Then turn on
+    Settings > Siri Remote > Text in Pictures and on the canvas page press
+    Up from All test pages: note how long the highlight takes to reach
+    Quit, then Up and Select (the title reads `clicked=High Scores`). Turn
+    the setting off again.
 
 ## Results
 
