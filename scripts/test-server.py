@@ -1150,13 +1150,17 @@ def idle_probe(handler, query):
     # Idle tabs (IdleTabsTests): every load of the page reports to /idle-probe/report, which counts
     # the loads under the page's id in /test-state, so a test can tell a tab that gave up its web
     # view (it loads again when shown) from one that kept it. ?audio=1 plays a looping tone from the
-    # start, so the tab is left with its media playing.
+    # start, so the tab is left with its media playing. A link over the whole page opens
+    # /idle-probe?id=<id>-opened in a new tab, so a test leaves the tab with Select wherever the
+    # pointer or the highlight is, not with Play/Pause (which pauses the tone).
     probe = query.get("id", [""])[0]
-    if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", probe):
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,60}", probe):
         probe = "none"
     audio = '<audio autoplay loop src="/test.mp4"></audio>' if query.get("audio", [""])[0] == "1" else ""
     return page(
         "Idle probe",
+        f'<a href="/idle-probe?id={probe}-opened" target="_blank" style="position:fixed; inset:0;'
+        ' padding-top:300px; text-align:center; font-size:60px">Open a new tab</a>'
         f"<p>Probe {probe}.</p>{audio}"
         "<script>window.addEventListener('pageshow', function() {"
         f"fetch('/idle-probe/report?id={probe}'); }});</script>",

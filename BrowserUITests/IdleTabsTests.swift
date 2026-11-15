@@ -24,7 +24,7 @@ nonisolated final class IdleTabsTests: XCTestCase {
         let probe = UUID().uuidString
         let app = launch(page: "/idle-probe?id=\(probe)")
         XCTAssertEqual(loads(of: probe), 1, "the page did not load once at launch")
-        leaveAndComeBack(app)
+        leaveAndComeBack(app, probe: probe)
         XCTAssertEqual(loads(of: probe), 2, "the tab kept its web view past the idle limit")
     }
 
@@ -35,7 +35,7 @@ nonisolated final class IdleTabsTests: XCTestCase {
         let probe = UUID().uuidString
         let app = launch(page: "/idle-probe?id=\(probe)&audio=1")
         XCTAssertEqual(loads(of: probe), 1, "the page did not load once at launch")
-        leaveAndComeBack(app)
+        leaveAndComeBack(app, probe: probe)
         XCTAssertEqual(loads(of: probe), 1, "a tab left with its media playing gave up its web view")
     }
 
@@ -64,21 +64,21 @@ nonisolated final class IdleTabsTests: XCTestCase {
         return app
     }
 
-    /// Opens a new tab from the toolbar, waits past the idle limit and the next check, then goes back:
-    /// Back on the new tab's empty start page closes it and shows the tab used before it.
+    /// Selects the link over the whole page, which opens another probe page in a new tab, waits past the idle
+    /// limit and the next check, then goes back: Back on a tab's first page closes it and shows the
+    /// tab that opened it. Play/Pause would pause the page's tone before it raised the toolbar, so the
+    /// toolbar's New Tab cannot be the way out.
     @MainActor
-    private func leaveAndComeBack(_ app: XCUIApplication) {
-        ToolbarPath.raise(app)
-        let newTab = app.descendants(matching: .any)["toolbar.newTab"].firstMatch
-        XCTAssertTrue(newTab.waitForExistence(timeout: 3), "the toolbar has no New Tab")
-        for _ in 0..<12 where !newTab.hasFocus {
-            XCUIRemote.shared.press(.right)
-            Thread.sleep(forTimeInterval: 0.3)
+    private func leaveAndComeBack(_ app: XCUIApplication, probe: String) {
+        // The first Select after launch can go to showing the pointer rather than clicking (seen in the
+        // simulator, 2026-11-15): press again while no new tab has loaded.
+        let opened = probe + "-opened"
+        for _ in 0..<3 where loads(of: opened) == nil {
+            XCUIRemote.shared.press(.select)
+            let deadline = Date().addingTimeInterval(3)
+            while loads(of: opened) == nil, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
         }
-        XCTAssertTrue(newTab.hasFocus, "could not move focus to New Tab")
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["start.first"].waitForExistence(timeout: 5), "New Tab showed no start page")
+        XCTAssertEqual(loads(of: opened), 1, "Select on the first link opened no new tab")
         // The limit, a check (every second at this limit), and time to spare.
         Thread.sleep(forTimeInterval: Self.idleSeconds + 4)
         XCUIRemote.shared.press(.menu)
@@ -86,6 +86,7 @@ nonisolated final class IdleTabsTests: XCTestCase {
             app.descendants(matching: .any)["browser.surface"].firstMatch.waitForExistence(timeout: 5),
             "Back did not return to the first tab")
         Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(loads(of: opened), 1, "Back loaded the opened page again instead of closing its tab")
     }
 
     /// How many times the probe page with `id` has loaded, as the test server counted.
