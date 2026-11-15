@@ -41,6 +41,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
             if let browser { browser.open(url) } else { ProfileSwitch.pendingTarget = url }
         }
+        if TestMode.tabs > 0, let tabs = browser?.tabManager {
+            let side: TabSide = TestMode.privateTabs ? .private : .normal
+            while tabs.tabs(on: side).count < TestMode.tabs { tabs.newTab(isPrivate: side == .private) }
+        }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
         Task { [weak self] in

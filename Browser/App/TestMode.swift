@@ -36,6 +36,11 @@ enum TestMode {
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
     static let downAsSwipe = UserDefaults.standard.bool(forKey: "WBTestDownAsSwipe")
 
+    /// `-WBTestTabs <n>`: at launch, new tabs (start pages) until the side the launch opened on has
+    /// n, the last one current; private ones with `-WBTestPrivate`. For UI tests of a long All Tabs
+    /// (`AllTabsTests`): XCUIRemote opens a few tabs a minute. 0 without the flag.
+    static let tabs = UserDefaults.standard.integer(forKey: "WBTestTabs")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

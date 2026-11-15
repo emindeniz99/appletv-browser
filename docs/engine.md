@@ -1132,6 +1132,21 @@ current tab. The order is the tab manager's one array (`TabOrder` in
 BrowserCore, tested): a side is a view of it, the normal side is what the
 saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
 side. Nothing in the UI calls Move yet; the sidebar will.
+
+The grid lays out every card (`CardGrid`, a `Layout`), not only those near the
+screen. With `LazyVGrid`, past 12 tabs the current tab's card was never made
+when All Tabs opened, so `defaultFocus` had nothing to land on: focus opened on
+the first card, the grid stayed at the top, and the phone's screen list held
+only the 12 cards in view
+([bug](bugs/2026-11-14-held-menu-rows-missing.md)). With every card made, focus
+opens on the current one and the scroll view brings it on screen, on both
+sides; `AllTabsTests` checks it with 20 tabs (`-WBTestTabs 20`). Every card is a
+view, so a very long list costs more to open than the lazy grid did; the
+pictures were in memory already. The scroll view is masked at its top edge and
+not its sides or foot: the focused card's lift still draws past the sides, but
+cards scrolled up no longer cover the title and the switch, as they did once a
+grid scrolled. The phone lists the cards scrolled out of view too
+([`remote.md`](remote.md#the-screen-list)).
 ### Tab History
 
 Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from

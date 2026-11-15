@@ -856,7 +856,8 @@ All Tabs.
 - **Header:** "All Tabs" in Title 2; the "7 Tabs | Private 2" switch;
   then New Tab and a More menu (Reopen Closed Tab, Close All Tabs).
 - **Grid:** 16:9 page cards, four to a row.
-- **Focus opens on the current tab's card.** Today it opens on the first.
+- **Focus opens on the current tab's card,** scrolled into view however far
+  down the grid it is.
 - **The current tab** has an accent dot before its title. It does not
   grow and has no outline.
 - **Close:** hold Select on a card; Close Tab is the first item, then

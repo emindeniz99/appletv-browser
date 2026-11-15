@@ -166,9 +166,12 @@ struct TabSwitcherView: View {
             .accessibilityElement(children: .combine)
         } else {
             ScrollView {
-                LazyVGrid(
-                    columns: StartPageGrid.columns(.pageCard, typeSize),
-                    alignment: .leading, spacing: StartPageGrid.gutter
+                // Every card is laid out, not only those on screen as in a lazy grid: focus can then
+                // open on the current tab's card however far down it is, and the phone's screen list
+                // holds every card (docs/bugs/2026-11-14-held-menu-rows-missing.md).
+                CardGrid(
+                    columns: GridCell.pageCard.columns(accessibilitySize: typeSize.isAccessibilitySize),
+                    spacing: StartPageGrid.gutter
                 ) {
                     ForEach(shown) { tab in
                         TabCard(
@@ -181,9 +184,14 @@ struct TabSwitcherView: View {
                     }
                 }
                 .padding(.vertical, StartPageGrid.titleGap)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // Let the focused card's lift draw past the scroll view's edges.
+            // Let the focused card's lift draw past the scroll view's sides and foot, but not over
+            // the header: scrolled up, the cards covered the title and the switch.
             .scrollClipDisabled()
+            .mask {
+                Rectangle().padding(.horizontal, -StartPageGrid.safeSide).padding(.bottom, -StartPageGrid.safeTop)
+            }
             .focusSection()
             .defaultFocus($focusedCard, startCard)
         }
@@ -304,6 +312,34 @@ private struct TabCard: View {
                     .font(.title2).foregroundStyle(Theme.color(.secondary))
                     .accessibilityHidden(true)
             }
+        }
+    }
+}
+
+/// A grid of equal cells, `columns` to a row, that lays out every cell (`LazyVGrid` makes only those
+/// near the screen). All Tabs needs each card to exist: the focus engine cannot open on a card that
+/// was never made, and the phone's screen list reads the cards' accessibility elements.
+struct CardGrid: Layout {
+    let columns: Int
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let cell = subviews.first?.sizeThatFits(.unspecified) else { return .zero }
+        let rows = (subviews.count + columns - 1) / columns
+        return CGSize(
+            width: CGFloat(min(columns, subviews.count)) * (cell.width + spacing) - spacing,
+            height: CGFloat(rows) * (cell.height + spacing) - spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let cell = subviews.first?.sizeThatFits(.unspecified) else { return }
+        for (index, subview) in subviews.enumerated() {
+            let column = CGFloat(index % columns)
+            let row = CGFloat(index / columns)
+            subview.place(
+                at: CGPoint(
+                    x: bounds.minX + column * (cell.width + spacing), y: bounds.minY + row * (cell.height + spacing)),
+                proposal: .unspecified)
         }
     }
 }
