@@ -2981,6 +2981,40 @@ final class BrowserViewController: UIViewController {
         toolbarModel.openControl = .pageMenu
     }
 
+    /// The page menu's rows for what the page offers now, in their order (`PageOffer.ordered`).
+    private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
+        var offers: [PageOffer] = []
+        if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
+        return PageOffer.ordered(offers).map { offer in
+            switch offer {
+            case .allowRedirect:
+                let host = tab.stoppedRedirect.map(URLResolver.displayHost) ?? ""
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Open \(host)"),
+                    subtitle: String(localized: "A redirect this page tried by itself"), symbol: "arrow.uturn.right")
+            case .alwaysAllowRedirects:
+                return PageOfferRow(
+                    offer: offer, title: String(localized: "Allow Redirects on This Site"), subtitle: nil,
+                    symbol: "arrow.triangle.turn.up.right.diamond")
+            }
+        }
+    }
+
+    /// A row the page offers was pressed.
+    private func runOffer(_ offer: PageOffer, in tab: BrowserTab) {
+        switch offer {
+        case .allowRedirect:
+            guard let target = tab.stoppedRedirect else { return }
+            tab.load(target)
+        case .alwaysAllowRedirects:
+            guard let target = tab.stoppedRedirect else { return }
+            if var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) {
+                model.set(\.redirects, to: .allow)
+            }
+            tab.load(target)
+        }
+    }
+
     /// What the page menu shows for `tab`, read again after each adjustment.
     private func pageMenuState(for tab: BrowserTab) -> PageMenuState {
         let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
@@ -3002,7 +3036,8 @@ final class BrowserViewController: UIViewController {
             siteBlocking: !ContentBlocker.isEnabled || !ContentBlocker.isSupported
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
-            pointer: model?.pointer ?? settings.touchSurface.pointerMode)
+            pointer: model?.pointer ?? settings.touchSurface.pointerMode,
+            offers: pageOfferRows(for: tab))
     }
 
     /// A page menu button was pressed: an adjustment runs with the menu kept open, which then
@@ -3319,6 +3354,8 @@ final class BrowserViewController: UIViewController {
                     address: address, code: code, isPrivate: tab.isPrivate,
                     dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .sendEnter:
+            // A form Enter submits, and where it goes, is the user's (`RedirectGuard`).
+            tab.noteUserNavigation()
             Task {
                 switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
@@ -3406,6 +3443,8 @@ final class BrowserViewController: UIViewController {
             reloadForSiteChange(tab)
         case .sitePointerMode(let mode):
             chooseSitePointer(mode, in: tab)
+        case .offer(let offer):
+            runOffer(offer, in: tab)
         case .tabHistory:
             // A held Select on the toolbar's Back or Forward, and the phone's held Back
             // (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`). The page on screen gets its
@@ -4420,5 +4459,14 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, showsNotice message: String) {
         guard tab === currentTab else { return }
         toast.show(message)
+    }
+
+    /// Block Automatic Redirects stopped the page: a toast names where it wanted to go, and the
+    /// page menu offers it (Open, Allow Redirects on This Site). A toast never asks.
+    func tab(_ tab: BrowserTab, stoppedRedirectTo target: URL) {
+        guard tab === currentTab else { return }
+        toast.show(
+            String(localized: "Stopped a redirect to \(URLResolver.displayHost(target)). The page menu can open it."))
+        refreshMenu()
     }
 }

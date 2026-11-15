@@ -1129,6 +1129,16 @@
         }
       }
     },
+    "A redirect this page tried by itself" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın kendiliğinden denediği bir yönlendirme"
+          }
+        }
+      }
+    },
     "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates." : {
       "localizations" : {
         "tr" : {
@@ -1155,6 +1165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli bir sayfada çalışan bir service worker"
+          }
+        }
+      }
+    },
+    "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir site sizi artık kendiliğinden, bir zamanlayıcıyla ya da bir betikle başka bir siteye gönderemez. Tıkladığınız şey yine açılır ve oturum açma sayfaları sizi yine geri gönderir. Durdurulan yönlendirmeyi sayfa menüsü sunar."
           }
         }
       }
@@ -1474,6 +1494,16 @@
         }
       }
     },
+    "Allow Redirects on This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sitede Yönlendirmelere İzin Ver"
+          }
+        }
+      }
+    },
     "Allow Trusted Rules?" : {
       "localizations" : {
         "tr" : {
@@ -1717,6 +1747,16 @@
         }
       }
     },
+    "Automatic Redirects" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Yönlendirmeler"
+          }
+        }
+      }
+    },
     "Automatic darkens pages while the Apple TV's Appearance is Dark (Settings > General > Appearance, where Automatic switches by time of day)." : {
       "localizations" : {
         "tr" : {
@@ -1844,6 +1884,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve özel sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+          }
+        }
+      }
+    },
+    "Block Automatic Redirects" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Yönlendirmeleri Engelle"
           }
         }
       }
@@ -2841,6 +2891,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan (Tıklamadan Sonra)"
+          }
+        }
+      }
+    },
+    "Default (Allow)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (İzin Ver)"
+          }
+        }
+      }
+    },
+    "Default (Block)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Engelle)"
           }
         }
       }
@@ -5359,6 +5429,16 @@
         }
       }
     },
+    "Open %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Sitesini Aç"
+          }
+        }
+      }
+    },
     "Open Favorite" : {
       "localizations" : {
         "tr" : {
@@ -7381,6 +7461,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durdur"
+          }
+        }
+      }
+    },
+    "Stopped a redirect to %@. The page menu can open it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sitesine giden bir yönlendirme durduruldu. Sayfa menüsünden açabilirsiniz."
           }
         }
       }

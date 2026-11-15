@@ -236,6 +236,13 @@ enum SettingsDescription {
                     localized:
                         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
                 ))
+        case .blockRedirects:
+            return toggle(
+                id, String(localized: "Block Automatic Redirects"), s, \.blockRedirects,
+                about: String(
+                    localized:
+                        "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect."
+                ))
         case .blockAds:
             var item = toggle(id, String(localized: "Block Ads & Trackers"), s, \.blockAds)
             if !ContentBlocker.isSupported {

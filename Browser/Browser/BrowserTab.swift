@@ -30,6 +30,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
     func tab(_ tab: BrowserTab, showsNotice message: String)
+    /// Block Automatic Redirects stopped the page's navigation to `target` (`RedirectGuard`).
+    func tab(_ tab: BrowserTab, stoppedRedirectTo target: URL)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
@@ -113,6 +115,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored var pagePointer: SitePointerMode?
     /// The same click, for one window the page may open right after it (`PopupPolicy`).
     @ObservationIgnored private var popupActivation: Date?
+    /// What the user started, for Block Automatic Redirects (`RedirectGuard`): their clicks and
+    /// the browser's own loads, the load in progress and the sites they came through.
+    @ObservationIgnored private var redirectGuard = RedirectGuard()
+    /// The page the main frame last committed. WebKit's own `url` already names a load in
+    /// progress, so a redirect is judged from this one.
+    @ObservationIgnored private var committedPage: URL?
+    /// The address Block Automatic Redirects last stopped on this page, for the page menu's Open
+    /// and Allow Redirects on This Site; nil once a new page commits.
+    @ObservationIgnored private(set) var stoppedRedirect: URL?
     /// The click whose window the page already used. More windows from the same burst are
     /// dropped quietly, so their toasts do not hide what became of the first one.
     @ObservationIgnored private var usedPopupActivation: Date?
@@ -489,6 +500,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // The user went somewhere else before the saved list was put back.
         historyRestore?.cancel()
         historyRestore = nil
+        // The browser's own load is the user's: its redirects go through (`RedirectGuard`).
+        redirectGuard.userActed(at: Date(), on: committedPage)
         if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
         typedInput = nil
@@ -1108,9 +1121,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Records that the user clicked into the page.
     func noteUserClick() {
-        lastPageClick = Date()
+        let now = Date()
+        lastPageClick = now
         popupActivation = lastPageClick
         lastMediaGesture = lastPageClick
+        redirectGuard.userActed(at: now, on: committedPage)
+    }
+
+    /// The user sent the page Enter (Send Enter): a form it submits, and where that goes, is
+    /// theirs (`RedirectGuard`).
+    func noteUserNavigation() {
+        redirectGuard.userActed(at: Date(), on: committedPage)
     }
 
     /// The main frame's video at `point` (page coordinates), or its main video without one.
@@ -1251,6 +1272,31 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        // Block Automatic Redirects: a main-frame navigation to another site that the user did
+        // not start stops here, on the sites where it is on (`RedirectGuard`). First, so nothing
+        // below loads it some other way.
+        if destination == .mainFrame, !isReaderActive {
+            let verdict = redirectGuard.decide(
+                to: target, from: committedPage, kind: kind, method: request.httpMethod,
+                blocking: settings.blocksRedirects(for: committedPage, isPrivate: isPrivate), now: Date())
+            // What WebKit called the navigation and why it went ahead, for a navigation to
+            // another site; no address.
+            if case .allow(let reason) = verdict, reason != .sameSite, reason != .notWeb {
+                Diagnostics.log(.navigation, "Redirect check: \(kind) to another site, allowed (\(reason.rawValue))")
+            }
+            if case .block(let stopped) = verdict {
+                stoppedRedirect = stopped
+                Diagnostics.log(
+                    .navigation,
+                    "Stopped an automatic redirect (\(kind)) from \(DiagnosticsLog.page(committedPage, isPrivate: isPrivate)) to \(DiagnosticsLog.page(stopped, isPrivate: isPrivate))"
+                )
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.delegate?.tab(self, stoppedRedirectTo: stopped)
+                }
+                return false
+            }
+        }
         // A userscript or an extension (.crx, .xpi) opens the install sheet, whether typed, sent
         // from the phone or clicked.
         // Nothing is fetched or run until the user confirms there.
@@ -1349,6 +1395,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func webView(_ webView: BrowserWebView, didFailLoad error: any Error) {
+        redirectGuard.loadEnded()
         syncFromEngine()
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
@@ -1652,6 +1699,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         documentCount += 1
+        committedPage = webView.url
+        redirectGuard.committed(webView.url)
+        stoppedRedirect = nil
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
         // never lays out at the old site's width first (CSS zoom waits for the load as before).
         if webView.zoomStyle == .reflow, !isReaderActive {

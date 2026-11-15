@@ -335,6 +335,8 @@ struct SettingsView: View {
             .accessibilityIdentifier("settings.videoStart")
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
+            SettingToggle("Block Automatic Redirects", isOn: $settings.blockRedirects, about: About.blockRedirects)
+                .accessibilityIdentifier("settings.blockRedirects")
         }
         Section {
             NavigationLink {
@@ -1054,6 +1056,8 @@ enum About {
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
     static let clickThrough: LocalizedStringKey =
         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
+    static let blockRedirects: LocalizedStringKey =
+        "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect."
 }
 
 /// The list a choice row opens; This Site's Request As button opens it too.

@@ -102,6 +102,7 @@ public enum BackupSettings {
         "settings.fullScreenPlayer": .choice(FullScreenPlayer.allCases.map(\.rawValue)),
         "settings.videoStart": .choice(VideoStart.allCases.map(\.rawValue)),
         "settings.clickThroughLayers": .flag,
+        "settings.blockRedirects": .flag,
         "settings.blockAllCookies": .flag,
         "settings.hideNowPlaying": .flag,
         "settings.trustedClicks": .flag,

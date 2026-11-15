@@ -103,7 +103,7 @@ import Testing
                 + SitePointerMode.allCases.map(\.rawValue)
                 + SitePopups.allCases.map(\.rawValue) + SiteReferrer.allCases.map(\.rawValue)
                 + TabSwitchMedia.allCases.map(\.rawValue) + FullScreenPlayer.allCases.map(\.rawValue)
-                + VideoStart.allCases.map(\.rawValue))
+                + VideoStart.allCases.map(\.rawValue) + SiteRedirects.allCases.map(\.rawValue))
         let missing = words.filter { !english.contains($0) && !values.contains($0) }.sorted()
         #expect(missing.isEmpty, "values with no word on the phone: \(missing)")
         #expect(

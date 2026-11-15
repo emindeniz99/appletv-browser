@@ -386,6 +386,80 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCUIRemote.shared.press(.menu)
     }
 
+    // MARK: Block Automatic Redirects (C55)
+
+    /// A timer that sends the page to another site is stopped while Block Automatic Redirects is
+    /// on, and goes through while it is off (the default): the owner turns it on per site, since
+    /// sign-ins redirect without a click too.
+    @MainActor
+    func testTimerRedirectIsStoppedOnlyWhenBlocking() throws {
+        resetState()
+        var app = launch(page: "/redirects?kind=timer", arguments: ["-settings.blockRedirects", "YES"])
+        // The toast names where the page wanted to go.
+        let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Stopped a redirect to'")).firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 4), "no toast for the stopped redirect")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNil(report("redirects"), "the timer's redirect went through with blocking on")
+        // The page menu offers it once: Open <host> loads it.
+        openPageMenu(app)
+        let open = app.buttons["page.offer.allowRedirect"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 3), "the page menu does not offer the stopped redirect")
+        XCTAssertTrue(app.buttons["page.offer.alwaysAllowRedirects"].exists)
+        moveFocus(app, to: open)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(
+            waitForReport("redirects") { $0["landed"] == "timer" }?["landed"], "timer", "Open did not load it")
+        app.terminate()
+
+        resetState()
+        app = launch(page: "/redirects?kind=timer")
+        XCTAssertNotNil(
+            waitForReport("redirects") { $0["landed"] == "timer" }, "with the setting off the redirect was stopped")
+        app.terminate()
+    }
+
+    /// A script redirect at load, a refresh tag and a timer that clicks a link by script are
+    /// stopped as the timer is: none follows the user's click, though WebKit calls the last one a
+    /// link activation.
+    @MainActor
+    func testScriptAndRefreshRedirectsAreStopped() throws {
+        for kind in ["script", "meta", "timer-click"] {
+            resetState()
+            let app = launch(page: "/redirects?kind=\(kind)", arguments: ["-settings.blockRedirects", "YES"])
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertNil(report("redirects"), "the \(kind) redirect went through with blocking on")
+            app.terminate()
+        }
+    }
+
+    /// What the user clicks still goes to another site, and a sign-in provider that sends the
+    /// user back by itself, by script or by a form it posts, is let through: back to the site the
+    /// user came from.
+    @MainActor
+    func testClickAndSignInRedirectsGoThrough() throws {
+        for kind in ["click", "signin", "signin-post"] {
+            resetState()
+            let app = launch(page: "/redirects?kind=\(kind)", arguments: ["-settings.blockRedirects", "YES"])
+            XCUIRemote.shared.press(.select)
+            XCTAssertNotNil(
+                waitForReport("redirects", timeout: 12) { $0["landed"] == kind }, "\(kind) did not reach its page")
+            app.terminate()
+        }
+    }
+
+    /// The page menu from the toolbar's page menu control.
+    @MainActor
+    private func openPageMenu(_ app: XCUIApplication) {
+        ToolbarPath.raise(app)
+        let control = app.buttons["toolbar.pageMenu"].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 3), "no page menu control")
+        moveFocus(app, to: control)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["page.zoomIn"].firstMatch.waitForExistence(timeout: 3), "the page menu did not open")
+        // The page's own rows join after the scan.
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     // MARK: Helpers
 
     /// The current delay as the open Subtitle Delay menu shows it under Reset ("Now -0.5 sec").

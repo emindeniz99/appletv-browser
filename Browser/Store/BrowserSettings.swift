@@ -148,6 +148,11 @@ final class BrowserSettings {
     var clickThroughLayers: Bool {
         didSet { defaults.set(clickThroughLayers, forKey: Keys.clickThroughLayers) }
     }
+    /// Block Automatic Redirects: a page's navigation to another site that no user action started
+    /// is stopped (`RedirectGuard`). Off by default (owner, 2026-11-15); a site may choose its own.
+    var blockRedirects: Bool {
+        didSet { defaults.set(blockRedirects, forKey: Keys.blockRedirects) }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -242,6 +247,7 @@ final class BrowserSettings {
         static let fullScreenPlayer = "settings.fullScreenPlayer"
         static let videoStart = "settings.videoStart"
         static let clickThroughLayers = "settings.clickThroughLayers"
+        static let blockRedirects = "settings.blockRedirects"
         static let blockAllCookies = "settings.blockAllCookies"
         static let hideNowPlaying = "settings.hideNowPlaying"
         static let trustedClicks = "settings.trustedClicks"
@@ -296,6 +302,7 @@ final class BrowserSettings {
             Keys.fullScreenPlayer: FullScreenPlayer.native.rawValue,
             Keys.videoStart: VideoStart.page.rawValue,
             Keys.clickThroughLayers: false,
+            Keys.blockRedirects: false,
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
             Keys.pageHover: true,
@@ -352,6 +359,7 @@ final class BrowserSettings {
             FullScreenPlayer(rawValue: defaults.string(forKey: Keys.fullScreenPlayer) ?? "") ?? .native
         videoStart = VideoStart(rawValue: defaults.string(forKey: Keys.videoStart) ?? "") ?? .page
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
+        blockRedirects = defaults.bool(forKey: Keys.blockRedirects)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         // A list this build cannot read stays as it is, read-only for the run (`storedList`).
         sitePreferences =
@@ -433,6 +441,7 @@ final class BrowserSettings {
         take(\.fullScreenPlayer)
         take(\.videoStart)
         take(\.clickThroughLayers)
+        take(\.blockRedirects)
         take(\.answerCookieBanners)
         take(\.blockAllCookies)
         take(\.hideNowPlaying)
@@ -509,6 +518,12 @@ final class BrowserSettings {
     /// choice, else Settings'.
     func clicksThrough(for url: URL?, isPrivate: Bool) -> Bool {
         sitePreferences(for: url, isPrivate: isPrivate).clicksThrough(settings: clickThroughLayers)
+    }
+
+    /// Whether the page at `url` stops automatic redirects to other sites: the site's choice,
+    /// else Settings'.
+    func blocksRedirects(for url: URL?, isPrivate: Bool) -> Bool {
+        sitePreferences(for: url, isPrivate: isPrivate).blocksRedirects(settings: blockRedirects)
     }
 
     /// What Default means for `site`'s own record: Settings, or a parent site's own choice.
