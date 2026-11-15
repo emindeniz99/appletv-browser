@@ -22,6 +22,20 @@ public enum PlayPauseHold: CaseIterable, Equatable, Sendable {
     public static func action(isMediaPlaying: Bool) -> PlayPauseHold {
         isMediaPlaying ? .toolbarOverMedia : .playVideo
     }
+
+    /// How long, in seconds, Play/Pause is held before it is a hold
+    /// (`BrowserViewController.playPauseHold`).
+    public static let minimumPressDuration = 0.6
+
+    /// Whether a Play/Pause press the tap took was a hold all the same: one that lasted
+    /// `minimumPressDuration` or more. The hold recognizer decides from a main-thread timer, and on
+    /// a busy first launch the press ended before it fired, so a press held 1.19 s was read as a
+    /// tap (docs/bugs/2026-11-15-held-play-pause-read-as-tap.md). The press's own timestamps are
+    /// not late. A press whose length is unknown is a tap.
+    public static func isHold(pressLasted seconds: Double?) -> Bool {
+        guard let seconds else { return false }
+        return seconds >= minimumPressDuration
+    }
 }
 
 public enum ControlsGuide {
