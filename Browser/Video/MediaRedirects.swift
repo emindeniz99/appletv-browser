@@ -24,7 +24,9 @@ enum MediaRedirects {
     static let timeout: TimeInterval = 3
 
     /// No cookie jar, cache or credentials: the only cookies sent are those set on the request.
-    private static let session = URLSession(configuration: .browserEphemeral)
+    /// No body is read (the task is cancelled once the headers are in); the resource timeout bounds
+    /// a server that trickles its headers.
+    private static let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 10))
 
     /// Where `url` goes when its server redirects it to another host, or nil: it answers itself,
     /// redirects within its host only, or does not answer in time. Same-host hops are followed with

@@ -105,8 +105,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// chrome leaves a private tab purple.
     private(set) var siteColor: SiteColor?
     /// The PDF the native reader shows over the page, nil for none (`PDFReaderViewController`).
-    /// The page the link was on stays underneath, and Back closes the reader onto it.
+    /// The page the link was on stays underneath, and Back closes the reader onto it. Until the
+    /// user chooses Open PDF (`isDocumentOpen`) the Open PDF screen covers the page instead, and
+    /// CoreGraphics has not seen the file (docs/engine.md, PDFs).
     private(set) var document: OpenDocument?
+    /// The user chose Open PDF on the screen that names the document and its host.
+    private(set) var isDocumentOpen = false
+    /// The main-frame load under way is the user's (`RedirectGuard.loadIsUserStarted`), for the
+    /// Open PDF screen's focus.
+    @ObservationIgnored private var loadIsUserStarted = false
+    /// The last run ended inside CoreGraphics on a PDF this tab opened (`PDFReaderSession.crashed`):
+    /// said once, on the tab's first finished load.
+    @ObservationIgnored private var crashNoticePending = false
     /// The PDF on its way, fetched by WebKit as a download, and how far it has come (0 to 1)
     /// while it does; its progress is the toolbar's bar.
     @ObservationIgnored private var documentDownload: PDFDownload?
@@ -214,6 +224,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.history = isPrivate ? nil : history
         self.sessionStorage = isPrivate ? nil : history?.sessionStorage
         if !isPrivate, let tree, let saved = NavigationTree(data: tree) { navigationTree = saved }
+        crashNoticePending = !isPrivate && PDFReaderSession.crashed?.tab == id
         super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
@@ -700,8 +711,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func reload() {
         failure = nil
-        // The reader's document is fetched again, and opens where the reader was.
+        // The reader's document is fetched again, and opens where the reader was. Reload is the
+        // user's, so the Open PDF screen that follows focuses Open PDF.
         if let document {
+            noteUserNavigation()
             closeDocument(showingPage: true)
             if let webView { webView.load(URLRequest(url: document.address)) } else { load(document.address) }
             return
@@ -1532,6 +1545,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 return false
             }
         }
+        // Whose load this is, for a PDF it may bring: a server redirect keeps its load's answer.
+        if destination == .mainFrame {
+            loadIsUserStarted =
+                isReaderActive ? redirectGuard.isUserActivated(at: Date()) : redirectGuard.loadIsUserStarted
+        }
         // A userscript or an extension (.crx, .xpi) opens the install sheet, whether typed, sent
         // from the phone or clicked.
         // Nothing is fetched or run until the user confirms there.
@@ -1591,6 +1609,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
+        if crashNoticePending {
+            crashNoticePending = false
+            delegate?.tab(
+                self,
+                showsNotice: String(
+                    localized: "The last PDF opened in this tab stopped the app. This tab will not open it again."))
+        }
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
         showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
@@ -1749,9 +1774,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             download.cancel(nil)
             return
         }
+        // The document stopped the app in CoreGraphics last run, in this tab: not again.
+        if let crashed = PDFReaderSession.crashed, crashed.names(tab: id, url: address) {
+            download.cancel(nil)
+            Diagnostics.log(.navigation, "PDF not opened: it stopped the app last run")
+            delegate?.tab(
+                self,
+                showsNotice: String(
+                    localized: "This PDF stopped the app the last time it opened, so this tab does not open it again."))
+            showPageAfterIntercept()
+            return
+        }
         documentProgress = 0
         documentDownload = PDFDownload(
             download: download, address: address, suggestedFilename: response.suggestedFilename,
+            requestedByUser: loadIsUserStarted, isPrivate: isPrivate,
             onProgress: { [weak self] fraction in
                 self?.documentProgress = fraction
                 self?.syncFromEngine()
@@ -1759,19 +1796,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             onFinish: { [weak self] result in self?.documentDownloaded(result) })
     }
 
-    private func documentDownloaded(_ result: Result<TemporaryFile, PDFDownload.Failure>) {
+    private func documentDownloaded(_ result: Result<(DocumentFile, Int), PDFDownload.Failure>) {
         guard let download = documentDownload else { return }
         documentDownload = nil
         documentProgress = nil
         switch result {
-        case .success(let file):
+        case .success(let (file, byteCount)):
+            // The Open PDF screen first: CoreGraphics sees the file only once the user chooses it.
+            isDocumentOpen = false
             document = OpenDocument(
-                address: download.address, file: file, suggestedFilename: download.suggestedFilename)
+                address: download.address, file: file, suggestedFilename: download.suggestedFilename,
+                byteCount: byteCount, requestedByUser: download.requestedByUser)
+            Diagnostics.log(
+                .navigation,
+                "PDF downloaded, asking first (\(download.requestedByUser ? "the user's" : "the page's") load)")
         case .failure(let failure):
             Diagnostics.log(.navigation, "PDF not opened: \(failure)")
             let message =
                 switch failure {
-                case .tooLarge: String(localized: "This PDF is larger than 100 MB, too large to open on the TV.")
+                case .tooLarge: String(localized: "This PDF is larger than 30 MB, too large to open on the TV.")
                 case .notPDF: String(localized: "This file is not a PDF, and the TV cannot show it.")
                 case .failed: String(localized: "The PDF could not be downloaded.")
                 case .unreadable: String(localized: "This PDF could not be opened.")
@@ -1786,16 +1829,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate?.tabDidUpdate(self)
     }
 
-    /// The reader could not open the downloaded file (damaged, or locked with a password): the
-    /// tab goes back to its page and says so.
-    func documentFailedToOpen(locked: Bool) {
-        Diagnostics.log(.navigation, locked ? "PDF not opened: locked" : "PDF not opened: PDFKit could not read it")
+    /// The user chose Open PDF: the reader takes the screen's place and CoreGraphics reads the file.
+    func openDocument() {
+        guard document != nil, !isDocumentOpen else { return }
+        isDocumentOpen = true
+        delegate?.tabDidUpdate(self)
+    }
+
+    /// The reader could not open the downloaded file (damaged, locked with a password, too many
+    /// pages): the tab goes back to its page and says so.
+    func documentFailedToOpen(_ failure: PDFReaderViewController.Failure) {
+        Diagnostics.log(.navigation, "PDF not opened by CoreGraphics: \(failure)")
         closeDocument(showingPage: true)
-        delegate?.tab(
-            self,
-            showsNotice: locked
-                ? String(localized: "This PDF is locked with a password, which the TV cannot open.")
-                : String(localized: "This PDF could not be opened."))
+        let message =
+            switch failure {
+            case .locked: String(localized: "This PDF is locked with a password, which the TV cannot open.")
+            case .unreadable: String(localized: "This PDF could not be opened.")
+            case .tooManyPages: String(localized: "This PDF has more than 1,000 pages, too many to open on the TV.")
+            }
+        delegate?.tab(self, showsNotice: message)
     }
 
     /// Where the reader stood in each document this session: memory only, a private tab's with
@@ -1826,6 +1878,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         documentDownload = nil
         documentProgress = nil
         document = nil
+        isDocumentOpen = false
     }
 
     /// A load that did not happen (a userscript's address, which opens the install sheet): the

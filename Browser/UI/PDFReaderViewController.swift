@@ -22,6 +22,9 @@ import UIKit
 /// emptied when another profile opens. Private tabs keep theirs in `PrivateSession`.
 enum PDFReaderSession {
     static var places = PDFPlaces()
+    /// The crash marker the last run left (`PDFOpeningMarker`): the document that stopped the app
+    /// in its tab, which that tab does not open again in this run.
+    static var crashed: PDFOpening?
 }
 
 final class PDFReaderViewController: UIViewController {
@@ -31,11 +34,21 @@ final class PDFReaderViewController: UIViewController {
         var pageChanged: (Int) -> Void
         var raiseToolbar: () -> Void
         var openSidebar: () -> Void
-        /// CoreGraphics could not open the file; `locked` when it needs a password.
-        var failed: (_ locked: Bool) -> Void
+        /// CoreGraphics could not open the file, or it is one the reader does not open.
+        var failed: (Failure) -> Void
+    }
+
+    enum Failure {
+        /// Locked with a password.
+        case locked
+        /// CoreGraphics made no document of it, or found no pages.
+        case unreadable
+        /// More than `PDFResponse.maximumPages`.
+        case tooManyPages
     }
 
     private let document: OpenDocument
+    private let tabID: UUID
     private let isPrivate: Bool
     private let startPage: (Int) -> Int
     private let actions: Actions
@@ -51,6 +64,8 @@ final class PDFReaderViewController: UIViewController {
     private var isZoomed = false
     /// The bounds the page was last drawn for, so a new size draws it again.
     private var drawnFor = CGSize.zero
+    /// The crash marker is on disk: CoreGraphics has the file and has not drawn a page yet.
+    private var isMarked = false
     private lazy var pan: UIPanGestureRecognizer = {
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
@@ -59,8 +74,11 @@ final class PDFReaderViewController: UIViewController {
     }()
 
     /// `startPage` gets the page count and answers the page to open at, from 0.
-    init(document: OpenDocument, isPrivate: Bool, startPage: @escaping (Int) -> Int, actions: Actions) {
+    init(
+        document: OpenDocument, tabID: UUID, isPrivate: Bool, startPage: @escaping (Int) -> Int, actions: Actions
+    ) {
         self.document = document
+        self.tabID = tabID
         self.isPrivate = isPrivate
         self.startPage = startPage
         self.actions = actions
@@ -112,10 +130,18 @@ final class PDFReaderViewController: UIViewController {
             badgeLabel.bottomAnchor.constraint(equalTo: badge.bottomAnchor, constant: -edge),
         ])
 
-        guard let pdf = CGPDFDocument(document.file.url as CFURL) else { return fail(locked: false) }
+        // CoreGraphics parses the file in the app's own process, and a broken or crafted file can stop
+        // the app in there (docs/engine.md, PDFs). The marker goes to disk first, so the next launch
+        // knows which document did it.
+        PDFOpeningMarker.write(PDFOpening(tab: tabID, url: document.address, isPrivate: isPrivate))
+        isMarked = true
+        guard let provider = document.file.dataProvider, let pdf = CGPDFDocument(provider) else {
+            return fail(.unreadable)
+        }
         // A file encrypted only against changes opens with the empty password.
-        if !pdf.isUnlocked, !pdf.unlockWithPassword("") { return fail(locked: true) }
-        guard pdf.numberOfPages > 0 else { return fail(locked: false) }
+        if !pdf.isUnlocked, !pdf.unlockWithPassword("") { return fail(.locked) }
+        guard pdf.numberOfPages > 0 else { return fail(.unreadable) }
+        guard pdf.numberOfPages <= PDFResponse.maximumPages else { return fail(.tooManyPages) }
         self.pdf = pdf
         pageCount = pdf.numberOfPages
         documentTitle = PDFTitle.display(
@@ -136,9 +162,22 @@ final class PDFReaderViewController: UIViewController {
         pageView.layer.shadowColor = Theme.cgColor(.shadowChrome, for: traitCollection)
     }
 
-    private func fail(locked: Bool) {
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        unmark()
+    }
+
+    /// CoreGraphics is done with the file without stopping the app: it drew a page or refused it.
+    private func unmark() {
+        guard isMarked else { return }
+        isMarked = false
+        PDFOpeningMarker.clear()
+    }
+
+    private func fail(_ failure: Failure) {
+        unmark()
         // After this pass: the browser takes the reader away in answer.
-        DispatchQueue.main.async { [actions] in actions.failed(locked) }
+        DispatchQueue.main.async { [actions] in actions.failed(failure) }
     }
 
     /// The document's own title, from its information dictionary.
@@ -208,6 +247,7 @@ final class PDFReaderViewController: UIViewController {
         let start = CGPoint(x: (surface.bounds.width - size.width) / 2, y: 0)
         let origin = PDFPageLayout.clampedOrigin(start, content: size, bounds: surface.bounds.size)
         pageView.frame = CGRect(origin: origin, size: size)
+        unmark()
     }
 
     /// The title and page show on opening and after each turn, then fade, so the page is the hero.

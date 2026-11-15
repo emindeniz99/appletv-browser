@@ -24,11 +24,18 @@ public enum PDFResponse {
         case leave
     }
 
-    /// The largest file the reader downloads: 100 MB. The TV has no place to keep a file and no
-    /// way to show a download's progress but the toolbar's bar, and tvOS may purge an app's
-    /// temporary files under storage pressure. Most documents a person reads on a TV are a few
-    /// MB; a scanned book can pass 100 MB, and it would take minutes on the TV's network.
-    public static let maximumBytes: Int64 = 100 * 1024 * 1024
+    /// The largest file the reader downloads: 30 MB (100 MB until 2026-11-15). What a person reads
+    /// on a TV (a menu, a ticket, a paper, a manual) is a few MB; a scanned book can pass 30 MB, and
+    /// it would take a long time on the TV's network. CoreGraphics parses the file in the app's own
+    /// process, so the less of a stranger's file it walks the better; the cap does not make a
+    /// crafted file safe (a crashing file is a few hundred bytes), it bounds the memory and the time.
+    public static let maximumBytes: Int64 = 30 * 1024 * 1024
+
+    /// The most pages the reader opens: 1,000. The remote turns one page per press, so a longer
+    /// document is not read on a TV; a long book is 500 to 1,000 pages. A page count far past that
+    /// (CoreGraphics reads it from the file's own page tree) is more often a broken or crafted file
+    /// than a document.
+    public static let maximumPages = 1000
 
     /// Types that say PDF, the official one and the ones servers still send.
     static let pdfTypes: Set<String> = [
@@ -78,15 +85,6 @@ public enum PDFResponse {
             return true
         }
         return false
-    }
-
-    /// True when the file names a document catalog: `/Root` (in a trailer or a cross-reference
-    /// stream's dictionary, which are never compressed) or `/Catalog` (the catalog itself, which a
-    /// reader finds by scanning when the trailer is gone). In the tvOS 27.2 simulator CoreGraphics
-    /// stops the app instead of answering nil for a file it cannot make a document of (a
-    /// `%PDF-` header and nothing usable, 2026-11-15); a file without either never reaches it.
-    public static func namesCatalog(_ data: Data) -> Bool {
-        data.range(of: Data("/Root".utf8)) != nil || data.range(of: Data("/Catalog".utf8)) != nil
     }
 
     /// The type without parameters, in lower case.
@@ -232,5 +230,38 @@ public struct PDFPlaces: Equatable, Sendable {
         pages[key] = max(page, 0)
         order.append(key)
         while order.count > Self.maxEntries { pages[order.removeFirst()] = nil }
+    }
+}
+
+/// The crash marker (docs/engine.md, PDFs): written just before CoreGraphics parses a file and
+/// removed once the first page has drawn, or once CoreGraphics has refused the file. A marker
+/// found at launch means the last run ended inside CoreGraphics, so the tab that opened it does
+/// not open that document again. A private tab's marker names neither the tab nor the document:
+/// private tabs do not come back after a launch, and nothing on disk may name their sites.
+public struct PDFOpening: Codable, Equatable, Sendable {
+    /// The tab, nil for a private one.
+    public let tab: UUID?
+    /// The document, as `PDFPlaces.key`; nil for a private tab.
+    public let document: String?
+
+    public init(tab: UUID, url: URL, isPrivate: Bool) {
+        self.tab = isPrivate ? nil : tab
+        self.document = isPrivate ? nil : PDFPlaces.key(for: url)
+    }
+
+    public var isPrivate: Bool { tab == nil }
+
+    /// Whether this marker names `url` in `tab`: the document that stopped the app there.
+    public func names(tab: UUID, url: URL) -> Bool {
+        self.tab == tab && document == PDFPlaces.key(for: url)
+    }
+
+    public func encoded() -> Data {
+        (try? JSONEncoder().encode(self)) ?? Data()
+    }
+
+    /// The marker in `data`, nil for none or one that cannot be read.
+    public static func decoded(_ data: Data?) -> PDFOpening? {
+        data.flatMap { try? JSONDecoder().decode(PDFOpening.self, from: $0) }
     }
 }
