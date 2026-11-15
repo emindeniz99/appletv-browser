@@ -396,10 +396,17 @@ final class BrowserWebView: UIView {
         set { engine.customUserAgent = newValue }
     }
 
-    /// The user agent the page's requests carry: the custom one, else WebKit's own; nil when
-    /// this WebKit does not say.
-    var userAgentInUse: String? {
-        engine.customUserAgent ?? engine.userAgentInUse
+    /// The user agent the page's requests carry, for requests the app makes for the page (the
+    /// native player, subtitles, `GM_xmlhttpRequest`): the custom one, else what the page reads
+    /// as `navigator.userAgent`, else WebKit's `_userAgent`; nil when none says. WebKit's own
+    /// agent is the page's, not `_userAgent`: on tvOS 27.2 that answers an iPad string
+    /// ("iPad; CPU iPhone OS 18_6 ... Mobile/15E148") while every request of the page carries
+    /// the Mac one, since WebKit picks the desktop content mode per navigation (measured
+    /// 2026-11-15).
+    func userAgentInUse() async -> String? {
+        if let customUserAgent { return customUserAgent }
+        if let read = await evaluate("navigator.userAgent"), !read.isEmpty { return read }
+        return engine.userAgentInUse.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
@@ -1023,6 +1030,16 @@ final class BrowserWebView: UIView {
                 privacy.globalPrivacyControlEnabled = delegate.sendsGlobalPrivacyControl
             }
             if allow { applySitePrivacy(to: preferences, for: action) }
+            // navigator.platform as the Safari the agent names says it ("iPhone" with the iPhone
+            // agent); `decide` has already set the agent this navigation sends. Main frame only: for a
+            // subframe navigation that carried it, WebKit raised an NSException in the decision
+            // handler and the app ended (UserAgentTests, 2026-11-15). Frames take the page's.
+            if allow, isMain, WebKitRuntime.canSetNavigatorPlatform, let owner,
+                let platform = SafariAgent.navigatorPlatform(for: owner.customUserAgent),
+                let page = preferences as? WebKitWebpageNavigatorPlatform
+            {
+                page.setCustomNavigatorPlatform(platform)
+            }
             decisionHandler(allow ? 1 : 0, preferences)
         }
 

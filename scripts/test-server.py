@@ -135,6 +135,7 @@ def index(handler, query):
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
+            ("/agent", "What the browser says it is: navigator.userAgent, platform, maxTouchPoints, userAgentData and the User-Agent and Client Hints headers, in the page and in another origin's frame"),
             ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
             ("/hover", "Hover: a CSS menu, a mouseenter menu, a tooltip, a player whose controls show on mousemove, and another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
@@ -3057,6 +3058,60 @@ def trusted_click_frame(handler, query):
     )
 
 
+AGENT_SCRIPT = """
+(function() {
+  var where = WHERE;
+  function media(q) { return matchMedia(q).matches ? '1' : '0'; }
+  var seen = {
+    where: where, ua: navigator.userAgent, platform: navigator.platform,
+    touch: String(navigator.maxTouchPoints), appVersion: navigator.appVersion, vendor: navigator.vendor,
+    uad: 'userAgentData' in navigator ? 'present' : 'absent', ontouch: 'ontouchstart' in window ? '1' : '0',
+    coarse: media('(pointer: coarse)'), hover: media('(hover: hover)')
+  };
+  var query = Object.keys(seen).map(function(k) { return k + '=' + encodeURIComponent(seen[k]); }).join('&');
+  fetch('/agent/report?' + query);
+  var out = document.getElementById('out');
+  if (out) { out.textContent = Object.keys(seen).map(function(k) { return k + ': ' + seen[k]; }).join('\\n'); }
+})();
+"""
+
+
+def agent_headers(handler):
+    """The User-Agent a request carried, and every Client Hints header (Sec-CH-UA...) on it."""
+    hints = {k.lower(): v for k, v in handler.headers.items() if k.lower().startswith("sec-ch-")}
+    return {"header": handler.headers.get("User-Agent") or "", "hints": json.dumps(hints, sort_keys=True)}
+
+
+@route("/agent")
+def agent(handler, query):
+    # What the browser says it is (docs/engine.md, User agent). The page and a frame from the
+    # server's other name (another origin) each report navigator.userAgent, platform,
+    # maxTouchPoints, appVersion, vendor, whether navigator.userAgentData exists (Safari has none),
+    # and the pointer media queries; the report request carries the User-Agent header and any
+    # Client Hints, which the page's Accept-CH asks for (Safari sends none). The document request's
+    # own headers are kept too (where=document). GET /agent/state returns what arrived, ?reset=1
+    # empties it. BrowserUITests' UserAgentTests read it.
+    STATE.setdefault("agent", []).append({"where": "document", **agent_headers(handler)})
+    port = handler.server.server_port
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><title>User agent</title><style>"
+        "body{font:26px -apple-system,sans-serif;margin:60px 160px;background:#fff}"
+        "pre{white-space:pre-wrap;font-size:22px}iframe{width:1500px;height:330px;border:4px solid #888}"
+        "</style></head><body><h1>User agent</h1><pre id=out></pre>"
+        f'<iframe src="//{other_host(handler)}:{port}/agent-frame"></iframe>'
+        f"<script>{AGENT_SCRIPT.replace('WHERE', json.dumps('main'))}</script></body></html>"
+    )
+
+
+@route("/agent-frame")
+def agent_frame(handler, query):
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>body{margin:8px;font:20px sans-serif}"
+        "pre{white-space:pre-wrap}</style></head><body><b>Frame from another origin</b><pre id=out></pre>"
+        f"<script>{AGENT_SCRIPT.replace('WHERE', json.dumps('frame'))}</script></body></html>"
+    )
+
+
 HOVER_SCRIPT = """
 var where = WHERE, log = {}, last = '';
 function mark(name, e) {
@@ -3883,6 +3938,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/agent/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
+            STATE.setdefault("agent", []).append(entry)
+            return self.send(204, "")
+        if url.path == "/agent/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("agent", None)
+            return self.send(200, json.dumps(STATE.get("agent", [])), "application/json")
         if url.path == "/hover/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
             STATE.setdefault("hover", {})[entry.get("where", "?")] = entry
@@ -4066,6 +4129,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, page("Not found", ""))
         if url.path == "/cookie-probe":
             return self.send(200, handler(self, parse_qs(url.query)), headers=[("Set-Cookie", "wbprobe=1; Path=/")])
+        if url.path == "/agent":
+            # Asks for the Client Hints a browser that has them would send on the report request.
+            hints = "Sec-CH-UA, Sec-CH-UA-Mobile, Sec-CH-UA-Platform, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List"
+            return self.send(200, handler(self, parse_qs(url.query)), headers=[("Accept-CH", hints)])
         if url.path == "/pdf" and parse_qs(url.query).get("signin", [""])[0] == "1":
             cookie = f"{SESSION_COOKIE}=reader; Max-Age={THIRTY_DAYS}; Path=/; HttpOnly; SameSite=Lax"
             return self.send(200, handler(self, parse_qs(url.query)), headers=[("Set-Cookie", cookie)])

@@ -32,21 +32,17 @@ public enum UserAgentMode: String, CaseIterable, Identifiable, Codable, Sendable
         }
     }
 
-    /// The header the engine sends, or nil for WebKit's own (a Mac Safari string without a
-    /// version on tvOS).
-    public var userAgent: String? {
+    /// The header the engine sends, or nil for WebKit's own (Apple TV). Safari's version is the
+    /// running system's (`SafariAgent.running`).
+    public var userAgent: String? { userAgent(safariVersion: SafariAgent.running) }
+
+    /// The header for Safari `safariVersion` ("27.2"); nil for Apple TV, which sends WebKit's own.
+    public func userAgent(safariVersion: String) -> String? {
         switch self {
-        case .desktop:
-            return
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-        case .iPad:
-            return
-                "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-        case .iPhone:
-            return
-                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-        case .appleTV:
-            return nil
+        case .desktop: return SafariAgent.mac(version: safariVersion)
+        case .iPad: return SafariAgent.iOS(device: "iPad", system: "CPU OS", version: safariVersion)
+        case .iPhone: return SafariAgent.iOS(device: "iPhone", system: "CPU iPhone OS", version: safariVersion)
+        case .appleTV: return nil
         }
     }
 
@@ -58,6 +54,55 @@ public enum UserAgentMode: String, CaseIterable, Identifiable, Codable, Sendable
         case .desktop, .appleTV: return SiteUserAgent.needsMobile(url) ? .iPhone : self
         case .iPad, .iPhone: return self
         }
+    }
+}
+
+/// Safari's user agent strings, built the way Safari 26 and later builds them (docs/engine.md,
+/// User agent). Only the version comes from the running system; everything else Safari keeps
+/// frozen on purpose, so it is frozen here too.
+public enum SafariAgent {
+    /// Frozen by Safari since macOS 11 (WebKit bug 217364): every Mac says 10.15.7.
+    public static let macOS = "Intel Mac OS X 10_15_7"
+    /// Frozen for years (WebKit bug 278284 calls it old and frozen): the real WebKit build
+    /// (8625.2.8.13.1 in tvOS 27.2) is never in the string.
+    public static let webKit = "605.1.15"
+    /// The iOS version iOS Safari 26 and later reports whatever the system is: 18_6 in 26.0,
+    /// 18_6_2 from 26.1 (WebKit bug 298473), 18_7 in iOS 27.2 Safari (measured 2026-11-15). The
+    /// tvOS 27.2 WebKit's own string says 18_6, so this cannot be read from WebKit.
+    public static let iOSVersion = "18_7"
+    /// iOS Safari's frozen build and Safari tokens.
+    public static let mobileBuild = "15E148"
+    public static let mobileSafari = "604.1"
+
+    /// Safari's version on `system`: since Safari 26 (2025) it is the OS release's, so tvOS 27.2
+    /// runs Safari 27.2's WebKit. Major and minor, and the patch when there is one ("26.0.1"), as
+    /// Safari writes its own.
+    public static func version(of system: OperatingSystemVersion) -> String { system.release }
+
+    /// The running system's Safari version.
+    public static let running = version(of: ProcessInfo.processInfo.operatingSystemVersion)
+
+    /// Mac Safari's string. iPad Safari sends the same by default (Request Desktop Website).
+    public static func mac(version: String) -> String {
+        "Mozilla/5.0 (Macintosh; \(macOS)) AppleWebKit/\(webKit) (KHTML, like Gecko) Version/\(version) Safari/\(webKit)"
+    }
+
+    /// iOS Safari's string for `device` ("iPhone", "iPad"), whose system is named `system`
+    /// ("CPU iPhone OS", "CPU OS").
+    public static func iOS(device: String, system: String, version: String) -> String {
+        "Mozilla/5.0 (\(device); \(system) \(iOSVersion) like Mac OS X) AppleWebKit/\(webKit) (KHTML, like Gecko)"
+            + " Version/\(version) Mobile/\(mobileBuild) Safari/\(mobileSafari)"
+    }
+
+    /// What `navigator.platform` must say for `agent`, as that Safari says it: "iPhone" and "iPad"
+    /// for iOS Safari's strings, "MacIntel" for the Mac's (an iPad asking for desktop sites says
+    /// the same). Nil for WebKit's own string (nil or empty), which keeps WebKit's own platform.
+    public static func navigatorPlatform(for agent: String?) -> String? {
+        guard let agent, !agent.isEmpty else { return nil }
+        if agent.contains("(iPhone;") { return "iPhone" }
+        if agent.contains("(iPad;") { return "iPad" }
+        if agent.contains("(Macintosh;") { return "MacIntel" }
+        return nil
     }
 }
 
@@ -100,5 +145,13 @@ public enum SiteUserAgent {
         case .backForward, .reload, .formResubmitted: return .change
         case .linkActivated, .formSubmitted, .other: return method == "GET" ? .changeAndRestart : .change
         }
+    }
+}
+
+extension OperatingSystemVersion {
+    /// "27.2", or "26.0.1" with a patch.
+    fileprivate var release: String {
+        let base = "\(majorVersion).\(minorVersion)"
+        return patchVersion > 0 ? "\(base).\(patchVersion)" : base
     }
 }

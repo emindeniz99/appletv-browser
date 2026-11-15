@@ -4096,7 +4096,7 @@ final class BrowserViewController: UIViewController {
             .video,
             "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
                 + "\(cookies.count) cookies")
-        let userAgent = tab.webView?.userAgentInUse
+        let userAgent = await tab.webView?.userAgentInUse()
         var headers = referrer.value.map { ["Referer": $0] } ?? [:]
         // AVPlayer would carry the Referer through a redirect to another host (`MediaRedirects`):
         // that host's address is played instead, without it.

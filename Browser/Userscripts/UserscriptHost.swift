@@ -302,10 +302,12 @@ enum UserscriptHost {
     ) {
         let key = "\(handler)#\(request.id)"
         let isPrivate = webView.isPrivate
-        let agent = webView.customUserAgent
         let world = world(of: record.id, script.metadata)
         tasks[key] = Task {
             let answer: String
+            // The page's own agent, as the browser's own request would carry (Apple TV mode
+            // included, which sets none).
+            let agent = await webView.userAgentInUse()
             do {
                 guard
                     await mayReach(

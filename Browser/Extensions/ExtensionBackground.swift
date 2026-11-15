@@ -126,6 +126,8 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
         controller.add(self, name: Self.handlerName)
         let engine = webViewClass.init(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
         engine.navigationDelegate = self
+        // The browser's agent, as an extension in Safari sees Safari's (docs/engine.md, User agent).
+        engine.customUserAgent = BrowserSettings.shared.userAgentMode.userAgent
         self.engine = engine
         // WebKit throttles a web view that is in no window; one point, transparent, in the window.
         if let view = engine as? UIView {

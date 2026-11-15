@@ -104,3 +104,70 @@ import Testing
             SiteUserAgent.decide(current: mobile, wanted: desktop, kind: .formSubmitted, httpMethod: "POST") == .change)
     }
 }
+
+/// The strings must be the ones Safari of the same WebKit sends, or sites treat the browser as another one:
+/// until 2026-11-15 they said Safari 18.0 while the engine was Safari 27.2's, an old browser to any site that
+/// reads the version. The version follows the system; the parts Safari freezes stay frozen.
+@Suite struct SafariAgentTests {
+    private func system(_ major: Int, _ minor: Int, _ patch: Int = 0) -> OperatingSystemVersion {
+        OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: patch)
+    }
+
+    @Test(
+        "Safari's version is the system's release, as Safari 26 and later number it",
+        arguments: [((27, 2, 0), "27.2"), ((26, 0, 0), "26.0"), ((26, 0, 1), "26.0.1"), ((28, 1, 3), "28.1.3")])
+    func versionFollowsTheSystem(release: (Int, Int, Int), expected: String) {
+        #expect(SafariAgent.version(of: system(release.0, release.1, release.2)) == expected)
+    }
+
+    @Test("The running version is this system's, not a constant")
+    func runningIsThisSystem() {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        #expect(SafariAgent.running.hasPrefix("\(os.majorVersion).\(os.minorVersion)"))
+        for mode in UserAgentMode.allCases {
+            guard let agent = mode.userAgent else { continue }
+            #expect(agent.contains("Version/\(SafariAgent.running) "), "\(mode): \(agent)")
+            #expect(!agent.contains("Version/18.0"), "\(mode) still claims Safari 18.0")
+        }
+    }
+
+    /// Mac Safari 27.2's string, character for character: macOS frozen at 10_15_7, WebKit and Safari tokens at
+    /// 605.1.15. iPad Safari sends the same by default.
+    @Test("Desktop is Mac Safari's string for the running version")
+    func desktop() {
+        #expect(
+            UserAgentMode.desktop.userAgent(safariVersion: "27.2")
+                == "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+        )
+    }
+
+    /// iOS 27.2 Safari's strings: the iOS version frozen at 18_7 (measured in the iOS 27.2 simulator), the
+    /// real Safari version, the frozen Mobile/15E148 and Safari/604.1.
+    @Test("iPhone and iPad are iOS Safari's strings for the running version")
+    func mobile() {
+        #expect(
+            UserAgentMode.iPhone.userAgent(safariVersion: "27.2")
+                == "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+        )
+        #expect(
+            UserAgentMode.iPad.userAgent(safariVersion: "27.2")
+                == "Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+        )
+    }
+
+    @Test("Apple TV sends WebKit's own agent")
+    func appleTV() {
+        #expect(UserAgentMode.appleTV.userAgent(safariVersion: "27.2") == nil)
+    }
+
+    /// A page that reads an iPhone in the string and "MacIntel" in navigator.platform sees a browser that lies;
+    /// WebKit on tvOS says MacIntel whatever the string (measured 2026-11-15).
+    @Test("navigator.platform says what that Safari says for each mode's string")
+    func platform() {
+        #expect(SafariAgent.navigatorPlatform(for: UserAgentMode.iPhone.userAgent) == "iPhone")
+        #expect(SafariAgent.navigatorPlatform(for: UserAgentMode.iPad.userAgent) == "iPad")
+        #expect(SafariAgent.navigatorPlatform(for: UserAgentMode.desktop.userAgent) == "MacIntel")
+        #expect(SafariAgent.navigatorPlatform(for: UserAgentMode.appleTV.userAgent) == nil)
+        #expect(SafariAgent.navigatorPlatform(for: "") == nil)
+    }
+}

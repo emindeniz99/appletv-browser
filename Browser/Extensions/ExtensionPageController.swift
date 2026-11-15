@@ -141,6 +141,8 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
         configuration.allowsInlineMediaPlayback = true
         let engine = webViewClass.init(frame: .zero, configuration: configuration)
         engine.navigationDelegate = self
+        // The browser's agent, as an extension in Safari sees Safari's (docs/engine.md, User agent).
+        engine.customUserAgent = BrowserSettings.shared.userAgentMode.userAgent
         if TestMode.inspectable { engine.setInspectable?(true) }
         self.engine = engine
         engineView = engine as? UIView
