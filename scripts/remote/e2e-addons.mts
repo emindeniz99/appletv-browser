@@ -64,6 +64,16 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
   const loadOf = (text: string) => /^Add-ons (\d+) /.exec(text)?.[1] ?? null;
   /** Waits until the page on the TV shows `token` (`script=v1`, `css=rgb(0,128,0)`). */
   const shows = async (token: string, ms = 10000) => !!(await watcher.until(() => title().includes(token), ms));
+  /** Loads the page until it shows `token`, three times at most: right after the TV's sheet
+   *  closed, the TV can still refuse the reload as `busy`, and the page keeps the old load. */
+  const loadUntil = async (token: string) => {
+    for (let i = 0; i < 3; i++) {
+      await load();
+      if (await shows(token, 5000)) return true;
+      await sleep(1000);
+    }
+    return false;
+  };
   const tvPage = `${origin}/addons`;
   /** Loads /addons again in the tab on screen and waits for the new document's first report. */
   const load = async () => {
@@ -110,15 +120,11 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
   /** Presses the sheet's `id` on the TV with its remote: Down (`down`) or Up until it has focus,
    *  then Select. The sheet opens with focus on its first button, Install. */
   const remote = async (id: string, down: boolean) => {
-    const read = async () => {
-      const answer = watcher.next((m: Message) => m.t === 'ui', 8000);
-      watcher.send({ t: 'ui' });
-      return String((await answer)?.text ?? '');
-    };
-    // The sheet's buttons appear once it has read the script.
-    await agent({ t: 'ui' }, (text) => text.includes(`[${id}]`));
-    for (let i = 0; i < 8; i++) {
-      if ((await read()).includes(`focus: [${id}]`)) {
+    // The sheet's buttons appear once it has read the script, and focus lands on one of them
+    // (Cancel); a key sent before that moves focus off the buttons, into the rows below.
+    await agent({ t: 'ui' }, (text) => /focus: \[tvOnly\.installSheet\./.test(text));
+    for (let i = 0; i < 6; i++) {
+      if ((await readUI()).includes(`focus: [${id}]`)) {
         axe('40');
         return true;
       }
@@ -126,6 +132,11 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
       await sleep(400);
     }
     return false;
+  };
+  const readUI = async () => {
+    const answer = watcher.next((m: Message) => m.t === 'ui', 8000);
+    watcher.send({ t: 'ui' });
+    return String((await answer)?.text ?? '');
   };
   /** Waits until the TV's sheet has gone from the screen: while it closes, the TV still refuses
    *  the phones' commands (`busy`), a reload of the test page included. */
@@ -199,8 +210,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     await click('#addOnStatusClose');
     if (!script) return;
     await sheetGone();
-    await load();
-    check('it runs on the test page from the next load', await shows('script=v1'), title());
+    check('it runs on the test page from the next load', await loadUntil('script=v1'), title());
 
     // Off and on.
     await page.until(`$live('[data-script="${script.id}"]')`, 5000);
@@ -234,8 +244,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     check('Save Changes with the TV\'s remote saves it, marked edited',
       pressedSave && saved !== null && ours(editedList)?.edited === true);
     await sheetGone();
-    await load();
-    check('the edited code runs on the test page from the next load', await shows('script=v2'), title());
+    check('the edited code runs on the test page from the next load', await loadUntil('script=v2'), title());
     // Adding a host it may reach goes to the sheet as well; Cancel there changes nothing.
     const withHost = code.replace("var wbPhoneMark = 'v1'", "var wbPhoneMark = 'v3'")
       .replace('// @grant        none', '// @grant        none\n// @connect      api.example');
@@ -246,9 +255,9 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     const pressedCancel = await remote('tvOnly.installSheet.cancel', true);
     const cancelled = await page.until("$live('#addOnStatus[data-phase=closed]')", 10000);
     await sheetGone();
-    await load();
     check('Save with a new @connect host opens the TV\'s sheet; Cancel there keeps the code as it was',
-      asks !== null && pressedCancel && cancelled !== null && await shows('script=v2'), title());
+      asks !== null && pressedCancel && cancelled !== null && await loadUntil('script=v2'),
+      `asked ${asks !== null}, Cancel pressed ${pressedCancel}, closed ${cancelled !== null}; ${title()}`);
     await click('#addOnStatusClose');
 
     // Site CSS, applied to the open page at once.
