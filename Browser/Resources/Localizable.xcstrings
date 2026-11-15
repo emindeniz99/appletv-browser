@@ -5308,6 +5308,16 @@
         }
       }
     },
+    "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfada, tıklama dörtgenine hafifçe dokunmak basmakla aynı işi yapar. Kaydırmanın, bir basışın ya da başka bir dokunuşun hemen ardından gelen dokunuş bir şey yapmaz."
+          }
+        }
+      }
+    },
     "Once the page is ready" : {
       "localizations" : {
         "tr" : {
@@ -7566,6 +7576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sitenin adreslerindeki izleme kodlarını çıkarır."
+          }
+        }
+      }
+    },
+    "Tap to Click" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıklamak için Dokun"
           }
         }
       }

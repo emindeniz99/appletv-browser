@@ -260,6 +260,20 @@ Record the tvOS build (Settings > General > About) with every result.
     menu is closed, and nothing opens. Put the setting back.
     In link mode (Touch Surface > Links), the ring on the navigation link
     opens its menu and Down moves into it.
+22b. **Tap to Click.** Turn on Settings > Siri Remote > Tap to Click, then
+    on test page 16 (`/dblclick`) in Pointer mode: a light tap with the
+    thumb on the pad logs `click=1`, and a press logs one click, not two.
+    In smart focus on a page of links, a tap opens the highlighted link.
+    These must click nothing: a swipe, the thumb landing straight
+    after a swipe (most of all in smart focus, where the swipe has just put
+    the highlight on a link), a thumb resting on the clickpad, picking the
+    remote up and handing it over, and a tap right after an arrow press.
+    Taps do nothing in the toolbar, the sidebar, menus, panels and the PIN
+    pad. Note any accidental click and what the thumb did; with
+    `-WBLogPresses YES` the diagnostics log names each touch's verdict.
+    `atv.py`'s `tap` step checks the same from the Mac
+    ([`testing.md`](testing.md#touch-surface-swipes-and-clicks-pyatv)).
+    Turn the setting off again.
 
 ## Look and language
 
