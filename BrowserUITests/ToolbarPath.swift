@@ -14,6 +14,15 @@ enum ToolbarPath {
     /// and then, 2026-11-07), with focus on the address.
     @MainActor
     static func raise(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        // A menu that hangs from the toolbar (the page menu, Share) and that Back just closed is still
+        // on screen for a moment, with focus in it. A Play/Pause pressed then was lost, focus came
+        // back to the menu's button, and the next press, meant to raise the toolbar, opened the
+        // sidebar (StorageSurvivalTests, docs/bugs/2026-11-15-ui-storage-survival-play-pause-address.md).
+        let menu = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'page.' OR identifier BEGINSWITH 'share.'")).firstMatch
+        _ = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: menu)],
+            timeout: 3)
         // Already up: another Play/Pause would go on in the cycle and take it away. After a screen
         // closes over the start page UIKit first puts focus back on the toolbar control it was
         // opened from, and the app moves it to the shelves 0.35 s later
@@ -59,7 +68,9 @@ enum ToolbarPath {
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(target) is not in the sidebar", file: file, line: line)
         for _ in 0..<24 {
             if hasFocus(app, target) { break }
-            guard let from = focusedCell(app) else { break }
+            // The "N Tabs | Private N" switch lies between New Tab and the profile row and is no list
+            // row: Up from New Tab lands on one of its segments on the way to the profile.
+            guard let from = focusedCell(app) ?? focusedSwitchSegment(app) else { break }
             XCUIRemote.shared.press(target.frame.midY > from.frame.midY ? .down : .up)
             Thread.sleep(forTimeInterval: 0.3)
         }
@@ -129,6 +140,15 @@ enum ToolbarPath {
     static func focusedCell(_ app: XCUIApplication) -> XCUIElement? {
         let cell = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
         return cell.exists ? cell : nil
+    }
+
+    /// The sidebar's side switch, when one of its segments has focus (`sidebar.side.normal`,
+    /// `sidebar.side.private`).
+    @MainActor
+    static func focusedSwitchSegment(_ app: XCUIApplication) -> XCUIElement? {
+        let segment = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'sidebar.side.'")).firstMatch
+        return segment.exists ? segment : nil
     }
 
     @MainActor

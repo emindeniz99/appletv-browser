@@ -501,12 +501,15 @@ FilterLists.com as a third catalog waits until people ask for it.
 
 Decided on 2026-11-08, for later (owner):
 
-- **Double press Play/Pause opens the menu while media plays.** On the
-  Apple TV a press over playing page media never reaches the app (it
-  becomes a MediaRemote command for WebKit's player), so the old "hold"
-  cannot work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
+- **Double press Play/Pause raises the toolbar while media plays.** On
+  the Apple TV a press over playing page media never reaches the app (it
+  becomes a MediaRemote command for WebKit's player), so the hold cannot
+  work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
   Catch the commands in the page through `navigator.mediaSession`
-  handlers; two within about half a second open the menu.
+  handlers; two within about half a second raise the toolbar (the menu
+  this item first named is gone since stage 6d). The simulator shows the
+  same routing in most launches (31 of 37 on 2026-11-15), so it can be
+  built and tested there before the TV.
 - **Open on TV Shortcut distribution.** For now each person builds the
   Shortcut from the recipe the panel shows (no iCloud link configured,
   `OPEN_ON_TV_SHORTCUT_URL` empty, nothing signed or shared). An iCloud
@@ -712,7 +715,9 @@ smart focus (step 14).
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
-- The full check leaves out five UI test classes (`LinkModeTests`,
-  `PlaybackHardening`, `StorageSurvivalTests`, `TabHistoryTests`,
-  `TrustedClickTests`); adding them costs about 12 minutes a run. Decide before
-  the full check after stage 6.
+- The full check runs every UI test class but `Monkey` and `RemotePresses`,
+  each on a fresh install (decided after the check of 2026-11-15, where
+  `StorageSurvivalTests`, left out until then, failed in a path the other
+  classes never took). From that day's logs the ten classes take about 58
+  minutes of test time; the seven added ones about 21 of them
+  ([`testing.md`](testing.md#the-milestone-check)).

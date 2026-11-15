@@ -7,25 +7,40 @@
 # (test-without-building, under the native-tests lock): pass --build after changing the app or
 # the tests. The script starts this checkout's test server on a free port for the run, passes it
 # as TEST_RUNNER_WB_SERVER, and stops it afterwards (unless TEST_RUNNER_WB_SERVER is already set).
-# TEST_RUNNER_* variables reach the tests as usual. WB_UI_TIMEOUT (seconds, default 1800) bounds the
-# test run; the milestone check raises it, since its classes together outgrew 1800 s (2026-11-14).
+# TEST_RUNNER_* variables reach the tests as usual.
+#
+# Each class starts on a fresh install: before it, the script uninstalls the app with its data,
+# resets the simulator's keychain and privacy grants (as a pool claim does) and installs the build
+# again, then runs that class's tests in one xcodebuild run. A class that failed halfway can leave
+# state behind (a PIN-locked profile once made the next two classes fail in full, 36 false
+# failures: docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md). Every class runs even
+# after one failed; the exit status is non-zero when any did. --keep-install runs everything in one
+# xcodebuild run on the installed app, as before. WB_UI_TIMEOUT (seconds, default 1800) bounds
+# each run; FocusTransitions alone took about 1700 s on 2026-11-15.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
 derived="$work/DerivedData/$(basename "$root")"
-usage="usage: mise run ui:only -- --sim <udid> [--build] [--release] <Class>[/<test>] ..."
+usage="usage: mise run ui:only -- --sim <udid> [--build] [--release] [--keep-install] <Class>[/<test>] ..."
 
 sim=""
 build=0
+fresh=1
 config=Debug
+classes=()
 only=()
 while [ $# -gt 0 ]; do
     case "$1" in
     --sim) sim=$2; shift ;;
     --build) build=1 ;;
     --release) config=Release ;;
+    --keep-install) fresh=0 ;;
     -*) echo "unknown option: $1" >&2; echo "$usage" >&2; exit 2 ;;
-    *) only+=("-only-testing:BrowserUITests/$1") ;;
+    *)
+        only+=("$1")
+        class=${1%%/*}
+        case " ${classes[*]-} " in *" $class "*) ;; *) classes+=("$class") ;; esac
+        ;;
     esac
     shift
 done
@@ -71,5 +86,41 @@ TEST_RUNNER_WB_REMOTE_PORT_BASE=$(bun "$root/scripts/sim/ports.mts" "$sim")
 export TEST_RUNNER_WB_REMOTE_PORT_BASE
 
 limit=${WB_UI_TIMEOUT:-1800}
-devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" "$limit" -- \
-    timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${only[@]}"
+# `<names>`: runs those tests in one xcodebuild run under the native-tests lock.
+run_tests() {
+    local args=() name
+    for name in "$@"; do args+=("-only-testing:BrowserUITests/$name"); done
+    devlock run native-tests "ui:only $* ($(basename "$root"))" "$limit" -- \
+        timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${args[@]}"
+}
+
+if [ "$fresh" = 0 ]; then
+    run_tests "${only[@]}"
+    exit
+fi
+
+app="$derived/Build/Products/$config-appletvsimulator/Browser.app"
+bundle=$("$root/scripts/bundle-id.sh")
+summary=()
+failed=0
+for class in "${classes[@]}"; do
+    names=()
+    for name in "${only[@]}"; do
+        if [ "${name%%/*}" = "$class" ]; then names+=("$name"); fi
+    done
+    echo "== $class: a fresh install"
+    xcrun simctl terminate "$sim" "$bundle" >/dev/null 2>&1 || true
+    xcrun simctl uninstall "$sim" "$bundle"
+    xcrun simctl keychain "$sim" reset
+    xcrun simctl privacy "$sim" reset all
+    xcrun simctl install "$sim" "$app"
+    started=$(date +%s)
+    if run_tests "${names[@]}"; then
+        summary+=("ok      $class ($(($(date +%s) - started)) s)")
+    else
+        summary+=("FAILED  $class ($(($(date +%s) - started)) s)")
+        failed=1
+    fi
+done
+if [ ${#classes[@]} -gt 1 ]; then printf '%s\n' "${summary[@]}"; fi
+exit $failed
