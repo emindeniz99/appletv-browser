@@ -420,8 +420,8 @@ struct PinPadView: View {
 
 /// A key's face. The keys are the system's bordered buttons, as the error screen's: a grey fill at
 /// rest and a white platter when focused (the glass keys were white on white in Light, 1.12:1). The
-/// label turns dark with the platter, with `ChromeButtonLabel`'s timing; at rest it is `primary`
-/// (stage 7 audit, L11, and its review).
+/// label turns dark with the platter at once and back over 0.35 s as it fades; at rest it is
+/// `primary` (stage 7 audit, L11, and its review).
 private struct PinKeyLabel<Content: View>: View {
     let content: Content
     @Environment(\.isFocused) private var isFocused

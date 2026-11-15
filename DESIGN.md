@@ -542,7 +542,8 @@ The canvas is 1920 × 1080 points.
 
 - **Safe area: 60 pt top and bottom, 80 pt left and right.** Nothing you
   must read or focus sits outside it. Backdrops and the web page bleed to
-  the edge. Today the menu's address bar runs from x 42 to 1878.
+  the edge. The old Play/Pause menu's address bar ran from x 42 to 1878
+  (the menu went in stage 6d).
 - **Grid: 40 pt between columns, 100 pt between shelves.** The 100 points
   leave room for a focused card to grow and for the shelf title.
 - **Column widths** (Apple's, for 1760 pt of content): 2 columns 860,

@@ -111,7 +111,7 @@ import Testing
 
     @Test("The agent's raw commands stay agent-only, round 2 or not")
     func agentStaysAgentOnly() {
-        #expect(RemoteCommand(["t": "press", "id": "menu.settings"]) == nil)
+        #expect(RemoteCommand(["t": "press", "id": "sidebar.settings"]) == nil)
         #expect(RemoteCommand(["t": "key", "key": "menu"]) == nil)
         #expect(RemoteCommand(["t": "ui"]) == nil)
     }

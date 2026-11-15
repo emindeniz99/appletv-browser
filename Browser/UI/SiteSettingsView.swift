@@ -512,8 +512,10 @@ struct WebsiteSettingsView: View {
     var body: some View {
         Form {
             if items.isEmpty {
-                Text("No website has settings of its own. Choose them in This Site, in the menu over a page.")
-                    .foregroundStyle(Theme.color(.secondary))
+                Text(
+                    "No website has settings of its own. Choose them in Website Settings, in the page menu over a page."
+                )
+                .foregroundStyle(Theme.color(.secondary))
             }
             ForEach(items) { item in
                 if let url = WebsiteSettingsIndex.url(forSite: item.site) {

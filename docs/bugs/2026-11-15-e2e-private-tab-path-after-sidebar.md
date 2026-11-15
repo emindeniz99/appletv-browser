@@ -1,6 +1,6 @@
 # The phone e2e's private-tab checks fail since the sidebar merge
 
-Status: open
+Status: fixed (4bdf029)
 
 Since the sidebar branch merged (`48b9c2c`), the quick tier of
 `scripts/remote/e2e.mts` fails three checks on main in every run: three of
@@ -27,3 +27,13 @@ merge, so the failure is not caught on every run of a branch.
 Next: the branch that removes the old menu moves these paths to the
 sidebar's Private side or the toolbar; both quick tiers then pass twice in
 a row. Until then, gates on other branches run without `--e2e` and say so.
+
+Fixed on 2026-11-15 by design stage 6d, which removed the old menu: the
+test opens its private tab with New Tab's held item New Private Tab and
+closes it with All Tabs' held item Close This Tab, pressed as the rows the
+phone lists under each control (`pressHeldItem` in `e2e.mts`), and it
+checks the toolbar, the sidebar and the tab grid for the private page.
+Both quick tiers passed twice in a row on that branch (62/62 and 61/61,
+after main's last merge).
+The e2e-secure run that ended "Menu raises the toolbar" on a sidebar row
+was not seen again in those runs; nothing was changed for it.

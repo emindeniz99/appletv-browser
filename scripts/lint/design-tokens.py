@@ -39,8 +39,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOW = pathlib.Path(__file__).with_name("design-tokens.allow")
 SCANNED = ("Browser", "TopShelf")
 EXEMPT_FILES = {"Browser/UI/TVDialog.swift"}
-# Design stage 7 part B: the stage 6 chrome, still being built Dark only, and the old menu that
-# stage 6's last branch deletes. A name may not exist yet (ShareMenuView arrives with stage 6b).
+# Design stage 7 part B: the stage 6 chrome, built Dark only. The old menu's file left with it in
+# stage 6d.
 PART_B_FILES = {
     "Browser/Browser/CursorView.swift",
     "Browser/Browser/BrowserViewController.swift",
@@ -52,7 +52,6 @@ PART_B_FILES = {
     "Browser/UI/SegmentSwitch.swift",
     "Browser/UI/PageMenuView.swift",
     "Browser/UI/ShareMenuView.swift",
-    "Browser/UI/BrowserMenuView.swift",
     "Browser/UI/HintToast.swift",
 }
 

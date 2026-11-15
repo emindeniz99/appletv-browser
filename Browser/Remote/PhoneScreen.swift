@@ -3,7 +3,7 @@
 //  Browser
 //
 //  The phone remote's screen list (docs/remote.md): on a screen without the pointer (the toolbar, the
-//  menu, the start page, a panel, the tab grid, the search screen, an alert) the phone lists the screen's
+//  sidebar, the start page, a panel, the tab grid, the search screen, an alert) the phone lists the screen's
 //  controls and a tap presses one. The list is read the way agent access reads the screen
 //  (`AgentInspector.capture`); what the phone may see of it is `RemoteScreen.listing`'s rule.
 //
@@ -215,7 +215,7 @@ final class PhoneScreen {
         if let navigation = navigationController(in: top), navigation.viewControllers.count > 1 {
             navigation.popViewController(animated: true)
         } else if String(describing: type(of: top)).hasPrefix("UIHostingController<"),
-            top !== browser.menuController, let dismiss = PanelDismissals.open.last?.dismiss
+            let dismiss = PanelDismissals.open.last?.dismiss
         {
             dismiss()
         } else {

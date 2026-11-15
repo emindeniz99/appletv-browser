@@ -313,16 +313,15 @@ nonisolated final class PlaybackHardening: XCTestCase {
         return app
     }
 
-    /// Opens the native player with the menu's Play Video (a held Play/Pause over playing media
-    /// would pause it instead).
+    /// Opens the native player with the toolbar's Play Video (a held Play/Pause over playing media
+    /// raises the toolbar instead).
     @MainActor
     private func openNativePlayer(_ app: XCUIApplication) {
-        ToolbarPath.openMenu(app)
-        let slot = app.buttons["menu.context"].firstMatch
-        XCTAssertTrue(slot.waitForExistence(timeout: 5), "no Play Video in the menu")
-        moveFocus(app, to: slot)
+        ToolbarPath.raise(app)
+        let offer = app.buttons["toolbar.pageOffer"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "no Play Video in the toolbar")
+        moveFocus(app, to: offer)
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(slot.waitForNonExistence(timeout: 5), "the menu did not close for the player")
         expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
     }
 

@@ -1,6 +1,6 @@
 # Two smart focus UI tests fail on main: Select or Play/Pause goes nowhere
 
-Status: open
+Status: fixed (4bdf029)
 
 Found on `fix/hover-on-select` (2026-11-15, tvOS 27.2 simulator, a pool
 Apple TV). Both failed in each of four runs: two with that branch, one
@@ -28,3 +28,22 @@ pass on the same build.
 Next: find where focus is after Up raised the toolbar and Down came back
 on these two pages; compare with
 `docs/bugs/2026-11-15-toolbar-focus-held-on-surface.md`.
+
+Cause, found on `feat/design-stage6d` (2026-11-15): the tests' arrows
+left the page. A dump of the accessibility tree where Play/Pause raised no
+toolbar showed the sidebar open beside the toolbar, with focus in its
+list. `press(_:until:)` pressed before it checked, so in the grid test,
+with the ring already on Home, its Left was a Left at the page's leading
+edge, which opens the sidebar (design stage 6b); the later presses went to
+the sidebar and the Play/Pause cycle, not the page. The modal test's walk
+(Down, Down, Left, Up, Up, Right) met the same: Up at the top raises the
+toolbar (stage 6a) and Left at the edge opens the sidebar. A hand replay's
+diagnostics log said so at those presses ("Up at the top: the toolbar",
+"Left at the leading edge: the sidebar"). Nothing was wrong in the app.
+
+Fix (`4bdf029`, tests only): `press` returns at once when the ring is
+already where it should be, and after each press `stayOnThePage` closes
+the sidebar (Back) and lowers the toolbar (Down) if one came up, so a walk
+of the arrows stays on the page. `ToolbarPath.raise` now prints the tree
+when Play/Pause raises no toolbar.
+

@@ -153,7 +153,7 @@ description = "The monkey test in a simulator (docs/testing.md, Monkey test)"
 run = "bun scripts/monkey/run.mts"
 
 [tasks.menu-flash]
-description = "Record the menu in a simulator while focus moves; fail on buttons that flash white (docs/testing.md)"
+description = "Record the toolbar in a simulator while focus moves; fail on buttons that flash white (docs/testing.md)"
 run = "python -I scripts/ui/menu-flash.py"
 
 [tasks.vectors]

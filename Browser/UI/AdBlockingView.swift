@@ -32,7 +32,7 @@ struct AdBlockingView: View {
                         Text("This build has no block lists. Run scripts/blocklists/build.sh and build again.")
                     } else {
                         Text(
-                            "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu."
+                            "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose Block Ads in the page menu."
                         )
                     }
                 }

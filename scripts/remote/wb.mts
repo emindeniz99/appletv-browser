@@ -9,7 +9,7 @@
 //   mise run wb -- launch ... -- -WBTestPrivate YES      with more launch arguments
 //   mise run wb -- ui [--all]                            what is on screen
 //   mise run wb -- press <identifier|label> [--nth N]    focus and activate it
-//   mise run wb -- key playpause|menu                    open the menu / close a panel
+//   mise run wb -- key playpause|menu                    the toolbar, then the sidebar / close a panel
 //   mise run wb -- move X Y                              put the page's pointer there
 //   mise run wb -- click [X Y]                           click the page (at X Y first)
 //                        (screen points, 1920 x 1080, as `ui` prints the pointer)
@@ -216,7 +216,7 @@ async function moveTo(channel: Channel, x: number, y: number): Promise<Message> 
     const at = /pointer (-?\d+),(-?\d+)/.exec(reply.text);
     if (!at) {
       channel.close();
-      fail('No pointer on this screen (the menu or a panel is open).', 1);
+      fail('No pointer on this screen (the toolbar, the sidebar or a panel is open).', 1);
     }
     const dx = x - Number(at[1]);
     const dy = y - Number(at[2]);

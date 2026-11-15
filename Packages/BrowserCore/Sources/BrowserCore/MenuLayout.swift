@@ -2,15 +2,15 @@
 //  MenuLayout.swift
 //  BrowserCore
 //
-//  The rules behind the Play/Pause menu's changing parts. The menu's buttons never move (owner,
-//  2026-11-07), so what changes lives in fixed places: one context slot at the top right, and
-//  the four tab thumbnails.
+//  The rules behind the chrome's changing parts: the page's offer in the toolbar's address field,
+//  the page menu's rows and zoom level, and the toolbar's controls. Controls never move (owner,
+//  2026-11-07): what does not apply is dimmed in its place.
 //
 
 import Foundation
 
-/// What the menu's context slot offers. The slot keeps its place when it is empty, so nothing
-/// else in the menu shifts.
+/// What the page offers in the toolbar's address field (Play Video or Send Enter). The slot keeps
+/// its width when it is empty, so nothing else in the toolbar shifts.
 public enum MenuContext: Equatable, Sendable {
     case playVideo
     case sendEnter
@@ -21,26 +21,6 @@ public enum MenuContext: Equatable, Sendable {
         if hasActiveField { return .sendEnter }
         if hasVideo { return .playVideo }
         return nil
-    }
-}
-
-/// The tabs the menu shows as thumbnails.
-public enum RecentTabs {
-    /// The menu's TABS row has room for four.
-    public static let limit = 4
-
-    /// The current tab first, then the tabs most recently used, then the newest of the rest
-    /// (tabs a launch restored have not been used yet). `used` is most recent first and may
-    /// name tabs that have closed since; `all` is in tab order, newest last.
-    public static func pick<ID: Hashable>(current: ID?, used: [ID], all: [ID], limit: Int = limit) -> [ID] {
-        let open = Set(all)
-        var picked: [ID] = []
-        let candidates = [current].compactMap { $0 } + used + all.reversed()
-        for id in candidates where open.contains(id) && !picked.contains(id) {
-            picked.append(id)
-            if picked.count == limit { break }
-        }
-        return picked
     }
 }
 
@@ -144,10 +124,8 @@ public enum ToolbarControl: String, CaseIterable, Sendable {
     /// page's offer (Play Video or Send Enter) and Reload, or Stop while loading, at its trailing end.
     case pageMenu, address, pageOffer, reload
     case share, newTab, allTabs
-    /// The old Play/Pause menu, a separate button after the toolbar until stage 6d removes the menu.
-    case more
 
-    /// The three groups inside the capsule; More stands outside it.
+    /// The three groups inside the capsule.
     public static let groups: [[ToolbarControl]] = [
         [.sidebar, .back, .forward], [.pageMenu, .address, .pageOffer, .reload], [.share, .newTab, .allTabs],
     ]
@@ -201,7 +179,7 @@ public enum ToolbarLayout {
         case .back: context.canGoBack || (context.hasOpener && !context.isStartPage)
         case .forward: context.canGoForward
         case .pageMenu: !context.isStartPage && context.hasSite
-        case .address, .newTab, .allTabs, .more: true
+        case .address, .newTab, .allTabs: true
         case .pageOffer: !context.isStartPage && context.offer != nil
         case .reload: !context.isStartPage
         case .share: context.hasShare && !context.isStartPage

@@ -82,7 +82,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// it. The browser covers the page with the error screen while it is set
     /// (`BrowserViewController.syncContent`).
     private(set) var failure: PageFailure?
-    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// The page's own colour for the status capsule (`SiteColor.tint`), nil
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
     private(set) var siteColor: SiteColor?
