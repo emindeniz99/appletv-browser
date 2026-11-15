@@ -4936,6 +4936,16 @@
         }
       }
     },
+    "Next Episode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonraki Bölüm"
+          }
+        }
+      }
+    },
     "Next Match" : {
       "localizations" : {
         "tr" : {
@@ -7393,6 +7403,36 @@
         }
       }
     },
+    "Skip Ad" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklamı Atla"
+          }
+        }
+      }
+    },
+    "Skip Intro" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Girişi Atla"
+          }
+        }
+      }
+    },
+    "Skip Recap" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özeti Atla"
+          }
+        }
+      }
+    },
     "Sky" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -8139,6 +8179,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site diyor ki: “%@”"
+          }
+        }
+      }
+    },
+    "The site's button is gone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin düğmesi artık yok"
+          }
+        }
+      }
+    },
+    "The site's own button" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin kendi düğmesi"
           }
         }
       }

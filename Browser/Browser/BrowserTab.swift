@@ -926,6 +926,28 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return (candidates, top.viewport, top.scroll)
     }
 
+    /// The site's own Skip Intro, Skip Recap, Skip Ad and Next Episode controls on screen (C23),
+    /// in page coordinates, each kind once: from the main frame and its same-origin frames, and
+    /// from up to `linkFramesAsked` frames from other origins of the page's own site. Another
+    /// site's frame is an ad's creative, whose own "Skip" opens the ad, so it is never asked.
+    func pageControls() async -> [PageControl] {
+        guard
+            let top = PageControlScan(
+                json: await evaluatePointer(PageScripts.pageControls(path: nil), fallback: .client))
+        else { return [] }
+        let pageHost = (committedPage ?? url)?.host(percentEncoded: false)
+        var controls = top.controls(pageHost: pageHost, mainScroll: top.scroll)
+        for frame in top.frames.prefix(Self.linkFramesAsked) {
+            guard let (info, answer) = await runInFrame(path: frame.path, PageScripts.pageControls(path: frame.path)),
+                PageControl.accepts(frameHost: info.securityOrigin.host, pageHost: pageHost),
+                let scan = PageControlScan(json: answer)
+            else { continue }
+            controls += scan.controls(pageHost: pageHost, box: frame.box, mainScroll: top.scroll)
+        }
+        var kinds = Set<PageControl.Kind>()
+        return controls.filter { kinds.insert($0.kind).inserted }
+    }
+
     /// Puts the ring on `candidate`: its frame keeps it as the ring's element and scrolls its own
     /// scrolling boxes to show it. Answers its box in page coordinates and its name, or nil when
     /// it has gone.

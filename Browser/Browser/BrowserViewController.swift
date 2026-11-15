@@ -2979,14 +2979,42 @@ final class BrowserViewController: UIViewController {
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
+        scanPageOffers(for: tab)
     }
+
+    /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
+    /// after the menu opened: its rows join the menu's top when the answer comes, and focus stays
+    /// where it is.
+    private func scanPageOffers(for tab: BrowserTab) {
+        pageScanOffers = []
+        Task {
+            let found = await tab.pageControls().map { PageOffer.pageControl($0.kind) }
+            guard tab === currentTab, pageMenuModel != nil else { return }
+            pageScanOffers = found
+            refreshMenu()
+        }
+    }
+
+    /// The offers the last scan found, for the page menu on screen.
+    private var pageScanOffers: [PageOffer] = []
 
     /// The page menu's rows for what the page offers now, in their order (`PageOffer.ordered`).
     private func pageOfferRows(for tab: BrowserTab) -> [PageOfferRow] {
-        var offers: [PageOffer] = []
+        var offers = pageScanOffers
         if tab.stoppedRedirect != nil { offers += [.allowRedirect, .alwaysAllowRedirects] }
         return PageOffer.ordered(offers).map { offer in
             switch offer {
+            case .pageControl(let kind):
+                let title =
+                    switch kind {
+                    case .skipIntro: String(localized: "Skip Intro")
+                    case .skipRecap: String(localized: "Skip Recap")
+                    case .skipAd: String(localized: "Skip Ad")
+                    case .nextEpisode: String(localized: "Next Episode")
+                    }
+                return PageOfferRow(
+                    offer: offer, title: title, subtitle: String(localized: "The site's own button"),
+                    symbol: kind == .nextEpisode ? "forward.end.fill" : "forward.end")
             case .allowRedirect:
                 let host = tab.stoppedRedirect.map(URLResolver.displayHost) ?? ""
                 return PageOfferRow(
@@ -3003,6 +3031,18 @@ final class BrowserViewController: UIViewController {
     /// A row the page offers was pressed.
     private func runOffer(_ offer: PageOffer, in tab: BrowserTab) {
         switch offer {
+        case .pageControl(let kind):
+            Task {
+                guard let control = await tab.pageControls().first(where: { $0.kind == kind }) else {
+                    toast.show(String(localized: "The site's button is gone"))
+                    return
+                }
+                // The user's click, as Select would send it: pop-ups, redirects and the native
+                // player treat it so.
+                tab.noteUserClick()
+                _ = await tab.click(x: Double(control.point.x), y: Double(control.point.y), detail: 1)
+                Diagnostics.log(.input, "Pressed the site's \(kind.rawValue) from the page menu")
+            }
         case .allowRedirect:
             guard let target = tab.stoppedRedirect else { return }
             tab.load(target)

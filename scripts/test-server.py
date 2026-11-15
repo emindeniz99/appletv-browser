@@ -636,6 +636,35 @@ def redirect_done(handler, query):
     return page("Signed in", f"<p>Back from the provider ({kind})</p><script>{pack_report('redirects', 'landed=' + kind)};</script>")
 
 
+@route("/skip-controls")
+def skip_controls(handler, query):
+    # C23: the site's own Skip Intro and Next Episode controls, and what must not be pressed: a
+    # Skip Ad inside a frame from another site (an ad's own), a Next Episode link to another site,
+    # and a heading that only mentions the next episode. Pressing reports `pressed=<what>`.
+    port = handler.server.server_port
+    other = f"//{other_host(handler)}:{port}"
+    return page(
+        "Skip controls",
+        "<h2>Next episode airs on Friday</h2>"
+        '<div style="position:relative; width:960px; height:400px; background:#222">'
+        '<button id=intro style="position:absolute; right:30px; bottom:30px; font-size:30px" '
+        f"onclick=\"{pack_report('skip-controls', 'pressed=intro')}\">Skip Intro</button>"
+        '<button id=next style="position:absolute; left:30px; bottom:30px; font-size:30px" '
+        f"onclick=\"{pack_report('skip-controls', 'pressed=next')}\">Sonraki Bölüm 5 sn</button></div>"
+        f'<p><a href="{other}/redirect-landed?kind=ad">Next Episode</a> (a link to another site)</p>'
+        f'<iframe src="{other}/skip-ad-frame" width=480 height=160></iframe>',
+    )
+
+
+@route("/skip-ad-frame")
+def skip_ad_frame(handler, query):
+    return (
+        "<!doctype html><html><body style='margin:0;background:#fc0'>"
+        f"<button style='font-size:30px;margin:40px' onclick=\"{pack_report('skip-controls', 'pressed=ad')}\">Skip Ad</button>"
+        "</body></html>"
+    )
+
+
 @route("/player-choices")
 def player_choices(handler, query):
     # C15: a video with English and Turkish subtitles, neither shown by the page, so the player
@@ -3351,6 +3380,7 @@ class Handler(BaseHTTPRequestHandler):
             "/script-cues/report",
             "/play-native/report",
             "/redirects/report",
+            "/skip-controls/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.

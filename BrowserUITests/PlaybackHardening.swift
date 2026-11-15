@@ -447,6 +447,24 @@ nonisolated final class PlaybackHardening: XCTestCase {
         }
     }
 
+    // MARK: The site's own Skip Intro (C23)
+
+    /// The page menu offers the site's own Skip Intro and Next Episode (Turkish, with a countdown)
+    /// and presses them; not a Skip Ad in another site's frame, a link to another site, or a heading.
+    @MainActor
+    func testPageMenuPressesTheSitesSkipIntro() throws {
+        resetState()
+        let app = launch(page: "/skip-controls")
+        openPageMenu(app)
+        let intro = app.buttons["page.offer.skipIntro"].firstMatch
+        XCTAssertTrue(intro.waitForExistence(timeout: 4), "the page menu does not offer Skip Intro")
+        XCTAssertTrue(app.buttons["page.offer.nextEpisode"].exists, "Sonraki Bölüm is not offered")
+        XCTAssertFalse(app.buttons["page.offer.skipAd"].exists, "an ad frame's Skip Ad is offered")
+        moveFocus(app, to: intro)
+        XCUIRemote.shared.press(.select)
+        XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
+    }
+
     // MARK: Remembered player choices (C15)
 
     /// Turkish subtitles chosen in the player come back by themselves when the next video opens,
