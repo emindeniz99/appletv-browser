@@ -67,6 +67,8 @@
 				Resources/ClearURLs/LICENSE,
 				Resources/ClearURLs/README.md,
 				Resources/Info.plist,
+				Resources/Readability/LICENSE.md,
+				Resources/Readability/README.md,
 				Resources/Userscripts/popupblocker.LICENSE,
 				Resources/Userscripts/README.md,
 			);
