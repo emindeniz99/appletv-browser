@@ -523,8 +523,10 @@ Apple TV and pushed before the next starts. Open bugs
       h5player), with three ways back for the owner to choose from
       ([`userscript-compat.md`](userscript-compat.md#since-the-world-rule-changed-2026-11-15),
       `e8d673d`).
-    - A loopback stream proxy for Infuse is unworkable: tvOS suspends
-      the app about 31 s after Infuse comes forward (`bf710b8`).
+    - A loopback stream proxy for Infuse is unworkable: RunningBoard
+      decides to suspend the app about 31 s after Infuse comes forward
+      (read from its decisions in the simulator, which then ignores
+      them; not measured on the TV) (`bf710b8`).
     Running:
     - Seeking with Left and Right in a page's own full screen and ±10 s
       buttons in the native player (C19, C12; `feat/seeking`).
