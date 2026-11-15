@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 
 interface Filters {
-  text: string; on: boolean; status: string; failure?: { code: string; line?: number };
+  text: string; on: boolean; status: string; failure?: { code: string; line?: number }; waiting?: number;
   lists: { id: string; url: string; fetched?: number }[];
 }
 
@@ -187,16 +187,22 @@ export async function checkFilters({ page, watcher, check, sim }: {
     check('a trusted rule saved from the phone makes the TV ask "Allow Trusted Rules?", which the phone neither lists nor answers',
       asked && phoneRefused && !allowListed, `asked ${asked}, Select busy ${phoneRefused}, Allow listed ${allowListed}`);
     const pressedAllow = await remote('tvOnly.trustedRules.allow');
-    const withAllowed = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok');
+    // Converted with it: nothing waits any more (the status alone is `ok` while it still waits).
+    const withAllowed = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok' && !f.waiting);
     check('Allow with the TV\'s remote keeps the rule, and My Filters convert with it',
       pressedAllow && withAllowed?.status === 'ok',
       JSON.stringify({ status: withAllowed?.status, failure: withAllowed?.failure }));
     await save(`${rules}\n${allowed}\n${refusedRule}`);
     const askedAgain = await asking(1);
     const pressedDeny = await remote('tvOnly.trustedRules.deny');
-    const without = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok');
+    const without = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok' && !f.waiting);
+    /** What the panel shows, for a check that fails: a dialog, a toast, the box and Save. */
+    const panel = () => page.run(`return JSON.stringify({ dialog: document.querySelector('[role=alertdialog]')?.textContent ?? null,
+      toast: document.querySelector('[role=status], .toast')?.textContent ?? null,
+      box: $live('#filtersText')?.value.length ?? null, save: $live('#filtersSave')?.disabled ?? null });`);
     check('a second one asks about that one alone; Don\'t Allow on the TV takes it out of My Filters',
-      askedAgain && pressedDeny && without?.text === `${rules}\n${allowed}`, without?.text);
+      askedAgain && pressedDeny && without?.text === `${rules}\n${allowed}`,
+      `asked ${askedAgain}, pressed ${pressedDeny}, ${JSON.stringify(without)}; panel ${await panel()}`);
     await save(rules);
     await until((f) => f.text === rules && f.status === 'ok');
 

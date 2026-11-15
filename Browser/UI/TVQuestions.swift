@@ -75,13 +75,13 @@ final class TVQuestions {
         if let rules = library.myFiltersQuestion {
             let profile = ProfileContext.current.id
             present(
-                TrustedRulesQuestionView(source: .myFilters, rules: rules) { [weak self] allowed in
+                TrustedRulesQuestionView(source: .myFilters, rules: rules.count) { [weak self] allowed in
                     self?.close {
                         guard ProfileContext.current.id == profile else { return }
-                        BlocklistLibrary.shared.answerMyFiltersTrustedRules(allowed)
+                        BlocklistLibrary.shared.answerMyFiltersTrustedRules(allowed, rules: rules)
                     }
                 }, in: browser, tvOnly: true)
-            Diagnostics.log(.storage, "My Filters: the TV asks about \(rules) trusted rules from the phone")
+            Diagnostics.log(.storage, "My Filters: the TV asks about \(rules.count) trusted rules from the phone")
             return true
         }
         let scripts = UserscriptLibrary.shared.heldScripts

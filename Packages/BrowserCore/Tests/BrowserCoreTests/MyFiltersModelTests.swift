@@ -58,11 +58,15 @@ import Testing
         #expect(next.digest == MyFilters.digest(next.textInUse), "the digest names the text that converts")
         #expect(next.applied == mine.applied, "the rules in use change only once the new ones converted")
         // Allow keeps them and converts them; Don't Allow takes them out of My Filters.
-        #expect(next.allowingWaiting().textInUse == next.text && next.allowingWaiting().waiting == nil)
+        let allowed = next.allowing([trusted, ubo])
+        #expect(allowed.textInUse == next.text && allowed.waiting == nil)
         #expect(
-            next.refusingWaiting().text == "||a.example^\nexample.com##.ad" && next.refusingWaiting().waiting == nil)
+            next.refusing([trusted, ubo]).text == "||a.example^\nexample.com##.ad"
+                && next.refusing([trusted, ubo]).waiting == nil)
         // Rules without trusted scriptlets never wait.
-        #expect(mine.received("||b.example^\nexample.com##+js(set-constant, a, 1)", trustedRule: Self.trusted).waiting == nil)
+        #expect(
+            mine.received("||b.example^\nexample.com##+js(set-constant, a, 1)", trustedRule: Self.trusted).waiting
+                == nil)
     }
 
     @Test("A trusted rule the TV already runs does not ask again; one still waiting keeps waiting")
@@ -77,6 +81,23 @@ import Testing
         #expect(added.waiting == [second])
         // Saved again from the phone before the TV answered: still waiting, not approved by the save.
         #expect(added.received("\(first)\n\(second)\n||d.example^", trustedRule: Self.trusted).waiting == [second])
+    }
+
+    /// The phone can save again between the TV's question and its answer; the answer is about
+    /// the rules the question named, so a rule added meanwhile is neither allowed nor removed with
+    /// them (seen in e2e-secure: a second rule rode on the first one's Allow).
+    @Test("The TV's answer covers the rules it asked about; one the phone added meanwhile still waits")
+    func answerCoversAskedRules() {
+        let first = "example.com#%#//scriptlet('trusted-click-element', '#a')"
+        let second = "example.com#%#//scriptlet('trusted-click-element', '#b')"
+        let asked = MyFilters(text: "").received(first, trustedRule: Self.trusted)
+        let meanwhile = asked.received("\(first)\n\(second)", trustedRule: Self.trusted)
+        #expect(meanwhile.waiting == [first, second])
+        let allowed = meanwhile.allowing([first])
+        #expect(allowed.waiting == [second], "the rule added meanwhile rode on the answer")
+        #expect(allowed.textInUse == first)
+        let refused = meanwhile.refusing([first])
+        #expect(refused.text == second && refused.waiting == [second])
     }
 
     // MARK: Order and exceptions

@@ -509,7 +509,7 @@ extension ProfileBackup {
                         var held = MyFilters(text: current.myFilters?.text ?? "", isEnabled: planned.isEnabled)
                             .received(planned.text, trustedRule: trustedRule)
                         // The rules that wait take room too; past the share they are left out.
-                        if !held.fits() { held = held.refusingWaiting() }
+                        if !held.fits() { held = held.refusing(held.waiting ?? []) }
                         plan.myFilters = held
                     }
                     plan.blockListsChanged =

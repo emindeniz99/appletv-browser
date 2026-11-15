@@ -64,17 +64,18 @@ extension BlocklistLibrary {
         ScriptletTrust.count(in: String(line)) > 0
     }
 
-    /// How many trusted rules from the phone wait for the TV's question, if any do.
-    var myFiltersQuestion: Int? {
+    /// The trusted rules from the phone that wait for the TV's question, if any do.
+    var myFiltersQuestion: [String]? {
         guard let waiting = mine.waiting, !waiting.isEmpty else { return nil }
-        return waiting.count
+        return waiting
     }
 
-    /// The TV's answer about My Filters' trusted rules from the phone: Allow converts them with the
-    /// rest; Don't Allow takes them out of My Filters.
-    func answerMyFiltersTrustedRules(_ allowed: Bool) {
+    /// The TV's answer about `rules`, the trusted rules from the phone its question named: Allow
+    /// converts them with the rest; Don't Allow takes them out of My Filters. A rule the phone
+    /// added while the question was up waits for the next one.
+    func answerMyFiltersTrustedRules(_ allowed: Bool, rules: [String]) {
         guard mine.waiting != nil else { return }
-        mine = allowed ? mine.allowingWaiting() : mine.refusingWaiting()
+        mine = allowed ? mine.allowing(rules) : mine.refusing(rules)
         saveMine()
         Diagnostics.log(
             .storage, "My Filters: trusted rules from the phone \(allowed ? "allowed" : "removed") on the TV")

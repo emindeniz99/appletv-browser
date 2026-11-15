@@ -77,26 +77,37 @@ public struct MyFilters: Codable, Equatable, Sendable {
         next.text = Self.normalized(text)
         let running = Set(Self.rules(in: self.text, where: trustedRule)).subtracting(waiting ?? [])
         var held: [String] = []
-        for rule in Self.rules(in: next.text, where: trustedRule) where !running.contains(rule) && !held.contains(rule) {
+        for rule in Self.rules(in: next.text, where: trustedRule) where !running.contains(rule) && !held.contains(rule)
+        {
             held.append(rule)
         }
         next.waiting = held.isEmpty ? nil : held
         return next
     }
 
-    /// Allow on the TV: the waiting rules are the owner's now and convert with the rest.
-    public func allowingWaiting() -> MyFilters {
+    /// Allow on the TV for `rules`, the waiting rules its question named: they are the owner's
+    /// now and convert with the rest. A rule the phone added while the question was up still
+    /// waits, for the next question.
+    public func allowing(_ rules: [String]) -> MyFilters {
         var next = self
-        next.waiting = nil
+        next.waiting = Self.remaining(waiting, without: rules)
         return next
     }
 
-    /// Don't Allow on the TV: the waiting rules leave My Filters.
-    public func refusingWaiting() -> MyFilters {
+    /// Don't Allow on the TV for `rules`: they leave My Filters. Other waiting rules still wait.
+    public func refusing(_ rules: [String]) -> MyFilters {
         var next = self
-        next.text = textInUse
-        next.waiting = nil
+        let refused = Set(rules)
+        next.text = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .filter { !refused.contains($0.trimmingCharacters(in: .whitespaces)) }
+            .joined(separator: "\n")
+        next.waiting = Self.remaining(waiting, without: rules)
         return next
+    }
+
+    private static func remaining(_ waiting: [String]?, without rules: [String]) -> [String]? {
+        let left = (waiting ?? []).filter { !rules.contains($0) }
+        return left.isEmpty ? nil : left
     }
 
     /// The trimmed lines of `text` that `test` holds for.

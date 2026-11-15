@@ -69,7 +69,8 @@ final class PhoneFilters {
     static func revision() -> Int {
         let library = BlocklistLibrary.shared
         var parts = [
-            library.mine.digest, "\(library.mine.isEnabled)", library.mine.applied ?? "-",
+            library.mine.digest, MyFilters.digest(library.mine.text), "\(library.mine.waiting?.count ?? 0)",
+            "\(library.mine.isEnabled)", library.mine.applied ?? "-",
             "\(library.isConvertingMyFilters)", library.myFiltersFailure.map { "\($0)" } ?? "-",
             "\(BrowserSettings.shared.blockAds)", library.customFailure.map { "\($0)" } ?? "-",
             ProfileStorage.current.id,
@@ -103,6 +104,8 @@ final class PhoneFilters {
             "max": MyFilters.maxTextBytes, "maxLists": CustomBlocklists.maxLists,
             "blocking": BrowserSettings.shared.blockAds && ContentBlocker.isSupported,
         ]
+        // How many of the rules wait for the TV's "Allow Trusted Rules?" (they do not convert yet).
+        if let waiting = mine.waiting { message["waiting"] = waiting.count }
         if let failure = library.myFiltersFailure {
             var entry: [String: any Sendable] = ["code": failure.code]
             switch failure {
