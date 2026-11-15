@@ -6,6 +6,7 @@
 // What a check adds it deletes again, and Delete All puts the favourites back afterwards.
 
 import type { Channel, Message, State } from './channel.mts';
+import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
 
 export interface LibraryPage {
   run(js: string): Promise<any>;
@@ -42,10 +43,8 @@ export async function checkLibrary({ page, watcher, check, origin }: {
     }
     return value;
   };
-  const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
-  const type = (selector: string, text: string) => page.run(`const input = $live(${JSON.stringify(selector)});
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
-    input.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((done) => setTimeout(done, 100)); return true;`);
+  const click = (selector: string) => panelClick(page, selector);
+  const type = (selector: string, text: string) => panelType(page, selector, text);
   /** A dialog that is gone, or on its way out. */
   const gone = (selector: string) => `!$live('${selector}')`;
   const confirm = async () => {
