@@ -88,8 +88,6 @@ final class BrowserSettings {
     /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
     /// Snap to Links: a pointer coming to rest beside something clickable eases onto it.
     var snapToLinks: Bool { didSet { defaults.set(snapToLinks, forKey: Keys.snapToLinks) } }
-    /// What switches between Cursor, Scroll and Drag mode.
-    var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     /// The profile's Pointer Mode (Settings > Siri Remote): smart focus (the default since stage
     /// 6c, owner 2026-11-13), the pointer moving with the thumb, or Clicks Only. A site's own
@@ -222,7 +220,6 @@ final class BrowserSettings {
         static let arrowButtons = "settings.arrowButtons"
         static let touchSurface = "settings.touchSurface"
         static let snapToLinks = "settings.snapToLinks"
-        static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
@@ -283,7 +280,6 @@ final class BrowserSettings {
             // Putting the pointer back as the default is this one line.
             Keys.touchSurface: TouchSurface.links.rawValue,
             Keys.snapToLinks: true,
-            Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
@@ -322,7 +318,6 @@ final class BrowserSettings {
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
-        modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .links
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
@@ -417,7 +412,6 @@ final class BrowserSettings {
         take(\.scrollSpeed)
         take(\.edgeScrolling)
         take(\.snapToLinks)
-        take(\.modeSwitch)
         take(\.arrowButtons)
         take(\.touchSurface)
         take(\.defaultZoom)
@@ -573,7 +567,7 @@ final class BrowserSettings {
     }
 }
 
-/// What the arrow buttons do in Cursor mode. In Scroll mode they always jump the page.
+/// What the arrow buttons do while the pointer shows (`ArrowPress`).
 enum ArrowButtons: String, CaseIterable {
     /// Move the pointer: a step on a tap, gliding faster while held (`PointerKeys`).
     case movePointer
@@ -709,22 +703,6 @@ enum PageMargins: String, CaseIterable {
         switch self {
         case .fullScreen: String(localized: "Full Screen", comment: "Page Margins setting")
         case .safeArea: String(localized: "Safe Area", comment: "Page Margins setting")
-        }
-    }
-}
-
-/// What switches the pointer's modes.
-enum ModeSwitch: String, CaseIterable {
-    /// Click & hold grabs what can be dragged (Drag mode), or else toggles Cursor and Scroll mode.
-    case clickAndHold
-    /// A double click cycles Cursor, Scroll and Drag; holding Select does nothing. Every single
-    /// click then waits a moment, in case a second one follows.
-    case doubleClick
-
-    var localizedName: String {
-        switch self {
-        case .clickAndHold: String(localized: "Click & Hold", comment: "Switch Modes With setting")
-        case .doubleClick: String(localized: "Double Click", comment: "Switch Modes With setting")
         }
     }
 }

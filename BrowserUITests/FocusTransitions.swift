@@ -364,24 +364,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "page.zoomReset")
     }
 
-    /// Scroll Mode scrolls what is under the pointer when it begins (`PageScroll.swift`): on the
-    /// TV a station list in its own scroll box beside a map could not be scrolled, since the
-    /// remote moved only the page. On `/scrollers` the pointer starts over such a panel: Down
-    /// jumps the panel, not the page, and once the panel is at its end the next jump goes to the
-    /// page, as a desktop wheel chains. The page puts both positions in its title. Since the old
-    /// menu went (stage 6d) Scroll Mode is the double click's, with Switch Modes With set to it.
+    /// With the thumb moving the pointer, the clickpad's arrows scroll what is under the pointer
+    /// instead of moving it too (owner, 2026-11-08); with Clicks Only they still move the pointer,
+    /// the only way left to move it, and nothing scrolls. What is under the pointer comes first
+    /// (`PageScroll.swift`): on the TV a station list in its own scroll box beside a map could not
+    /// be scrolled, since the remote moved only the page. On `/scrollers` the pointer starts over
+    /// such a panel: Down jumps the panel, not the page, and once the panel is at its end the next
+    /// jump goes to the page, as a desktop wheel chains. The page puts both positions in its title.
+    /// (Scroll mode tested the chain until it was removed, ROADMAP 6i.)
     @MainActor
-    func testScrollModeScrollsThePanelUnderThePointer() {
-        let app = launch(page: "/scrollers", arguments: ["-settings.modeSwitch", "doubleClick"])
-        XCUIRemote.shared.press(.select)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scroll Mode'")).firstMatch
-                .waitForExistence(timeout: 3), "the double click did not enter Scroll Mode")
+    func testArrowsScrollWhenTheTouchSurfaceMovesThePointer() {
+        let app = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "movePointer"])
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1.5)
         let moved = scrollPositions(app)
-        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel alone: \(moved)")
+        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel under the pointer: \(moved)")
         // Two more jumps of 60% of the panel reach its end (976 pixels of room); the fourth goes
         // to the page.
         for _ in 0..<3 {
@@ -392,18 +389,6 @@ nonisolated final class FocusTransitions: XCTestCase {
         let chained = scrollPositions(app)
         XCTAssertTrue(
             chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
-    }
-
-    /// With the thumb moving the pointer, the clickpad's arrows scroll what is under the pointer
-    /// instead of moving it too (owner, 2026-11-08); with Clicks Only they still move the pointer,
-    /// the only way left to move it, and nothing scrolls.
-    @MainActor
-    func testArrowsScrollWhenTheTouchSurfaceMovesThePointer() {
-        let app = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "movePointer"])
-        XCUIRemote.shared.press(.down)
-        Thread.sleep(forTimeInterval: 1.5)
-        let moved = scrollPositions(app)
-        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel under the pointer: \(moved)")
 
         let clicksOnly = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "clicksOnly"])
         XCUIRemote.shared.press(.down)

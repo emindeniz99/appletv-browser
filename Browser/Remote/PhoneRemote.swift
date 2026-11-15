@@ -835,14 +835,12 @@ final class PhoneRemote {
         switch command {
         case .move(let dx, let dy):
             guard canTakePointer(browser) else { return }
-            if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
             browser.movePointerFromPhone(by: CGPoint(x: dx, y: dy))
         case .scroll(let dx, let dy):
             guard canTakePointer(browser) else { return }
             browser.scroll(by: CGPoint(x: dx * settings.scrollSpeed, y: dy * settings.scrollSpeed), animated: false)
         case .click, .doubleClick:
             guard canTakePointer(browser), browser.mode != .drag else { return }
-            if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
             browser.performClick(detail: command == .click ? 1 : 2)
         case .share:
             break

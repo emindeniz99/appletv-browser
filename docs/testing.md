@@ -1287,7 +1287,7 @@ the app is) and over a normal tab's (no cover); a tab switch from the
 sidebar's rows; Website Settings' Dark Pages row stepped with Right, the
 page menu's Dark following it, and Reset This Site's alert; Down and Up
 through the start page's rows; a held Select switching a page between
-smart focus and the pointer; Scroll mode from a double click. The toolbar
+smart focus and the pointer; the arrows scrolling a panel, then the page. The toolbar
 and the page menu: at most ten stops inside the safe area; Back, Down and
 Up at the top; the page menu's zoom memory, Block Ads and Dark in a private
 tab not reaching a normal one; Tab History from Select held on the

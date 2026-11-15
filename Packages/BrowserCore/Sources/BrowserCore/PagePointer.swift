@@ -210,8 +210,8 @@ extension PageFunctions {
         """
 
     /// `function(element, view) -> string`: what kind of thing a click-and-hold on `element` can
-    /// grab, or '' for none (then the hold switches to Scroll mode). Listeners cannot be read from
-    /// a page, so it goes by what is usually dragged: a range input, a `role=slider`, a
+    /// grab, or '' for none (then the hold switches the page to smart focus). Listeners cannot be
+    /// read from a page, so it goes by what is usually dragged: a range input, a `role=slider`, a
     /// `draggable=true` element, a canvas, a map container (Leaflet, Google Maps, Mapbox,
     /// OpenLayers), an SVG, or anything whose cursor is `grab`, `grabbing` or `move`.
     public static let grabKind = """

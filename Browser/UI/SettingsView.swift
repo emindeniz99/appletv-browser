@@ -518,13 +518,6 @@ struct SettingsView: View {
                 about: "When the pointer stops near a link or button, it moves onto it."
             )
             .accessibilityIdentifier("settings.snapToLinks")
-            ChoiceRow(
-                "Switch Modes With", selection: $settings.modeSwitch,
-                choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
-                about:
-                    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags."
-            )
-            .accessibilityIdentifier("settings.modeSwitch")
             if WebKitRuntime.hoverInteraction != nil {
                 SettingToggle(
                     "Hover", isOn: $settings.pageHover,

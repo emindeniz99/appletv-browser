@@ -235,15 +235,15 @@ remote input against every screen, with the free slots.
   Pointer Mode > Pointer the thumb already moves the
   pointer, so the clickpad's edges and a keyboard's arrows scroll instead
   (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
-  panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
+  panel first, then the page (`jumpScroll`).
   With Click Only they are the only way to move the pointer and move it
   while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
-  diagonally at the same speed. In Scroll mode, and with a keyboard's Page Up and Page Down, the
-  arrows jump the page as before; Scroll Page in the setting keeps the old
-  jumps in Cursor mode too. Held arrows are kept per press
+  diagonally at the same speed. A keyboard's Page Up and Page Down jump the
+  page; Scroll Page in the setting makes the arrows jump it in Cursor mode
+  too. Held arrows are kept per press
   (`HeldPresses`): a press whose release never reached the browser is let
   go when the same arrow goes down again, when UIKit reports it ended, or
   when a screen comes up over the page. Before, one lost release kept the
@@ -257,9 +257,9 @@ remote input against every screen, with the free slots.
   60 touch points (a fresh touch needs 8) before it moves the pointer.
   Settings > Siri Remote > Pointer Mode > Click Only stops touch moving
   the pointer at all, in Cursor and Drag mode: the clickpad still clicks,
-  holding still switches to Scroll or Drag mode, the arrows move the
-  pointer, and Scroll mode still scrolls with a swipe. A resting thumb
-  then does not drive Scroll at Screen Edges either.
+  holding still grabs or switches the page to smart focus, and the arrows
+  move the pointer. A resting thumb then does not drive Scroll at Screen
+  Edges either.
 - **Screen edges.** A pointer pushed to an edge, by touch or a held arrow,
   scrolls the page (Scroll at Screen Edges).
 - **Snap to Links** (`PointerMagnet`, on by default). 0.18 s after the
@@ -287,13 +287,11 @@ scrolls inside the page could not be scrolled at all (owner, on the TV,
 scroll goes to what scrolls under its anchor, as a desktop wheel does
 (`PageScroll.swift` in BrowserCore):
 
-- **The anchor.** Entering Scroll mode (a double click with Switch Modes
-  With set to it; the old menu's Scroll Mode until stage 6d) takes the pointer's position as the anchor, and a
-  hollow ring marks it while the mode lasts; the next Scroll mode takes
-  the pointer's position again. Outside Scroll mode (the phone scrolling
-  while the pointer shows) the anchor is the pointer itself.
-- **What scrolls there.** On entering the mode, or at the first scroll
-  after the anchor or the page changed, the page is asked once
+- **The anchor** is the pointer's position; in smart focus the hidden
+  pointer sits on the highlight. Scroll mode kept the position it began at,
+  marked by a ring, until it was removed on 2026-11-15 (ROADMAP 6i).
+- **What scrolls there.** At the first scroll after the anchor or the page
+  changed, the page is asked once
   (`PageScripts.scrollAnchor`, in the pointer world): `deepElement` finds
   the element at the anchor through shadow roots and same-origin frames,
   and `PageFunctions.scrollChain` walks up from it (through slots,
@@ -304,8 +302,8 @@ scroll goes to what scrolls under its anchor, as a desktop wheel does
   world's `window`. On a frame from another origin the anchor goes into it
   with the click's frame routing (`FrameClickTarget`), and the chain lives
   in that frame's client world.
-- **Each scroll.** Swipes in Scroll mode, their glide, and the phone's `s`
-  messages go to the chain one step at a time, in CSS pixels (points over
+- **Each scroll.** The phone's `s` messages go to the chain one step at a
+  time, in CSS pixels (points over
   the scroll view's `zoomScale`, so reflow zoom is accounted for).
   `PageFunctions.scrollAlong` gives each element what it has room for,
   nearest first, and what is left goes to the page's scroll view: a panel
@@ -324,12 +322,13 @@ scroll goes to what scrolls under its anchor, as a desktop wheel does
 In the simulator (tvOS 27.2, 2026-11-08), on `/scrollers` with the pointer
 over the panel: phone scrolls of 320 points moved the panel 320 pixels and
 the page not at all; 1,920 more filled the panel's remaining 656 and moved
-the page the other 1,264. Scroll Mode entered with the pointer over the
-page beside it scrolled only the page. On `/scrollers?cross=1` the box
+the page the other 1,264. Scroll Mode (since removed) entered with the
+pointer over the page beside it scrolled only the page. On `/scrollers?cross=1` the box
 inside the other origin's frame, then that frame's own page, scrolled 320
 each. At 200% reflow zoom, 320 points moved the panel 160 CSS pixels. A
-focus UI test jumps the panel with Down in Scroll Mode and checks the page
-moves only once the panel is at its end. A frame's chain hands what it
+focus UI test (`testArrowsScrollWhenTheTouchSurfaceMovesThePointer`) jumps
+the panel with Down in Pointer mode and checks the page moves only once the
+panel is at its end. A frame's chain hands what it
 cannot take straight to the page, not to the elements around the frame.
 
 ### What the pointer reaches
@@ -442,16 +441,14 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   (`BrowserTab.pagePointer`), so each tab keeps its own, and every new
   document forgets it: a link, Back, a reload. A same-document navigation
   (`pushState`, a fragment) keeps it. Nothing is written to Settings or the
-  site. Back keeps its meaning in both. From Scroll mode a hold returns to
-  smart focus; in Drag mode it drops. Before stage 6c the hold walked
+  site. Back keeps its meaning in both. In Drag mode a hold drops. Before stage 6c the hold walked
   pointer, links, Click Only and Scroll mode and wrote the choice into
   Touch Surface, or into the page while its site had a Pointer Mode until
   the tab opened another site.
 - **Scroll mode folds into smart focus.** A move with nothing that way
-  jumps the page as Scroll mode's arrows do. Scroll mode itself is
-  reached only from Settings > Switch Modes With > Double Click (the old
-  menu's Scroll Mode went in stage 6d). A
-  new page ends it.
+  jumps the page as the pointer's arrows do. Scroll mode itself, reached
+  last only from Settings > Switch Modes With > Double Click, was removed
+  on 2026-11-15 (ROADMAP 6i).
 - **Where the highlight starts.** When a page has finished loading, or
   another tab comes up, the highlight goes to the element on screen nearest
   the screen's top leading corner, where reading starts, and the page does
@@ -554,7 +551,7 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   corner of the panel's one big link was out of reach of every arrow. A
   target outside still comes first, so on a grid of cards with links
   inside them Down goes to the next card. Nothing that way, or the best more than half a screen
-  past the edge: the page jumps as Scroll mode's arrows do (`jumpScroll`),
+  past the edge: the page jumps as the pointer's arrows do (`jumpScroll`),
   so text between distant links is shown on the way. With no ring yet, or
   the ring's element off screen, the move starts from the hidden pointer,
   which stays where the ring was last.
@@ -679,10 +676,10 @@ that no longer holds it. With the pointer, holding anywhere else returns
 the page to smart focus; in smart focus a hold shows the pointer
 ([Smart focus](#smart-focus)).
 
-Settings > Siri Remote > Switch Modes With > Double Click makes a double click cycle Cursor,
-Scroll and Drag (which grabs whatever is under the pointer), and holding
-Select does nothing. Each single click then waits until a second one is
-ruled out, and the page gets no `dblclick`.
+Settings > Siri Remote > Switch Modes With > Double Click, where a double
+click cycled Cursor, Scroll and Drag, was removed on 2026-11-15 (ROADMAP 6i,
+[`design/2026-11-15-old-input-modes.md`](design/2026-11-15-old-input-modes.md));
+a double click is always the page's now.
 
 Every event the browser's scripts send is untrusted (`isTrusted` false). A
 site that checks this ignores the clicks and drags, and HTML drag and drop
@@ -747,7 +744,7 @@ there with no button down, as for a real mouse.
   never synchronous: another tvOS browser that checked hover synchronously on
   every touch crashed on tvOS 27. A call took 17 ms (median; 22 ms at the
   95th percentile) in the simulator.
-- **Leaving.** When the pointer goes (Scroll mode, the start page, the
+- **Leaving.** When the pointer goes (the start page, the
   setting turned off, the ring hidden or moved in link mode) the mouse moves to a
   point outside the web view (`PointerHover.outside`), where nothing is hit:
   everything loses `:hover` and gets its out and leave events. A new page or
@@ -982,8 +979,7 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
 - **Up at the top** raises it only when the page is already at its top: in
   smart focus an Up (arrow or swipe) that finds nothing above the highlight,
   when the press or swipe began at the top and no move came before it in the
-  same press; with the pointer an Up arrow whose jump would go up, or in
-  Scroll mode a fresh swipe up of 120 touch points (`UpSwipe`).
+  same press; with the pointer an Up arrow whose jump would go up.
   "The top" is the page's scroll view and every element under the pointer
   that scrolls up and down (`PageFunctions.scrollAtTop` over the anchor's
   chain, the lookup a scroll makes, kept for the scrolls after it); in smart
@@ -1083,7 +1079,7 @@ home (the plan's table, [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-
 | Phone Remote | Settings > Phone Remote > Pair a Phone; Send to Phone with no phone connected |
 | Help | Settings > Siri Remote > Remote Controls Guide |
 | Home | Gone (owner, 2026-11-13): New Tab opens the start page, and the search screen shows Favorites. Siri's start page and the phone's Home still run it |
-| Scroll Mode | Gone: smart focus scrolls where no link lies that way. Settings > Siri Remote > Switch Modes With > Double Click still reaches it |
+| Scroll Mode | Gone: smart focus scrolls where no link lies that way. Scroll mode itself, then reached from Settings > Siri Remote > Switch Modes With > Double Click, was removed on 2026-11-15 (ROADMAP 6i) |
 
 `BrowserAction` keeps the actions something still sends; the menu-only ones
 (Scroll Mode, Mobile, Help, next and previous tab, the THIS SITE steps) went
@@ -1733,8 +1729,7 @@ What each does:
   Focus, Pointer or Click Only (owner, 2026-11-13; Cursor and Scroll
   before). It stands in for the profile's Pointer Mode on the site's pages
   (`refreshSitePointer`: when the tab commits a page, when the tab is
-  shown, when a choice changes); a new page also ends Scroll mode, and Drag
-  mode is left alone. A held Select switches only the page on screen and
+  shown, when a choice changes); a new page leaves Drag mode alone. A held Select switches only the page on screen and
   writes nothing ([Smart focus](#smart-focus)); choosing in the page menu
   also undoes that switch. A record stored as "cursor" reads as Pointer; "scroll"
   reads as Default. Any choice whose value the app does not know reads as

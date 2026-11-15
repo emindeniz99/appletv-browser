@@ -393,13 +393,12 @@ public enum MotionToken: String, CaseIterable, Sendable {
     }
 }
 
-/// The `pointer` group, points: the page pointer's disc and ring, Link mode's ring and the scroll
-/// anchor. Their drawing is unchanged (DESIGN.md, Smart focus and the pointer); these are the numbers
-/// it had in code.
+/// The `pointer` group, points: the page pointer's disc and ring and Link mode's ring. Their
+/// drawing is unchanged (DESIGN.md, Smart focus and the pointer); these are the numbers it had in
+/// code.
 public enum PointerToken: String, CaseIterable, Sendable {
     case discSize, ringSize, borderWidth, grabIconSize
     case linkRingWidth, linkRingPadding, linkRingRadius, linkRingOutlineWidth, linkRingInnerWidth
-    case scrollAnchorSize
 
     public var designName: String { BrowserCore.designName(rawValue) }
 
@@ -414,7 +413,6 @@ public enum PointerToken: String, CaseIterable, Sendable {
         case .linkRingRadius: 12
         case .linkRingOutlineWidth: 1.5
         case .linkRingInnerWidth: 2
-        case .scrollAnchorSize: 34
         }
     }
 }

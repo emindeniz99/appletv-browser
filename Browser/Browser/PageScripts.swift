@@ -707,7 +707,7 @@ enum PageScripts {
         """
     }
 
-    /// Finds what scrolls under page point (x, y), in CSS pixels, for Scroll Mode's anchor
+    /// Finds what scrolls under page point (x, y), in CSS pixels, for the scroll anchor
     /// (`PageScroll.swift` in BrowserCore): the scrollable elements from the element there up to
     /// the page (`PageFunctions.scrollChain`), through open shadow roots, closed ones where the
     /// pointer world reaches them, and same-origin frames. They are kept on this world's `window`
@@ -905,12 +905,12 @@ enum PageScripts {
     }
 
     /// Drag mode: grabs what is under page point (x, y) with pointerdown and mousedown, if it is
-    /// something that is dragged (`PageFunctions.grabKind`), or anything with `force` (Double Click
-    /// mode's Drag). Returns the kind grabbed, "forced", or "" when nothing was grabbed. The grab
-    /// is kept on the client world's `window` for `dragStep`; run both there.
-    static func grabStart(x: Double, y: Double, force: Bool) -> String {
+    /// something that is dragged (`PageFunctions.grabKind`). Returns the kind grabbed, or "" when
+    /// nothing was grabbed. The grab is kept on the client world's `window` for `dragStep`; run
+    /// both there.
+    static func grabStart(x: Double, y: Double) -> String {
         """
-        (function(x,y,force){
+        (function(x,y){
           window.__wbGrab = null;
           x -= window.scrollX;
           y -= window.scrollY;
@@ -918,13 +918,13 @@ enum PageScripts {
           if (!hit) { return ''; }
           var el = hit.el, view = (el.ownerDocument && el.ownerDocument.defaultView) || window;
           var kind = (\(PageFunctions.grabKind))(el, view);
-          if (!kind && !force) { return ''; }
+          if (!kind) { return ''; }
           if (kind === 'range') { el = el.closest('input[type=range]'); }
           var g = {el: el, view: view, kind: kind, s: hit.s, ox: hit.ox, oy: hit.oy};
           window.__wbGrab = g;
           try { (\(PageFunctions.dragStep))(\(PageFunctions.rangeValue), g, 'down', el, hit.x, hit.y); } catch (err) {}
-          return kind || 'forced';
-        })(\(x),\(y),\(force ? "true" : "false"));
+          return kind;
+        })(\(x),\(y));
         """
     }
 

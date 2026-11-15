@@ -3,26 +3,24 @@
 //  Browser
 //
 //  The heart of the browser: hosts the active tab's engine, turns Siri Remote touches
-//  into a pointer or inertial scrolling, and presents the SwiftUI chrome.
+//  into smart focus or a pointer, and presents the SwiftUI chrome.
 //
 //  Remote controls
 //    • Swipe            smart focus (the default): move the highlight to the next link, button,
 //                       field or player that way, or scroll where there is none; with the
-//                       pointer, move it (Cursor mode) or scroll (Scroll mode)
+//                       pointer, move it
 //    • Click            click what the highlight or the pointer is on
 //    • Click & hold     smart focus: switch this page to the pointer. The pointer: on a slider,
 //                       map, canvas or other draggable thing grab it (Drag mode; moves drag it, a
-//                       click or Menu drops it), elsewhere back to smart focus (`HeldSelect`).
-//                       Settings > Switch Modes With > Double Click: a double click cycles
-//                       Cursor → Scroll → Drag instead, and holding does nothing
+//                       click or Menu drops it), elsewhere back to smart focus (`HeldSelect`)
 //    • Play/Pause       raise the toolbar; again, the sidebar beside it; again, back to the page
 //                       (`ToolbarMachine`)
 //    • Hold Play/Pause  play the video under the pointer in the native player; over playing media,
 //                       raise the toolbar (`PlayPauseHold`)
 //    • Menu / Back      go back; on a tab's first page see `BackPress` (the opener, the toolbar)
 //    • D-pad edges      move the pointer: a step per tap, gliding faster while held (Settings >
-//                       Arrow Buttons > Scroll Page jumps the page instead); in Scroll mode, and
-//                       with a keyboard's Page Up / Page Down, jump a page
+//                       Arrow Buttons > Scroll Page jumps the page instead); a keyboard's
+//                       Page Up / Page Down jump a page
 //
 
 import AVKit
@@ -35,18 +33,8 @@ import UIKit
 enum InputMode {
     /// The pointer moves and clicks.
     case cursor
-    /// Swipes scroll the page; the pointer is hidden.
-    case scroll
     /// The pointer holds what it grabbed: moves drag it, a click drops it.
     case drag
-
-    var label: String {
-        switch self {
-        case .cursor: String(localized: "Pointer", comment: "Input mode")
-        case .scroll: String(localized: "Scroll", comment: "Input mode")
-        case .drag: String(localized: "Drag", comment: "Input mode")
-        }
-    }
 }
 
 /// Invisible, focusable layer that receives Siri Remote touches and presses while a page is shown.
@@ -129,8 +117,6 @@ final class BrowserViewController: UIViewController {
     /// What the pill last saw of the shown tab, to tell a new site and a load's start and end.
     private var pillSite: String?
     private var pillSawLoading = false
-    /// A swipe in Scroll mode that may raise the toolbar (`UpSwipe`).
-    private var upSwipe = UpSwipe()
     /// Smart focus: the arrow press or the swipe began with the page at its top, so an Up that
     /// finds nothing above raises the toolbar; one that scrolled first does not (fresh Up only).
     private var linkUpMayRaiseToolbar = false
@@ -192,11 +178,9 @@ final class BrowserViewController: UIViewController {
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
     private var lastTouchTimestamp: TimeInterval = 0
-    private var lastMoveTime: CFTimeInterval = 0
     private var isTouching = false
     /// The touch surface's pointer curve: precision zone, soft boost, dead zone at touch-down.
     private var touchPointer = TouchPointer()
-    private var scrollVelocity: CGPoint = .zero
     private var displayLink: CADisplayLink?
     /// The phone's pushes against a screen edge (Scroll at Screen Edges).
     private var phoneEdgePush = EdgePush()
@@ -233,14 +217,12 @@ final class BrowserViewController: UIViewController {
     /// presses the clickpad's edges (`ArrowTouchGuard`).
     private var arrowTouchGuard = ArrowTouchGuard()
 
-    private lazy var selectTap = makeSelectTap()
-
-    /// Double Click mode's mode switch; off with Click & Hold.
-    private lazy var selectDoubleTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectDoubleTap))
+    /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
+    private lazy var selectTap: UITapGestureRecognizer = {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
         tap.allowedTouchTypes = []
-        tap.numberOfTapsRequired = 2
+        tap.require(toFail: selectHold)
         return tap
     }()
 
@@ -251,11 +233,9 @@ final class BrowserViewController: UIViewController {
     private var isDragStepInFlight = false
     private var hasPendingDragStep = false
 
-    /// Scrolling what is under the anchor (`PageScroll.swift` in BrowserCore): Scroll Mode's
-    /// anchor, the pointer's position when the mode began; the last lookup of what scrolls there
-    /// (for which tab, page and point); and the scroll waiting for the page, which goes in one
-    /// step at a time like a drag.
-    private var scrollModeAnchor: CGPoint?
+    /// Scrolling what is under the anchor (`PageScroll.swift` in BrowserCore): the last lookup of
+    /// what scrolls there (for which tab, page and point); and the scroll waiting for the page,
+    /// which goes in one step at a time like a drag.
     private var scrollLookup: (tab: BrowserTab, url: URL?, point: CGPoint, holder: BrowserTab.ScrollHolder)?
     private var scrollLookupStarted: CFTimeInterval?
     private var isScrollLookupStale = false
@@ -264,8 +244,6 @@ final class BrowserViewController: UIViewController {
     private var pendingJump: (share: CGPoint, page: CGSize)?
     private var pendingAnchoredAnimated = false
     private var scrollStepStarted: CFTimeInterval?
-    /// The small ring Scroll Mode shows at its anchor, so the user sees what will scroll.
-    private let scrollAnchorMarker = UIView()
 
     /// Link mode (Touch Surface: Links, `LinkNavigation`): the ring around the element the arrows
     /// moved to, which element that is (with its tab and page), and a number that changes with
@@ -401,23 +379,6 @@ final class BrowserViewController: UIViewController {
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
 
-        // A hollow ring, unlike the filled pointer, with a dark edge so it shows on light and dark
-        // pages alike.
-        let anchorSize = CGFloat(PointerToken.scrollAnchorSize.value)
-        scrollAnchorMarker.bounds = CGRect(x: 0, y: 0, width: anchorSize, height: anchorSize)
-        scrollAnchorMarker.layer.cornerRadius = anchorSize / 2
-        scrollAnchorMarker.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
-        scrollAnchorMarker.layer.borderColor = Theme.uiColor(.pointerEdge).cgColor
-        scrollAnchorMarker.backgroundColor = .clear
-        scrollAnchorMarker.layer.shadowColor = UIColor.black.cgColor
-        scrollAnchorMarker.layer.shadowOpacity = 0.9
-        scrollAnchorMarker.layer.shadowRadius = 2
-        scrollAnchorMarker.layer.shadowOffset = .zero
-        scrollAnchorMarker.isUserInteractionEnabled = false
-        scrollAnchorMarker.isAccessibilityElement = false
-        scrollAnchorMarker.alpha = 0
-        view.addSubview(scrollAnchorMarker)
-
         cursor.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         view.addSubview(cursor)
 
@@ -432,7 +393,6 @@ final class BrowserViewController: UIViewController {
 
         surface.addGestureRecognizer(selectTap)
         surface.addGestureRecognizer(selectHold)
-        surface.addGestureRecognizer(selectDoubleTap)
         // Hide What's Playing from Other Devices, the profile's own choice or its PIN's default:
         // every live page loses or gets back its Media Session API at once.
         observe(
@@ -440,10 +400,7 @@ final class BrowserViewController: UIViewController {
             onChange: { [weak self] hides in
                 for tab in self?.tabManager.tabs ?? [] where !tab.isPrivate { tab.webView?.setHidesNowPlaying(hides) }
             })
-        observe(
-            { [settings] in settings.modeSwitch }, skipFirst: true,
-            onChange: { [weak self] _ in self?.applyModeSwitch() })
-        applyModeSwitch()
+        selectHold.isEnabled = !isPageCovered
         applyLinkMode()
         playPauseTap.require(toFail: playPauseHold)
         view.addGestureRecognizer(playPauseTap)
@@ -906,8 +863,6 @@ final class BrowserViewController: UIViewController {
         case .cursor:
             surface.accessibilityHint = String(
                 localized: "Swipe to move the pointer, click to open what it points at. Play/Pause shows the toolbar.")
-        case .scroll:
-            surface.accessibilityHint = String(localized: "Swipe to scroll the page. Click to return to the pointer.")
         case .drag:
             surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
         }
@@ -1007,7 +962,7 @@ final class BrowserViewController: UIViewController {
             linkRing.hide()
         case .none:
             surface.isCovered = false
-            cursor.isHidden = mode == .scroll || isToolbarRaisedOverPage
+            cursor.isHidden = isToolbarRaisedOverPage
         }
         if let previous {
             previous.willMove(toParent: nil)
@@ -1019,10 +974,8 @@ final class BrowserViewController: UIViewController {
                 })
         }
         let covered = new != nil
-        showScrollAnchorMarker()
         selectTap.isEnabled = !covered
-        selectHold.isEnabled = !covered && settings.modeSwitch == .clickAndHold
-        selectDoubleTap.isEnabled = !covered && settings.modeSwitch == .doubleClick
+        selectHold.isEnabled = !covered
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
     }
@@ -1032,12 +985,6 @@ final class BrowserViewController: UIViewController {
     func setMode(_ newMode: InputMode, announce: Bool = true) {
         guard newMode != mode else { return }
         mode = newMode
-        scrollVelocity = .zero
-        // Scroll Mode scrolls what is under the pointer as it begins; the anchor stays there until
-        // the mode ends, and the next Scroll Mode takes the pointer's position again.
-        scrollModeAnchor = newMode == .scroll ? cursor.hotspot : nil
-        if newMode == .scroll { lookUpScrollAnchor() }
-        showScrollAnchorMarker()
         if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
         cursor.isHidden = isPageCovered || isToolbarRaisedOverPage
@@ -1048,7 +995,6 @@ final class BrowserViewController: UIViewController {
             // No toast for smart focus, the default (DESIGN.md): the highlight shows it.
             case .cursor where isLinkMode: break
             case .cursor: toast.show(pageMode.localizedName)
-            case .scroll: toast.show(String(localized: "Scroll Mode — swipe to scroll"))
             case .drag: toast.show(String(localized: "Dragging — click to drop"))
             }
         }
@@ -1056,43 +1002,16 @@ final class BrowserViewController: UIViewController {
         syncContent()
     }
 
-    /// A tap recognizer for Select. In Double Click mode it waits until a second tap is ruled
-    /// out, so the double tap can switch modes; with Click & Hold it waits only for the hold.
-    private func makeSelectTap() -> UITapGestureRecognizer {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectTap))
-        tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
-        tap.allowedTouchTypes = []
-        if settings.modeSwitch == .doubleClick {
-            tap.require(toFail: selectDoubleTap)
-        } else {
-            tap.require(toFail: selectHold)
-        }
-        return tap
-    }
-
-    /// Settings > Switch Modes With changed (or the app started): a new tap recognizer with the
-    /// matching wait, and only the matching mode gesture on.
-    private func applyModeSwitch() {
-        let enabled = selectTap.isEnabled
-        surface.removeGestureRecognizer(selectTap)
-        selectTap = makeSelectTap()
-        selectTap.isEnabled = enabled
-        surface.addGestureRecognizer(selectTap)
-        selectHold.isEnabled = !isPageCovered && settings.modeSwitch == .clickAndHold
-        selectDoubleTap.isEnabled = !isPageCovered && settings.modeSwitch == .doubleClick
-        clickCounter.reset()
-    }
-
     // MARK: Drag mode
 
-    /// Grabs what is under the pointer and enters Drag mode. Without `force`, only something that
-    /// is dragged is grabbed (`PageFunctions.grabKind`), and anything else calls `otherwise`.
-    private func beginGrab(force: Bool, otherwise: @escaping () -> Void) {
+    /// Grabs what is under the pointer and enters Drag mode: only something that is dragged
+    /// (`PageFunctions.grabKind`); anywhere else it calls `otherwise`.
+    private func beginGrab(otherwise: @escaping () -> Void) {
         guard let tab = currentTab, let webView = tab.webView, !isPageCovered else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
             let kind = await tab.evaluatePointer(
-                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force), fallback: .client)
+                PageScripts.grabStart(x: Double(point.x), y: Double(point.y)), fallback: .client)
             guard let kind, !kind.isEmpty else {
                 if tab === currentTab, presentedViewController == nil { otherwise() }
                 return
@@ -1135,7 +1054,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Drops the grab where the pointer is (pointerup, mouseup) and goes back to Cursor mode.
-    private func endGrab(announce: Bool = false) {
+    private func endGrab() {
         guard mode == .drag else { return }
         if let tab = grabTab, let webView = tab.webView {
             let point = pagePoint(for: cursor.hotspot, in: webView)
@@ -1144,7 +1063,7 @@ final class BrowserViewController: UIViewController {
         grabTab = nil
         grabURL = nil
         hasPendingDragStep = false
-        setMode(.cursor, announce: announce)
+        setMode(.cursor, announce: false)
     }
 
     /// Navigation, a tab switch, a screen or the app going away ends a drag cleanly.
@@ -1158,9 +1077,6 @@ final class BrowserViewController: UIViewController {
     @objc func handleSelectTap() {
         guard !isPageCovered else { return }
         switch mode {
-        case .scroll:
-            setMode(.cursor)
-            return
         case .drag:
             pointerFreeze.release()
             endGrab()
@@ -1181,32 +1097,14 @@ final class BrowserViewController: UIViewController {
         guard gesture.state == .began, !isPageCovered, let tab = currentTab else { return }
         pointerFreeze.release()
         let hold = HeldSelect.action(
-            mode: pageMode, isScrolling: mode == .scroll, isDragging: mode == .drag, site: sitePointer,
+            mode: pageMode, isDragging: mode == .drag, site: sitePointer,
             profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
         switch hold {
         case .drop: endGrab()
         case .nothing: break
-        case .smartFocus: switchPage(tab, to: .smartFocus)
         case .showPointer(let pointer): switchPage(tab, to: pointer)
         case .grabElseSmartFocus:
-            beginGrab(force: false) { [weak self] in self?.switchPage(tab, to: .smartFocus) }
-        }
-    }
-
-    /// Double Click mode: Cursor, then Scroll, then Drag (whatever is under the pointer), then
-    /// Cursor again. The double click is the mode switch, so the page gets no click from it.
-    @objc private func handleSelectDoubleTap() {
-        guard !isPageCovered else { return }
-        pointerFreeze.release()
-        switch mode {
-        case .cursor: setMode(.scroll)
-        case .scroll:
-            setMode(.cursor, announce: false)
-            beginGrab(force: true) { [weak self] in
-                guard let self, !self.isLinkMode else { return }
-                self.toast.show(self.pageMode.localizedName)
-            }
-        case .drag: endGrab(announce: true)
+            beginGrab { [weak self] in self?.switchPage(tab, to: .smartFocus) }
         }
     }
 
@@ -1333,7 +1231,7 @@ final class BrowserViewController: UIViewController {
         var unhandled = Set<UIPress>()
         for press in presses {
             // A thumb that slides while it presses the clickpad must not move the click off target.
-            if press.type == .select, !isPageCovered, !isToolbarRaisedOverPage, mode != .scroll {
+            if press.type == .select, !isPageCovered, !isToolbarRaisedOverPage {
                 pointerFreeze.freeze(at: CACurrentMediaTime())
             }
             if handlePress(press) {
@@ -1393,7 +1291,7 @@ final class BrowserViewController: UIViewController {
             // grab in Drag mode; with the thumb moving the pointer they scroll what is under it
             // (`ArrowPress`, owner 2026-11-08). Page Up and Page Down always jump.
             let arrow = ArrowPress.action(
-                isScrollMode: mode == .scroll, isDragging: mode == .drag,
+                isDragging: mode == .drag,
                 arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
                 linkMode: isLinkMode)
             if arrow == .movePointer, type != .pageUp, type != .pageDown {
@@ -1473,10 +1371,6 @@ final class BrowserViewController: UIViewController {
         }
         if isStartPageVisible {
             return tab.resumeFromStartPage()
-        }
-        if mode == .scroll {
-            setMode(.cursor)
-            return true
         }
         if mode == .drag {
             endGrab()
@@ -1579,8 +1473,8 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.input, "An arrow's release never arrived\(all ? " (a screen came up)" : ""); let go of it")
     }
 
-    /// Whether a swipe moves the pointer (the page's mode is Pointer). Scroll mode scrolls
-    /// anyway. Never under VoiceOver, which gets smart focus.
+    /// Whether a swipe moves the pointer (the page's mode is Pointer). Never under VoiceOver,
+    /// which gets smart focus.
     private var touchMovesPointer: Bool { pageMode == .pointer }
 
     /// Cursor Speed, with Normal (1.6) as 1.
@@ -1611,17 +1505,16 @@ final class BrowserViewController: UIViewController {
     private var sitePointer: SitePointerMode?
 
     /// The mode VoiceOver hears with the page (the pill draws none): nothing for smart focus, the
-    /// default (DESIGN.md: no mode is shown), else the same names as Pointer Mode's, Scroll and
-    /// Drag.
+    /// default (DESIGN.md: no mode is shown), else the same names as Pointer Mode's, and Drag.
     private var modeName: String {
         switch mode {
         case .cursor: pageMode == .smartFocus ? "" : pageMode.localizedName
-        case .scroll, .drag: mode.label
+        case .drag: String(localized: "Drag", comment: "Input mode")
         }
     }
 
     /// Smart focus (the code's link mode): the pointer is hidden and the arrows and swipes move
-    /// the highlight (`LinkNavigation`). Scroll and Drag mode are not, whatever the page's mode.
+    /// the highlight (`LinkNavigation`). Drag mode is not, whatever the page's mode.
     private var isLinkMode: Bool { mode == .cursor && pageMode == .smartFocus }
 
     /// Shows or hides what link mode draws after the mode or the setting changed: the pointer
@@ -1632,7 +1525,7 @@ final class BrowserViewController: UIViewController {
     private func applyLinkMode(placeRing: Bool = true) {
         let on = isLinkMode && !isPageCovered
         UIView.animate(withDuration: 0.2) {
-            self.cursor.alpha = self.mode == .scroll || on ? 0 : 1
+            self.cursor.alpha = on ? 0 : 1
         }
         if on {
             if placeRing, !linkRing.isShown { moveLinkFocus(nil) }
@@ -2083,29 +1976,10 @@ final class BrowserViewController: UIViewController {
         linkSwipe.begin()
         lastTouchPoint = touch.location(in: view)
         lastTouchTimestamp = touch.timestamp
-        scrollVelocity = .zero
-        beginUpSwipe()
-    }
-
-    /// In Scroll mode a fresh swipe up, begun with the page at its top, raises the toolbar
-    /// (`UpSwipe`). The page is asked about the scroller under the anchor at once; its answer and
-    /// the swipe's travel may come in either order.
-    private func beginUpSwipe() {
+        // Smart focus: a swipe begun at the page's top or leading edge may raise the toolbar or
+        // open the sidebar when nothing lies that way (`moveLinkFocus`).
         linkUpMayRaiseToolbar = isLinkMode && isPageViewAtTop
         linkLeftMayOpenSidebar = isLinkMode && isPageViewAtLeft
-        guard mode == .scroll else {
-            upSwipe.began(atTop: false)
-            return
-        }
-        guard isPageViewAtTop else {
-            upSwipe.began(atTop: false)
-            return
-        }
-        upSwipe.began(atTop: nil)
-        Task {
-            let atTop = await isScrollerAtTop()
-            if upSwipe.answered(atTop: atTop) { raiseToolbarFromUp() }
-        }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2128,11 +2002,8 @@ final class BrowserViewController: UIViewController {
             if let direction = linkSwipe.move(dx: Double(delta.x), dy: Double(delta.y)) { moveLinkFocus(direction) }
             return
         }
-        let isPointerMove = mode != .scroll
-        if pointerFreeze.isFrozen(at: now)
-            || (isPointerMove
-                && (!touchMovesPointer
-                    || !arrowTouchGuard.admits(dx: Double(delta.x), dy: Double(delta.y), at: now)))
+        if pointerFreeze.isFrozen(at: now) || !touchMovesPointer
+            || !arrowTouchGuard.admits(dx: Double(delta.x), dy: Double(delta.y), at: now)
         {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
@@ -2141,28 +2012,12 @@ final class BrowserViewController: UIViewController {
         let dt = max(touch.timestamp - lastTouchTimestamp, 1.0 / 240.0)
         lastTouchPoint = point
         lastTouchTimestamp = touch.timestamp
-        lastMoveTime = CACurrentMediaTime()
 
-        switch mode {
-        case .cursor, .drag:
-            let move = touchPointer.move(
-                dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
-            if move != .zero {
-                moveCursor(by: CGPoint(x: move.dx, y: move.dy))
-                arrowTouchGuard.recordTouchMove(move, at: now)
-            }
-        case .scroll:
-            if upSwipe.moved(dy: Double(delta.y)) {
-                raiseToolbarFromUp()
-                return
-            }
-            let factor = settings.scrollSpeed * 1.6
-            let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
-            scroll(by: scrollDelta, animated: false)
-            let instant = CGPoint(x: scrollDelta.x / dt, y: scrollDelta.y / dt)
-            scrollVelocity = CGPoint(
-                x: scrollVelocity.x * 0.6 + instant.x * 0.4,
-                y: scrollVelocity.y * 0.6 + instant.y * 0.4)
+        let move = touchPointer.move(
+            dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
+        if move != .zero {
+            moveCursor(by: CGPoint(x: move.dx, y: move.dy))
+            arrowTouchGuard.recordTouchMove(move, at: now)
         }
     }
 
@@ -2184,12 +2039,7 @@ final class BrowserViewController: UIViewController {
 
     private func endTouch() {
         isTouching = false
-        upSwipe.ended()
         lastTouchPoint = nil
-        // A finger that stopped before lifting shouldn't fling the page.
-        if CACurrentMediaTime() - lastMoveTime > 0.06 { scrollVelocity = .zero }
-        let cap: CGFloat = 9000
-        scrollVelocity = CGPoint(x: max(-cap, min(cap, scrollVelocity.x)), y: max(-cap, min(cap, scrollVelocity.y)))
     }
 
     /// A pointer move from the phone's touchpad: as `moveCursor`, and a push against an edge
@@ -2222,8 +2072,8 @@ final class BrowserViewController: UIViewController {
         snapTask = nil
     }
 
-    /// Scrolls what is under the anchor by `delta` points (`ScrollRouting.anchor`): Scroll Mode's
-    /// swipes and their glide, its arrows' jumps go through `jumpScroll`, and the phone's scroll.
+    /// Scrolls what is under the anchor (`scrollAnchorPoint`) by `delta` points: the phone's
+    /// scroll; the arrows' jumps go through `jumpScroll`.
     /// The scrollable elements there take what they can, nearest first, and the rest goes to the
     /// page's scroll view, as a desktop wheel chains (`PageFunctions.scrollAlong`). With nothing
     /// scrollable there, or while the page does not answer, the page scrolls as before.
@@ -2254,10 +2104,8 @@ final class BrowserViewController: UIViewController {
         scrollPageView(by: delta, animated: animated)
     }
 
-    /// The point scrolls are aimed at now (`ScrollRouting.anchor`).
-    private var scrollAnchorPoint: CGPoint {
-        ScrollRouting.anchor(isScrollMode: mode == .scroll, modeEntry: scrollModeAnchor, pointer: cursor.hotspot)
-    }
+    /// The point scrolls are aimed at: the pointer's position now.
+    private var scrollAnchorPoint: CGPoint { cursor.hotspot }
 
     private func needsScrollLookup(for tab: BrowserTab) -> Bool {
         if scrollLookupStarted != nil { return false }
@@ -2343,7 +2191,7 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// An arrow's or Page Up's jump in Scroll Mode, `share` of what scrolls under the anchor: of
+    /// An arrow's or Page Up's jump, `share` of what scrolls under the anchor: of
     /// `page` (the screen) for the page, of the element's box for a scrolling element
     /// (`PageScripts.scrollJump`). A jump that moves an element does not also jump the page.
     private func jumpScroll(share: CGPoint, page: CGSize) {
@@ -2381,13 +2229,6 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Shows Scroll Mode's anchor ring at the anchor while the mode is on over a page.
-    private func showScrollAnchorMarker() {
-        let visible = mode == .scroll && !isPageCovered && scrollModeAnchor != nil
-        if let anchor = scrollModeAnchor { scrollAnchorMarker.center = anchor }
-        UIView.animate(withDuration: 0.2) { self.scrollAnchorMarker.alpha = visible ? 0.8 : 0 }
-    }
-
     /// Moves the page's own scroll view by `delta` points, within its range: the scroll of a page
     /// with nothing scrollable under the anchor, what a scrolling element left over, and the
     /// pointer pushed against a screen edge.
@@ -2402,10 +2243,7 @@ final class BrowserViewController: UIViewController {
         let target = CGPoint(
             x: max(range.min.x, min(range.max.x, current.x + delta.x)),
             y: max(range.min.y, min(range.max.y, current.y + delta.y)))
-        if target == current {
-            if !animated { scrollVelocity = .zero }
-            return .zero
-        }
+        if target == current { return .zero }
         if animated {
             UIView.animate(
                 withDuration: 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
@@ -2430,7 +2268,6 @@ final class BrowserViewController: UIViewController {
         let target = PageGeometry.offset(
             scrolledTo: edge, current: scrollView.contentOffset, contentSize: scrollView.contentSize,
             boundsSize: scrollView.bounds.size, inset: (inset.top, inset.left, inset.bottom, inset.right))
-        scrollVelocity = .zero
         scrollView.setContentOffset(target, animated: true)
         hoverNeedsCheck = true
     }
@@ -2450,22 +2287,15 @@ final class BrowserViewController: UIViewController {
         guard presentedViewController == nil, !isPageCovered else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
-        // Inertial scrolling after a flick in Scroll mode.
-        if mode == .scroll, !isTouching, hypot(scrollVelocity.x, scrollVelocity.y) > 12 {
-            scroll(by: CGPoint(x: scrollVelocity.x * dt, y: scrollVelocity.y * dt), animated: false)
-            let decay = pow(0.955, dt * 60)
-            scrollVelocity = CGPoint(x: scrollVelocity.x * decay, y: scrollVelocity.y * decay)
-        }
-
         // A held arrow glides the pointer on.
-        if !heldArrows.isEmpty, mode != .scroll {
+        if !heldArrows.isEmpty {
             let travelled = PointerKeys.distance(heldFor: link.timestamp - arrowHoldStart, scale: arrowScale)
             moveCursor(along: arrowDirection, by: travelled - arrowTravelled)
             arrowTravelled = travelled
         }
 
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if mode != .scroll, (isTouching && touchMovesPointer) || !heldArrows.isEmpty, settings.edgeScrolling {
+        if (isTouching && touchMovesPointer) || !heldArrows.isEmpty, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot
@@ -2482,7 +2312,7 @@ final class BrowserViewController: UIViewController {
             }
         }
         // The same from the phone's touchpad: its pushes against an edge (`EdgePush`).
-        if mode != .scroll, settings.edgeScrolling {
+        if settings.edgeScrolling {
             let push = phoneEdgePush.scroll(
                 at: link.timestamp, dt: dt, pointer: cursor.hotspot, in: view.bounds,
                 maxSpeed: 1800 * settings.scrollSpeed)
@@ -2515,11 +2345,10 @@ final class BrowserViewController: UIViewController {
     // MARK: Page interaction
 
     /// Where Send to Phone looks for a link: link mode's ring, else the pointer's point on the page;
-    /// nil without a pointer over a page (Scroll mode, the start page).
+    /// nil without a page (the start page).
     var sendToPhoneTarget: SendToPhone.Target? {
         guard !isPageCovered, let webView = currentTab?.webView else { return nil }
         if isLinkMode { return .ring }
-        guard mode != .scroll else { return nil }
         return .point(pagePoint(for: cursor.hotspot, in: webView))
     }
 
@@ -2561,8 +2390,8 @@ final class BrowserViewController: UIViewController {
 
     /// Hover (Settings > Siri Remote > Hover): tells WebKit where the pointer is, so the page
     /// hovers as under a mouse (`PointerHover`). Coalesced by `HoverPacer`: one call at a time,
-    /// asynchronous, never one per touch. When the pointer goes (Scroll mode, the setting turned
-    /// off) the mouse leaves the page.
+    /// asynchronous, never one per touch. When the pointer goes (the setting turned off) the
+    /// mouse leaves the page.
     private func reportHover(at now: CFTimeInterval) {
         guard let tab = currentTab, let webView = tab.webView else { return }
         if tab !== hoverTab {
@@ -2656,11 +2485,7 @@ final class BrowserViewController: UIViewController {
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
-        // In Double Click mode a double click switches modes, so the page never gets one.
-        let detail =
-            override
-            ?? (settings.modeSwitch == .doubleClick
-                ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
+        let detail = override ?? clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
         // Settings > Siri Remote > Trusted Clicks: WebKit clicks at the pointer as the user.
         let asUserAt =
             settings.trustedClicks && WebKitRuntime.clickInteraction != nil
@@ -2880,7 +2705,7 @@ final class BrowserViewController: UIViewController {
         }
         surface.isUnderToolbar = isToolbarRaisedOverPage
         placeToolbarDownCatcher()
-        cursor.isHidden = isPageCovered || mode == .scroll || isToolbarRaisedOverPage
+        cursor.isHidden = isPageCovered || isToolbarRaisedOverPage
         pill.setShown(toolbar.state == .pill && !isPageCovered)
         schedulePillTimeout()
         switch focus {
@@ -3026,7 +2851,6 @@ final class BrowserViewController: UIViewController {
     private func raiseToolbarFromUp() {
         guard presentedViewController == nil, !isPageCovered, !toolbar.state.isExpanded else { return }
         isTouching = false
-        scrollVelocity = .zero
         PressLog.note("Up at the top: the toolbar")
         applyToolbar(toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
     }
@@ -3055,7 +2879,6 @@ final class BrowserViewController: UIViewController {
     private func openSidebarFromLeftEdge() {
         guard presentedViewController == nil, !isPageCovered else { return }
         isTouching = false
-        scrollVelocity = .zero
         PressLog.note("Left at the leading edge: the sidebar")
         applyToolbar(toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
     }
@@ -3070,7 +2893,7 @@ final class BrowserViewController: UIViewController {
         return scrollView.contentOffset.y <= range.min.y + 0.5
     }
 
-    /// Whether the scroller under the pointer (Scroll Mode's anchor) is at its top, the page's own
+    /// Whether the scroller under the pointer (the scroll anchor) is at its top, the page's own
     /// scroll view included (DESIGN.md: "at the top" is not only the document). The lookup is the
     /// one a scroll makes, and is kept for the scrolls that follow.
     private func isScrollerAtTop() async -> Bool {
@@ -4308,14 +4131,13 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     /// A new page starts in its site's Pointer Mode, or the profile's (smart focus unless
-    /// changed): Scroll mode ends, the old page's highlight goes, and once the page has loaded
+    /// changed): the old page's highlight goes, and once the page has loaded
     /// smart focus puts the highlight on it (`syncContent`). Drag mode is left alone: something
     /// is held, and its own checks end it.
     func tabDidOpenPage(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         clearLinkFocus()
         needsFirstHighlight = true
-        if mode == .scroll { setMode(.cursor, announce: false) }
         refreshSitePointer()
         // The tab forgot what a held Select did before this call, so `refreshSitePointer` cannot
         // see the change: a page left with the pointer would keep showing it.

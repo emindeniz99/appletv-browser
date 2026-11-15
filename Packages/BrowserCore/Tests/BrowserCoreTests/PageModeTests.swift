@@ -5,7 +5,7 @@ import Testing
 /// away when it fails on a page (2026-11-14), not three menus away. Before, a held Select walked
 /// four modes and wrote the profile's setting on the way, so one hold on one site changed every
 /// site after it.
-@Suite struct ModeCycleTests {
+@Suite struct PageModeTests {
     @Test("A page follows its held Select first, then its site's Pointer Mode, then the profile")
     func resolveOrder() {
         #expect(PageMode.resolve(voiceOver: false, page: nil, site: nil, profile: .smartFocus) == .smartFocus)
@@ -20,21 +20,21 @@ import Testing
         #expect(PageMode.resolve(voiceOver: true, page: .pointer, site: .clicksOnly, profile: .pointer) == .smartFocus)
         #expect(
             HeldSelect.action(
-                mode: .smartFocus, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus,
+                mode: .smartFocus, isDragging: false, site: nil, profile: .smartFocus,
                 voiceOver: true) == .nothing, "a hold must not bring a pointer nobody can see")
     }
 
     @Test("Held Select on a smart-focus page shows the pointer; on the pointer it grabs or goes back")
     func holdSwitchesBetweenTwo() {
         let fromFocus = HeldSelect.action(
-            mode: .smartFocus, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+            mode: .smartFocus, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
         #expect(fromFocus == .showPointer(.pointer))
         let fromPointer = HeldSelect.action(
-            mode: .pointer, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+            mode: .pointer, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
         // A slider or a map under the pointer is grabbed, as before; anywhere else, smart focus.
         #expect(fromPointer == .grabElseSmartFocus)
         let fromClicksOnly = HeldSelect.action(
-            mode: .clicksOnly, isScrolling: false, isDragging: false, site: .clicksOnly, profile: .smartFocus,
+            mode: .clicksOnly, isDragging: false, site: .clicksOnly, profile: .smartFocus,
             voiceOver: false)
         #expect(fromClicksOnly == .grabElseSmartFocus)
     }
@@ -50,15 +50,11 @@ import Testing
         #expect(PageMode.pointer(site: .smartFocus, profile: .clicksOnly) == .pointer)
     }
 
-    @Test("A hold leaves Scroll mode for smart focus and drops a grab, whatever the page's mode")
-    func scrollAndDrag() {
+    @Test("A hold drops a grab, whatever the page's mode")
+    func drag() {
         #expect(
             HeldSelect.action(
-                mode: .pointer, isScrolling: true, isDragging: false, site: nil, profile: .pointer, voiceOver: false)
-                == .smartFocus)
-        #expect(
-            HeldSelect.action(
-                mode: .smartFocus, isScrolling: false, isDragging: true, site: nil, profile: .smartFocus,
+                mode: .smartFocus, isDragging: true, site: nil, profile: .smartFocus,
                 voiceOver: true) == .drop, "a grab is dropped even under VoiceOver")
     }
 }

@@ -32,14 +32,6 @@ import Testing
         #expect(counter.register(at: 10.2, point: here) == 1)
         #expect(counter.register(at: 10.3, point: here) == 2)
     }
-
-    @Test("After a reset the next click is a first click")
-    func reset() {
-        var counter = ClickCounter()
-        _ = counter.register(at: 10, point: here)
-        counter.reset()
-        #expect(counter.register(at: 10.1, point: here) == 1)
-    }
 }
 
 /// A thumb sliding on the clickpad while pressing it moved the click off its target. The pointer

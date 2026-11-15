@@ -32,9 +32,6 @@ public struct ClickCounter: Sendable {
         last = (time, point, count)
         return count
     }
-
-    /// Forgets the last click, so the next one is a first click.
-    public mutating func reset() { last = nil }
 }
 
 /// Holds the pointer still from the moment Select is pressed until its click has been sent, so

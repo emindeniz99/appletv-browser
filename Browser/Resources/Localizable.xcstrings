@@ -431,17 +431,6 @@
         }
       }
     },
-    "%@ — not supported, stops with an error" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — desteklenmiyor, hatayla durur"
-          }
-        }
-      }
-    },
     "%@ — refused: Apple TV has nowhere to keep files" : {
       "localizations" : {
         "tr" : {
@@ -727,17 +716,6 @@
         }
       }
     },
-    "%lld open" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld açık"
-          }
-        }
-      }
-    },
     "%lld pages" : {
       "localizations" : {
         "en" : {
@@ -911,17 +889,6 @@
         }
       }
     },
-    "%lld trackers blocked" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld izleyici engellendi"
-          }
-        }
-      }
-    },
     "%lld visits, last %@" : {
       "localizations" : {
         "en" : {
@@ -1008,17 +975,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 kural"
-          }
-        }
-      }
-    },
-    "@require" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "@require"
           }
         }
       }
@@ -1169,17 +1125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Özel sekmedeki sayfa ana sayfa olamaz: adresi kaydedilirdi."
-          }
-        }
-      }
-    },
-    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir betik ancak burada ya da adresinden kurduktan sonra çalışır. Yazılan ya da telefon kumandasından gönderilen bir .user.js adresi açıldığında önce ne yaptığı gösterilir."
           }
         }
       }
@@ -1446,17 +1391,6 @@
         }
       }
     },
-    "Address of a .crx, .xpi or .zip file" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir .crx, .xpi ya da .zip dosyasının adresi"
-          }
-        }
-      }
-    },
     "Address of a .user.js file" : {
       "localizations" : {
         "tr" : {
@@ -1516,17 +1450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir kez daha: yanında sekmeleriniz, Yer İmleri, Geçmiş ve Ayarlar ile kenar çubuğu."
-          }
-        }
-      }
-    },
-    "All Pop-ups" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tüm Açılır Pencereler"
           }
         }
       }
@@ -1814,17 +1737,6 @@
         }
       }
     },
-    "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otomatik Oynatma > Engelle, sitenin kendiliğinden başlattığı sesi ve videoyu durdurur; tıkladığınız oynamaya devam eder. Açılır Pencereler > Engelle, tıklamadan sonra bile her yeni pencereyi durdurur. JavaScript kapalıyken birçok site çalışmaz."
-          }
-        }
-      }
-    },
     "Back" : {
       "comment" : "Remote Controls Guide: an input",
       "localizations" : {
@@ -1832,29 +1744,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geri"
-          }
-        }
-      }
-    },
-    "Back / Menu" : {
-      "comment" : "Remote Controls Guide: an input",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geri / Menü"
-          }
-        }
-      }
-    },
-    "Back and Forward" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geri ve İleri"
           }
         }
       }
@@ -1895,17 +1784,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engelle"
-          }
-        }
-      }
-    },
-    "Block Ads" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reklam Engeli"
           }
         }
       }
@@ -2021,17 +1899,6 @@
         }
       }
     },
-    "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engellenen yüklemeler Apple TV’den hiç çıkmaz. Engellemeyi tek bir sitede kapatmak için menünün üstündeki engellenen sayısını seçin."
-          }
-        }
-      }
-    },
     "Blocking Off" : {
       "localizations" : {
         "tr" : {
@@ -2058,17 +1925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Özel sekmelerde %@ için engelleme kapalı"
-          }
-        }
-      }
-    },
-    "Blocking off on this site" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitede engelleme kapalı"
           }
         }
       }
@@ -2150,17 +2006,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud'dan alındı"
-          }
-        }
-      }
-    },
-    "Browsing" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gezinme"
           }
         }
       }
@@ -2437,17 +2282,6 @@
         }
       }
     },
-    "Clear Site Data clears what this site keeps in your private tabs." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Site Verilerini Temizle, bu sitenin özel sekmelerinizde tuttuklarını temizler."
-          }
-        }
-      }
-    },
     "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs." : {
       "localizations" : {
         "tr" : {
@@ -2538,39 +2372,6 @@
         }
       }
     },
-    "Click" : {
-      "comment" : "Remote Controls Guide: an input",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tıkla"
-          }
-        }
-      }
-    },
-    "Click & Hold" : {
-      "comment" : "Switch Modes With setting",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tıkla ve Basılı Tut"
-          }
-        }
-      }
-    },
-    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tıkla ve Basılı Tut: bir sayfada imlece geçip geri dönmek için Seç düğmesini basılı tutun. Çift Tıklama: imleçle çift tıklama sayfayı kaydırır ya da sürükler."
-          }
-        }
-      }
-    },
     "Click Only" : {
       "comment" : "Pointer Mode: the pointer shows, the surface only clicks (tvOS Settings' Clickpad word)",
       "localizations" : {
@@ -2592,17 +2393,6 @@
         }
       }
     },
-    "Click links, buttons and text fields under the pointer" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmlecin altındaki bağlantılara, düğmelere ve metin alanlarına tıklar"
-          }
-        }
-      }
-    },
     "Click the highlighted link, button or text field, or the one under the pointer." : {
       "comment" : "Remote Controls Guide: what a click does",
       "localizations" : {
@@ -2610,41 +2400,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurgulanan bağlantıya, düğmeye veya metin alanına ya da imlecin altındakine tıklar."
-          }
-        }
-      }
-    },
-    "Click the link, button or text field under the pointer." : {
-      "comment" : "Remote Controls Guide: what a click does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmlecin altındaki bağlantıya, düğmeye veya metin alanına tıklar."
-          }
-        }
-      }
-    },
-    "Clicks Only" : {
-      "comment" : "Pointer Mode: the pointer shows, the surface only clicks",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yalnızca Tıklama"
-          }
-        }
-      }
-    },
-    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır. Bağlantılar imleci gizler: oklar ve kaydırma bağlantılar, düğmeler ve alanlar arasında atlar."
           }
         }
       }
@@ -2665,17 +2420,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kapat"
-          }
-        }
-      }
-    },
-    "Close All" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tümünü Kapat"
           }
         }
       }
@@ -2791,17 +2535,6 @@
         }
       }
     },
-    "Closed Tab" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sekme kapatıldı"
-          }
-        }
-      }
-    },
     "Compiled Lists" : {
       "localizations" : {
         "tr" : {
@@ -2832,17 +2565,6 @@
         }
       }
     },
-    "Content" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İçerik"
-          }
-        }
-      }
-    },
     "Continue" : {
       "localizations" : {
         "tr" : {
@@ -2859,17 +2581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzlemeye Devam Et"
-          }
-        }
-      }
-    },
-    "Controls" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kontroller"
           }
         }
       }
@@ -3022,58 +2733,12 @@
         }
       }
     },
-    "Current Page" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geçerli Sayfa"
-          }
-        }
-      }
-    },
-    "Cursor" : {
-      "comment" : "Input mode",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleç"
-          }
-        }
-      }
-    },
-    "Cursor Mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleç Modu"
-          }
-        }
-      }
-    },
     "Cursor Speed" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleç Hızı"
-          }
-        }
-      }
-    },
-    "D-pad Edges" : {
-      "comment" : "Remote Controls Guide: an input",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yön Tuşları"
           }
         }
       }
@@ -3261,17 +2926,6 @@
         }
       }
     },
-    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. Metin Boyutu, sayfayı yakınlaştırmadan metni büyütür. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "tr" : {
@@ -3454,17 +3108,6 @@
         }
       }
     },
-    "Double Click" : {
-      "comment" : "Switch Modes With setting",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Çift Tıklama"
-          }
-        }
-      }
-    },
     "Drag" : {
       "comment" : "Input mode",
       "localizations" : {
@@ -3472,29 +3115,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sürükleme"
-          }
-        }
-      }
-    },
-    "Drag a slider, map or canvas, or switch to Scroll mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırıcıyı, haritayı veya tuvali sürükler ya da Kaydırma moduna geçer"
-          }
-        }
-      }
-    },
-    "Drag a slider, map or canvas. Anywhere else, switch to the next of %@." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument lists the modes in order, such as “Pointer, Links, Clicks Only and Scroll”",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırıcıyı, haritayı veya tuvali sürükler. Başka her yerde sıradakine geçer: %@."
           }
         }
       }
@@ -3661,17 +3281,6 @@
         }
       }
     },
-    "Except %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ hariç"
-          }
-        }
-      }
-    },
     "Extension" : {
       "localizations" : {
         "tr" : {
@@ -3773,17 +3382,6 @@
         }
       }
     },
-    "Find" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bul"
-          }
-        }
-      }
-    },
     "Find on Page" : {
       "localizations" : {
         "tr" : {
@@ -3800,17 +3398,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Sayfada Bul"
-          }
-        }
-      }
-    },
-    "First %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İlk %@"
           }
         }
       }
@@ -3883,17 +3470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları, betik ekleme, sekmelerin çoğunu, ekranda bir mesaj olarak bildirimleri ve Bu Site'de menüleri sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
-          }
-        }
-      }
-    },
-    "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma, çeviriler ve sekmelerin bir kısmını sağlar; araç çubuğu düğmesi ya da seçenekler sayfası göstermez."
           }
         }
       }
@@ -4110,29 +3686,6 @@
         }
       }
     },
-    "Go back a page. On the start page, return to your page" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir sayfa geri gider. Başlangıç sayfasında sayfanıza döner"
-          }
-        }
-      }
-    },
-    "Go back a page. On the start page, return to your page." : {
-      "comment" : "Remote Controls Guide: what Back does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir sayfa geri gider. Başlangıç sayfasında sayfanıza döner."
-          }
-        }
-      }
-    },
     "Go forward %lld pages" : {
       "localizations" : {
         "en" : {
@@ -4193,17 +3746,6 @@
         }
       }
     },
-    "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Git, sitenin ana sayfasını açar. Genişliğe Sığdır, sayfanın içeriği ekranın genişliğini dolduruncaya kadar yakınlaştırır ve bu yakınlığı bu site için saklar."
-          }
-        }
-      }
-    },
     "Goes back to Default Page Zoom" : {
       "localizations" : {
         "tr" : {
@@ -4251,17 +3793,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Üst çubuklar sayfayla kayıp gider, alttaki çubuklar gizlenir. İletişim kutuları ve oynatıcılar kalır."
-          }
-        }
-      }
-    },
-    "Help" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yardım"
           }
         }
       }
@@ -4387,17 +3918,6 @@
         }
       }
     },
-    "Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitenin sayfalarının bir parçasını kalıcı olarak gizler: engelleme listelerinin kaçırdığı bir reklam, bir afiş, bir kutu."
-          }
-        }
-      }
-    },
     "History" : {
       "localizations" : {
         "tr" : {
@@ -4465,17 +3985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Basılı tutun: Yeni Sekmede Aç"
-          }
-        }
-      }
-    },
-    "Home" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ana Sayfa"
           }
         }
       }
@@ -4550,39 +4059,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumandanın bu sitenin sayfalarında nasıl çalıştığı: Akıllı Odak bağlantılar arasında gezer, İmleç başparmağınızla hareket eder, Yalnızca Tıklama imleci oklarla taşır."
-          }
-        }
-      }
-    },
-    "How the remote works on this site's pages: Smart Focus moves between links, Pointer moves with your thumb, Clicks Only moves it with the arrows." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kumandanın bu sitenin sayfalarında nasıl çalıştığı: Akıllı Odak bağlantılar arasında gezer, İmleç başparmağınızla hareket eder, Yalnızca Tıklama imleci oklarla taşır."
-          }
-        }
-      }
-    },
-    "How you switch between Cursor, Scroll and Drag mode." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleç, Kaydırma ve Sürükleme modları arasında nasıl geçileceği."
-          }
-        }
-      }
-    },
-    "ID" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kimlik"
           }
         }
       }
@@ -4773,17 +4249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılamayacak kadar büyük."
-          }
-        }
-      }
-    },
-    "Its @resource files are not fetched; the script gets empty ones." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "@resource dosyaları indirilmez; betik boş dosyalar alır."
           }
         }
       }
@@ -4999,17 +4464,6 @@
         }
       }
     },
-    "Library" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kitaplık"
-          }
-        }
-      }
-    },
     "Lighter" : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
@@ -5049,29 +4503,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld. satır okunamadı (%2$@). Önce kaydedilen kurallar kullanılmaya devam ediyor."
-          }
-        }
-      }
-    },
-    "Link Mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bağlantı Modu"
-          }
-        }
-      }
-    },
-    "Links" : {
-      "comment" : "Touch Surface setting: the arrows jump between links",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bağlantılar"
           }
         }
       }
@@ -5177,17 +4608,6 @@
         }
       }
     },
-    "Menu" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menü"
-          }
-        }
-      }
-    },
     "Menu closes" : {
       "localizations" : {
         "tr" : {
@@ -5204,17 +4624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Küçük Yazı Boyutu"
-          }
-        }
-      }
-    },
-    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur."
           }
         }
       }
@@ -5256,17 +4665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diğer Betikler"
-          }
-        }
-      }
-    },
-    "More…" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diğer…"
           }
         }
       }
@@ -5323,82 +4721,12 @@
         }
       }
     },
-    "Move the highlight, or scroll where there is nothing that way. With the pointer, scroll the page under it." : {
-      "comment" : "Remote Controls Guide: what the clickpad's edges do",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vurguyu taşır; o yönde bir şey yoksa sayfayı kaydırır. İmleçle, altındaki sayfayı kaydırır."
-          }
-        }
-      }
-    },
-    "Move the pointer a step, or hold to glide. In Scroll mode, jump a page" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci bir adım taşır, basılı tutunca kayarak ilerletir. Kaydırma modunda bir sayfa atlar"
-          }
-        }
-      }
-    },
-    "Move the pointer a step, or hold to glide. In Scroll mode, jump a page." : {
-      "comment" : "Remote Controls Guide: what the clickpad's edges do",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci bir adım taşır, basılı tutunca kayarak ilerletir. Kaydırma modunda bir sayfa atlar."
-          }
-        }
-      }
-    },
-    "Move the pointer — or scroll the page in Scroll mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci hareket ettirir; Kaydırma modunda sayfayı kaydırır"
-          }
-        }
-      }
-    },
-    "Move the pointer. In Links mode, jump between links; in Scroll mode, scroll the page." : {
-      "comment" : "Remote Controls Guide: what a swipe does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci hareket ettirir. Bağlantılar modunda bağlantılar arasında atlar, Kaydırma modunda sayfayı kaydırır."
-          }
-        }
-      }
-    },
     "Move to Front" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başa Taşı"
-          }
-        }
-      }
-    },
-    "Move to the next link, button or field that way; where there is none, scroll the page. With the pointer, move it." : {
-      "comment" : "Remote Controls Guide: what a swipe does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O yöndeki sonraki bağlantıya, düğmeye veya alana geçer; yoksa sayfayı kaydırır. İmleçle, imleci hareket ettirir."
           }
         }
       }
@@ -5537,17 +4865,6 @@
         }
       }
     },
-    "No Pop-ups" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Açılır Pencere Yok"
-          }
-        }
-      }
-    },
     "No Update" : {
       "localizations" : {
         "tr" : {
@@ -5638,17 +4955,6 @@
         }
       }
     },
-    "No phone is connected. Scan the code in Menu > Phone Remote with your phone." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bağlı telefon yok. Menü > Telefon Kumandası’ndaki kodu telefonunuzla tarayın."
-          }
-        }
-      }
-    },
     "No recently closed tabs" : {
       "localizations" : {
         "tr" : {
@@ -5705,17 +5011,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfada video yok"
-          }
-        }
-      }
-    },
-    "No website has settings of its own. Choose them in This Site, in the menu over a page." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kendi ayarları olan bir web sitesi yok. Bunları bir sayfanın üzerindeki menüde, Bu Site'de seçin."
           }
         }
       }
@@ -6165,29 +5460,6 @@
         }
       }
     },
-    "Open the menu: address bar, tabs, favorites & tools" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar"
-          }
-        }
-      }
-    },
-    "Open the menu: the address bar, tabs, favorites and tools." : {
-      "comment" : "Remote Controls Guide: what Play/Pause does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar."
-          }
-        }
-      }
-    },
     "Open this page" : {
       "localizations" : {
         "tr" : {
@@ -6215,17 +5487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ cihazından gelen bağlantı açıldı"
-          }
-        }
-      }
-    },
-    "Opened from %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ sayfasından açıldı"
           }
         }
       }
@@ -6332,28 +5593,6 @@
         }
       }
     },
-    "Other Branch" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diğer Dal"
-          }
-        }
-      }
-    },
-    "Other Pages" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diğer Sayfalar"
-          }
-        }
-      }
-    },
     "Other lines" : {
       "localizations" : {
         "tr" : {
@@ -6371,18 +5610,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aksi halde vurgulanan videoyu ya da sayfanın ana videosunu tam ekran oynatır."
-          }
-        }
-      }
-    },
-    "Otherwise, play the video under the pointer full screen." : {
-      "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aksi halde imlecin altındaki videoyu tam ekran oynatır."
           }
         }
       }
@@ -6578,17 +5805,6 @@
         }
       }
     },
-    "Pause Blocking" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engellemeyi Duraklat"
-          }
-        }
-      }
-    },
     "Pause the Media" : {
       "comment" : "When You Switch Tabs setting",
       "localizations" : {
@@ -6627,17 +5843,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefon Kumandası"
-          }
-        }
-      }
-    },
-    "Phone Remote is coming soon" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Telefon Kumandası yakında geliyor"
           }
         }
       }
@@ -6691,17 +5896,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfada Oynat"
-          }
-        }
-      }
-    },
-    "Play the video under the pointer full screen" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmlecin altındaki videoyu tam ekran oynatır"
           }
         }
       }
@@ -6767,7 +5961,7 @@
       }
     },
     "Pointer" : {
-      "comment" : "Input mode\nPointer Mode: the pointer moves with the thumb",
+      "comment" : "Pointer Mode: the pointer moves with the thumb",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6843,17 +6037,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha fazla seçenek için bir yer imini basılı tutun."
-          }
-        }
-      }
-    },
-    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause opens the menu." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bağlantılar ve düğmeler arasında gezinmek için okları kullanın ya da kaydırın, vurgulananı açmak için tıklayın. Oynat/Duraklat menüyü açar."
           }
         }
       }
@@ -7021,18 +6204,6 @@
         }
       }
     },
-    "Push the pointer to an edge to scroll that way." : {
-      "comment" : "Remote Controls Guide: what pushing the pointer at the screen's edge does",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci bir kenara iterek o yöne kaydırır."
-          }
-        }
-      }
-    },
     "Put %@ exactly once in the address, where the words go." : {
       "localizations" : {
         "tr" : {
@@ -7059,17 +6230,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için QR kodu"
-          }
-        }
-      }
-    },
-    "Reader" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Okuyucu"
           }
         }
       }
@@ -7151,17 +6311,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reddet ve Telefonu Kaldır"
-          }
-        }
-      }
-    },
-    "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitedeki çerez pencerelerini reddeder; reddetme seçeneği sunmayanları gizler."
           }
         }
       }
@@ -7407,17 +6556,6 @@
         }
       }
     },
-    "Requests go without your cookies." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İstekler çerezleriniz olmadan gider."
-          }
-        }
-      }
-    },
     "Reset" : {
       "localizations" : {
         "tr" : {
@@ -7458,17 +6596,6 @@
         }
       }
     },
-    "Restore Tabs on Launch" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Açılışta Sekmeleri Geri Yükle"
-          }
-        }
-      }
-    },
     "Restored from a backup" : {
       "comment" : "Toast after a restore from the phone",
       "localizations" : {
@@ -7476,17 +6603,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yedekten geri yüklendi"
-          }
-        }
-      }
-    },
-    "Resume Blocking" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engellemeyi Sürdür"
           }
         }
       }
@@ -7644,56 +6760,12 @@
         }
       }
     },
-    "Screen Edges" : {
-      "comment" : "Remote Controls Guide: an input",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ekran Kenarları"
-          }
-        }
-      }
-    },
     "Script Commands" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Betik Komutları"
-          }
-        }
-      }
-    },
-    "Scroll" : {
-      "comment" : "Input mode",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırma"
-          }
-        }
-      }
-    },
-    "Scroll Mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırma Modu"
-          }
-        }
-      }
-    },
-    "Scroll Mode — swipe to scroll" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırma Modu: kaydırmak için parmağınızı sürükleyin"
           }
         }
       }
@@ -7761,17 +6833,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ ile “%2$@” ara"
-          }
-        }
-      }
-    },
-    "Search %@ or enter a website" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ile ara veya web sitesi gir"
           }
         }
       }
@@ -8139,17 +7200,6 @@
         }
       }
     },
-    "Siri Remote Controls" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri Remote Kontrolleri"
-          }
-        }
-      }
-    },
     "Site Styles and Hidden Elements" : {
       "localizations" : {
         "tr" : {
@@ -8254,17 +7304,6 @@
         }
       }
     },
-    "Smart Focus moves a highlight to the next link, button or field, and scrolls where there is none. Pointer moves a pointer with your thumb. Clicks Only keeps it still when your thumb brushes the surface; the arrows move it. Hold Select on a page to switch it to the pointer and back." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akıllı Odak, vurguyu sonraki bağlantıya, düğmeye veya alana taşır; hiçbiri yoksa sayfayı kaydırır. İmleç, imleci başparmağınızla hareket ettirir. Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır. Bir sayfada imlece geçip geri dönmek için Seç düğmesini basılı tutun."
-          }
-        }
-      }
-    },
     "Snap to Links" : {
       "localizations" : {
         "tr" : {
@@ -8302,17 +7341,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık listelerin bazıları henüz derlenmiş listelerde değil. Apple TV onları şimdi ya da bir sonraki yenilemede dönüştürür."
-          }
-        }
-      }
-    },
-    "Start Browsing" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gezinmeye Başla"
           }
         }
       }
@@ -8373,17 +7401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sıkı Güvenlik"
-          }
-        }
-      }
-    },
-    "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sıkı Güvenlik; WebAssembly, WebGL, web sesi, oyun kumandaları ve saldırganların kullandığı diğer özellikleri kapatır, bu yüzden oyunlar, haritalar ve bazı oynatıcılar çalışmaz. Yönlendiren, sitenin ve sayfalarının yüklendiği sunucuların sayfa hakkında öğrendiğidir: Yalnızca Kaynak sadece sitenin adresini gönderir, Yok hiçbir şey göndermez."
           }
         }
       }
@@ -8449,18 +7466,6 @@
         }
       }
     },
-    "Swipe" : {
-      "comment" : "Remote Controls Guide: an input",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydır"
-          }
-        }
-      }
-    },
     "Swipe or Arrows" : {
       "comment" : "Remote Controls Guide: an input",
       "localizations" : {
@@ -8504,55 +7509,12 @@
         }
       }
     },
-    "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleci hareket ettirmek için kaydırın, gösterdiğini açmak için tıklayın. Oynat/Duraklat menüyü açar."
-          }
-        }
-      }
-    },
     "Swipe to move the pointer, click to open what it points at. Play/Pause shows the toolbar." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci hareket ettirmek için kaydırın, gösterdiğini açmak için tıklayın. Oynat/Duraklat araç çubuğunu gösterir."
-          }
-        }
-      }
-    },
-    "Swipe to scroll the page. Click to return to the pointer." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sayfayı kaydırmak için kaydırın. İmlece dönmek için tıklayın."
-          }
-        }
-      }
-    },
-    "Switch Modes With" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mod Geçişi"
-          }
-        }
-      }
-    },
-    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler."
           }
         }
       }
@@ -8608,17 +7570,6 @@
         }
       }
     },
-    "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitenin adreslerinden utm_, fbclid, gclid ve diğer izleme parametrelerini sayfa yüklenmeden çıkarır. Sitenin bağlantıları çalışmazsa kapatın."
-          }
-        }
-      }
-    },
     "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. The lighter glass is for the toolbar, the menus and the sidebar. They go once one is chosen." : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
@@ -8636,17 +7587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metin Boyutu"
-          }
-        }
-      }
-    },
-    "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metin Boyutu, sayfanın düzenini koruyarak metnini büyütür. Daha Kalın Metin, ince yazıları kalınlaştırır ve soluk yazıları koyulaştırır. Yapışkan Çubukları Gizle, üst çubukların sayfayla birlikte kaymasını sağlar ve alttaki çubukları gizler; iletişim kutuları ve oynatıcılar kalır. Bu Site, tek bir site için farklı seçim yapabilir."
           }
         }
       }
@@ -9492,28 +8432,6 @@
         }
       }
     },
-    "Touch Surface" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dokunma Yüzeyi"
-          }
-        }
-      }
-    },
-    "Touch Surface: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dokunma Yüzeyi: %@"
-          }
-        }
-      }
-    },
     "Tracking Parameters" : {
       "localizations" : {
         "tr" : {
@@ -9560,17 +8478,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aç"
-          }
-        }
-      }
-    },
-    "Turns blocking on or off for this site" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sitede engellemeyi açar veya kapatır"
           }
         }
       }
@@ -9888,17 +8795,6 @@
         }
       }
     },
-    "What the remote's arrows do on a page: step the pointer, or jump the page." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kumandanın oklarının sayfada yaptığı: imleci adım adım taşımak ya da sayfayı atlatmak."
-          }
-        }
-      }
-    },
     "What this page's extensions put in their menus, and their toolbar buttons. A press lets the extension reach this page until it loads another." : {
       "localizations" : {
         "tr" : {
@@ -9999,18 +8895,6 @@
         }
       }
     },
-    "While something plays, open the menu; it plays on." : {
-      "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir şey çalarken menüyü açar; çalmaya devam eder."
-          }
-        }
-      }
-    },
     "While something plays, show the toolbar; it plays on." : {
       "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
       "localizations" : {
@@ -10028,17 +8912,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken, Telefon Eşle’deki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
-          }
-        }
-      }
-    },
-    "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }
@@ -10070,28 +8943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JavaScript kapalıyken birçok site çalışmaz."
-          }
-        }
-      }
-    },
-    "With Pointer Mode set to Clicks Only: step the pointer, or jump the page. With Pointer the arrows scroll." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleç Modu Yalnızca Tıklama iken: imleci adım adım taşı ya da sayfayı atlat. İmleç iken yön tuşları kaydırır."
-          }
-        }
-      }
-    },
-    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dokunma Yüzeyi Yalnızca Tıklama iken: imleci adım adım taşı ya da sayfayı atlat. İmleci Taşı iken yön tuşları kaydırır."
           }
         }
       }
@@ -10172,28 +9023,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yakınlık %%%lld"
-          }
-        }
-      }
-    },
-    "Zoom In" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yakınlaştır"
-          }
-        }
-      }
-    },
-    "Zoom Out" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uzaklaştır"
           }
         }
       }

@@ -226,7 +226,6 @@ pointer:
   link-ring-radius: 12px
   link-ring-outline-width: 1.5px
   link-ring-inner-width: 2px
-  scroll-anchor-size: 34px
 zoom:
   default-page-zoom: 1.75
 components:
@@ -1313,7 +1312,7 @@ gets.
   canvas, a player drawn as one picture), a screenshot read by Apple's
   Vision framework on the TV could offer text and button-like areas as
   targets. Nothing would leave the TV.
-- **The pointer disc, the link ring and the scroll anchor** keep their
+- **The pointer disc and the link ring** keep their
   drawing. Their sizes are the `pointer` group of the front matter and
   their colours `pointer-disc`, `pointer-edge`, `link-ring-outline` and
   `link-ring-inner`. The disc is 34 pt in a 68 pt ring, both edged 3 pt.
@@ -1324,7 +1323,7 @@ gets.
   accent on accent read as a fatter button (stage 6c review). Its corner
   is the element's own radius plus the ring's 6 pt, so it takes the
   element's shape (a 6 pt corner round a square link; 12 pt where the
-  page gives no shape). The scroll anchor is 34 pt. Pages are light or dark, so these do not change
+  page gives no shape). Pages are light or dark, so these do not change
   with the appearance.
 
 ### Teaching
