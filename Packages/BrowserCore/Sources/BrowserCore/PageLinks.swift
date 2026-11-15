@@ -136,11 +136,17 @@ extension PageFunctions {
     /// Each item has a kind (`k`): "f" a field, "l" a link, "m" a player (a `<video>` or
     /// `<audio controls>`, a box that clicks and holds a `<video>`, or a play surface), "b"
     /// anything else. `af: 1` marks the element with `autofocus` or the document's focus.
+    ///
+    /// `pics` lists, apart from the items, up to 24 drawn surfaces on screen at least 40 × 16
+    /// pixels: `<canvas>`, `<img>`, `<svg>`, `<video>`, `<embed>` and `<object>` elements that are
+    /// drawn (`shown`), covered or not. Their text is pictures, which only the Vision fallback can
+    /// read (`VisionText.targets`); under a modal, only the modal's.
     public static let linkTargets = """
         function(win, strong, weak, framePath) {
           var doc = win.document, vw = win.innerWidth || 0, vh = win.innerHeight || 0;
-          var items = [], els = [], frames = [], frameEls = [], bigs = [], seen = 0, limit = 6000;
+          var items = [], els = [], frames = [], frameEls = [], bigs = [], pics = [], picEls = [], seen = 0, limit = 6000;
           var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;
+          var drawn = /^(CANVAS|IMG|SVG|VIDEO|EMBED|OBJECT)$/;
           var clipping = /^(hidden|clip)$/, scrolling = /^(auto|scroll|overlay)$/;
           var cache = new Map();
           function style(el) {
@@ -279,6 +285,13 @@ extension PageFunctions {
                 walk(el.shadowRoot, w, ox, oy, s, depth + 1);
               }
               if (tag === 'IFRAME' || tag === 'FRAME') { frame(el, w, ox, oy, s, depth); continue; }
+              if (pics.length < 24 && drawn.test(tag)) {
+                var pb = firstBox(el);
+                if (pb && pb.width >= 40 && pb.height >= 16) {
+                  var pm = {l: ox + pb.left * s, t: oy + pb.top * s, r: ox + pb.right * s, b: oy + pb.bottom * s};
+                  if (pm.r > 0 && pm.l < vw && pm.b > 0 && pm.t < vh && shown(el, pb)) { pics.push(pm); picEls.push(el); }
+                }
+              }
               var isStrong = el.matches(strong), isWeak = false;
               if (!isStrong && el.matches(weak)) {
                 var ti = attr(el, 'tabindex');
@@ -349,14 +362,15 @@ extension PageFunctions {
           // is under the modal or would scroll under it. A fixed layer holding nothing is no modal.
           var modal = modalLayer();
           if (modal && (modal.sure || holdsAny(modal.el, els) || holdsAny(modal.el, frameEls))) {
-            var keptItems = [], keptEls = [], keptFrames = [];
+            var keptItems = [], keptEls = [], keptFrames = [], keptPics = [];
             for (var n = 0; n < els.length; n++) {
               if (within(modal.el, els[n])) { keptItems.push(items[n]); keptEls.push(els[n]); }
             }
             for (var f = 0; f < frames.length; f++) { if (within(modal.el, frameEls[f])) { keptFrames.push(frames[f]); } }
-            items = keptItems; els = keptEls; frames = keptFrames;
+            for (var q = 0; q < pics.length; q++) { if (within(modal.el, picEls[q])) { keptPics.push(pics[q]); } }
+            items = keptItems; els = keptEls; frames = keptFrames; pics = keptPics;
           }
-          return {vw: vw, vh: vh, items: items, els: els, frames: frames};
+          return {vw: vw, vh: vh, items: items, els: els, frames: frames, pics: pics};
         }
         """
 

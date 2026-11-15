@@ -292,6 +292,13 @@ final class BrowserViewController: UIViewController {
     private let linkRing = LinkRingView()
     private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
     private var linkFocusSerial = 0
+    /// Text in Pictures (`VisionText`): the last reading of the page's drawn labels, in memory
+    /// only, and the label the ring is on when no element holds it (`linkFocus` is nil then).
+    private var visionReading: VisionText.Reading?
+    private var visionFocus: (tab: BrowserTab, url: URL?, line: VisionText.Line)?
+    /// A move is reading the screen (about a second): Select waits for the highlight it brings
+    /// rather than clicking the one the arrow is leaving.
+    private var isReadingPictures = false
     /// One move asks the page at a time; presses that come meanwhile wait here, two at most.
     private var isLinkMoveInFlight = false
     private var pendingLinkMoves: [LinkDirection?] = []
@@ -1782,6 +1789,7 @@ final class BrowserViewController: UIViewController {
             if placeRing, !linkRing.isShown { moveLinkFocus(nil) }
         } else {
             linkRing.hide()
+            visionFocus = nil
             heldLinkArrow = nil
             pendingLinkMoves.removeAll()
         }
@@ -1856,8 +1864,8 @@ final class BrowserViewController: UIViewController {
     }
 
     private func applyLinkMove(
-        _ direction: LinkDirection?, scan: (candidates: [BrowserTab.LinkCandidate], viewport: CGSize, scroll: CGPoint),
-        tab: BrowserTab, webView: BrowserWebView, pointer: CGPoint, scrolls: Bool
+        _ direction: LinkDirection?, scan: BrowserTab.LinkScan, tab: BrowserTab, webView: BrowserWebView,
+        pointer: CGPoint, scrolls: Bool
     ) async {
         let viewport = CGRect(origin: .zero, size: scan.viewport)
         let rects = scan.candidates.map(\.rect)
@@ -1869,19 +1877,48 @@ final class BrowserViewController: UIViewController {
                 ? scan.candidates.firstIndex(where: { $0.isCurrent && Self.sameOwner($0.owner, focus.candidate.owner) })
                 : nil
         }
+        // Text in Pictures: the drawn labels a reading still good for the screen found, after the
+        // page's own targets (`pictureTargets`; nil when there is no such reading). The ring may
+        // be on one of them.
+        let held = pictureTargets(tab: tab, webView: webView, scan: scan)
+        var drawn = held ?? []
         let index: Int?
         if let direction {
-            // From the ring's element while it is on screen, else from where the ring was last seen.
-            var origin = CGRect(origin: pointerInViewport, size: .zero)
-            if let current, viewport.intersects(rects[current]) { origin = rects[current] }
-            switch LinkNavigation.step(
-                from: origin, direction: direction, candidates: rects, viewport: viewport, skip: current,
-                players: scan.candidates.map(\.isPlayer))
-            {
+            func step(_ drawn: [(line: VisionText.Line, rect: CGRect)]) -> LinkNavigation.Step {
+                let all = rects + drawn.map(\.rect)
+                let onDrawn = visionFocus.flatMap { focus in
+                    focus.tab === tab ? drawn.firstIndex { $0.line == focus.line }.map { rects.count + $0 } : nil
+                }
+                let skip = current ?? onDrawn
+                // From the ring's element while it is on screen, else from where the ring was last seen.
+                var origin = CGRect(origin: pointerInViewport, size: .zero)
+                if let skip, viewport.intersects(all[skip]) { origin = all[skip] }
+                return LinkNavigation.step(
+                    from: origin, direction: direction, candidates: all, viewport: viewport, skip: skip,
+                    players: scan.candidates.map(\.isPlayer) + drawn.map { _ in false })
+            }
+            var result = step(drawn)
+            // With no reading for this screen yet: read the text drawn on screen when a picture
+            // of its own lies that way and nothing the page lists comes before it
+            // (`VisionText.worthReading`), then move among both.
+            if held == nil, settings.pictureText {
+                var origin = CGRect(origin: pointerInViewport, size: .zero)
+                if let current, viewport.intersects(rects[current]) { origin = rects[current] }
+                let next: CGRect? = if case .focus(let found) = result { rects[found] } else { nil }
+                if VisionText.worthReading(
+                    pictures: scan.pictures, reachable: rects, from: origin, direction: direction, before: next)
+                {
+                    drawn = await readPictureTargets(tab: tab, webView: webView, scan: scan)
+                    guard tab === currentTab, isLinkMode, presentedViewController == nil else { return }
+                    if !drawn.isEmpty { result = step(drawn) }
+                }
+            }
+            switch result {
             case .focus(let found):
                 // A move made: a held arrow or a long swipe that reaches the top later stops there.
                 linkUpMayRaiseToolbar = false
                 linkLeftMayOpenSidebar = false
+                if found >= rects.count { return focusDrawn(drawn[found - rects.count].line, tab: tab) }
                 index = found
             case .scroll:
                 // Nothing above, and the press or swipe began with the page and what scrolls under
@@ -1907,11 +1944,125 @@ final class BrowserViewController: UIViewController {
         } else {
             index = LinkNavigation.nearest(
                 to: pointerInViewport, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
+            // Nothing the page lists on screen: the nearest label drawn there, if any.
+            // Not for the highlight a page gets as it opens: it is still settling (its zoom
+            // changed under the first reading, simulator, 2026-11-16), and a page with nothing
+            // to reach should not cost a reading per page opened.
+            if index == nil, scrolls, settings.pictureText,
+                VisionText.worthReading(pictures: scan.pictures, reachable: rects, from: .zero, direction: nil)
+            {
+                if held == nil { drawn = await readPictureTargets(tab: tab, webView: webView, scan: scan) }
+                guard tab === currentTab, isLinkMode, presentedViewController == nil else { return }
+                if let near = LinkNavigation.nearest(
+                    to: pointerInViewport, candidates: drawn.map(\.rect), visible: drawn.map { _ in true })
+                {
+                    return focusDrawn(drawn[near].line, tab: tab)
+                }
+            }
         }
         guard let index else { return }
         followLinkHover(onto: scan.candidates[index], tab: tab)
         linkFocusHeld = Self.held(by: index, rects: rects, scroll: scan.scroll)
         await focusLink(scan.candidates[index], tab: tab, webView: webView, scrolls: scrolls)
+    }
+
+    // MARK: Text in Pictures
+
+    /// The drawn labels of the last reading (`visionReading`), when it still holds for the screen
+    /// as it is: each line in screen points and in `scan`'s viewport pixels, for `LinkNavigation`.
+    /// Nil when there is no such reading, or Text in Pictures is off; empty when the reading
+    /// found nothing, so the screen is not read again for every press.
+    private func pictureTargets(
+        tab: BrowserTab, webView: BrowserWebView, scan: BrowserTab.LinkScan
+    ) -> [(line: VisionText.Line, rect: CGRect)]? {
+        guard settings.pictureText, let reading = visionReading,
+            reading.holds(
+                tab: tab.id, url: tab.url, offset: webView.scrollView.contentOffset, zoom: webView.scrollView.zoomScale,
+                time: CACurrentMediaTime())
+        else { return nil }
+        return reading.lines.map { line in
+            let topLeft = pagePoint(for: line.rect.origin, in: webView)
+            let bottomRight = pagePoint(for: CGPoint(x: line.rect.maxX, y: line.rect.maxY), in: webView)
+            let rect = CGRect(
+                x: topLeft.x - scan.scroll.x, y: topLeft.y - scan.scroll.y, width: bottomRight.x - topLeft.x,
+                height: bottomRight.y - topLeft.y)
+            return (line, rect)
+        }
+    }
+
+    /// Reads the text on the page's snapshot (`PageTextRecognizer`, about a second) and keeps the
+    /// labels drawn in `scan`'s pictures that no listed target covers (`VisionText.targets`) as
+    /// `visionReading`, in memory only. Nothing is logged, kept on disk or sent, in any tab. A
+    /// reading the screen moved away from meanwhile is dropped.
+    private func readPictureTargets(
+        tab: BrowserTab, webView: BrowserWebView, scan: BrowserTab.LinkScan
+    ) async -> [(line: VisionText.Line, rect: CGRect)] {
+        let scrollView = webView.scrollView
+        let offset = scrollView.contentOffset
+        let zoom = scrollView.zoomScale
+        let url = tab.url
+        // One pixel per point: Vision found the same lines at 1920 × 1080 as at 3840 × 2160, from a
+        // snapshot a quarter of the size.
+        let scale = max(webView.traitCollection.displayScale, 1)
+        isReadingPictures = true
+        let report = await PageTextRecognizer.run(webView, fast: false, width: webView.bounds.width / scale)
+        isReadingPictures = false
+        guard let report,
+            tab === currentTab, tab.url == url, scrollView.contentOffset == offset, scrollView.zoomScale == zoom
+        else { return [] }
+        let toScreen = { (rect: CGRect) in
+            self.screenRect(forPage: rect.offsetBy(dx: scan.scroll.x, dy: scan.scroll.y), in: webView)
+        }
+        let lines = report.lines.map { line in
+            var onScreen = line
+            onScreen.rect = webView.convert(line.rect, to: view)
+            return onScreen
+        }
+        let targets = VisionText.targets(
+            lines, pictures: scan.pictures.map(toScreen), reachable: scan.candidates.map { toScreen($0.rect) },
+            screen: view.bounds)
+        visionReading = VisionText.Reading(
+            tab: tab.id, url: url, offset: offset, zoom: zoom, time: CACurrentMediaTime(), lines: targets)
+        return pictureTargets(tab: tab, webView: webView, scan: scan) ?? []
+    }
+
+    /// Puts the ring on a drawn label: no element holds it, so the ring and the hidden pointer go
+    /// to its box on screen, and Select clicks its middle (`activateLink`).
+    private func focusDrawn(_ line: VisionText.Line, tab: BrowserTab) {
+        linkFocus = nil
+        linkFocusSerial += 1
+        linkHover = .none
+        linkFocusHeld = []
+        visionFocus = (tab, tab.url, line)
+        linkRing.show(around: line.rect, name: line.text, animated: true)
+        placeLinkPointer(on: line.rect)
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: line.text)
+        }
+    }
+
+    /// Whether the ring's drawn label is still where the reading saw it: same page, scroll and zoom.
+    private func drawnFocusHolds(_ tab: BrowserTab, webView: BrowserWebView) -> Bool {
+        guard let focus = visionFocus, focus.tab === tab, focus.url == tab.url, let reading = visionReading else {
+            return false
+        }
+        return reading.shows(
+            tab: tab.id, url: tab.url, offset: webView.scrollView.contentOffset, zoom: webView.scrollView.zoomScale)
+    }
+
+    /// Select on a drawn label: a click at its middle, where the hidden pointer is. There is no
+    /// element to hover or follow. The picture may change under the click (a game's next menu),
+    /// so the next move reads it again; the ring stays, and a second Select clicks again.
+    private func activateDrawn(tab: BrowserTab, webView: BrowserWebView) {
+        guard drawnFocusHolds(tab, webView: webView), let focus = visionFocus, view.bounds.intersects(focus.line.rect)
+        else {
+            clearLinkFocus()
+            moveLinkFocus(nil)
+            return
+        }
+        placeLinkPointer(on: focus.line.rect)
+        performClick()
+        visionReading?.expire()
     }
 
     /// The ring is moving onto `candidate`. After Select's hover opened a menu, WebKit's mouse
@@ -1943,6 +2094,7 @@ final class BrowserViewController: UIViewController {
     ) async {
         guard let shown = await tab.revealLink(candidate), tab === currentTab, isLinkMode else { return }
         linkFocus = (tab, tab.url, candidate)
+        visionFocus = nil
         linkFocusSerial += 1
         let screen = screenRect(forPage: shown.pageRect, in: webView)
         let delta =
@@ -1965,6 +2117,10 @@ final class BrowserViewController: UIViewController {
     /// element had been, on something else, with no ring drawn (owner's trial, 2026-11-14).
     /// Before the click, Select may hover the element first and stop there (`selectStopsAtHover`).
     private func activateLink() {
+        if isReadingPictures { return }
+        if visionFocus != nil, linkRing.isShown, let tab = currentTab, let webView = tab.webView {
+            return activateDrawn(tab: tab, webView: webView)
+        }
         guard let focus = linkFocus, linkRing.isShown, let tab = currentTab, focus.tab === tab,
             let webView = tab.webView
         else {
@@ -2164,6 +2320,13 @@ final class BrowserViewController: UIViewController {
     /// `changed` message), a scroll, or a jump. An element that went away takes the ring with
     /// it; one scrolled off screen hides the ring, and the next arrow starts where it was.
     private func refreshLinkRing() {
+        // A drawn label has no element to ask: the ring goes once the page scrolled or changed.
+        if visionFocus != nil, let tab = currentTab, let webView = tab.webView {
+            if isLinkMode, !isPageCovered, drawnFocusHolds(tab, webView: webView) { return }
+            visionFocus = nil
+            linkRing.hide()
+            return
+        }
         guard isLinkMode, !isPageCovered, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
             let webView = tab.webView
         else { return }
@@ -2197,6 +2360,9 @@ final class BrowserViewController: UIViewController {
         linkFocus = nil
         linkFocusSerial += 1
         linkRing.hide()
+        visionFocus = nil
+        // Another page or tab: the reading's text goes with it (a private tab's included).
+        visionReading = nil
     }
 
     /// The hidden pointer goes to the middle of the ring's element (its part on screen), so

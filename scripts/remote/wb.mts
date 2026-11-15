@@ -13,6 +13,8 @@
 //   mise run wb -- move X Y                              put the page's pointer there
 //   mise run wb -- click [X Y]                           click the page (at X Y first)
 //                        (screen points, 1920 x 1080, as `ui` prints the pointer)
+//   mise run wb -- vision [--fast] [--width N]          read the page's text with Vision: what it found,
+//                        the time and memory it took (docs/research/2026-11-16-vision-smart-focus.md)
 //   mise run wb -- hover-check [--server URL]            with the test server's /hover page open,
 //                        move over its menus and check each opens and closes (default server
 //                        http://127.0.0.1:8000; docs/test-pages.md)
@@ -55,7 +57,8 @@ function fail(message: string, status = 2): never {
 
 function usage(): never {
   fail('usage: wb.mts launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
-    + 'press <identifier|label> [--nth N] | key playpause|menu|tap | move X Y | click [X Y] | hover-check [--server URL]');
+    + 'press <identifier|label> [--nth N] | key playpause|menu|tap | move X Y | click [X Y] | vision [--fast] [--width N] | '
+    + 'hover-check [--server URL]');
 }
 
 // ---- launch ----------------------------------------------------------------------------------
@@ -144,12 +147,12 @@ async function connect() {
 }
 
 /** Sends `message` and waits for the TV's `ui` answer. */
-async function ask(channel: Channel, message: Record<string, unknown>): Promise<Message> {
-  const answer = channel.next((m) => m.t === 'ui', 15000);
+async function ask(channel: Channel, message: Record<string, unknown>, seconds = 15): Promise<Message> {
+  const answer = channel.next((m) => m.t === 'ui', seconds * 1000);
   channel.send(message);
   const reply = await answer;
   if (!reply) {
-    fail('No answer in 15 s. An app without agent access ignores these requests: run "mise run wb -- launch".', 1);
+    fail(`No answer in ${seconds} s. An app without agent access ignores these requests: run "mise run wb -- launch".`, 1);
   }
   return reply;
 }
@@ -201,6 +204,21 @@ if (command === 'launch') {
   }
   channel.close();
   print(reply);
+} else if (command === 'vision') {
+  const fast = flag('fast') === true;
+  const width = flag('width');
+  const message: Record<string, unknown> = { t: 'vision', level: fast ? 'fast' : 'accurate' };
+  if (width !== undefined) {
+    if (typeof width !== 'string' || !Number.isInteger(Number(width))) usage();
+    message.width = Number(width);
+  }
+  const channel = await connect();
+  // Accurate recognition of a 4K snapshot on an Apple TV is unmeasured: allow a minute.
+  const reply = await ask(channel, message, 60);
+  channel.close();
+  if (reply.error) console.log(`error: ${reply.error}`);
+  if (reply.result) console.log(reply.result);
+  process.exitCode = reply.error ? 1 : 0;
 } else if (command === 'hover-check') {
   await hoverCheck();
 } else {

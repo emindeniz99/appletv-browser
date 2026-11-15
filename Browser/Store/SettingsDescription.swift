@@ -346,6 +346,13 @@ enum SettingsDescription {
                 ))
             item.hidden = WebKitRuntime.clickInteraction == nil
             return item
+        case .pictureText:
+            return toggle(
+                id, String(localized: "Text in Pictures"), s, \.pictureText,
+                about: String(
+                    localized:
+                        "Where Smart Focus finds nothing to move to, it reads the text in the page's canvases, pictures and players, so buttons drawn there can be highlighted. The text is read on the Apple TV and nothing is kept. The first move on such a page takes about a second."
+                ))
         case .clearHistoryOnExit:
             return toggle(id, String(localized: "Clear History On Exit"), s, \.clearHistoryOnExit)
         case .httpsOnly:

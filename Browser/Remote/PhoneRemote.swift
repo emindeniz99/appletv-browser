@@ -1189,6 +1189,20 @@ final class PhoneRemote {
             } else {
                 reply("key \(key.rawValue)", nil, false, settle)
             }
+        case .vision(let fast, let width):
+            // A private tab's text never leaves the TV, not even to a test agent.
+            guard let tab = browser.currentTab, let webView = tab.webView, tab.url != nil else {
+                return reply(nil, "no page on screen", false, 0)
+            }
+            if tab.isPrivate { return reply(nil, "a private tab's page is not read", false, 0) }
+            Task {
+                let report = await PageTextRecognizer.run(webView, fast: fast, width: width.map { CGFloat($0) })
+                if let report {
+                    reply(report.text, nil, false, 0)
+                } else {
+                    reply(nil, "WebKit gave no snapshot", false, 0)
+                }
+            }
         }
     }
 

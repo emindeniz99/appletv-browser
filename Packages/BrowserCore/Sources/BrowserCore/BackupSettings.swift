@@ -111,6 +111,7 @@ public enum BackupSettings {
         "settings.hideNowPlaying": .flag,
         "settings.trustedClicks": .flag,
         "settings.pageHover": .flag,
+        "settings.pictureText": .flag,
         "settings.readerTheme": .choice(ReaderTheme.allCases.map(\.rawValue)),
         "settings.readerTextSize": .integer(ReaderTextSize.levels),
         // Read Aloud's voices (`settings.readAloudVoices`) are not carried: they name voices

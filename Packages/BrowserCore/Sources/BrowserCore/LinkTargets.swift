@@ -61,10 +61,13 @@ public struct LinkTargets: Equatable, Sendable {
     /// The index of the element Select's last hover in this frame was on, if it is among `items`.
     public var trigger: Int?
     public var frames: [Frame]
+    /// Drawn surfaces on screen (canvases, images, players), in the answering frame's viewport
+    /// pixels: where the Vision fallback may find text to reach (`VisionText.targets`).
+    public var pictures: [CGRect]
 
     public init(
         viewport: CGSize, scroll: CGPoint = .zero, items: [Item], current: Int? = nil, trigger: Int? = nil,
-        frames: [Frame] = []
+        frames: [Frame] = [], pictures: [CGRect] = []
     ) {
         self.viewport = viewport
         self.scroll = scroll
@@ -72,9 +75,11 @@ public struct LinkTargets: Equatable, Sendable {
         self.current = current
         self.trigger = trigger
         self.frames = frames
+        self.pictures = pictures
     }
 
-    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a}], cur, trig, frames: [{path, l, t, w, h}]}`.
+    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a}], cur, trig, frames: [{path, l, t, w, h}],
+    /// pics: [{l, t, r, b}]}`.
     /// Nil for anything else, a `wrongFrame` answer included. Items of no size and frame paths
     /// that are not paths (`FrameClickTarget.isPath`) are dropped.
     public init?(json: String?) {
@@ -105,6 +110,9 @@ public struct LinkTargets: Equatable, Sendable {
                 let width = Self.number(raw["w"]), let height = Self.number(raw["h"]), width > 0, height > 0
             else { return nil }
             return Frame(path: path, box: CGRect(x: left, y: top, width: width, height: height))
+        }
+        pictures = (object["pics"] as? [[String: Any]] ?? []).prefix(24).compactMap {
+            Self.rect($0, right: "r", bottom: "b")
         }
     }
 
