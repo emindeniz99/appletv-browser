@@ -148,7 +148,7 @@ enum UserscriptHost {
 
     static func handle(_ body: Any, handler: String, from frame: WebKitFrameInfo, in webView: BrowserWebView) {
         guard let (record, script) = UserscriptLibrary.shared.script(forHandler: handler),
-            let message = UserscriptMessage(body: body)
+            let message = UserscriptMessage(body: body, page: frame.documentURL)
         else { return }
         let granted = Set(script.metadata.grantedFunctions)
         let owner = UserscriptLibrary.owner(record.id)

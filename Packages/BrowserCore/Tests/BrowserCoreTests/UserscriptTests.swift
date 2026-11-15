@@ -476,7 +476,7 @@ extension ScriptMatcher {
         #expect(first["method"] as? String == "POST")
         #expect(first["data"] as? String == "body")
         #expect(first["responseType"] as? String == "json")
-        let request = try #require(UserscriptMessage(body: first))
+        let request = try #require(UserscriptMessage(body: first, page: nil))
         guard case .request(let parsed) = request else {
             Issue.record("not a request")
             return
@@ -642,7 +642,7 @@ extension UserscriptRuntimeTests {
         #expect(message["dataBase64"] as? String == "AP8H")
         #expect((message["headers"] as? [String: String])?["Authorization"] == "Basic bWU6cHc=")
         #expect(message["anonymous"] as? Bool == true)
-        guard case .request(let request) = try #require(UserscriptMessage(body: message)) else {
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: nil)) else {
             Issue.record("not a request")
             return
         }
@@ -705,6 +705,14 @@ extension UserscriptRuntimeTests {
         #expect(posted.messages.count == 2)
     }
 
+    @Test("A request names no page: the app takes it from the frame (@connect self)")
+    func requestNamesNoPage() throws {
+        let (_, posted, _) = try run(["GM_xmlhttpRequest"], code: "GM_xmlhttpRequest({ url: 'https://api.test/x' });")
+        #expect(posted.messages.first?["op"] as? String == "xhr")
+        #expect(posted.messages.first?["url"] as? String == "https://api.test/x")
+        #expect(posted.messages.first?["page"] == nil)
+    }
+
     @Test("The script's code sees its parameters, not the runtime's variables")
     func scope() throws {
         let (context, _, _) = try run(
@@ -720,15 +728,36 @@ extension UserscriptRuntimeTests {
             "op": "xhr", "id": 3, "method": "get", "url": "https://api.test/a",
             "headers": ["Cookie": "x", "Host": "evil", "X-Ok": "1", "Sec-Fetch-Site": "none"], "timeout": 500_000,
         ]
-        guard case .request(let request) = try #require(UserscriptMessage(body: message)) else {
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: nil)) else {
             Issue.record("not a request")
             return
         }
         #expect(request.method == "GET")
         #expect(request.headers == ["X-Ok": "1"])
         #expect(request.timeout == 120)
-        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "file:///etc/passwd"]) == nil)
-        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "https://a.test/", "method": "TRACE"]) == nil)
+        #expect(UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "file:///etc/passwd"], page: nil) == nil)
+        #expect(
+            UserscriptMessage(body: ["op": "xhr", "id": 1, "url": "https://a.test/", "method": "TRACE"], page: nil)
+                == nil)
+    }
+
+    /// A message's body is whatever posted it; only WebKit's record of the frame says where it came
+    /// from. Taken from the body, a page holding the handler could name any site as `self`
+    /// (docs/bugs/2026-11-15-connect-self-from-message.md).
+    @Test("@connect self is the frame the message came from, never the page the message names")
+    func connectSelfIsTheFrame() throws {
+        let message: [String: Any] = [
+            "op": "xhr", "id": 1, "url": "https://bank.example/account", "page": "https://bank.example/",
+        ]
+        let frame = URL(string: "https://site.test/p")
+        guard case .request(let request) = try #require(UserscriptMessage(body: message, page: frame)) else {
+            Issue.record("not a request")
+            return
+        }
+        #expect(request.page == frame)
+        #expect(
+            ConnectPolicy.decide(request.url, connects: ["self"], page: request.page, ownHosts: [], answers: [:])
+                == .ask)
     }
 
     @Test("@connect covers the listed domain and its subdomains, self is the page, and nothing else")

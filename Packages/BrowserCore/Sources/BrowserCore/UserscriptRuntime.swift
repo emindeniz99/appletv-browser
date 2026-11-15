@@ -665,7 +665,7 @@ public enum UserscriptRuntime {
             if (request.done) { return; }
             if (body && body.type && !hasHeader(headers, 'content-type')) { headers['Content-Type'] = body.type; }
             var message = { op: 'xhr', id: id, method: String(details.method || 'GET'), url: url, headers: headers,
-              timeout: Number(details.timeout) || 0, page: location.href, responseType: String(details.responseType || ''),
+              timeout: Number(details.timeout) || 0, responseType: String(details.responseType || ''),
               anonymous: !!details.anonymous, overrideMimeType: details.overrideMimeType ? String(details.overrideMimeType) : '' };
             if (body && body.base64 != null) { message.dataBase64 = body.base64; }
             else if (body) { message.data = body.text; }
