@@ -824,9 +824,13 @@ server per session):
 - Its `pin` keys go to that session's own pad on the TV (the server turns
   them into `sessionPIN`), never the TV's pad. The fourth digit checks the
   PIN with the same attempt count and waits as the TV's pad (`ProfilePIN`,
-  the Keychain); the right PIN unlocks that session only. Other sessions,
-  of the same phone or another, stay locked until they type it. The
-  digits never leave the TV.
+  the Keychain); the right PIN unlocks that session. When the TV itself
+  waits for that profile's PIN (its locked picker, or its pad for that
+  profile), the right PIN unlocks the TV too, so nobody types it twice
+  (2026-11-15; `PhoneRemote.unlockTV`). A TV pad for another profile is
+  someone at the TV choosing another card: it stays, and the TV stays
+  locked. Other sessions, of the same phone or another, stay locked until
+  they type it. The digits never leave the TV.
 - Switching to a profile with a PIN, a new PIN on the open profile, Lock
   After and the TV's sleep lock every session again. The phone that
   switched by typing the profile's PIN on the TV's pad itself stays

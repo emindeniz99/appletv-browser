@@ -108,6 +108,14 @@ final class PinPadModel {
 
     func cancel() { finish(false) }
 
+    /// Profile `id`'s PIN was right on a paired phone's own lock screen: a pad here that waits to
+    /// unlock `id` finishes as if it had been typed on it. False for any other pad, which stays.
+    func unlockedElsewhere(_ id: String) -> Bool {
+        guard !isFinished, purpose == .unlock, step == .current, profileID == id else { return false }
+        finish(true)
+        return true
+    }
+
     private func submit() {
         let pin = String(digits.map { Character(String($0)) })
         digits.removeAll()

@@ -350,6 +350,14 @@ network readable, and only a paired phone can send it. The same attempt
 count and waits apply. The phone never learns whether a profile has a PIN
 until the TV asks.
 
+One PIN is enough (2026-11-15). When the profile locked after Lock After,
+the TV shows its locked picker and every phone session locks too. The right
+PIN on a phone's own lock screen then unlocks that session and the TV with
+it, and finishes the TV's pad if someone opened it for that profile. Before,
+it unlocked only the phone session, and the phone had to type the PIN again
+on the TV's pad. A TV pad for another profile stays, and so does the lock.
+Other phone sessions stay locked until they type the PIN.
+
 Agent access (`-WBAgentAccess`) can read the picker and press its cards,
 but the pad's dots carry no digit, and the probe flags never set a PIN.
 A test launch takes `-WBProfile <id>` to open a profile without the

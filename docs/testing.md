@@ -1838,8 +1838,11 @@ twice is set; a switch to a profile without a PIN keeps the phone
 connected; one with a PIN puts the TV's pad on the phone with no notice,
 a wrong PIN and Cancel switch nothing, the right one switches; Guest
 opens; an unknown id is `profile-gone`; after the app was away the locked
-profile sends no tabs or page, Back and Home answer `locked`, and its PIN
-from the phone brings its page back. Last it deletes the test profile
+profile sends no tabs or page, Back and Home answer `locked`, a wrong PIN
+on the phone's lock screen unlocks nothing, and the right one there unlocks
+the TV too, once over its locked picker and once with the TV's own pad up
+(read from the app's diagnostics log, since a locked session sees no screen):
+one PIN, not two (2026-11-15). Last it deletes the test profile
 (Edit Profile through the picker's long press, as `axe` presses it; the
 alert's Delete from the phone's list, `ctl`, as any listed control; the TV
 chooses the action, `SystemAlertPress`). The per-session PIN lock adds seven

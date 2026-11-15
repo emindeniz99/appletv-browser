@@ -995,25 +995,42 @@ if (sim && !quick) {
   check('a profile the TV does not have is answered as gone', !!gone);
 
   // A profile locked after the app was away (-WBProfileLockSeconds 2) sends nothing of its pages;
-  // Back from the phone cannot close the picker; its PIN from the phone opens it again.
+  // a phone's new session is locked too. The PIN typed on the phone's lock screen unlocks that
+  // session and the TV with it, whether the TV shows its locked picker or its pad: one PIN, not a
+  // second one on the TV's pad (docs/design/profiles.md, From the phone).
   p.send({ t: 'profile', id: testProfile });
   await p.until((x) => x.pin?.step === 'current');
   typePIN('1234');
   await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
   p.send({ t: 'open', text: pageURL + '?locked', newTab: false });
   s = await p.until((x) => x.page?.url.endsWith('?locked'), 15000);
-  execFileSync('xcrun', ['simctl', 'launch', sim, 'com.apple.TVSettings'], { stdio: 'ignore' });
-  // Away from the moment the app stopped its server (the phone's socket closes), then the lock's
-  // 2 s and a margin: a fixed 4 s before.
-  for (const start = Date.now(); p.closed === null && Date.now() - start < 10000;) await sleep(100);
-  await sleep(2500);
-  execFileSync('xcrun', ['simctl', 'launch', sim, bundle], { stdio: 'ignore' });
-  p.close();
-  // Back in front the server starts again, maybe on another of its three ports (the old listener
-  // can still hold the first for a moment).
-  port = (await findPort(tvHost, 20000, token)) ?? port;
-  p = new Phone();
-  await p.open();
+  /** Home on the TV, back after the lock's 2 s, and a new phone session. */
+  const simulator: string = sim;
+  async function awayAndBack() {
+    execFileSync('xcrun', ['simctl', 'launch', simulator, 'com.apple.TVSettings'], { stdio: 'ignore' });
+    // Away from the moment the app stopped its server (the phone's socket closes), then the lock's
+    // 2 s and a margin: a fixed 4 s before.
+    for (const start = Date.now(); p.closed === null && Date.now() - start < 10000;) await sleep(100);
+    await sleep(2500);
+    execFileSync('xcrun', ['simctl', 'launch', simulator, bundle], { stdio: 'ignore' });
+    p.close();
+    // Back in front the server starts again, maybe on another of its three ports (the old listener
+    // can still hold the first for a moment).
+    port = (await findPort(tvHost, 20000, token)) ?? port;
+    p = new Phone();
+    await p.open();
+  }
+  /** The app's diagnostics log lines that say how a phone's PIN unlocked the TV. */
+  const unlockLines = () => {
+    try {
+      const data = execFileSync('xcrun', ['simctl', 'get_app_container', simulator, bundle, 'data']).toString().trim();
+      return readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8').split('\n')
+        .filter((line) => line.includes('on the TV too'));
+    } catch {
+      return [];
+    }
+  };
+  await awayAndBack();
   // The phone's new session is locked first: nothing of the profile, every command `locked`.
   s = await p.until((x) => x.phoneLocked === true && x.profile?.id === testProfile);
   const lockedState = JSON.stringify(p.state);
@@ -1022,21 +1039,32 @@ if (sim && !quick) {
   let refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   p.send({ t: 'btn', b: 'back' });
   check('Back from a locked session answers locked', !!(await refused));
-  // Its PIN unlocks the session; the TV itself is still locked behind its picker.
-  typePIN('1234');
-  s = await p.until((x) => !x.phoneLocked && !!x.screen);
-  check('the session\'s PIN shows the TV\'s own lock: the picker, and still none of its pages', !!s
-    && p.state?.tabs.length === 0 && !p.state?.page && listed().some((c) => c.l.includes(testName)),
-    JSON.stringify(p.state).slice(0, 200));
   refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
-  p.send({ t: 'btn', b: 'back' });
   p.send({ t: 'btn', b: 'home' });
-  check('Back and Home from the phone cannot close the locked picker', !!(await refused) && p.state?.tabs.length === 0);
-  p.send({ t: 'profile', id: testProfile });
-  await p.until((x) => x.pin?.step === 'current');
+  check('Home from a locked session answers locked, and the TV keeps its picker', !!(await refused) && !p.state?.page);
+  typePIN('0000');
+  s = await p.until((x) => x.phoneLocked === true && x.pin?.msg === 'wrong');
+  check('a wrong PIN on the phone\'s lock screen unlocks neither the phone nor the TV', !!s && !p.state?.page,
+    JSON.stringify(p.state?.pin));
   typePIN('1234');
-  s = await p.until((x) => !x.pin && x.page?.url.endsWith('?locked'), 15000);
-  check('its PIN from the phone unlocks it, and its page comes back', !!s, JSON.stringify(p.state?.page));
+  s = await p.until((x) => !x.phoneLocked && !!x.page?.url.endsWith('?locked'), 15000);
+  check('the PIN on the phone\'s lock screen unlocks the TV too: its page comes back with no second PIN', !!s
+    && !p.state?.pin && unlockLines().at(-1)?.includes('its locked picker') === true,
+    JSON.stringify(p.state).slice(0, 200));
+
+  // Locked again, and someone at the TV has opened its pad: the phone's PIN finishes that pad.
+  await awayAndBack();
+  s = await p.until((x) => x.phoneLocked === true && x.profile?.id === testProfile);
+  // Select on the TV: the locked picker's focus is on the profile's own card, which opens its pad.
+  // The locked session sees nothing of the TV's screen, so the log says which way it unlocked.
+  await sleep(1000);
+  axe('40');
+  await sleep(1500);
+  typePIN('1234');
+  s = await p.until((x) => !x.phoneLocked && !!x.page?.url.endsWith('?locked'), 15000);
+  check('with the TV\'s pad up, the PIN on the phone\'s lock screen finishes that pad and unlocks the TV', !!s
+    && !p.state?.pin && unlockLines().at(-1)?.includes('its pad') === true,
+    `${unlockLines().at(-1) ?? 'no log line'}; ${JSON.stringify(p.state).slice(0, 160)}`);
 
   // Delete the test profile again, from the default one: Edit Profile > Delete Profile > Delete.
   p.send({ t: 'profile', id: 'default' });

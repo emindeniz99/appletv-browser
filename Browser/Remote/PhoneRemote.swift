@@ -963,7 +963,8 @@ final class PhoneRemote {
 
     /// A PIN key from a locked session: the fourth digit checks the active profile's PIN with the
     /// same attempt count and waits as the TV's pad (`ProfilePIN`); the right one unlocks that
-    /// session only. The digits never leave the TV.
+    /// session, and the TV too when it waits for that PIN (`unlockTV`), but no other session. The
+    /// digits never leave the TV.
     private func typeSessionPIN(_ key: RemoteCommand.PinKey, from client: Int) {
         guard let profile = Profiles.shared.active, profile.hasPIN else { return }
         var pad = sessionPads[client] ?? SessionPad()
@@ -988,6 +989,7 @@ final class PhoneRemote {
                 server?.unlockSession(client)
                 Diagnostics.log(
                     .remote, "A phone unlocked its session for profile \(Profiles.shared.number(of: profile.id))")
+                unlockTV(for: profile.id)
                 sent = nil
                 sentLocked = nil
                 schedulePublish()
@@ -1000,6 +1002,24 @@ final class PhoneRemote {
         }
         sessionPads[client] = pad
         schedulePublish()
+    }
+
+    /// The right PIN on a phone's lock screen opens the TV as well when the TV waits for that
+    /// profile's PIN, so nobody types it twice: the locked picker goes, or the pad over it finishes
+    /// as if typed there (docs/design/profiles.md, From the phone). A pad for another profile is
+    /// someone at the TV choosing a different card: it stays, and the TV stays locked.
+    private func unlockTV(for id: String) {
+        guard ProfileLockState.isLocked, ProfileContext.current.id == id, !ProfileSwitch.isSwitching else { return }
+        let place: String
+        if let pad = PinPadModel.active {
+            guard pad.unlockedElsewhere(id) else { return }
+            place = "its pad"
+        } else {
+            ProfileActions.unlock()
+            place = "its locked picker"
+        }
+        Diagnostics.log(
+            .remote, "The PIN from a phone unlocked profile \(Profiles.shared.number(of: id)) on the TV too (\(place))")
     }
 
     /// The state of a locked session: the profile's name and picture and its own pad.
