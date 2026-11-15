@@ -1573,6 +1573,27 @@ The film needs a simulator, so `mise run lint` also has a static guard,
 `.clear` tint, the two causes. On the code before the fix it reported both
 (three places); on the fix, nothing.
 
+## Rows with several buttons
+
+A `Form` or `List` row that holds several buttons with the system's style
+is one focusable cell on tvOS, and Select on it runs every button in it,
+in order. Add Profile's pictures and colours did that
+([`2026-11-15-add-profile-picture-not-taken.md`](bugs/2026-11-15-add-profile-picture-not-taken.md)),
+and so did an extension's Options and Popup
+([`2026-11-15-extension-pages-one-row.md`](bugs/2026-11-15-extension-pages-one-row.md)).
+Give each control a row of its own, or a button style of its own (each
+button then takes focus by itself).
+
+`lint:form-rows` (`scripts/lint/form-rows.py`) fails on the shape: in a
+file with a `Form` or `List`, a stack or grid holding two or more controls,
+or a `ForEach` that makes them, with no `.buttonStyle` other than
+`.automatic`. It cannot see a row built from a view in another file, or
+controls behind a wrapper of ours, so it guards the shape and does not prove
+its absence; `// form-rows: <why>` on the line before waives a stack that
+is not a row. On the code before the two fixes it reported both rows and
+nothing else. On screen, `ProfileTests/testPictureAndColourAreSaved` and
+`ExtensionPagesTests` press each control and check that only it acted.
+
 ## Sanitizers
 
 `scripts/sanitizers.sh` builds the app and the UI tests in Debug with one
