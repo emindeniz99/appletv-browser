@@ -1499,6 +1499,36 @@ has an identifier, `page.<action>` (`page.zoomIn`,
 opens the three; `page.siteDarkPages.automatic`, `page.darkPages` for
 Dark's row).
 
+- **What the page offers** (2026-11-15). Above Zoom, under a divider,
+  the menu lists what the page offers right now (`PageOffer`), in this
+  order, each once, and only while it applies: the site's own Skip Intro,
+  Skip Recap, Skip Ad and Next Episode (C23), a stopped redirect's Open and
+  Allow Redirects on This Site ([Automatic redirects](#automatic-redirects)),
+  Open in YouTube and Open in Infuse ([Video](#video)). Each does its one
+  thing and closes the menu. The menu still opens on Zoom; the offers are
+  one Up away. The site's controls and Infuse take asking the page, so
+  those rows join a moment after the menu opens, with focus left where it
+  is. Identifiers are `page.offer.<name>` (`page.offer.skipIntro`).
+- **The site's Skip Intro** (C23). The scan is smart focus's own
+  (`PageFunctions.linkTargets`: drawn, on screen, not covered, not
+  disabled; under a modal only the modal's) and changes nothing on the page
+  (`PageScripts.pageControls`). A button or link is taken when its name
+  (`linkName`: `aria-label`, text, title) is one of the kinds in English or
+  Turkish, at most a countdown after it ("Skip Ad in 5", "Sonraki Bölüm 5
+  sn"), at most 40 characters, case and accents ignored
+  (`PageControl.kind(named:)`): Skip Intro, Skip Recap, Skip Ad, Next
+  Episode, İntroyu Atla, Jeneriği Atla, Özeti Atla, Reklamı Atla, Reklamı
+  Geç, Sonraki Bölüm, Sıradaki Bölüm, and a few more. A bare "Skip" names no
+  kind and is left out. Only the site's own controls count: the main frame
+  and its same-origin frames, and frames of the page's own site; another
+  site's frame is an ad's creative and is never asked, and a link to
+  another site is an ad's click-through. Pressing the row scans again and
+  clicks the control's middle as Select would, counted as the user's click
+  (pop-ups, redirects, the native player). A cross-site player frame's own
+  Skip Intro is therefore not offered. In the simulator (`/skip-controls`):
+  Skip Intro and Sonraki Bölüm 5 sn were offered, the other site's frame's
+  Skip Ad, the link to another site and the heading were not, and the row
+  pressed Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
 - **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
@@ -3738,6 +3768,24 @@ own AVPlayerViewController
   after Eugene's `pendingFailureError`). Before, failures went only to
   the diagnostics log. On the TV, `/broken-video` showed "Operation
   Stopped" and the Mac's address, and OK returned to the page.
+- Open in Infuse (C21, 2026-11-15): with Infuse installed
+  (`canOpenURL(infuse://)`; `infuse` is in `LSApplicationQueriesSchemes`),
+  the page menu offers Open in Infuse above Zoom whenever Play Video has an
+  http(s) address to play (the video's own, or the stream the page
+  loaded), and Can't Play This Video offers it beside OK, at the player's
+  position. The link is Infuse's documented play link
+  (support.firecore.com, article 215090997, Infuse 8.4.7 and later):
+  `infuse://x-callback-url/play?url=<address>&position=<whole seconds>`,
+  every value percent-encoded (`InfuseLink` in BrowserCore). Only the
+  address travels: the site's cookies, Referer and agent stay in the
+  browser, so a video behind the site's sign-in or a hotlink check does not
+  play there; the row's second line and the alert say so. A `blob:` video
+  with no captured stream gets no row. VLC for Apple TV has no such link
+  (VideoLAN said so), so it is not offered. In the simulator, which has no
+  Infuse, the test opener (`-WBTestAppOpener YES`) showed the link for
+  `/video` and for `/broken-video`'s alert
+  (`testOpenInInfuseHandsOverTheVideo`, `testCantPlayThisVideoOffersInfuse`);
+  Infuse itself is not tried.
 - Speed: AVKit's own speed control (`AVPlayerViewController.speeds`, in the
   tvOS SDK since tvOS 16) offers 0.5×, 1×, 1.25×, 1.5× and 2×
   (`PlaybackSpeed` in BrowserCore); a rate in
@@ -3749,6 +3797,33 @@ own AVPlayerViewController
   shows it. An untouched speed leaves the page's rate alone, so a page at a
   rate the menu lacks (1.75×) keeps it. Resetting to 1× was the other
   choice; it would throw away a speed the user just picked.
+- Remembered player choices (C15, 2026-11-15; owner's settings the same
+  day): Settings > General > Remember Subtitle Language and Remember Audio
+  Language (on by default) and Remember Speed (Per Site by default, All
+  Sites or Off). When the player closes, what the viewer changed in it is
+  kept for the profile (`PlayerChoices` in BrowserCore,
+  `BrowserSettings.playerChoices`, a small JSON value in the profile's
+  defaults): the page subtitle track chosen in our Subtitles menu, or Off
+  (its `srclang`; a track with no language and a file from the phone are
+  not kept); for a video without page subtitles, the stream's own subtitle
+  option chosen in AVKit's menu; the stream's audio option; and the speed,
+  per site (the site as This Site counts it; normal speed forgets it; the
+  newest 60 sites) or for all sites. The next video starts with them where
+  it has them: the subtitle track of that language (the same tag first,
+  then the same language, so `en-US` finds `en`), the audio option of that
+  language once the item is ready (`AVPlayerItem.select(_:in:)`), the speed
+  when the menu offers it. A track the page itself shows wins over a
+  remembered subtitle choice; forced subtitle options are never chosen. A
+  private tab applies what was kept and keeps nothing (owner: private tabs
+  store nothing). Clear History empties it; Clear Site Data forgets the
+  site's speed. Only the change is kept, read as the player closes, so a
+  language AVKit chose by itself (the system's Audio Language, Closed
+  Captions) is not taken for the viewer's. In the simulator (tvOS 27.2,
+  `/player-choices`, English and Turkish page tracks, neither shown):
+  Türkçe chosen and the player closed, the next opening showed "Turkish
+  subtitle" by itself (`PlaybackHardening.testChosenSubtitleLanguageIsRemembered`).
+  A stream's audio and subtitle options are not tried: the test server has
+  no stream with alternative languages, so that path is unverified.
 - Match frame rate (C11, 2026-11-09): the player sets
   `appliesPreferredDisplayCriteriaAutomatically` (AVKit, tvOS 11.2+, still
   in the tvOS 27.2 SDK) before it is presented, as the SDK header asks.
@@ -4102,6 +4177,26 @@ again with the new one, so the server answers with the mobile page; going
 back or forward, reloading and requests with a body change the agent
 without a restart.
 
+Open in YouTube (2026-11-15): on a YouTube video page (`watch?v=`,
+`youtu.be/`, `/shorts/`, `/live/`, `/embed/`, youtube-nocookie.com too) the
+page menu offers Open in YouTube above Zoom when the YouTube app is
+installed (`canOpenURL(youtube://)`), and it opens the app at that video
+with `youtube://www.youtube.com/watch?v=<id>` (`YouTubeLink`). That link is
+community-reported; YouTube documents no scheme for tvOS. A page's own
+Open App button, which navigates to `youtube:`, `vnd.youtube:` or an
+`intent:` address for the YouTube app or a YouTube page, opens the app the
+same way (the video's link when the address names one, else the app),
+only when the user pressed it (`RedirectGuard.isUserActivated`): a page
+cannot switch apps by itself. Any other address with a scheme that is not
+http(s), `about:`, `data:` or `blob:` (`tel:`, `mailto:`, `itms-apps:`,
+other apps' links and `intent:` addresses) is cancelled by
+`NavigationPolicy`, silently: no toast, no log line, the page stays. That
+is unchanged. The simulator has no YouTube app, so the test opener
+(`-WBTestAppOpener YES`) stands in: on `/youtube-open` the button opened
+`youtube://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the same address from
+a timer opened nothing (`testYouTubeOpenAppButtonOpensTheApp`). The real
+app is not tried.
+
 ### Picture in Picture
 
 Decided by the owner on 2026-11-12: a video in the native player can move
@@ -4353,6 +4448,68 @@ A cleaned click loads as a new navigation, so it carries no Referer.
 On the Apple TV a deep link to `/tracking-links?utm_source=tv&fbclid=x`
 loaded `/tracking-links`, and a click on its first link loaded
 `/find?id=5`.
+
+## Automatic redirects
+
+Block Automatic Redirects (C55; owner, 2026-11-15) stops a main-frame
+navigation to another site that no user action started: a timer, a script
+or a refresh tag sending the page to an ad host. It is off everywhere by
+default. Settings > General > Block Automatic Redirects turns it on for
+every site, and Website Settings > Page > Automatic Redirects (Default,
+Block, Allow) per site; a private tab's choice stays in `PrivateSession`.
+The rule is `RedirectGuard` in BrowserCore, one per tab, asked from
+`BrowserTab.shouldStartLoad` before anything else can load the address.
+
+- **What counts as the user's.** WebKit cannot say: the browser's clicks
+  are synthetic, so WebKit sees no user gesture on any of them, and a
+  page's timer that calls `click()` on a link reports a link activation
+  (`WKNavigationTypeLinkActivated`) exactly as the user's click does. So
+  the browser keeps its own record, as for pop-ups: its last click into
+  the page (the pointer's, smart focus's, the phone's, the page menu's
+  Skip Intro), Send Enter, and every load it starts itself (a typed
+  address, a favourite, a phone's link). A navigation within 5 s of that,
+  before the next page commits, is the user's: the HTML standard's
+  transient activation, which Chrome and Firefox keep for 5 s and which
+  ends with the document it was given to.
+- **What else goes through.** Back, Forward and Reload; a navigation
+  within the page's own site (registrable domain, `MediaRequest.site`);
+  the tab's first page; a server redirect of a load the user started,
+  however slow; a form the page posts by itself (SAML, OpenID Connect's
+  `form_post` and 3-D Secure hand back that way); and a navigation back to
+  a site the user came through since their last action, which is how a
+  signed-in provider returns the user with no click. A load the page
+  started passes nothing on: its server's next hop is judged on its own,
+  so a page cannot step onto its own site and have the server send it on.
+- **What the viewer sees.** The page stays where it is, a toast says
+  "Stopped a redirect to ads.example. The page menu can open it.", and the
+  page menu offers two rows above Zoom: Open ads.example (loaded as the
+  browser's own load, so without the page's Referer) and Allow Redirects
+  on This Site (sets the site to Allow, then opens it). The rows go when a
+  new page commits. The log says `Stopped an automatic redirect from <page>
+  to <target>`, both through `DiagnosticsLog.page`, so a private tab's
+  sites are not named.
+- **Why off by default.** The owner's choice. The code would allow it on:
+  the sign-in returns and posted forms above go through, and a stopped
+  redirect is one press away. What it would still stop is a sign-in
+  provider that sends the user on to a third site with no click, a
+  payment page that hands off by `location` rather than a posted form,
+  and a page that waits more than 5 s after a click before it navigates.
+  Safari has no such switch.
+
+In the simulator (tvOS 27.2, `/redirects` on the test server, whose other
+name is another site): with the setting on, `?kind=timer`, `timer-click`,
+`script` and `meta` stayed on the page with the toast, Open in the page menu loaded the
+target, and `click`, `signin` (the provider returns by script) and
+`signin-post` (by a posted form) reached their pages; with it off the
+timer's redirect went through (`PlaybackHardening`
+`testTimerRedirectIsStoppedOnlyWhenBlocking`,
+`testScriptAndRefreshRedirectsAreStopped`,
+`testClickAndSignInRedirectsGoThrough`). The log (`Redirect check`, `Stopped an
+automatic redirect`) shows why WebKit's navigation type cannot decide: the
+timer's, the script's and the refresh tag's navigations were `other`, and
+so was the user's click whose handler set `location`; the timer's
+`click()` on a hidden link was `linkActivated`, as the user's click on a
+link was. The provider's posted form was `formSubmitted`.
 
 ## HTTPS first
 

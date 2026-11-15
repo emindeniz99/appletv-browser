@@ -821,6 +821,14 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 11. Website Settings (opens the full panel: pop-ups, autoplay,
     JavaScript, the players, site data)
 
+- **What the page offers sits above Zoom** (2026-11-15, the video-site
+  pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode, a
+  redirect the browser stopped (Open, Allow Redirects on This Site), Open
+  in YouTube and Open in Infuse, under a divider, only while they apply.
+  The eleven rows keep their order under them and the menu still opens on
+  Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla, Sonraki Bölüm,
+  YouTube'da Aç, Infuse'da Aç. To confirm with the owner: these rows appear
+  and go with the page, the one place the menu's rows move.
 - **Zoom is first** because text size is the most common fix on a TV, and
   because Safari's page menu starts with it.
 - **Default Page Zoom is 175%** (owner, 2026-11-14; 100% before). The
@@ -850,6 +858,13 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   and Safari has no such default either. The four choices' symbols:
   `circle.dashed`, `sun.max`, `moon.fill`, and `circle.lefthalf.filled`,
   the half-filled circle tvOS draws for Appearance's Automatic.
+- **The player's memory sits with the video rows in Settings > General**
+  (owner, 2026-11-15): after When You Start a Video, Remember Subtitle
+  Language and Remember Audio Language (switches, on) and Remember Speed
+  (Per Site, All Sites, Off; Per Site). Turkish: Altyazı Dilini Hatırla,
+  Ses Dilini Hatırla, Hızı Hatırla. Block Automatic Redirects follows Let
+  Clicks Through there (off), and Website Settings' Page section ends with
+  Automatic Redirects (Default, Block, Allow).
 - **The video rows sit together in the panel's Page section**, in this
   order: Full-Screen Player (what the site's full-screen button opens),
   then When You Start a Video (owner, 2026-11-15): Default, Play in the
