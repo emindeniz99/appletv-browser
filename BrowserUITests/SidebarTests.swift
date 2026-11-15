@@ -168,6 +168,30 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "toolbar.address", "the toolbar after Back")
     }
 
+    /// Back drops a carried row where it is now, as Select does, and the sidebar stays: Back while
+    /// carrying keeps the item where it was carried, everywhere (owner, 2026-11-15). XCUIRemote
+    /// cannot open the held menu, so `-WBTestMove sidebar` lifts the current tab's row, the last.
+    @MainActor
+    func testBackDropsACarriedRowWhereItIs() {
+        let app = launch(tabs: 3, arguments: ["-WBTestTabPages", "icons", "-WBTestMove", "sidebar"])
+        openSidebarFromStartPage(app)
+        let before = rowTitles(app)
+        XCTAssertEqual(before.count, 3, "the test needs three rows: \(before)")
+        var expected = before
+        expected.swapAt(1, 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(rowTitles(app), expected, "Up did not carry the row")
+        XCUIRemote.shared.press(.menu, forDuration: 0.15)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Back closed the sidebar instead of dropping the row")
+        XCTAssertEqual(rowTitles(app), expected, "Back put the row back where it was lifted")
+        // Dropped: Up now moves focus, not the row.
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(rowTitles(app), expected, "after Back, Up still carried the row")
+    }
+
     /// Share is a menu under the toolbar's trailing end, like the page menu; while it or the page
     /// menu is open, its button carries the selected look, and Back returns to the button.
     @MainActor
@@ -345,6 +369,15 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
         Thread.sleep(forTimeInterval: 1.5)
         return app
+    }
+
+    /// The tab rows' titles, top to bottom.
+    @MainActor
+    private func rowTitles(_ app: XCUIApplication) -> [String] {
+        app.buttons.matching(identifier: "sidebar.tab").allElementsBoundByIndex
+            .compactMap { try? $0.snapshot() }
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.label)
     }
 
     /// The Play/Pause cycle's second and third steps: the toolbar, then the sidebar.

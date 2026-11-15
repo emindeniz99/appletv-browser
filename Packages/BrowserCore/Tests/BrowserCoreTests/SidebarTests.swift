@@ -117,7 +117,5 @@ import Testing
         #expect(down && downAgain && move.position == 2)
         let pastTheEnd = move.carry(1, count: 3)
         #expect(!pastTheEnd, "the last row cannot go lower")
-        // Back puts it where it was lifted.
-        #expect(move.origin == 1)
     }
 }

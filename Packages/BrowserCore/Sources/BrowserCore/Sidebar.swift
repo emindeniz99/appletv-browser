@@ -105,17 +105,16 @@ public enum SidebarWidth: String, CaseIterable, Sendable {
 }
 
 /// Move on a tab row (DESIGN.md, The sidebar): the row lifts, Up and Down carry it one place at a
-/// time within its side, Select drops it where it is, and Back puts it back where it was lifted.
+/// time within its side, and Select or Back drops it where it is, as the Home Screen keeps an app
+/// where it was carried (owner, 2026-11-15). Each step moves the tab at once, so dropping is only
+/// ending the move.
 public struct TabMove: Equatable, Sendable {
     public let id: UUID
-    /// The place it was lifted from, among its side's tabs.
-    public let origin: Int
-    /// Where it is now.
+    /// Where it is now, among its side's tabs; at first the place it was lifted from.
     public private(set) var position: Int
 
     public init(id: UUID, origin: Int) {
         self.id = id
-        self.origin = origin
         position = origin
     }
 

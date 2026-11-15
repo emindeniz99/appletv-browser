@@ -1914,9 +1914,11 @@ History and Settings pinned at the bottom.
   two tabs or more on the side), Add Bookmark (a normal tab with a page
   that is not a bookmark yet) and Show All Tabs. Move lifts the row: every
   other control stops taking focus, so Up and Down reach `onMoveCommand`
-  and carry it one place (`TabMove`, `TabManager.move`), Select drops it
-  and Back puts it back where it was lifted. Play/Pause leaves it where it
-  was carried and returns to the page.
+  and carry it one place (`TabMove`, `TabManager.move`), and Select or Back
+  drops it where it is (owner, 2026-11-15; until then Back put it back where
+  it was lifted). Play/Pause leaves it where it was carried and returns to
+  the page. `-WBTestMove sidebar` lifts the current tab's row for
+  `SidebarTests.testBackDropsACarriedRowWhereItIs`.
 - **The phone and VoiceOver** get the held menu as accessibility actions in
   the same order, with Move as Move Up and Move Down: the phone's screen
   list presses a control and cannot press arrows on a screen

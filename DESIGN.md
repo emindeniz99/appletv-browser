@@ -966,8 +966,9 @@ Top to bottom:
   An empty Private side shows only New Private Tab.
 - **Hold Select on a tab row:** Close Tab, Close Other Tabs, Move, Add
   Bookmark, Show All Tabs. After a close, focus goes to the next row and
-  the sidebar stays open. Move lifts the row; Up and Down carry it, Select
-  drops it, Back cancels.
+  the sidebar stays open. Move lifts the row; Up and Down carry it, and
+  Select or Back drops it where it is now (owner, 2026-11-15: Back while
+  carrying keeps the item where it is, everywhere).
 - **The first time the sidebar opens, a hint says "Hold Select to close
   a tab"** (owner, 2026-11-14). No visible Close row.
 - **One tab order** for this list and for All Tabs.
@@ -1087,7 +1088,8 @@ ROADMAP's Later list.
   grid and its rows while the others make room. Left and Right stop at
   a row's ends; Down onto a shorter last row lands on its last tile.
   Select drops it. Back drops it where it is now, as the Home Screen
-  keeps an app where it was carried; nothing puts it back. Play/Pause
+  keeps an app where it was carried and as the sidebar's Move does;
+  nothing puts it back. Play/Pause
   does nothing special: focus goes to the toolbar and the tile stays
   where it was. Each step is saved, so iCloud and the phone see the new
   order.
