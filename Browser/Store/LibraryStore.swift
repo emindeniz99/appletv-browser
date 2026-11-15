@@ -2,9 +2,10 @@
 //  LibraryStore.swift
 //  Browser
 //
-//  Bookmarks, favourites and history. Bookmarks live in the profile's keep suite as rows
+//  Bookmarks, favourites, Save for Later and history. Bookmarks and the saved pages live in the profile's keep suite as rows
 //  (`BookmarkRows`), inside their share of it (docs/storage.md, The keep suite's shares); a write
-//  the suite refuses puts the list back to what is stored. History lives in the store's churn
+//  the suite refuses puts the list back to what is stored. The saved pages are `SavedPages` in
+//  BrowserCore, in their own share beside the bookmarks (docs/storage.md, What lives where). History lives in the store's churn
 //  and hot suites (BrowserStore), at most 5,000 pages; until something needs more, only hot's
 //  newest pages are in memory (docs/storage.md, History: hot and cold).
 //
@@ -51,6 +52,14 @@ final class LibraryStore {
     }
     /// Bumped whenever the bookmarks change, so the phone's Library asks for them again.
     @ObservationIgnored private(set) var bookmarksRevision = 0
+    /// Save for Later, newest saved first.
+    private(set) var savedPages = SavedPages() {
+        didSet { savedPagesRevision &+= 1 }
+    }
+    /// Bumped whenever the saved pages change, so the phone's Library asks for them again.
+    @ObservationIgnored private(set) var savedPagesRevision = 0
+    /// The saved pages as last written: what a refused write goes back to.
+    @ObservationIgnored private var storedSaved = SavedPages()
     /// Bumped whenever history changes, so a view showing part of it fetches again.
     private(set) var historyRevision = 0
     /// The start page's "Frequently Visited", fetched again when history changes.
@@ -77,6 +86,8 @@ final class LibraryStore {
         // A list this build cannot read stays as it is, read-only for the run (`storedList`).
         bookmarks = (defaults.storedList(forKey: Keys.bookmarks, decode: BookmarkRows.decode) ?? []).map(Bookmark.init)
         stored = bookmarks
+        savedPages = defaults.storedSavedPages() ?? SavedPages()
+        storedSaved = savedPages
         // History loads in the background; the start page shows Frequently Visited once it has.
         if store.isHistoryLoaded { topSites = store.topSites(limit: Self.topSiteCount) }
         store.whenHistoryLoaded { [weak self] in self?.historyChanged() }
@@ -263,6 +274,71 @@ final class LibraryStore {
 
     private static func bookmark(_ entry: BookmarkEntry) -> Bookmark {
         Bookmark(title: entry.title, url: entry.url, isFavorite: entry.isFavorite, dateAdded: entry.added ?? Date())
+    }
+
+    // MARK: Save for Later
+
+    func isSaved(_ url: URL?) -> Bool { savedPages.contains(url) }
+
+    /// Saves the page first in Save for Later (Share's row, a held menu's), and writes at once: a
+    /// refusal must reach the toast, and the list is small. Nil when the keep suite refused the
+    /// write (`writeRefused` then says so).
+    func saveForLater(title: String, url: URL) -> SavedPages.Saved? {
+        var list = savedPages
+        let result = list.save(title: title, url: url)
+        guard result == .added || result == .again else { return result }
+        return setSaved(list) ? result : nil
+    }
+
+    /// Removes the page from Save for Later (Share's Remove from Save for Later).
+    func removeFromSaved(_ url: URL) {
+        var list = savedPages
+        guard list.remove(url: url) else { return }
+        setSaved(list)
+    }
+
+    @discardableResult
+    func removeSaved(ids: Set<UUID>) -> Int {
+        var list = savedPages
+        let count = list.remove(ids: ids)
+        if count > 0 { setSaved(list) }
+        return count
+    }
+
+    @discardableResult
+    func setSavedRead(_ read: Bool, id: UUID) -> Bool {
+        var list = savedPages
+        guard list.setRead(read, id: id) else { return false }
+        return setSaved(list)
+    }
+
+    /// Mark as Read or Unread for many pages at once (the phone's Select), written once; how many
+    /// changed.
+    @discardableResult
+    func setSavedRead(_ read: Bool, ids: Set<UUID>) -> Int {
+        var list = savedPages
+        let count = ids.filter { list.setRead(read, id: $0) }.count
+        if count > 0 { setSaved(list) }
+        return count
+    }
+
+    /// A saved page was opened from the list or the shelf: it is read now, as in Safari.
+    func openedSaved(_ url: URL) {
+        var list = savedPages
+        if list.opened(url) { setSaved(list) }
+    }
+
+    /// Writes `list`; a refusal puts the stored list back and the suite's `writeRefused` makes the
+    /// TV say it could not save.
+    @discardableResult
+    private func setSaved(_ list: SavedPages) -> Bool {
+        guard defaults.storeSavedPages(list) else {
+            savedPages = storedSaved
+            return false
+        }
+        savedPages = list
+        storedSaved = list
+        return true
     }
 
     // MARK: History

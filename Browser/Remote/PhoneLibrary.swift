@@ -3,7 +3,7 @@
 //  Browser
 //
 //  The phone's Library (docs/remote.md, The Library on the phone): the active profile's
-//  bookmarks, history and Website Settings, read by the phone a list at a time (answered to that
+//  bookmarks, Save for Later, history and Website Settings, read by the phone a list at a time (answered to that
 //  phone only, never in the broadcast state) and edited many items at once. An edit of many items
 //  is one command, applied as one change (`BookmarkBatch` in BrowserCore), so the start page shows
 //  it at once and the bookmarks stay within their share of the defaults budget.
@@ -46,7 +46,8 @@ final class PhoneLibrary {
         let library = LibraryStore.shared
         return LibraryRevisions(
             bookmarks: library.bookmarksRevision & 0x7FFF_FFFF, history: library.historyRevision & 0x7FFF_FFFF,
-            websites: WebsiteSettings.fingerprint(), addOns: PhoneAddOns.revision())
+            websites: WebsiteSettings.fingerprint(), addOns: PhoneAddOns.revision(),
+            saved: library.savedPagesRevision & 0x7FFF_FFFF)
     }
 
     func perform(_ command: LibraryCommand, from client: Int) {
@@ -90,6 +91,23 @@ final class PhoneLibrary {
             }
         case .websites:
             reply(["t": "lib", "op": "websites", "items": Self.websites()], client)
+        case .savedPages:
+            reply(
+                [
+                    "t": "lib", "op": "saved",
+                    "items": library.savedPages.pages.map {
+                        [
+                            "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString, "read": $0.isRead,
+                            "at": Int($0.dateAdded.timeIntervalSince1970),
+                        ] as [String: any Sendable]
+                    },
+                ], client)
+        case .deleteSaved(let ids):
+            if library.removeSaved(ids: Set(ids)) == 0 { notice(Notice.savedGone, to: client) }
+        case .markSaved(let ids, let read):
+            let known = Set(library.savedPages.pages.map(\.id))
+            guard ids.contains(where: known.contains) else { return notice(Notice.savedGone, to: client) }
+            library.setSavedRead(read, ids: Set(ids))
 
         case .addBookmark(let address, let title, let favorite):
             guard let url = BookmarkBatch.address(address) else { return notice(Notice.bookmarkInvalid, to: client) }

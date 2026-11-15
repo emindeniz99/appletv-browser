@@ -701,7 +701,7 @@ the safe area (y 60). One focus row. Leading to trailing:
 | 5 | Address (the field's middle: lock or warning, host, "Private") | Opens the search screen | |
 | 6 | Page offer (inside the field): Play Video, or Send Enter | Does it | |
 | 7 | Reload, or Stop while loading (inside the field, trailing) | Reloads or stops | |
-| 8 | Share | Menu: Add Bookmark, Add to Favorites; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
+| 8 | Share | Menu: Add Bookmark, Add to Favorites, Save for Later; Send to Phone, QR Code; Open in YouTube, Open in Infuse when they apply | |
 | 9 | New Tab | A new tab on the start page | Menu: New Private Tab, Reopen Closed Tab |
 | 10 | All Tabs | The grid of all tabs | Menu: Close This Tab, Close Other Tabs, New Private Tab |
 
@@ -752,8 +752,9 @@ the safe area (y 60). One focus row. Leading to trailing:
   Copy (no `UIPasteboard` either) or Messages. Share is the app's own menu
   and holds only rows that work on an Apple TV, in three groups with a
   divider between them, as the page menu divides its rows (2026-11-15):
-  1. This page: Add Bookmark, Add to Favorites (Remove Bookmark, Remove
-     from Favorites on a saved page).
+  1. This page: Add Bookmark, Add to Favorites, Save for Later (Remove
+     Bookmark, Remove from Favorites, Remove from Save for Later on a
+     saved page).
   2. Send: Send to Phone, QR Code.
   3. Open In: Open in YouTube, Open in Infuse.
 - **Why groups.** Safari's share sheet keeps the page's own actions, the
@@ -767,6 +768,16 @@ the safe area (y 60). One focus row. Leading to trailing:
   a bookmark only marked it. Remove Bookmark takes the favourite with it
   (a favourite is a bookmark) and says so under its name: "Also removes it
   from Favorites". Turkish: Yer İmini Kaldır, Favorilerden Kaldır.
+- **Save for Later** (owner, 2026-11-15: the name, not Reading List and
+  not Watchlist) keeps the page to read or watch later, as Safari's
+  Reading List does, without its offline copy. It comes after the two
+  bookmark rows, so the bookmark and its favourite stay side by side and
+  focus still opens on Add Bookmark. Its glyph is Safari's Reading List
+  glasses (`eyeglasses`, `eyeglasses.slash` for Remove). It needs a web
+  address ("Only for web pages" otherwise), and Guest has it dimmed with
+  "Guest keeps no pages for later". It is offered next to Add Bookmark in
+  All Tabs' and the sidebar's held menus too, for a normal tab's web page
+  not saved yet. Turkish: Sonraya Kaydet, Sonraya Kaydet'ten Kaldır.
 - **A row that cannot be pressed is dimmed and says why** under its name:
   "Guest keeps no bookmarks", "Only for web pages". A dimmed row with no
   reason left the viewer guessing.
@@ -1009,7 +1020,7 @@ Top to bottom:
 3. New Tab ("New Private Tab" on the Private side). It never scrolls
    away.
 4. The tab rows, scrolling.
-5. Bookmarks, History and Settings, pinned at the bottom.
+5. Bookmarks, Save for Later, History and Settings, pinned at the bottom.
 
 - **Width: 640 pt, with 560 pt of content**, a third of the screen. A
   narrow one (490 and 410 pt) is compared on the TV in stage 7, through
@@ -1022,8 +1033,9 @@ Top to bottom:
   row reads "Start Page".
 - **A long title scrolls sideways while its row has focus**, if tvOS
   offers that for a label; otherwise it truncates.
-- **About eight rows fit with one profile, seven with the profile row**
-  (arithmetic on 960 pt of safe height). A row cut off at the pinned block
+- **About seven rows fit with one profile, six with the profile row**
+  (arithmetic on 960 pt of safe height; one fewer since Save for Later
+  joined the pinned rows, 2026-11-15). A row cut off at the pinned block
   says the list scrolls.
 - **Focus lands on the current tab's row**, and VoiceOver starts there
   too (`accessibilityDefaultFocus`). It carries the accent wash while focus
@@ -1039,7 +1051,7 @@ Top to bottom:
   the side of the current tab. The Private side takes the private chrome.
   An empty Private side shows only New Private Tab.
 - **Hold Select on a tab row:** Close Tab, Close Other Tabs, Move, Add
-  Bookmark, Show All Tabs. After a close, focus goes to the next row and
+  Bookmark, Save for Later, Show All Tabs. After a close, focus goes to the next row and
   the sidebar stays open. Move lifts the row; Up and Down carry it, and
   Select or Back drops it where it is now (owner, 2026-11-15: Back while
   carrying keeps the item where it is, everywhere).
@@ -1048,10 +1060,12 @@ Top to bottom:
 - **One tab order** for this list and for All Tabs.
 - **Select on a tab row** shows that tab and closes the sidebar and the
   toolbar.
-- **Bookmarks, History and Settings** rows are 66 pt, a symbol then the
-  name. A screen opened from them closes back to the sidebar.
-- **Reading List and tab groups have no place yet.** A row that opens
-  nothing is worse than no row.
+- **Bookmarks, Save for Later, History and Settings** rows are 66 pt, a
+  symbol then the name. A screen opened from them closes back to the
+  sidebar. Save for Later sits between Bookmarks and History, where iPad
+  and visionOS Safari put the Reading List in their sidebars.
+- **Tab groups have no place yet.** A row that opens nothing is worse
+  than no row.
 - **Private uses the hand symbol**, Apple's sign for privacy features,
   instead of the crossed eye.
 - **Left at the leading edge opens the sidebar**, as in the TV app: a Left
@@ -1092,7 +1106,7 @@ All Tabs.
 - **The current tab** has an accent dot before its title. It does not
   grow and has no outline.
 - **Close:** hold Select on a card; Close Tab is the first item, then
-  Close Other Tabs and Add Bookmark. No close button appears on focus:
+  Close Other Tabs, Add Bookmark and Save for Later. No close button appears on focus:
   visionOS added a two-stage reveal because people closed tabs by
   accident, and a TV has no hover to stage it with.
 - **The first time All Tabs opens, a hint says "Hold Select to close a
@@ -1141,7 +1155,9 @@ What an empty or new tab shows: the toolbar, expanded, over shelves.
    progress bar; never in a private tab)
 2. Favorites (site tiles, up to two rows)
 3. Frequently Visited (site tiles, one row)
-4. Recently Closed (text cells)
+4. Save for Later (text cells, up to two rows: the unread pages, newest
+   saved first; never in a private tab)
+5. Recently Closed (text cells)
 
 Privacy Report is not on the start page (owner, 2026-11-12); it waits in
 ROADMAP's Later list.
@@ -1190,6 +1206,12 @@ ROADMAP's Later list.
 - **A private tab's start page** is on `surface-private` with a Title 3
   "Private Browsing" and two lines saying what is not kept; it has
   Favorites only.
+- **Save for Later sits where Safari's start page puts its Reading
+  List**, after Frequently Visited and before Recently Closed. It shows
+  what is left to read: Select opens the page and marks it read, so it
+  leaves the shelf; hold Select for Mark as Read and Remove from Save for
+  Later. Text cells, as Recently Closed's: a saved page has no picture,
+  since nothing of it is kept but its address and title.
 - **Shelves that are empty are not drawn.**
 
 ### Panels and Settings
@@ -1297,13 +1319,19 @@ A label is never scaled down and never cut with an ellipsis. Addresses are
 the one value that truncates, in the middle.
 
 **Panels with the leading layout** are screens that show content, or need
-the width: Bookmarks, History, Tab History, All Tabs, the Remote Controls
+the width: Bookmarks, Save for Later, History, Tab History, All Tabs, the Remote Controls
 Guide, the Phone Remote code and the install sheets.
 
 - The title in Title 2 and `primary` on the safe area's top leading
   corner; header buttons on the same line, trailing.
 - Lists sit in a 1160 pt column; grids use the full 1760 pt.
 - An empty state is centred on the screen, not in the column.
+- **Save for Later** lists its pages on the search screen's cards in the
+  1160 pt column, newest saved first, an unread page with the accent dot
+  at its trailing end, as Safari marks an unread Reading List item. Show
+  Unread in the header hides the read ones (Show All brings them back).
+  Select opens the page and marks it read; hold Select for Mark as Read
+  or Mark as Unread, and Delete.
 
 In both layouts, a destructive row or button has a `destructive` glyph and
 label ("Forget All Phones" too) and asks first.
@@ -1714,7 +1742,8 @@ are being built separately.
 | iPadOS | Tabs in the toolbar (the compact tab bar) | A row of tabs adds focus stops between you and the page |
 | iPadOS | Pull to refresh, pinch, drag and drop | No touch screen |
 | iPadOS, macOS | A collapsed, icon-only rail of tabs | It would take about 100 pt from every page and video; the sidebar here is an overlay that closes |
-| iPadOS, visionOS | Tab groups, Reading List, iCloud Tabs, Shared with You, Summarize | Not in the app. They get a place when they exist; the tab switch is built so groups can join it |
+| iPadOS, visionOS | Tab groups, iCloud Tabs, Shared with You, Summarize | Not in the app. They get a place when they exist; the tab switch is built so groups can join it |
+| Safari | The Reading List's offline copies and its preview text | Save for Later keeps the address and title only: a TV is always online, a copy would live in Caches, which tvOS empties, and Reader view reads a saved page when it is opened |
 | Safari | The name, the compass, Apple's artwork | The app is "Web Browser" |
 
 ## Tokens in code

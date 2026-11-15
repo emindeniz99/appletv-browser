@@ -788,9 +788,13 @@ final class BrowserViewController: UIViewController {
     /// holds, go down to the selected tab.
     private func keepWriteRefused(key: String, reason: String) {
         Diagnostics.log(.storage, "Couldn't save \(key): \(reason)")
-        toast.show(
-            key == "library.bookmarks"
-                ? String(localized: "Couldn't save the bookmarks") : String(localized: "Couldn't save the setting"))
+        let message =
+            switch key {
+            case BackupKeys.bookmarks: String(localized: "Couldn't save the bookmarks")
+            case BackupKeys.savedPages: String(localized: "Couldn't save Save for Later")
+            default: String(localized: "Couldn't save the setting")
+            }
+        toast.show(message)
     }
 
     private func defaultsPassedSizeLimit() {
@@ -3875,6 +3879,7 @@ final class BrowserViewController: UIViewController {
                     self?.tabManager.reopenClosedTab()
                     self?.dismiss(animated: true)
                 },
+                onSave: { [weak self] title, url in self?.saveForLater(title: title, url: url) },
                 dismiss: { [weak self] in self?.dismiss(animated: true) }
             ))
     }
@@ -3922,6 +3927,20 @@ final class BrowserViewController: UIViewController {
                 BookmarksView(
                     library: library,
                     onOpen: { [weak self] url in
+                        self?.dismiss(animated: true) {
+                            self?.currentTab?.load(url)
+                            self?.pageChosen()
+                        }
+                    },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                ))
+        case .savedForLater:
+            presentPanel(
+                SavedForLaterView(
+                    library: library,
+                    onOpen: { [weak self] url in
+                        // Opened from the list, so it is read now, as in Safari.
+                        self?.library.openedSaved(url)
                         self?.dismiss(animated: true) {
                             self?.currentTab?.load(url)
                             self?.pageChosen()
