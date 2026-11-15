@@ -25,7 +25,7 @@ extension BrowserStore {
         let opened = ContinuousClock.now - start
         store.onError = { Diagnostics.log(.storage, $0) }
         // `-WBHistoryMergeAt <n>`: history merges hot into cold at n pages (docs/testing.md).
-        let mergeAt = UserDefaults.standard.integer(forKey: "WBHistoryMergeAt")
+        let mergeAt = LaunchArguments.current.integer("WBHistoryMergeAt")
         if mergeAt > 0 { store.mergeAt = mergeAt }
         store.whenHistoryLoaded { [weak store] in
             guard let store else { return }

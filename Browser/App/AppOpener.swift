@@ -16,7 +16,7 @@ import UIKit
 
 @MainActor
 enum AppOpener {
-    static let isFake = UserDefaults.standard.bool(forKey: "WBTestAppOpener")
+    static let isFake = LaunchArguments.current.bool("WBTestAppOpener")
     /// The fake's last address, read by the fake's toast.
     private(set) static var lastFakeAddress: URL?
 

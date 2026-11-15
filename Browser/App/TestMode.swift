@@ -14,68 +14,68 @@ enum TestMode {
     /// private tab, userscripts run in private tabs whatever their switch says, and
     /// `-WBPageProbe` reads private tabs too. For checks on the owner's Apple TV that must
     /// leave no history, tabs or stored values behind.
-    static let privateTabs = UserDefaults.standard.bool(forKey: "WBTestPrivate")
+    static let privateTabs = LaunchArguments.current.bool("WBTestPrivate")
 
     /// `-WBProfile <id>`: opens that profile at launch without the picker (and without its PIN),
     /// made with a test name when no profile has the id; `default` is the default profile and
     /// `guest` Guest. For tests that keep two profiles' data apart (docs/testing.md).
-    static let profile = UserDefaults.standard.string(forKey: "WBProfile")
+    static let profile = LaunchArguments.current.string("WBProfile")
 
     /// `-WBReducedResourceUsage YES`: the app behaves as while the system prefers reduced resource
     /// usage (`SystemResources`), which nothing known turns on for a simulator or an Apple TV.
-    static let reducedResourceUsage = UserDefaults.standard.bool(forKey: "WBReducedResourceUsage")
+    static let reducedResourceUsage = LaunchArguments.current.bool("WBReducedResourceUsage")
 
     /// `-WBAppearance light|dark|system`: the windows draw Light or Dark for this launch, whatever the
     /// system's appearance, so tests and design checks see one appearance (`system` is the default
     /// since design stage 7 part B; docs/testing.md).
-    static let appearance = UserDefaults.standard.string(forKey: "WBAppearance").flatMap(
+    static let appearance = LaunchArguments.current.string("WBAppearance").flatMap(
         AppearanceChoice.init(rawValue:))
 
     /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
     /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
-    static let downAsSwipe = UserDefaults.standard.bool(forKey: "WBTestDownAsSwipe")
+    static let downAsSwipe = LaunchArguments.current.bool("WBTestDownAsSwipe")
 
     /// `-WBTestTabs <n>`: at launch, new tabs (start pages) until the side the launch opened on has
     /// n, the last one current; private ones with `-WBTestPrivate`. For UI tests of a long All Tabs
     /// (`AllTabsTests`): XCUIRemote opens a few tabs a minute. 0 without the flag.
-    static let tabs = UserDefaults.standard.integer(forKey: "WBTestTabs")
+    static let tabs = LaunchArguments.current.integer("WBTestTabs")
 
     /// `-WBTestTabPages icons|pictures`: the tabs `-WBTestTabs` adds hold a page of their own
     /// (`site<n>.example`, not loaded until chosen) instead of the start page, as restored tabs do:
     /// `icons` shows the site's colour and icon on their cards, `pictures` gives each a 640 × 360
     /// page picture as a visited tab has. For measuring a long All Tabs.
-    static let tabPages = UserDefaults.standard.string(forKey: "WBTestTabPages")
+    static let tabPages = LaunchArguments.current.string("WBTestTabPages")
 
     /// `-WBIdleTabSeconds <n>`: a tab unseen this many seconds gives up its engine, instead of
     /// five minutes (`IdleTabs.limit`), so a check need not wait.
     static let idleTabSeconds: TimeInterval? = {
-        let value = UserDefaults.standard.double(forKey: "WBIdleTabSeconds")
+        let value = LaunchArguments.current.double("WBIdleTabSeconds")
         return value > 0 ? value : nil
     }()
 
     /// `-WBTestFreshUpdates YES`: the update check starts this launch from nothing (no request
     /// made, nothing shown or skipped), as on a new install, so each UI test of it starts the same
     /// (`UpdateCheckTests`).
-    static let freshUpdates = UserDefaults.standard.bool(forKey: "WBTestFreshUpdates")
+    static let freshUpdates = LaunchArguments.current.bool("WBTestFreshUpdates")
 
     /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
-    static let webGPU = UserDefaults.standard.bool(forKey: "WBWebGPU")
+    static let webGPU = LaunchArguments.current.bool("WBWebGPU")
 
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
-    static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
+    static let scrollEdgeEffect = LaunchArguments.current.bool("WBScrollEdgeEffect")
 
     /// `-WBProfilePIN <4 digits>` with `-WBProfile <id>`: that profile gets this PIN at launch (`none`
     /// removes it, so a run an interruption left with a PIN starts clean), for
     /// checks of a profile with a PIN that cannot set one through Edit Profile (e2e-secure's
     /// per-session lock). Never the default profile.
-    static let profilePIN = UserDefaults.standard.string(forKey: "WBProfilePIN")
+    static let profilePIN = LaunchArguments.current.string("WBProfilePIN")
 
     /// `-WBProfileLockSeconds <n>`: a profile with a PIN locks after the app was away this many
     /// seconds, whatever Lock After says, so a UI test need not wait 5 minutes.
     static let profileLockSeconds: TimeInterval? = {
-        let value = UserDefaults.standard.double(forKey: "WBProfileLockSeconds")
+        let value = LaunchArguments.current.double("WBProfileLockSeconds")
         return value > 0 ? value : nil
     }()
 
@@ -84,7 +84,7 @@ enum TestMode {
     /// uptime; `ProfileLock`), for the UI test that a sleep locks the profile: a simulator never
     /// sleeps. It can only make a profile lock, never keep one open.
     static let sleepSeconds: TimeInterval? = {
-        let value = UserDefaults.standard.double(forKey: "WBTestSleepSeconds")
+        let value = LaunchArguments.current.double("WBTestSleepSeconds")
         return value > 0 ? value : nil
     }()
 
@@ -94,14 +94,14 @@ enum TestMode {
     /// of their length, so the end-to-end checks need not sit through them (`TestTimeScale` in
     /// BrowserCore); 1 in every other launch.
     static let timeScale = TestTimeScale.factor(
-        argument: UserDefaults.standard.string(forKey: "WBTestTimeScale"), isTestLaunch: PhoneRemote.hasTestSecret)
+        argument: LaunchArguments.current.string("WBTestTimeScale"), isTestLaunch: PhoneRemote.hasTestSecret)
 
     /// `-WBTestPurgeCaches YES`: deletes everything in `Library/Caches` and `tmp` at launch, before
     /// anything opens a file there, as tvOS may while the app is not running (docs/storage.md, What
     /// a purge takes). For the UI test that history and tabs survive it, and for trying the same
     /// on the TV. Returns how many items went, or nil when not asked.
     static func purgeCachesIfAsked() -> Int? {
-        guard UserDefaults.standard.bool(forKey: "WBTestPurgeCaches") else { return nil }
+        guard LaunchArguments.current.bool("WBTestPurgeCaches") else { return nil }
         let files = FileManager.default
         let folders: [URL] = files.urls(for: .cachesDirectory, in: .userDomainMask) + [files.temporaryDirectory]
         var removed = 0
@@ -115,28 +115,28 @@ enum TestMode {
 
     /// `-WBTestSidebar narrow`: the sidebar opens at the narrow width, to compare with the wide one
     /// on the TV in stage 7 (DESIGN.md, Layout); `wide` is the default anyway.
-    static let sidebar = UserDefaults.standard.string(forKey: "WBTestSidebar").flatMap(SidebarWidth.init(rawValue:))
+    static let sidebar = LaunchArguments.current.string("WBTestSidebar").flatMap(SidebarWidth.init(rawValue:))
 
     /// `-WBLogPresses YES`: every remote press the window sees, the Siri Remote's Play/Pause and
     /// Select as GameController reports them, and what the browser did with Play/Pause, go to the
     /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.
-    static let logPresses = UserDefaults.standard.bool(forKey: "WBLogPresses")
+    static let logPresses = LaunchArguments.current.bool("WBLogPresses")
 
     /// `-WBTestMove favorites|bookmarks|sidebar`: Move starts on the start page's first favourite,
     /// on the first tile of Bookmarks' own section, or on the current tab's row in the sidebar, when
     /// it shows: XCUIRemote's long press does not open a held menu (docs/testing.md, Focus tests in
     /// the simulator).
-    static let move = UserDefaults.standard.string(forKey: "WBTestMove")
+    static let move = LaunchArguments.current.string("WBTestMove")
 
     /// `-WBTestBookmarks <n>`: at launch, bookmarks that are not favourites
     /// (`https://bookmark<i>.example/`, 1 to n) are added where missing, so Bookmarks' own section
     /// has tiles to move. 0 without the flag.
-    static let bookmarks = UserDefaults.standard.integer(forKey: "WBTestBookmarks")
+    static let bookmarks = LaunchArguments.current.integer("WBTestBookmarks")
 
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).
-    static let localOnly = UserDefaults.standard.bool(forKey: "WBLocalOnly")
+    static let localOnly = LaunchArguments.current.bool("WBLocalOnly")
 
     /// Whether `url` may load under `-WBLocalOnly`: always without it; with it, only loopback
     /// hosts and the app's own schemes (`about:`, `data:`, `blob:` have no host).
@@ -163,7 +163,7 @@ enum TestMode {
     /// `-WBFrameProbe YES`: every frame of a normal tab (and, with `-WBTestPrivate`, of a
     /// private one) reports what it does with media to the diagnostics log (`FrameProbe` in
     /// BrowserCore), for diagnosing a site whose player will not start.
-    static let frameProbe = UserDefaults.standard.bool(forKey: "WBFrameProbe")
+    static let frameProbe = LaunchArguments.current.bool("WBFrameProbe")
 
     /// Whether Safari's Develop menu on the Mac may inspect the pages: always in a Debug build,
     /// and with `-WBInspectable YES` in a Release one.
@@ -171,7 +171,7 @@ enum TestMode {
         #if DEBUG
             true
         #else
-            UserDefaults.standard.bool(forKey: "WBInspectable")
+            LaunchArguments.current.bool("WBInspectable")
         #endif
     }
 }

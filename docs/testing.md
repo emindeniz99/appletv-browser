@@ -1160,12 +1160,25 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBWebGPU YES` | WebKit's WebGPU feature on in every web view of the launch, a probe left off by default; logs `WebGPU probe: …` once ([`engine.md`](engine.md#webgpu-a-probe), test page 45) |
 | `-WBReducedResourceUsage YES` | the app behaves as while tvOS 27 prefers reduced resource usage: no tab snapshots, idle extension pages stop sooner, a slower Let Clicks Through sweep, block-list conversions held ([`engine.md`](engine.md#doing-less-when-the-system-asks)) |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
+| `-WBTestAppOpener YES` | a fake stands in for opening another app (Infuse, YouTube): every app counts as installed, nothing opens, and the address goes to a toast and the diagnostics log, scheme only (`AppOpener`; `PlaybackHardening`) |
+| `-WBTestSidebar narrow`, `wide` | the sidebar opens at that width (`wide` is the default), to compare the two on the TV ([`engine.md`](engine.md#the-sidebar)) |
+| `-WBTestMove favorites`, `bookmarks`, `sidebar` | Move starts on the start page's first favourite, on the first tile of Bookmarks' own section, or on the current tab's row in the sidebar, as its held menu would: XCUIRemote cannot open a held menu (`RearrangeTests`) |
+| `-WBTestBookmarks <n>` | at launch, bookmarks that are not favourites (`https://bookmark<i>.example/`, 1 to n) where missing, so Bookmarks' own section has tiles to move (`RearrangeTests`) |
+| `-WBAppNowPlaying YES` | the trial of the app's own Now Playing: while the shown tab, or one playing behind it, has a page element that played sound, the app publishes Now Playing itself (title and site, "Private Tab" only in a private tab) and sends play and pause to the element ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)) |
+| `-WBNowPlayingSession YES` | with `-WBAppNowPlaying`: publishes through an `MPNowPlayingSession` around a silent player instead (the same bug's third variant) |
+| `-WBExclusiveAudio YES` | the app's audio session for a page's sound without `mixWithOthers`, so other apps' audio stops (the same bug) |
+| `-WBNativeSessionActive YES` | the native player activates its non-mixable audio session itself before it starts, instead of leaving it to AVPlayer (the same bug) |
 
-Only a launch argument sets them. Nothing in the app's UI or the phone
-remote writes these keys, and on a TV a launch argument comes only from a
-Mac that can launch the app there: Xcode or `devicectl` with the TV paired
-as a device. A normal launch from the Home screen has none, and the next
-one ends them. A build handed to anyone else should compile them out
+Only a launch argument sets them: the app reads them from its process
+arguments (`LaunchArguments` in BrowserCore), never from its defaults, so
+a value written into the app's container changes nothing. On a TV a launch
+argument comes only from a Mac that can launch the app there: Xcode or
+`devicectl` with the TV paired as a device. A normal launch from the Home
+screen has none, and the next one ends them. The one exception is
+`-WBRemotePortBase`, which the simulator pool also writes into each pool
+simulator's global defaults (`RemotePorts.key`); it only moves the phone
+remote's ports. `mise run lint:launch-flags` fails on a flag read any other
+way, or one missing from this table. A build handed to anyone else should compile them out
 (the roadmap's "Before the repository goes public"). For now they stay in
 Release (owner, 2026-11-15): with source distribution each person builds
 their own app, and only their own paired Mac can pass a launch argument.

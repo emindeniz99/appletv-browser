@@ -2,7 +2,7 @@
 //  AppNowPlaying.swift
 //  Browser
 //
-//  A trial, off unless `-WBAppNowPlaying YES` is passed (or the key is set in the app's defaults):
+//  A trial, off unless the launch passes `-WBAppNowPlaying YES`:
 //  the app publishes Now Playing itself while a page plays sound, in front and in the background,
 //  so the TV's Control Center has a player of the app's own to show. WebKit publishes the page's
 //  media too, from its GPU process, and on tvOS 27.2 Control Center showed neither that player nor,
@@ -26,12 +26,12 @@ import UIKit
 
 final class AppNowPlaying {
     /// The trial switch: `-WBAppNowPlaying YES`.
-    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "WBAppNowPlaying") }
+    static var isEnabled: Bool { LaunchArguments.current.bool("WBAppNowPlaying") }
     /// Third variant (`-WBNowPlayingSession YES`, with the first): publish through an
     /// `MPNowPlayingSession`, tvOS's own Now Playing API, around a silent `AVPlayer` with no item,
     /// made the active session, and call `beginReceivingRemoteControlEvents`. Music on the TV shows
     /// a tile in Control Center; this tries what a tvOS media app has that the first two lack.
-    static var usesSession: Bool { UserDefaults.standard.bool(forKey: "WBNowPlayingSession") }
+    static var usesSession: Bool { LaunchArguments.current.bool("WBNowPlayingSession") }
 
     /// The session of the third variant, made once.
     private lazy var session: MPNowPlayingSession = {

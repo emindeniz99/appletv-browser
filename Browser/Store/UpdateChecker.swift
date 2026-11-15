@@ -40,7 +40,7 @@ final class UpdateChecker {
             let allowsHTTP = false
         #endif
         return UpdateCheck.feed(
-            UserDefaults.standard.string(forKey: "WBUpdateFeedURL") ?? AppInfo.updateFeedURL ?? "",
+            LaunchArguments.current.string("WBUpdateFeedURL") ?? AppInfo.updateFeedURL ?? "",
             allowsHTTP: allowsHTTP)
     }()
 
