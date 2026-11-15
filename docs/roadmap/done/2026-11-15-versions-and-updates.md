@@ -63,4 +63,5 @@ The testing flags stay compiled into Release builds for now (owner).
 Commits: `39639a4` (the version), `c0c6507` (release-please), `7ce1bb7`
 (the rules in BrowserCore), `e75888b` (the mock), `2c84de5` (the check,
 the notice and About), `bfac8c8` (the free-account switch), `d7576fa`
-(docs), `90ccc26` (the install guide).
+(docs), `90ccc26` (the install guide), `b0a162c` (Check Now hidden in a
+build with no feed).
