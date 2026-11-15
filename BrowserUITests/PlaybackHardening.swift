@@ -833,16 +833,10 @@ nonisolated final class PlaybackHardening: XCTestCase {
     // MARK: Focus (as in PlayerAndSignIn)
 
     @MainActor
-    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    }
-
-    @MainActor
     private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
         for _ in 0..<24 {
             if target.hasFocus { return }
-            let from = focusedElement(app)
-            guard from.exists else { break }
+            guard let from = FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
@@ -861,8 +855,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
             XCUIRemote.shared.press(.menu)
             let deadline = Date().addingTimeInterval(3)
             repeat {
-                let focused = focusedElement(app)
-                if focused.exists, identifiers.contains(focused.identifier) { return }
+                if let id = FocusLook.focused(app)?.identifier, identifiers.contains(id) { return }
                 Thread.sleep(forTimeInterval: 0.25)
             } while Date() < deadline
         }
@@ -871,29 +864,12 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     @MainActor
     private func expectFocus(_ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5) {
-        waitForFocus(app, what, timeout: timeout) { $0 == identifier }
+        FocusLook.wait(app, what, timeout: timeout) { $0 == identifier }
     }
 
     @MainActor
     private func expectFocus(_ app: XCUIApplication, notOn excluded: String, _ what: String, timeout: TimeInterval = 5)
     {
-        waitForFocus(app, what, timeout: timeout) { $0 != excluded }
-    }
-
-    @MainActor
-    private func waitForFocus(_ app: XCUIApplication, _ what: String, timeout: TimeInterval, accepts: (String) -> Bool)
-    {
-        let deadline = Date().addingTimeInterval(timeout)
-        var seen = "nothing"
-        repeat {
-            let element = focusedElement(app)
-            if element.exists {
-                seen = "\(element.identifier)|\(element.label)"
-                if accepts(element.identifier) { return }
-            }
-            Thread.sleep(forTimeInterval: 0.25)
-        } while Date() < deadline
-        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
-        XCTFail("Focus is wrong on \(what): \(seen) holds it")
+        FocusLook.wait(app, what, timeout: timeout) { $0 != excluded }
     }
 }

@@ -278,8 +278,7 @@ nonisolated final class TabHistoryTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
         for _ in 0..<24 {
             if target.hasFocus { break }
-            let from = focusedElement(app)
-            guard from.exists else { break }
+            guard let from = FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
@@ -292,27 +291,11 @@ nonisolated final class TabHistoryTests: XCTestCase {
     }
 
     @MainActor
-    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    }
-
-    @MainActor
     private func expectFocus(
         _ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
     ) {
-        let deadline = Date().addingTimeInterval(timeout)
-        var seen = "nothing"
-        repeat {
-            let element = focusedElement(app)
-            if element.exists {
-                seen = "\(element.identifier)|\(element.label)"
-                if element.identifier == identifier { return }
-            }
-            Thread.sleep(forTimeInterval: 0.25)
-        } while Date() < deadline
-        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
-        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
+        FocusLook.wait(app, what, timeout: timeout, file: file, line: line) { $0 == identifier }
     }
 
     // MARK: The app's files (simulator only)
