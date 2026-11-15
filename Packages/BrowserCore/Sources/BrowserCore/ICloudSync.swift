@@ -7,8 +7,8 @@
 //  copy, so nothing here is needed for the app to work, and nothing written automatically ever
 //  replaces a value in iCloud this build cannot read.
 //
-//  Each profile has six keys under the app's one top-level name, `webbrowser.`: its record (name
-//  and picture) and five units, the keep sections a backup carries without anything a backup puts
+//  Each profile has seven keys under the app's one top-level name, `webbrowser.`: its record (name
+//  and picture) and six units, the keep sections a backup carries without anything a backup puts
 //  beside them (no add-on code, nothing add-ons store). Each value is a `CompactBlob` with its key
 //  in the checksum; inside, `{"v":1,"t":<written>,"d":<digest of c>,"c":<the unit>}`.
 //
@@ -36,6 +36,10 @@ public enum ICloudUnit: String, CaseIterable, Sendable, Codable {
     case website
     case addOns
     case bookmarks
+    /// Save for Later, in a key of its own beside the bookmarks: a build from before it does not
+    /// know the key (`ICloudKeys.parse`) and leaves it alone, where a field added to the bookmarks'
+    /// unit would be dropped by such a build each time it wrote its own change.
+    case savedPages
 
     /// The backup section the unit is, for the restore that applies it.
     public var section: BackupSection? {
@@ -45,7 +49,7 @@ public enum ICloudUnit: String, CaseIterable, Sendable, Codable {
         case .blockLists: .blockLists
         case .website: .website
         case .addOns: .addOns
-        case .bookmarks: .bookmarks
+        case .bookmarks, .savedPages: .bookmarks
         }
     }
 
@@ -63,6 +67,7 @@ public enum ICloudUnit: String, CaseIterable, Sendable, Codable {
             ]
         case .addOns: [BackupKeys.userscripts, BackupKeys.extensions, BackupKeys.siteRules]
         case .bookmarks: [BackupKeys.bookmarks]
+        case .savedPages: [BackupKeys.savedPages]
         }
     }
 }
@@ -125,6 +130,8 @@ public struct ICloudContent: Codable, Sendable {
     public var settings: [String: BackupValue]?
     /// The keep suite's own rows (`BookmarkRows`), read row by row.
     var bookmarks: StoredList<BookmarkRows.Row>?
+    /// Save for Later's rows (`SavedPageRows`), read row by row.
+    var savedPages: StoredList<SavedPageRows.Row>?
     public var website: BackupWebsite?
     public var lists: [String: Bool]?
     public var myFilters: BackupMyFilters?
@@ -139,7 +146,7 @@ public struct ICloudContent: Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case profile, deleted, settings, bookmarks, website, lists, myFilters, customLists, userscripts, extensions
-        case siteRules
+        case siteRules, savedPages
     }
 
     public init(from decoder: any Decoder) throws {
@@ -160,6 +167,8 @@ public struct ICloudContent: Codable, Sendable {
         settings = try dictionary(.settings, BackupValue.self)
         bookmarks = try container.decodeIfPresent(StoredList<BookmarkRows.Row>.self, forKey: .bookmarks)
         dropped += bookmarks?.dropped ?? 0
+        savedPages = try container.decodeIfPresent(StoredList<SavedPageRows.Row>.self, forKey: .savedPages)
+        dropped += savedPages?.dropped ?? 0
         website = try container.decodeIfPresent(BackupWebsite.self, forKey: .website)
         dropped += website?.unreadable ?? 0
         lists = try dictionary(.lists, Bool.self)
@@ -177,6 +186,7 @@ public struct ICloudContent: Codable, Sendable {
         try container.encodeIfPresent(deleted, forKey: .deleted)
         try container.encodeIfPresent(settings, forKey: .settings)
         try container.encodeIfPresent(bookmarks, forKey: .bookmarks)
+        try container.encodeIfPresent(savedPages, forKey: .savedPages)
         try container.encodeIfPresent(website, forKey: .website)
         try container.encodeIfPresent(lists, forKey: .lists)
         try container.encodeIfPresent(myFilters, forKey: .myFilters)
@@ -190,6 +200,11 @@ public struct ICloudContent: Codable, Sendable {
     public var bookmarkList: [BackupBookmark]? {
         guard let bookmarks, let json = try? StoredList.json(bookmarks.r, version: bookmarks.v) else { return nil }
         return BookmarkRows.decode(json)
+    }
+
+    /// The saved pages the rows hold.
+    public var savedPageList: [SavedPage]? {
+        savedPages.map { SavedPageRows.pages($0.r) }
     }
 
     /// The bytes the digest is taken over: keys sorted, so the same unit always gives the same.
@@ -208,6 +223,7 @@ public struct ICloudContent: Codable, Sendable {
         case .profile, .addOns: break
         case .settings: contents.settings = settings ?? [:]
         case .bookmarks: contents.bookmarks = bookmarkList ?? []
+        case .savedPages: contents.savedPages = savedPageList ?? []
         case .website: contents.website = website ?? BackupWebsite()
         case .blockLists:
             contents.blockLists = lists ?? [:]
@@ -277,6 +293,7 @@ public enum ICloudRecords {
             return .failure(.damaged)
         }
         if let rows = record.c.bookmarks, rows.v > BookmarkRows.version { return .failure(.newer) }
+        if let rows = record.c.savedPages, rows.v > SavedPageRows.version { return .failure(.newer) }
         guard let unit = ICloudKeys.parse(key)?.unit, record.c.holds(unit) else { return .failure(.damaged) }
         return .success(record)
     }
@@ -289,6 +306,7 @@ extension ICloudContent {
         case .profile: profile != nil || deleted == true
         case .settings: settings != nil
         case .bookmarks: bookmarks != nil
+        case .savedPages: savedPages != nil
         case .website: website != nil
         case .blockLists: lists != nil
         case .addOns: userscripts != nil && extensions != nil
@@ -314,6 +332,11 @@ extension ICloudContent {
             let marks = BookmarkRows.decode(source.storedValue(forKey: BackupKeys.bookmarks) as? Data) ?? []
             content.bookmarks = BookmarkRows.encode(marks).flatMap {
                 try? JSONDecoder().decode(StoredList<BookmarkRows.Row>.self, from: $0)
+            }
+        case .savedPages:
+            let pages = SavedPageRows.decode(source.storedValue(forKey: BackupKeys.savedPages) as? Data) ?? []
+            content.savedPages = SavedPageRows.encode(pages).flatMap {
+                try? JSONDecoder().decode(StoredList<SavedPageRows.Row>.self, from: $0)
             }
         case .website:
             var website = ProfileBackup.contents(of: source, sections: [.website]).website ?? BackupWebsite()
@@ -601,7 +624,7 @@ extension ICloudContent {
             else { return nil }
             ICloudAddOns.write(write, to: target)
             return write.report
-        case .settings, .blockLists, .website, .bookmarks:
+        case .settings, .blockLists, .website, .bookmarks, .savedPages:
             guard let section = unit.section else { return nil }
             let current = ProfileBackup.contents(of: target, sections: [section])
             let plan = ProfileBackup.plan(
