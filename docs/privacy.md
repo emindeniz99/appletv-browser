@@ -33,7 +33,7 @@ file is not among them: WebKit fetches it in the tab's own session
 | Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
 | `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > General > Extensions | The extension's server | same |
-| An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies | not per tab |
+| An extension's background `fetch` | An extension's background page fetches an http(s) address the hosts it holds cover: those its manifest requires, and optional ones only once you turned them on (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address, with the browser's user agent (the Request Websites As choice); no cookies. A redirect is followed only to an address the same hosts cover | not per tab |
 | Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. An address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file. Before playing, the browser asks for the video's first byte once, with the same headers, to see whether the address redirects to another host; no media request carries an `Origin`, and after a redirect to another host none carries the Referer or the first host's cookies (the subtitle and 1 KB requests on every hop) | same, with the private tab's in-memory cookies; nothing reaches disk |
 
@@ -226,10 +226,23 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   form's origin binding, the fill scripts) stay in WebKit's default client
   world, which no userscript or extension is given. A script whose world
   this WebKit cannot make does not run; it never falls back to another world.
+- An extension holds the permissions and hosts its manifest requires, as
+  the install sheet lists them. Optional ones are off, and listed so on the
+  sheet, until you turn each on in Settings > General > Extensions > the
+  extension (Optional Access); an extension that asks for one gets no, and
+  a toast says where to turn it on. A script it registers while running
+  runs only on the hosts it holds.
+- An extension that is off in private tabs cannot find, read, reload or
+  navigate a private tab, nor send to one. A tab's address and title reach
+  an extension only with the `tabs` permission, a host it holds or a
+  content script for that page, or after you pressed its button there.
 - An extension's background page is a hidden web view on `wbext://<id>/`
-  with a non-persistent data store. Its cross-origin requests go through the
-  app only within its host permissions, without cookies. Tabs can load only
-  what an extension lists as web-accessible.
+  with a non-persistent data store; its main frame stays on the
+  extension's own pages. Its cross-origin requests go through the app only
+  within the hosts it holds, every redirect included, without cookies.
+  Tabs can load only what an extension lists as web-accessible, and get
+  the same "not found" for anything else whether or not the extension is
+  installed, so a page cannot list your extensions.
 - An extension's popup and options page open only from Settings >
   Extensions (or its own `openOptionsPage`), in a panel with a web view of
   their own, a non-persistent data store and the background's API. Nothing

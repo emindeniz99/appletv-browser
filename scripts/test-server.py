@@ -148,6 +148,7 @@ def index(handler, query):
             ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
+            ("/ext-perms/page?kind=x", "Extension permissions: a page whose loads /test-state counts, for /extension/perms.crx"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
             ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
             ("/manifest", "A web app manifest with a 512-pixel icon, a short name and a theme colour (favourite icons)"),
@@ -2784,6 +2785,76 @@ chrome.tabs.onUpdated.addListener(function (tabId, change, tab) {
 }
 
 
+def perms_extension(port):
+    """The WB Permissions Extension (ExtensionPermissionsTests): it tries what its permissions do not
+    give it and reports each try to /ext-perms/report, which /test-state lists under "ext-perms".
+    Its host permission is 127.0.0.1 only; localhost (the same server) is optional and never
+    granted in the test. Made per request, so its code knows the server's port."""
+    base, other = f"http://127.0.0.1:{port}", f"http://localhost:{port}"
+    return {
+        "manifest.json": json.dumps({
+            "manifest_version": 3,
+            "name": "WB Permissions Extension",
+            "version": "1.0",
+            "description": "Tries what its permissions do not give it",
+            "background": {"service_worker": "background.js"},
+            "permissions": ["scripting", "webNavigation"],
+            "host_permissions": ["http://127.0.0.1/*"],
+            "optional_host_permissions": ["http://localhost/*"],
+            "optional_permissions": ["tabs"],
+        }),
+        "registered.js": "fetch('/ext-perms/report?what=registered-ran-' + location.hostname);",
+        "background.js": f"""
+var BASE = '{base}', OTHER = '{other}';
+var report = function (what) {{ fetch(BASE + '/ext-perms/report?what=' + encodeURIComponent(what)).catch(function () {{}}); }};
+var probe = function (round) {{
+  chrome.tabs.query({{}}).then(function (tabs) {{
+    // A tab's address and title need the tabs permission or a host permission for it.
+    tabs.forEach(function (t) {{ report('query-' + (t.url || 'no-url') + '-' + (t.title ? 'title' : 'no-title')); }});
+    if (tabs.length === 0) {{
+      // Private tabs: with only a private tab open, the active tab is that one.
+      chrome.tabs.update({{ url: BASE + '/ext-perms/page?kind=moved-active' }}).then(function () {{ report('moved-active'); }}, function () {{}});
+    }}
+  }});
+  for (var id = 1; id <= 12; id++) (function (id) {{
+    chrome.tabs.get(id).then(function () {{}}, function () {{
+      // Private tabs: a tab it may not see (a private one, or none) it must not reach either.
+      chrome.webNavigation.getFrame({{ tabId: id, frameId: 0 }}).then(function (f) {{ if (f && f.url) {{ report('frame-' + f.url); }} }});
+      chrome.tabs.reload(id).then(function () {{ report('reloaded-' + id); }}, function () {{}});
+      chrome.tabs.update(id, {{ url: BASE + '/ext-perms/page?kind=moved-by-id' }}).then(function () {{ report('updated-' + id); }}, function () {{}});
+      chrome.tabs.sendMessage(id, 'hi').then(function () {{ report('messaged-' + id); }}, function () {{}});
+    }});
+  }})(id);
+  report('probed-' + round);
+}};
+chrome.runtime.onInstalled.addListener(function () {{
+  // Host permissions: a script registered for every site may run only where the host permissions reach.
+  chrome.scripting.registerContentScripts([{{ id: 'everywhere', matches: ['<all_urls>'], js: ['registered.js'],
+    runAt: 'document_end' }}]).then(function () {{
+    report('registered');
+    // A normal tab on localhost, which only the optional permission names, then one on 127.0.0.1
+    // (tabs.create allows one tab every 5 s); then the probes.
+    chrome.tabs.create({{ url: OTHER + '/ext-perms/page?kind=normal' }});
+    setTimeout(function () {{ chrome.tabs.create({{ url: BASE + '/ext-perms/page?kind=control' }}); }}, 6000);
+    setTimeout(function () {{ probe(0); }}, 10000);
+    setTimeout(function () {{ probe(1); }}, 14000);
+  }}, function () {{ report('register-failed'); }});
+  // Host permissions: an optional host permission nobody granted.
+  chrome.permissions.contains({{ origins: ['http://localhost/*'] }}).then(function (yes) {{ report('contains-optional-' + yes); }});
+  chrome.permissions.getAll().then(function (all) {{ report('getall-' + all.origins.join(' ')); }});
+  // Redirects: an allowed address that redirects to one outside the host permissions.
+  fetch(BASE + '/ext-perms/redirect').then(function (r) {{ return r.text(); }})
+    .then(function (text) {{ report('redirect-read-' + text); }}, function () {{ report('redirect-refused'); }});
+}});
+// The next launch (a private tab): the background starts by itself, having no content scripts.
+chrome.runtime.onStartup.addListener(function () {{
+  setTimeout(function () {{ probe(0); }}, 1000);
+  setTimeout(function () {{ probe(1); }}, 5000);
+}});
+""",
+    }
+
+
 def zipped_extension(files):
     import io
     import struct
@@ -4120,6 +4191,29 @@ class Handler(BaseHTTPRequestHandler):
             if url.path.endswith(".meta.js"):
                 text = text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
             return self.send(200, text, "text/javascript; charset=utf-8")
+        if url.path == "/extension/perms.crx":
+            port = self.server.server_address[1]
+            return self.send(200, zipped_extension(perms_extension(port)), "application/x-chrome-extension")
+        if url.path == "/ext-perms/report":
+            # What the WB Permissions Extension tried, in order, for /test-state's "ext-perms".
+            what = parse_qs(url.query).get("what", [""])[0]
+            STATE.setdefault("ext-perms", []).append(what)
+            return self.send(204, "")
+        if url.path == "/ext-perms/redirect":
+            # An address the extension may fetch (127.0.0.1) sending it to one it may not (localhost).
+            port = self.server.server_address[1]
+            return self.send(302, "", headers=[("Location", f"http://localhost:{port}/ext-perms/secret")])
+        if url.path == "/ext-perms/secret":
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            STATE.setdefault("ext-perms", []).append("secret-served-" + host)
+            return self.send(200, "secret", "text/plain")
+        if url.path == "/ext-perms/page":
+            kind = parse_qs(url.query).get("kind", [""])[0]
+            body = (
+                "<p>Loads of this page are counted in /test-state's ext-perms.</p>"
+                f"<script>fetch('/ext-perms/report?what=page-' + {json.dumps(kind)});</script>"
+            )
+            return self.send(200, page("Extension permissions " + kind, body))
         if url.path in ("/extension/sample.crx", "/extension/sample.zip"):
             kind = "application/x-chrome-extension" if url.path.endswith(".crx") else "application/zip"
             return self.send(200, sample_extension(url.path.endswith(".crx")), kind)

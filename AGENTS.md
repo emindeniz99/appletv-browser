@@ -23,7 +23,9 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## Toolchain
 
 Xcode is pinned in `.xcode-version`; everything else in `mise.toml` (Bun, uv)
-and `.python-version`. Once per checkout: `mise trust && mise install`.
+and `.python-version`. Once per checkout: `mise trust && mise install`,
+and in a new worktree `mise run setup` (the block lists and PDF.js, which
+git ignores).
 Once per clone: the String Catalog merge driver
 ([`testing.md`](docs/testing.md#string-catalog-merges)).
 `mise tasks` lists the commands; the common ones:
@@ -145,7 +147,8 @@ merge gate and in the milestone check. Commands and timings:
   UDID; `mise run sim -- release <udid>` when done. Use only the simulator
   you claimed; never touch another one, claimed or not. Create one of your
   own only when the pool has no such device, and delete it when done.
-- **Native tests:** at most two runs at a time (`devlock run native-tests`).
+- **Native tests:** only through `devlock run native-tests`, which holds
+  runs to the machine's limit (`devlock limit`, set by the owner).
   After a run that timed out, kill the test host (`pkill -x xctest`); a hang
   is a finding, not a reason to rerun.
 

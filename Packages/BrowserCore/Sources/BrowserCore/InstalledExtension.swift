@@ -26,10 +26,14 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
     /// Restored with its file and waiting for the TV's Install (`RestoredAddOns`): the switch the
     /// backup had; the extension stays off until then. Nil for every extension installed here.
     public var held: Bool?
+    /// The optional permissions and hosts (`optional_permissions`, `optional_host_permissions`) the
+    /// person turned on in Settings, as the manifest names them; nil or empty for none. Nothing
+    /// optional is held until then (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+    public var grantedPermissions: [String]?
 
     public init(
         id: String, name: String, version: String, sourceURL: String, sha256: String, bytes: Int, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false, fileName: String? = nil, held: Bool? = nil
+        runsInPrivateTabs: Bool = false, fileName: String? = nil, held: Bool? = nil, grantedPermissions: [String]? = nil
     ) {
         self.id = id
         self.name = name
@@ -41,7 +45,11 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
         self.runsInPrivateTabs = runsInPrivateTabs
         self.fileName = fileName
         self.held = held
+        self.grantedPermissions = grantedPermissions
     }
+
+    /// `grantedPermissions` as a set, for `ExtensionPermissions`.
+    public var granted: Set<String> { Set(grantedPermissions ?? []) }
 
     public func runs(isPrivateTab: Bool) -> Bool {
         isEnabled && (!isPrivateTab || runsInPrivateTabs)

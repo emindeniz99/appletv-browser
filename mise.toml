@@ -145,6 +145,10 @@ run = [
   "bun scripts/remote/loader.mts",
 ]
 
+[tasks.setup]
+description = "Put what git ignores but a build needs into this checkout: the block lists, Local.xcconfig and mise.local.toml from the main checkout, and PDF.js (scripts/worktree-inputs.sh)"
+run = "scripts/worktree-inputs.sh"
+
 [tasks.pdfjs]
 description = "Install PDF.js from Vendor/pdfjs/bun.lock and copy what the PDF reader loads into Browser/Resources/PDFjs.bundle (scripts/pdfjs/bundle.mts; ignored by git, every build needs it)"
 run = [

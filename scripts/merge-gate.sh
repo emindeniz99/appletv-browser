@@ -92,12 +92,11 @@ else
     echo "path: full (${code:-no changed files}): lint, Release build, package tests, UI test compile"
 fi
 
-# What git ignores but a build needs: the signing team, this machine's mise env, and the
-# bundled block lists (docs/testing.md, Block lists).
-for f in Config/Local.xcconfig mise.local.toml; do
-    if [ -f "$root/$f" ]; then cp "$root/$f" "$tree/$f"; fi
-done
-rsync -a "$root/Browser/Resources/Blocklists/" "$tree/Browser/Resources/Blocklists/"
+# What git ignores but a build needs: the signing team, this machine's mise env, the bundled
+# block lists and PDF.js (docs/testing.md, A new worktree).
+if ! "$root/scripts/worktree-inputs.sh" "$tree" >"$logs/inputs.log" 2>&1; then
+    tail -20 "$logs/inputs.log"; echo "INPUTS FAILED (log: $logs/inputs.log)"; exit 1
+fi
 
 started=$(date +%s)
 if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then

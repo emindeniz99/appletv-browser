@@ -34,17 +34,8 @@ final class ExtensionSchemeHandler: NSObject, WebKitURLSchemeHandler {
         }
         let path = String(url.path.drop { $0 == "/" })
         let library = ExtensionLibrary.shared
-        guard let record = library.record(host), record.isEnabled, let loaded = library.load(host) else {
-            return respond(task, status: 404, data: Data(), type: "text/plain")
-        }
-        if let background {
-            guard background == host else { return respond(task, status: 403, data: Data(), type: "text/plain") }
-        } else {
-            guard loaded.manifest.isWebAccessible(path, from: task.request.mainDocumentURL) else {
-                return respond(task, status: 403, data: Data(), type: "text/plain")
-            }
-        }
-        if background != nil, path == Self.generatedPage {
+        let loaded = library.record(host).flatMap { $0.isEnabled ? library.load(host) : nil }
+        if let loaded, background == host, path == Self.generatedPage {
             let page: String
             switch loaded.manifest.background {
             case .scripts(let scripts): page = ExtensionRuntime.generatedBackgroundPage(scripts: scripts)
@@ -59,7 +50,13 @@ final class ExtensionSchemeHandler: NSObject, WebKitURLSchemeHandler {
             }
             return respond(task, status: 200, data: Data(page.utf8), type: "text/html")
         }
-        guard let data = loaded.files[path] else { return respond(task, status: 404, data: Data(), type: "text/plain") }
+        // One 404 for every file a tab may not have, whether or not the extension is installed
+        // (docs/bugs/2026-11-15-extension-wbext-fingerprint.md).
+        let data = loaded?.files[path]
+        let status = ExtensionResourceAccess.status(
+            host: host, path: path, servingFor: background, manifest: loaded?.manifest,
+            mainDocument: task.request.mainDocumentURL, hasFile: data != nil)
+        guard status == 200, let data else { return respond(task, status: 404, data: Data(), type: "text/plain") }
         respond(task, status: 200, data: data, type: Self.mimeType(for: path))
     }
 
