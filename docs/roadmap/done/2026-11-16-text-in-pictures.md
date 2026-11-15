@@ -13,7 +13,7 @@ the rules in [`engine.md`](../../engine.md#smart-focus) and DESIGN.md
   (`mise run wb -- vision [--fast] [--width N]`): it reads the page's text
   off a `WKWebView.takeSnapshot` image with `RecognizeTextRequest` and
   answers the time, the footprint and each line with its box. It refuses a
-  private tab. Test page 13i (`/vision`) has a canvas game menu, buttons
+  private tab. Test page 13j (`/vision`) has a canvas game menu, buttons
   that are pictures of text, a WebGL player's control bar and a small
   canvas menu, none of which smart focus could reach. In the simulator,
   accurate recognition found every label and its boxes clicked true; it

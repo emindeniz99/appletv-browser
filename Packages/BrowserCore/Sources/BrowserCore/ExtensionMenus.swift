@@ -228,9 +228,11 @@ public struct ExtensionMenus: Codable, Equatable, Sendable {
     static func number(_ id: String) -> Any { Int(id).map { $0 as Any } ?? id }
 }
 
-/// `permissions.request`, `contains`, `getAll` and `remove` without prompts: the TV has no
-/// permission dialog, so whatever the manifest declares, required or optional, is granted, and
-/// anything else is refused as Chrome refuses it.
+/// `permissions.request`, `contains`, `getAll` and `remove`, and what an extension holds. It holds
+/// what its manifest requires, and an optional permission or host only once the person turned it on
+/// in Settings (`granted`, kept in `InstalledExtension.grantedPermissions`): before 2026-11-15 every
+/// optional one counted as held, unseen (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+/// What the manifest never declared is refused as Chrome refuses it.
 public enum ExtensionPermissions {
     /// What `request`, `contains` and `remove` are asked about.
     public struct Request: Equatable, Sendable {
@@ -243,28 +245,180 @@ public enum ExtensionPermissions {
         }
     }
 
-    /// Whether the manifest declares everything `request` names; `request` and `contains` both
-    /// answer this.
+    /// Whether the manifest declares everything `request` names, required or optional.
     public static func declares(_ request: Request, in manifest: ExtensionManifest) -> Bool {
         let declared = Set(manifest.permissions + manifest.optionalPermissions)
         let hosts = manifest.hostPermissions + manifest.optionalHostPermissions
         return request.permissions.allSatisfy(declared.contains) && request.origins.allSatisfy { covers(hosts, $0) }
     }
 
-    /// `permissions.request`: true, or Chrome's error for what the manifest does not name.
-    public static func request(_ request: Request, in manifest: ExtensionManifest) -> Result<
-        Bool, ExtensionScripting.Failure
-    > {
-        declares(request, in: manifest)
-            ? .success(true) : .failure(.init("Only permissions specified in the manifest may be requested."))
+    /// `permissions.contains`: whether the extension holds everything `request` names.
+    public static func grants(_ request: Request, in manifest: ExtensionManifest, granted: Set<String>) -> Bool {
+        let held = Set(permissions(in: manifest, granted: granted))
+        let hosts = hosts(in: manifest, granted: granted)
+        return request.permissions.allSatisfy(held.contains) && request.origins.allSatisfy { covers(hosts, $0) }
     }
 
-    /// `permissions.getAll`.
-    public static func all(in manifest: ExtensionManifest) -> [String: Any] {
-        [
-            "permissions": manifest.permissions + manifest.optionalPermissions,
-            "origins": manifest.hostPermissions + manifest.optionalHostPermissions,
-        ]
+    /// `permissions.request`: true when it holds them all, false when the manifest declares them but
+    /// an optional one is not turned on, Chrome's error for what the manifest does not name.
+    public static func request(_ request: Request, in manifest: ExtensionManifest, granted: Set<String>) -> Result<
+        Bool, ExtensionScripting.Failure
+    > {
+        guard declares(request, in: manifest) else {
+            return .failure(.init("Only permissions specified in the manifest may be requested."))
+        }
+        return .success(grants(request, in: manifest, granted: granted))
+    }
+
+    /// `permissions.remove`: the grants left once those `request` names are taken back, or Chrome's
+    /// error for a required one.
+    public static func remove(_ request: Request, in manifest: ExtensionManifest, granted: Set<String>) -> Result<
+        Set<String>, ExtensionScripting.Failure
+    > {
+        guard declares(request, in: manifest) else {
+            return .failure(.init("Only permissions specified in the manifest may be removed."))
+        }
+        let required =
+            request.permissions.contains(where: manifest.permissions.contains)
+            || request.origins.contains { covers(manifest.hostPermissions, $0) }
+        guard !required else { return .failure(.init("You cannot remove required permissions.")) }
+        return .success(
+            granted.filter { grant in
+                !request.permissions.contains(grant) && !request.origins.contains { covers([$0], grant) }
+            })
+    }
+
+    /// `permissions.getAll`: what it holds.
+    public static func all(in manifest: ExtensionManifest, granted: Set<String>) -> [String: Any] {
+        ["permissions": permissions(in: manifest, granted: granted), "origins": hosts(in: manifest, granted: granted)]
+    }
+
+    /// The optional permissions, then the optional hosts, as Settings lists them.
+    public static func optional(in manifest: ExtensionManifest) -> [String] {
+        manifest.optionalPermissions + manifest.optionalHostPermissions
+    }
+
+    /// The API permissions it holds.
+    public static func permissions(in manifest: ExtensionManifest, granted: Set<String>) -> [String] {
+        manifest.permissions
+            + manifest.optionalPermissions.filter { granted.contains($0) && !manifest.permissions.contains($0) }
+    }
+
+    /// The host patterns it holds.
+    public static func hosts(in manifest: ExtensionManifest, granted: Set<String>) -> [String] {
+        manifest.hostPermissions + manifest.optionalHostPermissions.filter(granted.contains)
+    }
+
+    /// Whether it holds the API permission `name`.
+    public static func has(_ name: String, in manifest: ExtensionManifest, granted: Set<String>) -> Bool {
+        permissions(in: manifest, granted: granted).contains(name)
+    }
+
+    /// Whether the hosts it holds cover `url`: where it may inject, fetch, and run registered scripts.
+    public static func reaches(_ url: URL, in manifest: ExtensionManifest, granted: Set<String>) -> Bool {
+        ScriptMatcher(
+            matches: hosts(in: manifest, granted: granted), excludeMatches: [], includeGlobs: [], excludeGlobs: []
+        )
+        .matches(url)
+    }
+
+    /// Whether a tab's address and title go to the extension, as in Chrome: with `tabs`, a host it
+    /// holds or a manifest content script for the page, or `activeTab` there.
+    public static func seesTab(_ url: URL?, in manifest: ExtensionManifest, granted: Set<String>, activeTab: Bool)
+        -> Bool
+    {
+        if activeTab || has("tabs", in: manifest, granted: granted) { return true }
+        guard let url else { return false }
+        return reaches(url, in: manifest, granted: granted)
+            || manifest.contentScripts.contains { $0.matcher.matches(url) }
+    }
+
+    /// `tab` (a tab object) without its address, title and icon when the extension may not see them.
+    public static func scrub(_ tab: [String: Any], sees: Bool) -> [String: Any] {
+        guard !sees else { return tab }
+        var tab = tab
+        for key in ["url", "pendingUrl", "title", "favIconUrl"] { tab[key] = nil }
+        return tab
+    }
+
+    /// The part of match patterns `matches` within `hosts`, part by part: the narrower scheme, the
+    /// narrower host and port, and the pattern's own path (Chrome ignores a host permission's
+    /// path). A pair that does not overlap gives nothing, so the result never reaches past either.
+    public static func intersect(_ matches: [String], hosts: [String]) -> [String] {
+        var result: [String] = []
+        for match in matches {
+            guard let m = Pattern(match) else { continue }
+            for host in hosts {
+                guard let h = Pattern(host), let both = m.intersection(h), !result.contains(both) else { continue }
+                result.append(both)
+            }
+        }
+        return result
+    }
+
+    /// A match pattern's parts; `<all_urls>` reads as every http(s) address.
+    private struct Pattern {
+        var scheme: String
+        var host: String
+        var port: String?
+        var path: String
+
+        init?(_ text: String) {
+            if text == "<all_urls>" {
+                (scheme, host, port, path) = ("*", "*", nil, "/*")
+                return
+            }
+            guard let schemeEnd = text.range(of: "://") else { return nil }
+            scheme = String(text[..<schemeEnd.lowerBound]).lowercased()
+            guard ["*", "http", "https"].contains(scheme) else { return nil }
+            let rest = text[schemeEnd.upperBound...]
+            let slash = rest.firstIndex(of: "/") ?? rest.endIndex
+            var authority = String(rest[..<slash]).lowercased()
+            path = slash == rest.endIndex ? "/*" : String(rest[slash...])
+            port = nil
+            if let colon = authority.lastIndex(of: ":"), !authority.hasSuffix("]") {
+                port = String(authority[authority.index(after: colon)...])
+                authority = String(authority[..<colon])
+            }
+            host = authority
+        }
+
+        func intersection(_ other: Pattern) -> String? {
+            let scheme: String
+            if self.scheme == other.scheme || other.scheme == "*" {
+                scheme = self.scheme
+            } else if self.scheme == "*" {
+                scheme = other.scheme
+            } else {
+                return nil
+            }
+            guard let host = Self.host(self.host, other.host) else { return nil }
+            let port: String?
+            switch (self.port, other.port) {
+            case (let a?, let b?):
+                guard a == b else { return nil }
+                port = a
+            case (let a, let b): port = a ?? b
+            }
+            return "\(scheme)://\(host)\(port.map { ":" + $0 } ?? "")\(path)"
+        }
+
+        /// The narrower of two hosts (`*`, `*.domain` or a name), nil when they share none.
+        private static func host(_ a: String, _ b: String) -> String? {
+            if a == "*" { return b }
+            if b == "*" { return a }
+            let aWild = a.hasPrefix("*.")
+            let bWild = b.hasPrefix("*.")
+            let aBase = aWild ? String(a.dropFirst(2)) : a
+            let bBase = bWild ? String(b.dropFirst(2)) : b
+            func within(_ name: String, _ base: String) -> Bool { name == base || name.hasSuffix("." + base) }
+            switch (aWild, bWild) {
+            case (false, false): return a == b ? a : nil
+            case (true, false): return within(bBase, aBase) ? b : nil
+            case (false, true): return within(aBase, bBase) ? a : nil
+            case (true, true): return within(aBase, bBase) ? a : within(bBase, aBase) ? b : nil
+            }
+        }
     }
 
     /// Whether one of `hosts` (match patterns) covers `origin`, itself a match pattern.

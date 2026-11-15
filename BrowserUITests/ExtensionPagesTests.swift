@@ -26,7 +26,7 @@ nonisolated final class ExtensionPagesTests: XCTestCase {
         ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
-        let install = app.buttons["installSheet.install"]
+        let install = app.buttons["tvOnly.installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
         // Cancel has focus; Install is the row above it.
         Thread.sleep(forTimeInterval: 2)

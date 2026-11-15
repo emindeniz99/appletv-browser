@@ -163,12 +163,39 @@
         }
       }
     },
+    "%@ asks for more access. Turn it on in Settings > General > Extensions > %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ asks for more access. Turn it on in Settings > General > Extensions > %2$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ daha fazla erişim istiyor. Ayarlar > Genel > Eklentiler > %2$@ bölümünden açın."
+          }
+        }
+      }
+    },
     "%@ asks you to sign in. Reload the page to do it." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ giriş yapmanızı istiyor. Giriş yapmak için sayfayı yenileyin."
+          }
+        }
+      }
+    },
+    "%@ behind live" : {
+      "comment" : "A live stream's position",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı yayının %@ gerisinde"
           }
         }
       }
@@ -4994,6 +5021,17 @@
         }
       }
     },
+    "Live" : {
+      "comment" : "A live stream at its newest point",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "tr" : {
@@ -5095,12 +5133,12 @@
         }
       }
     },
-    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says." : {
+    "Missing parts stop with an error that names them; what works may still depend on them. Optional access is off until you turn it on in Settings > General > Extensions. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur. Ağ kuralları, Reklam ve İzleyicileri Engelle ayarı ne olursa olsun, eklentinin çalıştığı her sekmede uygulanır."
+            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. İsteğe bağlı erişim, Ayarlar > Genel > Eklentiler'de açana kadar kapalıdır. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur. Ağ kuralları, Reklam ve İzleyicileri Engelle ayarı ne olursa olsun, eklentinin çalıştığı her sekmede uygulanır."
           }
         }
       }
@@ -5825,6 +5863,17 @@
         }
       }
     },
+    "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir bağlantıda bağlantının seçeneklerini açar: yeni sekmede açma, yer imi ekleme, telefona gönderme. Başka yerde bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
+          }
+        }
+      }
+    },
     "Once the page is ready" : {
       "localizations" : {
         "tr" : {
@@ -5942,6 +5991,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Infuse'da Aç"
+          }
+        }
+      }
+    },
+    "Open in New Private Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Özel Sekmede Aç"
           }
         }
       }
@@ -6114,6 +6173,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu profili başka bir Apple TV'de değişenlerle yeniden açar."
+          }
+        }
+      }
+    },
+    "Optional Access" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İsteğe Bağlı Erişim"
+          }
+        }
+      }
+    },
+    "Optional: off until you turn it on" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İsteğe bağlı: siz açana kadar kapalı"
           }
         }
       }
@@ -8076,6 +8155,26 @@
         }
       }
     },
+    "Skip Back 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye Geri Atla"
+          }
+        }
+      }
+    },
+    "Skip Forward 10 Seconds" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 Saniye İleri Atla"
+          }
+        }
+      }
+    },
     "Skip Intro" : {
       "localizations" : {
         "tr" : {
@@ -8394,17 +8493,6 @@
         }
       }
     },
-    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
-          }
-        }
-      }
-    },
     "Sync with iCloud" : {
       "localizations" : {
         "tr" : {
@@ -8712,6 +8800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eklenti kaydedilemedi."
+          }
+        }
+      }
+    },
+    "The extension may ask for these. It gets each one only while it is on here; pages take a change from their next load." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti bunları isteyebilir. Her birini yalnızca burada açıkken alır; sayfalar bir değişikliği bir sonraki yüklemelerinde alır."
           }
         }
       }
@@ -9750,12 +9848,45 @@
         }
       }
     },
+    "Use Click Only" : {
+      "comment" : "The link menu's row that switches this page to the pointer that only clicks",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklamayı Kullan"
+          }
+        }
+      }
+    },
+    "Use Pointer" : {
+      "comment" : "The link menu's row that switches this page to the pointer",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci Kullan"
+          }
+        }
+      }
+    },
     "Use Reader Automatically" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuyucuyu Otomatik Kullan"
+          }
+        }
+      }
+    },
+    "Use Smart Focus" : {
+      "comment" : "The link menu's row that switches this page back to smart focus",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odağı Kullan"
           }
         }
       }

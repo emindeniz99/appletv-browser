@@ -1253,9 +1253,9 @@ struct ControlsGuideView: View {
                         comment: "Remote Controls Guide: an input, Select held"),
                     String(
                         localized:
-                            "Switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices.",
+                            "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between \(Self.holdModes). With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices.",
                         comment:
-                            "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”"
+                            "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu"
                     )
                 )
             case .playPause:

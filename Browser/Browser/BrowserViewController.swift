@@ -10,9 +10,10 @@
 //                       field or player that way, or scroll where there is none; with the
 //                       pointer, move it
 //    • Click            click what the highlight or the pointer is on
-//    • Click & hold     smart focus: switch this page to the pointer. The pointer: on a slider,
-//                       map, canvas or other draggable thing grab it (Drag mode; moves drag it, a
-//                       click or Menu drops it), elsewhere back to smart focus (`HeldSelect`)
+//    • Click & hold     over a link: the link menu (`LinkActions`). Elsewhere, smart focus:
+//                       switch this page to the pointer. The pointer: on a slider, map, canvas or
+//                       other draggable thing grab it (Drag mode; moves drag it, a click or Menu
+//                       drops it), elsewhere back to smart focus (`HeldSelect`)
 //    • Play/Pause       raise the toolbar; again, the sidebar beside it; again, back to the page
 //                       (`ToolbarMachine`)
 //    • Hold Play/Pause  play the video under the pointer in the native player; over playing media,
@@ -207,6 +208,14 @@ final class BrowserViewController: UIViewController {
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the toolbar keep working.
     private var isOverPageFullscreen = false
+    /// The tab whose page's full-screen element shows a video, so Left and Right skip it (C19).
+    /// Asked of the page when full screen changes and when its media reports a video during it.
+    private weak var fullScreenVideoTab: BrowserTab?
+    private var fullScreenVideoCheck: Task<Void, Never>?
+    /// Seconds Left and Right asked to skip that are not applied yet: clicks quicker than the page
+    /// answers add up, and each is applied from where the one before left the video.
+    private var pendingVideoSkip: Double = 0
+    private var isSkippingVideo = false
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -326,6 +335,11 @@ final class BrowserViewController: UIViewController {
     private var heldLinkArrow: (press: UIPress, direction: LinkDirection, since: CFTimeInterval, last: CFTimeInterval)?
     private let linkRepeatDelay: CFTimeInterval = 0.45
     private let linkRepeatInterval: CFTimeInterval = 0.16
+
+    /// Select is down in a hold that looks for a link; the link menu waits for its release
+    /// (`handleSelectHold`).
+    private var isSelectHeldDown = false
+    private var linkMenuAfterRelease: (() -> Void)?
 
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
@@ -1271,20 +1285,137 @@ final class BrowserViewController: UIViewController {
         performClick()
     }
 
-    /// Held Select on a page (`HeldSelect`): smart focus switches this page to the pointer; the
-    /// pointer grabs what can be dragged under it, or switches the page back to smart focus.
+    /// Held Select on a page: over an http or https link, the link menu (`LinkActions`, C5), with
+    /// the switch below as its last row. Elsewhere (`HeldSelect`): smart focus switches this page to
+    /// the pointer; the pointer grabs what can be dragged under it, or switches the page back to
+    /// smart focus. The link comes first, so a link inside something draggable opens the menu.
+    ///
+    /// The menu opens once Select is let go: an action sheet shown while it is still down takes
+    /// the release as a press of its focused row, and Open in New Tab ran by itself (simulator,
+    /// tvOS 27.2, `LinkModeTests.testHeldSelectOnALinkOpensItInANewTab`).
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, !isPageCovered, let tab = currentTab else { return }
+        switch gesture.state {
+        case .began: break
+        case .ended, .cancelled, .failed:
+            if linkMenuAfterRelease != nil { PressLog.note("Select hold released: the link menu opens") }
+            isSelectHeldDown = false
+            if let menu = linkMenuAfterRelease {
+                linkMenuAfterRelease = nil
+                menu()
+            }
+            return
+        default: return
+        }
+        guard !isPageCovered, let tab = currentTab else { return }
         pointerFreeze.release()
         let hold = HeldSelect.action(
             mode: pageMode, isDragging: mode == .drag, site: sitePointer,
             profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
+        guard LinkActions.looksForLink(hold), let target = sendToPhoneTarget else { return performHold(hold, in: tab) }
+        let url = tab.url
+        isSelectHeldDown = true
+        linkMenuAfterRelease = nil
+        Task {
+            let link: LinkActions.Link? =
+                switch target {
+                case .point(let point): await tab.link(atX: Double(point.x), y: Double(point.y))
+                case .ring(let candidate): await tab.link(of: candidate)
+                }
+            PressLog.note("Select hold: \(link == nil ? "no link, the hold's own action" : "a link")")
+            guard let link else { return performHold(hold, in: tab) }
+            let open = { [weak self, weak tab] in
+                // The page or the screen changed since the hold: it is stale.
+                guard let self, let tab, tab === self.currentTab, tab.url == url, !self.isPageCovered,
+                    self.presentedViewController == nil
+                else {
+                    PressLog.note("Select hold: the page or the screen changed, no link menu")
+                    return
+                }
+                self.presentLinkMenu(link, hold: hold, in: tab)
+            }
+            if isSelectHeldDown { linkMenuAfterRelease = open } else { open() }
+        }
+    }
+
+    /// What a held Select does away from a link (`HeldSelect`).
+    private func performHold(_ hold: HeldSelect, in tab: BrowserTab) {
         switch hold {
         case .drop: endGrab()
         case .nothing: break
         case .showPointer(let pointer): switchPage(tab, to: pointer)
         case .grabElseSmartFocus:
             beginGrab { [weak self] in self?.switchPage(tab, to: .smartFocus) }
+        }
+    }
+
+    /// The link menu (`LinkActions.rows`): tvOS's own action sheet, titled with the link's name and
+    /// showing its address, so the viewer sees where it goes before choosing. Back or Menu closes it.
+    private func presentLinkMenu(_ link: LinkActions.Link, hold: HeldSelect, in tab: BrowserTab) {
+        let rows = LinkActions.rows(
+            isPrivate: tab.isPrivate, isGuest: ProfileContext.current.isGuest,
+            isBookmarked: library.isBookmarked(link.url), hold: hold)
+        let sheet = UIAlertController(
+            title: link.name.isEmpty ? URLResolver.displayHost(link.url) : link.name,
+            message: link.url.absoluteString, preferredStyle: .actionSheet)
+        for row in rows {
+            let action = UIAlertAction(title: Self.title(of: row), style: .default) { [weak self, weak tab] _ in
+                guard let self, let tab, tab === self.currentTab else { return }
+                self.runLinkAction(row, link: link, in: tab)
+            }
+            sheet.addAction(action)
+        }
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        Diagnostics.log(.input, "Held Select: the link menu, \(rows.count) rows")
+        present(sheet, animated: true)
+    }
+
+    private static func title(of row: LinkActions.Row) -> String {
+        switch row {
+        case .openInNewTab: String(localized: "Open in New Tab")
+        case .openInNewPrivateTab: String(localized: "Open in New Private Tab")
+        case .addBookmark: String(localized: "Add Bookmark")
+        case .sendToPhone: String(localized: "Send to Phone")
+        case .qrCode: String(localized: "QR Code")
+        case .usePointerMode(.smartFocus):
+            String(
+                localized: "Use Smart Focus", comment: "The link menu's row that switches this page back to smart focus"
+            )
+        case .usePointerMode(.pointer):
+            String(localized: "Use Pointer", comment: "The link menu's row that switches this page to the pointer")
+        case .usePointerMode(.clicksOnly):
+            String(
+                localized: "Use Click Only",
+                comment: "The link menu's row that switches this page to the pointer that only clicks")
+        }
+    }
+
+    private func runLinkAction(_ row: LinkActions.Row, link: LinkActions.Link, in tab: BrowserTab) {
+        switch row {
+        case .openInNewTab, .openInNewPrivateTab:
+            // After this tab and switched to, as a link the page opens in a new tab: Back on its
+            // first page closes it and returns here (`TabOpeners`).
+            tabManager.newTab(
+                url: link.url, select: true, after: tab, isPrivate: row == .openInNewPrivateTab || tab.isPrivate,
+                openedBy: (tab, .link))
+        case .addBookmark:
+            switch library.addBookmark(title: link.name, url: link.url) {
+            case .added?: toast.show(String(localized: "Added to Bookmarks"))
+            case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
+            case .removed?, nil: break
+            }
+        case .sendToPhone:
+            SendToPhone.send(link, from: tab, in: self)
+        case .qrCode:
+            // As Share's QR Code: drawn on the TV, nothing sent or kept, a private tab's included.
+            guard let address = PageQRCode.payload(for: link.url), let code = PageQRCode.image(for: address) else {
+                return toast.show(String(localized: "This page has no address to share"))
+            }
+            presentPanel(
+                PageQRCodeView(
+                    address: address, code: code, isPrivate: tab.isPrivate,
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
+        case .usePointerMode(let target):
+            switchPage(tab, to: target)
         }
     }
 
@@ -1547,6 +1678,13 @@ final class BrowserViewController: UIViewController {
                 isDragging: mode == .drag,
                 arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
                 linkMode: isLinkMode)
+            // Over a video in full screen, Left and Right skip it 10 s, as in the TV app (C19).
+            if let seconds = MediaSeek.arrowSkip(
+                Self.linkDirection(of: type), arrow: arrow, videoFullScreen: isVideoFullScreen(tab))
+            {
+                skipScreenVideo(in: tab, by: seconds)
+                return true
+            }
             if arrow == .movePointer, type != .pageUp, type != .pageDown {
                 beginArrowMove(press)
                 return true
@@ -2770,11 +2908,15 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
-    /// Where Send to Phone looks for a link: link mode's ring, else the pointer's point on the page;
-    /// nil without a page (the start page).
+    /// Where Send to Phone and the link menu look for a link: the element link mode's ring is on
+    /// while the ring shows, else the pointer's point on the page; nil without a page (the start
+    /// page), and in link mode with no ring on screen (Select acts only on what is highlighted).
     var sendToPhoneTarget: SendToPhone.Target? {
-        guard !isPageCovered, let webView = currentTab?.webView else { return nil }
-        if isLinkMode { return .ring }
+        guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return nil }
+        if isLinkMode {
+            guard linkRing.isShown, let focus = linkFocus, focus.tab === tab else { return nil }
+            return .ring(focus.candidate)
+        }
         return .point(pagePoint(for: cursor.hotspot, in: webView))
     }
 
@@ -4847,6 +4989,12 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
         if tab === currentTab { syncContent() }
+        // A player that makes its video after it went full screen: ask again once it reports one.
+        if tab === currentTab, fullScreenVideoTab !== tab, (tab.webView?.fullscreenState ?? 0) != 0,
+            tab.media.latest?.isVideo == true
+        {
+            checkFullScreenVideo(in: tab)
+        }
     }
 
     /// A Play/Pause press went to the page's media instead of the app, as tvOS does while page
@@ -4881,11 +5029,79 @@ extension BrowserViewController: BrowserTabDelegate {
     /// gets no full screen.
     func tabFullscreenDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else {
+            if fullScreenVideoTab === tab { fullScreenVideoTab = nil }
             tab.webView?.exitFullscreen()
             return
         }
         followPageFullscreen()
+        checkFullScreenVideo(in: tab)
         syncContent()
+    }
+
+    /// Asks the page whether its full-screen element shows a video (`fullScreenVideoTab`); out of
+    /// full screen it does not. A game, a map or a slide show keeps the arrows.
+    private func checkFullScreenVideo(in tab: BrowserTab) {
+        fullScreenVideoCheck?.cancel()
+        guard (tab.webView?.fullscreenState ?? 0) != 0 else {
+            if fullScreenVideoTab === tab { fullScreenVideoTab = nil }
+            return
+        }
+        fullScreenVideoCheck = Task { [weak self, weak tab] in
+            guard let tab else { return }
+            let holds = await tab.screenVideo(fullScreen: true) != nil
+            guard !Task.isCancelled, let self, tab === self.currentTab, (tab.webView?.fullscreenState ?? 0) != 0,
+                holds != (self.fullScreenVideoTab === tab)
+            else { return }
+            self.fullScreenVideoTab = holds ? tab : nil
+            Diagnostics.log(
+                .video, "Page full screen \(holds ? "shows a video: Left and Right skip it" : "has no video")")
+        }
+    }
+
+    /// Left and Right skip the video on screen in full screen (C19): the page's element full
+    /// screen when it shows one, or the in-page enlarged video.
+    private func isVideoFullScreen(_ tab: BrowserTab) -> Bool {
+        inPageVideoTab === tab || ((tab.webView?.fullscreenState ?? 0) != 0 && fullScreenVideoTab === tab)
+    }
+
+    /// Skips the full-screen video by `seconds`, within what it can reach (`MediaSeek.target`),
+    /// and says where it landed. Clicks that come while one is applied add up, as the TV app's do.
+    private func skipScreenVideo(in tab: BrowserTab, by seconds: Double) {
+        pendingVideoSkip += seconds
+        guard !isSkippingVideo else { return }
+        isSkippingVideo = true
+        Task { [weak self, weak tab] in
+            while let self, let tab, self.pendingVideoSkip != 0, tab === self.currentTab {
+                let step = self.pendingVideoSkip
+                self.pendingVideoSkip = 0
+                await self.applyVideoSkip(step, in: tab)
+            }
+            self?.pendingVideoSkip = 0
+            self?.isSkippingVideo = false
+        }
+    }
+
+    private func applyVideoSkip(_ seconds: Double, in tab: BrowserTab) async {
+        guard let found = await tab.screenVideo(fullScreen: inPageVideoTab !== tab) else {
+            Diagnostics.log(.video, "Skip: no video on screen")
+            return
+        }
+        guard let target = MediaSeek.target(found.state, by: seconds) else {
+            Diagnostics.log(.video, "Skip: the video cannot go further that way")
+            return
+        }
+        guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }
+        Diagnostics.log(.video, "Skip \(Int(seconds)) s in full screen")
+        let position = MediaSeek.clock(target)
+        if let duration = found.state.duration {
+            // The TV's own way to write it, the same in every language.
+            toast.show("\(position) / \(MediaSeek.clock(duration))")
+        } else if let edge = MediaSeek.liveEdge(found.state), edge - target >= 1 {
+            toast.show(
+                String(localized: "\(MediaSeek.clock(edge - target)) behind live", comment: "A live stream's position"))
+        } else {
+            toast.show(String(localized: "Live", comment: "A live stream at its newest point"))
+        }
     }
 
     /// While the page is full screen, other windows may become key after the browser's took it

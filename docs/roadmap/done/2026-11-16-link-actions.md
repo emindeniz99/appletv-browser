@@ -1,0 +1,52 @@
+# Link actions on a held Select
+
+Candidate C5 ([`c05-link-pointer-actions.md`](../candidates/c05-link-pointer-actions.md)):
+a held Select over a link opens a menu of what can be done with it, as
+touch and hold on a link does in Safari on iOS. Done on `feat/link-actions`.
+The inputs are in [`remote-controls.md`](../../remote-controls.md#link-actions).
+
+- **Which link:** in smart focus, the one around the highlighted element,
+  only while the highlight is on screen; with the pointer, the one around
+  the element under it. The element or its nearest `<a href>` or
+  `<area href>` ancestor, out of shadow roots to their hosts
+  (`PageFunctions.linkAround`). A frame from another origin is asked in
+  that frame, as a click is.
+- **The address is WebKit's**, the link's resolved `href` property
+  (`PageFunctions.linkAddress`). Only http and https links open the menu;
+  `javascript:`, `mailto:`, `tel:`, `data:` and `blob:` do what the hold
+  does off a link (`LinkActions`). The scripts run in the pointer world or
+  a frame's client world, never the page's.
+- **The menu** is tvOS's action sheet: the link's name as its title, its
+  address under it. Rows (`LinkActions.rows`): Open in New Tab, Open in New
+  Private Tab, Add Bookmark, Send to Phone, QR Code, then Use Pointer (Use
+  Click Only) in smart focus or Use Smart Focus with the pointer. A private
+  tab and Guest offer only Open in New Private Tab, so a private tab's link
+  never reaches History; Guest and a saved link get no Add Bookmark. A new
+  tab opens after this one and is shown, and Back on its first page returns
+  here.
+- **It opens when Select is let go.** Shown while Select was still down,
+  the sheet took the release as a press of its first row and opened the new
+  tab by itself (simulator, tvOS 27.2).
+- **What changed:** on a link, the hold used to switch the page between
+  smart focus and the pointer, or grab with the pointer. That switch is now
+  the menu's last row, one hold and one press away; off a link the hold
+  works as before. A link inside something draggable opens the menu, not
+  the grab. Drag mode's hold and VoiceOver's are unchanged.
+- **Send to Phone uses the same lookup.** Before, a link in a frame from
+  another origin was never found, and with the highlight in such a frame
+  the main frame's last highlighted link could be sent.
+
+Tests: `LinkActionsTests`, 12 cases (the walk through wrappers, named
+anchors, shadow roots, `<area>` and SVG links; WebKit's resolved address;
+the scheme rule; the name; the rows for normal, private and Guest tabs,
+Add Bookmark, the switch row, and the holds that open no menu). UI tests:
+`LinkModeTests.testHeldSelectOnALinkOpensItInANewTab` on the new
+`/link-actions` page (test page 13i), and
+`FocusTransitions.testHoldSelectSwitchesThisPageToThePointerAndBack`,
+which now switches through the menu's row. The TV check is item 22f of
+[`device-checklist.md`](../../device-checklist.md).
+
+Not built: Add to Favourites and Play in Native Player from the
+comparison's row, and Save for Later, which comes with `feat/save-for-later`.
+
+Commits: `a2d15f6` (the menu, its rules and tests), and the docs commit after it.

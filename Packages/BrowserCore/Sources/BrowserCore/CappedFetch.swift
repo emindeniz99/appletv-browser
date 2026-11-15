@@ -167,3 +167,35 @@ extension URLSessionConfiguration {
         return configuration
     }
 }
+
+/// Refuses a redirect to an address `allows` refuses, and any hop from https to plain http
+/// (`RedirectRule.downgrades`: the request's hand-set headers, cookies among them, would go in
+/// clear), for `CappedFetch.data(redirects:)`. Each hop of a userscript's `GM_xmlhttpRequest` and of
+/// an extension's background `fetch` is checked, not only the first address
+/// (docs/bugs/2026-11-15-extension-fetch-redirect.md). A refused hop ends the request with the
+/// redirect's own answer, and `refused` names the address it would have gone to.
+public final class FetchRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    private let allows: @Sendable (URL) -> Bool
+    private let refusedURL = Mutex<URL?>(nil)
+
+    public init(allows: @escaping @Sendable (URL) -> Bool) {
+        self.allows = allows
+    }
+
+    /// The first hop refused, if one was.
+    public var refused: URL? { refusedURL.withLock { $0 } }
+
+    public func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let url = request.url, !RedirectRule.downgrades(from: response.url ?? task.currentRequest?.url, to: url),
+            allows(url)
+        else {
+            refusedURL.withLock { if $0 == nil { $0 = request.url ?? response.url } }
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+}

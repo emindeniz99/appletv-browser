@@ -224,26 +224,65 @@ import Testing
     }
 }
 
-/// Without a permission dialog, requesting what the manifest declares succeeds and anything else is
-/// refused as Chrome refuses it: an extension must not gain a permission it never declared.
+/// An extension holds what its manifest requires, and an optional permission only once the person
+/// allowed it in Settings: before 2026-11-15 every optional one counted as granted, unseen
+/// (docs/bugs/2026-11-15-extension-optional-permissions-granted.md). Anything the manifest never
+/// declared is refused as Chrome refuses it.
 @Suite struct ExtensionPermissionTests {
-    @Test("Requests within the manifest succeed, others fail with Chrome's error; origins compare as patterns")
+    static let json = #"""
+        {"manifest_version": 3, "name": "P", "version": "1", "permissions": ["storage"],
+         "optional_permissions": ["notifications"], "host_permissions": ["https://*.example.com/*"],
+         "optional_host_permissions": ["https://other.test/*"]}
+        """#
+
+    @Test("Optional permissions are withheld until granted; required ones are held; undeclared ones fail")
     func requests() throws {
-        let json = #"""
-            {"manifest_version": 3, "name": "P", "version": "1", "permissions": ["storage"],
-             "optional_permissions": ["notifications"], "host_permissions": ["https://*.example.com/*"],
-             "optional_host_permissions": ["https://other.test/*"]}
-            """#
-        let manifest = try ExtensionManifest.parse(Data(json.utf8)).get()
-        let ask = { (object: [String: Any]) in ExtensionPermissions.request(.init(object), in: manifest) }
-        #expect(try ask(["permissions": ["notifications"]]).get())
-        #expect(try ask(["origins": ["https://www.example.com/*"]]).get())
-        #expect(try ask(["origins": ["https://other.test/*"]]).get())
-        #expect((try? ask(["permissions": ["history"]]).get()) == nil)
-        #expect((try? ask(["origins": ["https://evil.test/*"]]).get()) == nil)
+        let manifest = try ExtensionManifest.parse(Data(Self.json.utf8)).get()
+        let ask = { (object: [String: Any], granted: Set<String>) in
+            ExtensionPermissions.request(.init(object), in: manifest, granted: granted)
+        }
+        #expect(try ask(["origins": ["https://www.example.com/*"]], []).get(), "a required origin is held")
+        #expect(try ask(["permissions": ["notifications"]], []).get() == false, "an optional one nobody granted")
+        #expect(try ask(["origins": ["https://other.test/*"]], []).get() == false)
+        #expect(try ask(["permissions": ["notifications"]], ["notifications"]).get())
+        #expect(try ask(["origins": ["https://other.test/a/*"]], ["https://other.test/*"]).get())
+        #expect((try? ask(["permissions": ["history"]], []).get()) == nil)
+        #expect((try? ask(["origins": ["https://evil.test/*"]], []).get()) == nil)
         #expect(!ExtensionPermissions.declares(.init(["origins": ["<all_urls>"]]), in: manifest))
-        let all = ExtensionPermissions.all(in: manifest)
-        #expect(all["permissions"] as? [String] == ["storage", "notifications"])
+        #expect(!ExtensionPermissions.grants(.init(["origins": ["https://other.test/*"]]), in: manifest, granted: []))
+    }
+
+    @Test("getAll lists what is held; remove takes back a grant and refuses a required permission")
+    func allAndRemove() throws {
+        let manifest = try ExtensionManifest.parse(Data(Self.json.utf8)).get()
+        let none = ExtensionPermissions.all(in: manifest, granted: [])
+        #expect(none["permissions"] as? [String] == ["storage"])
+        #expect(none["origins"] as? [String] == ["https://*.example.com/*"])
+        let some = ExtensionPermissions.all(in: manifest, granted: ["notifications", "https://other.test/*"])
+        #expect(some["permissions"] as? [String] == ["storage", "notifications"])
+        #expect(some["origins"] as? [String] == ["https://*.example.com/*", "https://other.test/*"])
+        let granted: Set<String> = ["notifications", "https://other.test/*"]
+        let left = try ExtensionPermissions.remove(
+            .init(["permissions": ["notifications"]]), in: manifest, granted: granted
+        )
+        .get()
+        #expect(left == ["https://other.test/*"])
+        #expect(
+            (try? ExtensionPermissions.remove(.init(["permissions": ["storage"]]), in: manifest, granted: granted).get())
+                == nil, "a required permission cannot be removed")
+        #expect(ExtensionPermissions.optional(in: manifest) == ["notifications", "https://other.test/*"])
+    }
+
+    @Test("Host access and the activeTab-free checks use the required hosts and the granted optional ones")
+    func hosts() throws {
+        let manifest = try ExtensionManifest.parse(Data(Self.json.utf8)).get()
+        let other = URL(string: "https://other.test/page")!
+        #expect(ExtensionPermissions.reaches(URL(string: "https://www.example.com/")!, in: manifest, granted: []))
+        #expect(!ExtensionPermissions.reaches(other, in: manifest, granted: []), "an optional host nobody granted")
+        #expect(ExtensionPermissions.reaches(other, in: manifest, granted: ["https://other.test/*"]))
+        #expect(ExtensionPermissions.has("storage", in: manifest, granted: []))
+        #expect(!ExtensionPermissions.has("notifications", in: manifest, granted: []))
+        #expect(ExtensionPermissions.has("notifications", in: manifest, granted: ["notifications"]))
     }
 
     @Test("MV2 host patterns among optional permissions count as origins; a toolbar button without a popup is noted")

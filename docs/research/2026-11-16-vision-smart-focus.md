@@ -27,7 +27,7 @@ missing and decide whether it stays.
   screen points. It refuses a private tab. Code:
   `PageTextRecognizer` (app), `VisionText.Report` (BrowserCore).
 - Four test-server pages, `/vision?kind=…` ([`test-pages.md`](../test-pages.md),
-  13i). Every target is drawn and takes clicks through `addEventListener`,
+  13j). Every target is drawn and takes clicks through `addEventListener`,
   with no role, `tabindex`, `onclick` attribute or pointer cursor, so
   `PageFunctions.linkTargets` lists none of them:
   - `canvas`: a game menu on one 2D canvas: a title, a "Level 3 Score

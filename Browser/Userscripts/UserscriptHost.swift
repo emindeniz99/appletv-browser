@@ -431,28 +431,6 @@ enum UserscriptHost {
         return allowed ?? false
     }
 
-    /// Refuses a redirect to a host the script may not reach, and any hop from https to plain
-    /// http (`RedirectRule`): the request's hand-set headers, its cookies among them, would go in
-    /// clear. The script then gets the redirect itself as the answer.
-    private nonisolated final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
-        let allows: @Sendable (URL) -> Bool
-        init(allows: @escaping @Sendable (URL) -> Bool) { self.allows = allows }
-
-        func urlSession(
-            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-        ) {
-            guard let url = request.url,
-                !RedirectRule.downgrades(from: response.url ?? task.currentRequest?.url, to: url),
-                allows(url)
-            else {
-                completionHandler(nil)
-                return
-            }
-            completionHandler(request)
-        }
-    }
-
     private static func perform(
         _ request: UserscriptRequest, cookies: [HTTPCookie], userAgent: String?,
         allows: @escaping @Sendable (URL) -> Bool
@@ -473,7 +451,7 @@ enum UserscriptHost {
         do {
             (data, response) = try await CappedFetch.data(
                 for: urlRequest, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes,
-                redirects: RedirectGuard(allows: allows))
+                redirects: FetchRedirectGuard(allows: allows))
         } catch CappedFetch.Failure.tooLarge {
             throw URLError(.dataLengthExceedsMaximum)
         }
