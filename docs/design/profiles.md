@@ -55,6 +55,8 @@ explicit App ID and has no lock.
   back after Lock After (30 minutes by default) or, with Ask at Launch on,
   after the TV slept, which the app tells by the wall clock running on while
   the system's uptime stood still (`ProfileLock`); not yet seen on the TV.
+  A cold launch honours Lock After as well, and always asks after a restart
+  or a sleep ([Coming back](#coming-back), 2026-11-15).
 - **The phone** (step 6): the state carries the active profile, the
   profiles (id, name, symbol, colour; Guest last, never whether one has a
   PIN) and, while the TV shows its pad, `pin` with the digit count; the
@@ -248,8 +250,11 @@ profile), the app opens on the picker instead of the restored tabs:
   (name, avatar, PIN) and, for a profile other than the default, Delete.
 - Menu on the picker at launch leaves the app (tvOS's Home); there is
   nothing behind it.
-- With Ask at Launch off the app opens the last profile, unless that one
-  has a PIN, which always asks.
+- With Ask at Launch off the app opens the last profile. One with a PIN
+  asks for it, unless it was unlocked within Lock After and the Apple TV
+  has neither restarted nor slept since ([Coming back](#coming-back)).
+  With Ask at Launch on the picker comes up either way, and a card with a
+  PIN asks for it.
 
 ### In the menu
 
@@ -267,6 +272,39 @@ long, a profile with a PIN shows the picker again with its own card
 focused, its pages hidden behind it. A profile without a PIN just comes
 back. The privacy cover the private tabs use already hides the page in
 the app switcher; the same cover stays up until the PIN is right.
+
+**A cold launch honours Lock After too** (2026-11-15). tvOS often ends an
+app in the background, and before this every launch asked for the PIN, even
+a minute after it was typed. Now the PIN's Keychain item keeps the last
+moment the profile was open and unlocked: when the right PIN opens or
+unlocks it, and when the app leaves the front with it unlocked. It is
+removed when the profile locks or is left for another one. At launch
+(`ProfileRelaunch` in BrowserCore) the profile opens without the PIN only
+when all of these hold:
+
+- the stamp is younger than Lock After (Never: any age);
+- the Apple TV has not restarted since;
+- the Apple TV has not slept since.
+
+tvOS tells an app neither a restart nor a sleep: when the TV sleeps, the
+app only goes to the background, as for the Home button. Two documented
+clocks tell afterwards. `mach_continuous_time` runs on while the device
+sleeps and starts again at a restart; `systemUptime` stops while it sleeps.
+On one boot the continuous clock moves as far as the wall clock, so a gap
+of a minute or more between them (or a continuous clock below the stamp's)
+counts as a restart; a clock set by more than a minute counts as one too,
+and asks. The continuous clock minus the uptime is time asleep: a minute
+or more counts as a sleep. The boot session id (`kern.bootsessionuuid`) is
+not used: Apple says it was never API, and iOS 18 stopped answering it
+([Apple forums](https://developer.apple.com/forums/thread/774658)).
+
+Why a sleep asks: a TV goes to sleep when it is turned off or left alone,
+which is when the person at it may change. A return from the background
+after a sleep still follows the owner's answer 8 (it asks after a sleep
+only with Ask at Launch on); a cold launch after a sleep always asks. A
+launch that asked before this change still asks, so nothing got weaker.
+Ask at Launch, Guest and private tabs are unchanged: Guest is never the
+profile a launch opens, and private tabs end with the app.
 
 ## The PIN
 

@@ -135,6 +135,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         guard locks else { return }
         ProfileLockState.isLocked = true
+        // A kill while locked must not open it at the next launch.
+        ProfilePIN.clearUnlocked(profile.id)
         Diagnostics.log(
             .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away")
         // A video in Picture in Picture ends with the lock: whoever unlocked the profile may have
@@ -153,6 +155,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         if let window { Theme.holdAppearance(of: window) }
         leftFront = (Date(), ProcessInfo.processInfo.systemUptime)
+        // tvOS may end the app from here: the moment it left, unlocked, is what Lock After counts
+        // from at the next launch (`ProfileRelaunch`).
+        if let profile = Profiles.shared.active, profile.hasPIN, !ProfileLockState.isLocked {
+            ProfilePIN.markUnlocked(profile.id)
+        }
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()
         Diagnostics.runLeftFront()

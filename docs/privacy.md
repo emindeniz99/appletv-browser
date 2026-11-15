@@ -387,6 +387,10 @@ settings are stored as they are without a PIN
   twice as long after each further one, up to 15 minutes.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
+- A launch within Lock After of the last unlock opens the profile without
+  its PIN, as a return from the background does; after the Apple TV
+  restarted or slept it always asks. The time of that unlock is in the
+  PIN's Keychain item ([`storage.md`](storage.md#the-pin-verifier)).
 - A profile the app opens by itself, the default one after the open
   profile was deleted or the open one again after a restore, opens behind
   the locked picker when it has a PIN nobody typed (`ProfileOpening`):

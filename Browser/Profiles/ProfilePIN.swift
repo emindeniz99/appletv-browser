@@ -6,7 +6,9 @@
 //  profile, service `<bundle id>.profile-pin`, account the profile's id ("default" for the
 //  default profile), after first unlock and this device only. The item holds the verifier and
 //  the count of wrong PINs (`PINRecord` in BrowserCore), never the PIN, and the count is written
-//  at every wrong PIN, so killing the app does not reset the wait. Guest never has a PIN.
+//  at every wrong PIN, so killing the app does not reset the wait. It also holds the last moment
+//  the profile was open and unlocked, so a launch within Lock After opens it without the PIN
+//  (`ProfileRelaunch`). Guest never has a PIN.
 //
 //  Nothing here logs: not the digits, not whether a check was right.
 //
@@ -61,6 +63,31 @@ enum ProfilePIN {
         if record.clampFuture(now: now) { _ = write(record, for: id) }
         let remaining = record.remaining(now: now, scale: TestMode.timeScale)
         return remaining > 0 ? remaining : nil
+    }
+
+    // MARK: Unlocked within Lock After
+
+    /// Notes that profile `id` is open and unlocked now: its PIN was right, or the app leaves the
+    /// front with it unlocked. A launch within Lock After opens it without the PIN
+    /// (`ProfileRelaunch`). Nothing for a profile without a PIN item.
+    static func markUnlocked(_ id: String) {
+        guard id != Profile.guestID, var record = read(id) else { return }
+        record.unlocked = UnlockStamp.now()
+        _ = write(record, for: id)
+    }
+
+    /// Forgets the last unlock: the profile locked, or it was left for another one.
+    static func clearUnlocked(_ id: String) {
+        guard id != Profile.guestID, var record = read(id), record.unlocked != nil else { return }
+        record.unlocked = nil
+        _ = write(record, for: id)
+    }
+
+    /// Why a launch now asks for profile `id`'s PIN, nil when its last unlock still holds.
+    static func relaunchReason(_ id: String, lockAfter: LockAfter) -> ProfileRelaunch.Reason? {
+        ProfileRelaunch.reason(
+            stamp: id == Profile.guestID ? nil : read(id)?.unlocked, now: UnlockStamp.now(), lockAfter: lockAfter,
+            scale: TestMode.timeScale, testLimit: TestMode.profileLockSeconds)
     }
 
     // MARK: Keychain

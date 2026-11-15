@@ -102,12 +102,17 @@ public struct PINRecord: Codable, Equatable, Sendable {
     /// Wrong PINs in a row.
     public var failures: Int
     public var lastFailure: Date?
+    /// The last moment the profile was open and unlocked on this TV (`ProfileRelaunch`). Kept in
+    /// this item, so it lives exactly as long as the PIN, never reaches a backup, iCloud or another
+    /// profile, and a new PIN starts without one.
+    public var unlocked: UnlockStamp?
 
-    public init(salt: Data, hash: Data, failures: Int = 0, lastFailure: Date? = nil) {
+    public init(salt: Data, hash: Data, failures: Int = 0, lastFailure: Date? = nil, unlocked: UnlockStamp? = nil) {
         self.salt = salt
         self.hash = hash
         self.failures = failures
         self.lastFailure = lastFailure
+        self.unlocked = unlocked
     }
 
     /// The verifier of a new PIN with a fresh random salt; nil unless the PIN is four ASCII
@@ -170,6 +175,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
         case hash = "h"
         case failures = "f"
         case lastFailure = "t"
+        case unlocked = "u"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -178,6 +184,8 @@ public struct PINRecord: Codable, Equatable, Sendable {
         hash = try container.decode(Data.self, forKey: .hash)
         failures = max(0, try container.decodeIfPresent(Int.self, forKey: .failures) ?? 0)
         lastFailure = try container.decodeIfPresent(Date.self, forKey: .lastFailure)
+        // A damaged stamp is no stamp: the PIN asks, and the verifier still reads.
+        unlocked = try? container.decodeIfPresent(UnlockStamp.self, forKey: .unlocked)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -186,6 +194,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
         try container.encode(hash, forKey: .hash)
         if failures > 0 { try container.encode(failures, forKey: .failures) }
         try container.encodeIfPresent(lastFailure, forKey: .lastFailure)
+        try container.encodeIfPresent(unlocked, forKey: .unlocked)
     }
 
     /// The Keychain item's payload.
