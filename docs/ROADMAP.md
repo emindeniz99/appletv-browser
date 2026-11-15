@@ -450,6 +450,31 @@ Apple TV and pushed before the next starts. Open bugs
     `feat/dark-pages-automatic`,
     [done entry](roadmap/done/2026-11-15-dark-pages-automatic.md)). Left:
     an evening on the TV with Appearance set to Automatic.
+14. **Useful before the API list** (owner, 2026-11-15: things you use
+    every day come before the tvOS API items, which now start with the
+    PDF probe and end with AVMetrics). Running, each on its own branch:
+    - The two PIN fixes from the research: a recent unlock survives a
+      relaunch, and a PIN typed on the phone unlocks the TV too. Then a
+      direction pattern as a second way to lock a profile (owner's pick
+      over phone approval): 4, 5 or 6 directions, default 4 (owner),
+      clicks or swipes, only dots on screen (`fix/pin-quick-wins`).
+    - Video sites: block automatic redirects, off everywhere and turned
+      on per site (C55, owner's choice), remember subtitle language,
+      audio language and speed, each one a setting, speed per site, for
+      all sites or off (C15), press a site's own Skip Intro or Next
+      Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
+      links), and Open in YouTube, from the page menu and from YouTube's
+      own Open App buttons (`feat/video-site-pack`).
+    - Tap to Click, off by default in Settings > Siri Remote, for the
+      pointer and for smart focus's Select (owner: both from the start).
+      Merged `c2f4024`
+      ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
+      check on the TV (device checklist 22b), and whether a tap over a
+      playing page video should do nothing.
+    Next after these: try WebGPU on the TV (C53, owner said yes), free
+    idle tabs (C29) and two crash reloads instead of one (C28); then a
+    blocked page says so (C25). The stage 7 picks on the TV wait for the
+    owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
@@ -476,12 +501,15 @@ FilterLists.com as a third catalog waits until people ask for it.
 
 Decided on 2026-11-08, for later (owner):
 
-- **Double press Play/Pause opens the menu while media plays.** On the
-  Apple TV a press over playing page media never reaches the app (it
-  becomes a MediaRemote command for WebKit's player), so the old "hold"
-  cannot work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
+- **Double press Play/Pause raises the toolbar while media plays.** On
+  the Apple TV a press over playing page media never reaches the app (it
+  becomes a MediaRemote command for WebKit's player), so the hold cannot
+  work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
   Catch the commands in the page through `navigator.mediaSession`
-  handlers; two within about half a second open the menu.
+  handlers; two within about half a second raise the toolbar (the menu
+  this item first named is gone since stage 6d). The simulator shows the
+  same routing in most launches (31 of 37 on 2026-11-15), so it can be
+  built and tested there before the TV.
 - **Open on TV Shortcut distribution.** For now each person builds the
   Shortcut from the recipe the panel shows (no iCloud link configured,
   `OPEN_ON_TV_SHORTCUT_URL` empty, nothing signed or shared). An iCloud
@@ -660,11 +688,13 @@ close it, and what was ruled out:
 **tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14):
 [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
 The ones that touch what already ships are 6h under Next. The rest come
-after stage 7 (owner, 2026-11-14: first make it usable), in this order:
-AVMetrics in the diagnostics log (#6), the PDFKit probe (#10), the
-super-resolution probe on the TV (#8), Vision text recognition for smart
-focus (#3), our own Turkish subtitles (#4), and the subtitle style row
-(#5) if tvOS 27's player menu does not already offer one.
+after stage 7 and after step 14's everyday items (owner, 2026-11-14:
+first make it usable; 2026-11-15: AVMetrics, only diagnostics, moves to
+the end), in this order: the PDFKit probe (#10), the super-resolution
+probe on the TV (#8), Vision text recognition for smart focus (#3), our
+own Turkish subtitles (#4), the subtitle style row (#5) if tvOS 27's
+player menu does not already offer one, and AVMetrics in the diagnostics
+log (#6).
 
 **Other ways to unlock a profile, and a clickpad tap** (owner's questions,
 2026-11-15):
@@ -674,10 +704,10 @@ one PIN typed on the phone unlocks the TV too (S; the code suggests the TV
 asks again, not yet seen), a paired phone approves the unlock (M), a
 direction pattern instead of digits (M; today's pad shows which keys are
 pressed to anyone watching), Face ID through WebAuthn on the hosted HTTPS
-panel (L), a native tvOS passkey (spike first). A tap on the clickpad can
-confirm, but only as an opt-in Tap to Click for the pointer (M, needs the
-real TV to test); Apple's guidelines keep the press for Select everywhere
-else. Nothing chosen yet.
+panel (L), a native tvOS passkey (spike first). The owner chose the
+direction pattern; it and the first two are step 14 under Next. A tap on
+the clickpad: built as Tap to Click, off by default, for the pointer and
+smart focus (step 14).
 
 ## Ongoing
 
@@ -685,7 +715,9 @@ else. Nothing chosen yet.
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
-- The full check leaves out five UI test classes (`LinkModeTests`,
-  `PlaybackHardening`, `StorageSurvivalTests`, `TabHistoryTests`,
-  `TrustedClickTests`); adding them costs about 12 minutes a run. Decide before
-  the full check after stage 6.
+- The full check runs every UI test class but `Monkey` and `RemotePresses`,
+  each on a fresh install (decided after the check of 2026-11-15, where
+  `StorageSurvivalTests`, left out until then, failed in a path the other
+  classes never took). From that day's logs the ten classes take about 58
+  minutes of test time; the seven added ones about 21 of them
+  ([`testing.md`](testing.md#the-milestone-check)).

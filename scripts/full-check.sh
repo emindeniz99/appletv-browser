@@ -7,8 +7,9 @@
 # when any failed:
 #   1. mise run lint
 #   2. every BrowserCore package test (mise run test)
-#   3. a Release build of the app and the UI tests for a pool simulator, then the UI test classes
-#      FocusTransitions, PlayerAndSignIn and ProfileTests (scripts/ui/only.sh --release)
+#   3. a Release build of the app and the UI tests for a pool simulator, then every UI test class
+#      but Monkey and RemotePresses, each on a fresh install (scripts/ui/only.sh --release); the
+#      classes are read from BrowserUITests/, so a new class joins the check by itself
 #   4. the phone remote's full suites, e2e and e2e-secure, on that build
 # The simulator comes from the pool (mise run sim) and is released at the end. The monkey test and
 # RemotePresses (the Apple TV's presses) are not part of it. Logs: $WB_WORK_ROOT/full-check/.
@@ -40,12 +41,20 @@ step package-tests mise run test
 
 sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no simulator from the pool" >&2; exit 1; }
 trap 'mise run sim -- release "$sim"' EXIT
-# FocusTransitions alone took 1720 s on 2026-11-14 and the three classes 2,100 s, past ui:only's
-# default 1800 s, which stopped the run in PlayerAndSignIn.
-WB_UI_TIMEOUT=3600 step ui-tests scripts/ui/only.sh --sim "$sim" --build --release FocusTransitions PlayerAndSignIn ProfileTests
+# Every class that declares itself an XCTestCase, but the monkey (a long random run of its own) and
+# RemotePresses (presses on the Apple TV). Until 2026-11-15 the list was typed here and held three
+# classes; StorageSurvivalTests, left out, had a failure only a hand-run found
+# (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
+classes=()
+while IFS= read -r class; do
+    case "$class" in Monkey | RemotePresses) ;; *) classes+=("$class") ;; esac
+done < <(sed -n -E 's/^.*final class ([A-Za-z0-9_]+): XCTestCase.*$/\1/p' "$root"/BrowserUITests/*.swift | sort)
+# WB_UI_TIMEOUT bounds each class's run (ui:only runs one class at a time): FocusTransitions alone
+# took about 1700 s on 2026-11-15.
+WB_UI_TIMEOUT=2700 step ui-tests scripts/ui/only.sh --sim "$sim" --build --release "${classes[@]}"
 app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
-# A fresh install for the e2e suites, as in their own runs: ProfileTests leaves its test profiles
-# in the app.
+# A fresh install for the e2e suites, as in their own runs: the last UI class leaves its state in
+# the app.
 xcrun simctl uninstall "$sim" "$("$root/scripts/bundle-id.sh")" >/dev/null 2>&1 || true
 if [ -d "$app" ] && xcrun simctl install "$sim" "$app"; then
     step e2e mise run e2e -- --sim "$sim"

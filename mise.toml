@@ -32,7 +32,7 @@ description = "The build to iterate with: Debug for one simulator, through the c
 run = "scripts/sim/build.sh"
 
 [tasks."ui:only"]
-description = "Only the named UI test classes or tests in your simulator: mise run ui:only -- --sim <udid> [--build] <Class>[/<test>] (scripts/ui/only.sh)"
+description = "Only the named UI test classes or tests in your simulator, each class on a fresh install: mise run ui:only -- --sim <udid> [--build] [--release] [--keep-install] <Class>[/<test>] (scripts/ui/only.sh)"
 run = "scripts/ui/only.sh"
 
 [tasks.sim]

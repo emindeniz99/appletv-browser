@@ -275,6 +275,13 @@ enum SettingsDescription {
             return toggle(
                 id, String(localized: "Snap to Links"), s, \.snapToLinks,
                 about: String(localized: "When the pointer stops near a link or button, it moves onto it."))
+        case .tapToClick:
+            return toggle(
+                id, String(localized: "Tap to Click"), s, \.tapToClick,
+                about: String(
+                    localized:
+                        "On a page, a light tap on the clickpad does what a press does. A tap right after a swipe, a press or another tap does nothing."
+                ))
         case .pageHover:
             var item = toggle(
                 id, String(localized: "Hover"), s, \.pageHover,
