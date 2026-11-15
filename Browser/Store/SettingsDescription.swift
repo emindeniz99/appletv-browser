@@ -60,7 +60,12 @@ enum SettingsDescription {
             let items = SettingsCatalog.ids(in: section, guest: guest).map { item($0, settings) }
             return items.isEmpty ? nil : Section(id: section.rawValue, title: title(of: section), items: items)
         }
-        if !guest { sections.append(contentsOf: blockListSections(settings)) }
+        if !guest {
+            // Read Aloud's voices follow the Reading section, as Voices follows its rows on the TV.
+            let reading = sections.firstIndex { $0.id == SettingSection.reading.rawValue }.map { $0 + 1 }
+            sections.insert(readAloudVoiceSection(settings), at: reading ?? sections.endIndex)
+            sections.append(contentsOf: blockListSections(settings))
+        }
         return sections
     }
 
@@ -69,7 +74,11 @@ enum SettingsDescription {
         if let setting = SettingID(rawValue: id) {
             return guest && !setting.inGuest ? nil : item(setting, settings)
         }
-        guard !guest, id.hasPrefix(SettingsCatalog.blockListPrefix) else { return nil }
+        guard !guest else { return nil }
+        if id.hasPrefix(SettingsCatalog.readAloudVoicePrefix) {
+            return readAloudVoiceSection(settings).items.first { $0.id == id }
+        }
+        guard id.hasPrefix(SettingsCatalog.blockListPrefix) else { return nil }
         return blockListSections(settings).lazy.flatMap(\.items).first { $0.id == id }
     }
 
@@ -166,6 +175,13 @@ enum SettingsDescription {
                 id, String(localized: "Hide Sticky Bars"), s, \.hideStickyBars,
                 about: String(
                     localized: "Headers scroll away and bars along the bottom hide. Dialogs and players stay."))
+        case .readAloudSpeed:
+            var item = choice(
+                id, String(localized: "Read Aloud Speed"), s, \.readAloudSpeed,
+                ReadAloudSpeed.levels.map { (SettingsView.readAloudSpeedName($0), $0) }, wire: { String($0) },
+                kind: .number)
+            item.about = String(localized: "How fast Read Aloud reads, from the voice's natural speed.")
+            return item
         case .userAgent:
             var item = choice(
                 id, String(localized: "Request Websites As"), s, \.userAgentMode,
@@ -378,6 +394,33 @@ enum SettingsDescription {
                     }
                 })
         }
+    }
+
+    /// Settings > Reading > Voices: a choice per language the Apple TV has voices for, as the TV
+    /// lists them (`ReadAloudVoicesView`), "" being Best Available.
+    private static func readAloudVoiceSection(_ settings: BrowserSettings) -> Section {
+        let items = ReadAloudVoices.languages(ReadAloudVoices.installed()).map { key, voices in
+            let regionShown = ReadAloudVoice.needsRegion(voices)
+            let chosen = settings.readAloudVoices[key] ?? ""
+            return Item(
+                id: SettingsCatalog.readAloudVoicePrefix + key, kind: .choice,
+                title: ReadAloudVoices.languageName(key),
+                value: .text(voices.contains { $0.identifier == chosen } ? chosen : ""),
+                choices: [
+                    (
+                        value: "",
+                        name: String(localized: "Best Available", comment: "Read Aloud's voice: the best one installed")
+                    )
+                ]
+                    + voices.map {
+                        (value: $0.identifier, name: ReadAloudVoices.name(of: $0, regionShown: regionShown))
+                    }
+            ) { value in
+                guard case .text(let identifier) = value else { return }
+                settings.readAloudVoices[key] = identifier.isEmpty ? nil : identifier
+            }
+        }
+        return Section(id: "readAloudVoices", title: String(localized: "Read Aloud Voices"), items: items)
     }
 
     private static func toggle(

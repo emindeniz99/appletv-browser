@@ -127,12 +127,36 @@ final class TabManager {
         } else {
             saveSession()
         }
+        // A profile opened behind its locked picker reads its pictures only once the PIN is typed
+        // (`ProfileActions.unlock`): nothing of its pages is in memory before that.
+        if !ProfileLockState.isLocked { showSavedPreviews() }
         // Tab History's snapshots of tabs that are gone (closed before a crash, a session not
         // restored), once launch is over.
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             guard let self else { return }
             ProfileStorage.current.pageSnapshots.retain(tabs: Set(tabs.map(\.id)))
         }
+    }
+
+    /// Gives each normal tab without a picture the one kept in the profile's Caches, so All Tabs
+    /// and the sidebar show them from the first frame after a relaunch. Tabs whose file tvOS
+    /// purged show their site's colour and icon until they are shown again.
+    func showSavedPreviews() {
+        let start = ContinuousClock.now
+        let snapshots = ProfileStorage.current.pageSnapshots
+        var count = 0
+        var bytes = 0
+        for tab in tabs where !tab.isPrivate && tab.snapshot == nil && tab.url != nil {
+            guard let data = snapshots.preview(tab: tab.id) else { continue }
+            tab.showSavedPreview(data)
+            count += 1
+            bytes += data.count
+        }
+        guard count > 0 else { return }
+        let milliseconds = (ContinuousClock.now - start) / .milliseconds(1)
+        Diagnostics.log(
+            .storage,
+            "Tab pictures: \(count) read from Caches in \(String(format: "%.1f", milliseconds)) ms, \(bytes / 1024) KB")
     }
 
     private func fallbackSession() -> SavedSession? {
@@ -253,6 +277,7 @@ final class TabManager {
         openers.closed(tab.id)
         onClose?(tab)
         // A reopened tab starts a new history, so its snapshots have nothing to show.
+        tab.isClosed = true
         ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
         tab.stop()
         tab.discardDocument()
@@ -290,6 +315,7 @@ final class TabManager {
         for tab in closing {
             openers.closed(tab.id)
             onClose?(tab)
+            tab.isClosed = true
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
             tab.discardDocument()

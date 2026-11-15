@@ -1248,8 +1248,12 @@ block lists while Block Ads & Trackers is off). The panel leaves hidden
 items out. The sections are the TV's Settings pages that hold such settings,
 in the TV's order (`SettingSection`, held to the pages by
 `SettingsCatalogTests`): General, Ad Blocking (the page General opens),
-Search, Appearance, Reading, Tabs, Siri Remote, Privacy, then one per
-kind of block list with a switch per list (`blocklist.<list id>`). Before
+Search, Appearance, Reading, Read Aloud Voices (a choice per language the
+TV has voices for, `readAloudVoice.<language>`, its value a voice's
+identifier or `""` for Best Available; not in Guest), Tabs, Siri Remote,
+Privacy, then one per kind of block list with a switch per list
+(`blocklist.<list id>`). Reading has Read Aloud Speed (a number in
+percent). Before
 stage 2 of the design pass they were Search, Appearance, Reading,
 Browsing, Ad Blocking, Siri Remote and Privacy; Browsing's settings are
 now General's, and On Launch and When You Switch Tabs are Tabs'. About 24 KB with the
@@ -1299,7 +1303,8 @@ switch, This Network, Ask Before Opening Shared Links and the paired
 phones; the profiles, their PINs, Ask at Launch, Lock After and Recently
 Deleted with its Restore; agent
 access; and the buttons that clear or reset (Clear Cookies & Website
-Data, Clear Cache, Clear History, Reset Everything, Clear Log). Add-ons
+Data, Clear Cache, Clear History, Reset Everything, Clear Log), and Read
+Aloud's Play Sample, which plays on the TV. Add-ons
 and Website Settings have pages of their own.
 
 **Who may.** Guest gets Guest's own Settings screen: Search Engine,

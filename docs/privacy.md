@@ -8,7 +8,18 @@ Pages load in WebKit; everything below happens outside the page.
 Pages make their own requests through WebKit. Apart from those, the app
 sends exactly these, all from ephemeral `URLSession`s with no cookie
 storage, no URL cache and no credential storage
-(`Browser/Store/AppSession.swift`):
+(`URLSessionConfiguration.browserEphemeral` in BrowserCore's
+`CappedFetch.swift`; the userscript and extension session sets the same by
+hand). Every body is read through `CappedFetch`, which refuses a declared
+length over the request's cap before a byte of the body comes and stops a
+body without one as soon as it passes the cap, and every session bounds the
+whole request (`timeoutIntervalForResource`): 15 s for icons, 20 s for the
+Now Playing image and subtitles, 8 s for the playlist sniff, 10 s for
+suggestions and the redirect probe, 30 s for the update check, 2 minutes
+for installs, `GM_xmlhttpRequest` and an extension's `fetch`, 5 minutes for
+block lists ([`engine.md`](engine.md#the-apps-own-requests)). A PDF link's
+file is not among them: WebKit fetches it in the tab's own session
+([`engine.md`](engine.md#pdfs)).
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
@@ -250,10 +261,13 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| A PDF link's file, while its Open PDF screen or reader is up | a normal tab's in `tmp/PDFs/`; a private tab's in memory only, its file removed once the structure check has read it ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
+| The PDF crash marker: the tab's id and the document's address (without its fragment) while CoreGraphics opens a normal tab's PDF; for a private tab's, only that one is open, with no tab or address | `Caches/PDFReader/opening.json` | the first page drawn or the file refused; the next launch reads and removes one a crash left |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store, with the tab ([`storage.md`](storage.md#tab-history)); past the session's 120 KB share the lists of the tabs opened longest ago are not written | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
+| Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots, JPEGs of the page as it looked | the profile's Caches, `Caches/Profiles/<id>/TabSnapshots`, 50 MB at most, not encrypted, also for a profile with a PIN (owner, 2026-11-15); a profile opened behind its locked picker reads none until its PIN or pattern ([`storage.md`](storage.md#tab-history)) | closing the tab, Clear History, Reset Everything, Clear History On Exit, deleting the profile for good; tvOS may empty Caches. Private tabs and Guest: memory only, never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
 | A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
@@ -551,6 +565,10 @@ card out, its action rows with it. The search screen of a private tab is on the 
 "Private", shows no Recent and sends nothing to the engine. Tab History marks a
 private tab with the hand symbol and "Private · not saved", not a purple pill.
 
+- A PDF a private tab opens is on disk only while it downloads: once the
+  structure check has read it, it lives in memory and its file in
+  `tmp/PDFs/` is gone, before the Open PDF screen shows. Its crash marker
+  names no site and no tab ([`engine.md`](engine.md#pdfs)).
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a

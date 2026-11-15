@@ -191,6 +191,22 @@ final class BrowserSettings {
     var readerTextSize: Int {
         didSet { defaults.set(readerTextSize, forKey: Keys.readerTextSize) }
     }
+    /// Settings > Reading > Voices: the voice the viewer chose for a language, by the language's
+    /// key ("en", "tr"; `ReadAloudVoice.key`) and the voice's identifier. A language not here, or
+    /// whose voice the Apple TV no longer has, reads with the best voice it has.
+    var readAloudVoices: [String: String] {
+        didSet {
+            if readAloudVoices.isEmpty {
+                defaults.removeObject(forKey: Keys.readAloudVoices)
+            } else {
+                defaults.set(readAloudVoices, forKey: Keys.readAloudVoices)
+            }
+        }
+    }
+    /// Settings > Reading > Speed, in percent of the voice's natural speed (`ReadAloudSpeed`).
+    var readAloudSpeed: Int {
+        didSet { defaults.set(readAloudSpeed, forKey: Keys.readAloudSpeed) }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -297,6 +313,8 @@ final class BrowserSettings {
         static let pageHover = "settings.pageHover"
         static let readerTheme = "settings.readerTheme"
         static let readerTextSize = "settings.readerTextSize"
+        static let readAloudVoices = "settings.readAloudVoices"
+        static let readAloudSpeed = "settings.readAloudSpeed"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -357,6 +375,7 @@ final class BrowserSettings {
             Keys.pageHover: true,
             Keys.readerTheme: ReaderTheme.automatic.rawValue,
             Keys.readerTextSize: ReaderTextSize.standard,
+            Keys.readAloudSpeed: ReadAloudSpeed.normal,
         ])
         searchEngines = SearchEngines(
             defaultID: defaults.string(forKey: Keys.searchEngine),
@@ -404,6 +423,8 @@ final class BrowserSettings {
         pageHover = defaults.bool(forKey: Keys.pageHover)
         readerTheme = ReaderTheme(rawValue: defaults.string(forKey: Keys.readerTheme) ?? "") ?? .automatic
         readerTextSize = ReaderTextSize.nearest(defaults.integer(forKey: Keys.readerTextSize))
+        readAloudVoices = defaults.dictionary(forKey: Keys.readAloudVoices)?.compactMapValues { $0 as? String } ?? [:]
+        readAloudSpeed = ReadAloudSpeed.nearest(defaults.integer(forKey: Keys.readAloudSpeed))
         hideNowPlaying = defaults.optionalBool(forKey: Keys.hideNowPlaying)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
@@ -513,6 +534,8 @@ final class BrowserSettings {
         take(\.pageHover)
         take(\.readerTheme)
         take(\.readerTextSize)
+        take(\.readAloudVoices)
+        take(\.readAloudSpeed)
         take(\.siteZooms)
         take(\.sitePreferences)
     }

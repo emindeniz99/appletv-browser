@@ -54,7 +54,7 @@ enum ToolbarPath {
     static func waitForSidebar(_ app: XCUIApplication, timeout: TimeInterval = 5) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            if app.buttons["sidebar.newTab"].exists, focusedCell(app) != nil { return true }
+            if app.buttons["sidebar.newTab"].exists, FocusLook.focusedCell(app) != nil { return true }
             Thread.sleep(forTimeInterval: 0.2)
         } while Date() < deadline
         return false
@@ -70,7 +70,7 @@ enum ToolbarPath {
             if hasFocus(app, target) { break }
             // The "N Tabs | Private N" switch lies between New Tab and the profile row and is no list
             // row: Up from New Tab lands on one of its segments on the way to the profile.
-            guard let from = focusedCell(app) ?? focusedSwitchSegment(app) else { break }
+            guard let from = FocusLook.focusedCell(app) ?? FocusLook.focusedSwitchSegment(app) else { break }
             XCUIRemote.shared.press(target.frame.midY > from.frame.midY ? .down : .up)
             Thread.sleep(forTimeInterval: 0.3)
         }
@@ -134,27 +134,11 @@ enum ToolbarPath {
         return false
     }
 
-    /// The sidebar's rows are system list rows: XCUITest reports their cell as focused, with the
-    /// row's button inside it (SidebarTests).
-    @MainActor
-    static func focusedCell(_ app: XCUIApplication) -> XCUIElement? {
-        let cell = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        return cell.exists ? cell : nil
-    }
-
-    /// The sidebar's side switch, when one of its segments has focus (`sidebar.side.normal`,
-    /// `sidebar.side.private`).
-    @MainActor
-    static func focusedSwitchSegment(_ app: XCUIApplication) -> XCUIElement? {
-        let segment = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'sidebar.side.'")).firstMatch
-        return segment.exists ? segment : nil
-    }
-
+    /// Whether `element` has focus, or sits in the focused list cell (the sidebar's rows).
     @MainActor
     static func hasFocus(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
         if element.hasFocus { return true }
-        guard let cell = focusedCell(app), element.exists else { return false }
+        guard let cell = FocusLook.focusedCell(app), element.exists else { return false }
         return cell.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 }

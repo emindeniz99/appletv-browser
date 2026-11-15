@@ -65,6 +65,10 @@ struct ProfileEditView: View {
 
             Section {
                 // Rows that wrap: in the list panel's 780 pt a sideways row ran past the safe area.
+                // Each choice is a button with a style of its own, so each takes focus by itself.
+                // With the system's style the whole Form row took focus as one cell and Select ran
+                // every button in it: the last, the book and the grey, always won
+                // (docs/bugs/2026-11-15-add-profile-picture-not-taken.md).
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 20)], spacing: 20) {
                     ForEach(ProfileAvatar.symbols.indices, id: \.self) { index in
                         Button {
@@ -74,12 +78,15 @@ struct ProfileEditView: View {
                                 .font(.headline)
                                 .frame(width: 70, height: 70)
                         }
+                        // Chosen: the accent on its wash (DESIGN.md, Focus, selected and the other
+                        // states). Nothing marked the chosen picture before.
+                        .buttonStyle(ToolbarButtonStyle(isOpen: avatar.symbol == index))
                         .accessibilityIdentifier("profiles.edit.symbol.\(index)")
                         .accessibilityAddTraits(avatar.symbol == index ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 12)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 20)], spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 20)], spacing: 20) {
                     ForEach(ProfileAvatar.colors.indices, id: \.self) { index in
                         Button {
                             setAvatar(ProfileAvatar(symbol: avatar.symbol, color: index))
@@ -92,7 +99,11 @@ struct ProfileEditView: View {
                                         Image(systemName: "checkmark").font(.title3.bold())
                                     }
                                 }
+                                // Room for the focus platter around the swatch.
+                                .padding(7)
                         }
+                        // Chosen: the checkmark, drawn dark on the platter while focused.
+                        .buttonStyle(ToolbarButtonStyle())
                         .accessibilityIdentifier("profiles.edit.color.\(index)")
                         .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
                     }

@@ -165,12 +165,122 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
-    /// A PIN set in Edit Profile locks the profile: after the app was away
-    /// (`-WBProfileLockSeconds`) the picker covers its pages; a wrong PIN says so and keeps them
-    /// hidden, the right one brings the page back. The PIN is removed again at the end, and by the
-    /// teardown however the test ends: a run that stopped halfway left the profile locked, and
-    /// every later class that opened it failed at the picker
-    /// (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
+    /// The picture and colour picked in Add Profile are the ones the new profile keeps, and a
+    /// change in Edit Profile sticks too. Each choice is its own button: when a whole Form row took
+    /// focus, Select ran every button in it and the last one won, so every profile got the book
+    /// on grey (docs/bugs/2026-11-15-add-profile-picture-not-taken.md). The choices here are
+    /// neither a new profile's own (`ProfileAvatar.next`) nor the last of a row.
+    @MainActor
+    func testPictureAndColourAreSaved() {
+        let name = "Pic \(Int.random(in: 1000...9999))"
+        let app = launch(profile: "default", page: "/find")
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Profiles")
+        XCTAssertTrue(
+            pressDown(app, until: NSPredicate(format: "hasFocus == true AND label == 'Add Profile'"), presses: 60),
+            "Add Profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields["profiles.edit.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Profile has no name field")
+        XCUIRemote.shared.press(.select)
+        app.typeText(name)
+        XCUIRemote.shared.press(.menu)
+        Thread.sleep(forTimeInterval: 1.5)
+
+        pick(app, symbol: 3, color: 2)
+        XCTAssertTrue(
+            pressDown(app, until: NSPredicate(format: "hasFocus == true AND label == 'Add Profile'"), presses: 20),
+            "Add Profile's button is not reachable")
+        XCUIRemote.shared.press(.select)
+        let rows = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS %@", name))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "the new profile is not listed")
+
+        // Edit Profile reads the saved profile, so it shows what Add Profile stored.
+        openEditProfile(app, name)
+        expectAvatar(app, symbol: 3, color: 2, "the new profile")
+        pick(app, symbol: 6, color: 5)
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "Back did not return to Profiles")
+        openEditProfile(app, name)
+        expectAvatar(app, symbol: 6, color: 5, "the profile after Edit Profile")
+
+        // Tidy up: the profile goes to Recently Deleted, which a fresh install clears.
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
+            "Edit Profile has no Delete")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+        app.terminate()
+    }
+
+    /// Moves focus to the picture and the colour and presses Select on each, as the remote would,
+    /// and checks that each took. Focus is followed among the editor's own controls: the page
+    /// behind Settings reports focus too, so `moveFocus`'s first focused element can be the page.
+    @MainActor
+    func pick(_ app: XCUIApplication, symbol: Int, color: Int) {
+        let focused = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'profiles.edit.'")).firstMatch
+        for identifier in ["profiles.edit.symbol.\(symbol)", "profiles.edit.color.\(color)"] {
+            let button = app.buttons[identifier].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) is not on screen")
+            for _ in 0..<16 where !button.hasFocus {
+                guard focused.exists else { break }
+                let a = focused.frame
+                let b = button.frame
+                let direction: XCUIRemote.Button =
+                    b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+                XCUIRemote.shared.press(direction)
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+            // On main, Down from the name field focused the row of pictures as a whole: a cell with
+            // no identifier of the editor's.
+            let holder = focused.exists ? focused.identifier : "something that is not one of the editor's controls"
+            XCTAssertTrue(button.hasFocus, "focus never reached \(identifier): \(holder) holds it")
+            XCUIRemote.shared.press(.select)
+            let selected = NSPredicate(format: "isSelected == true")
+            XCTAssertEqual(
+                XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 3),
+                .completed, "Select on \(identifier) did not choose it")
+        }
+    }
+
+    /// On Settings > Profiles, opens Edit Profile for the profile named `name`.
+    @MainActor
+    func openEditProfile(_ app: XCUIApplication, _ name: String) {
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS %@", name)
+        XCTAssertTrue(press(.up, app, until: row) || pressDown(app, until: row, presses: 20), "no row for \(name)")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.buttons["profiles.edit.symbol.0"].firstMatch.waitForExistence(timeout: 5), "Edit Profile did not open")
+    }
+
+    /// Exactly one picture and one colour are marked chosen, and they are these.
+    @MainActor
+    func expectAvatar(
+        _ app: XCUIApplication, symbol: Int, color: Int, _ what: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let symbols = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'profiles.edit.symbol.' AND isSelected == true"))
+        let colors = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'profiles.edit.color.' AND isSelected == true"))
+        XCTAssertEqual(
+            symbols.allElementsBoundByIndex.map(\.identifier), ["profiles.edit.symbol.\(symbol)"],
+            "\(what): the chosen picture", file: file, line: line)
+        XCTAssertEqual(
+            colors.allElementsBoundByIndex.map(\.identifier), ["profiles.edit.color.\(color)"],
+            "\(what): the chosen colour", file: file, line: line)
+    }
+
+    /// A PIN set in Edit Profile locks the profile: after the app was away (`-WBProfileLockSeconds`)
+    /// the picker covers its pages; a wrong PIN says so and keeps them hidden, the right one
+    /// brings the page back. The PIN is removed again at the end, and by the teardown however the
+    /// test ends: a run that stopped halfway left the profile locked, and every later class that
+    /// opened it failed at the picker (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
     @MainActor
     func testPINLocksAndUnlocks() {
         addTeardownBlock { @MainActor in
@@ -426,8 +536,7 @@ nonisolated final class ProfileTests: XCTestCase {
     func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
         for _ in 0..<24 {
             if target.hasFocus { return }
-            let from = focusedElement(app)
-            guard from.exists else { break }
+            guard let from = FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
@@ -491,11 +600,6 @@ nonisolated final class ProfileTests: XCTestCase {
     }
 
     @MainActor
-    func focusedElement(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    }
-
-    @MainActor
     func expectFocus(
         _ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
@@ -508,17 +612,6 @@ nonisolated final class ProfileTests: XCTestCase {
         _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
     ) {
-        let deadline = Date().addingTimeInterval(timeout)
-        var seen = "nothing"
-        repeat {
-            let element = focusedElement(app)
-            if element.exists {
-                seen = "\(element.identifier)|\(element.label)"
-                if identifiers.contains(element.identifier) { return }
-            }
-            Thread.sleep(forTimeInterval: 0.25)
-        } while Date() < deadline
-        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
-        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
+        FocusLook.wait(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
     }
 }

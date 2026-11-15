@@ -154,6 +154,10 @@ struct ProfilePickerView: View {
                         ProfileEditView(profileID: id) { _ in editing = nil }
                     }
                 }
+                // The profile editor is a list panel here too, as in Settings (DESIGN.md, Panels
+                // and Settings). Without it the picker's editor kept the system's title and a
+                // full-width form with no avatar beside it.
+                .environment(\.drawsPanelPages, true)
             }
             .onExitCommand { editing = nil }
         }
@@ -330,6 +334,8 @@ enum ProfileActions {
         ProfileLockState.isLocked = false
         ProfilePIN.markUnlocked(ProfileContext.current.id)
         guard let browser = window?.rootViewController as? BrowserViewController else { return }
+        // The tabs' pictures a locked launch left in Caches (`TabManager.restoreSession`).
+        browser.tabManager.showSavedPreviews()
         browser.dismiss(animated: true) {
             browser.removePrivacyCover()
             if let target = ProfileSwitch.pendingTarget {

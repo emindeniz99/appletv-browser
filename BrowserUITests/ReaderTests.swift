@@ -6,7 +6,8 @@
 //  Readability finds an article and dims it elsewhere; Reader draws the article over the page, and
 //  Back puts the page back where it was; its look follows Dark Pages and the Theme row; Read Aloud
 //  reads it, and Play/Pause pauses it as it does a video in the page; Website Settings' Use Reader
-//  Automatically opens the site's articles in Reader by themselves.
+//  Automatically opens the site's articles in Reader by themselves; Settings > Reading holds Read
+//  Aloud's voices, speed and sample.
 //
 //  The article is the test server's `/reader`, whose title says where the page is scrolled
 //  ("| scrolled 2460"; nothing at its top). Needs the test server, as FocusTransitions does
@@ -153,7 +154,70 @@ nonisolated final class ReaderTests: XCTestCase {
         XCTAssertTrue(waitForLabel(app.buttons["page.reader"], "Hide Reader"), "the reloaded article is not in Reader")
     }
 
+    /// Settings > Reading > Read Aloud: Speed steps from Normal, Play Sample is offered where the
+    /// Apple TV has a voice for its language, and Voices lists a row per language, the Apple TV's
+    /// own first, each at Best Available until a voice is chosen; the choice shows on the Voices row.
+    @MainActor
+    func testReadAloudSettings() {
+        let app = launch(page: "/reader")
+        ToolbarPath.openSettings(app)
+        // Settings' rows sit in a list panel, where focus is moved by pressing, not by frames.
+        XCTAssertTrue(pressDown(app, until: focusedRow("Reading")), "Settings has no Reading page")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(pressDown(app, until: focusedRow("Voices")), "Reading has no Read Aloud Voices")
+        XCUIRemote.shared.press(.down)
+        XCTAssertTrue(focused(app, label: "Speed, Normal"), "Speed does not follow Voices at Normal")
+        XCUIRemote.shared.press(.right)
+        // The factor is written in the region's decimals: "1.1×", or "1,1×" in a Turkish region.
+        let faster = NSPredicate(format: "hasFocus == true AND label MATCHES %@", "Speed, 1[.,]1×")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(faster).firstMatch.waitForExistence(timeout: 5),
+            "Right did not step Speed up to 1.1×")
+        XCUIRemote.shared.press(.left)
+        XCTAssertTrue(focused(app, label: "Speed, Normal"), "Left did not step Speed back")
+        // The simulator has English voices (Samantha first), so the sample is offered.
+        XCUIRemote.shared.press(.down)
+        XCTAssertTrue(focused(app, label: "Play Sample"), "Play Sample does not follow Speed")
+        XCTAssertTrue(app.buttons["settings.readAloudSample"].isEnabled, "Play Sample is dimmed with a voice")
+
+        XCUIRemote.shared.press(.up)
+        XCUIRemote.shared.press(.up)
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(focusedRow("Voices")).firstMatch.waitForExistence(timeout: 3),
+            "Up twice from Play Sample is not Voices")
+        XCUIRemote.shared.press(.select)
+        let english = NSPredicate(format: "hasFocus == true AND label == 'English, Best Available'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(english).firstMatch.waitForExistence(timeout: 5),
+            "Voices does not open on English at Best Available")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["readAloudVoice.tr"].firstMatch.exists, "Voices has no Turkish row")
+        // English's voices are of several regions, so each names its region; Daniel is first by name.
+        XCUIRemote.shared.press(.right)
+        XCTAssertTrue(focused(app, label: "English, Daniel, United Kingdom"), "Right did not choose a voice")
+        XCUIRemote.shared.press(.menu)
+        let voices = NSPredicate(format: "hasFocus == true AND label == 'Voices, Daniel'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(voices).firstMatch.waitForExistence(timeout: 5),
+            "the Voices row does not name the chosen voice")
+    }
+
     // MARK: Helpers
+
+    /// A focused row whose label is `title` or starts with it (the label carries the value after a comma).
+    private func focusedRow(_ title: String) -> NSPredicate {
+        NSPredicate(format: "hasFocus == true AND (label == %@ OR label BEGINSWITH %@)", title, title + ",")
+    }
+
+    /// Up to five seconds for the element with focus to be labelled `label`.
+    @MainActor
+    private func focused(_ app: XCUIApplication, label: String) -> Bool {
+        let match = NSPredicate(format: "hasFocus == true AND label == %@", label)
+        if app.descendants(matching: .any).matching(match).firstMatch.waitForExistence(timeout: 5) { return true }
+        let now = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        print("focus is on \"\(now.exists ? now.label : "nothing")\", not \"\(label)\"")
+        return false
+    }
 
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"

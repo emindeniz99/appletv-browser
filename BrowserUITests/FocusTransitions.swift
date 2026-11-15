@@ -58,9 +58,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         // Passing over the switch must not change the side: Select chooses a segment, not focus.
         var trail: [String] = []
         for _ in 0..<8 {
-            let now = focusedElement(app)
-            if now.exists && now.identifier.isEmpty { break }
-            trail.append("\(now.identifier)|\(now.label)")
+            let now = FocusLook.focused(app)
+            if let now, now.identifier.isEmpty { break }
+            trail.append(now.map { "\($0.identifier)|\($0.label)" } ?? "nothing")
             XCUIRemote.shared.press(.right)
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -1829,8 +1829,7 @@ nonisolated final class FocusTransitions: XCTestCase {
             XCUIRemote.shared.press(.menu)
             let deadline = Date().addingTimeInterval(3)
             repeat {
-                let focused = focusedElement(app)
-                if focused.exists, identifiers.contains(focused.identifier) { return }
+                if let id = FocusLook.focused(app)?.identifier, identifiers.contains(id) { return }
                 Thread.sleep(forTimeInterval: 0.25)
             } while Date() < deadline
         }
@@ -1946,8 +1945,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
         for _ in 0..<24 {
             if target.hasFocus { return }
-            let from = focusedElement(app)
-            guard from.exists else { break }
+            guard let from = FocusLook.focused(app) else { break }
             let a = from.frame
             let b = target.frame
             let button: XCUIRemote.Button =
@@ -1956,11 +1954,6 @@ nonisolated final class FocusTransitions: XCTestCase {
             Thread.sleep(forTimeInterval: 0.3)
         }
         XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
-    }
-
-    @MainActor
-    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
     }
 
     @MainActor
@@ -1977,7 +1970,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
     ) -> String {
-        waitForFocus(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
+        FocusLook.wait(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
     }
 
     /// Waits until something other than `excluded` holds focus; returns a description of it.
@@ -1987,30 +1980,6 @@ nonisolated final class FocusTransitions: XCTestCase {
         _ app: XCUIApplication, notOn excluded: String, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
     ) -> String {
-        waitForFocus(app, what, timeout: timeout, file: file, line: line) { $0 != excluded }
-    }
-
-    @MainActor
-    @discardableResult
-    private func waitForFocus(
-        _ app: XCUIApplication, _ what: String, timeout: TimeInterval, file: StaticString, line: UInt,
-        accepts: (String) -> Bool
-    ) -> String {
-        let deadline = Date().addingTimeInterval(timeout)
-        var seen = "nothing"
-        repeat {
-            let element = focusedElement(app)
-            if element.exists {
-                seen = "\(element.identifier)|\(element.label)"
-                if accepts(element.identifier) { return seen }
-            } else {
-                seen = "nothing"
-            }
-            Thread.sleep(forTimeInterval: 0.25)
-        } while Date() < deadline
-        // The tree shows what was on screen instead (WB-TREE lines, as in RemotePresses).
-        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
-        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
-        return seen
+        FocusLook.wait(app, what, timeout: timeout, file: file, line: line) { $0 != excluded }
     }
 }

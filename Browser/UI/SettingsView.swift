@@ -21,6 +21,9 @@ struct SettingsView: View {
     var currentPageIsPrivate = false
     /// After Clear Cache: the page on screen reloads.
     var onClearCache: () -> Void = {}
+    /// Read Aloud's Play Sample in a language (`ReadAloudVoice.key`); false when the Apple TV has
+    /// no voice for it.
+    var onReadAloudSample: (String) -> Bool = { _ in false }
 
     @State private var status: String?
     @State private var phoneStatus: String?
@@ -506,6 +509,60 @@ struct SettingsView: View {
                 Text("This Site can choose differently for one site.")
             }
         }
+        readAloudSection
+    }
+
+    /// Read Aloud's voice per language, its speed, and a sample in the Apple TV's language.
+    @ViewBuilder private var readAloudSection: some View {
+        let language = ReadAloudVoices.ownLanguage
+        let voice = ReadAloudVoices.voice(for: language, among: ReadAloudVoices.installed(), settings: settings)
+        let languageName = ReadAloudVoices.languageName(language)
+        let sampleAbout: LocalizedStringKey =
+            voice == nil
+            ? "This Apple TV has no voice for \(languageName)."
+            : "Reads a sentence in \(languageName) with its voice and the speed above."
+        Section {
+            NavigationLink {
+                ReadAloudVoicesView(settings: settings, onSample: onReadAloudSample)
+            } label: {
+                HStack {
+                    Text("Voices")
+                    Spacer()
+                    Text(voice?.name ?? "").foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            .accessibilityIdentifier("settings.readAloudVoices")
+            ChoiceRow(
+                "Speed", selection: $settings.readAloudSpeed,
+                choices: ReadAloudSpeed.levels.map { (Self.readAloudSpeedName($0), $0) },
+                about: "How fast Read Aloud reads, from the voice's natural speed."
+            )
+            .accessibilityIdentifier("settings.readAloudSpeed")
+            Button {
+                _ = onReadAloudSample(language)
+            } label: {
+                RowTitle(title: "Play Sample", about: sampleAbout)
+            }
+            .aboutHint(sampleAbout)
+            .disabled(voice == nil)
+            .accessibilityIdentifier("settings.readAloudSample")
+        } header: {
+            FormNote { Text("Read Aloud") }
+        } footer: {
+            FormNote {
+                Text(
+                    "For a better voice, choose one in the Apple TV's Settings > Accessibility > VoiceOver > Voice. A voice downloaded there is listed here if tvOS offers it to apps."
+                )
+            }
+        }
+    }
+
+    /// A Read Aloud speed's name: "Normal" for the voice's own speed, else its factor ("1.25×").
+    static func readAloudSpeedName(_ percent: Int) -> String {
+        guard percent != ReadAloudSpeed.normal else {
+            return String(localized: "Normal", comment: "Read Aloud speed")
+        }
+        return (Double(percent) / 100).formatted(.number.precision(.fractionLength(0...2))) + "×"
     }
 
     @ViewBuilder private var tabsPage: some View {

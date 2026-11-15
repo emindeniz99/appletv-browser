@@ -677,14 +677,23 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     drawn" or not; the log's `WebGPU probe:` line says what WebKit had.
     Without the flag the page says `navigator.gpu: missing`.
 71. **PDF reader on the TV.** In a private tab, open test page 47 (`/pdf`)
-    and a well-known public PDF (a W3C or IETF document). Each opens in the
-    reader with its title and "Page 1 of N"; the arrows turn pages at once
-    and Select zooms, a swipe moving the zoomed page. A long or scanned
-    document: note how long a page takes to draw. Back returns to the
-    page, and the link opens again where the reader was. Play/Pause raises
-    the toolbar over the reader. `/pdf/broken.pdf` says it could not be
-    opened and the app stays up (it crashed CoreGraphics in the simulator
-    before the catalog check).
+    and a well-known public PDF (a W3C or IETF document). Each first shows
+    the Open PDF screen with its file name, host and size, Open PDF
+    focused; Open PDF opens the reader with its title and "Page 1 of N";
+    the arrows turn pages at once and Select zooms, a swipe moving the
+    zoomed page. A long or scanned document: note how long a page takes to
+    draw. Back returns to the page, and the link opens again (through the
+    screen) where the reader was. Play/Pause raises the toolbar over the
+    reader. `/pdf/broken.pdf`, `/pdf/truncated.pdf` and the two crafted
+    files, `/pdf/comment-root.pdf` (`%PDF-1.4`, then `%/Root` in a
+    comment) and `/pdf/comment-catalog.pdf` (a `/Size 1` trailer, then
+    `%/Catalog` in a comment), say "This PDF could not be opened." with no
+    Open PDF screen, and the app stays up (each crashed CoreGraphics in the
+    simulator without the structure check). The last link, a page that
+    opens `sample.pdf` by itself, shows the screen with Back focused and
+    "The page opened this PDF by itself." `too-large.pdf` (31 MB) and
+    `many-pages.pdf` (1,001 pages) give their toasts. Do not install a
+    Debug build with `-WBPDFNoPreCheck` on the TV.
 
 ## Results
 

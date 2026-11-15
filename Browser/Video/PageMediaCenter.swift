@@ -36,8 +36,8 @@ final class PageMediaCenter {
     private let appNowPlaying = AppNowPlaying()
 
     /// Images for the native player's Now Playing come from an ephemeral session: no cookies,
-    /// cache or credentials.
-    private static let imageSession = URLSession(configuration: .browserEphemeral)
+    /// cache or credentials, and at most 20 s for the whole fetch.
+    private static let imageSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 20))
 
     /// Brings the system up to date with `tab` (the one on screen). `webKitState` is what WebKit
     /// says the page's media is doing (nil when it cannot tell), weighed against the page's
@@ -76,12 +76,14 @@ final class PageMediaCenter {
         return await image(at: address)
     }
 
-    /// An image of at most 4 MB from `url`.
+    /// An image of at most 4 MB from `url`; a larger body is stopped at the cap.
     private static func image(at url: URL) async -> UIImage? {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("image/*", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await imageSession.data(for: request),
-            (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 4 * 1024 * 1024
+        guard
+            let (data, response) = try? await CappedFetch.data(
+                for: request, session: imageSession, maxBytes: 4 * 1024 * 1024),
+            (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
         return UIImage(data: data)
     }
