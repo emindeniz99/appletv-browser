@@ -224,6 +224,8 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| A PDF link's file, while its Open PDF screen or reader is up | a normal tab's in `tmp/PDFs/`; a private tab's in memory only, its file removed once the structure check has read it ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
+| The PDF crash marker: the tab's id and the document's address (without its fragment) while CoreGraphics opens a normal tab's PDF; for a private tab's, only that one is open, with no tab or address | `Caches/PDFReader/opening.json` | the first page drawn or the file refused; the next launch reads and removes one a crash left |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
@@ -512,6 +514,10 @@ card out, its action rows with it. The search screen of a private tab is on the 
 "Private", shows no Recent and sends nothing to the engine. Tab History marks a
 private tab with the hand symbol and "Private · not saved", not a purple pill.
 
+- A PDF a private tab opens is on disk only while it downloads: once the
+  structure check has read it, it lives in memory and its file in
+  `tmp/PDFs/` is gone, before the Open PDF screen shows. Its crash marker
+  names no site and no tab ([`engine.md`](engine.md#pdfs)).
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a

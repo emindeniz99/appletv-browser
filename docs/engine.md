@@ -5434,14 +5434,78 @@ in BrowserCore (tested there):
 
 Every downloaded file is read the same way before the reader opens, so a
 `.pdf` address that answers with HTML gets a toast, not a broken reader.
-It must also name a document catalog (`/Root` or `/Catalog`,
-`PDFResponse.namesCatalog`). In the tvOS 27.2 simulator CoreGraphics
-stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every file
-it could not make a document of (a `%PDF-` header and nothing usable, one
-of zeros, one with a trailer and no root), where macOS answers nil. A file
-cut before its cross-reference table still opens: CoreGraphics rebuilds it.
-The check keeps the files seen to crash away from CoreGraphics; it cannot
-prove that no other damaged file does.
+
+**CoreGraphics runs in the app's own process.** In the tvOS 27.2 simulator
+it stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every
+file it could not make a document of (a `%PDF-` header and nothing usable,
+one of zeros, one with a trailer and no root), where macOS answers nil. The
+crash report says `EXC_BAD_ACCESS`, `objc_msgSend` inside CoreGraphics,
+"possible pointer authentication failure": memory used wrongly, not a clean
+refusal. Until 2026-11-15 any main-frame navigation to a PDF reached that
+call with no click, and the only guard (a search of the whole file for
+`/Root` or `/Catalog`) passed a file with `%/Root` in a comment
+([`bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md`](bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md)).
+Four things now stand between a page and that call:
+
+1. **The Open PDF screen.** A downloaded PDF covers the page as a screen
+   (`PDFPromptView`) that names the file, the host it came from and its
+   size, with Open PDF and Back. CoreGraphics reads nothing until the user
+   chooses Open PDF. When the navigation was the user's (a click into the
+   page, or the browser's own load, within the 5 s of
+   `RedirectGuard.loadIsUserStarted`, and that load's server redirects),
+   Open PDF has the focus; when the page sent itself to the PDF (a timer, a
+   script), Back has it and the screen says "The page opened this PDF by
+   itself." Back, the remote's Back and the toolbar's leave the page as it
+   was. Reload over the reader fetches the document again and shows the
+   screen again, with Open PDF focused.
+2. **The crash marker** (`PDFOpening`, `PDFOpeningMarker`). Just before
+   CoreGraphics parses a file the reader writes
+   `Library/Caches/PDFReader/opening.json` (the tab's id and the document's
+   address without its fragment), and removes it once the first page has
+   drawn or CoreGraphics has refused the file. A marker found at launch
+   means the last run ended inside CoreGraphics: the launch log says so,
+   the tab that opened the file says "The last PDF opened in this tab
+   stopped the app. This tab will not open it again." after its first load,
+   and for the rest of the run that tab answers that document with "This
+   PDF stopped the app the last time it opened, so this tab does not open
+   it again." instead of the screen. So a page that sends itself to a
+   crashing PDF, restored at launch, cannot hold the app in a crash loop. A
+   private tab's marker names neither the tab nor the document; private
+   tabs do not come back after a launch. A marker covers the first page
+   only: a crash while drawing a later page is not recorded.
+3. **The caps**, below: 30 MB and 1,000 pages.
+4. **The structure check** (`PDFStructure.check`), a filter for broken
+   files and nothing more. It reads the file as PDF's lexer does, skipping
+   comments, literal strings and stream data, and wants `startxref` with an
+   offset, a trailer (the `trailer` keyword or a cross-reference stream), a
+   `/Root N G R` reference and an object `N G obj` that is a
+   `/Type /Catalog`. A file with object streams (`/Type /ObjStm`) passes on
+   its root reference alone, since its catalog may be compressed. The
+   offset is not checked, since CoreGraphics rebuilds a wrong one. Refused
+   files get "This PDF could not be opened." The files seen to crash, the
+   scan's two crafted samples (`/Root` only in a comment, a `/Size 1`
+   trailer with `%/Catalog`) and a file cut before its cross-reference
+   table (which CoreGraphics would rebuild, and which opened before
+   2026-11-15) are refused. **It does not stop an attacker:** anyone who
+   writes a file to crash the app can give it a real trailer and catalog.
+   The screen and the marker are the protection.
+
+The crash, with the crafted sample let past the check by the Debug-only
+launch flag `-WBPDFNoPreCheck YES`, is `PDFReaderTests`'
+`testAPDFThatStoppedTheAppIsNotOpenedAgain`. It was not reported to Apple
+(owner, 2026-11-15).
+
+**pdf.js instead of CoreGraphics (not done; the owner decides).** Mozilla's
+pdf.js in a WKWebView would move the parsing out of the app: WebKit runs
+page JavaScript in its sandboxed WebContent process, so a crafted file
+would at worst crash that process, which the browser already survives
+(`webViewWebContentProcessDidTerminate`, the "This Page Stopped Working"
+screen). The costs: about 3 MB of vendored code (the viewer and its worker)
+to read and keep up to date, a page-turn and zoom layer to write again for
+the remote over a web page, drawing speed on the TV's A12 to measure, and a
+JavaScript engine's own bugs in place of CoreGraphics'. The file would be
+handed to the web view (a custom scheme or a `blob:`) rather than parsed in
+the app.
 
 **The download.** The policy turns the navigation into a `WKDownload`
 (`PDFDownload`). WebKit fetches it in the web view's own network session,
@@ -5449,13 +5513,23 @@ so the site's cookies, its sign-in and the private store of a private tab
 apply, and nothing is requested twice. The navigation then fails quietly
 (WebKit's 102), and the page the link was on stays. The toolbar's bar shows
 the download's progress. The file goes to `tmp/PDFs/` under a new name.
+The download itself needs no click: it is WebKit's own fetch, and nothing
+parses the file but the structure check.
 
-**The cap: 100 MB** (`PDFResponse.maximumBytes`). The TV has no place to
-keep a file, tvOS may purge an app's temporary files under storage
-pressure, and a larger file would take minutes on the TV's network. A
-declared length over the cap is refused before a byte comes. Without one,
-the download stops once it passes the cap. Both say "This PDF is larger
-than 100 MB, too large to open on the TV."
+**The caps: 30 MB and 1,000 pages** (`PDFResponse.maximumBytes`,
+`maximumPages`; 100 MB and no page cap until 2026-11-15). What a person
+reads on a TV (a menu, a ticket, a paper, a manual) is a few MB; a scanned
+book can pass 30 MB, and it would take a long time on the TV's network.
+The TV has no place to keep a file, and tvOS may purge an app's temporary
+files under storage pressure. A declared length over the cap is refused
+before a byte comes. Without one, the download stops once it passes the
+cap. Both say "This PDF is larger than 30 MB, too large to open on the
+TV." The remote turns one page per press, so a document over 1,000 pages
+is not read on a TV, and a page count far past that (CoreGraphics reads it
+from the file's own page tree) is more often a broken or crafted file than
+a document: "This PDF has more than 1,000 pages, too many to open on the
+TV." Neither cap makes a crafted file safe (a crashing file is a few
+hundred bytes); they bound the memory and the time CoreGraphics spends.
 
 **The reader** (`PDFReaderViewController`) covers the page as the error
 screen does (`BrowserViewController.setCover`), so the pointer and the
@@ -5496,17 +5570,21 @@ another profile opens; private tabs keep it in `PrivateSession`, which ends
 with the last private tab. Nothing is written to disk.
 
 **Files and private tabs.** The tab's document and the reader on screen
-share the file (`TemporaryFile`), which removes itself when both let go:
-when the reader closes, the tab goes elsewhere or closes. Every launch
-empties `tmp/PDFs/` first, so a crash leaves nothing for long. The
-diagnostics log names the address through `DiagnosticsLog.page`, so a
+share the file (`DocumentFile`), which removes itself when both let go:
+when the reader closes, the tab goes elsewhere or closes. A private tab's
+file is read into memory and removed as soon as the structure check has
+read it, before the Open PDF screen shows, so it is on disk only while it
+downloads (at most 30 MB in memory while its screen or reader is up).
+Every launch empties `tmp/PDFs/` first, so a crash leaves nothing for long.
+The diagnostics log names the address through `DiagnosticsLog.page`, so a
 private tab's never appears.
 
 **What it says when it cannot.** "This file is not a PDF, and the TV cannot
 show it.", "The PDF could not be downloaded.", "This PDF is locked with a
 password, which the TV cannot open." (a file encrypted only against changes
-opens with the empty password) and "This PDF could not be opened." (no
-catalog, or CoreGraphics found no pages). The tab
+opens with the empty password), "This PDF could not be opened." (the
+structure check refused it, or CoreGraphics found no pages) and the caps'
+two sentences. The tab
 then shows the page the link was on, or the start page for an address
 typed into an empty tab.
 
@@ -5516,12 +5594,14 @@ touchpad, clicks and Page tab rest over the reader, as over the error
 screen, and it has no page buttons yet.
 
 **Checked** in the tvOS 27.2 simulator: `PDFReaderTests` (the reader, the
-page turns, Back and the place, Up to the toolbar, the cookie, the two
-toasts) and by hand every link of the `/pdf` page, the toolbar's Back and
-Reload over the reader, the page menu's toast, and a private tab's file
-gone once the reader closed. Not checked: the Apple TV, tvOS 26 (no runtime
-on this Mac), a locked PDF, a large scanned document's drawing time,
-VoiceOver.
+page turns, Back and the place, Up to the toolbar, the cookie, the toasts
+for HTML, 31 MB, the crafted file and 1,001 pages, the Open PDF screen's
+focus after a click and after the page's own navigation, and the crash
+marker across a relaunch) and by hand every link of the `/pdf` page, the
+toolbar's Back and Reload over the reader, the page menu's toast, and a
+private tab's file gone once the reader closed. Not checked: the Apple TV,
+tvOS 26 (no runtime on this Mac), a locked PDF, a large scanned document's
+drawing time, VoiceOver.
 
 ## The scroll edge effect under the toolbar
 
