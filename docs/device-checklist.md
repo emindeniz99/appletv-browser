@@ -608,6 +608,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Settings > Phone Remote > Pair a Phone shows the code; Share > Send to
     Phone with no phone connected opens the same screen. Delete the test
     profile afterwards.
+66. **A recent unlock survives a relaunch.** In a test profile with a PIN
+    and Lock After at 5 minutes, type the PIN, go Home, and end the app in
+    the app switcher. Open it within 5 minutes: the profile opens without
+    the PIN. Past 5 minutes, after the TV slept (let it sleep a few minutes
+    with the app in front), and after a restart, it asks. The diagnostics
+    log says why ("asks for its PIN at launch (slept)" and so on). The
+    sleep and restart rules were seen only in unit tests.
+67. **One PIN on the phone unlocks the TV.** Lock the test profile (Lock
+    After, or Home and wait). On a paired iPhone, type the PIN on the
+    panel's lock screen: the phone and the TV both unlock. Again with the
+    TV's pad open for that profile: the pad closes with them.
+68. **The pattern on the Siri Remote.** Edit Profile > Set Pattern, 4
+    Steps, enter it twice with ring clicks. Lock the profile, then unlock
+    it with swipes on the touch surface: each swipe fills one dot however
+    long it is, a short or diagonal one fills none, and a click on the ring
+    never fills two. Back takes one step off; with none entered it leaves
+    the pad. Swipe steps were checked only by unit tests before this run.
+    On the iPhone the lock screen shows four arrows for it. Remove the
+    pattern afterwards.
 
 ## Results
 
