@@ -28,6 +28,10 @@ VIDEO = os.path.join(ASSETS, "test.mp4")
 # The same video at 25 frames a second, for Match Frame Rate (/frame-rate): a TV in a 60 Hz mode
 # has to switch for it.
 VIDEO_25 = os.path.join(ASSETS, "test-25.mp4")
+# A 6-second video, the length of a pre-roll ad, and a 3-minute one, longer than the 60 s under
+# which a video that starts after a click may be an ad (/play-native).
+VIDEO_AD = os.path.join(ASSETS, "test-ad.mp4")
+VIDEO_FILM = os.path.join(ASSETS, "test-film.mp4")
 HLS = os.path.join(ASSETS, "hls")
 SESSION_COOKIE = "wbsession"
 THIRTY_DAYS = 30 * 24 * 3600
@@ -88,7 +92,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
-            ("/play-native", "A film that a click starts, for When You Start a Video (?kind=preview: a muted looping preview)"),
+            ("/play-native", "A film that a click starts, for When You Start a Video (?kind=lazy, preroll, preview)"),
             ("/shadow", "A button and a field in an open shadow root and in a closed one"),
             ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
@@ -2865,36 +2869,62 @@ def reattach(handler, query):
 
 @route("/play-native")
 def play_native(handler, query):
-    # When You Start a Video (owner, 2026-11-15). ?kind=film, the default: a large video with
-    # sound and no controls of its own, in a player box with a Play button in its middle; a click
-    # anywhere but a link plays it, as a film site's play overlay does, so a UI test can click
-    # from where the pointer starts, and smart focus's ring on the button or the player works too.
+    # When You Start a Video (owner, 2026-11-15). A player box with a large video and a Play
+    # button in its middle; a click anywhere but a link does what the kind says, so a UI test can
+    # click from where the pointer starts, and smart focus's ring on the button or the player
+    # works too. Every second /play-native/report gets the video's state, `plays` (the page's
+    # play events), `clicks` (the clicks the page got) and `which` (ad or film). Add ?run=<new>
+    # so no saved resume position from an earlier run moves the player's start.
+    # ?kind=film, the default: the film (3 minutes) has its address from the start, with sound and no
+    #   controls of its own; a click plays it. A Select on it opens the native player at once.
+    # ?kind=lazy: no address until the click, which sets it and plays, as players that load on
+    #   play do; the browser waits for the start.
+    # ?kind=preroll: the click starts a 6-second ad (/test-ad.mp4) in the same element, its box
+    #   marked `vjs-ad-playing` as video.js's ad plug-in marks it; when it ends the film starts
+    #   there. &named=0 leaves the mark out, so only the ad's length gives it away.
     # ?kind=preview: a muted looping preview that plays by itself at load and that a click
-    # restarts. Every second /play-native/report gets the video's state and `plays`, the page's
-    # play events: a test reads the video paused at the native player's time after the player
-    # closed, and sees that it did not start again. Add ?run=<anything new> so no saved resume
-    # position from an earlier run moves the player's start.
-    kind = "preview" if query.get("kind", [""])[0] == "preview" else "film"
+    #   restarts.
+    kind = query.get("kind", ["film"])[0]
+    kind = kind if kind in ("film", "lazy", "preroll", "preview") else "film"
+    named = query.get("named", ["1"])[0] != "0"
+    # Three minutes: the 30-second test video would count as a short clip, so a possible ad.
+    film = "/test-film.mp4?play-native=film"
     if kind == "preview":
         video = "<video id=v playsinline muted loop autoplay width=960 src=/test.mp4?play-native=preview></video>"
         click = "v.pause(); v.play().catch(function() {});"
-    else:
-        video = "<video id=v playsinline width=960 src=/test.mp4?play-native=film></video>"
+    elif kind == "film":
+        video = f"<video id=v playsinline width=960 src={film}></video>"
         click = "v.play().catch(function() {});"
+    elif kind == "lazy":
+        video = "<video id=v playsinline width=960 height=540></video>"
+        click = f"if (!v.src) {{ v.src = '{film}'; }} v.play().catch(function() {{}});"
+    else:
+        video = "<video id=v playsinline width=960 height=540></video>"
+        mark = "box.classList.add('vjs-ad-playing');" if named else ""
+        click = (
+            "if (which) { return; } which = 'ad'; v.src = '/test-ad.mp4?play-native=ad';"
+            f" {mark} v.play().catch(function() {{}});"
+            " v.addEventListener('ended', function() { if (which !== 'ad') { return; }"
+            f" which = 'film'; box.classList.remove('vjs-ad-playing'); v.src = '{film}';"
+            " v.play().catch(function() {}); });"
+        )
     return page(
         "Start a video",
-        '<div id=player style="position:relative; width:960px; background:#000">'
+        '<div id=player class=player style="position:relative; width:960px; min-height:540px; background:#000">'
         f"{video}<button id=play style=\"position:absolute; left:430px; top:240px; width:100px; height:60px\">"
         "Play</button></div><p id=s></p>"
-        "<script>var v = document.getElementById('v'), plays = 0;"
+        "<script>var v = document.getElementById('v'), box = document.getElementById('player'), plays = 0,"
+        f" clicks = 0, which = '{'' if kind == 'preroll' else 'film'}';"
         "v.addEventListener('play', function() { plays++; });"
         "document.addEventListener('click', function(e) { if (e.target.closest && e.target.closest('a')) { return; }"
-        f" {click} }});{PLAYBACK_REPORT}"
-        f"wbReport('play-native', v, function() {{ return {{kind: '{kind}', plays: plays}}; }});</script>"
+        f" clicks++; {click} }});{PLAYBACK_REPORT}"
+        f"wbReport('play-native', v, function() {{ return {{kind: '{kind}', plays: plays, clicks: clicks, which: which}}; }});"
+        "</script>"
         "<p>Expect, with When You Start a Video set to Open the Native Player (Settings or Website Settings): "
-        "a click plays the film in the native player; closing it leaves the film paused at the player's time, "
-        "and it does not open again. With Play in the Page, the default, the film plays here. The preview "
-        "never opens the player.</p>",
+        "Select on the film opens the native player at once and the page gets no click; the lazy film opens "
+        "once it starts; after a pre-roll, the film opens and the ad does not. Closing the player leaves the film "
+        "paused at the player's time, and it does not open again. With Play in the Page, the default, everything "
+        "plays here. The preview never opens the player.</p>",
     )
 
 
@@ -3157,6 +3187,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_video()
         if url.path == "/test-25.mp4":
             return self.send_video(VIDEO_25)
+        if url.path == "/test-ad.mp4":
+            return self.send_video(VIDEO_AD)
+        if url.path == "/test-film.mp4":
+            return self.send_video(VIDEO_FILM)
         if url.path == "/login":
             # A one-request sign-in for scripted checks: /login?user=name sets the same cookie
             # as the form.
@@ -3500,13 +3534,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, data, "video/mp4", headers)
 
 
-def make_video(path=VIDEO, rate=30):
+def make_video(path=VIDEO, rate=30, seconds=30):
     if os.path.exists(path):
         return
     os.makedirs(ASSETS, exist_ok=True)
     command = [
-        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=size=1280x720:rate={rate}:duration=30",
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=size=1280x720:rate={rate}:duration={seconds}",
+        "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-movflags", "+faststart", path,
     ]
     try:
@@ -3595,6 +3629,8 @@ def main():
     args = parser.parse_args()
     make_video()
     make_video(VIDEO_25, rate=25)
+    make_video(VIDEO_AD, seconds=6)
+    make_video(VIDEO_FILM, seconds=180)
     make_hls()
     https_port = args.port + 1 if args.https_port is None else args.https_port
     if https_port:
