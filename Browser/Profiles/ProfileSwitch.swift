@@ -76,12 +76,15 @@ enum ProfileSwitch {
         if locked {
             browser.presentProfilePicker(.locked(active: id), animated: false)
             Diagnostics.log(.storage, "Profile \(Profiles.shared.number(of: id)) opened locked behind the picker")
-        }
-        SiriRouter.browserDidLoad(browser)
-        if let target = pendingTarget {
-            pendingTarget = nil
-            browser.open(target, resume: pendingResume)
-            pendingResume = false
+        } else {
+            // Behind the locked picker these wait for the PIN (`ProfileActions.unlock`): opening a
+            // page closes what is in front.
+            SiriRouter.profileDidOpen(browser)
+            if let target = pendingTarget {
+                pendingTarget = nil
+                browser.open(target, resume: pendingResume)
+                pendingResume = false
+            }
         }
         // The probe's identifier store goes once WebKit's stores are up (a profile's store is
         // made as its first tab loads).
