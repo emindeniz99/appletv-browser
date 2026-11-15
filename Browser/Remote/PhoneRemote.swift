@@ -140,8 +140,9 @@ final class PhoneRemote {
     /// A session to unlock once the switch it asked for has made the new browser.
     @ObservationIgnored private var unlockAfterSwitch: Int?
 
+    /// A locked session's own pad: the digits or pattern steps typed so far, as `0`–`9` or `UDLR`.
     private struct SessionPad {
-        var digits: [Int] = []
+        var digits = ""
         var message: RemoteState.PinPad.Message?
     }
     @ObservationIgnored private var pageMedia: RemoteState.Media?
@@ -908,11 +909,15 @@ final class PhoneRemote {
         case .pin(let key):
             // Only the pad on screen; with none up the key does nothing.
             guard let pad = PinPadModel.active else { break }
-            if let request = switchRequest, request.client == client, case .digit = key {
-                switchRequest?.digits += 1
+            if let request = switchRequest, request.client == client {
+                switch key {
+                case .digit, .step: switchRequest?.digits += 1
+                case .delete, .cancel: break
+                }
             }
             switch key {
             case .digit(let digit): pad.type(digit)
+            case .step(let letter): PatternStep(rawValue: letter).map { pad.type($0) }
             case .delete: pad.deleteLast()
             case .cancel: pad.cancel()
             }
@@ -963,7 +968,8 @@ final class PhoneRemote {
 
     /// A PIN key from a locked session: the fourth digit checks the active profile's PIN with the
     /// same attempt count and waits as the TV's pad (`ProfilePIN`); the right one unlocks that
-    /// session only. The digits never leave the TV.
+    /// session, and the TV too when it waits for that PIN (`unlockTV`), but no other session. The
+    /// digits never leave the TV.
     private func typeSessionPIN(_ key: RemoteCommand.PinKey, from client: Int) {
         guard let profile = Profiles.shared.active, profile.hasPIN else { return }
         var pad = sessionPads[client] ?? SessionPad()
@@ -971,23 +977,32 @@ final class PhoneRemote {
         case .delete:
             if !pad.digits.isEmpty { pad.digits.removeLast() }
         case .cancel:
-            pad.digits = []
-        case .digit(let digit):
+            pad.digits = ""
+        case .digit, .step:
+            // A digit for a PIN, a step for a pattern; the other kind's keys are ignored.
+            let lock = ProfilePIN.lock(of: profile.id) ?? .pin
+            let symbol: String
+            switch (key, lock.kind) {
+            case (.digit(let digit), .pin): symbol = String(digit)
+            case (.step(let letter), .pattern): symbol = letter
+            default: return
+            }
             if ProfilePIN.waitRemaining(for: profile.id) != nil {
                 pad.message = .wait
                 break
             }
-            pad.digits.append(digit)
+            pad.digits += symbol
             pad.message = nil
-            guard pad.digits.count == PINVerifier.length else { break }
-            let pin = pad.digits.map(String.init).joined()
-            pad.digits = []
+            guard pad.digits.count == lock.length else { break }
+            let pin = pad.digits
+            pad.digits = ""
             switch ProfilePIN.check(pin, for: profile.id) {
             case .right:
                 sessionPads[client] = nil
                 server?.unlockSession(client)
                 Diagnostics.log(
                     .remote, "A phone unlocked its session for profile \(Profiles.shared.number(of: profile.id))")
+                unlockTV(for: profile.id)
                 sent = nil
                 sentLocked = nil
                 schedulePublish()
@@ -1002,6 +1017,24 @@ final class PhoneRemote {
         schedulePublish()
     }
 
+    /// The right PIN on a phone's lock screen opens the TV as well when the TV waits for that
+    /// profile's PIN, so nobody types it twice: the locked picker goes, or the pad over it finishes
+    /// as if typed there (docs/design/profiles.md, From the phone). A pad for another profile is
+    /// someone at the TV choosing a different card: it stays, and the TV stays locked.
+    private func unlockTV(for id: String) {
+        guard ProfileLockState.isLocked, ProfileContext.current.id == id, !ProfileSwitch.isSwitching else { return }
+        let place: String
+        if let pad = PinPadModel.active {
+            guard pad.unlockedElsewhere(id) else { return }
+            place = "its pad"
+        } else {
+            ProfileActions.unlock()
+            place = "its locked picker"
+        }
+        Diagnostics.log(
+            .remote, "The PIN from a phone unlocked profile \(Profiles.shared.number(of: id)) on the TV too (\(place))")
+    }
+
     /// The state of a locked session: the profile's name and picture and its own pad.
     private func lockedState(for client: Int?, profile: Profile) -> RemoteState {
         let pad = client.flatMap { sessionPads[$0] } ?? SessionPad()
@@ -1009,7 +1042,9 @@ final class PhoneRemote {
         if message == .wait, ProfilePIN.waitRemaining(for: profile.id) == nil { message = nil }
         var state = RemoteState.sessionLocked(
             profile: Self.activeProfile,
-            pin: RemoteState.PinPad(profile: profile.name, digits: pad.digits.count, step: .current, msg: message))
+            pin: RemoteState.PinPad(
+                profile: profile.name, digits: pad.digits.count, step: .current, msg: message,
+                pattern: ProfilePIN.lock(of: profile.id).flatMap { $0.kind == .pattern ? $0.length : nil }))
         state.network = network.rawValue
         return state
     }
@@ -1044,7 +1079,7 @@ final class PhoneRemote {
             [weak self] unlocked in
             // The phone that asked keeps its session only when it sent the PIN's digits itself.
             if unlocked, profile.id != Profiles.shared.activeID, let request = self?.switchRequest,
-                request.digits >= PINVerifier.length
+                request.digits >= (ProfilePIN.lock(of: profile.id) ?? .pin).length
             {
                 self?.unlockAfterSwitch = request.client
             }
@@ -1349,7 +1384,10 @@ extension PhoneRemote {
             case .wait: pad.isWaiting() ? .wait : nil
             case nil: nil
             }
-        return RemoteState.PinPad(profile: pad.profileName, digits: pad.digitCount, step: step, msg: message)
+        let lock = pad.lock
+        return RemoteState.PinPad(
+            profile: pad.profileName, digits: pad.digitCount, step: step, msg: message,
+            pattern: lock.kind == .pattern ? lock.length : nil)
     }
 }
 

@@ -85,6 +85,18 @@ import Testing
         }
     }
 
+    @Test("A pattern's pad says so and how many dots, and still never which steps; a PIN's says neither")
+    func patternPad() throws {
+        let pad = RemoteState.PinPad(profile: "Kids", digits: 3, step: .current, pattern: 5)
+        let state = RemoteState.make(
+            tabs: tabs, selected: tab, favorites: [], prompt: nil, media: nil, profile: me, pin: pad)
+        let pin = try #require(try json(state)["pin"] as? [String: Any])
+        #expect(Set(pin.keys) == ["profile", "digits", "step", "kind", "of"], "\(pin.keys)")
+        #expect(pin["kind"] as? String == "pattern" && pin["of"] as? Int == 5 && pin["digits"] as? Int == 3)
+        let digits = RemoteState.PinPad(profile: "Kids", digits: 3, step: .current)
+        #expect(digits.kind == nil && digits.of == nil, "a PIN's pad keeps the keys it had")
+    }
+
     @Test("A state without profiles still encodes the lists the panel expects")
     func withoutProfiles() throws {
         let object = try json(RemoteState.make(tabs: [], selected: nil, favorites: [], prompt: nil, media: nil))
@@ -98,6 +110,16 @@ import Testing
         for digit in 0...9 { #expect(RemoteCommand(["t": "pin", "digit": digit]) == .pin(.digit(digit))) }
         #expect(RemoteCommand(["t": "pin", "delete": true]) == .pin(.delete))
         #expect(RemoteCommand(["t": "pin", "cancel": true]) == .pin(.cancel))
+    }
+
+    @Test("A pattern's step from the phone is one of U, D, L and R, one per message")
+    func patternKeys() {
+        for step in ["U", "D", "L", "R"] { #expect(RemoteCommand(["t": "pin", "dir": step]) == .pin(.step(step))) }
+        let bad: [[String: Any]] = [
+            ["t": "pin", "dir": "u"], ["t": "pin", "dir": "UD"], ["t": "pin", "dir": "X"], ["t": "pin", "dir": 1],
+            ["t": "pin", "dir": "U", "digit": 1], ["t": "pin", "dir": "U", "delete": true], ["t": "pin", "dir": ""],
+        ]
+        for message in bad { #expect(RemoteCommand(message) == nil, "\(message)") }
     }
 
     @Test("Anything but one digit 0-9 or one key is refused, so a message cannot type two digits or a guess at one")

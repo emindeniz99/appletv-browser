@@ -452,28 +452,38 @@ Apple TV and pushed before the next starts. Open bugs
     an evening on the TV with Appearance set to Automatic.
 14. **Useful before the API list** (owner, 2026-11-15: things you use
     every day come before the tvOS API items, which now start with the
-    PDF probe and end with AVMetrics). Running, each on its own branch:
+    PDF probe and end with AVMetrics).
     - The two PIN fixes from the research: a recent unlock survives a
       relaunch, and a PIN typed on the phone unlocks the TV too. Then a
       direction pattern as a second way to lock a profile (owner's pick
       over phone approval): 4, 5 or 6 directions, default 4 (owner),
-      clicks or swipes, only dots on screen (`fix/pin-quick-wins`).
+      clicks or swipes, only dots on screen. Merged `018a5e5`
+      ([done entry](roadmap/done/2026-11-15-easier-profile-unlock.md)).
+      Left: device checklist 66 to 68 on the TV (sleep and restart,
+      swipe steps), and the owner's call on whether a return from the
+      background after the TV slept should ask too (today only a cold
+      launch after a sleep asks, unless Ask at Launch is on).
     - Video sites: block automatic redirects, off everywhere and turned
       on per site (C55, owner's choice), remember subtitle language,
       audio language and speed, each one a setting, speed per site, for
       all sites or off (C15), press a site's own Skip Intro or Next
       Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
       links), and Open in YouTube, from the page menu and from YouTube's
-      own Open App buttons (`feat/video-site-pack`).
+      own Open App buttons. Merged `f59bef2`
+      ([done entry](roadmap/done/2026-11-15-video-site-pack.md)). Left:
+      Infuse and the YouTube app on the TV, a stream with several audio
+      languages, and the owner's OK for the page menu's new offers area
+      above Zoom, whose rows come and go with the page (DESIGN.md).
     - Tap to Click, off by default in Settings > Siri Remote, for the
       pointer and for smart focus's Select (owner: both from the start).
       Merged `c2f4024`
       ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
       check on the TV (device checklist 22b), and whether a tap over a
       playing page video should do nothing.
-    Next after these: try WebGPU on the TV (C53, owner said yes), free
-    idle tabs (C29) and two crash reloads instead of one (C28); then a
-    blocked page says so (C25). The stage 7 picks on the TV wait for the
+    Running (`feat/idle-tabs-crash-reloads`): free idle tabs (C29), two
+    crash reloads instead of one (C28), and a WebGPU probe behind a
+    launch flag (C53, owner said try it; the TV try after the merge).
+    Then a blocked page says so (C25). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`

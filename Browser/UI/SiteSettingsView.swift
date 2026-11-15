@@ -255,6 +255,12 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.clickThrough")
+            ChoiceRow(
+                "Automatic Redirects", selection: preference(\.redirects), choices: redirectChoices,
+                about: About.blockRedirects
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.redirects")
         } header: {
             FormNote {
                 Text("Page")
@@ -287,6 +293,15 @@ struct SiteSettingsForm: View {
 
     private var autoplayChoices: [(String, Bool?)] {
         [(String(localized: "Allow"), nil), (String(localized: "Block"), false)]
+    }
+
+    /// Default (naming what Settings or a parent site gives), Block and Allow.
+    private var redirectChoices: [(String, SiteRedirects?)] {
+        let blocks = inherited.blocksRedirects(settings: settings.blockRedirects)
+        return [
+            (blocks ? String(localized: "Default (Block)") : String(localized: "Default (Allow)"), nil),
+            (String(localized: "Block"), .block), (String(localized: "Allow"), .allow),
+        ]
     }
 
     private var popupChoices: [(String, SitePopups?)] {
@@ -588,6 +603,7 @@ struct WebsiteSettingsView: View {
         case .fullScreen: String(localized: "Full-Screen Player")
         case .videoStart: String(localized: "When You Start a Video")
         case .clickThrough: String(localized: "Let Clicks Through")
+        case .redirects: String(localized: "Automatic Redirects")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

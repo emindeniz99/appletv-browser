@@ -84,12 +84,17 @@ import Testing
             "no mode")
     }
 
-    @Test("The PIN from the phone's pad is four digits, nothing else")
+    @Test("The PIN from the phone's pad is four digits, or a pattern of 4 to 6 of U, D, L and R")
     func unlock() {
         #expect(
             parse(["t": "prof", "op": "unlock", "id": "0a1b2c3d", "pin": "0420"])
                 == .unlock(id: "0a1b2c3d", pin: "0420"))
-        for pin: Any in ["042", "04200", "04a0", 420, "٠٤٢٠"] {
+        for pattern in ["UDLR", "UUDDL", "LRLRUD"] {
+            #expect(
+                parse(["t": "prof", "op": "unlock", "id": "0a1b2c3d", "pin": pattern])
+                    == .unlock(id: "0a1b2c3d", pin: pattern))
+        }
+        for pin: Any in ["042", "04200", "04a0", 420, "٠٤٢٠", "UDL", "UDLRUDL", "udlr", "UD12", "UDLX"] {
             #expect(parse(["t": "prof", "op": "unlock", "id": "0a1b2c3d", "pin": pin]) == nil, "\(pin)")
         }
     }

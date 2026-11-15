@@ -348,6 +348,19 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 - A clock set back puts the last failure in the future. The check then
   moves it to now and writes it back, so the wait runs its normal length
   from that moment instead of until the clock catches up.
+- A pattern (`k` is `pattern`, 2026-11-15) keeps its steps as the
+  letters U, D, L and R, hashed the same way, and its length in `n` (4 to
+  6). A PIN's item has neither key. The count and the waits are the same.
+- The last unlock (`u`, 2026-11-15): the last moment the profile was open
+  and unlocked on this TV, on three clocks (wall, `mach_continuous_time`
+  and the uptime). It is written when the right PIN opens or unlocks the
+  profile and when the app leaves the front with it unlocked, and removed
+  when the profile locks or is left for another one. A launch within Lock
+  After opens the profile without its PIN (`ProfileRelaunch`,
+  [`design/profiles.md`](design/profiles.md#coming-back)). It is in the PIN's
+  own item, so it goes with the PIN, a new PIN starts without one, and no
+  backup, iCloud copy or other profile can read or write it. A damaged
+  stamp is read as none.
 - The item is updated in place (`SecItemUpdate`), never deleted and added
   again, so a kill cannot leave a profile without its PIN.
 - A profile marked as locked whose item cannot be read stays locked:

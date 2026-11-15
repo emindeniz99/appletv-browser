@@ -29,7 +29,10 @@ enum ProfileSwitch {
         isSwitching = true
         defer { isSwitching = false }
         let old = window.rootViewController as? BrowserViewController
+        let left = ProfileContext.current.id
         if let old { await old.leaveProfile() }
+        // A profile left for another one keeps no unlock: a launch into it asks for its PIN.
+        if old != nil, left != id { ProfilePIN.clearUnlocked(left) }
         show(id, in: window, locked: locked)
         if old != nil {
             Diagnostics.log(.storage, "Switched to profile \(Profiles.shared.number(of: id))")
@@ -66,6 +69,8 @@ enum ProfileSwitch {
         // Before the browser is made, so the phone remote it attaches to sends nothing of it.
         ProfileLockState.isLocked = locked
         ProfileContext.activate(id)
+        // Open and unlocked: a launch within Lock After opens it again without the PIN.
+        if !locked, Profiles.shared.list.profile(id)?.hasPIN == true { ProfilePIN.markUnlocked(id) }
         let browser = BrowserViewController()
         window.rootViewController = browser
         if locked {

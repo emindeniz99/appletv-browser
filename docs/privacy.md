@@ -330,8 +330,11 @@ Apple TVs that sync delete their copy at once and keep nothing
 A paired phone is not a profile's owner: while the active profile has a
 PIN, each phone session starts locked and gets nothing of the profile (no
 page, tabs, titles or favorites) until the PIN is typed on that phone,
-which unlocks that session only; switching profiles, Lock After and the
-TV's sleep lock every session again ([`remote.md`](remote.md#profiles)).
+which unlocks that session, and the TV too when the TV waits for the same
+PIN, but no other session; switching profiles, Lock After and the TV's
+sleep lock every session again ([`remote.md`](remote.md#profiles)).
+A phone that knows the PIN could already type it on the TV's pad, so this
+gives a phone nothing it did not have.
 
 Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
 per-site choices, block list choices, userscripts and extensions are its
@@ -387,6 +390,15 @@ settings are stored as they are without a PIN
   twice as long after each further one, up to 15 minutes.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
+- A pattern (2026-11-15) is kept, counted and forgotten the same way: the
+  Keychain keeps a salted hash of its steps, never the steps. The screen
+  shows dots only, so someone watching it learns nothing; someone watching
+  the thumb on the remote can. A 4-step pattern has 256 choices, so it is
+  easier to guess than a PIN ([`design/profiles.md`](design/profiles.md#the-pattern)).
+- A launch within Lock After of the last unlock opens the profile without
+  its PIN, as a return from the background does; after the Apple TV
+  restarted or slept it always asks. The time of that unlock is in the
+  PIN's Keychain item ([`storage.md`](storage.md#the-pin-verifier)).
 - A profile the app opens by itself, the default one after the open
   profile was deleted or the open one again after a restore, opens behind
   the locked picker when it has a PIN nobody typed (`ProfileOpening`):

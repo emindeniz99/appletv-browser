@@ -18,6 +18,7 @@ type Ask = { title: string; text: string; run: () => void };
 const KIND_NAMES: Record<string, Key> = {
   zoom: 'libKindZoom', strict: 'libKindStrict', referrer: 'libKindReferrer', tabSwitch: 'libKindTabSwitch',
   fullScreen: 'libKindFullScreen', videoStart: 'libKindVideoStart', clickThrough: 'libKindClickThrough',
+  redirects: 'libKindRedirects',
   blockingOff: 'libKindBlockingOff', bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept',
   siteRules: 'libKindSiteRules',
 };

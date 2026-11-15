@@ -7,7 +7,7 @@
 //  request as, Dark Pages, the reading choices (`ReadingOptions`), the pointer mode a page opens
 //  in, autoplay, pop-ups, JavaScript, Strict Security, the referrer, what media does on a tab
 //  switch, which player a full-screen request opens, whether a started video opens the native
-//  player and Let Clicks Through.
+//  player, Let Clicks Through and Automatic Redirects.
 //  Every field left nil follows Settings. A site is a host without "www." and covers its
 //  subdomains, as the per-site switches do; a subdomain's own choice wins over its site's.
 //  Kept in UserDefaults within their share of the defaults budget, most recently changed first.
@@ -98,13 +98,15 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var videoStart: VideoStart?
     /// Let Clicks Through (`ClickCatchers`) on or off; nil follows Settings.
     public var clickThrough: Bool?
+    /// Automatic Redirects (`RedirectGuard`): Block or Allow; nil follows Settings.
+    public var redirects: SiteRedirects?
 
     public init(
         site: String, requestAs: UserAgentMode? = nil, dark: DarkPages? = nil, pointer: SitePointerMode? = nil,
         autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil, fullScreen: FullScreenPlayer? = nil,
-        videoStart: VideoStart? = nil, clickThrough: Bool? = nil
+        videoStart: VideoStart? = nil, clickThrough: Bool? = nil, redirects: SiteRedirects? = nil
     ) {
         self.site = site.lowercased()
         self.requestAs = requestAs
@@ -123,6 +125,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.fullScreen = fullScreen
         self.videoStart = videoStart
         self.clickThrough = clickThrough
+        self.redirects = redirects
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -143,6 +146,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case fullScreen = "v"
         case videoStart = "n"
         case clickThrough = "c"
+        case redirects = "e"
     }
 
     /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
@@ -173,6 +177,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         fullScreen = Self.choice(c, .fullScreen)
         videoStart = Self.choice(c, .videoStart)
         clickThrough = try c.decodeIfPresent(Bool.self, forKey: .clickThrough)
+        redirects = Self.choice(c, .redirects)
     }
 
     /// One of the record's named choices, or nil (Default) when it is missing or not one this
@@ -200,6 +205,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
             && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
             && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
             && copy.tabSwitch == nil && copy.fullScreen == nil && copy.videoStart == nil && copy.clickThrough == nil
+            && copy.redirects == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -247,6 +253,9 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     /// Whether the site's invisible click-catching layers let clicks through.
     public func clicksThrough(settings: Bool) -> Bool { clickThrough ?? settings }
+
+    /// Whether the site's pages stop automatic redirects to other sites.
+    public func blocksRedirects(settings: Bool) -> Bool { SiteRedirects.blocks(site: redirects, settings: settings) }
 }
 
 /// Every site's choices, most recently changed first, kept to their share of the defaults budget:
@@ -313,6 +322,7 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.fullScreen = result.fullScreen ?? entry.fullScreen
             result.videoStart = result.videoStart ?? entry.videoStart
             result.clickThrough = result.clickThrough ?? entry.clickThrough
+            result.redirects = result.redirects ?? entry.redirects
         }
         return result
     }
@@ -341,7 +351,8 @@ public enum WebsiteSettingsIndex {
     /// What a site has set, for the list's subtitle.
     public enum Kind: String, CaseIterable, Comparable, Sendable {
         case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
-        case javaScript, strict, referrer, tabSwitch, fullScreen, videoStart, clickThrough, blockingOff, bannersOff
+        case javaScript, strict, referrer, tabSwitch, fullScreen, videoStart, clickThrough, redirects, blockingOff
+        case bannersOff
         case parametersKept, siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -389,6 +400,7 @@ public enum WebsiteSettingsIndex {
             if entry.fullScreen != nil { set.insert(.fullScreen) }
             if entry.videoStart != nil { set.insert(.videoStart) }
             if entry.clickThrough != nil { set.insert(.clickThrough) }
+            if entry.redirects != nil { set.insert(.redirects) }
             kinds[entry.site, default: []].formUnion(set)
         }
         add(zooms, .zoom)

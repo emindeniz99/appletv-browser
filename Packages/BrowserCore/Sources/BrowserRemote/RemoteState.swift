@@ -181,15 +181,24 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
 
         public var profile: String
+        /// Digits or pattern steps entered, never which.
         public var digits: Int
         public var step: Step
         public var msg: Message?
+        /// `pattern` for a direction pattern, whose pad has arrows; absent for a PIN.
+        public var kind: String?
+        /// A pattern's length, the dots to draw (4 to 6); absent for a PIN, which has 4.
+        public var of: Int?
 
-        public init(profile: String, digits: Int, step: Step, msg: Message? = nil) {
+        public init(
+            profile: String, digits: Int, step: Step, msg: Message? = nil, pattern length: Int? = nil
+        ) {
             self.profile = profile
             self.digits = digits
             self.step = step
             self.msg = msg
+            self.kind = length == nil ? nil : "pattern"
+            self.of = length
         }
     }
 

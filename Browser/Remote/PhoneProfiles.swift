@@ -66,7 +66,7 @@ final class PhoneProfiles {
         case .refused(let refusal):
             return notice(refusal.rawValue, to: client)
         case .needsPIN(let id):
-            return reply(["t": "prof", "op": "pin", "id": id], client)
+            return askPIN(id, client)
         case .allowed:
             break
         }
@@ -134,6 +134,18 @@ final class PhoneProfiles {
 
     // MARK: The PIN
 
+    /// Asks the phone for profile `id`'s PIN, or its pattern with the pattern's length, on the
+    /// phone's own pad; `msg` says why it asks again.
+    private func askPIN(_ id: String, _ client: Int, msg: String? = nil) {
+        var message: [String: any Sendable] = ["t": "prof", "op": "pin", "id": id]
+        if let msg { message["msg"] = msg }
+        if let lock = ProfilePIN.lock(of: id), lock.kind == .pattern {
+            message["kind"] = "pattern"
+            message["of"] = lock.length
+        }
+        reply(message, client)
+    }
+
     /// The PIN of `id` from the phone's pad. The right one lets this session act on the profile;
     /// a wrong one counts as on the TV's pad, and a wait is a wait.
     private func unlock(_ id: String, pin: String, from client: Int) {
@@ -145,7 +157,7 @@ final class PhoneProfiles {
             return reply(["t": "prof", "op": "unlocked", "id": id], client)
         }
         if ProfilePIN.waitRemaining(for: id) != nil {
-            return reply(["t": "prof", "op": "pin", "id": id, "msg": "wait"], client)
+            return askPIN(id, client, msg: "wait")
         }
         switch ProfilePIN.check(pin, for: id) {
         case .right:
@@ -153,9 +165,9 @@ final class PhoneProfiles {
             Diagnostics.log(.remote, "A phone typed the PIN of \(ProfileManagement.logName(id, in: profiles.list))")
             reply(["t": "prof", "op": "unlocked", "id": id], client)
         case .wrong(let wait):
-            reply(["t": "prof", "op": "pin", "id": id, "msg": wait == nil ? "wrong" : "wait"], client)
+            askPIN(id, client, msg: wait == nil ? "wrong" : "wait")
         case .waiting:
-            reply(["t": "prof", "op": "pin", "id": id, "msg": "wait"], client)
+            askPIN(id, client, msg: "wait")
         }
     }
 

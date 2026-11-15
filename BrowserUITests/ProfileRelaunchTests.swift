@@ -1,0 +1,48 @@
+//
+//  ProfileRelaunchTests.swift
+//  BrowserUITests
+//
+//  A recent unlock survives a relaunch (docs/design/profiles.md, Coming back): tvOS ends apps in
+//  the background often, and a launch that always asked for the PIN made it the most common
+//  screen. In an extension of `ProfileTests`, for its helpers. Restarts and sleeps of the Apple TV
+//  cannot happen in a simulator; `ProfileRelaunchTests` in BrowserCore covers them.
+//
+
+import XCTest
+
+extension ProfileTests {
+    /// A profile with a PIN, opened unlocked and then ended (as tvOS ends a background app), opens
+    /// again without its PIN at the next normal launch, within Lock After. Past Lock After
+    /// (`-WBProfileLockSeconds 2`) the same launch shows the picker on its card, and its pages show
+    /// only after the PIN. The PIN is removed again however the test ends.
+    @MainActor
+    func testRecentUnlockSurvivesARelaunch() {
+        // A launch first: the first launch after an install deletes the Keychain items of profiles.
+        launch(profile: Self.beta).terminate()
+        addTeardownBlock { @MainActor in
+            self.launch(profile: Self.beta, arguments: ["-WBProfilePIN", "none"]).terminate()
+        }
+        var app = launch(profile: Self.beta, arguments: ["-WBProfilePIN", "1357"])
+        expectFocus(app, on: "start.first", "the profile's start page, opened by the test flag", timeout: 10)
+        // To the background, as before tvOS ends an app, then ended.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.terminate()
+
+        // A normal launch: the profile used last, unlocked a few seconds ago.
+        app = launch(profile: nil)
+        expectFocus(app, on: "start.first", "the start page without the PIN, within Lock After", timeout: 10)
+        XCTAssertFalse(
+            app.descendants(matching: .any)["profiles.card.\(Self.beta)"].exists, "the picker came up anyway")
+        app.terminate()
+
+        // Past Lock After: the picker, on the profile's own card, and the PIN opens it.
+        Thread.sleep(forTimeInterval: 4)
+        app = launch(profile: nil, arguments: ["-WBProfileLockSeconds", "2"])
+        expectFocus(app, on: "profiles.card.\(Self.beta)", "the picker past Lock After, on the profile's card", timeout: 10)
+        XCUIRemote.shared.press(.select)
+        typePIN(app, "1357")
+        expectFocus(app, on: "start.first", "the start page after the PIN", timeout: 10)
+        app.terminate()
+    }
+}

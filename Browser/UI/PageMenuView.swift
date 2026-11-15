@@ -41,6 +41,17 @@ struct PageMenuState {
     var requestsDesktop: Bool
     /// The Pointer Mode the site's pages get: its own, else what Default gives.
     var pointer: SitePointerMode
+    /// What the page offers right now, above Zoom (`PageOffer`): the site's Skip Intro and Next
+    /// Episode, a stopped redirect, Open in YouTube, Open in Infuse.
+    var offers: [PageOfferRow] = []
+}
+
+/// One row the page offers, as the menu draws it.
+struct PageOfferRow: Equatable {
+    var offer: PageOffer
+    var title: String
+    var subtitle: String?
+    var symbol: String
 }
 
 @Observable
@@ -216,6 +227,13 @@ struct PageMenuView: View {
     // MARK: Rows
 
     @ViewBuilder private var rows: some View {
+        // What the page offers comes first, over the eleven rows, which keep their order under it.
+        if !state.offers.isEmpty {
+            ForEach(state.offers, id: \.offer) { row in
+                offerRow(row)
+            }
+            divider
+        }
         zoomRow
         divider
         row(
@@ -241,6 +259,21 @@ struct PageMenuView: View {
         submenuRow(.pointerMode, "Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName)
         divider
         row(.siteSettings, "Website Settings", "gearshape", disclosure: true)
+    }
+
+    /// A row the page offers: it does its one thing and closes the menu.
+    private func offerRow(_ row: PageOfferRow) -> some View {
+        let action = BrowserAction.offer(row.offer)
+        return Button {
+            onAction(action)
+        } label: {
+            rowLabel(LocalizedStringKey(row.title), row.symbol, subtitle: row.subtitle)
+        }
+        .buttonStyle(PageMenuRowStyle())
+        .focused($focus, equals: .action(action))
+        .accessibilityLabel(Text(verbatim: row.title))
+        .accessibilityValue(row.subtitle.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
+        .accessibilityIdentifier("page.\(action.identifier)")
     }
 
     /// Smaller, the level, larger. Select on the level goes back to Default Page Zoom; it says

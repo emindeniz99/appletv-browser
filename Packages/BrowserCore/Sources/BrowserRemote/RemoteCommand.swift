@@ -76,9 +76,11 @@ public enum RemoteCommand: Sendable, Equatable {
     /// A test agent's request (`AgentRequest`); only with agent access.
     case agent(AgentRequest)
 
-    /// The PIN pad's keys: one digit (0–9), delete the last one, or cancel the pad.
+    /// The PIN pad's keys: one digit (0–9), one pattern step (`U`, `D`, `L` or `R`), delete the
+    /// last one, or cancel the pad.
     public enum PinKey: Sendable, Equatable {
         case digit(Int)
+        case step(String)
         case delete
         case cancel
     }
@@ -246,13 +248,19 @@ public enum RemoteCommand: Sendable, Equatable {
                 self = .siteSetting(setting, value: value)
             }
         case "pin":
-            // Exactly one key per message: a digit, `delete: true` or `cancel: true`.
+            // Exactly one key per message: a digit, a pattern step (`dir`), `delete: true` or
+            // `cancel: true`.
             let digit = message["digit"]
-            let keys = [digit != nil, message["delete"] != nil, message["cancel"] != nil].filter { $0 }.count
+            let step = message["dir"]
+            let keys = [digit != nil, step != nil, message["delete"] != nil, message["cancel"] != nil]
+                .filter { $0 }.count
             guard keys == 1 else { return nil }
             if digit != nil {
                 guard let digit = Self.integer(digit), (0...9).contains(digit) else { return nil }
                 self = .pin(.digit(digit))
+            } else if step != nil {
+                guard let step = step as? String, ["U", "D", "L", "R"].contains(step) else { return nil }
+                self = .pin(.step(step))
             } else if Self.isTrue(message["delete"]) {
                 self = .pin(.delete)
             } else if Self.isTrue(message["cancel"]) {

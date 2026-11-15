@@ -403,6 +403,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; 
 .pin-message { min-height: 1.3em; color: var(--warn); font-weight: 600; text-align: center; }
 .pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 14px 26px; justify-content: center; }
 .pin-key { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pattern-keys { display: grid; grid-template-columns: repeat(3, 64px); grid-template-areas: ". up ." "left . right" ". down del"; gap: 14px 26px; justify-content: center; }
 
 /* Short screens (an iPhone SE, Safari's bars showing): the same parts, tighter. */
 /* Back Up and Restore (Backup.tsx) */

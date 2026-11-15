@@ -55,6 +55,8 @@ explicit App ID and has no lock.
   back after Lock After (30 minutes by default) or, with Ask at Launch on,
   after the TV slept, which the app tells by the wall clock running on while
   the system's uptime stood still (`ProfileLock`); not yet seen on the TV.
+  A cold launch honours Lock After as well, and always asks after a restart
+  or a sleep ([Coming back](#coming-back), 2026-11-15).
 - **The phone** (step 6): the state carries the active profile, the
   profiles (id, name, symbol, colour; Guest last, never whether one has a
   PIN) and, while the TV shows its pad, `pin` with the digit count; the
@@ -248,8 +250,11 @@ profile), the app opens on the picker instead of the restored tabs:
   (name, avatar, PIN) and, for a profile other than the default, Delete.
 - Menu on the picker at launch leaves the app (tvOS's Home); there is
   nothing behind it.
-- With Ask at Launch off the app opens the last profile, unless that one
-  has a PIN, which always asks.
+- With Ask at Launch off the app opens the last profile. One with a PIN
+  asks for it, unless it was unlocked within Lock After and the Apple TV
+  has neither restarted nor slept since ([Coming back](#coming-back)).
+  With Ask at Launch on the picker comes up either way, and a card with a
+  PIN asks for it.
 
 ### In the menu
 
@@ -267,6 +272,39 @@ long, a profile with a PIN shows the picker again with its own card
 focused, its pages hidden behind it. A profile without a PIN just comes
 back. The privacy cover the private tabs use already hides the page in
 the app switcher; the same cover stays up until the PIN is right.
+
+**A cold launch honours Lock After too** (2026-11-15). tvOS often ends an
+app in the background, and before this every launch asked for the PIN, even
+a minute after it was typed. Now the PIN's Keychain item keeps the last
+moment the profile was open and unlocked: when the right PIN opens or
+unlocks it, and when the app leaves the front with it unlocked. It is
+removed when the profile locks or is left for another one. At launch
+(`ProfileRelaunch` in BrowserCore) the profile opens without the PIN only
+when all of these hold:
+
+- the stamp is younger than Lock After (Never: any age);
+- the Apple TV has not restarted since;
+- the Apple TV has not slept since.
+
+tvOS tells an app neither a restart nor a sleep: when the TV sleeps, the
+app only goes to the background, as for the Home button. Two documented
+clocks tell afterwards. `mach_continuous_time` runs on while the device
+sleeps and starts again at a restart; `systemUptime` stops while it sleeps.
+On one boot the continuous clock moves as far as the wall clock, so a gap
+of a minute or more between them (or a continuous clock below the stamp's)
+counts as a restart; a clock set by more than a minute counts as one too,
+and asks. The continuous clock minus the uptime is time asleep: a minute
+or more counts as a sleep. The boot session id (`kern.bootsessionuuid`) is
+not used: Apple says it was never API, and iOS 18 stopped answering it
+([Apple forums](https://developer.apple.com/forums/thread/774658)).
+
+Why a sleep asks: a TV goes to sleep when it is turned off or left alone,
+which is when the person at it may change. A return from the background
+after a sleep still follows the owner's answer 8 (it asks after a sleep
+only with Ask at Launch on); a cold launch after a sleep always asks. A
+launch that asked before this change still asks, so nothing got weaker.
+Ask at Launch, Guest and private tabs are unchanged: Guest is never the
+profile a launch opens, and private tabs end with the app.
 
 ## The PIN
 
@@ -312,11 +350,79 @@ network readable, and only a paired phone can send it. The same attempt
 count and waits apply. The phone never learns whether a profile has a PIN
 until the TV asks.
 
+One PIN is enough (2026-11-15). When the profile locked after Lock After,
+the TV shows its locked picker and every phone session locks too. The right
+PIN on a phone's own lock screen then unlocks that session and the TV with
+it, and finishes the TV's pad if someone opened it for that profile. Before,
+it unlocked only the phone session, and the phone had to type the PIN again
+on the TV's pad. A TV pad for another profile stays, and so does the lock.
+Other phone sessions stay locked until they type the PIN.
+
 Agent access (`-WBAgentAccess`) can read the picker and press its cards,
 but the pad's dots carry no digit, and the probe flags never set a PIN.
 A test launch takes `-WBProfile <id>` to open a profile without the
 picker; like the other flags it comes only from a Mac that can launch the
 app (testing.md, Launch flags).
+
+### The pattern
+
+Owner, 2026-11-15, from option 4 of
+[`research/2026-11-15-pin-entry-and-clickpad-touch.md`](../research/2026-11-15-pin-entry-and-clickpad-touch.md).
+A profile's lock can be a direction pattern instead of the PIN. Edit
+Profile offers Set PIN and Set Pattern; a locked profile offers Change,
+Use a Pattern Instead (or Use a PIN Instead) and Remove. Each asks for the
+lock the profile has first. Setting a lock stays on the TV: the phone
+never sets one and never learns which kind a profile has until it is
+asked for it.
+
+- **Length:** 4, 5 or 6 steps, chosen before the pattern is entered; 4
+  is first (the owner's pick). The choice says that a shorter pattern is
+  easier to guess. The pattern is entered twice.
+- **Entering it on the TV:** a click on the ring's edge (an arrow press)
+  and a swipe on the touch surface are one step each; one swipe is one
+  step however long it is. A swipe shorter than 150 points, or one at
+  about 45 degrees, is no step. A swipe that ends within 0.3 seconds of an
+  arrow click is the same thumb and adds nothing, so one ring press never
+  counts twice (`PatternInput`). A keyboard's arrow keys work as clicks.
+- **The screen** shows the dots filling, never a direction. The last step
+  checks at once. Back takes the last step off; with no step entered it
+  leaves the pad. Back and Menu are one button on the Siri Remote, so this
+  replaces "Menu cancels" on the pattern pad. Play/Pause also takes a step
+  off. VoiceOver hears "2 of 4 steps entered".
+- **Wrong patterns** count and wait exactly as wrong PINs do: five free,
+  then 30 seconds, doubling to 15 minutes, in the Keychain item.
+- **Stored** as the PIN is (`PINRecord`): the steps as the letters U, D,
+  L and R, salted and hashed with PBKDF2, with the kind (`k`) and the
+  length (`n`) beside them. This device only; profiles with a lock never
+  sync. Lock After at launch, and the phone's lock screen opening the TV,
+  work for a pattern as for a PIN.
+- **The phone:** wherever a pattern is asked (the lock screen, the TV's
+  pad mirrored in the PIN sheet, and the pad before an edit, delete or
+  copy), the panel shows four arrows and the pattern's dots. Its state
+  carries `kind: "pattern"` and `of` (the length) only while such a pad
+  is up.
+- **Forgotten:** as a forgotten PIN, deleting the profile is the way out.
+
+How long guessing takes, with the PIN's waits and nothing else in the way
+(computed by `PatternLock.guessingTime`, typing time left out; even odds
+means trying half of them):
+
+| Lock | Possible | Even odds after |
+| --- | --- | --- |
+| Pattern, 4 steps | 256 | 1.2 days |
+| Pattern, 5 steps | 1,024 | 5.2 days |
+| Pattern, 6 steps | 4,096 | 21 days |
+| PIN, 4 digits | 10,000 | 52 days |
+
+The first ten tries cost 930 seconds of waits together, and each try after
+that 15 minutes. The waits stay the PIN's: the lock is against the
+household, someone watching the screen learns nothing from the dots, and
+a 4-step pattern is the owner's informed choice. A longer wait for short
+patterns would also lock out the person who mistyped it.
+
+Not checked here: swipes on the real remote. XCUIRemote has no touch
+surface and the simulator gives the app no touches, so the swipe rules are
+unit-tested only, until the TV run.
 
 ### Forgotten PIN
 
