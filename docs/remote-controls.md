@@ -510,5 +510,7 @@ clickpad's left or right edge jumps 10 s back or ahead.
   video; Play/Pause twice raises the toolbar over page media; a Play/Pause
   of 0.6 s or more is a hold; Siri's and Control Center's skip commands
   are untouched (WebKit's Now Playing player for page media, AVKit in the
-  native player; C18 is still open). The phone remote's skip is its own
-  (`PhoneRemoteScripts`).
+  native player; C18 is still open). The phone remote's skip follows the
+  same `MediaSeek` rule: over a page video it reads where the video stands
+  and seeks to `MediaSeek.target` (`PhoneMediaScript`), and in the native
+  player it is the player's own skip.

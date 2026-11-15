@@ -1242,7 +1242,8 @@ final class PhoneRemote {
         if let player = browser.nativePlayer?.controller.player {
             switch media {
             case .toggle: if player.rate == 0 { player.play() } else { player.pause() }
-            case .skip(let seconds): seek(player, to: player.currentTime().seconds + seconds)
+            // Within what the item can reach, as the native player's own skip buttons.
+            case .skip(let seconds): browser.nativePlayer?.skip(by: seconds)
             case .seek(let seconds): seek(player, to: seconds)
             }
             return
@@ -1250,7 +1251,20 @@ final class PhoneRemote {
         // The tab whose media plays: the shown one, or one playing behind it (Keep Playing).
         guard pageMedia != nil, let tab = browser.mediaTab else { return notice("no-media", to: client) }
         Task {
-            let json = await tab.evaluateIsolated(PhoneRemoteScripts.media(media))
+            let json: String?
+            switch media {
+            case .toggle: json = await tab.evaluateIsolated(PhoneMediaScript.toggle)
+            case .seek(let seconds): json = await tab.evaluateIsolated(PhoneMediaScript.seek(to: seconds))
+            case .skip(let seconds):
+                // The TV's skip rule (`MediaSeek.target`): to the end at most, inside a live
+                // stream's seekable range, and no seek at all when the video cannot go that way.
+                let state = await tab.evaluateIsolated(PhoneMediaScript.state)
+                if let target = PhoneMediaScript.skipTarget(state, by: seconds) {
+                    json = await tab.evaluateIsolated(PhoneMediaScript.seek(to: target))
+                } else {
+                    json = state
+                }
+            }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
             self.schedulePublish()
         }
@@ -1293,7 +1307,7 @@ final class PhoneRemote {
         }
         isReadingPageMedia = true
         Task {
-            let json = await tab.evaluateIsolated(PhoneRemoteScripts.mediaState)
+            let json = await tab.evaluateIsolated(PhoneMediaScript.state)
             self.isReadingPageMedia = false
             guard tab === self.browser?.mediaTab else { return }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
@@ -1413,44 +1427,17 @@ extension PhoneRemote {
     }
 }
 
-/// The page's main video for Now Playing: the largest playing one, else the largest one with
-/// data. Run in the isolated world, so the page's own scripts cannot answer for it.
+/// The answer of the page's Now Playing scripts (`PhoneMediaScript`, run in the isolated world)
+/// as the phone's state carries it.
 enum PhoneRemoteScripts {
-    private static func script(_ command: String) -> String {
-        """
-        (function(){
-          var all = Array.prototype.slice.call(document.querySelectorAll('video'));
-          function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
-          var playing = all.filter(function (v) { return !v.paused && !v.ended; });
-          var pool = playing.length ? playing : all.filter(function (v) { return v.readyState > 0 && area(v) > 0; });
-          if (!pool.length) { return ''; }
-          pool.sort(function (a, b) { return area(b) - area(a); });
-          var v = pool[0];
-          \(command)
-          return JSON.stringify({t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : null,
-                                 p: !v.paused && !v.ended, r: v.playbackRate || 1});
-        })();
-        """
-    }
-
-    static let mediaState = script("")
-
-    static func media(_ command: RemoteCommand.Media) -> String {
-        switch command {
-        case .toggle: script("if (v.paused || v.ended) { v.play(); } else { v.pause(); }")
-        case .skip(let seconds): script("v.currentTime = Math.max(0, v.currentTime + (\(seconds)));")
-        case .seek(let seconds): script("v.currentTime = \(seconds);")
-        }
-    }
-
     static func decode(_ json: String?, title: String) -> RemoteState.Media? {
         guard let json, let data = json.data(using: .utf8),
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let time = object["t"] as? Double
+            let time = object["time"] as? Double
         else { return nil }
         return RemoteState.Media(
-            title: title, playing: object["p"] as? Bool ?? false, time: time, duration: object["d"] as? Double,
-            rate: object["r"] as? Double ?? 1, native: false)
+            title: title, playing: object["playing"] as? Bool ?? false, time: time,
+            duration: object["duration"] as? Double, rate: object["rate"] as? Double ?? 1, native: false)
     }
 }
 

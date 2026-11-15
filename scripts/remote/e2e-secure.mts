@@ -56,6 +56,7 @@ import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { checkEditAddress } from './e2e-address.mts';
+import { group } from './e2e-panel.mts';
 import { bundleID } from '../bundle-id.mts';
 import { cleanUp } from './e2e-secure-cleanup.mts';
 
@@ -753,35 +754,35 @@ timing.section('secure transport');
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await expectNoGuide();
     await pressMenu(page, 'secure transport');
-    await checkProfiles(page);
+    await group(check, 'profiles on the phone', () => checkProfiles(page));
     timing.section('profiles on the phone');
-    await checkManage({ page, watcher, check });
-    await checkBookmarks(page);
+    await group(check, 'managing profiles', () => checkManage({ page, watcher, check }));
+    await group(check, 'bookmarks', () => checkBookmarks(page));
     timing.section('the address from the phone');
-    await checkEditAddress({ page, watcher, check, origin: loaderOrigin });
+    await group(check, 'the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
     if (!quick) {
       timing.section('the Library');
-      await checkLibrary({ page, watcher, check, origin: loaderOrigin });
+      await group(check, 'the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
       timing.section('Settings on the phone');
-      await checkSettings({ page, watcher, check, origin: loaderOrigin });
+      await group(check, 'Settings on the phone', () => checkSettings({ page, watcher, check, origin: loaderOrigin }));
       timing.section('Add-ons on the phone');
-      await checkAddOns({ page, watcher, check, root, work, sim: sim! });
+      await group(check, 'Add-ons on the phone', () => checkAddOns({ page, watcher, check, root, work, sim: sim! }));
       timing.section('My Filters on the phone');
-      await checkFilters({ page, watcher, check, sim: sim! });
+      await group(check, 'My Filters on the phone', () => checkFilters({ page, watcher, check, sim: sim! }));
       timing.section('subtitles from the phone');
       const server = await startTestServer(root);
       check('the test server answers, for the subtitle check\'s video', !!server);
       if (server) {
         try {
-          await checkSubtitles({ page, watcher, check, act, testServer: server.origin });
+          await group(check, 'subtitles from the phone', () => checkSubtitles({ page, watcher, check, act, testServer: server.origin }));
         } finally {
           server.stop();
         }
       }
       timing.section('Send to Phone and Diagnostics');
-      await checkSendToPhone({ page, watcher, check, act, sim, bundle, tvLog });
+      await group(check, 'Send to Phone and Diagnostics', () => checkSendToPhone({ page, watcher, check, act, sim, bundle, tvLog }));
     }
-    await checkOpenOnTV(page);
+    await group(check, 'Open on TV', () => checkOpenOnTV(page));
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
     await page.reload();
@@ -850,7 +851,7 @@ timing.section('own copy');
     // Not in the quick tier: the scroll strip, "Not protected" with This Network, Add to Home Screen.
     if (!quick) {
       timing.section('own copy: more');
-      await checkScrollStrip(page);
+      await group(check, 'the scroll strip', () => checkScrollStrip(page));
 
       // 5a. "Not protected" closes for good on this phone (owner: seeing it once is enough), also
       //     after a reload, and comes back when the TV goes from Shared back to Home.
@@ -1017,7 +1018,7 @@ timing.section('backup and restore');
 //     must not hold, and in a test profile the same panel restores it with Replace; the TV then has
 //     them there. A foreign file and a large one (the upload's speed) go first. The app is launched
 //     in each profile, and in the default one again for the checks after this.
-if (!quick) await checkBackupRestore();
+if (!quick) await group(check, 'Back Up and Restore', checkBackupRestore);
 
 async function checkBackupRestore() {
   watcher.close();
@@ -1242,7 +1243,7 @@ timing.section('PIN lock');
   check('controls from the unlocked panel work: its new tab opens on the TV', !!open && !!more,
     `${before} -> ${phone.state?.tabs.length}`);
   // Unlocked to use the profile is not unlocked to change it: an edit asks for the PIN again.
-  await checkManagePIN({ page, watcher: phone, check, id: 'e2e5ec00', pin: '1234' });
+  await group(check, 'a profile edit asks for the PIN', () => checkManagePIN({ page, watcher: phone, check, id: 'e2e5ec00', pin: '1234' }));
   page.close();
   phone.close();
 

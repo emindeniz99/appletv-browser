@@ -24,6 +24,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { Message } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
+import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
 
 interface Script { id: string; name: string; on: boolean; edited: boolean }
 interface Site { site: string; css: string; hidden: { id: string; sel: string }[] }
@@ -95,11 +96,8 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     return value;
   };
   const ours = (l: List) => l.scripts.find((script) => script.name === 'WB Phone Sample');
-  const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
-  const typeInto = (selector: string, text: string) => page.run(`const el = $live(${JSON.stringify(selector)});
-    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(text)});
-    el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((done) => setTimeout(done, 100)); return true;`);
+  const click = (selector: string) => panelClick(page, selector);
+  const typeInto = (selector: string, text: string) => panelType(page, selector, text);
   const confirm = async () => {
     await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
     await click('[role=alertdialog] .btn.danger');
