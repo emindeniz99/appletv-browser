@@ -488,7 +488,27 @@ Apple TV and pushed before the next starts. Open bugs
       Left: device checklist 69 and 70 on the TV. The simulators have
       no WebGPU adapter (Safari on the iOS simulator neither), so only
       the TV can say whether it draws.
-    Next: a blocked page says so (C25). The stage 7 picks on the TV wait for the
+    Running (owner, 2026-11-15, "make it parallel"):
+    - A blocked page says so, naming the list, with Allow This Website
+      (C25, `feat/blocked-page-says-so`).
+    - PDF links: a PDFKit probe, then a native reader if it works (API
+      #10 and C47, `feat/pdf-reader`).
+    - Remote input: taps do nothing over a playing page video (owner:
+      yes), Tap to Click in the toolbar, sidebar, menus and panels too
+      (owner asked; the PIN and pattern pads stay press only until the
+      owner says), and a double press of Play/Pause raises the toolbar
+      while page media plays (owner: start; the bug's design C)
+      (`feat/remote-input-round2`).
+    - A return from the background after the TV slept asks for the lock
+      too (owner: yes; `fix/sleep-asks-on-return`).
+    - Share: Open in Infuse and Open in YouTube move from the page
+      menu's offers area to Share, which gets groups and a better QR
+      screen. tvOS has no share sheet and no AirDrop for apps
+      (`ShareLink` and `UIActivityViewController` are unavailable on
+      tvOS 27.2) (owner's idea; `feat/share-open-in`).
+    - The TV checks of today's merges, on the owner's TV while it is
+      idle (device checklist 22b, 66 to 70, Infuse and YouTube if
+      installed). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
