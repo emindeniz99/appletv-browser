@@ -54,17 +54,26 @@ The sidebar.
   `-WBAppearance` still picks one for a launch, and the Top Shelf's
   pictures stay Dark.
 
-Checked: the package tests of the branch (ChromeContrastTests,
-PillInkTests, ToolbarDrawingTests, PageMenuSizeTests, DesignOptionsTests,
-TeachingHintsTests, DesignTokensTests and the toolbar and sidebar suites),
-the scripts' lint tests, `mise run lint`, a Debug simulator build, and
-before and after screenshots of the chrome in Light and Dark, English and
-Turkish, at the default size and Accessibility XXXL, with Increase
-Contrast and Reduce Transparency, in the tvOS 27.2 simulator. Not checked:
-the TV, VoiceOver (the simulator has none), the UI test classes, the
-phone remote's e2e tiers, and Light on every screen outside the chrome
-beyond part A's check.
+- **After main's stage 6d and native-player merges**, the old menu's
+  exemption left the tokens lint, and the Design Options rows and keys are
+  left out of the phone's settings catalog as TV only.
+- **With Light on**, the window holds its appearance while the app is in
+  the background: the system's other-appearance snapshot redraw had left
+  the start page with nothing focused on the way back.
 
-Commits: `585672a`, `e8ed6c9`, `c2f16d4`, `249d63d`, the docs commit that
-adds this file (`53c3ce0`), `98b1901` and its docs commit, and the commit
-that turns Light on, the branch's last.
+Checked: `mise run test` (1,472 tests in 258 suites, and 92, 261 and 33 in
+the other packages), the scripts' lint tests, `mise run lint`, a Debug
+simulator build, SidebarTests (9) and LinkModeTests (19), FocusTransitions
+(62 of 63 in one run on the final head; `testErrorScreenHoldsFocus`
+failed there and passed alone), the phone remote's quick tier (62/62 and
+61/61 on a clean install), and before and after
+screenshots of the chrome in Light and Dark, English and Turkish, at the
+default size and Accessibility XXXL, with Increase Contrast and Reduce
+Transparency, in the tvOS 27.2 simulator. Not checked: the TV, VoiceOver
+(the simulator has none), the other UI test classes, the full e2e and
+e2e-secure tiers.
+
+Commits: `585672a`, `e8ed6c9`, `c2f16d4`, `249d63d`, `53c3ce0`, `98b1901`,
+`9144e43`, `2e4736f`, the merges of main and the fixes after them, this
+file's last docs commit, and the commit that turns Light on, the branch's
+last.
