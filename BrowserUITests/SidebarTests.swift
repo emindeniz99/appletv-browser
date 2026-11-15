@@ -188,7 +188,78 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertEqual(cell(app, "sidebar.tab").frame.width, 450, accuracy: 2, "the narrow row is not 450 pt")
     }
 
+    /// Twenty tabs, the current one the last: the sidebar opens on its row, scrolled into view. The
+    /// list builds only the rows near the screen, so the row did not exist when focus was asked for
+    /// and focus fell back to the switch
+    /// (docs/bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md).
+    @MainActor
+    func testOpensOnAFarCurrentTabRow() {
+        let app = launch(tabs: 20)
+        openSidebarFromStartPage(app)
+        expectFocusOnCurrentRow(app, "the Tabs side")
+    }
+
+    /// The same on the Private side: twenty private tabs, the current one the last.
+    @MainActor
+    func testOpensOnAFarCurrentPrivateTabRow() {
+        let app = launch(tabs: 20, arguments: ["-WBTestPrivate", "YES"])
+        openSidebarFromStartPage(app)
+        XCTAssertTrue(app.buttons["sidebar.side.private"].isSelected, "the sidebar did not open on the Private side")
+        expectFocusOnCurrentRow(app, "the Private side")
+    }
+
     // MARK: Helpers
+
+    /// `count` tabs (`-WBTestTabs`): the test server's /find page, then start pages, the last one
+    /// current, so the app opens on a start page.
+    @MainActor
+    private func launch(tabs count: Int, arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", "wide", "-WBTestTabs",
+                String(count),
+            ] + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + "/find"]
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        expectFocus(app, on: "start.first", "the current tab's start page after launch", timeout: 10)
+        return app
+    }
+
+    /// Over the start page: Play/Pause to the toolbar, then again to the sidebar.
+    @MainActor
+    private func openSidebarFromStartPage(_ app: XCUIApplication) {
+        ToolbarPath.raise(app)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(app.buttons["sidebar.newTab"].waitForExistence(timeout: 5), "Play/Pause opened no sidebar")
+    }
+
+    /// Focus is on the current tab's row (marked selected), which is the last row and on screen.
+    @MainActor
+    private func expectFocusOnCurrentRow(
+        _ app: XCUIApplication, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let rows = app.buttons.matching(identifier: "sidebar.tab")
+        let current = rows.matching(NSPredicate(format: "selected == true")).firstMatch
+        var focused = false
+        let deadline = Date().addingTimeInterval(5)
+        while !focused, Date() < deadline {
+            focused = current.exists && hasFocus(app, current)
+            if !focused { Thread.sleep(forTimeInterval: 0.25) }
+        }
+        if !focused { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertTrue(
+            focused, "focus did not open on the current tab's row on \(what): \(focusedIdentifier(app))", file: file,
+            line: line)
+        let frame = current.frame
+        XCTAssertFalse(
+            rows.allElementsBoundByIndex.contains { $0.frame.minY > frame.maxY },
+            "the focused row is not the last tab's",
+            file: file, line: line)
+        XCTAssertTrue(
+            app.windows.firstMatch.frame.contains(frame), "the current tab's row is off screen on \(what): \(frame)",
+            file: file, line: line)
+    }
 
     static let surface = "browser.surface"
 
