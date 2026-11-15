@@ -154,6 +154,10 @@ struct ProfilePickerView: View {
                         ProfileEditView(profileID: id) { _ in editing = nil }
                     }
                 }
+                // The profile editor is a list panel here too, as in Settings (DESIGN.md, Panels
+                // and Settings). Without it the picker's editor kept the system's title and a
+                // full-width form with no avatar beside it.
+                .environment(\.drawsPanelPages, true)
             }
             .onExitCommand { editing = nil }
         }
