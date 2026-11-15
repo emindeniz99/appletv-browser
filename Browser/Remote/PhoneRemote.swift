@@ -1089,7 +1089,7 @@ final class PhoneRemote {
             if browser.presentedViewController == nil {
                 if button == .menu { browser.handlePlayPause() } else { browser.raiseToolbarKeepingMedia() }
             } else if button == .menu, browser.isShowingControlsGuide {
-                // As the Siri Remote's Play/Pause: the guide closes and the toolbar comes up.
+                // As the Siri Remote's Play/Pause: the guide closes, back to Settings.
                 browser.handlePlayPause()
             } else if button == .menuHold, browser.presentedViewController === browser.nativePlayer?.controller {
                 return notice("busy", to: client)

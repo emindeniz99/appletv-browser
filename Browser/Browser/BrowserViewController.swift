@@ -1184,13 +1184,13 @@ final class BrowserViewController: UIViewController {
     /// Also what agent access's `key playpause` and the phone's Menu call (`AgentInspector`,
     /// `PhoneRemote`): the next step of the Play/Pause cycle (`ToolbarMachine`), the toolbar with
     /// focus on the address, the sidebar beside it, then the page again. Over the Remote Controls
-    /// Guide it closes the guide and takes the cycle's next step, as if the guide were not there
-    /// (owner, 2026-11-12): before this Play/Pause did nothing until the guide was closed.
+    /// Guide it closes the guide, as if the guide were not there (owner, 2026-11-12: before this
+    /// Play/Pause did nothing until the guide was closed); Settings, under it, takes no Play/Pause.
     @objc func handlePlayPause() {
         if isShowingControlsGuide {
-            PressLog.note("Play/Pause tap: closes the controls guide, then the toolbar")
+            PressLog.note("Play/Pause tap: closes the controls guide, back to Settings")
             cancelGrab()
-            dismiss(animated: true) { [weak self] in self?.stepPlayPauseCycle() }
+            closeControlsGuide()
             return
         }
         PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "toolbar" : "screen open, nothing")")
@@ -1203,19 +1203,32 @@ final class BrowserViewController: UIViewController {
         applyToolbar(toolbar.handle(.playPause(focusInToolbar: isToolbarFocused), now: now))
     }
 
-    /// The Remote Controls Guide is on top, with nothing over it.
+    /// The Remote Controls Guide is the topmost screen, with nothing over it.
     var isShowingControlsGuide: Bool {
         guard let guide = controlsGuide else { return false }
-        return presentedViewController === guide && guide.presentedViewController == nil
+        var top: UIViewController = self
+        while let next = top.presentedViewController { top = next }
+        return top === guide
     }
 
-    /// The Remote Controls Guide, from Settings > Siri Remote. The guide's own Play/Pause comes back
-    /// here (`ControlsGuideView.onPlayPause`).
-    private func presentControlsGuide() {
-        controlsGuide = presentPanel(
-            ControlsGuideView(
-                dismiss: { [weak self] in self?.dismiss(animated: true) },
+    /// The Remote Controls Guide, from Settings > Siri Remote, over Settings: Done and Back come back
+    /// to the row that opened it, as Back in Settings goes back one page and never closes Settings
+    /// (DESIGN.md). Its own Play/Pause comes back here (`ControlsGuideView.onPlayPause`).
+    private func presentControlsGuide(over settingsScreen: UIViewController) {
+        let host = UIHostingController(
+            rootView: ControlsGuideView(
+                dismiss: { [weak self] in self?.closeControlsGuide() },
                 onPlayPause: { [weak self] in self?.handlePlayPause() }))
+        host.modalPresentationStyle = .overFullScreen
+        host.modalTransitionStyle = .crossDissolve
+        host.view.backgroundColor = .clear
+        settingsScreen.present(host, animated: true)
+        controlsGuide = host
+    }
+
+    /// Closes the guide back onto the screen it was opened over.
+    private func closeControlsGuide() {
+        controlsGuide?.presentingViewController?.dismiss(animated: true)
     }
 
     /// "Press Play/Pause for the toolbar", once per profile, when the first web page has loaded with
@@ -3227,7 +3240,9 @@ final class BrowserViewController: UIViewController {
                     },
                     onClearHistory: { [weak self] in self?.clearHistory() },
                     onShowControls: { [weak self] in
-                        self?.dismiss(animated: true) { self?.presentControlsGuide() }
+                        // Over Settings, so Done and Back come back to Settings > Siri Remote.
+                        guard let settingsScreen = self?.presentedViewController else { return }
+                        self?.presentControlsGuide(over: settingsScreen)
                     },
                     onPairPhone: { [weak self] in
                         // Over Settings, so Done comes back to Settings > Phone Remote.

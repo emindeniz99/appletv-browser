@@ -1273,8 +1273,8 @@ own full-screen request (`/fullscreen?anyclick=1`) opening the native
 player, and with Site's Player leaving the page full screen, with the
 toolbar and the sidebar taking focus over it and after Back left it. The
 first page load's "Press Play/Pause for the toolbar" shows once, and the
-Remote Controls Guide (from Settings) closes on Play/Pause, the cycle's
-next step. Pages that report into their titles are read from the current
+Remote Controls Guide opens over Settings > Siri Remote, and Back and
+Play/Pause close it back onto its row. Pages that report into their titles are read from the current
 tab's row in the sidebar (`ToolbarPath.pageTitle`). For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
