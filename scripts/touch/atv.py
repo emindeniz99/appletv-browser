@@ -20,6 +20,8 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
     atv.py steps "key:play_pause:hold"            hold Play/Pause for a second (plays a page's video)
     atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
+    atv.py steps "sleep"                          put the TV to sleep; exit 1 unless it says Asleep
+    atv.py steps "wake"                           wake it; exit 1 unless it says Awake
     atv.py steps "listen:30"                     print what the TV tells keyboards about the field
                                                   for 30 s, while someone types from the iPhone
     atv.py steps "keys:merhaba dünya,expect:merhaba dünya"
@@ -49,6 +51,8 @@ from pyatv.protocols.companion import keyed_archiver
 from pyatv.protocols.companion.api import HidCommand
 from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
 from pyatv.storage.file_storage import FileStorage
+
+from atv_power import STEPS as POWER_STEPS, power_step
 
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
 CREDS = os.environ.get("WB_ATV_CREDS", os.path.expanduser("~/.config/wb-browser/pyatv.conf"))
@@ -265,6 +269,15 @@ async def run(loop, storage, steps):
                     sys.exit(1)
                 else:
                     print(f"the field holds the {len(wanted)} expected characters", flush=True)
+            elif name in POWER_STEPS:
+                # Sleep and wake through pyatv's power interface (atv_power.py), each checked
+                # against the attention state the TV reports.
+                if args:
+                    sys.exit(f"{name} takes no arguments")
+                state = await power_step(atv, name)
+                print(f"the TV is {state}", flush=True)
+                if state != POWER_STEPS[name][1]:
+                    sys.exit(1)
             elif name == "wait":
                 await asyncio.sleep(float(args[0]))
             else:
