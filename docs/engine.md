@@ -1012,6 +1012,14 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   and published (±0.0353 rad, a 1 pt shake, a 0.25 s cycle, a start offset per
   tile of 0 to 0.24 s); nothing is published for tvOS.
 - **Move to Front is gone** from both held menus: Move covers it.
+- **The host is a subclass, and the names see through it.** The phone and
+  agent access name a screen by its controller's type, and the phone's Back
+  closed a SwiftUI panel through its own dismiss only for a type named
+  `UIHostingController<…>`. Every panel's host reads `TileCarryHost<…>`, so
+  All Tabs was named "TileCarryHost" and the e2e's All Tabs check failed
+  (merge gate, 2026-11-15). `AgentSnapshot.shortTypeName` takes
+  `TileCarryHost<` off as it takes `UIHostingController<` (tested), and the
+  phone's Back knows the host by its `SwiftUIPanelHost` conformance.
 - **VoiceOver and the phone.** Move Left and Move Right are the tile's
   accessibility actions, one place through reading order across rows
   (`TileMove.step`); the phone lists them as rows under the tile, as it lists

@@ -128,12 +128,18 @@ final class TileCarry {
     }
 }
 
+/// A hosting controller of the app's own that shows a SwiftUI panel: what checks a screen by
+/// its controller's type treat as `UIHostingController`. Its name reads "TileCarryHost<…>", and a
+/// check for the "UIHostingController<" prefix missed it, so the phone's Back skipped a panel's own
+/// dismiss (`PhoneScreen.back`); the screen's name had the same trap (`AgentSnapshot.shortTypeName`).
+protocol SwiftUIPanelHost: UIViewController {}
+
 /// The host of a screen with tiles to move (the start page, Bookmarks). While a tile is carried,
 /// an arrow pressed is a step of the carry and never reaches the focus engine, and a focus move
 /// with a direction (a swipe) is refused and becomes a step instead. A move without a direction
 /// (the browser's own, Play/Pause's) goes ahead, and the carried tile then drops where it is, as
 /// focus leaves the screen.
-final class TileCarryHost<Content: View>: UIHostingController<Content> {
+final class TileCarryHost<Content: View>: UIHostingController<Content>, SwiftUIPanelHost {
     /// A refused focus move makes the focus engine try the next candidate that way, at once, and
     /// asks again: one Right asked four times and carried the tile four cells (simulator,
     /// 2026-11-15). So one step per turn of the run loop.
