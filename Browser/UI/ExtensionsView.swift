@@ -380,27 +380,25 @@ private struct ExtensionDetailView: View {
 }
 
 /// An extension's Options and Popup, each opening its page in a panel (`ExtensionPageController`).
-/// Nothing when it has neither, is off, or cannot be loaded.
+/// Nothing when it has neither, is off, or cannot be loaded. Each is a Form row of its own: side
+/// by side in one row, tvOS focused them as one cell and Select opened both pages
+/// (docs/bugs/2026-11-15-extension-pages-one-row.md).
 private struct ExtensionPageButtons: View {
     let library: ExtensionLibrary
     let id: String
 
     var body: some View {
         if let item = library.extensions.first(where: { $0.id == id }), item.isEnabled,
-            !library.broken.contains(id), let manifest = library.load(id)?.manifest,
-            manifest.optionsPage != nil || manifest.popupPage != nil
+            !library.broken.contains(id), let manifest = library.load(id)?.manifest
         {
-            HStack(spacing: 40) {
-                if manifest.optionsPage != nil {
-                    Button("Options") { ExtensionPageController.present(extensionID: id, kind: .options) }
-                        .accessibilityIdentifier("extensions.options")
-                }
-                if manifest.popupPage != nil {
-                    Button("Popup") { ExtensionPageController.present(extensionID: id, kind: .popup) }
-                        .accessibilityIdentifier("extensions.popup")
-                }
+            if manifest.optionsPage != nil {
+                Button("Options") { ExtensionPageController.present(extensionID: id, kind: .options) }
+                    .accessibilityIdentifier("extensions.options")
             }
-            .padding(.leading, 40)
+            if manifest.popupPage != nil {
+                Button("Popup") { ExtensionPageController.present(extensionID: id, kind: .popup) }
+                    .accessibilityIdentifier("extensions.popup")
+            }
         }
     }
 }
