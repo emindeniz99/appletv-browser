@@ -14,6 +14,9 @@ public enum TeachingHint: String, CaseIterable, Sendable {
     case holdToCloseInAllTabs
     /// The same words, again the first time the sidebar opens (stage 6).
     case holdToCloseInSidebar
+    /// "Press and hold a bookmark for more options": the first time Bookmarks opens, not every time
+    /// (design check of stage 4).
+    case holdForBookmarkOptions
 }
 
 public struct SeenHints: Equatable, Sendable {

@@ -1062,6 +1062,39 @@ struct FormTextField: View {
     }
 }
 
+/// A site in a list of the app's own: its icon, its title and its host, and a trailing note, on a
+/// system card in the 1160 pt column. The search screen and History draw their rows with it, one
+/// style for both (design check of stage 4).
+struct SiteRowCard<Trailing: View>: View {
+    let url: URL
+    let title: String
+    /// False for private tabs: only an icon already in the cache is shown.
+    var allowsNetwork = true
+    let action: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                FaviconView(url: url, size: 56, allowsNetwork: allowsNetwork)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: title).font(.callout).lineLimit(1)
+                    Text(verbatim: URLResolver.displayHost(url)).font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                trailing()
+            }
+            .padding(.horizontal, 30)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.card)
+        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct SectionHeader: View {
     let title: LocalizedStringKey
     var body: some View {

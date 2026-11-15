@@ -269,29 +269,14 @@ struct AddressSearchResults: View {
     }
 
     private func siteRow(_ site: SiteMatch) -> some View {
-        Button {
+        SiteRowCard(url: site.url, title: site.displayTitle, allowsNetwork: !isPrivate) {
             onOpen(site.url)
-        } label: {
-            HStack(spacing: 24) {
-                FaviconView(url: site.url, size: 56, allowsNetwork: !isPrivate)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(site.displayTitle).font(.callout).lineLimit(1)
-                    Text(URLResolver.displayHost(site.url)).font(.caption2)
-                        .foregroundStyle(Theme.color(.secondary)).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if site.isBookmark {
-                    Image(systemName: "star.fill").foregroundStyle(Theme.color(.favorite))
-                        .accessibilityHidden(true)
-                }
+        } trailing: {
+            if site.isBookmark {
+                Image(systemName: "star.fill").foregroundStyle(Theme.color(.favorite))
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 30)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.card)
-        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
-        .accessibilityElement(children: .combine)
     }
 
     private func resultButton(icon: String, title: String, value: String? = nil, action: @escaping () -> Void)
