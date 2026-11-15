@@ -203,9 +203,15 @@ public struct RestoreContext: Sendable {
     /// The block lists of this build's catalogs; a choice for another is skipped as unknown. Nil
     /// takes any well-formed id.
     public var blockLists: Set<String>?
+    /// Set when the file came from a paired phone (a restore, `PhoneBackup`): which lines of My
+    /// Filters call a `trusted-` scriptlet (`ScriptletTrust`). Those the profile does not run
+    /// already wait for the TV's question (`MyFilters.received`), as a save from the phone does.
+    /// Nil for a copy between the TV's profiles and iCloud, which take them as they ran there.
+    public var trustedRule: (@Sendable (Substring) -> Bool)?
 
-    public init(blockLists: Set<String>? = nil) {
+    public init(blockLists: Set<String>? = nil, trustedRule: (@Sendable (Substring) -> Bool)? = nil) {
         self.blockLists = blockLists
+        self.trustedRule = trustedRule
     }
 }
 
@@ -309,7 +315,8 @@ extension ProfileBackup {
         if sections.contains(.blockLists) {
             contents.blockLists = stored(BackupKeys.blockLists, BlocklistChoices.self)?.overrides ?? [:]
             let mine = stored(BackupKeys.myFilters, MyFilters.self) ?? MyFilters()
-            contents.myFilters = BackupMyFilters(text: mine.text, isEnabled: mine.isEnabled)
+            // Never a rule that waits for the TV's question: it did not run here.
+            contents.myFilters = BackupMyFilters(text: mine.textInUse, isEnabled: mine.isEnabled)
             contents.customLists = stored(BackupKeys.customLists, CustomBlocklists.self)?.lists ?? []
         }
         if sections.contains(.addOns) {
@@ -498,6 +505,13 @@ extension ProfileBackup {
                 plan.blockListsChanged = lists != (current.blockLists ?? [:])
                 if let mine = file.myFilters {
                     plan.myFilters = planMyFilters(mine, current.myFilters, replace: replace, &report)
+                    if let trustedRule = context.trustedRule, let planned = plan.myFilters {
+                        var held = MyFilters(text: current.myFilters?.text ?? "", isEnabled: planned.isEnabled)
+                            .received(planned.text, trustedRule: trustedRule)
+                        // The rules that wait take room too; past the share they are left out.
+                        if !held.fits() { held = held.refusingWaiting() }
+                        plan.myFilters = held
+                    }
                     plan.blockListsChanged =
                         plan.blockListsChanged || plan.myFilters.map { $0.text != current.myFilters?.text } ?? false
                         || plan.myFilters.map { $0.isEnabled != current.myFilters?.isEnabled } ?? false

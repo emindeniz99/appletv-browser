@@ -14,7 +14,6 @@ import {
   checkUpdate, closeRequest, installAddress, installFile, loadAddOns, loadCode, openPage, removeAddOn, saveCode, saveCSS,
   setSwitch, unhide, useAddOns, type AddOnOrigin, type ExtensionItem, type Request, type ScriptItem,
 } from './addonsData';
-import { ScreenList } from './Pointer';
 import { useStore } from './store';
 import { known, t, type Key } from './strings';
 import { Confirm, host } from './ui';
@@ -51,11 +50,10 @@ function siteOf(url: string | undefined): string | null {
 
 const message = (code: string) => (known(code) ? t(code) : code);
 
-/** What the TV does with what this phone sent: sending, waiting for its sheet, and how it went. On
- *  screen while the sheet is up, the TV's buttons (the screen list) to confirm it from here. */
+/** What the TV does with what this phone sent: sending, waiting for its sheet, and how it went.
+ *  Only the TV's remote answers the sheet: its buttons are not listed here, and the TV refuses
+ *  this phone's commands while it is up (docs/remote.md, Add-ons on the phone). */
 function RequestStatus({ request }: { request: Request }) {
-  const { state } = useStore();
-  const screen = state?.screen;
   return (
     <div className="card glass" id="addOnStatus" data-phase={request.phase} data-kind={request.kind}>
       {request.phase === 'sending' && (
@@ -69,7 +67,6 @@ function RequestStatus({ request }: { request: Request }) {
         <>
           <b className="small">{t('addOnTVWaiting')}</b>
           <span className="small muted">{t('addOnTVWaitingText')}</span>
-          {screen && <div className="addon-screen"><ScreenList screen={screen} id="addOnScreen" /></div>}
         </>
       )}
       {request.phase === 'closed' && (

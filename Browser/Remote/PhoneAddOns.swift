@@ -7,11 +7,13 @@
 //  only, never in the broadcast state) and changed one at a time. What the remote makes hard
 //  happens here: a pasted address, a file from Files, code typed in an editor, CSS.
 //
-//  Nothing installs here. An address, a file, New Userscript and an edit that changes what a script
-//  may do (`UserscriptEdit.review`) all open the TV's install sheet (`InstallSheet`), the one review
-//  path; the phone hears that the TV is waiting and, once the sheet closes, what it did. The owner
-//  confirms there with the remote, or from the phone's screen list, which lists the sheet's buttons.
-//  Only an edit whose permissions are unchanged is saved directly.
+//  Nothing installs here. An address, a file, New Userscript and every edit of a script's code open
+//  the TV's install sheet (`InstallSheet`), the one review path; the phone hears that the TV is
+//  waiting and, once the sheet closes, what it did. Only the Siri Remote answers the sheet: its
+//  buttons are `tvOnly.`, so no phone lists or presses them, and the phones' commands answer `busy`
+//  while it is up. A paired phone is not the TV's owner, so it never approves code, its own edits
+//  included (docs/bugs/2026-11-15-phone-approves-own-addons.md: an edit that kept the permissions
+//  was saved directly).
 //
 //  Guest installs nothing and keeps no site rules, so nothing here runs in it. The locks come
 //  before this: a locked session never gets here (`SessionLocks`), nor does any phone while the
@@ -222,24 +224,10 @@ final class PhoneAddOns {
             switch UserscriptEdit.review(text, installed: scripts.source(of: record)) {
             case .failure(let error):
                 notice(error == .noName ? Notice.noName : Notice.noHeader, to: client)
-            case .success(.save(let metadata)):
-                do {
-                    try scripts.saveEdit(scriptID, source: text, metadata: metadata)
-                    reply(["t": "addons", "op": "saved", "id": id, "script": scriptID], client)
-                    notice(Notice.saved, to: client)
-                } catch UserscriptLibrary.InstallError.full {
-                    notice(Notice.full, to: client)
-                } catch UserscriptLibrary.InstallError.noCopyRoom {
-                    // Edited code has no address to come back from: refused, as for no room.
-                    Diagnostics.log(.storage, "A phone's edit of \(scriptID) does not fit the add-on copy; not saved")
-                    notice(Notice.full, to: client)
-                } catch {
-                    notice(Notice.gone, to: client)
-                }
-            case .success(.approve(_, let changed)):
-                Diagnostics.log(
-                    .remote, "A phone's edit changes \(changed.map(\.rawValue).joined(separator: ", ")): the sheet asks"
-                )
+            case .success(let review):
+                let changed =
+                    review.changed.isEmpty ? "the code" : review.changed.map(\.rawValue).joined(separator: ", ")
+                Diagnostics.log(.remote, "A phone's edit changes \(changed): the sheet asks")
                 sheet(.code(source: text, origin: .edit, replacing: record), request: id, client: client, in: browser)
             }
         }

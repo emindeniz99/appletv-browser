@@ -777,6 +777,41 @@ private let every = Set(BackupSection.allCases)
         #expect((plan.report[.blockLists]?.skipped[.invalid] ?? 0) >= 3)
     }
 
+    /// A backup restored from the phone is My Filters sent from the phone
+    /// (docs/bugs/2026-11-15-phone-approves-own-addons.md): its `trusted-` rules wait for the TV's
+    /// question as a save from the phone does, and a backup never carries a rule that still waits.
+    @Test("A phone's restore holds the file's new trusted rules for the TV; a backup leaves waiting ones out")
+    func myFiltersTrustedFromPhone() throws {
+        let running = "example.com#%#//scriptlet('trusted-click-element', '#a')"
+        let added = "example.org##+js(trusted-set-cookie, consent, yes)"
+        let source = MemoryProfile()
+        source.set(MyFilters(text: "||ads.example^\n\(running)\n\(added)", waiting: [added]), BackupKeys.myFilters)
+        let file = try backUp(source, [.blockLists])
+        #expect(file.sections.myFilters?.text == "||ads.example^\n\(running)", "a waiting rule went into the backup")
+
+        let phoneFile = try ProfileBackup.decode(
+            Data(
+                """
+                {"format":"web-browser-profile-backup","version":1,"sections":{
+                  "myFilters":{"text":"\(running)\\n\(added)","isEnabled":true}}}
+                """.utf8)
+        ).get()
+        let target = MemoryProfile()
+        target.set(MyFilters(text: running), BackupKeys.myFilters)
+        _ = restore(
+            phoneFile, into: target, [.blockLists], mode: .replace, context: RestoreContext(trustedRule: { $0.contains("trusted-") }))
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "\(running)\n\(added)")
+        #expect(mine.waiting == [added], "the restored trusted rule would run with no question on the TV")
+        // A copy between the TV's own profiles, or iCloud, takes the rules as they ran there.
+        let copy = MemoryProfile()
+        _ = restore(phoneFile, into: copy, [.blockLists], mode: .replace)
+        let copied = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(copy.stored[BackupKeys.myFilters] as? Data))
+        #expect(copied.waiting == nil)
+    }
+
     // MARK: Restored code waits for the TV (owner, 2026-11-12)
 
     private func stored<T: Decodable>(_ type: T.Type, _ key: String, in profile: MemoryProfile) throws -> T {

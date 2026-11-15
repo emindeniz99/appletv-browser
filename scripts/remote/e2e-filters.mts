@@ -6,9 +6,11 @@
 // hidden by the owner's rules, a script blocked by the list added by address, and the owner's `@@`
 // exceptions undoing that list's block and a default list's block of google-analytics.com. Those
 // exceptions are in another compiled list than the rules they undo, which only works because they
-// also go after every group's rules (`ExceptionTail`). Everything a check adds is removed again.
+// also go after every group's rules (`ExceptionTail`). A `trusted-` scriptlet saved from the phone
+// waits for the TV's "Allow Trusted Rules?", which only the TV's remote answers (the simulator's
+// keyboard, `axe`). Everything a check adds is removed again.
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +33,8 @@ async function freePort(): Promise<number> {
   });
 }
 
-export async function checkFilters({ page, watcher, check }: {
-  page: LibraryPage; watcher: LibraryWatcher;
+export async function checkFilters({ page, watcher, check, sim }: {
+  page: LibraryPage; watcher: LibraryWatcher; sim: string;
   check: (name: string, ok: boolean, detail?: string | number) => void;
 }): Promise<void> {
   const port = await freePort();
@@ -139,6 +141,62 @@ export async function checkFilters({ page, watcher, check }: {
     check('the phone shows that line', (await page.until("$live('#filtersStatus').dataset.line === '4'", 5000)) !== null);
     const kept = await load((title) => title.includes('script=blocked'), 15000);
     check('and the rules that converted before still block', kept.includes('script=blocked'), kept);
+    await save(rules);
+    await until((f) => f.text === rules && f.status === 'ok');
+
+    // Trusted rules from the phone (docs/bugs/2026-11-15-phone-approves-own-addons.md): a paired
+    // phone is not the TV's owner, so a `trusted-` scriptlet it adds waits for the TV's "Allow
+    // Trusted Rules?", as a list added by address does, and only the TV's remote answers. Allow
+    // keeps the rule; a second one, answered Don't Allow, leaves My Filters, and the first, already
+    // allowed, is not asked again.
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    /** The TV's screen as agent access reads it; `all` adds the text that is not a control. */
+    const ui = async (all = false) => {
+      const answer = watcher.next((m) => m.t === 'ui', 8000);
+      watcher.send({ t: 'ui', all });
+      return String((await answer)?.text ?? '');
+    };
+    const asking = async (rules: number) => {
+      for (let i = 0; i < 30; i++) {
+        const text = await ui(true);
+        if (text.includes('Allow Trusted Rules?') && text.includes(`Trusted rules the phone added: ${rules}.`)) return true;
+        await sleep(500);
+      }
+      return false;
+    };
+    /** The question's button `id` with the TV's remote: Right until it has focus, then Select. */
+    const remote = async (id: string) => {
+      for (let i = 0; i < 4; i++) {
+        if ((await ui()).includes(`focus: [${id}]`)) {
+          execFileSync('axe', ['key', '40', '--udid', sim], { stdio: 'ignore' });
+          return true;
+        }
+        execFileSync('axe', ['key', '79', '--udid', sim], { stdio: 'ignore' });
+        await sleep(400);
+      }
+      return false;
+    };
+    const allowed = "wb-trusted.example#%#//scriptlet('trusted-click-element', '#wb-allowed')";
+    const refusedRule = "wb-trusted.example#%#//scriptlet('trusted-click-element', '#wb-refused')";
+    await save(`${rules}\n${allowed}`);
+    const asked = await asking(1);
+    const busy = watcher.next((m) => m.t === 'notice' && m.code === 'busy', 3000);
+    watcher.send({ t: 'btn', b: 'select' });
+    const phoneRefused = !!(await busy);
+    const allowListed = (watcher.state?.screen?.sections ?? []).flatMap((s) => s.controls).some((c) => c.l === 'Allow');
+    check('a trusted rule saved from the phone makes the TV ask "Allow Trusted Rules?", which the phone neither lists nor answers',
+      asked && phoneRefused && !allowListed, `asked ${asked}, Select busy ${phoneRefused}, Allow listed ${allowListed}`);
+    const pressedAllow = await remote('tvOnly.trustedRules.allow');
+    const withAllowed = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok');
+    check('Allow with the TV\'s remote keeps the rule, and My Filters convert with it',
+      pressedAllow && withAllowed?.status === 'ok',
+      JSON.stringify({ status: withAllowed?.status, failure: withAllowed?.failure }));
+    await save(`${rules}\n${allowed}\n${refusedRule}`);
+    const askedAgain = await asking(1);
+    const pressedDeny = await remote('tvOnly.trustedRules.deny');
+    const without = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok');
+    check('a second one asks about that one alone; Don\'t Allow on the TV takes it out of My Filters',
+      askedAgain && pressedDeny && without?.text === `${rules}\n${allowed}`, without?.text);
     await save(rules);
     await until((f) => f.text === rules && f.status === 'ok');
 

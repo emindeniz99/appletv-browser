@@ -27,11 +27,16 @@ public struct MyFilters: Codable, Equatable, Sendable {
     /// The SHA-256 of the text whose conversion is in use. A save sets it only once the new text
     /// converted, so a text that does not convert leaves the last good rules working.
     public var applied: String?
+    /// Rules with `trusted-` scriptlets that came from the phone and wait for the TV's "Allow
+    /// Trusted Rules?" (`received`), as written but trimmed. They stay in `text` and are left out
+    /// of what converts (`textInUse`) until Allow. Nil when every rule is the owner's own.
+    public var waiting: [String]?
 
-    public init(text: String = "", isEnabled: Bool = true, applied: String? = nil) {
+    public init(text: String = "", isEnabled: Bool = true, applied: String? = nil, waiting: [String]? = nil) {
         self.text = text
         self.isEnabled = isEnabled
         self.applied = applied
+        self.waiting = waiting
     }
 
     /// The key in the profile's suite.
@@ -47,9 +52,57 @@ public struct MyFilters: Codable, Equatable, Sendable {
         case text = "t"
         case isEnabled = "on"
         case applied = "a"
+        case waiting = "w"
     }
 
-    public var digest: String { Self.digest(text) }
+    /// The digest of the text that converts (`textInUse`), which `applied` names once it did.
+    public var digest: String { Self.digest(textInUse) }
+
+    /// The text that converts: `text` without the rules that wait for the TV.
+    public var textInUse: String {
+        guard let waiting, !waiting.isEmpty else { return text }
+        let held = Set(waiting)
+        return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .filter { !held.contains($0.trimmingCharacters(in: .whitespaces)) }
+            .joined(separator: "\n")
+    }
+
+    /// The record after `text` came from the phone
+    /// (docs/bugs/2026-11-15-phone-approves-own-addons.md: a paired phone is not the TV's owner).
+    /// Its rules with `trusted-` scriptlets (`trustedRule`, the block lists' own reading of a
+    /// line, `ScriptletTrust`) that the TV does not run already wait for the TV's question; the rest
+    /// are saved as the owner's would be. A rule still waiting stays waiting.
+    public func received(_ text: String, trustedRule: (Substring) -> Bool) -> MyFilters {
+        var next = self
+        next.text = Self.normalized(text)
+        let running = Set(Self.rules(in: self.text, where: trustedRule)).subtracting(waiting ?? [])
+        var held: [String] = []
+        for rule in Self.rules(in: next.text, where: trustedRule) where !running.contains(rule) && !held.contains(rule) {
+            held.append(rule)
+        }
+        next.waiting = held.isEmpty ? nil : held
+        return next
+    }
+
+    /// Allow on the TV: the waiting rules are the owner's now and convert with the rest.
+    public func allowingWaiting() -> MyFilters {
+        var next = self
+        next.waiting = nil
+        return next
+    }
+
+    /// Don't Allow on the TV: the waiting rules leave My Filters.
+    public func refusingWaiting() -> MyFilters {
+        var next = self
+        next.text = textInUse
+        next.waiting = nil
+        return next
+    }
+
+    /// The trimmed lines of `text` that `test` holds for.
+    private static func rules(in text: String, where test: (Substring) -> Bool) -> [String] {
+        text.split(whereSeparator: \.isNewline).filter(test).map { $0.trimmingCharacters(in: .whitespaces) }
+    }
 
     public static func digest(_ text: String) -> String { RuleListIdentifier.sha256(Data(text.utf8)) }
 

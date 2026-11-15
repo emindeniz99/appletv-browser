@@ -12,6 +12,11 @@
 //  whose new text did not convert keeps its last good JSON. A list added by address is fetched,
 //  refreshed and converted by the refresh, like a catalog list.
 //
+//  My Filters typed on the TV are the owner's, `trusted-` scriptlets included. Those sent from the
+//  phone are not (docs/bugs/2026-11-15-phone-approves-own-addons.md): their new `trusted-` rules
+//  wait for the TV's "Allow Trusted Rules?", as a list added by address does, and convert only
+//  after Allow (`MyFilters.received`, `textInUse`).
+//
 
 import BrowserBlocking
 import BrowserCore
@@ -26,11 +31,17 @@ extension BlocklistLibrary {
 
     /// Saves the active profile's rules and converts them. Refused (nothing saved) past the
     /// share; otherwise saved even when they do not convert. The conversion's outcome lands in
-    /// `myFiltersFailure` and `mine.applied`.
+    /// `myFiltersFailure` and `mine.applied`. `fromPhone`: the rules came from a paired phone, and
+    /// their new trusted rules wait for the TV's question (`myFiltersQuestion`).
     @discardableResult
-    func saveMyFilters(_ text: String) -> MyFiltersFailure? {
+    func saveMyFilters(_ text: String, fromPhone: Bool = false) -> MyFiltersFailure? {
         var next = mine
-        next.text = MyFilters.normalized(text)
+        if fromPhone {
+            next = mine.received(text, trustedRule: Self.callsTrustedScriptlet)
+        } else {
+            next.text = MyFilters.normalized(text)
+            next.waiting = nil
+        }
         guard next.fits() else {
             let failure = MyFiltersFailure.tooLarge(bytes: next.text.utf8.count)
             Diagnostics.log(.storage, failure.message)
@@ -39,8 +50,36 @@ extension BlocklistLibrary {
         mine = next
         saveMine()
         Diagnostics.log(.storage, "My Filters saved: \(mine.ruleCount) rules, \(mine.text.utf8.count) bytes")
+        if let waiting = mine.waiting {
+            Diagnostics.log(.storage, "My Filters: \(waiting.count) trusted rules from the phone wait for the TV")
+            NotificationCenter.default.post(name: Self.trustedRulesDidChange, object: nil)
+        }
         Task { await convertMyFiltersIfMissing() }
         return nil
+    }
+
+    /// Whether a line of a filter list calls a `trusted-` scriptlet, as the lists' conversion reads
+    /// it (`ScriptletTrust`): for My Filters from the phone, saved or restored (`PhoneBackup`).
+    nonisolated static func callsTrustedScriptlet(_ line: Substring) -> Bool {
+        ScriptletTrust.count(in: String(line)) > 0
+    }
+
+    /// How many trusted rules from the phone wait for the TV's question, if any do.
+    var myFiltersQuestion: Int? {
+        guard let waiting = mine.waiting, !waiting.isEmpty else { return nil }
+        return waiting.count
+    }
+
+    /// The TV's answer about My Filters' trusted rules from the phone: Allow converts them with the
+    /// rest; Don't Allow takes them out of My Filters.
+    func answerMyFiltersTrustedRules(_ allowed: Bool) {
+        guard mine.waiting != nil else { return }
+        mine = allowed ? mine.allowingWaiting() : mine.refusingWaiting()
+        saveMine()
+        Diagnostics.log(
+            .storage, "My Filters: trusted rules from the phone \(allowed ? "allowed" : "removed") on the TV")
+        NotificationCenter.default.post(name: Self.trustedRulesDidChange, object: nil)
+        Task { await convertMyFiltersIfMissing() }
     }
 
     /// The switch of Settings > Ad Blocking > My Filters.
@@ -64,13 +103,14 @@ extension BlocklistLibrary {
         }
         while true {
             let profile = ProfileStorage.current.id
-            let text = mine.text
+            let text = mine.textInUse
             await convertMyFilters(text)
-            guard profile == ProfileStorage.current.id, mine.text != text else { return }
+            guard profile == ProfileStorage.current.id, mine.textInUse != text else { return }
         }
     }
 
-    /// One conversion of `text`, for the profile active now.
+    /// One conversion of `text` (My Filters without the rules that wait for the TV), for the
+    /// profile active now.
     private func convertMyFilters(_ text: String) async {
         let digest = MyFilters.digest(text)
         let profile = ProfileStorage.current.id
@@ -102,7 +142,7 @@ extension BlocklistLibrary {
         do {
             output = try await MyFiltersCheck.convert(text, with: converter)
         } catch {
-            guard profile == ProfileStorage.current.id, mine.text == text else { return }
+            guard profile == ProfileStorage.current.id, mine.textInUse == text else { return }
             myFiltersFailure = error
             Diagnostics.log(.storage, error.message)
             return
@@ -141,7 +181,7 @@ extension BlocklistLibrary {
                     format: "%.2f",
                     Double((clock.now - start).components.attoseconds) / 1e18
                         + Double((clock.now - start).components.seconds)) + " s")
-        guard profile == ProfileStorage.current.id, mine.text == text else { return }
+        guard profile == ProfileStorage.current.id, mine.textInUse == text else { return }
         myFiltersFailure = nil
         mine.applied = digest
         saveMine()
@@ -153,7 +193,7 @@ extension BlocklistLibrary {
     /// screen (C25). Only while the text saved is the text in use: a text that did not convert is
     /// not what blocked the page.
     func myFiltersRule(blocking url: URL) async -> String? {
-        let text = mine.text
+        let text = mine.textInUse
         guard mine.isEnabled, mine.applied == MyFilters.digest(text) else { return nil }
         return await MyFiltersCheck.blockingRule(for: url, in: text)
     }

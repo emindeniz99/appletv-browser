@@ -3,10 +3,12 @@
 //  BrowserCore
 //
 //  The userscript editor on the phone (docs/remote.md, Add-ons on the phone): a new script's
-//  template, and what a save does. A save reads the metadata block again. When the script is new,
-//  or what it may do changed (where it runs, what it is granted, what it may reach, the files it
-//  pulls in, the world it runs in), the TV shows its install sheet, the one review path; otherwise
-//  the code is saved as it is. The record then says where the script came from and that it was
+//  template, and what a save does. A save reads the metadata block again, and the TV shows its
+//  install sheet for every save, the one review path: a paired phone is not the TV's owner, so new
+//  code runs only once the TV said Save Changes, even with the permissions the owner approved
+//  before (docs/bugs/2026-11-15-phone-approves-own-addons.md). The sheet says what the code may now
+//  do that it could not (where it runs, what it is granted, what it may reach, the files it pulls
+//  in, the world it runs in). The record then says where the script came from and that it was
 //  edited, so Check for Updates asks before an update replaces the edits.
 //
 
@@ -75,12 +77,12 @@ public enum UserscriptEdit {
     /// A file's name in a record is cut to this many characters: the record has 1 KB.
     public static let maxFileName = 80
 
-    /// What a save from the phone does.
-    public enum Review: Equatable, Sendable {
-        /// Saved as it is: its permissions are those the user approved.
-        case save(UserscriptMetadata)
-        /// The TV shows the install sheet. `changed` is empty for a new script.
-        case approve(UserscriptMetadata, changed: [UserscriptPermissions.Change])
+    /// A save from the phone, which the TV's install sheet shows.
+    public struct Review: Equatable, Sendable {
+        public var metadata: UserscriptMetadata
+        /// What it may do that the installed code may not; empty for a new script and for an edit
+        /// of the code alone.
+        public var changed: [UserscriptPermissions.Change]
     }
 
     /// Reads `source`'s metadata again and compares what it may do with `installed` (the code as
@@ -92,10 +94,11 @@ public enum UserscriptEdit {
         case .failure(let error): return .failure(error)
         }
         guard let installed, case .success(let old) = UserscriptMetadata.parse(installed) else {
-            return .success(.approve(metadata, changed: []))
+            return .success(Review(metadata: metadata, changed: []))
         }
-        let changed = UserscriptPermissions(metadata).changes(from: UserscriptPermissions(old))
-        return .success(changed.isEmpty ? .save(metadata) : .approve(metadata, changed: changed))
+        return .success(
+            Review(
+                metadata: metadata, changed: UserscriptPermissions(metadata).changes(from: UserscriptPermissions(old))))
     }
 
     /// New Userscript's code: a metadata block for `site` (the TV's page's site, without "www.",

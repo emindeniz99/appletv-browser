@@ -8,6 +8,10 @@
 //  that changes with what the page shows (the rules, a switch, a conversion that ended, a list
 //  fetched), so an open page asks again.
 //
+//  The phone is not the TV's owner: `trusted-` rules it adds to My Filters wait for the TV's "Allow
+//  Trusted Rules?" (`BlocklistLibrary.saveMyFilters(_:fromPhone:)`), as a list added by address
+//  does, and while the question is open the phones' commands answer `busy`.
+//
 //  The diagnostics log gets counts and list ids, never the rules or an address: both may name
 //  sites.
 //
@@ -36,7 +40,7 @@ final class PhoneFilters {
         case .part:
             break  // the server puts the parts together
         case .save(let text):
-            if let failure = library.saveMyFilters(text) {
+            if let failure = library.saveMyFilters(text, fromPhone: true) {
                 notice(failure.code, to: client)
             } else {
                 Diagnostics.log(.remote, "A phone saved My Filters (\(library.mine.ruleCount) rules)")

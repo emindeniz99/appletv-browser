@@ -363,45 +363,6 @@ final class UserscriptLibrary {
         return true
     }
 
-    /// Saves code edited on the phone whose permissions are those already approved
-    /// (`UserscriptEdit.review` said `save`): the script's own file only, since its `@require` and
-    /// `@resource` files are the same. The record takes the new name, version and digest and is
-    /// marked edited.
-    @discardableResult
-    func saveEdit(_ id: String, source: String, metadata: UserscriptMetadata) throws -> InstalledUserscript {
-        guard var record = scripts.first(where: { $0.id == id }), !record.isBuiltIn,
-            let file = directory(for: id)?.appending(path: "script.user.js")
-        else { throw InstallError.files("no such script") }
-        record.name = metadata.name
-        record.namespace = metadata.namespace
-        record.version = metadata.version
-        record.sha256 = RuleListIdentifier.sha256(Data(source.utf8))
-        record.bytes = source.utf8.count
-        record.edited = InstalledUserscript.provenance(of: .edit, replacing: record).edited
-        guard hasRoom(for: record) else { throw InstallError.full }
-        // Edited code is not at its address any more: the copy in UserDefaults must hold it.
-        let others =
-            (try? FileManager.default.contentsOfDirectory(
-                at: file.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
-        let rest = others.filter { $0.lastPathComponent != "script.user.js" }.compactMap { try? Data(contentsOf: $0) }
-        guard record.canBeFetchedAgain || AddOnCopy.fits(userscript: id, files: [Data(source.utf8)] + rest) else {
-            throw InstallError.noCopyRoom
-        }
-        do {
-            try Data(source.utf8).write(to: file, options: .atomic)
-        } catch {
-            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
-            throw InstallError.files(String(describing: error))
-        }
-        loaded[id] = nil
-        broken.remove(id)
-        if let index = scripts.firstIndex(where: { $0.id == id }) { scripts[index] = record }
-        save()
-        Diagnostics.log(
-            .engine, "Userscript \(record.name) \(record.version) edited on the phone (\(record.bytes) bytes)")
-        return record
-    }
-
     func remove(_ id: String) {
         guard let record = scripts.first(where: { $0.id == id }), !record.isBuiltIn else { return }
         scripts.removeAll { $0.id == id }

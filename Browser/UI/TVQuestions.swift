@@ -3,9 +3,11 @@
 //  Browser
 //
 //  Asks the TV's questions about code from elsewhere (TVQuestionViews.swift), one at a time, over
-//  whatever is on screen: when a profile's browser appears, when a locked profile opens, and when
-//  the block lists find a list added by address with trusted rules nobody was asked about.
-//  Nothing is asked behind the locked picker; the question waits for the profile to open.
+//  whatever is on screen: when a profile's browser appears, when a locked profile opens, when the
+//  block lists find a list added by address with trusted rules nobody was asked about, and when
+//  My Filters from the phone bring such rules. Nothing is asked behind the locked picker; the
+//  question waits for the profile to open. Every one is the TV's alone, and so are the install
+//  sheets (`tvOnlyQuestion`): while any is up the phones' commands answer `busy`.
 //
 
 import BrowserCore
@@ -19,11 +21,26 @@ final class TVQuestions {
     private weak var browser: BrowserViewController?
     private weak var shown: UIViewController?
     private var shownIsTVOnly = false
-    /// The question on screen is the TV's alone ("Allow Trusted Rules?"): the phones' commands
-    /// answer `busy` meanwhile (`PhoneRemote.perform`). Read from what is presented, so a question
-    /// something else closed (a profile switch, a deep link) never leaves the phones refused; it is
-    /// asked again at the next chance.
-    var isAskingTVOnly: Bool { shownIsTVOnly && shown?.presentingViewController != nil }
+    /// A question on screen is the TV's alone (one of these, or an install sheet): the phones'
+    /// commands answer `busy` meanwhile (`PhoneRemote.perform`). Read from what is on screen, so a
+    /// question something else closed (a profile switch, a deep link) never leaves the phones
+    /// refused; it is asked again at the next chance.
+    var isAskingTVOnly: Bool {
+        (shownIsTVOnly && shown?.presentingViewController != nil) || sheets.contains { $0.view?.window != nil }
+    }
+    /// A view inside each install sheet made so far (`tvOnlyQuestion`): a sheet is up while its
+    /// view is in a window.
+    private var sheets: [WeakView] = []
+
+    private struct WeakView {
+        weak var view: UIView?
+    }
+
+    /// An install sheet's marker view was made.
+    fileprivate func track(_ view: UIView) {
+        sheets.removeAll { $0.view == nil }
+        sheets.append(WeakView(view: view))
+    }
     private var observing = false
     /// The browser the restored add-ons were answered Not Now in. A profile's browser is made anew
     /// each time the profile opens, so they are asked about again then, and not before: the ask
@@ -46,13 +63,25 @@ final class TVQuestions {
             let profile = ProfileContext.current.id
             let id = question.list.id
             present(
-                TrustedRulesQuestionView(list: question.list, rules: question.rules) { [weak self] allowed in
+                TrustedRulesQuestionView(source: .list(question.list), rules: question.rules) { [weak self] allowed in
                     self?.close {
                         guard ProfileContext.current.id == profile else { return }
                         BlocklistLibrary.shared.answerTrustedRules(allowed, for: id)
                     }
                 }, in: browser, tvOnly: true)
             Diagnostics.log(.storage, "Block list \(id): the TV asks about its \(question.rules) trusted rules")
+            return true
+        }
+        if let rules = library.myFiltersQuestion {
+            let profile = ProfileContext.current.id
+            present(
+                TrustedRulesQuestionView(source: .myFilters, rules: rules) { [weak self] allowed in
+                    self?.close {
+                        guard ProfileContext.current.id == profile else { return }
+                        BlocklistLibrary.shared.answerMyFiltersTrustedRules(allowed)
+                    }
+                }, in: browser, tvOnly: true)
+            Diagnostics.log(.storage, "My Filters: the TV asks about \(rules) trusted rules from the phone")
             return true
         }
         let scripts = UserscriptLibrary.shared.heldScripts
@@ -79,7 +108,7 @@ final class TVQuestions {
                     guard ProfileContext.current.id == profile else { return }
                     Self.answerRestored(answer, shown)
                 }
-            }, in: browser, tvOnly: false)
+            }, in: browser, tvOnly: true)
         Diagnostics.log(
             .storage, "The TV asks about \(scripts.count) restored userscripts and \(extensions.count) extensions")
         return true
@@ -141,5 +170,27 @@ final class TVQuestions {
                 TVQuestions.shared.ask(in: browser)
             }
         }
+    }
+}
+
+/// Marks a question that is the TV's alone but not presented by `TVQuestions` (the userscript and
+/// extension install sheets): while the view is in a window the phones' commands answer `busy`,
+/// and with `tvOnly.` button identifiers no phone lists or presses its buttons.
+private struct TVOnlyQuestionMarker: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        TVQuestions.shared.track(view)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+}
+
+extension View {
+    /// This view is a question only the Siri Remote answers (`TVOnlyQuestionMarker`).
+    func tvOnlyQuestion() -> some View {
+        background(TVOnlyQuestionMarker())
     }
 }

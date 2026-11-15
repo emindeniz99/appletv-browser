@@ -36,6 +36,49 @@ import Testing
         #expect(MyFilters.lineCount("") == 0)
     }
 
+    // MARK: Rules from the phone
+
+    /// A paired phone is not the TV's owner (docs/bugs/2026-11-15-phone-approves-own-addons.md): My
+    /// Filters sent from the phone were saved as the owner's own rules, so their `trusted-`
+    /// scriptlets (which click, set cookies and change page code) ran with no question on the TV. A
+    /// list added by address waits for "Allow Trusted Rules?"; rules from the phone wait for the
+    /// same question.
+    /// Which lines call a `trusted-` scriptlet is the block lists' own reading (`ScriptletTrust`,
+    /// tested on its own); here a plain stand-in for it.
+    private static let trusted: @Sendable (Substring) -> Bool = { $0.contains("trusted-") }
+
+    @Test("Trusted rules from the phone wait for the TV and are left out of what converts; other rules do not")
+    func phoneTrustedRulesWait() {
+        let trusted = "example.com#%#//scriptlet('trusted-click-element', '#accept')"
+        let ubo = "example.org##+js(trusted-set-cookie, consent, yes)"
+        let mine = MyFilters(text: "||a.example^", applied: MyFilters.digest("||a.example^"))
+        let next = mine.received("||a.example^\n\(trusted)\nexample.com##.ad\n  \(ubo)", trustedRule: Self.trusted)
+        #expect(next.waiting == [trusted, ubo])
+        #expect(next.textInUse == "||a.example^\nexample.com##.ad", "a waiting rule would convert: \(next.textInUse)")
+        #expect(next.digest == MyFilters.digest(next.textInUse), "the digest names the text that converts")
+        #expect(next.applied == mine.applied, "the rules in use change only once the new ones converted")
+        // Allow keeps them and converts them; Don't Allow takes them out of My Filters.
+        #expect(next.allowingWaiting().textInUse == next.text && next.allowingWaiting().waiting == nil)
+        #expect(
+            next.refusingWaiting().text == "||a.example^\nexample.com##.ad" && next.refusingWaiting().waiting == nil)
+        // Rules without trusted scriptlets never wait.
+        #expect(mine.received("||b.example^\nexample.com##+js(set-constant, a, 1)", trustedRule: Self.trusted).waiting == nil)
+    }
+
+    @Test("A trusted rule the TV already runs does not ask again; one still waiting keeps waiting")
+    func phoneKeepsApproved() {
+        let first = "example.com#%#//scriptlet('trusted-click-element', '#a')"
+        let second = "example.com#%#//scriptlet('trusted-click-element', '#b')"
+        // Typed on the TV: the owner's own, nothing waits.
+        let owner = MyFilters(text: first)
+        let edited = owner.received("||c.example^\n\(first)", trustedRule: Self.trusted)
+        #expect(edited.waiting == nil, "an edit from the phone asked again about a rule the TV runs")
+        let added = owner.received("\(first)\n\(second)", trustedRule: Self.trusted)
+        #expect(added.waiting == [second])
+        // Saved again from the phone before the TV answered: still waiting, not approved by the save.
+        #expect(added.received("\(first)\n\(second)\n||d.example^", trustedRule: Self.trusted).waiting == [second])
+    }
+
     // MARK: Order and exceptions
 
     private func list(_ id: String, _ kind: BlocklistKind, exceptions: Bool = false) -> Blocklist {

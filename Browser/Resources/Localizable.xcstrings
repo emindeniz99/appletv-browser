@@ -3299,6 +3299,16 @@
         }
       }
     },
+    "Don't Allow removes them from My Filters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin Verme, bunları Filtrelerim'den kaldırır."
+          }
+        }
+      }
+    },
     "Don't Install" : {
       "localizations" : {
         "tr" : {
@@ -3380,12 +3390,12 @@
         }
       }
     },
-    "Edited on the phone: what it may do has changed. Check it before you save." : {
+    "Edited on the phone. Check it before you save: none of the new code has run." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Telefonda düzenlendi: yapabilecekleri değişti. Kaydetmeden önce gözden geçirin."
+            "value" : "Telefonda düzenlendi. Kaydetmeden önce gözden geçirin: yeni kodun hiçbiri çalışmadı."
           }
         }
       }
@@ -7435,6 +7445,16 @@
         }
       }
     },
+    "Sent from a phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir telefondan gönderildi"
+          }
+        }
+      }
+    },
     "Sent to %@" : {
       "comment" : "Send to Phone reached one phone, by its name",
       "localizations" : {
@@ -9167,6 +9187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu listedeki güvenilir kurallar: %lld. Sizin yerinize sayfalarda işlem yaparlar: listenin belirttiği sitelerde düğmelere tıklayabilir, çerez ayarlayabilir ve sayfanın kodunu değiştirebilirler. Listenin diğer kuralları her durumda çalışır."
+          }
+        }
+      }
+    },
+    "Trusted rules the phone added: %lld. They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites they name. Your other rules work either way." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonun eklediği güvenilir kurallar: %lld. Sizin yerinize sayfalarda işlem yaparlar: belirttikleri sitelerde düğmelere tıklayabilir, çerez ayarlayabilir ve sayfanın kodunu değiştirebilirler. Diğer kurallarınız her durumda çalışır."
           }
         }
       }

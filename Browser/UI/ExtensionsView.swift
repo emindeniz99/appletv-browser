@@ -4,6 +4,8 @@
 //
 //  The extension install sheet, and Settings > Extensions: installed extensions with their
 //  switches, popup and options pages, size, digest and Delete, and installing one from an address.
+//  The sheet is the TV's alone, as the userscript one (`UserscriptInstallView`): `tvOnly.` buttons,
+//  and the phones' commands answer `busy` while it is up.
 //
 
 import BrowserCore
@@ -39,7 +41,7 @@ struct ExtensionInstallView: View {
                     Section {
                         Text(message)
                         Button("Close") { done(nil) }
-                            .accessibilityIdentifier("installSheet.close")
+                            .accessibilityIdentifier("tvOnly.installSheet.close")
                     } header: {
                         FormNote {
                             Text("Couldn't Read the Extension")
@@ -54,6 +56,7 @@ struct ExtensionInstallView: View {
                 details(prepared)
             }
         }
+        .tvOnlyQuestion()
         .task {
             do {
                 if let file {
@@ -73,9 +76,9 @@ struct ExtensionInstallView: View {
         return Form {
             Section {
                 Button(prepared.replaces == nil ? "Install" : "Install Again") { install(prepared) }
-                    .accessibilityIdentifier("installSheet.install")
+                    .accessibilityIdentifier("tvOnly.installSheet.install")
                 Button("Cancel", role: .cancel) { done(nil) }
-                    .accessibilityIdentifier("installSheet.cancel")
+                    .accessibilityIdentifier("tvOnly.installSheet.cancel")
             } header: {
                 FormNote {
                     Text("\(manifest.name) \(manifest.version)")
