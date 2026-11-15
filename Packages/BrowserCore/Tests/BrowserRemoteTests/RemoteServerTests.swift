@@ -1,37 +1,78 @@
 import BrowserRemote
 import CryptoKit
 import Foundation
-import Network
 import Synchronization
 import Testing
 
 /// A raw TCP client, so a test can send exactly the bytes an attacker would.
+///
+/// A BSD socket, not an `NWConnection`: Network.framework picks the local port itself, and on a
+/// busy Mac it gave a test a port the kernel still held for a connection that had just closed.
+/// That connection sat in `.waiting(EADDRINUSE)` and never reached the server, and the test read
+/// an empty reply 7 s later (docs/bugs/2026-11-15-remote-tests-port-in-use.md). `connect` lets
+/// the kernel choose the port, which skips every port a socket still holds, and a failed connect
+/// throws at once.
 private final class RawClient: @unchecked Sendable {
-    private let connection: NWConnection
-    private let queue = DispatchQueue(label: "test.client")
+    private let socket: Int32
+    /// What has arrived, and whether reading has ended. The reader thread closes the socket under
+    /// this lock, so `send` never writes to a closed descriptor that may have been reused.
     private let state = Mutex<(buffer: [UInt8], closed: Bool)>(([], false))
 
     init(port: UInt16) async throws {
-        connection = NWConnection(host: "127.0.0.1", port: .init(rawValue: port)!, using: .tcp)
-        let ready = Mutex(false)
-        connection.stateUpdateHandler = { if case .ready = $0 { ready.withLock { $0 = true } } }
-        connection.start(queue: queue)
-        receive()
-        for _ in 0..<200 where !ready.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        let socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard socket >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        var noSignal: Int32 = 1
+        setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+        let result = Self.connect(socket, to: port)
+        guard result == 0 else {
+            Darwin.close(socket)
+            throw POSIXError(POSIXErrorCode(rawValue: result) ?? .EIO)
+        }
+        self.socket = socket
+        // It holds the client until the connection ends; every server a test starts stops, which
+        // ends them all.
+        Thread { [self] in
+            var chunk = [UInt8](repeating: 0, count: 65_536)
+            while true {
+                let count = recv(socket, &chunk, chunk.count, 0)
+                if count < 0, errno == EINTR { continue }
+                if count <= 0 { break }
+                state.withLock { $0.buffer += chunk[0..<count] }
+            }
+            state.withLock {
+                $0.closed = true
+                Darwin.close(socket)
+            }
+        }.start()
     }
 
-    private func receive() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, done, error in
-            guard let self else { return }
-            self.state.withLock {
-                if let data { $0.buffer += data }
-                if done || error != nil { $0.closed = true }
+    /// Connects `socket` to 127.0.0.1:`port` from the port the kernel chooses: 0, or the errno.
+    private static func connect(_ socket: Int32, to port: UInt16) -> Int32 {
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = INADDR_LOOPBACK.bigEndian
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
-            if !done && error == nil { self.receive() }
+        }
+        return result == 0 ? 0 : errno
+    }
+
+    func send(_ bytes: [UInt8]) {
+        state.withLock {
+            guard !$0.closed else { return }
+            var sent = 0
+            while sent < bytes.count {
+                let count = bytes[sent...].withUnsafeBytes { Darwin.send(socket, $0.baseAddress, $0.count, 0) }
+                if count < 0, errno == EINTR { continue }
+                if count <= 0 { return }
+                sent += count
+            }
         }
     }
-
-    func send(_ bytes: [UInt8]) { connection.send(content: Data(bytes), completion: .contentProcessed { _ in }) }
     func send(_ text: String) { send(Array(text.utf8)) }
 
     /// Waits until `predicate` holds for what has arrived, or 3 s.
@@ -77,7 +118,9 @@ private final class RawClient: @unchecked Sendable {
         return b.count >= header + length ? header + length : nil
     }
 
-    func close() { connection.cancel() }
+    /// Closes the connection with a FIN, as a browser does; the reader thread then ends and closes
+    /// the socket.
+    func close() { state.withLock { if !$0.closed { _ = shutdown(socket, SHUT_RDWR) } } }
 }
 
 /// What the server handed the app.
