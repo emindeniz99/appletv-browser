@@ -1700,8 +1700,11 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   answers 404 for a private one. Debug builds ask the test server's mock
   on the Mac ([`testing.md`](testing.md#the-github-mock)).
   `-WBUpdateFeedURL <address>` replaces it for one launch. A Release build
-  asks only an https feed (`UpdateCheck.feed`); a Debug build also asks an
-  http one, which the mock is.
+  asks an https feed, or plain http only to the device's own loopback
+  (`127.0.0.0/8`, `::1`, `localhost`), which no one on the network can read
+  or change; that is the mock in the simulator, so the milestone check runs
+  the update tests in Release too (`UpdateCheck.feed`). A Debug build also
+  asks any http one.
 - **When:** at launch and at every return to the front (from
   `sceneWillEnterForeground`, after the profile lock has decided, so a
   profile that just locked shows the picker and no notice), while Settings >

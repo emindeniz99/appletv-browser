@@ -127,13 +127,24 @@ public enum UpdateCheck {
     /// The feed the check may ask, from the build's `UPDATE_FEED_URL` or a launch's
     /// `-WBUpdateFeedURL`: an https address, or an http one too when `allowsHTTP` (Debug builds,
     /// which ask the test server's mock on this Mac). Nil turns the check off: no request.
+    /// Plain http to the device's own loopback is asked in every build: no one on the network can
+    /// read or change it, which is what https protects, and it lets the milestone check run the
+    /// update tests against the mock in a Release build (2026-11-16; before, all of them failed).
     public static func feed(_ value: String, allowsHTTP: Bool) -> URL? {
         guard let url = URL(string: value.trimmingCharacters(in: .whitespaces)), url.host() != nil else { return nil }
         switch url.scheme?.lowercased() {
         case "https": return url
-        case "http": return allowsHTTP ? url : nil
+        case "http": return allowsHTTP || isLoopback(url) ? url : nil
         default: return nil
         }
+    }
+
+    /// `127.0.0.0/8`, `::1` or `localhost`: an address that never leaves the device.
+    static func isLoopback(_ url: URL) -> Bool {
+        guard let host = url.host(percentEncoded: false)?.lowercased() else { return false }
+        if host == "localhost" || host == "::1" || host == "[::1]" { return true }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts[0] == "127" && parts.allSatisfy { UInt8($0) != nil }
     }
 
     /// The repository a feed is about: the two path parts after `repos` in GitHub's
