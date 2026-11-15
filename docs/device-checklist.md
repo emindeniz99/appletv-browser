@@ -751,8 +751,44 @@ Checked by the owner with the Siri Remote (2026-11-08, same TV):
 - Per-site Full-Screen Player (`68bdf23`): the site's own full screen
   worked on a real site ("seems to work"; not every path tried).
 
+TV checks of the 2026-11-15 merges (2026-11-15, same TV, tvOS 27.2, build
+`3feb4f6`, installed that morning and not replaced). The owner said the TV
+was idle; it was on the screen saver when the run began. Presses and
+touches came from `scripts/touch/atv.py` and `wb` (agent access), not from a
+thumb. Test pages came from a test server on the Mac; every page was opened
+in a private tab. The profile checks used a throwaway profile, `Test
+7e57c0de` (`-WBProfile 7e57c0de`), deleted at the end, including from
+Recently Deleted. Setting changed and put back: Tap to Click (off, on, off).
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 22b | Pass, in part | Tap to Click on, taps from `atv.py`'s `tap` step. Pointer mode on `/dblclick`: a light tap logged `click=1` once (`Touch lifted: tap`, `Tap to Click: Select`); a press logged one `click=1`, not two; a 400 ms touch logged `tooLong` and no click; a swipe logged `moved`, moved the pointer and clicked nothing; a tap 0.2 s after a swipe logged `tooSoon` and no click, while a tap 1 s after one clicked; a tap right after a Right press logged `tooSoon` and no click, and 0.8 s after it clicked. Smart focus on the test index: a tap opened the highlighted link (the server saw the request); a swipe moved the highlight and opened nothing; swipe then tap, a resting touch, and a tap right after a Down press each opened nothing (`tooSoon`, `tooLong`, `tooSoon`); a later lone tap opened the highlighted link. Setting off again, Pointer Mode still Smart Focus. In Pointer mode a Left press on a page at its leading edge opens the sidebar (`Left at the leading edge: the sidebar`), so test "a tap after an arrow" with Right. Not run: a real thumb resting on the pad, handing the remote over, taps in the toolbar, menus and panels. |
+| 66 | Pass, in part | With `-WBProfile 7e57c0de -WBProfilePIN 1357` (Lock After left at the owner's 30 minutes): Home, the app ended with `devicectl`, a normal launch 14 s later logged `Profile 3 opened without its PIN: unlocked within Lock After`. With `-WBProfileLockSeconds 2` and 5 s away the launch logged `Profile 3 asks for its PIN at launch (lockAfter)` and showed the locked picker on the profile's card, with the lock badge; the PIN typed on the pad with the arrows opened it. Not run: a cold launch after the TV slept (`atv.py` has no sleep or wake step, and the screen saver is not sleep, so the `(slept)` reason was not seen), and after a restart. |
+| 67 | Could not run | Needs a paired iPhone; none was in this run. |
+| 68 | Pass, in part | Set Pattern, 4 Steps, up left down right entered twice with ring clicks: Edit Profile then offers Change Pattern, Use a PIN Instead and Remove Pattern. Locked again with `-WBProfileLockSeconds 2`, the pad filled one dot per step (dots read off screenshots; agent access does not answer on a locked profile). A 600 and a 900 unit swipe (the units of `atv.py`, 0 to 1000) each filled one dot, a 100 unit swipe filled one, a 40 and a 20 unit swipe filled none, a 300 by 300 diagonal filled none, a ring click filled one. Back took a step off twice (2 to 1 to 0), and a third Back left the pad for the locked picker. Up swipe, left swipe, Down click, right swipe unlocked it. Not shown: "a swipe within 0.3 s of a click adds nothing". A Down click followed 0.2 s later by a 50 ms right swipe counted the swipe as the fourth step and unlocked. `atv.py` waits 0.2 s between steps and the TV's clock for the click is not known, so this is close to the 0.3 s edge and does not settle it. The 150 point floor was not measured in points: it lies between 40 and 100 `atv.py` units. |
+| 69 | Pass, in part | `-WBIdleTabSeconds 3`, private tabs in the test profile. A tab on `/hop?p=b` (history `a`, `b`) left for a few seconds: the log said `Freed 1 idle tab's engine (unseen for 3 s)`; shown again it loaded from the server and Back was enabled, and Back requested `/hop?p=a`. That page then walked on to `b` again, because a private tab does not keep session storage. A probe tab (`/idle-probe?id=quiet`) went from 1 load to 2 when shown again. A tab left playing (`/idle-probe?id=snd&audio=1`) stayed at 1 load after minutes in the background and played on when shown (`Page media playing after playing`), so it was not freed. No memory warning in the log. Not run: the five-minute default, the YouTube and news pages, text typed into a field. |
+| 70 | Pass | With `-WBWebGPU YES` the page says `navigator.gpu: missing`, and the log says `WebGPU probe: WebGPUEnabled off by default, on now` and lists `WebGPUHDREnabled off` and `WebXRWebGPUBindingsEnabled off`. So this TV (Apple TV 4K 2nd generation, tvOS 27.2) has no `navigator.gpu` even with the feature on: no adapter, no triangle. The simulator differs: it has `navigator.gpu` and no adapter. Relaunched without the flag, the page says `navigator.gpu: missing` and the log has no probe line. |
+| Open in YouTube | Pass | The YouTube app was installed and already running in the background. On a public YouTube watch page the page menu offered Open in YouTube. tvOS asked "Web Browser wants to open YouTube" (Open, Cancel); Open started the YouTube app on that video and it played. Back closed the player, and the browser came back to the front. The video played for a few seconds in the owner's YouTube app, so it may show in that app's history. |
+| Open in Infuse | Pass | Infuse was installed and not running. On the local `/video` page the page menu offered Open in Infuse ("Without the site's sign-in"). tvOS asked "Web Browser wants to open Infuse"; Open started Infuse, which first showed its own "Cloud Backup Unavailable" alert (tvOS had removed its data to free space); after that was dismissed Infuse played the test video, and the server saw `GET /test.mp4` from `Infuse/8.5.5815`. Infuse was ended afterwards. The start position was not checked. The menu offered Open in Infuse on the YouTube watch page too. |
+
+Things that got in the way, for the next run on the TV:
+
+- The screen saver sends the app to the background the moment it launches,
+  and `atv.py` presses do not wake it, so `wb launch` failed with "The app
+  did not start its remote server". Launching again after the TV had woken
+  worked.
+- A profile with a PIN or a pattern gives the agent no answer unless the
+  launch has `-WBPhoneRemoteSessionUnlocked YES`, and not even then while
+  the locked picker or a pad is showing. Read the pad from screenshots.
+- The Mac's test server stopped answering requests over the LAN address
+  partway through (loopback still worked, connections piled up in
+  CLOSE_WAIT); restarting it fixed it. Cause not found.
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
-marked "in part" above. 18 waits for an explicit App ID.
+marked "in part" above. 18 waits for an explicit App ID. From the
+2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
+restart, 67, the swipe-after-click rule in 68, and 69's five-minute
+default.
 
 ## Not on this TV
 
