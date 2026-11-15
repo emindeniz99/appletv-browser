@@ -1,6 +1,6 @@
 # A pool simulator stops taking axe key presses until it reboots
 
-Status: open
+Status: fixed (7bc9fc7)
 
 Seen twice on 2026-11-15 (by the stage 7 part A agent and in the
 coordinator's site trial), tvOS 27.2 simulators of the pool. `axe key …`
