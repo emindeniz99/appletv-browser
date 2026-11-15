@@ -1241,6 +1241,22 @@ final class BrowserViewController: UIViewController {
         toast.show(String(localized: "Press Play/Pause for the toolbar"), for: MotionToken.hintVisible.value)
     }
 
+    /// "Version 0.3.0 is out", a 6 s toast, the first time a newer release is seen and then at most
+    /// once a day for it (`UpdateChecker`, docs/engine.md, Updates). Only over a page or the start
+    /// page: not over the native player, a question, Settings or the profile picker. Otherwise it
+    /// waits for the next page load or return to the front.
+    func showUpdateNoticeIfDue() {
+        guard presentedViewController == nil, !ProfileLockState.isLocked, cover == nil || cover == .startPage,
+            let release = UpdateChecker.shared.dueNotice(), let version = release.version
+        else { return }
+        UpdateChecker.shared.noticeShown(release)
+        toast.show(
+            String(
+                localized: "Version \(version.description) is out. Settings > About shows how to update.",
+                comment: "The update notice: a newer release of the app exists"),
+            for: MotionToken.hintVisible.value)
+    }
+
     /// Held Select's switch: this page only, in its tab (`BrowserTab.pagePointer`); the site's
     /// Pointer Mode and the profile's setting stay as they are, and the tab's next page forgets
     /// it. The pointer starts where the highlight was. Smart focus, the default, has no toast.
@@ -2747,7 +2763,10 @@ final class BrowserViewController: UIViewController {
         if tab.isLoading != pillSawLoading {
             pillSawLoading = tab.isLoading
             toolbar.handle(tab.isLoading ? .loadStarted : .loadFinished, now: now)
-            if !tab.isLoading { showFirstPageHintIfDue(for: tab) }
+            if !tab.isLoading {
+                showFirstPageHintIfDue(for: tab)
+                showUpdateNoticeIfDue()
+            }
         }
         // A site is the tab and its host: another tab shown is a change too.
         if let url = tab.url, !tab.isStartPage {

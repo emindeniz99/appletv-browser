@@ -82,5 +82,7 @@
 	<string>$(OPEN_ON_TV_SHORTCUT_URL)</string>
 	<key>WBRemoteLoaderURL</key>
 	<string>$(PHONE_REMOTE_LOADER_URL)</string>
+	<key>WBUpdateFeedURL</key>
+	<string>$(UPDATE_FEED_URL)</string>
 </dict>
 </plist>

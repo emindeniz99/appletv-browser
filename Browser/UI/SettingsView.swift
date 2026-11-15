@@ -264,7 +264,8 @@ struct SettingsView: View {
         case .phoneRemote: settings.phoneRemote ? String(localized: "On") : String(localized: "Off")
         case .iCloud:
             ICloudService.shared.isOn ? String(localized: "On") : String(localized: "Off")
-        case .about: Self.shortVersion
+        case .about:
+            UpdateChecker.shared.available == nil ? Self.shortVersion : String(localized: "Update Available")
         default: nil
         }
     }
@@ -739,6 +740,7 @@ struct SettingsView: View {
             LabeledContent(
                 "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit" : String(localized: "Unavailable"))
         }
+        UpdatesSection()
     }
 
     /// What describes the engine and not a choice (DESIGN.md, Panels and Settings).
