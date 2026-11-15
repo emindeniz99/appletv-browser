@@ -695,7 +695,10 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// (DESIGN.md, "Hold Select for the pointer"): a hold shows the pointer and names it, a
     /// second hold returns to smart focus with no toast (the default is named nowhere), and the
     /// profile's choice is not written. A new document starts in smart focus again: before stage
-    /// 6c the switch lasted until the tab moved to another site.
+    /// 6c the switch lasted until the tab moved to another site. The highlight and the pointer sit
+    /// on a link here, so each hold opens the link menu (C5), whose last row is the same switch:
+    /// the pointer stays one hold and one press away. Off a link the hold switches at once
+    /// (`LinkModeTests.testHeldSelectOnALinkOpensItInANewTab`).
     @MainActor
     func testHoldSelectSwitchesThisPageToThePointerAndBack() {
         // Smart focus, what a new profile gets (`launch` gives the other tests the pointer).
@@ -708,21 +711,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         // The status capsule names the pointer and keeps naming it. The toast that says it too
         // fades 1.6 s after the hold fires, about when the first accessibility query answers, so
         // the test does not wait for it (it missed the toast once in two runs).
-        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        holdOnLink(app, choosing: "Use Pointer")
         XCTAssertTrue(
             waitFor(surface, "label CONTAINS 'Pointer mode'"), "the page is not in the pointer: \(surface.label)")
         XCTAssertTrue(waitFor(ring, "exists == false"), "the highlight stayed with the pointer")
         expectFocus(app, on: Self.surface, "the page with the pointer")
         Thread.sleep(forTimeInterval: 2)
 
-        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        holdOnLink(app, choosing: "Use Smart Focus")
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "a second hold did not bring smart focus back")
         XCTAssertFalse(app.staticTexts["Smart Focus"].exists, "a toast named the default")
         XCTAssertFalse(surface.label.contains("mode"), "smart focus is named on screen: \(surface.label)")
         Thread.sleep(forTimeInterval: 2)
 
         // The pointer again, then the same address loads anew: the new document is in smart focus.
-        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        holdOnLink(app, choosing: "Use Pointer")
         XCTAssertTrue(waitFor(surface, "label CONTAINS 'Pointer mode'"), "the page is not in the pointer")
         ToolbarPath.raise(app)
         choose(app, "toolbar.reload")
@@ -731,6 +734,17 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after Reload")
         XCTAssertTrue(ring.waitForExistence(timeout: 8), "the reloaded page kept the pointer of the one before")
         XCTAssertFalse(surface.label.contains("mode"), "the new page is not in smart focus: \(surface.label)")
+    }
+
+    /// Holds Select over a link and chooses `row` in the link menu that opens.
+    @MainActor
+    private func holdOnLink(_ app: XCUIApplication, choosing row: String) {
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        let button = app.buttons[row].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "holding Select on a link opened no menu with \(row)")
+        moveFocus(app, to: button)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(waitFor(button, "exists == false"), "the link menu stayed after \(row)")
     }
 
     /// Waits up to 5 s for `predicate` to hold for `element`.

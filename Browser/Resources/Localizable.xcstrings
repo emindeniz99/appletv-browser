@@ -5825,6 +5825,17 @@
         }
       }
     },
+    "On a link, its choices: open it in a new tab, bookmark it, send it to a phone. Elsewhere, switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”. On a link it opens the link menu",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir bağlantıda bağlantının seçeneklerini açar: yeni sekmede açma, yer imi ekleme, telefona gönderme. Başka yerde bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
+          }
+        }
+      }
+    },
     "Once the page is ready" : {
       "localizations" : {
         "tr" : {
@@ -5942,6 +5953,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Infuse'da Aç"
+          }
+        }
+      }
+    },
+    "Open in New Private Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Özel Sekmede Aç"
           }
         }
       }
@@ -8394,17 +8415,6 @@
         }
       }
     },
-    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
-      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
-          }
-        }
-      }
-    },
     "Sync with iCloud" : {
       "localizations" : {
         "tr" : {
@@ -9740,12 +9750,45 @@
         }
       }
     },
+    "Use Click Only" : {
+      "comment" : "The link menu's row that switches this page to the pointer that only clicks",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklamayı Kullan"
+          }
+        }
+      }
+    },
+    "Use Pointer" : {
+      "comment" : "The link menu's row that switches this page to the pointer",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci Kullan"
+          }
+        }
+      }
+    },
     "Use Reader Automatically" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Okuyucuyu Otomatik Kullan"
+          }
+        }
+      }
+    },
+    "Use Smart Focus" : {
+      "comment" : "The link menu's row that switches this page back to smart focus",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akıllı Odağı Kullan"
           }
         }
       }

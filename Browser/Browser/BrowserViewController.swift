@@ -10,9 +10,10 @@
 //                       field or player that way, or scroll where there is none; with the
 //                       pointer, move it
 //    • Click            click what the highlight or the pointer is on
-//    • Click & hold     smart focus: switch this page to the pointer. The pointer: on a slider,
-//                       map, canvas or other draggable thing grab it (Drag mode; moves drag it, a
-//                       click or Menu drops it), elsewhere back to smart focus (`HeldSelect`)
+//    • Click & hold     over a link: the link menu (`LinkActions`). Elsewhere, smart focus:
+//                       switch this page to the pointer. The pointer: on a slider, map, canvas or
+//                       other draggable thing grab it (Drag mode; moves drag it, a click or Menu
+//                       drops it), elsewhere back to smart focus (`HeldSelect`)
 //    • Play/Pause       raise the toolbar; again, the sidebar beside it; again, back to the page
 //                       (`ToolbarMachine`)
 //    • Hold Play/Pause  play the video under the pointer in the native player; over playing media,
@@ -319,6 +320,11 @@ final class BrowserViewController: UIViewController {
     private var heldLinkArrow: (press: UIPress, direction: LinkDirection, since: CFTimeInterval, last: CFTimeInterval)?
     private let linkRepeatDelay: CFTimeInterval = 0.45
     private let linkRepeatInterval: CFTimeInterval = 0.16
+
+    /// Select is down in a hold that looks for a link; the link menu waits for its release
+    /// (`handleSelectHold`).
+    private var isSelectHeldDown = false
+    private var linkMenuAfterRelease: (() -> Void)?
 
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
@@ -1264,20 +1270,137 @@ final class BrowserViewController: UIViewController {
         performClick()
     }
 
-    /// Held Select on a page (`HeldSelect`): smart focus switches this page to the pointer; the
-    /// pointer grabs what can be dragged under it, or switches the page back to smart focus.
+    /// Held Select on a page: over an http or https link, the link menu (`LinkActions`, C5), with
+    /// the switch below as its last row. Elsewhere (`HeldSelect`): smart focus switches this page to
+    /// the pointer; the pointer grabs what can be dragged under it, or switches the page back to
+    /// smart focus. The link comes first, so a link inside something draggable opens the menu.
+    ///
+    /// The menu opens once Select is let go: an action sheet shown while it is still down takes
+    /// the release as a press of its focused row, and Open in New Tab ran by itself (simulator,
+    /// tvOS 27.2, `LinkModeTests.testHeldSelectOnALinkOpensItInANewTab`).
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, !isPageCovered, let tab = currentTab else { return }
+        switch gesture.state {
+        case .began: break
+        case .ended, .cancelled, .failed:
+            if linkMenuAfterRelease != nil { PressLog.note("Select hold released: the link menu opens") }
+            isSelectHeldDown = false
+            if let menu = linkMenuAfterRelease {
+                linkMenuAfterRelease = nil
+                menu()
+            }
+            return
+        default: return
+        }
+        guard !isPageCovered, let tab = currentTab else { return }
         pointerFreeze.release()
         let hold = HeldSelect.action(
             mode: pageMode, isDragging: mode == .drag, site: sitePointer,
             profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
+        guard LinkActions.looksForLink(hold), let target = sendToPhoneTarget else { return performHold(hold, in: tab) }
+        let url = tab.url
+        isSelectHeldDown = true
+        linkMenuAfterRelease = nil
+        Task {
+            let link: LinkActions.Link? =
+                switch target {
+                case .point(let point): await tab.link(atX: Double(point.x), y: Double(point.y))
+                case .ring(let candidate): await tab.link(of: candidate)
+                }
+            PressLog.note("Select hold: \(link == nil ? "no link, the hold's own action" : "a link")")
+            guard let link else { return performHold(hold, in: tab) }
+            let open = { [weak self, weak tab] in
+                // The page or the screen changed since the hold: it is stale.
+                guard let self, let tab, tab === self.currentTab, tab.url == url, !self.isPageCovered,
+                    self.presentedViewController == nil
+                else {
+                    PressLog.note("Select hold: the page or the screen changed, no link menu")
+                    return
+                }
+                self.presentLinkMenu(link, hold: hold, in: tab)
+            }
+            if isSelectHeldDown { linkMenuAfterRelease = open } else { open() }
+        }
+    }
+
+    /// What a held Select does away from a link (`HeldSelect`).
+    private func performHold(_ hold: HeldSelect, in tab: BrowserTab) {
         switch hold {
         case .drop: endGrab()
         case .nothing: break
         case .showPointer(let pointer): switchPage(tab, to: pointer)
         case .grabElseSmartFocus:
             beginGrab { [weak self] in self?.switchPage(tab, to: .smartFocus) }
+        }
+    }
+
+    /// The link menu (`LinkActions.rows`): tvOS's own action sheet, titled with the link's name and
+    /// showing its address, so the viewer sees where it goes before choosing. Back or Menu closes it.
+    private func presentLinkMenu(_ link: LinkActions.Link, hold: HeldSelect, in tab: BrowserTab) {
+        let rows = LinkActions.rows(
+            isPrivate: tab.isPrivate, isGuest: ProfileContext.current.isGuest,
+            isBookmarked: library.isBookmarked(link.url), hold: hold)
+        let sheet = UIAlertController(
+            title: link.name.isEmpty ? URLResolver.displayHost(link.url) : link.name,
+            message: link.url.absoluteString, preferredStyle: .actionSheet)
+        for row in rows {
+            let action = UIAlertAction(title: Self.title(of: row), style: .default) { [weak self, weak tab] _ in
+                guard let self, let tab, tab === self.currentTab else { return }
+                self.runLinkAction(row, link: link, in: tab)
+            }
+            sheet.addAction(action)
+        }
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        Diagnostics.log(.input, "Held Select: the link menu, \(rows.count) rows")
+        present(sheet, animated: true)
+    }
+
+    private static func title(of row: LinkActions.Row) -> String {
+        switch row {
+        case .openInNewTab: String(localized: "Open in New Tab")
+        case .openInNewPrivateTab: String(localized: "Open in New Private Tab")
+        case .addBookmark: String(localized: "Add Bookmark")
+        case .sendToPhone: String(localized: "Send to Phone")
+        case .qrCode: String(localized: "QR Code")
+        case .usePointerMode(.smartFocus):
+            String(
+                localized: "Use Smart Focus", comment: "The link menu's row that switches this page back to smart focus"
+            )
+        case .usePointerMode(.pointer):
+            String(localized: "Use Pointer", comment: "The link menu's row that switches this page to the pointer")
+        case .usePointerMode(.clicksOnly):
+            String(
+                localized: "Use Click Only",
+                comment: "The link menu's row that switches this page to the pointer that only clicks")
+        }
+    }
+
+    private func runLinkAction(_ row: LinkActions.Row, link: LinkActions.Link, in tab: BrowserTab) {
+        switch row {
+        case .openInNewTab, .openInNewPrivateTab:
+            // After this tab and switched to, as a link the page opens in a new tab: Back on its
+            // first page closes it and returns here (`TabOpeners`).
+            tabManager.newTab(
+                url: link.url, select: true, after: tab, isPrivate: row == .openInNewPrivateTab || tab.isPrivate,
+                openedBy: (tab, .link))
+        case .addBookmark:
+            switch library.addBookmark(title: link.name, url: link.url) {
+            case .added?: toast.show(String(localized: "Added to Bookmarks"))
+            case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
+            case .removed?, nil: break
+            }
+        case .sendToPhone:
+            SendToPhone.send(link, from: tab, in: self)
+        case .qrCode:
+            // As Share's QR Code: drawn on the TV, nothing sent or kept, a private tab's included.
+            guard let address = PageQRCode.payload(for: link.url), let code = PageQRCode.image(for: address) else {
+                return toast.show(String(localized: "This page has no address to share"))
+            }
+            presentPanel(
+                PageQRCodeView(
+                    address: address, code: code, isPrivate: tab.isPrivate,
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
+        case .usePointerMode(let target):
+            switchPage(tab, to: target)
         }
     }
 
@@ -2604,11 +2727,15 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
-    /// Where Send to Phone looks for a link: link mode's ring, else the pointer's point on the page;
-    /// nil without a page (the start page).
+    /// Where Send to Phone and the link menu look for a link: the element link mode's ring is on
+    /// while the ring shows, else the pointer's point on the page; nil without a page (the start
+    /// page), and in link mode with no ring on screen (Select acts only on what is highlighted).
     var sendToPhoneTarget: SendToPhone.Target? {
-        guard !isPageCovered, let webView = currentTab?.webView else { return nil }
-        if isLinkMode { return .ring }
+        guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return nil }
+        if isLinkMode {
+            guard linkRing.isShown, let focus = linkFocus, focus.tab === tab else { return nil }
+            return .ring(focus.candidate)
+        }
         return .point(pagePoint(for: cursor.hotspot, in: webView))
     }
 

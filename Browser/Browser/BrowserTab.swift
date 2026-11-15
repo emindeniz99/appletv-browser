@@ -1082,6 +1082,34 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    // MARK: The link menu
+
+    /// The http or https link around the element at page point (x, y), in CSS pixels
+    /// (`LinkActions`), following frames from other origins as a click does, up to
+    /// `FrameClickTarget.maxDepth` deep. Nil for none.
+    func link(atX x: Double, y: Double) async -> LinkActions.Link? {
+        var answer = await evaluatePointer(PageScripts.linkAt(x: x, y: y), fallback: .client)
+        var depth = 0
+        while let target = FrameClickTarget(clickResult: answer), depth < FrameClickTarget.maxDepth {
+            depth += 1
+            guard let reply = await runInFrame(path: target.path, PageScripts.frameLinkAt(target)) else { return nil }
+            answer = reply.answer
+        }
+        return LinkActions.Link(json: answer)
+    }
+
+    /// The http or https link around the ring's element, asked where the element lives: the main
+    /// world keeps its own last ring element after the ring went into a frame from another origin,
+    /// so asking there would answer the wrong link.
+    func link(of candidate: LinkCandidate) async -> LinkActions.Link? {
+        switch candidate.owner {
+        case .main:
+            return LinkActions.Link(json: await evaluatePointer(PageScripts.ringLink(path: nil), fallback: .client))
+        case .frame(let frame, let path):
+            return LinkActions.Link(json: await webView?.evaluateIsolated(PageScripts.ringLink(path: path), in: frame))
+        }
+    }
+
     /// A frame's answer in page coordinates: the main frame adds its scroll position; a frame
     /// from another origin is mapped through its box (`LinkTargets.map`).
     private static func pageRect(_ reveal: LinkReveal?, in candidate: LinkCandidate) -> LinkSpot? {

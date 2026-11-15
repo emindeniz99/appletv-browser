@@ -764,6 +764,77 @@ enum PageScripts {
         """
     }
 
+    // MARK: The link menu
+
+    /// The link (`PageFunctions.linkAround`) around the element at page point (x, y), in CSS
+    /// pixels, as `LinkActions.Link` JSON (`{u, n}`: WebKit's resolved address and the link's name),
+    /// or '' for none. On a frame from another origin it answers a frame target, as the click does
+    /// (`FrameClickTarget`), and the browser asks that frame with `frameLinkAt`. Run in the pointer
+    /// world, like the click, so the page cannot change what it reads.
+    static func linkAt(x: Double, y: Double) -> String {
+        """
+        (function(x,y){
+          x -= window.scrollX;
+          y -= window.scrollY;
+        \(linkAtBody)
+        })(\(x),\(y));
+        """
+    }
+
+    /// `linkAt` in the frame from another origin at `target`, in its client world, the point scaled
+    /// by the frame's own width over its box's, as `frameClick` does.
+    static func frameLinkAt(_ target: FrameClickTarget) -> String {
+        """
+        (function(path,x,y,w){
+          if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var scale = window.innerWidth > 0 && w > 0 ? w / window.innerWidth : 1;
+          if (!(scale > 0.05 && scale < 20)) { scale = 1; }
+          x /= scale;
+          y /= scale;
+        \(linkAtBody)
+        })(\(JavaScript.stringLiteral(target.path)),\(target.x),\(target.y),\(target.width));
+        """
+    }
+
+    private static let linkAtBody = """
+          var hit = (\(PageFunctions.deepElement))(document, x, y);
+          if (!hit) { return ''; }
+          var e = hit.el, tag = (e.tagName || '').toUpperCase();
+          if (tag === 'IFRAME' || tag === 'FRAME') {
+            var inside = null;
+            try { inside = e.contentDocument; } catch (err) { inside = null; }
+            if (!inside) {
+              var target = (\(PageFunctions.framePoint))(\(PageFunctions.framePath), e, hit.x, hit.y);
+              if (target) { target.kind = 'frame'; return JSON.stringify(target); }
+            }
+          }
+          \(linkAnswerOf("e"))
+        """
+
+    /// The link around the ring's element (`window.__wbLinkFocus`), as `linkAt` answers. `path`
+    /// names the frame from another origin that holds the ring's element; nil is the main frame, in
+    /// the pointer world.
+    static func ringLink(path: String?) -> String {
+        """
+        (function(path){
+          if (path !== null && (\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var e = window.__wbLinkFocus;
+          if (!e || !e.isConnected) { return ''; }
+          \(linkAnswerOf("e"))
+        })(\(path.map(JavaScript.stringLiteral) ?? "null"));
+        """
+    }
+
+    private static func linkAnswerOf(_ element: String) -> String {
+        """
+        var a = (\(PageFunctions.linkAround))(\(element));
+          if (!a) { return ''; }
+          var name = '';
+          try { name = (\(PageFunctions.linkName))(a); } catch (err) {}
+          return JSON.stringify({u: (\(PageFunctions.linkAddress))(a), n: name});
+        """
+    }
+
     /// The ring's element's answer (`LinkReveal`): its box, a name (a player with none of its own
     /// gets `PageFunctions.playerName`), its corner, whether it is a player (`m`), and whether a
     /// modal now covers it (`out`, `PageFunctions.linkOutsideModal`).
