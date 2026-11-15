@@ -162,6 +162,9 @@ enum WebKitRuntime {
             className: "WKWebpagePreferences", proto: WebKitWebpageReferrer.self, isRequired: false,
             feature: "choosing a site's referrer"),
         .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageNavigatorPlatform.self, isRequired: false,
+            feature: "navigator.platform matching the iPhone and iPad agents"),
+        .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
             feature: "Block All Cookies"),
         .init(
@@ -353,6 +356,11 @@ enum WebKitRuntime {
 
     /// Whether a navigation's referrer can be replaced (This Site > Referrer; tvOS 27).
     static var canOverrideReferrer: Bool { passes("WKWebpagePreferences", WebKitWebpageReferrer.self) }
+
+    /// Whether a navigation's `navigator.platform` can be set to match the agent (private API).
+    static var canSetNavigatorPlatform: Bool {
+        passes("WKWebpagePreferences", WebKitWebpageNavigatorPlatform.self)
+    }
 
     /// Whether a cookie store can refuse every cookie (Settings > Block All Cookies; tvOS 17).
     static var canBlockCookies: Bool { hasCookieStore && passes("WKHTTPCookieStore", WebKitHTTPCookiePolicy.self) }
@@ -1010,6 +1018,14 @@ extension WebKitFrameInfo {
 /// navigation loads.
 @objc protocol WebKitWebpageReferrer: NSObjectProtocol {
     @objc(overrideReferrer) var overrideReferrer: String? { get set }
+}
+
+/// `WKWebpagePreferences._customNavigatorPlatform` (WKWebpagePreferencesPrivate.h, private),
+/// checked on its own: what `navigator.platform` says in the page this navigation loads and its
+/// frames. tvOS 27.2's WebKit says "MacIntel" whatever the agent (measured 2026-11-15).
+@objc protocol WebKitWebpageNavigatorPlatform: NSObjectProtocol {
+    @objc(_customNavigatorPlatform) var customNavigatorPlatform: String? { get }
+    @objc(_setCustomNavigatorPlatform:) func setCustomNavigatorPlatform(_ platform: String?)
 }
 
 /// `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (WKHTTPCookieStore.h, iOS 17),

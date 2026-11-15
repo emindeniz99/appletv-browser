@@ -168,7 +168,8 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   (BrowserCore), which answers exactly once, and answers "dismissed" by
   itself if the alert goes away unanswered.
 - `customUserAgent` per view, chosen per page (see YouTube under Video).
-  Switching the user agent reloads the page.
+  Switching the user agent reloads the page. What each choice sends is
+  under [User agent](#user-agent).
 - `evaluate(_:) async -> String?` wraps `evaluateJavaScript`. Strings come back
   as they are, numbers and booleans as text, anything else as `nil`.
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
@@ -181,6 +182,100 @@ each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab pas
 view for now but stays in the order, and is suspended on the next tab
 switch or when its page finishes loading. Idle tabs give theirs up sooner
 ([Idle tabs](#idle-tabs)).
+
+### User agent
+
+Settings > General > Request Websites As, and This Site's Request As,
+choose what the browser says it is. Desktop is the default. The strings
+are `SafariAgent` in BrowserCore (`UserAgent.swift`); measured in the
+tvOS 27.2 simulator on 2026-11-15 with the test server's `/agent` page
+([`test-pages.md`](test-pages.md), row 16u):
+
+| Choice | `User-Agent` and `navigator.userAgent` (tvOS 27.2) | `navigator.platform` |
+| --- | --- | --- |
+| Desktop | `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15` | `MacIntel` |
+| iPad | `Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1` | `iPad` |
+| iPhone (and YouTube under Desktop or Apple TV) | `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1` | `iPhone` |
+| Apple TV | WebKit's own: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)` | `MacIntel` |
+
+- **The version comes from the running system.** Since Safari 26 (2025)
+  Safari's version is the OS release's, and tvOS 27.2's WebKit
+  (8625.2.8.13.1) is the same branch as iOS 27.2's Safari (8625.2.8.10.7),
+  so `Version/` is `ProcessInfo.operatingSystemVersion` as major.minor,
+  with the patch when there is one (`26.0.1`). Until 2026-11-15 the
+  strings were constants that said 18.0
+  ([bug](bugs/2026-11-15-stale-safari-version.md)).
+- **The rest is frozen, as Safari freezes it.** `Mac OS X 10_15_7` on
+  every Mac since macOS 11 ([WebKit bug 217364](https://bugs.webkit.org/show_bug.cgi?id=217364));
+  `AppleWebKit/605.1.15` and `Safari/605.1.15`, never the real build
+  ([WebKit bug 278284](https://bugs.webkit.org/show_bug.cgi?id=278284));
+  on iOS `Mobile/15E148` and `Safari/604.1`, and since iOS 26 the iOS
+  version itself: 18_6 in Safari 26.0, 18_6_2 from 26.1
+  ([WebKit bug 298473](https://bugs.webkit.org/show_bug.cgi?id=298473)),
+  `18_7` in iOS 27.2 Safari (measured in the iOS 27.2 simulator,
+  2026-11-15). Strings of Safari 26: [Niels Leenheer](https://nielsleenheer.com/articles/2025/the-user-agent-string-of-safari-on-ios-26-and-macos-26/).
+  `SafariAgentTests` hold each string character for character.
+- **What can be read from WebKit, and why the strings are built
+  anyway.** Read with lldb in the running app: WebKit's bundle version
+  (`CFBundleVersion`, 8625.2.8.13.1, which `WebKitRuntime.version` already
+  reads for tab history); `applicationNameForUserAgent`, `Mobile/15E148` by default on
+  tvOS; and `-[WKWebView _userAgent]`, `Mozilla/5.0 (iPad; CPU iPhone OS
+  18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)
+  Mobile/15E148`. Neither is what a page gets: WebKit picks the desktop
+  content mode per navigation, and every request then carries the Mac
+  string in the table. Its iOS version is 18_6, not iOS 27.2 Safari's
+  18_7, so the iOS strings cannot come from WebKit either.
+  `applicationNameForUserAgent` set to `Version/27.2 Safari/605.1.15`
+  makes WebKit build Mac Safari's string itself, but it is set once per
+  configuration, so it cannot follow This Site's choice per page, and it
+  would make Apple TV the same as Desktop. `customUserAgent` per view
+  stays. `-[WKWebView customUserAgent]` answers an empty string, not nil,
+  for WebKit's own; `BrowserWebView` turns that into nil
+  ([bug](bugs/2026-11-15-apple-tv-agent-load-loop.md)).
+- **`navigator.platform`** is "MacIntel" in WebKit on tvOS whatever the
+  string. Each main-frame navigation sets it to what that Safari says
+  (`SafariAgent.navigatorPlatform`) through
+  `WKWebpagePreferences._customNavigatorPlatform` (private); the page and
+  its frames, of any origin, read it (workers not checked). Set on a
+  subframe navigation, WebKit raised an exception in the decision handler
+  and the app ended, so it is never set there. Without that selector the
+  bridge turns it off and logs it.
+- **What stays as WebKit has it.** `maxTouchPoints` is 5,
+  `ontouchstart` exists and `pointer: coarse` matches in every mode, as
+  on an iPad or iPhone. With the Mac string that is exactly what iPad
+  Safari sends by default (desktop websites), so Desktop reads as an iPad
+  asking for desktop sites. CSS media queries cannot be changed from the
+  app, so making it look like a real Mac (no touch points) would leave
+  `pointer: coarse` contradicting it. `navigator.userAgentData` is
+  absent and no Client Hints header is sent, even when a page's
+  `Accept-CH` asks: Safari supports neither.
+- **Requests the app makes for a page** carry the page's agent, so the
+  server sees one browser: the native player (`AVURLAssetHTTPUserAgentKey`),
+  its subtitles, the playlist sniff and the redirect probe, and
+  `GM_xmlhttpRequest`. In Apple TV mode that agent is read from the page
+  (`navigator.userAgent`), since `_userAgent` answers the iPad string
+  above.
+- **Extensions** see the browser's agent: their background and popup
+  pages get the Settings choice's string, and a background `fetch` sends
+  it too (in Apple TV mode, which has no string outside WebKit, the
+  app's own).
+- **The app's own requests** say what they are: `WebBrowser/0.1.0 (tvOS
+  27.2)`, the app's name from `APP_DISPLAY_NAME` without its space,
+  `MARKETING_VERSION` from `Config/Version.xcconfig`, and the system
+  (`AppAgent.running`, sent by the shared `browserEphemeral` session
+  configuration in `CappedFetch.swift` and by the add-on download
+  session). That is the update check, block lists and their catalogs,
+  userscript and extension downloads, search
+  suggestions, site icons and manifests, and the Now Playing image. Until
+  2026-11-15 they sent CFNetwork's default, `Browser/1 CFNetwork/…
+  Darwin/…`. Icons, manifests and the Now Playing image go to the sites a
+  person visits; they carry no cookies, and a site sees a separate app
+  request, not a page load.
+- **Checked by** `SafariAgentTests`, `AppAgentTests` and
+  `UserAgentSwitchTests` in BrowserCore, and the UI tests
+  `UserAgentTests` (each mode on `/agent`, page and frame) and
+  `UpdateCheckTests/testAnEqualVersionShowsNothing` (the update check's
+  agent).
 
 ### Idle tabs
 

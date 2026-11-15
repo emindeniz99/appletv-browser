@@ -636,6 +636,11 @@ enum ExtensionHost {
                 var request = URLRequest(url: url)
                 request.httpMethod = method
                 request.httpShouldHandleCookies = false
+                // The browser's agent, as the extension's own pages send (docs/engine.md, User
+                // agent); Apple TV mode has no string outside WebKit, so the app's goes instead.
+                if let agent = BrowserSettings.shared.userAgentMode.userAgent {
+                    request.setValue(agent, forHTTPHeaderField: "User-Agent")
+                }
                 for (name, value) in headers where !["cookie", "host", "origin"].contains(name.lowercased()) {
                     request.setValue(value, forHTTPHeaderField: name)
                 }

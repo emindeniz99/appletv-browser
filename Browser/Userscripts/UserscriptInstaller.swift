@@ -91,6 +91,8 @@ enum UserscriptInstaller {
         configuration.timeoutIntervalForRequest = 30
         // The whole fetch, redirects and body: an extension's 32 MB on a slow network fits.
         configuration.timeoutIntervalForResource = 120
+        // The app's own agent for downloads; an extension's fetch sets the browser's on itself.
+        configuration.httpAdditionalHeaders = ["User-Agent": AppAgent.running]
         return URLSession(configuration: configuration)
     }()
 

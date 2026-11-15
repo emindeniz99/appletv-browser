@@ -150,8 +150,10 @@ public enum CappedFetch {
 
 extension URLSessionConfiguration {
     /// For the app's own requests: memory only, and no cookies, cache or stored credentials, sent
-    /// or kept. `resourceTimeout` is the most a whole request may take, redirects and body
-    /// included (`timeoutIntervalForResource`, a week by default).
+    /// or kept, and the app's own agent (`AppAgent.running`; a request made for a page, such as
+    /// the player's subtitles, sets the page's on itself). `resourceTimeout` is the most a whole
+    /// request may take, redirects and body included (`timeoutIntervalForResource`, a week by
+    /// default).
     public static func browserEphemeral(resourceTimeout: TimeInterval) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -161,6 +163,7 @@ extension URLSessionConfiguration {
         configuration.urlCredentialStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.timeoutIntervalForResource = resourceTimeout
+        configuration.httpAdditionalHeaders = ["User-Agent": AppAgent.running]
         return configuration
     }
 }
