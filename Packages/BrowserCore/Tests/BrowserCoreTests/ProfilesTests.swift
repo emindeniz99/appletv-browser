@@ -207,32 +207,47 @@ import Testing
                 == .open(Profile.defaultID), "Ask at Launch needs a second profile")
     }
 
-    @Test("Lock After locks only a profile with a PIN; after the TV slept only with Ask at Launch on")
+    @Test("A return locks a profile with a PIN after Lock After away, and after any sleep whatever Lock After says")
     func lock() {
-        func locks(_ pin: Bool, _ after: LockAfter, ask: Bool = false, wall: TimeInterval, uptime: TimeInterval? = nil)
-            -> Bool
-        {
-            ProfileLock.locksOnReturn(
-                hasPIN: pin, lockAfter: after, askAtLaunch: ask, awayWall: wall, awayUptime: uptime ?? wall)
+        // The app went to the background 10 minutes into a boot.
+        let left = UnlockStamp(wall: Date(timeIntervalSinceReferenceDate: 784_000_000), running: 600, awake: 600)
+        /// Back after `seconds` on every clock, `asleep` of them asleep.
+        func back(_ seconds: TimeInterval, asleep: TimeInterval = 0) -> UnlockStamp {
+            UnlockStamp(
+                wall: left.wall + seconds, running: left.running + seconds, awake: left.awake + seconds - asleep)
+        }
+        func locks(_ after: LockAfter, _ now: UnlockStamp, pin: Bool = true, scale: Double = 1) -> Bool {
+            ProfileLock.locksOnReturn(hasPIN: pin, lockAfter: after, left: left, now: now, scale: scale)
         }
         #expect(LockAfter.default == .thirtyMinutes)
-        #expect(!locks(false, .fiveMinutes, wall: 3600), "no PIN, no lock")
-        #expect(!locks(true, .thirtyMinutes, wall: 1799))
-        #expect(locks(true, .thirtyMinutes, wall: 1800))
-        #expect(!locks(true, .never, wall: 100_000))
-        // The TV slept: an hour on the wall clock, a minute of uptime.
-        #expect(locks(true, .never, ask: true, wall: 3600, uptime: 60))
-        #expect(!locks(true, .never, ask: false, wall: 3600, uptime: 60))
-        #expect(!locks(false, .never, ask: true, wall: 3600, uptime: 60))
-        // A test launch's time scale shortens Lock After, never the gap that tells a sleep apart.
-        func scaled(_ after: LockAfter, ask: Bool = false, wall: TimeInterval, uptime: TimeInterval? = nil) -> Bool {
-            ProfileLock.locksOnReturn(
-                hasPIN: true, lockAfter: after, askAtLaunch: ask, awayWall: wall, awayUptime: uptime ?? wall,
-                scale: 0.25)
+        // Ask at Launch is not an input: a return locks the same with it on or off (owner,
+        // 2026-11-15). Before, a sleep locked only with it on.
+        for after in LockAfter.allCases {
+            // Without a sleep, Lock After alone, as before.
+            if let limit = after.seconds {
+                #expect(!locks(after, back(limit - 1)), "\(after): not yet")
+                #expect(locks(after, back(limit)), "\(after): reached")
+            } else {
+                #expect(!locks(after, back(100_000)), "Never: no lock however long away, awake")
+            }
+            // After a sleep: always, even a few minutes away and with Never.
+            #expect(locks(after, back(180, asleep: 120)), "\(after): 2 of 3 minutes asleep")
+            #expect(!locks(after, back(3600, asleep: 3000), pin: false), "\(after): no PIN, no lock")
         }
-        #expect(!scaled(.fiveMinutes, wall: 74.9) && scaled(.fiveMinutes, wall: 75), "5 minutes at 0.25")
-        #expect(!scaled(.never, ask: true, wall: 30, uptime: 10), "20 s of gap is no sleep, whatever the scale")
-        #expect(scaled(.never, ask: true, wall: 3600, uptime: 60))
+        // A minute asleep tells a sleep apart, as at a cold launch.
+        #expect(!locks(.never, back(180, asleep: 59)))
+        #expect(locks(.never, back(180, asleep: 60)))
+        // The wall clock is no witness of a sleep: set an hour forward while the app was away and
+        // the TV awake, it is no sleep (with Never, nothing locks). The wall clock against the
+        // uptime, the old measure, counted it as one.
+        var adjusted = back(120)
+        adjusted.wall += 3600
+        #expect(!ProfileLock.slept(from: left, to: adjusted))
+        #expect(!locks(.never, adjusted))
+        // A test launch's time scale shortens Lock After, never the gap that tells a sleep apart.
+        #expect(!locks(.fiveMinutes, back(74.9), scale: 0.25) && locks(.fiveMinutes, back(75), scale: 0.25))
+        #expect(!locks(.never, back(30, asleep: 20), scale: 0.25), "20 s asleep is no sleep, whatever the scale")
+        #expect(locks(.never, back(3600, asleep: 3540), scale: 0.25))
     }
 
     @MainActor
