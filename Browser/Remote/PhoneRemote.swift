@@ -823,7 +823,10 @@ final class PhoneRemote {
         // access) still works; agent access presses no `tvOnly.` control either.
         if isAsking {
             switch command {
-            case .keepAlive, .agent(.ui):
+            // Reading the add-ons' list and My Filters changes nothing either. The phone asks for
+            // them when the TV's answer changed them, which can be while the question or sheet is
+            // still closing; refused then, the phone showed the old list.
+            case .keepAlive, .agent(.ui), .addOns(.list), .filters(.read):
                 break
             case .agent(let request):
                 return answer(request, in: browser, client: client)
