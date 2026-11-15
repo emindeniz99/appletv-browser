@@ -364,6 +364,24 @@ private let every = Set(BackupSection.allCases)
         #expect(plan.report[.settings]?.skipped[.invalid] == 3, "\(String(describing: plan.report[.settings]))")
     }
 
+    @Test("A backup that still carries Switch Modes With imports, and the old setting is dropped")
+    func switchModesWithIsDropped() throws {
+        // Settings > Siri Remote > Switch Modes With went with Scroll mode (ROADMAP 6i,
+        // 2026-11-15). Backups made before carry it; they must still import, without the key.
+        let json = """
+            {"format":"web-browser-profile-backup","version":1,"sections":{
+              "settings":{"settings.modeSwitch":"doubleClick","settings.boldText":true}}}
+            """
+        let file = try ProfileBackup.decode(Data(json.utf8)).get()
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.settings])
+        let after = ProfileBackup.contents(of: target, sections: [.settings])
+        #expect(after.settings == ["settings.boldText": .flag(true)])
+        #expect(target.stored["settings.modeSwitch"] == nil)
+        #expect(plan.report[.settings]?.skipped.isEmpty == true, "an old key is not an invalid value")
+        #expect(BackupSettings.rules["settings.modeSwitch"] == nil)
+    }
+
     @Test("Each value goes through a normal load's checks: out-of-range numbers and unknown choices are skipped")
     func validation() throws {
         let json = """

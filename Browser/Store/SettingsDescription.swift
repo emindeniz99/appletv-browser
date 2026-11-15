@@ -268,15 +268,6 @@ enum SettingsDescription {
             return toggle(
                 id, String(localized: "Snap to Links"), s, \.snapToLinks,
                 about: String(localized: "When the pointer stops near a link or button, it moves onto it."))
-        case .modeSwitch:
-            var item = choice(
-                id, String(localized: "Switch Modes With"), s, \.modeSwitch,
-                ModeSwitch.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
-            item.about = String(
-                localized:
-                    "Click & Hold: hold Select to switch a page to the pointer and back. Double Click: with the pointer, a double click scrolls the page or drags."
-            )
-            return item
         case .pageHover:
             var item = toggle(
                 id, String(localized: "Hover"), s, \.pageHover,

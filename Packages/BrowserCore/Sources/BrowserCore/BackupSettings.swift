@@ -62,9 +62,9 @@ public enum BackupSettings {
     public static let pointerSpeeds: [Double] = [1.0, 1.6, 2.2, 3.0]
 
     /// Every setting a backup carries, by its key in the profile's suite (`BrowserSettings.Keys`).
-    /// The four lists of raw values below copy enums of the app target (`ArrowButtons`,
-    /// `TouchSurface`, `ModeSwitch`, `PageMargins`); the app checks them against those enums in
-    /// debug builds (`ProfileBackupStore`).
+    /// The three lists of raw values below copy enums of the app target (`ArrowButtons`,
+    /// `TouchSurface`, `PageMargins`); the app checks them against those enums in debug builds
+    /// (`ProfileBackupStore`).
     public static let rules: [String: Rule] = [
         "settings.searchEngine": .searchEngine,
         "settings.searchEngines": .searchEngines,
@@ -85,7 +85,6 @@ public enum BackupSettings {
         "settings.arrowButtons": .choice(appChoices["settings.arrowButtons"] ?? []),
         "settings.touchSurface": .choice(appChoices["settings.touchSurface"] ?? []),
         "settings.snapToLinks": .flag,
-        "settings.modeSwitch": .choice(appChoices["settings.modeSwitch"] ?? []),
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,
         "settings.showHints": .flag,
@@ -110,7 +109,6 @@ public enum BackupSettings {
     public static let appChoices: [String: [String]] = [
         "settings.arrowButtons": ["movePointer", "scrollPage"],
         "settings.touchSurface": ["links", "movePointer", "clicksOnly"],
-        "settings.modeSwitch": ["clickAndHold", "doubleClick"],
         "settings.pageMargins": ["fullScreen", "safeArea"],
     ]
 

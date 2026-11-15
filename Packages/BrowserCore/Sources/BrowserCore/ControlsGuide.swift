@@ -34,7 +34,7 @@ public enum ControlsGuide {
     /// pointer it shows (`HeldSelect`), until a hold leads back to smart focus.
     public static var holdSelectModes: [SitePointerMode] {
         let hold = HeldSelect.action(
-            mode: .smartFocus, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+            mode: .smartFocus, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
         guard case .showPointer(let pointer) = hold else { return [.smartFocus] }
         return [.smartFocus, pointer]
     }

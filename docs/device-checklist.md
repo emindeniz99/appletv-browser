@@ -253,11 +253,11 @@ Record the tvOS build (Settings > General > About) with every result.
     script menu, the tooltip, the navigation link, the player and both
     menus in the frame. Each opens while the pointer is on it and closes
     when it leaves; the player's controls hide 2 s after the pointer stops
-    on it. `curl …/hover/state` shows `T` (trusted) for the events. Then
-    switch to Scroll mode over an open menu: it closes. Note any stutter
-    in the pointer while swiping fast, any crash
+    on it. `curl …/hover/state` shows `T` (trusted) for the events. Note
+    any stutter in the pointer while swiping fast, any crash
     (`scripts/device/crashes.sh`) and any `Hover failed` line in the
-    diagnostics log. Turn Hover off: nothing opens. Put the setting back.
+    diagnostics log. Turn Hover off with a menu open: back on the page the
+    menu is closed, and nothing opens. Put the setting back.
     In link mode (Touch Surface > Links), the ring on the navigation link
     opens its menu and Down moves into it.
 

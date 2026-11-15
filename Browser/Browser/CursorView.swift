@@ -435,7 +435,7 @@ final class ReadingPillView: UIView {
     }
 }
 
-/// Transient centered message ("Scroll mode", "Bookmarked", …), on the chrome's glass with its edge
+/// Transient centered message ("Dragging — click to drop", "Bookmarked", …), on the chrome's glass with its edge
 /// (`ChromeBackdropView`): over a white page in Light it had lost its capsule (stage 7 audit, L5).
 final class ToastView: UIView {
     private let label = UILabel()

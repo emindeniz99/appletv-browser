@@ -366,7 +366,7 @@ import Testing
             "no shape from the page keeps the ring's own corner")
     }
 
-    @Test("Nothing that way scrolls the page by Scroll mode's jump: most of a screen down, half across")
+    @Test("Nothing that way scrolls the page by the arrows' jump: most of a screen down, half across")
     func scrollShareWhenNothingThatWay() {
         #expect(LinkNavigation.scrollShare(.down) == CGPoint(x: 0, y: 0.6))
         #expect(LinkNavigation.scrollShare(.up) == CGPoint(x: 0, y: -0.6))

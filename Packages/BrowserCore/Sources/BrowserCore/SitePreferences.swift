@@ -17,7 +17,7 @@ import Foundation
 
 /// Pointer Mode for one site, chosen in the page menu (owner, 2026-11-13): how the remote works
 /// on its pages, each one a Touch Surface choice. A site with none follows the profile's Touch
-/// Surface. Scroll mode is not one: a page leaves it as soon as it is done scrolling.
+/// Surface.
 public enum SitePointerMode: String, Codable, CaseIterable, Sendable {
     /// The arrows and swipes move a highlight between links, buttons and fields (Touch Surface:
     /// Links).

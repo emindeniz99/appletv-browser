@@ -245,15 +245,6 @@ private func runScrollScript(_ script: String) throws -> JSValue {
 /// The browser's half: which point a scroll is aimed at, when to look again, and what the page's
 /// scroll view gets.
 @Suite struct ScrollRoutingTests {
-    @Test("Scroll Mode keeps the point where it began; otherwise the pointer is the anchor")
-    func anchor() {
-        let entry = CGPoint(x: 300, y: 500)
-        let pointer = CGPoint(x: 900, y: 100)
-        #expect(ScrollRouting.anchor(isScrollMode: true, modeEntry: entry, pointer: pointer) == entry)
-        #expect(ScrollRouting.anchor(isScrollMode: false, modeEntry: entry, pointer: pointer) == pointer)
-        #expect(ScrollRouting.anchor(isScrollMode: true, modeEntry: nil, pointer: pointer) == pointer)
-    }
-
     @Test("Look again when the anchor moved, the page changed, the page lost the elements, or never looked")
     func lookup() {
         let at = CGPoint(x: 100, y: 100)

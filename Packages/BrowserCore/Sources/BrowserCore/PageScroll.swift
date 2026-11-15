@@ -5,11 +5,10 @@
 //  Scrolling what is under the pointer, as a desktop wheel does: a side panel with
 //  `overflow: auto` (a station list beside a map), a chat log, a frame's own page. The remote's
 //  scrolling used to move only the page's scroll view, so such a panel could not be scrolled at
-//  all (owner, on the TV, 2026-11-08). Scroll Mode takes the pointer's position when it starts as
-//  its anchor; the scrollable elements under the anchor, nearest first, take each scroll, and
-//  what the last one cannot take (it is at its edge) goes to the page. Like `PageFunctions`, each
-//  JavaScript function is the source of one function expression, and the tests run them in
-//  JavaScriptCore.
+//  all (owner, on the TV, 2026-11-08). The pointer's position is the anchor; the scrollable
+//  elements under the anchor, nearest first, take each scroll, and what the last one cannot take
+//  (it is at its edge) goes to the page. Like `PageFunctions`, each JavaScript function is the
+//  source of one function expression, and the tests run them in JavaScriptCore.
 //
 
 import CoreGraphics
@@ -127,10 +126,10 @@ extension PageFunctions {
         }
         """
 
-    /// `function(chain, fx, fy) -> [dx, dy]`: a page jump (an arrow in Scroll Mode, Page Up or
-    /// Page Down) as pixels of the top viewport for the first element of `chain` that scrolls on
-    /// that axis: `fx` and `fy` are fractions of its box (0.6 is 60% of its height), as they are
-    /// of the screen for the page. [0, 0] on an axis no element scrolls.
+    /// `function(chain, fx, fy) -> [dx, dy]`: a page jump (an arrow, Page Up or Page Down) as
+    /// pixels of the top viewport for the first element of `chain` that scrolls on that axis: `fx`
+    /// and `fy` are fractions of its box (0.6 is 60% of its height), as they are of the screen for
+    /// the page. [0, 0] on an axis no element scrolls.
     public static let scrollJump = """
         function(chain, fx, fy) {
           var out = [0, 0];
@@ -186,17 +185,10 @@ public enum ScrollAnchorTarget: Equatable, Sendable {
     }
 }
 
-/// Where a scroll goes, the part of it that is the browser's to decide: which anchor applies and
-/// when it is looked up again, and what the page's scroll view gets. The page script decides how
+/// Where a scroll goes, the part of it that is the browser's to decide: when the anchor is looked
+/// up again, and what the page's scroll view gets. The page script decides how
 /// much each element takes (`PageFunctions.scrollAlong`).
 public enum ScrollRouting {
-    /// The anchor a scroll uses: in Scroll Mode the pointer's position when the mode began, so
-    /// moving nothing re-aims it; elsewhere (the phone scrolling while the pointer shows) the
-    /// pointer's position now.
-    public static func anchor(isScrollMode: Bool, modeEntry: CGPoint?, pointer: CGPoint) -> CGPoint {
-        isScrollMode ? (modeEntry ?? pointer) : pointer
-    }
-
     /// Whether the element under `anchor` must be looked up again before the next scroll: the
     /// anchor moved (by more than 2 points), the page changed since the last lookup, or the page
     /// lost what it found (`stale`: the step script found no chain).

@@ -30,7 +30,7 @@ public enum LinkNavigation {
     public enum Step: Equatable, Sendable {
         /// Move the ring to candidate `index`.
         case focus(Int)
-        /// Nothing worth reaching close by that way: jump the page, as Scroll mode's arrows do.
+        /// Nothing worth reaching close by that way: jump the page, as the pointer's arrows do.
         case scroll
     }
 
@@ -255,7 +255,7 @@ public enum LinkNavigation {
     }
 
     /// The share of the screen a move with nothing that way scrolls: 0.6 of its height up or
-    /// down, half its width sideways, the same jump as Scroll mode's arrows (`jumpScroll`), so
+    /// down, half its width sideways, the same jump as the pointer's arrows (`jumpScroll`), so
     /// text between distant links is shown on the way rather than skipped.
     public static func scrollShare(_ direction: LinkDirection) -> CGPoint {
         switch direction {

@@ -14,7 +14,7 @@ import Testing
         // It listed four modes in a cycle until the hold became a switch (2026-11-14).
         #expect(ControlsGuide.holdSelectModes == [.smartFocus, .pointer])
         let back = HeldSelect.action(
-            mode: .pointer, isScrolling: false, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
+            mode: .pointer, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
         #expect(back == .grabElseSmartFocus, "a second hold leads back to the first mode, so none is missing")
     }
 

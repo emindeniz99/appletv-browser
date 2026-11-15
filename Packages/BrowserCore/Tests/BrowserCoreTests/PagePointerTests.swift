@@ -344,8 +344,8 @@ func runPointerScript(_ script: String) throws -> JSValue {
     }
 }
 
-/// Click-and-hold grabs what can be dragged and only that: anything else must keep switching to
-/// Scroll mode, as it always did.
+/// Click-and-hold grabs what can be dragged and only that: anywhere else it must switch the page
+/// back to smart focus.
 @Suite struct GrabKindTests {
     private func kind(_ matches: [String], cursor: String = "auto") throws -> String {
         let list = matches.map { "'\($0)'" }.joined(separator: ",")
