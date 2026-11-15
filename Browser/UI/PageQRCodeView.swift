@@ -17,42 +17,43 @@ struct PageQRCodeView: View {
     let isPrivate: Bool
     let dismiss: () -> Void
 
-    /// Points per module: the largest whole number that keeps the code within 440 points, so
-    /// nearest-neighbour scaling draws every module as an equal, sharp square, and the code and
-    /// its margin stay well inside the screen's height.
-    private var moduleSize: CGFloat { max(1, (440 / CGFloat(code.width)).rounded(.down)) }
+    /// Points per module: the largest whole number that keeps the code within 560 points, so
+    /// nearest-neighbour scaling draws every module as an equal, sharp square. A short address's
+    /// code (25 to 41 modules with the generator's margin) gets 13 to 22 points a module, which a
+    /// phone across the room reads; the code, the address, the line and Done fit under the title.
+    private var moduleSize: CGFloat { max(1, (560 / CGFloat(code.width)).rounded(.down)) }
 
     var body: some View {
         PanelContainer(title: "Open on Your Phone", dismiss: dismiss) {
             if isPrivate { PrivatePill() }
         } content: {
-            HStack(alignment: .center, spacing: 70) {
+            // One column in the middle, as the system's own sign-in codes: the code, the address it
+            // holds under it, what to do with it, and Done.
+            VStack(spacing: SpacingToken.md.value) {
                 Image(decorative: code, scale: 1)
                     .interpolation(.none)
                     .resizable()
                     .frame(width: moduleSize * CGFloat(code.width), height: moduleSize * CGFloat(code.height))
-                    // A white margin of three more modules, which with the generator's own makes
-                    // the four-module quiet zone a camera needs over a dark panel.
-                    .padding(moduleSize * 3)
+                    // A white margin of two more modules, which with the generator's own makes the
+                    // four-module quiet zone a camera needs over a dark panel.
+                    .padding(moduleSize * 2)
                     .background(.white, in: RadiusToken.lg.shape)
                     .accessibilityLabel(Text("QR code of \(address)"))
-                VStack(alignment: .leading, spacing: 30) {
-                    Text("Point your phone's camera at the code.")
-                        .font(.headline)
-                    Text(address)
-                        .font(.body)
-                        .foregroundStyle(Theme.color(.secondary))
-                        .lineLimit(4)
-                        .truncationMode(.middle)
-                    Button("Done", action: dismiss)
-                        .font(.callout)
-                }
-                .frame(maxWidth: 900, alignment: .leading)
+                Text(address)
+                    .font(.body)
+                    .foregroundStyle(Theme.color(.secondary))
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 1200)
+                Text("Scan the code with your phone's camera to open this page.")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                Button("Done", action: dismiss)
+                    .font(.callout)
+                    .padding(.top, SpacingToken.sm.value)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 20)
-            // Keeps the title at the top of the panel, as in the other panels.
-            Spacer()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 }

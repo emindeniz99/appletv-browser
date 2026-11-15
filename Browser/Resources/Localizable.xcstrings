@@ -6162,16 +6162,6 @@
         }
       }
     },
-    "Point your phone's camera at the code." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Telefonunuzun kamerasını koda tutun."
-          }
-        }
-      }
-    },
     "Pointer" : {
       "comment" : "Pointer Mode: the pointer moves with the thumb",
       "localizations" : {
@@ -7028,6 +7018,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydedildi."
+          }
+        }
+      }
+    },
+    "Scan the code with your phone's camera to open this page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfayı açmak için kodu telefonunuzun kamerasıyla okutun."
           }
         }
       }
