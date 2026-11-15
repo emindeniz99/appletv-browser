@@ -1,6 +1,6 @@
 # RemoteServerTests fail with an empty reply when the Mac reuses a port
 
-Status: open
+Status: fixed (12a975b)
 
 Seen on 2026-11-15 by the coordinator in three runs at main `30bba45`, then
 in all 13 runs of `mise run test:only -- RemoteServerTests` between 09:05
@@ -40,3 +40,12 @@ failures back.
 
 This is not a fault the phone can meet: a phone connects from its own
 system, and the server answered every connection that reached it.
+
+Fixed: `RawClient` is a BSD socket. `connect` lets the kernel choose the
+local port, and the kernel skips every port that a socket still holds, so it
+cannot hand out the port that failed here. When a connect fails anyway, the
+client throws with the error at once, instead of an empty reply 7 s later.
+After the change the suite passed 10 runs in a row (load averages 14 to
+70) and all 264 BrowserRemote tests passed once. It could not be checked
+against the fault itself, which had gone before the fix was ready; that the
+kernel's own choice avoids it rests on how `connect` chooses a port.
