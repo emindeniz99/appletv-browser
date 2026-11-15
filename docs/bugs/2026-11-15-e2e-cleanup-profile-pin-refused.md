@@ -22,3 +22,10 @@ Next: reproduce with two quick runs in a row on one claim, log the PIN
 store's state for the test profile before the cleanup, and make the
 cleanup delete the profile even when its PIN no longer matches (it owns the
 profile), saying so in its output.
+
+Not reproduced on 2026-11-15 (branch `fix/full-check-1115`, which does not
+touch the remote or profiles; Release, tvOS 27.2 simulator `WB-Pool-tv1`,
+fresh install and keychain reset first): two `mise run e2e:quick` runs in
+a row on one claim passed 62/62 and 61/61 each, and both cleanups said
+"1 test profile deleted; the default profile has no PIN". The PIN store
+was not logged, since nothing failed.
