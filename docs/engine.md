@@ -670,7 +670,11 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   the page, in the pointer world or a frame's client world, for the link
   around the highlighted element or the one under the pointer, and opens
   the menu for an http or https link. Its last row is the switch below;
-  anywhere else the hold makes the switch itself.
+  anywhere else the hold makes the switch itself. The menu opens on the
+  release; with the pointer, a move past `LinkActions.grabDistance` before
+  it grabs what is under the hold's starting point instead
+  (`grabIfHeldLinkMoved`, `beginGrab(at:)`), so a carousel of links still
+  drags.
 - **Held Select switches this page** (`HeldSelect`): smart focus to the
   pointer, which starts where the highlight was, with a toast naming it
   ("Pointer", or "Click Only" when the site or the profile chose that);

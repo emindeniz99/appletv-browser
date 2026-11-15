@@ -1,0 +1,111 @@
+//
+//  HeldMenuTests.swift
+//  BrowserUITests
+//
+//  The first Select after a held Select's menu closes must do what Select does
+//  (docs/bugs/2026-11-14-select-lost-after-held-menu.md). The sidebar's tab rows and All Tabs'
+//  cards have a held menu (SwiftUI's `contextMenu`); after it closed with Back, the next Select
+//  was lost and only the one after it opened the tab. The link menu's own check is in
+//  `LinkModeTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`.
+//
+//  Each test waits until the menu is gone and focus is back on the row or card before it presses
+//  Select, so a press lost to the menu's closing animation is not what it measures.
+//
+//  XCUIRemote's long press does open these menus (tvOS 27.2 simulator, 2026-11-16). Their items
+//  are `_UIContextMenuCell`s, not buttons, so `app.buttons["Close Tab"]` never finds them, which
+//  is likely why older comments here say the press opens no menu; they are found by label.
+//
+//  Needs the test server, as FocusTransitions does (`mise run ui:only` starts one).
+//
+
+import XCTest
+
+nonisolated final class HeldMenuTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// All Tabs: hold Select on the current tab's card, Back out of its menu, Select: the card's tab
+    /// opens and All Tabs closes.
+    @MainActor
+    func testSelectAfterACardMenuOpensTheTab() {
+        let app = launch()
+        openAllTabs(app)
+        let card = app.buttons.matching(identifier: "tabs.card").firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: card, timeout: 5), "focus did not open on the card")
+        openAndCloseHeldMenu(app, backOn: card)
+        XCUIRemote.shared.press(.select)
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [closed], timeout: 4), .completed,
+            "the first Select after the card's menu closed did not open the tab")
+    }
+
+    /// The sidebar: hold Select on the current tab's row, Back out of its menu, Select: the row's tab
+    /// is shown and the sidebar closes.
+    @MainActor
+    func testSelectAfterASidebarRowMenuOpensTheTab() {
+        let app = launch()
+        ToolbarPath.openSidebar(app)
+        let newTab = app.buttons["sidebar.newTab"]
+        openAndCloseHeldMenu(app, backOn: nil)
+        XCUIRemote.shared.press(.select)
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: newTab)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [closed], timeout: 4), .completed,
+            "the first Select after the row's menu closed did not open the tab")
+    }
+
+    // MARK: Helpers
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + "/link-actions",
+        ]
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["browser.surface"].waitForExistence(timeout: 10), "no page")
+        Thread.sleep(forTimeInterval: 2)
+        return app
+    }
+
+    @MainActor
+    private func openAllTabs(_ app: XCUIApplication) {
+        ToolbarPath.raise(app)
+        let button = app.descendants(matching: .any)["toolbar.allTabs"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 3), "the toolbar has no All Tabs")
+        for _ in 0..<12 where !button.hasFocus {
+            XCUIRemote.shared.press(.right)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(button.hasFocus, "could not move focus to All Tabs")
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Holds Select on the focused row or card until its menu shows Close Tab, then closes the menu
+    /// with Back, and waits until the menu is gone and focus is back on `item` (the focused list
+    /// cell when nil) for a second.
+    @MainActor
+    private func openAndCloseHeldMenu(
+        _ app: XCUIApplication, backOn item: XCUIElement?, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Close Tab")).firstMatch
+        XCTAssertTrue(closeTab.waitForExistence(timeout: 5), "holding Select opened no menu", file: file, line: line)
+        XCUIRemote.shared.press(.menu, forDuration: 0.15)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeTab)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Back did not close the menu", file: file, line: line)
+        if let item {
+            XCTAssertTrue(ToolbarPath.waitForFocus(on: item, timeout: 5), "focus did not come back", file: file, line: line)
+        } else {
+            XCTAssertTrue(ToolbarPath.waitForSidebar(app), "focus did not come back to the sidebar", file: file, line: line)
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+}

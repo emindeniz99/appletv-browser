@@ -133,13 +133,14 @@ import Testing
     @Test("A normal tab offers both tabs; a private tab and Guest only a private one")
     func privateLinksStayPrivate() {
         let hold = HeldSelect.showPointer(.pointer)
-        let normal = LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: false, hold: hold)
+        let normal = LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: false, isSaved: false, hold: hold)
         #expect(normal.prefix(2) == [.openInNewTab, .openInNewPrivateTab])
         // A normal tab from a private one would put the link in History.
-        let fromPrivate = LinkActions.rows(isPrivate: true, isGuest: false, isBookmarked: false, hold: hold)
+        let fromPrivate = LinkActions.rows(
+            isPrivate: true, isGuest: false, isBookmarked: false, isSaved: false, hold: hold)
         #expect(!fromPrivate.contains(.openInNewTab))
         #expect(fromPrivate.first == .openInNewPrivateTab)
-        let guest = LinkActions.rows(isPrivate: true, isGuest: true, isBookmarked: false, hold: hold)
+        let guest = LinkActions.rows(isPrivate: true, isGuest: true, isBookmarked: false, isSaved: false, hold: hold)
         #expect(!guest.contains(.openInNewTab))
     }
 
@@ -147,21 +148,46 @@ import Testing
     func addBookmark() {
         let hold = HeldSelect.grabElseSmartFocus
         #expect(
-            !LinkActions.rows(isPrivate: true, isGuest: true, isBookmarked: false, hold: hold).contains(.addBookmark))
+            !LinkActions.rows(isPrivate: true, isGuest: true, isBookmarked: false, isSaved: false, hold: hold).contains(
+                .addBookmark))
         #expect(
-            !LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: true, hold: hold).contains(.addBookmark))
+            !LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: true, isSaved: false, hold: hold)
+                .contains(.addBookmark))
         // Bookmarking from a private tab is the viewer's explicit choice (docs/privacy.md).
         #expect(
-            LinkActions.rows(isPrivate: true, isGuest: false, isBookmarked: false, hold: hold).contains(.addBookmark))
+            LinkActions.rows(isPrivate: true, isGuest: false, isBookmarked: false, isSaved: false, hold: hold).contains(
+                .addBookmark))
+    }
+
+    @Test("Save for Later follows Share's rule: after Add Bookmark, Remove when saved, a private tab too, never Guest")
+    func saveForLater() {
+        let hold = HeldSelect.grabElseSmartFocus
+        let normal = LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: false, isSaved: false, hold: hold)
+        #expect(normal.firstIndex(of: .saveForLater) == normal.firstIndex(of: .addBookmark).map { $0 + 1 })
+        // Bookmarked already: no Add Bookmark, and Save for Later still follows the open rows.
+        let bookmarked = LinkActions.rows(
+            isPrivate: false, isGuest: false, isBookmarked: true, isSaved: false, hold: hold)
+        #expect(bookmarked.prefix(3) == [.openInNewTab, .openInNewPrivateTab, .saveForLater])
+        let saved = LinkActions.rows(isPrivate: false, isGuest: false, isBookmarked: false, isSaved: true, hold: hold)
+        #expect(saved.contains(.removeFromSaveForLater))
+        #expect(!saved.contains(.saveForLater))
+        // Saving from a private tab is the viewer's explicit choice, as its Share's row is.
+        #expect(
+            LinkActions.rows(isPrivate: true, isGuest: false, isBookmarked: false, isSaved: false, hold: hold)
+                .contains(.saveForLater))
+        // Guest keeps no pages: Share dims the row, the sheet leaves it out.
+        let guest = LinkActions.rows(isPrivate: true, isGuest: true, isBookmarked: false, isSaved: false, hold: hold)
+        #expect(!guest.contains(.saveForLater))
+        #expect(!guest.contains(.removeFromSaveForLater))
     }
 
     @Test("The last row is what the hold does off a link, so the pointer stays one hold and one press away")
     func switchRowFollowsTheHold() {
         let fromFocus = LinkActions.rows(
-            isPrivate: false, isGuest: false, isBookmarked: false, hold: .showPointer(.clicksOnly))
+            isPrivate: false, isGuest: false, isBookmarked: false, isSaved: false, hold: .showPointer(.clicksOnly))
         #expect(fromFocus.last == .usePointerMode(.clicksOnly))
         let fromPointer = LinkActions.rows(
-            isPrivate: false, isGuest: false, isBookmarked: false, hold: .grabElseSmartFocus)
+            isPrivate: false, isGuest: false, isBookmarked: false, isSaved: false, hold: .grabElseSmartFocus)
         #expect(fromPointer.last == .usePointerMode(.smartFocus))
         // The row is built from the same rule the hold uses, so the two cannot drift apart.
         let hold = HeldSelect.action(
@@ -175,5 +201,24 @@ import Testing
         #expect(!LinkActions.looksForLink(.nothing))
         #expect(LinkActions.looksForLink(.showPointer(.pointer)))
         #expect(LinkActions.looksForLink(.grabElseSmartFocus))
+    }
+
+    @Test("With the pointer, a move past the grab distance while held grabs; a thumb's drift does not")
+    func pointerMoveTurnsTheHoldIntoAGrab() {
+        // Hold and move: the carousel of linked cards is dragged, as before the link menu.
+        #expect(LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: LinkActions.grabDistance, dy: 0))
+        #expect(LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: -20, dy: 20))
+        // Hold and let go without moving (a resting thumb drifts a few points): the link menu.
+        #expect(!LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: 0, dy: 0))
+        #expect(!LinkActions.holdBecomesGrab(.grabElseSmartFocus, dx: 10, dy: -12))
+        // Small enough that a deliberate drag passes it at once.
+        #expect(LinkActions.grabDistance <= 40)
+    }
+
+    @Test("Smart focus, Drag mode and VoiceOver never turn the hold into a grab")
+    func onlyThePointerGrabs() {
+        for hold in [HeldSelect.showPointer(.pointer), .showPointer(.clicksOnly), .drop, .nothing] {
+            #expect(!LinkActions.holdBecomesGrab(hold, dx: 300, dy: 0))
+        }
     }
 }

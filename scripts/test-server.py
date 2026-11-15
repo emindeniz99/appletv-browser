@@ -128,6 +128,7 @@ def index(handler, query):
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
             ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
             ("/link-actions", "The link menu (held Select): a relative link, a link round a web component's shadow text, a javascript: link and a button; /link-actions-target?n=: where they go"),
+            ("/link-carousel", "A carousel of linked cards dragged with the mouse, grab cursor (held Select with the pointer: move to drag, let go for the link menu)"),
             ("/vision?kind=canvas", "Targets smart focus cannot read: a game menu on a canvas (?kind=image: pictures of text; webgl: a WebGL player's controls; small: the menu at a third of the size)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
@@ -2036,6 +2037,42 @@ def link_actions(handler, query):
         "this.attachShadow({mode:'open'}).innerHTML='<span>Target two</span>'}});</script>"
     )
     return page("Link actions", body)
+
+
+@route("/link-carousel")
+def link_carousel(handler, query):
+    # A carousel of linked cards dragged with the mouse, as many sites build one: the track and its
+    # cards show a grab cursor, mousedown/mousemove/mouseup move the track, and the click that ends
+    # a drag is swallowed so a drag opens no card. Card D sits where the pointer starts, in the
+    # middle of the screen. The title reads `Carousel offset=<px> drags=<n>`, and
+    # `/beacon?carousel=` logs each drag.
+    cards = "".join(
+        f'<a href="link-actions-target?n=card{chr(97 + i)}" draggable="false">Card {chr(65 + i)}</a>' for i in range(7)
+    )
+    body = (
+        "<style>#view{position:fixed;left:0;right:0;top:50%;height:240px;margin-top:-120px;overflow:hidden}"
+        "#track{position:absolute;top:0;height:240px;display:flex;gap:40px;user-select:none}"
+        "#track,#track a{cursor:grab}"
+        "#track a{flex:none;width:320px;height:240px;display:flex;align-items:center;justify-content:center;"
+        "background:#4a90e2;color:#fff;font-size:36px;text-decoration:none;border-radius:16px}</style>"
+        f'<div id="view"><div id="track">{cards}</div></div>'
+        "<script>"
+        "var track = document.getElementById('track'), offset = 0, drags = 0, start = null, moved = false;"
+        # Card D, the fourth of seven 320 px cards 40 px apart, centred.
+        "var base = innerWidth / 2 - (3 * 360 + 160);"
+        "function show() { track.style.left = (base + offset) + 'px';"
+        "document.title = 'Carousel offset=' + Math.round(offset) + ' drags=' + drags; }"
+        "track.addEventListener('mousedown', function(e) { start = {x: e.clientX, o: offset}; moved = false;"
+        "e.preventDefault(); });"
+        "document.addEventListener('mousemove', function(e) { if (!start || e.buttons !== 1) { return; }"
+        "if (Math.abs(e.clientX - start.x) > 5) { moved = true; } offset = start.o + e.clientX - start.x; show(); });"
+        "document.addEventListener('mouseup', function() { if (!start) { return; }"
+        "if (moved) { drags++; fetch('/beacon?carousel=drag&offset=' + Math.round(offset)); } start = null; show(); });"
+        "track.addEventListener('click', function(e) { if (moved) { e.preventDefault(); moved = false; } }, true);"
+        "show();"
+        "</script>"
+    )
+    return page("Carousel", body)
 
 
 @route("/link-actions-target")
