@@ -47,6 +47,17 @@ enum TestMode {
     /// page picture as a visited tab has. For measuring a long All Tabs.
     static let tabPages = UserDefaults.standard.string(forKey: "WBTestTabPages")
 
+    /// `-WBIdleTabSeconds <n>`: a tab unseen this many seconds gives up its engine, instead of
+    /// five minutes (`IdleTabs.limit`), so a check need not wait.
+    static let idleTabSeconds: TimeInterval? = {
+        let value = UserDefaults.standard.double(forKey: "WBIdleTabSeconds")
+        return value > 0 ? value : nil
+    }()
+
+    /// `-WBWebGPU YES`: WebKit's WebGPU feature on in every web view of this launch, a probe of
+    /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
+    static let webGPU = UserDefaults.standard.bool(forKey: "WBWebGPU")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

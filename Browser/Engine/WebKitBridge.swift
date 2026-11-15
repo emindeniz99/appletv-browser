@@ -124,6 +124,12 @@ enum WebKitRuntime {
             className: "WKPreferences", proto: WebKitMediaSessionPreference.self, isRequired: false,
             feature: "Hide What's Playing: turning a page's Media Session metadata off"),
         .init(
+            className: "WKPreferences", proto: WebKitPreferenceFeatures.self, isRequired: false,
+            feature: "the WebGPU probe (-WBWebGPU)"),
+        .init(
+            className: "_WKFeature", proto: WebKitFeature.self, isRequired: false,
+            feature: "the WebGPU probe (-WBWebGPU)"),
+        .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
         .init(
             className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesHTTPS.self, isRequired: false,
@@ -360,6 +366,13 @@ enum WebKitRuntime {
 
     /// Whether a page's Media Session API can be turned off (Hide What's Playing).
     static var canTurnOffMediaSession: Bool { passes("WKPreferences", WebKitMediaSessionPreference.self) }
+
+    /// WebKit's list of its own features, and the switch for one, for the WebGPU probe
+    /// (`-WBWebGPU`). Nil when this WebKit lacks either.
+    static var preferenceFeatures: WebKitPreferenceFeatures.Type? {
+        guard passes("_WKFeature", WebKitFeature.self) else { return nil }
+        return webKitClass("WKPreferences", adopting: WebKitPreferenceFeatures.self) as? WebKitPreferenceFeatures.Type
+    }
 
     /// WebKit's private types for the HSTS hosts, the HTTP/3 hints, tracking prevention's and
     /// Private Click Measurement's records that clearing website data adds to
@@ -609,6 +622,20 @@ enum WebKitRuntime {
 @objc protocol WebKitMediaSessionPreference: NSObjectProtocol {
     @objc(_mediaSessionEnabled) var mediaSessionEnabled: Bool { get }
     @objc(_setMediaSessionEnabled:) func setMediaSessionEnabled(_ enabled: Bool)
+}
+
+/// `WKPreferences`' feature list and the switch for one feature (private, WKPreferencesPrivate.h in
+/// WebKit's open source). `+_features` lists `_WKFeature`s; the WebGPU probe turns on the one
+/// whose key is `WebGPUEnabled`.
+@objc protocol WebKitPreferenceFeatures: NSObjectProtocol {
+    @objc(_features) static func features() -> [AnyObject]
+    @objc(_isEnabledForFeature:) func isEnabled(forFeature feature: AnyObject) -> Bool
+    @objc(_setEnabled:forFeature:) func setEnabled(_ enabled: Bool, forFeature feature: AnyObject)
+}
+
+/// One of WebKit's features (`_WKFeature`, private): its preference key, such as `WebGPUEnabled`.
+@objc protocol WebKitFeature: NSObjectProtocol {
+    @objc(key) var key: String { get }
 }
 
 /// `WKPreferences`' element full screen (WKPreferences.h; the one WebKit entry whose header names

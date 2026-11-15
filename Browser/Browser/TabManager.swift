@@ -28,6 +28,10 @@ final class TabManager {
     /// Apple TV memory is tight; tabs beyond this many live engines are suspended.
     let maxLiveEngines = 4
 
+    /// How long a tab may go unseen before its engine is freed (`IdleTabs.limit`, five minutes);
+    /// `-WBIdleTabSeconds` shortens it for a test.
+    static let idleLimit = TestMode.idleTabSeconds ?? IdleTabs.limit
+
     @ObservationIgnored private let defaults: UserDefaults
     /// Holds the whole session; tvOS may empty it (docs/storage.md).
     @ObservationIgnored private let store: BrowserStore
@@ -215,6 +219,12 @@ final class TabManager {
 
     func select(_ tab: BrowserTab) {
         if let previous = selectedTab, previous !== tab {
+            // Only the tab that was on screen is being left: after the shown tab closed,
+            // `selectedTab` falls back to the first tab, whose own record must stay.
+            if previous.id == selectedID {
+                previous.lastShown = Date()
+                previous.mediaPlayedWhenLeft = previous.isPlayingMedia
+            }
             // A tab in the background keeps its page, but not its sound or moving picture: its
             // media is suspended, and plays on from there when the tab is shown again. A WebKit
             // that cannot suspend pauses it instead. With Keep Playing (Settings or This Site),
@@ -428,5 +438,30 @@ final class TabManager {
     /// tracked and goes on a later call (the next tab switch, or when a page finishes loading).
     func suspendSurplusEngines() {
         liveEngines.trim { id in tabs.first { $0.id == id }?.suspend() ?? true }
+    }
+
+    /// Frees the engines of tabs nobody has looked at for `idleLimit`, as a memory warning does
+    /// for every background tab, except what `IdleTabs` keeps: the shown tab, a page loading,
+    /// sound or video that goes on, the tab of the native player's video, typed text. Private tabs
+    /// too: their Back and Forward list waits in memory (`BrowserTab.keepPrivateHistory`), and
+    /// their cookies and storage in the private store, which lasts while any private tab is open.
+    /// A freed tab keeps its order in `liveEngines`, as after a memory warning.
+    func freeIdleTabs(nativePlayerTab: BrowserTab?, now: Date = Date()) {
+        let shown = selectedTab
+        var freed = 0
+        for tab in tabs where tab !== shown {
+            let state = IdleTabs.Tab(
+                hasWebView: tab.webView != nil, isShown: false, lastShown: tab.lastShown,
+                isLoading: tab.webView?.isLoading ?? false, playsBehind: tab.playsBehind,
+                hasPlayingMedia: tab.mediaPlayedWhenLeft, holdsNativePlayer: tab === nativePlayerTab,
+                hasTypedText: tab.hasTypedText)
+            guard IdleTabs.keep(state, now: now, limit: Self.idleLimit) == nil, tab.suspend() else { continue }
+            freed += 1
+        }
+        guard freed > 0 else { return }
+        Diagnostics.log(
+            .memory,
+            "Freed \(freed) idle \(freed == 1 ? "tab's engine" : "tabs' engines") (unseen for \(Int(Self.idleLimit)) s)"
+        )
     }
 }

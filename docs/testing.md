@@ -1093,6 +1093,8 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
 | `-WBAppearance light`, `dark`, `system` | the windows draw Light or Dark for this launch, whatever the system's appearance, which the app follows otherwise (design stage 7 part B), so tests and design checks see one appearance (`system`: the system's, read at launch); the accessibility settings to try with it: [the stage 7 audit](audits/2026-11-14-stage7-light-accessibility.md#how-to-set-these-in-the-tvos-simulator-simctl-ui-is-unsupported-on-tvos) |
 | `-WBScrollEdgeEffect YES` | the scroll edge effect under the toolbar and the reading pill, a probe left off by default ([`engine.md`](engine.md#the-scroll-edge-effect-under-the-toolbar)) |
+| `-WBIdleTabSeconds <n>` | a tab unseen `n` seconds gives up its web view, instead of five minutes; the check runs every quarter of `n` (at least every second, at most every 30 s) ([`engine.md`](engine.md#idle-tabs), `IdleTabsTests`) |
+| `-WBWebGPU YES` | WebKit's WebGPU feature on in every web view of the launch, a probe left off by default; logs `WebGPU probe: …` once ([`engine.md`](engine.md#webgpu-a-probe), test page 45) |
 | `-WBReducedResourceUsage YES` | the app behaves as while tvOS 27 prefers reduced resource usage: no tab snapshots, idle extension pages stop sooner, a slower Let Clicks Through sweep, block-list conversions held ([`engine.md`](engine.md#doing-less-when-the-system-asks)) |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 

@@ -111,6 +111,8 @@ def index(handler, query):
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
+            ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
+            ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
@@ -1139,6 +1141,80 @@ def heavy(handler, query):
         "    'Built in ' + built + ' ms. Longest frame since: ' + Math.round(longest) + ' ms.'; }"
         "  requestAnimationFrame(tick); }"
         "requestAnimationFrame(tick);"
+        "</script>",
+    )
+
+
+@route("/idle-probe")
+def idle_probe(handler, query):
+    # Idle tabs (IdleTabsTests): every load of the page reports to /idle-probe/report, which counts
+    # the loads under the page's id in /test-state, so a test can tell a tab that gave up its web
+    # view (it loads again when shown) from one that kept it. ?audio=1 plays a looping tone from the
+    # start, so the tab is left with its media playing. A link over the whole page opens
+    # /idle-probe?id=<id>-opened in a new tab, so a test leaves the tab with Select wherever the
+    # pointer or the highlight is, not with Play/Pause (which pauses the tone).
+    probe = query.get("id", [""])[0]
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,60}", probe):
+        probe = "none"
+    audio = '<audio autoplay loop src="/test.mp4"></audio>' if query.get("audio", [""])[0] == "1" else ""
+    return page(
+        "Idle probe",
+        f'<a href="/idle-probe?id={probe}-opened" target="_blank" style="position:fixed; inset:0;'
+        ' padding-top:300px; text-align:center; font-size:60px">Open a new tab</a>'
+        f"<p>Probe {probe}.</p>{audio}"
+        "<script>window.addEventListener('pageshow', function() {"
+        f"fetch('/idle-probe/report?id={probe}'); }});</script>",
+    )
+
+
+@route("/webgpu")
+def webgpu(handler, query):
+    # The WebGPU probe (-WBWebGPU, docs/engine.md): says whether navigator.gpu exists, whether an
+    # adapter and a device come, and draws an orange triangle, then reads its middle pixel back so
+    # "drawn" is measured, not assumed. The result goes to the server log as /beacon?webgpu=.
+    return page(
+        "WebGPU",
+        "<p id=status>Checking…</p>"
+        '<canvas id=c width=640 height=360 style="border:2px solid #ccc; background:#333"></canvas>'
+        "<script>"
+        "var st = document.getElementById('status');"
+        "function report(msg, ok) { st.textContent = msg; st.className = ok ? 'result' : '';"
+        "  fetch('/beacon?webgpu=' + encodeURIComponent(msg)); }"
+        "(async function() {"
+        "  if (!('gpu' in navigator)) { return report('navigator.gpu: missing'); }"
+        "  var adapter = await navigator.gpu.requestAdapter();"
+        "  if (!adapter) { return report('navigator.gpu: yes; adapter: none'); }"
+        "  var i = adapter.info || {};"
+        "  var name = [i.vendor, i.architecture, i.description].filter(Boolean).join(' ') || 'unnamed';"
+        "  var device = await adapter.requestDevice();"
+        "  var format = navigator.gpu.getPreferredCanvasFormat();"
+        "  var ctx = document.getElementById('c').getContext('webgpu');"
+        "  ctx.configure({ device: device, format: format, alphaMode: 'opaque',"
+        "    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });"
+        "  var module = device.createShaderModule({ code:"
+        "    '@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {'"
+        "    + ' var p = array<vec2f, 3>(vec2f(0.0, 0.7), vec2f(-0.7, -0.7), vec2f(0.7, -0.7));'"
+        "    + ' return vec4f(p[i], 0.0, 1.0); }'"
+        "    + '@fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.5, 0.0, 1.0); }' });"
+        "  var pipeline = device.createRenderPipeline({ layout: 'auto',"
+        "    vertex: { module: module, entryPoint: 'vs' },"
+        "    fragment: { module: module, entryPoint: 'fs', targets: [{ format: format }] } });"
+        "  var texture = ctx.getCurrentTexture();"
+        "  var buffer = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });"
+        "  var enc = device.createCommandEncoder();"
+        "  var pass = enc.beginRenderPass({ colorAttachments: [{ view: texture.createView(),"
+        "    clearValue: { r: 0.1, g: 0.1, b: 0.15, a: 1 }, loadOp: 'clear', storeOp: 'store' }] });"
+        "  pass.setPipeline(pipeline); pass.draw(3); pass.end();"
+        "  enc.copyTextureToBuffer({ texture: texture, origin: { x: 320, y: 200 } },"
+        "    { buffer: buffer, bytesPerRow: 256 }, { width: 1, height: 1 });"
+        "  device.queue.submit([enc.finish()]);"
+        "  await buffer.mapAsync(GPUMapMode.READ);"
+        "  var px = new Uint8Array(buffer.getMappedRange().slice(0, 4));"
+        "  var rgb = format.indexOf('bgra') === 0 ? [px[2], px[1], px[0]] : [px[0], px[1], px[2]];"
+        "  var orange = rgb[0] > 200 && rgb[1] > 90 && rgb[1] < 170 && rgb[2] < 60;"
+        "  report('navigator.gpu: yes; adapter: ' + name + '; ' + format + '; middle pixel rgb('"
+        "    + rgb.join(',') + '); triangle ' + (orange ? 'drawn' : 'not drawn'), orange);"
+        "})().catch(function(e) { report('error: ' + e); });"
         "</script>",
     )
 
@@ -3383,6 +3459,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/hover/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
             STATE.setdefault("hover", {})[entry.get("where", "?")] = entry
+            return self.send(204, "")
+        if url.path == "/idle-probe/report":
+            # Each load of /idle-probe counts under its id in /test-state's "idle-probe".
+            probe = parse_qs(url.query).get("id", [""])[0]
+            loads = STATE.setdefault("idle-probe", {})
+            loads[probe] = loads.get(probe, 0) + 1
             return self.send(204, "")
         if url.path == "/hover/state":
             if "reset" in parse_qs(url.query):

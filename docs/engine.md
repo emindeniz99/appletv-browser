@@ -131,13 +131,32 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   Diagnostics with WebKit's reason (memory limit, CPU limit, crash), from
   the private `_webView:webContentProcessDidTerminateWithReason:`, which
   WebKit calls instead of the public `webViewWebContentProcessDidTerminate:`
-  when both are there. The tab on screen reloads its page once; a second crash
-  within 30 s leaves it stopped, with the error screen ("This Page Stopped
-  Working", Reload and Edit Address; [The error screen](#the-error-screen))
-  over it, until the user reloads. A background tab drops its
-  web view and loads the page again when it is next shown
-  (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
-  page that crashed while loading reloaded forever.
+  when both are there. The tab on screen reloads its page by itself, within
+  a budget (`CrashRecovery.Budget` in BrowserCore, after tvOSofaBrowse's
+  idea):
+  - Two reloads per burst. Endings less than 60 s apart are one burst, and
+    the third ending of a burst leaves the page stopped. A minute with no
+    ending starts a new burst.
+  - At most five reloads of one page in ten minutes, whatever the bursts.
+    With bursts alone, a page whose process ends a little over a minute
+    after each reload would start a new burst every time and reload for
+    good. With the cap it stops at its sixth ending (about 5 minutes in).
+    A page that lasts two minutes or more each time goes on reloading, at
+    most once every two minutes on average, where it was (the open bug
+    [`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)
+    names that as one of the owner's choices for its page).
+  - A stopped page shows the error screen ("This Page Stopped Working",
+    Reload and Edit Address; [The error screen](#the-error-screen)) until
+    the user reloads. A reload by hand does not refill the budget, so a
+    page that keeps ending stops again at once. An ending on another page
+    (the fragment aside) starts from nothing.
+
+  A background tab drops its web view and loads the page again when it is
+  next shown; its endings use none of the budget. The log line says
+  `reloading` or `stopped until the user reloads`, with the reason. Before
+  2026-11-07 every crash reloaded, so a page that crashed while loading
+  reloaded forever; until 2026-11-15 the tab reloaded once, and a second
+  ending within 30 s stopped it.
 - `alert`, `confirm` and `prompt` arrive through the three `WKUIDelegate`
   panel methods and show as native alerts titled with the host of the
   frame that called them, so an ad in a frame cannot pass for the page.
@@ -158,7 +177,72 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading.
+switch or when its page finishes loading. Idle tabs give theirs up sooner
+([Idle tabs](#idle-tabs)).
+
+### Idle tabs
+
+A tab nobody has looked at for five minutes gives up its web view too, as
+a memory warning makes every background tab do (`IdleTabs` in BrowserCore,
+`TabManager.freeIdleTabs`). The browser looks every 30 s, so a tab goes
+between 5:00 and 5:30 after it was left. A tab that was never shown counts
+from when it opened. The log says `Freed 2 idle tabs' engines (unseen for
+300 s)`. Shown again, the tab loads its page as a tab past the four live
+engines does: its address, Back and Forward, session storage and scroll
+position come back, and its picture stays in the sidebar and All Tabs
+meanwhile.
+
+Why five minutes, and why at all:
+
+- Every web view has a web content process of its own, a few hundred MB
+  for a busy page: the currency page of the open bug started at 375 to
+  506 MB in the simulators and grew 60 to 145 MB a minute
+  ([`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)).
+- A background page keeps running. In a web view out of the window WebKit
+  still ran a 100 ms timer about once a second
+  ([`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md),
+  row 23), so a page that grows keeps growing behind the shown tab.
+- The four-engine cap does nothing for a viewer with two to four tabs, and
+  that is already too many on the TV: its log of 2026-11-07 has memory
+  warnings with 2, 3 and 4 tabs open (device checklist 4, heavy pages).
+  The app's own footprint in that log is 9 to 127 MB, so the memory is the
+  pages'.
+- Five minutes is what tvOSofaBrowse keeps an inactive tab's page
+  ([research](research/2026-11-08-comparison.md), its Stability notes). A
+  freed tab costs a reload when it comes back, so a shorter time would
+  reload tabs a viewer flips between to compare two pages or look
+  something up.
+
+It is a constant (`IdleTabs.limit`), not a setting: nothing in
+[`DESIGN.md`](../DESIGN.md) asks for one, and the cap and memory warnings
+still apply. `-WBIdleTabSeconds <n>` shortens it for a test.
+
+What keeps its web view however long it waits:
+
+- The tab on screen.
+- A page still loading. It goes at a later look, once loaded.
+- Sound that goes on behind the shown tab (When You Switch Tabs > Keep
+  Playing).
+- Media that was playing when the tab was left: the page's media is
+  suspended with the tab and plays on from there when it is shown, and a
+  reload would start it again from nothing.
+- The tab whose video the native player shows, full screen or in Picture
+  in Picture: when the player closes, the page takes the video's time back
+  ([Picture in Picture](#picture-in-picture)).
+- Text the user typed into a field of the page through the app's prompt
+  (a field or a sign-in form), until the tab shows another document. A
+  reload would empty the field. The app writes every typed text into
+  pages itself (`PageFill`), so it knows without asking WebKit; text a
+  page script put there, or a choice in a `<select>`, does not count.
+
+Private tabs are freed like the others, and nothing about them reaches the
+disk. Their Back and Forward list (`interactionState`) waits in the tab's
+memory for its next web view and goes with the tab; session storage is not
+kept for them, so a private page that kept a form step only in session
+storage starts that step again. Their cookies and site storage stay in the
+private store, which lasts while any private tab is open. Before this
+change a private tab that lost its engine (past the four live ones, or a
+memory warning) came back without Back and Forward.
 
 The engine view has `isUserInteractionEnabled = false`. The browser moves its
 own pointer and sends clicks into the page with JavaScript, as Webby did.
@@ -5058,6 +5142,60 @@ it stays as it was, so the effect does not let the tint go lighter. It does
 take the page's text out from behind the labels. Whether it ships, and
 what to do about fixed headers, is the owner's pick in stage 7; the
 comparison shots are outside the repository.
+
+## WebGPU (a probe)
+
+tvOS's WebKit has WebGPU built in but off: `+[WKPreferences _features]`
+lists `WebGPUEnabled`, off by default, and a page sees no `navigator.gpu`
+([`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)).
+The launch flag `-WBWebGPU YES` turns it on in every web view of that
+launch through the private `-[WKPreferences _setEnabled:forFeature:]`
+(`WebKitPreferenceFeatures` and `WebKitFeature`, optional bridge parts).
+The log says once a launch what it found: `WebGPU probe: WebGPUEnabled off
+by default, on now; other GPU features: …` with the other features whose
+key names the GPU, or that this WebKit has no such feature. Nothing else
+changes, and nothing in Settings shows it. Test page 45 (`/webgpu`) says
+whether `navigator.gpu` exists, asks for an adapter and a device, draws an
+orange triangle and reads its middle pixel back.
+
+In the simulator (tvOS 27.2, 2026-11-15):
+
+- Without the flag: `navigator.gpu: missing`.
+- With it: `navigator.gpu: yes; adapter: none`. `requestAdapter()`
+  answers null, so nothing draws. The log line: `WebGPUEnabled off by
+  default, on now`; the GPU process already does the page's canvas, DOM,
+  WebGL and media (`UseGPUProcessFor…Enabled` on), and `WebGPUHDREnabled`
+  and `WebXRWebGPUBindingsEnabled` stay off.
+- Safari in an iPhone simulator (iOS 27.2), where WebGPU is on by
+  default, answers the same: `navigator.gpu` and no adapter. So the
+  simulators give no adapter whatever the platform, and only the Apple TV
+  can say whether tvOS gives one. The tvOS 27.2 simulator runtime has
+  `WebGPU.framework` and `Metal.framework`.
+
+The screenshots are outside the repository.
+
+What it would give a TV browser: pages that need WebGPU would run at all
+(three.js and Babylon.js renderers that ask for it, WebGPU games and
+demos), and in-browser machine learning (transformers.js, WebLLM) could
+use the GPU instead of the CPU. Few sites need it: those that use it fall
+back to WebGL, which the TV already has.
+
+What it would cost, not measured since the simulator has no adapter:
+
+- Memory: what a page allocates on the GPU (buffers, textures) comes out of
+  the same memory the web content processes use, and the TV has a few
+  GB in all ([Idle tabs](#idle-tabs)). One page that asks for a large
+  texture or a model's weights could push the app into memory warnings or
+  end its own process at WebKit's limit.
+- GPU time: a page drawing every frame competes with the app's own glass
+  and focus animations and with video decoding.
+- A private API call, and a large new surface for pages to reach the GPU
+  through. WebKit ships WebGPU on by default on iOS, iPadOS, macOS and
+  visionOS 26, which says the engine is ready, not that tvOS is.
+
+The probe stays off by default. On the TV: launch with `-WBWebGPU YES`,
+open `/webgpu`. "triangle drawn" means it works there; the owner decides
+then whether it becomes a setting.
 
 ## What the simulator proved
 

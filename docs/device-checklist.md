@@ -43,7 +43,8 @@ Record the tvOS build (Settings > General > About) with every result.
    and a news site in four tabs, switch between them for a few minutes.
    Look for blank pages, reloads, and `engine` or `memory` lines in the log.
    A crash shows as "Web content process ended": the tab on screen reloads
-   once, a second crash within 30 s shows the error screen "This Page
+   twice in a burst (endings less than a minute apart) and five times in
+   ten minutes at most, the next ending shows the error screen "This Page
    Stopped Working", and a background tab says "suspended" and loads again
    when selected.
 5. **Input latency.** Swipe the pointer across links on a busy page: the
@@ -627,6 +628,17 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     the pad. Swipe steps were checked only by unit tests before this run.
     On the iPhone the lock screen shows four arrows for it. Remove the
     pattern afterwards.
+69. **Idle tabs and the memory they free.** In private tabs, open a
+    YouTube page, test page 46 (`/idle-probe?id=tv`) and a news site, then
+    use a fourth tab for six minutes. The log has `Freed … idle tabs'
+    engines (unseen for 300 s)` and no memory warning while one tab is in
+    use; the first three come back where they were, with Back and Forward.
+    A tab left playing a video, or with text typed into a field, comes back
+    without loading again. `-WBIdleTabSeconds 30` shortens the wait.
+70. **WebGPU on the TV.** Launch with `-WBWebGPU YES` and open test page 45
+    (`/webgpu`). The page says whether there is an adapter and "triangle
+    drawn" or not; the log's `WebGPU probe:` line says what WebKit had.
+    Without the flag the page says `navigator.gpu: missing`.
 
 ## Results
 

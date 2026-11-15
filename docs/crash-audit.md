@@ -50,6 +50,7 @@ its type is `@Sendable` (then it is not main-actor code and must hop itself).
 | `Browser/Browser/BrowserViewController.swift:327` `CADisplayLink` | main run loop | Safe | |
 | `Browser/Store/BlocklistLibrary.swift:96` foreground observer | `queue: .main` | Safe | |
 | `Browser/Extensions/ExtensionBackground.swift:96` idle `Timer` | main run loop | Safe | |
+| `Browser/Browser/BrowserViewController.swift` idle tabs `Timer` (`viewDidLoad`) | main run loop | Safe | |
 | `Browser/Userscripts/UserscriptHost.swift:398` `URLSessionTaskDelegate` | URLSession's delegate queue | Safe: a `nonisolated` `Sendable` class. Every other session uses the async API | |
 | `Browser/App/SiriIntents.swift` `perform()`, `FavoriteQuery` | App Intents, any executor | Safe: `perform` is `@MainActor`, the query is `nonisolated` and reads favourites through a `@MainActor` function | |
 | `TopShelf/ContentProvider.swift` | TVServices | Safe: `nonisolated` class | |
