@@ -390,9 +390,7 @@ final class BrowserSettings {
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
         pageHover = defaults.bool(forKey: Keys.pageHover)
-        // `bool(forKey:)` also reads a launch argument's "NO", which is a string.
-        hideNowPlaying =
-            defaults.object(forKey: Keys.hideNowPlaying) == nil ? nil : defaults.bool(forKey: Keys.hideNowPlaying)
+        hideNowPlaying = defaults.optionalBool(forKey: Keys.hideNowPlaying)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =
