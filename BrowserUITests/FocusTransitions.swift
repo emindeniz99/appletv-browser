@@ -902,6 +902,25 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(stops.contains("toolbar.share"), "Share is a stop on a page since stage 6b: \(stops)")
     }
 
+    /// A swipe down from the toolbar over a page closes it as Down does (owner, on the TV,
+    /// 2026-11-15: after Up at the top raised it, only Back closed it). A swipe goes to the focus
+    /// engine, so the launch argument sends the Down press there too (XCUIRemote cannot swipe),
+    /// and the strip under the toolbar (`ToolbarDownCatcher`) must take it back to the page.
+    @MainActor
+    func testSwipeDownLeavesTheToolbar() {
+        let app = launch(page: "/find", arguments: ["-WBTestDownAsSwipe", "YES"])
+        ToolbarPath.raise(app)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: Self.surface, "the page after a swipe down from the toolbar")
+        XCTAssertFalse(ToolbarPath.focusedControl(app).exists, "the toolbar kept focus")
+        // From a control at the toolbar's trailing end too.
+        ToolbarPath.raise(app)
+        for _ in 0..<4 { XCUIRemote.shared.press(.right) }
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: Self.surface, "the page after a swipe down from the toolbar's trailing end")
+    }
+
     /// Down and Back leave the toolbar for the page, and nothing collapses it by itself: the old
     /// chrome hid after 10 s while it was being read (owner, 2026-11-13).
     @MainActor

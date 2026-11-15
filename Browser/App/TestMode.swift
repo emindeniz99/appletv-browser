@@ -31,6 +31,11 @@ enum TestMode {
     static let appearance = UserDefaults.standard.string(forKey: "WBAppearance").flatMap(
         AppearanceChoice.init(rawValue:))
 
+    /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
+    /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
+    /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
+    static let downAsSwipe = UserDefaults.standard.bool(forKey: "WBTestDownAsSwipe")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

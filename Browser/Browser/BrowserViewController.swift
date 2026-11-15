@@ -64,6 +64,15 @@ final class RemoteSurfaceView: UIView {
     override var canBecomeFocused: Bool { !isCovered && !isUnderToolbar }
 }
 
+/// A strip under the raised toolbar that only a downward focus move can reach: a swipe down on the
+/// touch surface goes to the focus engine, which found nothing below the toolbar over a page, so
+/// only the Down press, which the browser takes itself, closed it (owner, on the TV, 2026-11-15).
+/// Reaching the strip closes the toolbar as Down does (`BrowserViewController.didUpdateFocus`).
+final class ToolbarDownCatcher: UIView {
+    var isActive = false
+    override var canBecomeFocused: Bool { isActive }
+}
+
 final class BrowserViewController: UIViewController {
     /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
     /// a click hides, Menu stops (`ElementPicker`).
@@ -106,6 +115,8 @@ final class BrowserViewController: UIViewController {
     /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
     /// from the toolbar still reaches them.
     private let shelvesToAddress = UIFocusGuide()
+    /// Under the raised toolbar over a page: a swipe down lands here and closes it (`ToolbarDownCatcher`).
+    private let toolbarDownCatcher = ToolbarDownCatcher()
     private var pillTimer: DispatchWorkItem?
     /// For one focus update: the start page's toolbar before its shelves (Play/Pause there).
     private var prefersToolbarFocus = false
@@ -369,6 +380,11 @@ final class BrowserViewController: UIViewController {
             pill.addInteraction(pillEdge)
         }
 
+        // Under the toolbar, as wide as the capsule (placed in `placeToolbarDownCatcher`): whatever
+        // control a swipe down starts from, the strip lies straight below it.
+        toolbarDownCatcher.isAccessibilityElement = false
+        view.addSubview(toolbarDownCatcher)
+
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
         NSLayoutConstraint.activate([
@@ -568,6 +584,14 @@ final class BrowserViewController: UIViewController {
             }
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+        // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
+        if context.nextFocusedItem === toolbarDownCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isToolbarRaisedOverPage else { return }
+                PressLog.note("Swipe down from the toolbar: the page")
+                self.applyToolbar(self.toolbar.handle(.down, now: CACurrentMediaTime()))
+            }
+        }
     }
 
     /// Where focus goes in the browser itself: the expanded toolbar over a page; the start page,
@@ -1353,7 +1377,7 @@ final class BrowserViewController: UIViewController {
         // The toolbar has focus: the focus engine moves along it, and Down takes focus back to the
         // page (on the start page the focus engine takes it into the shelves).
         if isToolbarFocused, type != .menu {
-            guard type == .downArrow, !isStartPageVisible else { return false }
+            guard type == .downArrow, !isStartPageVisible, !TestMode.downAsSwipe else { return false }
             applyToolbar(toolbar.handle(.down, now: CACurrentMediaTime()))
             return true
         }
@@ -2823,6 +2847,16 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Shows what the state machine says, and moves focus where it says.
+    /// The strip a swipe down reaches: only while the toolbar is raised over a page (on the start
+    /// page Down goes into the shelves), across the capsule, just under it.
+    private func placeToolbarDownCatcher() {
+        let frame = toolbarModel.frame
+        toolbarDownCatcher.frame = CGRect(
+            x: frame.leading, y: ToolbarGeometry.top + ToolbarGeometry.height + SpacingToken.md.value,
+            width: frame.width, height: 2)
+        toolbarDownCatcher.isActive = isToolbarRaisedOverPage
+    }
+
     func applyToolbar(_ focus: ToolbarFocus?) {
         syncSidebar()
         let expanded = toolbar.state.isExpanded
@@ -2834,6 +2868,7 @@ final class BrowserViewController: UIViewController {
                 animations: { self.toolbarHost.view.isHidden = !expanded })
         }
         surface.isUnderToolbar = isToolbarRaisedOverPage
+        placeToolbarDownCatcher()
         cursor.isHidden = isPageCovered || mode == .scroll || isToolbarRaisedOverPage
         pill.setShown(toolbar.state == .pill && !isPageCovered)
         schedulePillTimeout()
