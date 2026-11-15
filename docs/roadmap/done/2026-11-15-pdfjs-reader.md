@@ -114,11 +114,6 @@ This PDF" on screen, and the page the link was on, with the app running.
 - PDF.js was not read line by line (1.7 MB minified); the checks made are
   in [`Vendor/pdfjs/README.md`](../../../Vendor/pdfjs/README.md).
 - Dependabot has not run: it acts only on GitHub.
-- For the owner: the bundled Liberation Sans fonts are under Red Hat's
-  GPL v2 licence with a font exception (`standard_fonts/LICENSE_LIBERATION`);
-  whether that sits with the app's GPL-3.0 parts, or the four files should
-  be left out (PDF.js then uses the system's fonts for a file that names
-  Helvetica or Arial without embedding it), is not decided here.
 
 ## Commits
 
