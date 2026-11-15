@@ -18,8 +18,9 @@ import Testing
     }
 }
 
-/// The page menu (DESIGN.md, The page menu): eleven rows in a fixed order, Zoom first. Rows 1 to 3,
-/// 8 and 9 adjust the page and keep the menu open; the rest go somewhere and close it.
+/// The page menu (DESIGN.md, The page menu): eleven rows in a fixed order, Zoom first. Rows 1, 2, 8
+/// and 9 adjust the page and keep the menu open; the rest go somewhere and close it. Dark and Pointer
+/// Mode open their choices, and a choice closes the menu.
 @Suite struct PageMenuTests {
     @Test("Eleven rows, Zoom first, in the design's order")
     func order() {
@@ -34,7 +35,7 @@ import Testing
 
     @Test("The rows that adjust keep the menu open; every other row closes it")
     func behaviour() {
-        let staysOpen: Set<PageMenuRow> = [.zoom, .reader, .dark, .blockAds, .requestDesktop]
+        let staysOpen: Set<PageMenuRow> = [.zoom, .reader, .blockAds, .requestDesktop]
         for row in PageMenuRow.allCases {
             for action in row.actions() + row.actions(hasHiddenItems: true) {
                 #expect(

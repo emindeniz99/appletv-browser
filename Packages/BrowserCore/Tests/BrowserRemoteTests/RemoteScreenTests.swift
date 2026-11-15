@@ -27,7 +27,7 @@ import Testing
             Element(
                 identifier: "page.find", label: "Find", value: "typed words", traits: [.searchField], frame: frame(80)),
             Element(
-                identifier: "settings.darkPages", label: "Dark Pages", value: "1", traits: [.toggle], frame: frame(90)),
+                identifier: "settings.boldText", label: "Bolder Text", value: "1", traits: [.toggle], frame: frame(90)),
         ])
 
     let privateTab = ["Secret plans", "https://private.example/plans", "private.example"]
@@ -39,7 +39,7 @@ import Testing
         #expect(listing.sections[0].controls.map(\.label) == ["news.example/today"])
         #expect(listing.sections[1].controls.map(\.label) == ["News of the day"])
         let go = listing.sections[2].controls
-        #expect(go.map(\.label) == ["Back", "Untitled thing", "Find", "Dark Pages"])
+        #expect(go.map(\.label) == ["Back", "Untitled thing", "Find", "Bolder Text"])
         #expect(go[0].focused == true && go[0].disabled == true && go[1].focused == nil)
         #expect(go[3].kind == .toggle && go[3].value == "1")
         // A press names a control by its place in the list; that place maps back to the element.
@@ -91,7 +91,7 @@ import Testing
     func privateOnScreen() {
         let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: true)
         let labels = listing.sections.flatMap(\.controls).map(\.label)
-        #expect(labels == ["news.example/today", "News of the day", "Back", "Find", "Dark Pages"])
+        #expect(labels == ["news.example/today", "News of the day", "Back", "Find", "Bolder Text"])
         #expect(!labels.contains("Untitled thing"), "no identifier: it could be anything, a title too")
         #expect(listing.sections.allSatisfy { $0.title == nil }, "headers have no identifier either")
     }

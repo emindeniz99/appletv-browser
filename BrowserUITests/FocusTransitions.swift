@@ -408,18 +408,19 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Website Settings' per-site choices: Right on Dark Pages turns it on for the site, the page
-    /// menu's Dark shows it, the page menu's Dark turns it back to Default, and Reset This Site's
+    /// menu's Dark shows it, the page menu's Dark goes back to Default, and Reset This Site's
     /// alert hands focus back to the panel.
     @MainActor
     func testThisSiteChoicesAndReset() {
         let app = launch(page: "/article")
         openPageMenu(app)
-        XCTAssertEqual(app.buttons["page.toggleDarkPages"].value as? String, "Off")
+        XCTAssertEqual(app.buttons["page.darkPages"].value as? String, "Off")
         choose(app, "page.siteSettings")
         expectWebsiteSettings(app)
         let dark = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Dark Pages'")
         XCTAssertTrue(pressDown(app, until: dark), "Dark Pages is not in Website Settings")
-        // Default (Off), then On: Right steps the choice in place (`ChoiceStep`).
+        // Default (Off), Off, then On: Right steps the choice in place (`ChoiceStep`).
+        XCUIRemote.shared.press(.right)
         XCUIRemote.shared.press(.right)
         let darkOn = NSPredicate(format: "hasFocus == true AND label == 'Dark Pages, On'")
         XCTAssertTrue(
@@ -429,12 +430,15 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, onAnyOf: [Self.surface, "toolbar.pageMenu"], "the page after Website Settings")
         leaveToolbar(app)
         openPageMenu(app)
-        let darkButton = app.buttons["page.toggleDarkPages"]
+        let darkButton = app.buttons["page.darkPages"]
         XCTAssertEqual(darkButton.value as? String, "On", "the page menu does not show the site's Dark Pages")
-        // The page menu's Dark goes back to what the site would get anyway, which forgets the
-        // choice. The menu stays open on it (`MenuBehavior.adjusts`).
-        choose(app, "page.toggleDarkPages")
-        expectFocus(app, on: "page.toggleDarkPages", "Dark after pressing it")
+        // The page menu's Dark opens its choices on the site's own; Default forgets the choice
+        // and closes the menu, as Pointer Mode's choices do.
+        choose(app, "page.darkPages")
+        expectFocus(app, on: "page.siteDarkPages.on", "the Dark choice the site has")
+        choose(app, "page.siteDarkPages.default")
+        expectFocus(app, on: "toolbar.pageMenu", "the toolbar after choosing Dark's Default")
+        openPageMenu(app)
         XCTAssertTrue(waitForValue(darkButton, "Off"), "the page menu's Dark did not go back to Off")
         choose(app, "page.siteSettings")
         expectWebsiteSettings(app)
@@ -1450,21 +1454,58 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Any of the site's choices works in a private tab the same way; the page menu's Dark is the
-    /// one a single press reaches. It is the site's choice in private tabs only, so a normal tab
-    /// on the same site after a relaunch is not darkened.
+    /// one two presses reach. It is the site's choice in private tabs only, so a normal tab on the
+    /// same site after a relaunch is not darkened.
     @MainActor
     func testPrivateDarkPagesStayPrivate() {
         let privateApp = launch(page: "/article", arguments: ["-WBTestPrivate", "YES"])
         openPageMenu(privateApp)
-        XCTAssertEqual(privateApp.buttons["page.toggleDarkPages"].value as? String, "Off")
-        choose(privateApp, "page.toggleDarkPages")
+        XCTAssertEqual(privateApp.buttons["page.darkPages"].value as? String, "Off")
+        choose(privateApp, "page.darkPages")
+        choose(privateApp, "page.siteDarkPages.on")
+        expectFocus(privateApp, on: "toolbar.pageMenu", "the private page's toolbar after choosing Dark")
+        openPageMenu(privateApp)
         XCTAssertTrue(
-            waitForValue(privateApp.buttons["page.toggleDarkPages"], "On"), "Dark did not apply in the private tab")
+            waitForValue(privateApp.buttons["page.darkPages"], "On"), "Dark did not apply in the private tab")
         let app = launch(page: "/article")
         openPageMenu(app)
         XCTAssertEqual(
-            app.buttons["page.toggleDarkPages"].value as? String, "Off",
+            app.buttons["page.darkPages"].value as? String, "Off",
             "a private tab's Dark Pages reached a normal tab or outlived the app")
+    }
+
+    /// Dark Pages' Automatic (owner, 2026-11-15): a site set to Automatic is dark while the Apple
+    /// TV's Appearance is Dark and normal while it is Light, and it switches as the Appearance
+    /// changes, with no reload. The page's title says whether Dark Pages darkened it (`/dark-state`).
+    @MainActor
+    func testDarkPagesAutomaticFollowsTheAppearance() {
+        // A failed check must still reach the end, which puts the host's Dark back to Default for
+        // the tests after this one.
+        continueAfterFailure = true
+        let device = XCUIDevice.shared
+        let before = device.appearance
+        defer { device.appearance = before }
+        device.appearance = .light
+        // No -WBAppearance: with it the window keeps one appearance for the whole launch.
+        let app = launch(page: "/dark-state")
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "dark=0"), "the page started dark")
+        openPageMenu(app)
+        choose(app, "page.darkPages")
+        choose(app, "page.siteDarkPages.automatic")
+        expectFocus(app, on: "toolbar.pageMenu", "the toolbar after choosing Automatic")
+        leaveToolbar(app)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "dark=0"), "Automatic darkened the page by day")
+        device.appearance = .dark
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "dark=1"), "Automatic did not darken the page at night")
+        device.appearance = .light
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "dark=0"), "Automatic did not undo Dark Pages by day")
+        // Leave the host as it was: Default again.
+        openPageMenu(app)
+        XCTAssertEqual(app.buttons["page.darkPages"].value as? String, "Automatic")
+        choose(app, "page.darkPages")
+        choose(app, "page.siteDarkPages.default")
     }
 
     /// Holding Select on the toolbar's Back opens Tab History, as a held Back button does in a

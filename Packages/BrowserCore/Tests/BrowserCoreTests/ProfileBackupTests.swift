@@ -103,7 +103,7 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
         ], BackupKeys.bookmarks)
     profile.set(SiteZooms(entries: [.init(host: "news.example", zoom: 1.5)]), BackupKeys.siteZooms)
     profile.set(
-        SitePreferenceList(entries: [SitePreferences(site: "video.example", dark: true, textSize: 150)]),
+        SitePreferenceList(entries: [SitePreferences(site: "video.example", dark: .on, textSize: 150)]),
         BackupKeys.sitePreferences)
     profile.set(BlockingOffSites(hosts: ["shop.example"]), BackupKeys.blockingOff)
     profile.set(CookieBannerOffSites(hosts: ["bank.example"]), BackupKeys.cookieBannersOff)
@@ -256,7 +256,9 @@ private let every = Set(BackupSection.allCases)
         let plan = restore(file, into: target, [.settings, .bookmarks, .website])
         let after = ProfileBackup.contents(of: target, sections: every)
         #expect(after.settings?["settings.searchEngine"] == .text("duckDuckGo"), "the file's value wins")
-        #expect(after.settings?["settings.darkPages"] == .flag(true), "a setting the file lacks stays")
+        #expect(
+            after.settings?["settings.darkPages"] == .text("on"),
+            "a setting the file lacks stays, the switch older builds stored read as On")
         #expect(after.bookmarks?.map(\.url.host) == ["mine.example", "news.example", "recipes.example"])
         #expect(after.bookmarks?[1].title == "My News", "the bookmark here keeps its own title")
         #expect(after.website?.zooms.first { $0.host == "news.example" }?.zoom == 2, "the zoom here stays")

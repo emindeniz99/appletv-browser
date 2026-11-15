@@ -175,7 +175,14 @@ enum SettingsDescription {
         case .answerCookieBanners:
             return toggle(id, String(localized: "Answer Cookie Banners"), s, \.answerCookieBanners)
         case .darkPages:
-            return toggle(id, String(localized: "Dark Pages"), s, \.darkPages)
+            var item = choice(
+                id, String(localized: "Dark Pages"), s, \.darkPages,
+                DarkPages.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Automatic darkens pages while the Apple TV's Appearance is Dark (Settings > General > Appearance, where Automatic switches by time of day)."
+            )
+            return item
         case .popups:
             return toggle(id, String(localized: "Open Pop-ups in New Tabs"), s, \.openPopupsInNewTab)
         case .restoreTabs:

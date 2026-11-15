@@ -1717,6 +1717,16 @@
         }
       }
     },
+    "Automatic darkens pages while the Apple TV's Appearance is Dark (Settings > General > Appearance, where Automatic switches by time of day)." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik, Apple TV'nin Görünüm'ü Koyu iken sayfaları koyulaştırır (Ayarlar > Genel > Görünüm; oradaki Otomatik günün saatine göre değişir)."
+          }
+        }
+      }
+    },
     "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there." : {
       "localizations" : {
         "tr" : {
@@ -2763,42 +2773,12 @@
         }
       }
     },
-    "Dark Pages Off" : {
+    "Dark Pages: %@" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Koyu Sayfalar kapalı"
-          }
-        }
-      }
-    },
-    "Dark Pages Off for %@" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ için Koyu Sayfalar Kapalı"
-          }
-        }
-      }
-    },
-    "Dark Pages On" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Koyu Sayfalar açık"
-          }
-        }
-      }
-    },
-    "Dark Pages On for %@" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ için Koyu Sayfalar Açık"
+            "value" : "Koyu Sayfalar: %@"
           }
         }
       }
@@ -3480,6 +3460,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu site için, özel sekmeler kapanana kadar."
+          }
+        }
+      }
+    },
+    "For this site, in private tabs until they are closed. Automatic follows the Apple TV's Appearance." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu site için, özel sekmeler kapanana kadar. Otomatik, Apple TV'nin Görünüm'ünü izler."
+          }
+        }
+      }
+    },
+    "For this site. Automatic follows the Apple TV's Appearance." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu site için. Otomatik, Apple TV'nin Görünüm'ünü izler."
           }
         }
       }

@@ -442,6 +442,14 @@ Apple TV and pushed before the next starts. Open bugs
     `feat/native-player-instant`,
     [done entry](roadmap/done/2026-11-15-native-player-instant.md)). Left:
     a try on the owner's film sites on the TV.
+13. **Dark Pages: Automatic** (owner, 2026-11-15): Off, On or Automatic
+    in Settings, and Default, Off, On or Automatic per site, so a news
+    site is dark at night and normal by day, following the Apple TV's
+    Appearance live. With it, the toolbar's page menu button draws Safari
+    27's glyph (`text.menu`) instead of "AA". Done (branch
+    `feat/dark-pages-automatic`,
+    [done entry](roadmap/done/2026-11-15-dark-pages-automatic.md)). Left:
+    an evening on the TV with Appearance set to Automatic.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow

@@ -56,6 +56,9 @@ public enum BackupSettings {
         /// The search engines' records as JSON text (`SearchEngines.records`), kept as a load
         /// keeps them: records a load would drop are left out.
         case searchEngines
+        /// Dark Pages: a `DarkPages` raw value. A file or a suite from before Automatic holds a
+        /// switch, which reads as On or Off.
+        case darkPages
     }
 
     /// Settings > Cursor Speed and Scroll Speed's choices (`SettingsView.speeds` in the app).
@@ -88,7 +91,7 @@ public enum BackupSettings {
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,
         "settings.showHints": .flag,
-        "settings.darkPages": .flag,
+        "settings.darkPages": .darkPages,
         "settings.minimumFontSize": .integer(ReadingScale.minimumFontSizes),
         "settings.textSize": .integer(ReadingScale.textSizes),
         "settings.boldText": .flag,
@@ -128,6 +131,10 @@ public enum BackupSettings {
         case (.text(let limit), .text(let text)):
             let clean = !text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
             return clean && text.count <= limit ? value : nil
+        case (.darkPages, .flag(let on)):
+            return .text(DarkPages(on).rawValue)
+        case (.darkPages, .text(let text)):
+            return DarkPages(rawValue: text) == nil ? nil : value
         case (.searchEngine, .text(let id)):
             return SearchEngines.isEngineID(id) ? value : nil
         case (.searchEngines, .text(let text)):

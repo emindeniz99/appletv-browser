@@ -13,7 +13,7 @@ import Testing
     @Test("Adjustments keep the menu open and are remembered; going somewhere closes it and is not")
     func table() {
         let adjusts: [BrowserAction] = [
-            .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .siteRequestDesktop,
+            .zoomIn, .zoomOut, .zoomReset, .toggleSiteBlocking, .reader, .siteRequestDesktop,
         ]
         for action in adjusts {
             #expect(action.menuBehavior == .adjusts, "\(action) must keep the menu open on itself")
@@ -21,7 +21,8 @@ import Testing
         let closes: [BrowserAction] = [
             .home, .back, .forward, .bookmarks, .history, .tabHistory, .newTab, .newPrivateTab, .settings,
             .siteSettings, .tabs, .closeTab, .search, .phoneRemote, .sendToPhone, .showQRCode, .pageMenu, .hideItems,
-            .showHiddenItems, .sitePointerMode(.smartFocus), .find, .scrollToTop,
+            .showHiddenItems, .sitePointerMode(.smartFocus), .siteDarkPages(.automatic), .siteDarkPages(nil), .find,
+            .scrollToTop,
         ]
         for action in closes {
             #expect(!action.menuBehavior.keepsMenuOpen, "\(action) goes somewhere; the menu must close")
@@ -35,7 +36,7 @@ import Testing
     func everyAdjustmentIsOnThePageMenu() {
         let onPageMenu = PageMenuRow.allCases.flatMap { $0.actions() + $0.actions(hasHiddenItems: true) }
         let adjusts: [BrowserAction] = [
-            .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .siteRequestDesktop,
+            .zoomIn, .zoomOut, .zoomReset, .toggleSiteBlocking, .reader, .siteRequestDesktop,
         ]
         for action in adjusts {
             #expect(onPageMenu.contains(action), "\(action) adjusts but is not on the page menu")
@@ -48,6 +49,8 @@ import Testing
         #expect(BrowserAction.tabHistory.identifier == "tabHistory")
         #expect(BrowserAction.sitePointerMode(.pointer).identifier == "sitePointerMode.pointer")
         #expect(BrowserAction.sitePointerMode(.clicksOnly).identifier == "sitePointerMode.clicksOnly")
+        #expect(BrowserAction.siteDarkPages(nil).identifier == "siteDarkPages.default")
+        #expect(BrowserAction.siteDarkPages(.automatic).identifier == "siteDarkPages.automatic")
     }
 
     @Test("The page menu reopens on the last adjustment, in the same tab and page, for a while")
@@ -70,7 +73,7 @@ import Testing
     @Test("Going somewhere forgets the remembered button")
     func goingSomewhereForgets() {
         var memory = MenuFocusMemory()
-        memory.press(.toggleDarkPages, tab: tab, page: page, at: start)
+        memory.press(.toggleSiteBlocking, tab: tab, page: page, at: start)
         memory.press(.find, tab: tab, page: page, at: start + 1)
         #expect(memory.focus(tab: tab, page: page, at: start + 2) == PageMenu.initialFocus)
         memory.press(.siteRequestDesktop, tab: tab, page: page, at: start + 3)

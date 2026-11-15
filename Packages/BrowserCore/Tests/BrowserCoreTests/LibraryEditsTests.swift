@@ -197,7 +197,7 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
     @Test("Every record field has a value when set, and clearing it brings that field alone back to Default")
     func recordFields() throws {
         let record = SitePreferences(
-            site: "example.com", requestAs: .desktop, dark: true, pointer: .smartFocus, autoplay: false, popups: .block,
+            site: "example.com", requestAs: .desktop, dark: .on, pointer: .smartFocus, autoplay: false, popups: .block,
             javaScript: false, minimumFontSize: 14, textSize: 125, boldText: false, hideStickyBars: true, strict: true,
             referrer: .omitted, tabSwitch: .keepPlaying, fullScreen: .site, videoStart: .native, clickThrough: true)
         let expected: [WebsiteSettingsIndex.Kind: String] = [
@@ -224,7 +224,7 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
     @Test("The site no longer lists a kind once it is cleared, and an emptied record lists nothing")
     func indexFollowsReset() throws {
         var list = SitePreferenceList()
-        list.set(SitePreferences(site: "example.com", dark: true))
+        list.set(SitePreferences(site: "example.com", dark: .on))
         let index = {
             WebsiteSettingsIndex.items(
                 preferences: list, zooms: [], blockingOff: [], bannersOff: [], parametersKept: [], siteRules: [])

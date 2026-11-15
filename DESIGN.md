@@ -754,6 +754,16 @@ the safe area (y 60). One focus row. Leading to trailing:
   Share's trailing edge under Share's. Share hung from the toolbar's end,
   156 pt past its button (design check of stage 6b;
   `ToolbarLayout.pageMenuLeading`, `shareTrailing`).
+- **The page menu's glyph is Safari 27's: three lines, the last one
+  shorter** (`text.menu`; 2026-11-15). Safari on iOS, iPadOS and visionOS
+  27 draws its Page Menu button this way, at the leading end of the
+  address field, where this toolbar has it: the visionOS 27 guide's
+  Safari window and the iOS and iPadOS 27 guides' "Page Menu button" show
+  it. The "AA" (`textformat.size`) it replaces was Safari's on iOS 15 to
+  17; iOS 18 to 26 and visionOS 26 drew a rectangle above two lines, which
+  is no public symbol. tvOS 26 has no `text.menu`, so there the button
+  draws `text.alignleft`, the nearest symbol it has. The name stays "Page
+  Menu". Sources: `docs/research/2026-11-15-page-menu-glyph.md`.
 
 ### When the toolbar shows
 
@@ -799,7 +809,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 1. Zoom: smaller, the level (Select resets), larger, in one row
 2. Reader
-3. Dark
+3. Dark for this site: Default, Off, On, Automatic
 4. Hide Distracting Items (the element picker; "Show Hidden Items" when
    the site has some)
 5. Clear Overlays
@@ -826,6 +836,20 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
+- **Dark opens its choices beside the menu, as Pointer Mode does**
+  (owner, 2026-11-15): Default (naming what it gives), Off, On and
+  Automatic, the site's own checked; choosing one closes the menu. The row
+  names what the site's pages get and is checked while the page is dark.
+  Automatic darkens pages while the app is drawn Dark, so it follows the
+  Apple TV's Appearance (Settings > General > Appearance), whose own
+  Automatic is Light by day and Dark at night: a news site set to
+  Automatic is dark at night. The switch happens on the page as the
+  appearance changes, with no reload. Settings > General > Dark Pages has
+  Off, On and Automatic, and stays Off by default: darkening by
+  inversion changes how every site looks, so it is something to ask for,
+  and Safari has no such default either. The four choices' symbols:
+  `circle.dashed`, `sun.max`, `moon.fill`, and `circle.lefthalf.filled`,
+  the half-filled circle tvOS draws for Appearance's Automatic.
 - **The video rows sit together in the panel's Page section**, in this
   order: Full-Screen Player (what the site's full-screen button opens),
   then When You Start a Video (owner, 2026-11-15): Default, Play in the
@@ -842,7 +866,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   A video that is not ready gets the click and opens when it starts; the
   film after an ad opens, the ad does not. The rows' words stay as they
   are: the choice is the same, only quicker.
-- **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
+- **Adjustments keep the menu open** (rows 1, 2, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this

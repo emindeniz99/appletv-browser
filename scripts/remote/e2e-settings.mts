@@ -77,13 +77,21 @@ export async function checkSettings({ page, watcher, check, origin }: {
   await page.until("$live('[data-setting=darkPages]')", 3000);
 
   // A switch.
-  const dark = await valueOf('darkPages');
-  await click('[data-setting=darkPages] input');
-  const switched = await until(() => valueOf('darkPages'), (value) => value === !dark);
-  check('a switch on the phone changes the TV\'s setting (Dark Pages)', switched === !dark, String(switched));
-  watcher.send({ t: 'set', op: 'set', id: 'darkPages', value: dark });
-  const followed = await page.until(`$live('[data-setting=darkPages] input').checked === ${dark}`, 8000);
+  const bold = await valueOf('boldText');
+  await click('[data-setting=boldText] input');
+  const switched = await until(() => valueOf('boldText'), (value) => value === !bold);
+  check('a switch on the phone changes the TV\'s setting (Bolder Text)', switched === !bold, String(switched));
+  watcher.send({ t: 'set', op: 'set', id: 'boldText', value: bold });
+  const followed = await page.until(`$live('[data-setting=boldText] input').checked === ${bold}`, 8000);
   check('a change made elsewhere reaches the open page (the state\'s settings number)', followed !== null);
+
+  // Dark Pages is a choice of three since Automatic (2026-11-15).
+  const darkBefore = await valueOf('darkPages');
+  watcher.send({ t: 'set', op: 'set', id: 'darkPages', value: 'automatic' });
+  const automatic = await until(() => valueOf('darkPages'), (value) => value === 'automatic');
+  check('Dark Pages takes Automatic from the phone', automatic === 'automatic', String(automatic));
+  watcher.send({ t: 'set', op: 'set', id: 'darkPages', value: darkBefore });
+  await until(() => valueOf('darkPages'), (value) => value === darkBefore);
 
   // A choice.
   const speed = await valueOf('cursorSpeed');
@@ -117,7 +125,7 @@ export async function checkSettings({ page, watcher, check, origin }: {
   // What the TV refuses.
   const gone = await noticeFor({ t: 'set', op: 'set', id: 'phoneRemote', value: false });
   const invalid = await noticeFor({ t: 'set', op: 'set', id: 'cursorSpeed', value: '9' });
-  const kind = await noticeFor({ t: 'set', op: 'set', id: 'darkPages', value: 'on' });
+  const kind = await noticeFor({ t: 'set', op: 'set', id: 'boldText', value: 'on' });
   check('the TV refuses its remote\'s own switch, a speed it does not offer and a string for a switch',
     gone === 'setting-gone' && invalid === 'setting-invalid' && kind === 'setting-invalid', `${gone}, ${invalid}, ${kind}`);
 

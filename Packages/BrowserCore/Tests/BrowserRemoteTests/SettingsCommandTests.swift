@@ -26,8 +26,8 @@ import Testing
     @Test("A change carries a switch's boolean or a string, by an id of the description")
     func changes() {
         #expect(
-            command(["t": "set", "op": "set", "id": "darkPages", "value": true])
-                == .change(id: "darkPages", value: .toggle(true)))
+            command(["t": "set", "op": "set", "id": "boldText", "value": true])
+                == .change(id: "boldText", value: .toggle(true)))
         #expect(
             command(["t": "set", "op": "set", "id": "cursorSpeed", "value": "2.2"])
                 == .change(id: "cursorSpeed", value: .text("2.2")))
@@ -46,11 +46,11 @@ import Testing
     @Test("A change with a number for a switch, no value, a list, or a bad id is refused")
     func badChanges() {
         for message: [String: Any] in [
-            ["t": "set", "op": "set", "id": "darkPages", "value": 1],
-            ["t": "set", "op": "set", "id": "darkPages", "value": 2.2],
-            ["t": "set", "op": "set", "id": "darkPages"],
-            ["t": "set", "op": "set", "id": "darkPages", "value": ["on"]],
-            ["t": "set", "op": "set", "id": "darkPages", "value": NSNull()],
+            ["t": "set", "op": "set", "id": "boldText", "value": 1],
+            ["t": "set", "op": "set", "id": "boldText", "value": 2.2],
+            ["t": "set", "op": "set", "id": "boldText"],
+            ["t": "set", "op": "set", "id": "boldText", "value": ["on"]],
+            ["t": "set", "op": "set", "id": "boldText", "value": NSNull()],
             ["t": "set", "op": "set", "value": true],
             ["t": "set", "op": "set", "id": "", "value": true],
             ["t": "set", "op": "set", "id": "dark pages", "value": true],

@@ -38,7 +38,9 @@ enum PhonePage {
             // In This Site's order: its quick row, Page, Reading, then Privacy & Security.
             settings: [
                 row(.blocking, onOff(model.blocks), nil, model.canBlock),
-                row(.dark, onOff(own.dark), onOff(inherited.isDark(settings: settings.darkPages)), model.canChoose),
+                row(
+                    .dark, own.dark?.rawValue, inherited.darkPages(settings: settings.darkPages).rawValue,
+                    model.canChoose),
                 row(
                     .requestAs, own.requestAs?.rawValue,
                     inherited.userAgent(settings: settings.userAgentMode, for: model.url).rawValue, model.canChoose),
@@ -85,7 +87,7 @@ enum PhonePage {
             guard model.canChoose else { return "dimmed" }
             switch setting {
             case .requestAs: changed = model.set(\.requestAs, to: value.flatMap(UserAgentMode.init(rawValue:)))
-            case .dark: changed = model.set(\.dark, to: value.map { $0 == "on" })
+            case .dark: changed = model.set(\.dark, to: value.flatMap(DarkPages.init(rawValue:)))
             case .pointer: changed = model.set(\.pointer, to: value.flatMap(SitePointerMode.init(rawValue:)))
             case .autoplay: changed = model.set(\.autoplay, to: value == "block" ? false : nil)
             // The reading choices change the page on screen without a reload, as This Site's do.

@@ -7,7 +7,7 @@
 //  Eleven rows in a fixed order, Zoom first (`PageMenuRow`). An adjustment (Zoom, Reader, Dark,
 //  Block Ads, Request Desktop Website) keeps the menu open with focus on it; the other rows close
 //  it (`MenuBehavior`). It opens on Zoom, or on the button last adjusted on this page in the last
-//  five minutes (`MenuFocusMemory`). Pointer Mode opens its three choices in place, as a system
+//  five minutes (`MenuFocusMemory`). Dark and Pointer Mode open their choices in place, as a system
 //  submenu does; Back goes back to the rows.
 //
 //  It is not tvOS's own `Menu`: that cannot open on a chosen row, and its probe in the tvOS 27.2
@@ -25,7 +25,12 @@ struct PageMenuState {
     /// The level the page is drawn at, which an automatic fit may have set (`PageZoomLevel`).
     var zoom: PageZoomLevel
     var isReaderActive: Bool
+    /// The page is darkened now.
     var isDark: Bool
+    /// The site's own Dark Pages, nil for Default.
+    var darkChoice: DarkPages?
+    /// What Default gives: Settings', or a parent site's own.
+    var darkFallback: DarkPages
     /// The site has hidden elements: the row offers to show them again.
     var hasHiddenItems: Bool
     /// The page is in a web view the picker can point into.
@@ -50,9 +55,15 @@ final class PageMenuModel {
     }
 }
 
-/// What can hold focus in the page menu: a button, or Pointer Mode's row, which opens its choices.
+/// What can hold focus in the page menu: a button, or a row that opens its choices.
 enum PageMenuFocus: Hashable {
     case action(BrowserAction)
+    case submenu(PageMenuSubmenu)
+}
+
+/// A row whose choices open beside the menu.
+enum PageMenuSubmenu: Hashable {
+    case dark
     case pointerMode
 }
 
@@ -69,11 +80,11 @@ struct PageMenuView: View {
     /// sizes no longer runs into its neighbour (stage 7 audit, T3).
     @ScaledMetric(relativeTo: .callout) private var checkColumn = 28.0
     @ScaledMetric(relativeTo: .body) private var symbolColumn = 40.0
-    /// Pointer Mode's three choices are open beside the menu, as a system submenu opens.
-    @State private var showsPointerChoices = false
-    /// Where Pointer Mode's row is on screen (the menu's offset included), for its choices to
-    /// open beside it.
-    @State private var pointerRowFrame: CGRect = .zero
+    /// The row whose choices are open beside the menu, as a system submenu opens.
+    @State private var openSubmenu: PageMenuSubmenu?
+    /// Where each such row is on screen (the menu's offset included), for its choices to open
+    /// beside it.
+    @State private var submenuRowFrames: [PageMenuSubmenu: CGRect] = [:]
     /// The choices' height, to keep them above the safe area's bottom.
     @State private var choicesHeight: Double = 0
     /// This menu's place in `PanelDismissals`.
@@ -136,14 +147,14 @@ struct PageMenuView: View {
             menuRows
                 // Behind its open choices the menu stays as it is but takes no focus, as a
                 // system menu behind its submenu does.
-                .disabled(showsPointerChoices)
-                .environment(\.pageMenuBehindSubmenu, showsPointerChoices)
+                .disabled(openSubmenu != nil)
+                .environment(\.pageMenuBehindSubmenu, openSubmenu != nil)
                 .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: width))
                 .offset(x: origin.x, y: origin.y)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.isPrivate ? Text("Page Menu, Private") : Text("Page Menu"))
-            if showsPointerChoices {
-                VStack(alignment: .leading, spacing: 0) { pointerChoices }
+            if let openSubmenu {
+                VStack(alignment: .leading, spacing: 0) { choices(of: openSubmenu) }
                     .focusSection()
                     .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.col4.value))
                     // Beside the menu, 8 points from its trailing edge (its leading one where the
@@ -153,7 +164,7 @@ struct PageMenuView: View {
                         x: PageMenu.submenuLeading(
                             menuLeading: origin.x, menuWidth: width, submenuWidth: SpacingToken.col4.value),
                         y: min(
-                            pointerRowFrame.minY - SpacingToken.md.value,
+                            (submenuRowFrames[openSubmenu]?.minY ?? 0) - SpacingToken.md.value,
                             SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)
                     )
                     .onGeometryChange(for: Double.self) {
@@ -175,17 +186,22 @@ struct PageMenuView: View {
         }
         .onDisappear { PanelDismissals.remove(dismissalID) }
         // A list of choices opens on the chosen one, and Back returns to the row that opened it.
-        .onChange(of: showsPointerChoices) { _, shown in
-            focus = shown ? .action(.sitePointerMode(state.pointer)) : .pointerMode
+        .onChange(of: openSubmenu) { closed, opened in
+            switch (closed, opened) {
+            case (_, .pointerMode): focus = .action(.sitePointerMode(state.pointer))
+            case (_, .dark): focus = .action(.siteDarkPages(state.darkChoice))
+            case (let closed?, nil): focus = .submenu(closed)
+            case (nil, nil): break
+            }
         }
     }
 
     private static let space = "pageMenu"
 
-    /// Back: from Pointer Mode's choices to the rows, else closes the menu.
+    /// Back: from a row's choices to the rows, else closes the menu.
     private func back() {
-        if showsPointerChoices {
-            withAnimation(.easeOut(duration: 0.15)) { showsPointerChoices = false }
+        if openSubmenu != nil {
+            withAnimation(.easeOut(duration: 0.15)) { openSubmenu = nil }
         } else {
             onDismiss()
         }
@@ -205,7 +221,8 @@ struct PageMenuView: View {
         row(
             .reader, state.isReaderActive ? "Hide Reader" : "Show Reader", "doc.plaintext",
             isOn: state.isReaderActive)
-        row(.toggleDarkPages, "Dark", "moon", isOn: state.isDark)
+        submenuRow(
+            .dark, "Dark", "moon", value: (state.darkChoice ?? state.darkFallback).localizedName, isOn: state.isDark)
         if state.hasHiddenItems {
             row(.showHiddenItems, "Show Hidden Items", "eye", isEnabled: state.canHideItems)
         } else {
@@ -221,7 +238,7 @@ struct PageMenuView: View {
             subtitle: state.siteBlocking == nil ? nil : String(localized: "\(state.blockedCount) blocked"),
             isEnabled: state.siteBlocking != nil)
         row(.siteRequestDesktop, "Request Desktop Website", "desktopcomputer", isOn: state.requestsDesktop)
-        pointerModeRow
+        submenuRow(.pointerMode, "Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName)
         divider
         row(.siteSettings, "Website Settings", "gearshape", disclosure: true)
     }
@@ -325,39 +342,78 @@ struct PageMenuView: View {
         .accessibilityIdentifier("page.\(action.identifier)")
     }
 
-    private var pointerModeRow: some View {
+    /// A row that opens its choices beside the menu: its value (what the site's pages get) at the
+    /// trailing end, a chevron, and the checkmark when `isOn`.
+    private func submenuRow(
+        _ submenu: PageMenuSubmenu, _ title: LocalizedStringKey, _ systemImage: String, value: String,
+        isOn: Bool? = nil
+    ) -> some View {
         Button {
-            withAnimation(.easeOut(duration: 0.15)) { showsPointerChoices = true }
+            withAnimation(.easeOut(duration: 0.15)) { openSubmenu = submenu }
         } label: {
-            rowLabel("Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName, disclosure: true)
+            rowLabel(title, systemImage, isOn: isOn, value: value, disclosure: true)
         }
-        .buttonStyle(PageMenuRowStyle(isOpen: showsPointerChoices))
+        .buttonStyle(PageMenuRowStyle(isOpen: openSubmenu == submenu))
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .named(Self.space))
         } action: {
-            pointerRowFrame = $0
+            submenuRowFrames[submenu] = $0
         }
-        .focused($focus, equals: .pointerMode)
-        .accessibilityValue(Text(verbatim: state.pointer.localizedName))
-        .accessibilityIdentifier("page.pointerMode")
+        .focused($focus, equals: .submenu(submenu))
+        .accessibilityValue(Text(verbatim: value))
+        .accessibilityAddTraits(isOn == true ? .isSelected : [])
+        .accessibilityIdentifier(submenu == .dark ? "page.darkPages" : "page.pointerMode")
     }
 
-    /// Smart Focus, Pointer and Clicks Only, the site's one checked. Choosing one closes the menu.
-    @ViewBuilder private var pointerChoices: some View {
-        ForEach(SitePointerMode.allCases, id: \.self) { mode in
-            row(
-                .sitePointerMode(mode), LocalizedStringKey(mode.localizedName), mode.systemImage,
-                isOn: mode == state.pointer)
+    /// The choices of `submenu`, the site's one checked. Choosing one closes the menu.
+    @ViewBuilder private func choices(of submenu: PageMenuSubmenu) -> some View {
+        switch submenu {
+        case .pointerMode:
+            ForEach(SitePointerMode.allCases, id: \.self) { mode in
+                row(
+                    .sitePointerMode(mode), LocalizedStringKey(mode.localizedName), mode.systemImage,
+                    isOn: mode == state.pointer)
+            }
+            submenuNote(
+                state.isPrivate
+                    ? "For this site, in private tabs until they are closed."
+                    : "For this site. Hold Select for one page."
+            )
+        case .dark:
+            // Default (naming what it gives), Off, On and Automatic.
+            ForEach(PageMenu.darkChoices, id: \.self) { choice in
+                row(
+                    .siteDarkPages(choice),
+                    LocalizedStringKey(
+                        choice?.localizedName ?? String(localized: "Default (\(state.darkFallback.localizedName))")),
+                    Self.darkSymbol(choice), isOn: choice == state.darkChoice)
+            }
+            submenuNote(
+                state.isPrivate ? Self.darkNotePrivate : "For this site. Automatic follows the Apple TV's Appearance.")
         }
-        Text(
-            state.isPrivate
-                ? "For this site, in private tabs until they are closed." : "For this site. Hold Select for one page."
-        )
-        .font(.caption2)
-        .foregroundStyle(Theme.color(.secondary))
-        .padding(.horizontal, SpacingToken.md.value)
-        .padding(.top, SpacingToken.sm.value)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func submenuNote(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.caption2)
+            .foregroundStyle(Theme.color(.secondary))
+            .padding(.horizontal, SpacingToken.md.value)
+            .padding(.top, SpacingToken.sm.value)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private static let darkNotePrivate: LocalizedStringKey =
+        "For this site, in private tabs until they are closed. Automatic follows the Apple TV's Appearance."
+
+    /// Default's symbol is the dashed circle of "nothing of its own"; Automatic's the half-filled
+    /// circle tvOS draws for Appearance's Automatic.
+    private static func darkSymbol(_ choice: DarkPages?) -> String {
+        switch choice {
+        case nil: "circle.dashed"
+        case .off: "sun.max"
+        case .on: "moon.fill"
+        case .automatic: "circle.lefthalf.filled"
+        }
     }
 
     private func row(

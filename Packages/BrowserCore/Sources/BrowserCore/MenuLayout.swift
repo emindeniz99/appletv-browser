@@ -31,6 +31,7 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
     /// Smaller, the level (Select goes back to Default), larger.
     case zoom
     case reader
+    /// Dark Pages for this site: Default, Off, On or Automatic.
     case dark
     /// Hide Distracting Items (the element picker), or Show Hidden Items once the site has some.
     case hideItems
@@ -52,7 +53,7 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
         switch self {
         case .zoom: [.zoomOut, .zoomReset, .zoomIn]
         case .reader: [.reader]
-        case .dark: [.toggleDarkPages]
+        case .dark: PageMenu.darkChoices.map(BrowserAction.siteDarkPages)
         case .hideItems: [hasHiddenItems ? .showHiddenItems : .hideItems]
         case .clearOverlays: [.clearOverlays]
         case .find: [.find]
@@ -70,13 +71,17 @@ public enum PageMenu {
     /// zoom change asked for most on a TV. The level would reset the zoom on a stray Select.
     public static let initialFocus: BrowserAction = .zoomIn
 
+    /// Dark's choices, in the order they are listed: Default (nil, what Settings or a parent site
+    /// gives), then Off, On and Automatic.
+    public static let darkChoices: [DarkPages?] = [nil] + DarkPages.allCases
+
     /// The menu's width: 560 points, and the two-column width (860) at the accessibility text sizes,
     /// where the rows' names did not fit in 560 (stage 7 audit, T3).
     public static func width(accessibilitySize: Bool) -> Double {
         accessibilitySize ? SpacingToken.col2.value : SpacingToken.menuWidth.value
     }
 
-    /// Where Pointer Mode's choices open: beside the menu's trailing edge, 8 points off, as a system
+    /// Where Pointer Mode's and Dark's choices open: beside the menu's trailing edge, 8 points off, as a system
     /// submenu opens; where that would run past the safe area (the wide menu beside the sidebar), beside
     /// its leading edge instead.
     public static func submenuLeading(menuLeading: Double, menuWidth: Double, submenuWidth: Double) -> Double {

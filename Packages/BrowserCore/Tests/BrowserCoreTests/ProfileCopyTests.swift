@@ -81,7 +81,9 @@ import Testing
         let mergePlan = copy(fullProfile(), into: merged, sections, mode: .merge)
         let afterMerge = ProfileBackup.contents(of: merged, sections: Self.every)
         #expect(afterMerge.bookmarks?.map(\.url.host) == ["mine.example", "news.example", "recipes.example"])
-        #expect(afterMerge.settings?["settings.darkPages"] == .flag(true), "a setting only the target has stays")
+        #expect(
+            afterMerge.settings?["settings.darkPages"] == .text("on"),
+            "a setting only the target has stays, the switch older builds stored read as On")
         #expect(afterMerge.settings?["settings.searchEngine"] == .text("duckDuckGo"), "the source's value comes in")
         #expect(mergePlan.report[.bookmarks]?.added == 2 && mergePlan.report[.bookmarks]?.removed == 0)
 
