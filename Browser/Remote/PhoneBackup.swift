@@ -90,7 +90,7 @@ final class PhoneBackup {
             case .success(let file):
                 pending[client] = Pending(id: id, file: file, at: now)
                 let current = ProfileBackup.contents(of: ProfileBackupStore(), sections: file.sections.sections)
-                let preview = ProfileBackup.preview(file.sections, current: current, context: Self.restoreContext)
+                let preview = ProfileBackup.preview(file.sections, current: current, context: Self.fileContext)
                 Diagnostics.log(
                     .remote, "A phone sent a backup with \(file.sections.sections.sorted().map(\.rawValue))")
                 reply(Self.previewMessage(id: id, file: file, preview), client)
@@ -108,7 +108,7 @@ final class PhoneBackup {
                     let current = ProfileBackup.contents(of: store, sections: sections)
                     let plan = ProfileBackup.plan(
                         file.file.sections, current: current, sections: sections, mode: mode,
-                        context: Self.restoreContext)
+                        context: Self.fileContext)
                     ProfileBackup.write(plan, to: store)
                     return plan
                 }
@@ -138,6 +138,14 @@ final class PhoneBackup {
     /// checks against the same (`PhoneProfiles`).
     static var restoreContext: RestoreContext {
         RestoreContext(blockLists: Set(BlocklistLibrary.shared.lists.map(\.id)))
+    }
+
+    /// A file from the phone: also, My Filters' new trusted rules wait for the TV's question
+    /// (`RestoreContext.trustedRule`), as a save of My Filters from the phone does.
+    private static var fileContext: RestoreContext {
+        var context = restoreContext
+        context.trustedRule = BlocklistLibrary.callsTrustedScriptlet
+        return context
     }
 
     /// The file, made and sent in parts after a `ready` message that names it.

@@ -19,7 +19,7 @@ nonisolated final class InstallSheetTests: XCTestCase {
     func testSelectOnANewSheetInstallsNothing() {
         let profile = ["-WBProfile", "5a5a0002"]
         let app = launch(profile + ["-WBOpenURL", server + "/userscripts/page.user.js"])
-        let install = app.buttons["installSheet.install"]
+        let install = app.buttons["tvOnly.installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
         // The sheet has loaded and taken focus (the buttons do not report `hasFocus` to the test).
         Thread.sleep(forTimeInterval: 2)
@@ -51,7 +51,7 @@ nonisolated final class InstallSheetTests: XCTestCase {
     func testUnsafeWindowWithRequestsRunsInItsOwnWorld() {
         let profile = ["-WBProfile", "5a5a0003"]
         let sheet = launch(profile + ["-WBOpenURL", server + "/userscripts/unsafe.user.js"])
-        let install = sheet.buttons["installSheet.install"]
+        let install = sheet.buttons["tvOnly.installSheet.install"]
         XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
         // The Runs In row (or the note under the permissions) says where it runs.
         let ownWorld = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", "own space", "own space")

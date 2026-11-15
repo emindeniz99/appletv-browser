@@ -3,17 +3,18 @@
 //  Browser
 //
 //  Two questions the TV asks before code that came from elsewhere acts on pages (owner,
-//  2026-11-12), shown by `TVQuestions`:
+//  2026-11-12), shown by `TVQuestions`. Only the Siri Remote answers them, as "Allow a new phone?":
+//  their buttons' identifiers start with `tvOnly.`, so no phone lists them, and while one is open
+//  the app refuses the phones' commands (`PhoneRemote.perform`). A paired phone is not the TV's
+//  owner, so it never approves code (docs/bugs/2026-11-15-phone-approves-own-addons.md: the
+//  restored add-ons' buttons were a phone's to press).
 //
 //  - "Allow Trusted Rules?" for a list added by address with `trusted-` scriptlets
-//    (docs/engine.md, Trusted rules from a list added by address). Only the Siri Remote answers it,
-//    as "Allow a new phone?": its buttons' identifiers start with `tvOnly.`, so no phone lists them,
-//    and while it is open the app refuses the phones' commands (`PhoneRemote.perform`). Don't Allow
-//    holds focus at the start; Menu answers Don't Allow.
+//    (docs/engine.md, Trusted rules from a list added by address), and for such rules in My Filters
+//    sent from the phone. Don't Allow holds focus at the start; Menu answers Don't Allow.
 //  - "Install Restored Add-ons?" for userscripts and extensions a restore wrote with their code
-//    (docs/privacy.md, Userscripts and extensions). It is the install sheet's kind of question, so a
-//    paired phone lists its buttons as it lists the sheet's. Not Now holds focus at the start, since
-//    both other answers change something; Menu is Not Now.
+//    (docs/privacy.md, Userscripts and extensions). Not Now holds focus at the start, since both
+//    other answers change something; Menu is Not Now.
 //
 //  SwiftUI, not a system alert: a phone presses a system alert's buttons (`SystemAlertPress`), and
 //  the `tvOnly.` identifiers that keep a phone away never reach them (`scripts/lint/alerts.py`).
@@ -24,7 +25,13 @@ import BrowserCore
 import SwiftUI
 
 struct TrustedRulesQuestionView: View {
-    let list: CustomBlocklist
+    /// What asks: a list added by address, or My Filters from the phone.
+    enum Source {
+        case list(CustomBlocklist)
+        case myFilters
+    }
+
+    let source: Source
     let rules: Int
     let answer: (Bool) -> Void
 
@@ -34,25 +41,31 @@ struct TrustedRulesQuestionView: View {
             VStack(spacing: 30) {
                 Text("Allow Trusted Rules?")
                     .font(.title3)
-                Text(list.name)
-                    .font(.title3)
-                    .lineLimit(1)
-                Text(list.url.absoluteString)
-                    .font(.caption)
-                    .foregroundStyle(Theme.color(.secondary))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(
-                    "Trusted rules in this list: \(rules). They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites the list names. Its other rules work either way."
-                )
-                .font(.callout)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                Text("The answer is kept with the list. To change it, remove the list and add it again.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.color(.secondary))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                switch source {
+                case .list(let list):
+                    Text(list.name)
+                        .font(.title3)
+                        .lineLimit(1)
+                    Text(list.url.absoluteString)
+                        .font(.caption)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    explanation(
+                        "Trusted rules in this list: \(rules). They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites the list names. Its other rules work either way."
+                    )
+                    note("The answer is kept with the list. To change it, remove the list and add it again.")
+                case .myFilters:
+                    Text("My Filters")
+                        .font(.title3)
+                    Text("Sent from a phone")
+                        .font(.caption)
+                        .foregroundStyle(Theme.color(.secondary))
+                    explanation(
+                        "Trusted rules the phone added: \(rules). They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites they name. Your other rules work either way."
+                    )
+                    note("Don't Allow removes them from My Filters.")
+                }
                 HStack(spacing: 40) {
                     Button("Don't Allow") { answer(false) }
                         .accessibilityIdentifier("tvOnly.trustedRules.deny")
@@ -66,6 +79,21 @@ struct TrustedRulesQuestionView: View {
             .panelSurface(RadiusToken.xl.shape)
         }
         .onExitCommand { answer(false) }
+    }
+
+    private func explanation(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.callout)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.color(.secondary))
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -124,11 +152,11 @@ struct RestoredAddOnsQuestionView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 40) {
                     Button("Not Now") { answer(.later) }
-                        .accessibilityIdentifier("restoredAddOns.later")
+                        .accessibilityIdentifier("tvOnly.restoredAddOns.later")
                     Button("Install") { answer(.install) }
-                        .accessibilityIdentifier("restoredAddOns.install")
+                        .accessibilityIdentifier("tvOnly.restoredAddOns.install")
                     Button("Don't Install", role: .destructive) { answer(.discard) }
-                        .accessibilityIdentifier("restoredAddOns.discard.destructive")
+                        .accessibilityIdentifier("tvOnly.restoredAddOns.discard.destructive")
                 }
                 .font(.callout)
             }

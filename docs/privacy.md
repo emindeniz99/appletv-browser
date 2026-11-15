@@ -130,12 +130,17 @@ The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
 library, with the list supplying only arguments; `trusted-` scriptlets,
 which click buttons, set cookies and change page code for you, only from
-uBlock Origin's own lists, AdGuard's fully trusted ones, My Filters, and a
-list added by address once you answered Allow to the TV's question about
-it, which asks once per list and keeps the answer with the list. A rule is
-judged by the scriptlet it calls once the converter has read it, in
-whichever syntax it is written:
+uBlock Origin's own lists, AdGuard's fully trusted ones, My Filters typed
+on the TV, and a list added by address once you answered Allow to the TV's
+question about it, which asks once per list and keeps the answer with the
+list. A rule is judged by the scriptlet it calls once the converter has
+read it, in whichever syntax it is written:
 [`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)), and CSS.
+The `trusted-` rules a paired phone adds to My Filters, saved from the phone
+or in a backup restored from it, wait for the same question on the TV and run
+only after Allow; Don't Allow removes them from My Filters, and a backup
+never carries one that waits
+([`remote.md`](remote.md#my-filters-on-the-phone)).
 Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
 says; none sends anything elsewhere (`google-ima3-dai`, which would, is left
@@ -155,9 +160,14 @@ Updates shows the sheet for the new one.
 
 The phone remote's Add-ons page ([`remote.md`](remote.md#add-ons-on-the-phone))
 installs only through the same sheet on the TV: an address, a file from
-the phone, a new script and an edit that changes what a script may run on,
-use or reach all open it, and the owner confirms it there. Only an edit
-that leaves those unchanged is saved without it. The phone gets the
+the phone, a new script and every edit of a script's code open it, and
+only the TV's remote answers it. A paired phone never approves code: the
+sheet's buttons are the TV's alone (`tvOnly.`), so no phone lists or
+presses them, and while the sheet is up every phone's commands answer
+`busy`. Before 2026-11-15 a phone could press Install from its list of the
+TV's buttons, and an edit that kept a script's permissions was saved with
+no sheet ([bug](bugs/2026-11-15-phone-approves-own-addons.md)). The phone
+gets the
 add-ons' names, versions, the host or file name they came from, and the
 site rules saved for normal tabs; never the hosts a script was allowed to
 reach, what add-ons store, or a private tab's site or the rules it keeps
@@ -170,9 +180,10 @@ kept switched off and waiting; when the profile opens, the TV lists them,
 each with what it runs on, and only Install switches them on as the
 backup had them. Don't Install removes them with what they store; Back
 leaves them waiting until the profile opens again. It is the install
-sheet's kind of question: a paired phone lists its buttons, as it lists
-the sheet's (`installSheet.*`). While one waits its
-switch cannot be turned on, from the TV or the phone. Built-in scripts are
+sheet's kind of question, the TV's alone: no paired phone lists or presses
+its buttons (`tvOnly.restoredAddOns.*`), and phones' commands answer
+`busy` while it is up. While one waits its switch cannot be turned on,
+from the TV or the phone. Built-in scripts are
 the app's own code, so a restore takes their switches as before, and an
 add-on whose code the file did not carry comes back as Needs Reinstalling,
 which is the install sheet again ([`storage.md`](storage.md#backup)).
@@ -376,7 +387,20 @@ which unlocks that session, and the TV too when the TV waits for the same
 PIN, but no other session; switching profiles, Lock After and the TV's
 sleep lock every session again ([`remote.md`](remote.md#profiles)).
 A phone that knows the PIN could already type it on the TV's pad, so this
-gives a phone nothing it did not have.
+gives a phone nothing it did not have. The reverse does not hold: a PIN
+typed at the TV unlocks the TV, never a phone. A phone that asked the TV
+to switch to a profile with a PIN keeps its session unlocked only when it
+typed every digit of the right PIN itself
+([bug](bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)), and a command a
+phone sent before its session locked does not run after the lock
+([bug](bugs/2026-11-15-command-runs-after-session-locked.md)).
+
+Siri works only in an open, unlocked profile. A Siri command given while
+the picker is up waits behind it and runs once the PIN opened the profile,
+as an `appletvbrowser://open` link does; it never closes the locked picker.
+Siri hears the names of no favourite of a locked profile, nor of a profile
+with a PIN that is not open
+([bug](bugs/2026-11-15-siri-past-profile-lock.md)).
 
 Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
 per-site choices, block list choices, userscripts and extensions are its
@@ -773,7 +797,9 @@ Add), restore a backup into the active profile (the same: a preview, then
 one confirmation), play, pause, skip and seek, press Back, Menu, Home and
 Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
-Remote can. It drives whichever profile is active and can switch
+Remote can, except the TV's own questions: Allow a new phone?, Open a
+link from…?, Allow Trusted Rules?, Install Restored Add-ons? and the
+install sheets, which only the Siri Remote answers. It drives whichever profile is active and can switch
 profiles, typing a PIN on the TV's pad when one is asked for, with the
 same attempt count and waits. It can add, rename, repicture, delete and
 copy profiles, after the PIN of each profile with one; never in Guest. It cannot read a page, cookies, or what a

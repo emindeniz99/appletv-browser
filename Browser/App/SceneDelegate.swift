@@ -106,6 +106,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
         // A profile that locked again has the picker over its pages by now (`lockIfAwayLong`).
         browser?.removePrivacyCover()
+        if let command = TestMode.siriOnReturn, wasAway {
+            wasAway = false
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                SiriRouter.run(command)
+            }
+        }
     }
 
     var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
@@ -167,7 +174,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    /// The app went to the background since it last became active (`-WBTestSiriOnReturn`).
+    private var wasAway = false
+
     func sceneDidEnterBackground(_ scene: UIScene) {
+        wasAway = true
         if let window { Theme.holdAppearance(of: window) }
         leftFront = UnlockStamp.now()
         // tvOS may end the app from here: the moment it left, unlocked, is what Lock After counts

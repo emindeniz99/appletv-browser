@@ -376,6 +376,16 @@ it unlocked only the phone session, and the phone had to type the PIN again
 on the TV's pad. A TV pad for another profile stays, and so does the lock.
 Other phone sessions stay locked until they type the PIN.
 
+It does not work the other way
+([bug](../bugs/2026-11-15-tv-pin-unlocks-asking-phone.md)). A phone that
+asks the TV to switch to a profile with a PIN keeps its session unlocked
+after the switch only when it typed every digit of the right PIN on the
+TV's pad itself. When the TV's remote or another phone typed any of it,
+the switch happens and that phone's session is locked in the new profile
+until it types the PIN. Before, the TV counted the phone's digits since its
+request, so four wrong digits from the phone followed by the right PIN at
+the TV unlocked the phone too.
+
 Agent access (`-WBAgentAccess`) can read the picker and press its cards,
 but the pad's dots carry no digit, and the probe flags never set a PIN.
 A test launch takes `-WBProfile <id>` to open a profile without the
@@ -526,7 +536,12 @@ and avatar at its top. Agent access the same.
 `appletvbrowser://open` links, Siri's App Shortcuts and Top Shelf open in
 the active profile. While the picker is up at launch, a link waits until a
 profile is chosen and opens there; a link never opens a PIN profile
-without its PIN. Top Shelf shows the favourites of the active profile when
+without its PIN. Siri's commands wait the same way behind the locked
+picker, which they never close, and run once the PIN opened the profile;
+Siri learns no favourite names of a locked profile, nor of a profile with
+a PIN that is not open (`SiriAccess`). Before 2026-11-15 an intent closed
+the locked picker and showed the profile's pages
+([bug](../bugs/2026-11-15-siri-past-profile-lock.md)). Top Shelf shows the favourites of the active profile when
 it has no PIN; while Guest or a PIN profile is active it shows nothing, and
 setting a PIN on the open profile clears it (owner, 2026-11-12).
 

@@ -2,9 +2,13 @@
 //  UserscriptInstallView.swift
 //  Browser
 //
-//  The install sheet: what the script is, where it runs, what it may use and reach, and how big
-//  it is, fetched but not run. Only Install keeps it; Check for Updates shows the same sheet for
-//  the new version, with what changed.
+//  The install sheet: what the script is, where it runs, what it may use and reach, and how big it
+//  is, fetched but not run. Only Install keeps it; Check for Updates shows the same sheet for the
+//  new version, with what changed. Only the Siri Remote answers it: its buttons' identifiers start
+//  with `tvOnly.`, so no paired phone lists or presses them, and while it is up the phones'
+//  commands answer `busy` (`tvOnlyQuestion`, `PhoneRemote.perform`), as for the TV's other
+//  questions; a phone that asked for the sheet waits for the TV
+//  (docs/bugs/2026-11-15-phone-approves-own-addons.md).
 //
 
 import BrowserCore
@@ -73,7 +77,7 @@ struct UserscriptInstallView: View {
                     Section {
                         Text(message)
                         Button("Close") { done(nil) }
-                            .accessibilityIdentifier("installSheet.close")
+                            .accessibilityIdentifier("tvOnly.installSheet.close")
                     } header: {
                         FormNote {
                             Text("Couldn't Read the Userscript")
@@ -89,7 +93,7 @@ struct UserscriptInstallView: View {
                     Section {
                         Text("Version \(version) is the newest.")
                         Button("Close") { done(nil) }
-                            .accessibilityIdentifier("installSheet.close")
+                            .accessibilityIdentifier("tvOnly.installSheet.close")
                     } header: {
                         FormNote {
                             Text("No Update")
@@ -100,6 +104,7 @@ struct UserscriptInstallView: View {
                 details(prepared)
             }
         }
+        .tvOnlyQuestion()
         .task { await load() }
     }
 
@@ -134,10 +139,10 @@ struct UserscriptInstallView: View {
                     prepared.replaces == nil
                         ? "Install" : prepared.origin == .edit ? "Save Changes" : "Install Update"
                 ) { install(prepared) }
-                .accessibilityIdentifier("installSheet.install")
+                .accessibilityIdentifier("tvOnly.installSheet.install")
                 .focused($choice, equals: .install)
                 Button("Cancel", role: .cancel) { done(nil) }
-                    .accessibilityIdentifier("installSheet.cancel")
+                    .accessibilityIdentifier("tvOnly.installSheet.cancel")
                     .focused($choice, equals: .cancel)
             } header: {
                 FormNote {
@@ -148,7 +153,7 @@ struct UserscriptInstallView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if !metadata.description.isEmpty { Text(metadata.description) }
                         if prepared.origin == .edit {
-                            Text("Edited on the phone: what it may do has changed. Check it before you save.")
+                            Text("Edited on the phone. Check it before you save: none of the new code has run.")
                         } else if let old = prepared.replaces, prepared.changesSource {
                             Text(
                                 "Replaces version \(old.version), which came from somewhere else: \(sourceText(old)). Its stored data stays; the sites you let it reach and its private-tab switch do not."

@@ -31,6 +31,23 @@ enum TestMode {
     static let appearance = UserDefaults.standard.string(forKey: "WBAppearance").flatMap(
         AppearanceChoice.init(rawValue:))
 
+    /// `-WBTestSiriOnReturn start|private|<address>`: a second after each return to the front, the
+    /// app runs that Siri command (Go to Start Page, New Private Tab, Open Website) as an intent
+    /// does (`SiriRouter.run`), so a UI test can check that it waits behind the locked picker
+    /// (`ProfileTests.testSiriWaitsForThePIN`): XCUITest on tvOS cannot speak to Siri. Read from the
+    /// launch's own arguments, never from stored defaults.
+    static let siriOnReturn: SiriCommand? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-WBTestSiriOnReturn"), index + 1 < arguments.count else {
+            return nil
+        }
+        switch arguments[index + 1] {
+        case "start": return .startPage
+        case "private": return .newPrivateTab
+        case let address: return URL(string: address).map(SiriCommand.open)
+        }
+    }()
+
     /// `-WBTestDownAsSwipe YES`: the Down press over the raised toolbar goes to the focus engine, as
     /// a touch-surface swipe down does, so a UI test reaches the strip under the toolbar
     /// (`ToolbarDownCatcher`): XCUIRemote cannot swipe.
