@@ -131,6 +131,39 @@ From the first measurement, in `154d58f` and `dfbf352`:
   now accepted and never called. `idle.queryState` answers `active`
   (`41f2bf3`).
 
+## Rechecked after the permission fixes (2026-11-15)
+
+The permission fixes of 2026-11-15 hold an extension to what its manifest
+requires, keep optional permissions off until they are turned on in
+Settings, narrow registered scripts to the hosts held, keep extensions off
+in private tabs out of them, check every redirect of a background `fetch`,
+and leave a tab's address out without `tabs` or a host permission
+([`engine.md`](engine.md#extensions)). Rechecked in the simulator
+(`WB-Pool-tv4`, tvOS 27.2) on the branch `fix/extension-permissions`:
+
+- **Dark Reader 4.9.135**, served by the test server from its release zip
+  (`WB_DARKREADER_ZIP`): installs (the sheet lists its one optional
+  permission, `contextMenus`, as off), turns `/article` dark after a
+  relaunch, and its popup opens from Settings > General > Extensions with
+  the page's host and On selected. As before.
+- **WB Scripting Extension** (test server): its script registered for
+  `http://*/ext-scripting*`, with a host permission for `http://*/*`, still
+  runs (`scripting-registered-ran`). Its `permissions.request` for the
+  optional `notifications` now answers false until it is turned on.
+- **WB Permissions Extension** (test server, `ExtensionPermissionsTests`):
+  every hole it reproduced before the fixes is closed.
+
+Not rechecked: the other 20 extensions in the table. They come from the
+Chrome Web Store and addons.mozilla.org, which the test server cannot
+serve, and no copy of them is kept. The change matters only for one that
+relies on an optional permission or registers scripts past its host
+permissions; such an extension now needs the permission turned on in
+Settings, as Chrome would ask for it. Consent-O-Matic, whose options page
+asked for permissions before the compatibility round, may ask again until
+they are turned on; this was not checked. The rest of WB Scripting's checks (row 23b of
+[`test-pages.md`](test-pages.md)) were not rerun: they need the page
+loaded again in the launch that installed it.
+
 ## What stays impossible, and why
 
 - **Blocking or watching requests (`webRequest`).** WebKit gives an app
