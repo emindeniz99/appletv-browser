@@ -1677,6 +1677,22 @@ filled: `key:select` on the prompt's field opens the keyboard, then
 `text:abc`, then `key:down` three times and `key:select` reach the keyboard's
 done.
 
+`tap` touches the surface and lifts without a click, the way a thumb taps
+it: Settings > Siri Remote > Tap to Click checks it (`TapToClick` in
+BrowserCore). `tap` alone touches the centre for 80 ms; `tap:<x>:<y>:<ms>`
+chooses the place and how long the touch lasts, so `tap:500:500:400` is a
+resting thumb. Each step waits 0.2 s after it, which is inside the 0.3 s
+after a touch when no tap counts, so put `wait:1` between taps that should
+each click:
+
+```bash
+mise run atv -- steps "tap,wait:1,tap:500:500:400,wait:1,swipe:450:500:540:500:300,tap"
+```
+
+With Tap to Click on, only the first `tap` clicks. Launch with
+`-WBLogPresses YES` to read each touch's verdict in the diagnostics log
+(`Touch lifted: tap`, `tooLong`, `moved`, `pressed`, `tooSoon`).
+
 With Arrow Buttons on Move Pointer, `key:left` and the others move the
 pointer 18 points per tap; `:hold` holds for 1 s, which moved it 640 to 780
 points on the TV (the curve gives 680; the rest is network timing). A tap
