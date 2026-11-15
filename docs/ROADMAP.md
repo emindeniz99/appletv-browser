@@ -433,7 +433,11 @@ Apple TV and pushed before the next starts. Open bugs
 12. **When You Start a Video** (owner, 2026-11-15): on a site set to Open
     the Native Player, a video the viewer starts opens straight in the
     native player. Done (branch `feat/native-player-on-play`,
-    [done entry](roadmap/done/2026-11-15-native-player-on-play.md)); left:
+    [done entry](roadmap/done/2026-11-15-native-player-on-play.md)). Round
+    2 (owner, 2026-11-15): Select on a ready video opens the player at once,
+    and the film after a pre-roll opens while the ad does not (branch
+    `feat/native-player-instant`,
+    [done entry](roadmap/done/2026-11-15-native-player-instant.md)). Left:
     a try on the owner's film sites on the TV.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
