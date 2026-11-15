@@ -25,9 +25,9 @@ enum TestMode {
     /// usage (`SystemResources`), which nothing known turns on for a simulator or an Apple TV.
     static let reducedResourceUsage = UserDefaults.standard.bool(forKey: "WBReducedResourceUsage")
 
-    /// `-WBAppearance light|dark|system`: the windows draw Light, Dark or the system's appearance
-    /// instead of the forced Dark (`Theme.appearance`), so tests and design checks can see Light
-    /// before design stage 7 part B turns it on for everyone (docs/testing.md).
+    /// `-WBAppearance light|dark|system`: the windows draw Light or Dark for this launch, whatever the
+    /// system's appearance, so tests and design checks see one appearance (`system` is the default
+    /// since design stage 7 part B; docs/testing.md).
     static let appearance = UserDefaults.standard.string(forKey: "WBAppearance").flatMap(
         AppearanceChoice.init(rawValue:))
 

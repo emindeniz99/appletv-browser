@@ -33,6 +33,16 @@ import Testing
         #expect(sidebar)
     }
 
+    @Test("Bookmarks' hint has its own first time, so its line shows once and not on every visit")
+    func bookmarksHintOnce() {
+        var seen = SeenHints()
+        _ = seen.takeFirstTime(.holdToCloseInAllTabs)
+        let first = seen.takeFirstTime(.holdForBookmarkOptions)
+        let again = seen.takeFirstTime(.holdForBookmarkOptions)
+        #expect(first)
+        #expect(!again)
+    }
+
     @Test("A name this build does not know is kept, not dropped")
     func unknownNamesStay() {
         let seen = SeenHints(stored: ["someFutureHint", TeachingHint.holdToCloseInAllTabs.rawValue])

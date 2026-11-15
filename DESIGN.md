@@ -15,6 +15,8 @@ colors:
   label-disabled-dark: "rgba(235, 235, 245, 0.30)"
   label-on-focus: "#000000"
   label-on-focus-dark: "#000000"
+  platter-focus: "#FFFFFF"
+  platter-focus-dark: "#FFFFFF"
   surface-raised: "#FFFFFF"
   surface-raised-dark: "#1C1C1E"
   surface-raised-2: "#E5E5EA"
@@ -27,6 +29,10 @@ colors:
   chrome-tint-private-dark: "rgba(44, 44, 46, 0.72)"
   chrome-opaque: "#FFFFFF"
   chrome-opaque-dark: "#1C1C1E"
+  chrome-tint-lighter: "rgba(255, 255, 255, 0.45)"
+  chrome-tint-lighter-dark: "rgba(0, 0, 0, 0.45)"
+  chrome-tint-private-lighter: "rgba(209, 209, 214, 0.55)"
+  chrome-tint-private-lighter-dark: "rgba(44, 44, 46, 0.55)"
   field-well: "rgba(0, 0, 0, 0.06)"
   field-well-dark: "rgba(0, 0, 0, 0.28)"
   hairline: "rgba(0, 0, 0, 0.12)"
@@ -39,6 +45,10 @@ colors:
   scrim-modal-dark: "rgba(0, 0, 0, 0.45)"
   badge-disc: "rgba(0, 0, 0, 0.60)"
   badge-disc-dark: "rgba(0, 0, 0, 0.60)"
+  shadow-chrome: "rgba(0, 0, 0, 0.16)"
+  shadow-chrome-dark: "rgba(0, 0, 0, 0.16)"
+  progress-track: "rgba(255, 255, 255, 0.85)"
+  progress-track-dark: "rgba(0, 0, 0, 0.70)"
   destructive: "#C40012"
   destructive-dark: "#FF453A"
   warning: "#C93400"
@@ -177,7 +187,7 @@ spacing:
   toolbar-width-beside-sidebar: 1140px
   address-width-min: 560px
   favicon-row: 40px
-  reading-pill-progress: 3px
+  reading-pill-progress: 4px
   list-column: 1160px
   menu-width: 560px
   row-height: 66px
@@ -400,9 +410,10 @@ Five principles, each with its reason:
 ## Colors
 
 Every colour token has two values from stage 1: the plain name is the
-Light value and `-dark` the Dark one. The app itself stays Dark only
-through stages 1 to 6, and stage 7 turns Light on, so that it follows the
-system's appearance (owner, 2026-11-13; the order, 2026-11-14). Reasons:
+Light value and `-dark` the Dark one. The app was Dark only through stages
+1 to 6; since design stage 7 part B it follows the system's appearance
+(owner, 2026-11-13; the order, 2026-11-14). The Top Shelf's pictures stay
+Dark (`Theme.topShelfAppearance`): they are drawn once and kept. Reasons:
 Apple's apps follow the system, and a dark-only app beside a Light Home
 Screen and Light alerts looks foreign; but checking every screen twice
 while it is still changing doubles the work, so Light is checked once, on
@@ -415,14 +426,18 @@ system's appearance, as WebKit does by itself.
 | `secondary` | dark grey 78% | white-lilac 60% | Second lines, values, captions |
 | `label-disabled` | dark grey 30% | white-lilac 30% | Glyphs of unavailable controls, separators. Never text you must read |
 | `label-on-focus` | `#000000` | `#000000` | Text on the focused (light) platter |
+| `platter-focus` | `#FFFFFF` | `#FFFFFF` | The light platter behind a focused control of the chrome (toolbar, menus, the segment switch); in Light it has an edge (Focus) |
 | `neutral` | `#F2F2F7` | `#0B0B0D` | The backdrop of every native screen |
 | `surface-raised`, `surface-raised-2` | `#FFFFFF`, `#E5E5EA` | `#1C1C1E`, `#2C2C2E` | Cards and rows at rest; a row inside a card |
 | `surface-private` | `#DCDCE0` | `#242426` | The backdrop of native screens in a private tab |
 | `chrome-tint`, `chrome-tint-private` | white 60%, grey 72% | black 60%, grey 72% | The tint of the system's glass over a web page, and in a private tab |
+| `chrome-tint-lighter`, `chrome-tint-private-lighter` | white 45%, grey 55% | black 45%, grey 55% | TEMPORARY: the lighter glass of Design Options, which the owner compares on the TV; it reaches the toolbar, the menus and the sidebar only (on the pill, toasts and the name chip the tint alone carries the text, 3.4:1); they leave with it |
 | `chrome-opaque` | `#FFFFFF` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 6% | black 28% | The address field's inset inside the toolbar |
 | `hairline`, `hairline-contrast` | black 12%, 60% | white 16%, 60% | Edges; the edge under Increase Contrast |
 | `scrim-media`, `scrim-modal` | black 35%, 45% | the same | Dimming behind glass over a bright image; behind the sidebar (a menu that hangs from the toolbar takes none) |
+| `progress-track` | white 85% | black 70% | The track under the accent's progress line in the pill and the address field, so the accent holds 3:1 however the glass renders |
+| `shadow-chrome` | black 16% | the same | The shadow under the chrome in Light (radius 20, 6 below), where its edge alone is 1.27:1 over a white page |
 | `badge-disc` | black 60% | the same | The disc behind a small glyph that sits on a picture, such as the star on a bookmark that is a favourite |
 | `destructive`, `warning`, `favorite`, `positive` | darker system red, orange, yellow, green | system red, orange, yellow, green | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
@@ -468,12 +483,56 @@ Rules:
 - **Chrome over a web page is system glass with `chrome-tint`
   (`chrome-tint-private` in a private tab).** A page can be any colour, so
   untinted glass cannot hold a label's contrast. Controls on the app's own
-  solid backdrops use the system's untinted glass (design check,
-  2026-11-14; it replaces "untinted system glass first" of 2026-11-13).
+  solid backdrops use the system's glass tinted with `surface-raised-2`
+  (design check, 2026-11-14, which chose untinted glass there and replaced
+  "untinted system glass first" of 2026-11-13; design stage 7 part B
+  tinted it, as the start page's toolbar body measured 1.17:1 untinted on
+  the Dark backdrop and 1.43:1 tinted).
   White labels on black 60% over a white page compute to 5.7:1, black
   labels on white 60% over a black page to 7.4:1. Stage 7 checks on the TV
   how light the tint can go while a white label holds 4.5:1 over a white
-  page.
+  page: the lighter glass of Design Options (45%) computes to 3.4:1 for the
+  tint alone, before the glass's own frosting (`ChromeContrastTests` holds
+  the 60% numbers).
+- **One tint for all the chrome over a page** (design stage 7 part B): the
+  toolbar and its name chip, the page menu, Share, the sidebar, the reading
+  pill, toasts and the sidebar's hint draw the same glass with the same
+  tint (`Theme.chromeTint`; `chromeSurface` in SwiftUI, `ChromeBackdropView`
+  for the UIKit pill and toast). Before, they drew three different greys
+  over one page (design check of stage 6a). Two remain in the 27.2
+  simulator: over a white page in Dark the pill and the toast read lighter
+  (about `#777`) than the toolbar and the menus (about `#3A3A3A`) with the
+  same glass and tint. The design check reads it as Liquid Glass adapting
+  a small piece to its backdrop; pinning the pill's and the toast's scheme
+  to the app's appearance did not change it (`#757575` measured after).
+  Check on the TV.
+- **Every chrome surface has an edge**: `hairline`, and `hairline-contrast`
+  at 2 pt under Increase Contrast. Over a white page the Light glass had
+  none, and a toast lost its capsule (stage 7 audit, L3 and L5). In Light
+  it also has a shadow (`shadow-chrome`, radius 20, 6 pt below): the edge
+  alone is 1.27:1 there, and the toast, the pill and the opaque menu under
+  Reduce Transparency had no shadow (design check of stage 7 part B).
+- **Text on the small pieces of glass is resolved for the app's
+  appearance.** The focused control's name chip flips with the page under
+  it, and the dynamic `primary` flipped with it: white on `#9CA1A4`,
+  2.61:1, in Light over a dark page. It takes `primary`'s value for the
+  app's appearance instead (black there, 6.4:1 measured).
+- **A line that shows progress is the accent, on a track** (owner,
+  2026-11-14, kept on 2026-11-15): the pill's line and the address field's
+  loading line run on `progress-track`, the field's width. The pill's
+  glass over a white page renders `#757575` in Dark, where the accent
+  alone measured 1.28:1 (1.25:1 in the design check of stage 6a); in Light
+  over a dark page it renders `#8B8F92`, 1.66:1 alone. On the track,
+  measured in the 27.2 simulator: Dark over a white page 4.46:1, Light over
+  a white page 5.42:1, Light over a dark page 4.68:1, Dark over a dark page
+  5.61:1. `ChromeContrastTests` holds every accent to 3:1 there. On a
+  site's colour the line is the pill's label colour and has no track.
+- **The reading pill's text comes from the colour it shows** (`PillInk`):
+  on a site's colour the label is white or black, whichever holds 4.5:1
+  with that colour at 60% over the glass over a white page and over a black
+  one. When neither does, the pill keeps its plain glass and `primary`. In
+  Light, `primary` (black) on a navy pill measured 1.8:1 (stage 7 audit,
+  L4); there a navy site now keeps the plain pill.
 - **A glyph on `badge-disc` keeps its Dark value in Light.** The disc is
   black 60% in both appearances, so the favourite star on it is always
   `#FFD60A`; the Light star measured 1.1:1 there (stage 7 audit, L7).
@@ -529,10 +588,9 @@ points and 18 uses of a text style.
   2.8:1 in Light (design stage 7 review), and the tokens lint fails on a
   header, a footer or a section title drawn without it. A text field's
   placeholder is `secondary` too, and `secondary`'s Light value on the
-  focused field's white platter (`FormTextField`). History's
-  list is the one exception: a plain `List` draws a large header, so History
-  gives it the same look by hand (uppercase, `secondary`, 29 pt, 24 pt above
-  its first row).
+  focused field's white platter (`FormTextField`). History is not a
+  `Form`: its visits are the search screen's cards, under its titles in
+  Callout, as the search screen's sections are (design check of stage 4).
 - **One line, truncated in the middle for hosts and at the end for
   titles.** A host's registrable part is what people check.
 
@@ -574,7 +632,7 @@ Three layers, back to front:
    cards and rows. Solid colours only.
 2. **Chrome**: the toolbar, the reading pill, the sidebar, menus, toasts,
    the Find bar. The system's glass, with `chrome-tint` over a web page,
-   untinted over the app's own solid backdrops.
+   `surface-raised-2` over the app's own solid backdrops.
 3. **System**: alerts, the keyboard, AVKit's player. Drawn by tvOS.
 
 Rules:
@@ -599,7 +657,7 @@ Rules:
   are solid.
 - **Over a page the glass is tinted.** The glass is the system's, with
   `chrome-tint` over a web page, which can be any colour; on the app's own
-  solid backdrops it is untinted (Colors).
+  solid backdrops `surface-raised-2` (Colors).
 - **Dim what is behind.** The sidebar over a page puts `scrim-modal` on
   the page. A menu that hangs from the toolbar (the page menu, Share)
   takes none, as a system `Menu` does: the page stays in view under it.
@@ -654,8 +712,12 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **One capsule or three is not decided** (owner, 2026-11-13). Drawing A
   is one glass capsule around all three groups, as on visionOS. Drawing B
   is three glass groups side by side, as tvOS 26 draws its player. The
-  controls, their order and their sizes are the same. Stage 7 puts both on
-  the TV and the owner picks.
+  controls, their order and their sizes are the same: each group wraps its
+  controls in the toolbar's 12 pt padding and the groups stand 4 pt apart,
+  the 28 pt group gap less both paddings (`ToolbarLayout.groups`). Until
+  the owner picks on the TV, Settings > Advanced > Design Options switches
+  between them, and three groups is the default, the owner's lean
+  (TEMPORARY: the choice and its setting leave in one commit).
 - **The focused control's name shows under the toolbar** in Caption 1.
   visionOS reveals a label when you look at a button; on a TV something
   always has focus, so one name is always on screen. VoiceOver reads
@@ -678,16 +740,21 @@ the safe area (y 60). One focus row. Leading to trailing:
   wash.
 - **Nine or ten stops.** Focus starts in the middle, on the address, so
   the farthest control is four moves away.
-- **Loading** draws a thin accent line along the bottom of the address
-  field, and Reload becomes Stop.
+- **Loading** draws a thin accent line on its track along the bottom of
+  the address field (Colors), and Reload becomes Stop.
 - **Beside the open sidebar** the toolbar moves into the width that is
   left and its address field narrows, to no less than 560 pt: 1140 pt from
   x 700, with a 616 pt field, beside the wide sidebar. Every control stays
   on screen, and the page menu and Share hang from it where it is.
-- **Share** is one glass menu under the toolbar's trailing end, drawn as
-  the page menu is and for its reasons (a phone cannot press a system
-  menu's items): Add Bookmark, Add to Favorites, Send to Phone, QR Code. A
-  row that does not apply is dimmed.
+- **Share** is one glass menu drawn as the page menu is and for its
+  reasons (a phone cannot press a system menu's items): Add Bookmark, Add
+  to Favorites, Send to Phone, QR Code. A row that does not apply is
+  dimmed.
+- **A menu hangs from its own button**, on the side away from the
+  toolbar's middle: the page menu's leading edge under its button's,
+  Share's trailing edge under Share's. Share hung from the toolbar's end,
+  156 pt past its button (design check of stage 6b;
+  `ToolbarLayout.pageMenuLeading`, `shareTrailing`).
 
 ### When the toolbar shows
 
@@ -715,12 +782,16 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **The pill shows on a site change and while loading, then hides**
   (owner, 2026-11-13). No scroll logic: pages with inner scrollers made
   it unreliable. The site's name matters at the moment the site changes.
-- **The progress line runs inside the pill** (owner, 2026-11-14), 3 pt, in
-  the accent, as in Safari's address bar.
+- **The progress line runs inside the pill** (owner, 2026-11-14), 4 pt, in
+  the accent, as in Safari's address bar, on its track (Colors).
+- **At the accessibility sizes the pill grows**: its label's line and 16 pt,
+  where at 48 pt the glyphs touched both edges and the line crossed the
+  hand.
 - **The pill is not focusable.** It tells you where you are. The page's
   focus passes under it.
 - **The pill takes the site's colour** (60%, only where its text reads on
-  it), as today's capsule does. The mode name leaves the pill.
+  it), with white or black text by that colour (`PillInk`, Colors). The
+  mode name leaves the pill.
 
 ### The page menu
 
@@ -797,8 +868,13 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   cannot be one row; a menu cannot open on a chosen row; and the phone
   remote's screen list can neither open a system menu nor see its rows.
   The panel copies the system menu's drawing: a checkmark column, the
-  symbol, the name, a white capsule on the focused row, and Pointer
-  Mode's choices opening beside it as a submenu does. The same test
+  symbol, the name, the light platter (`platter-focus`) on the focused row,
+  and Pointer Mode's choices opening beside it as a submenu does.
+- **At the accessibility text sizes** the menu, and Share with it, is the
+  two-column width (860 pt), a name may take two lines, a value goes under
+  its name, the columns grow with the text, and the rows scroll inside the
+  safe area. Pointer Mode's choices open beside the menu's leading edge
+  where its trailing side has no room (stage 7 audit, T3). The same test
   applies to every held-Select menu (`contextMenu`): a system alert
   needed a private trigger to pass it.
 
@@ -823,8 +899,10 @@ Top to bottom:
 5. Bookmarks, History and Settings, pinned at the bottom.
 
 - **Width: 640 pt, with 560 pt of content**, a third of the screen. A
-  narrow one (490 and 410 pt) is compared on the TV in stage 7. At 560 pt
-  a title gets about 29 characters, at 410 pt about 19 (arithmetic).
+  narrow one (490 and 410 pt) is compared on the TV in stage 7, through
+  Settings > Advanced > Design Options (TEMPORARY; wide by default, the
+  owner's lean). At 560 pt a title gets about 29 characters, at 410 pt
+  about 19 (arithmetic).
 - **A tab row** is 66 pt: the site's icon at 40 pt, the title in Body on
   one line (the host when there is no title), and a trailing glyph only
   for sound or loading. No close button and no picture. An empty tab's
@@ -834,7 +912,13 @@ Top to bottom:
 - **About eight rows fit with one profile, seven with the profile row**
   (arithmetic on 960 pt of safe height). A row cut off at the pinned block
   says the list scrolls.
-- **Focus lands on the current tab's row.** It carries the accent wash.
+- **Focus lands on the current tab's row**, and VoiceOver starts there
+  too (`accessibilityDefaultFocus`). It carries the accent wash while focus
+  is elsewhere; focused, it has the focus look alone: the wash under the
+  system's platter tinted it pale blue (design check of stage 6b).
+- **At the accessibility text sizes** the rows grow with their line, and
+  the switch stacks its segments: side by side, "Private 2" was cut to
+  "Priv…" (stage 7 audit, T4).
 - **The focused tab's saved picture shows large behind the sidebar**, in
   the dimmed area, so a title can be checked against its page. A tab
   without a picture changes nothing there.
@@ -873,7 +957,8 @@ All Tabs.
   then New Tab and a More menu (Reopen Closed Tab, Close All Tabs).
 - **Grid:** 16:9 page cards, four to a row.
 - **Focus opens on the current tab's card,** scrolled into view however far
-  down the grid it is.
+  down the grid it is, and VoiceOver starts there too
+  (`accessibilityDefaultFocus`).
 - **The current tab** has an accent dot before its title. It does not
   grow and has no outline.
 - **Close:** hold Select on a card; Close Tab is the first item, then
@@ -910,7 +995,11 @@ address. Top to bottom:
 
 - **Your own sites come before the engine's guesses.** They are the
   likeliest target and need no network.
-- **Every row lifts on focus** like any other list row.
+- **A site's row is a card** with its icon, title and host
+  (`SiteRowCard`), the same card History lists its visits on. Focused, it
+  is the light platter with dark content (`RowCardStyle`), as tvOS's
+  Settings draws its rows: the system's card focus was a grey lift in
+  Dark, 1.72:1 (design check of stage 7 part B).
 - **In a private tab** the screen is on `surface-private`, says
   "Private", and shows no Recent.
 
@@ -1073,12 +1162,18 @@ warnings between them.
 
 | State | Look | Who draws it |
 | --- | --- | --- |
-| Focused | Cards and tiles lift, grow (about 1.09 for 16:9, 1.14 for a square; Apple's numbers are inferred), gain a shadow and a moving highlight. Toolbar controls and rows get a light platter with dark content. Text fields get the focus ring | The system |
+| Focused | Cards and tiles lift, grow (about 1.09 for 16:9, 1.14 for a square; Apple's numbers are inferred), gain a shadow and a moving highlight. Toolbar controls and rows get a light platter (`platter-focus`) with dark content and a shadow; in Light, where the glass over a white page is white too (1.02:1), the platter has a 1 pt `hairline-contrast` edge, 2 pt under Increase Contrast in both appearances. Text fields get the focus ring | The system |
 | Selected or on | Accent glyph on an 18% accent wash, or a checkmark, or the accent dot. No growth, no light platter | The app |
 | Selected and focused | The focus look; the checkmark or dot stays, drawn dark | Both |
 | Pressed | The system's brief shrink | The system |
 | Unavailable | 35% opacity, skipped by focus, place kept | The app |
 
+- **A selected segment of the switch** ("7 Tabs | Private 2") has a
+  `primary` label on the wash, not the accent: the label must read on the
+  wash in both appearances (stage 7 audit, L6).
+- **tvOS's High Contrast focus style** has no public API to read, so the
+  chrome's own platter follows Increase Contrast instead (stage 7 audit,
+  I2).
 - **Focus and selected must never look alike.** visionOS shows "toggled"
   as a white circle with a dark glyph. On tvOS that is the focus look, so
   the app uses the accent wash instead.
@@ -1241,6 +1336,11 @@ gets.
   profile opens; "Hold Select to close a tab" the first time All Tabs
   opens, and again the first time the sidebar opens.
 - **Holds are taught where they apply**, not listed up front.
+- **Bookmarks teaches its held menu once**: the line "Press and hold a
+  bookmark for more options" under the grid shows the first time
+  Bookmarks opens in a profile, not on every visit (design check of stage
+  4). Favorites and the other bookmarks are two sections there, not one
+  grid with a star on the favourites.
 
 ### Private browsing
 
@@ -1306,9 +1406,10 @@ gets.
 - **A question only the person at the TV may answer** ("Allow a new
   phone?", trusted rules) keeps `tvOnly.` identifiers, so no phone lists
   or presses its buttons.
-- **Toasts** are one glass capsule, bottom centre, Callout, 2.5 s, one at
-  a time. They report a result or give the one-time hint; they never
-  ask.
+- **Toasts** are one glass capsule with the chrome's edge, bottom centre,
+  Callout, 2.5 s, one at a time. They report a result or give the
+  one-time hint; they never ask. They grow in as they fade in, and only
+  fade under Reduce Motion.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next.
 - **A page that cannot load gets a native error screen**: a symbol, the
@@ -1341,22 +1442,32 @@ are being built separately.
   than the largest size that is not an accessibility size, and a tile's
   title takes two lines. A panel's header buttons go on their own row
   under the title. A row whose value no longer fits puts the value
-  under the label. The toolbar keeps its size and truncates the host.
+  under the label. The toolbar keeps its size and truncates the host; its
+  text and glyphs stop at the largest size that is not an accessibility
+  size, as the system's bars do (at XXXL the "AA" ran under the address's
+  platter). The symbol columns of Share and the sidebar's fixed rows grow
+  with the text, as the page menu's do, 16 pt from the label. The
+  page menu, Share and the sidebar grow with the text (their sections).
   Below tvOS 27 the sizes are the table's. At the accessibility sizes a
   list panel drops its picture and the explanation starts at the list's
   top; the list keeps its 780 pt.
 - **Light and Dark.** Stages 1 to 6 check Dark with each setting below.
   Stage 7 turns Light on and checks it once, on the finished screens.
+  Part B checked the chrome in both, with each setting below.
 - **Reduce Transparency.** The system draws its glass frosted or opaque.
   A surface we tint uses `chrome-opaque` with a `hairline` edge. So does
   a panel of our own over a dimmed screen (the TV-only questions, the
-  shared link's question: `panelSurface`), in place of its material.
+  shared link's question: `panelSurface`), in place of its material, and
+  the chrome (`chromeSurface`): `chrome-opaque`, or
+  `surface-private` in a private tab, in place of the system's own opaque
+  glass, which had no edge.
 - **Increase Contrast.** Chrome gets a `hairline-contrast` edge,
   `secondary` text becomes 80% of `primary`, and the selected wash gains
   a 2 pt accent outline. The first two are in the tokens themselves
   (`ColorToken.value(in:increasedContrast:)`): every `secondary` text and
   every `hairline` edge follows the setting. Cards, tiles and plates get a
-  2 pt edge (`surfaceEdge`).
+  2 pt edge (`surfaceEdge`), so do the chrome's surfaces, and a selected
+  wash gets its 2 pt accent outline (`SelectedWash`).
 - **Cards in Light.** A white card or icon plate on `neutral` is 1.1:1, so
   in Light it has a 1 pt `hairline` edge. In Dark a card has no edge
   unless Increase Contrast is on.
@@ -1367,7 +1478,12 @@ are being built separately.
   draws by hand follows `MotionPolicy`: Tab History's dots and the profile
   picker's circles keep their size on focus, Tab History's nudge at an
   edge and its camera's glide stop, and cards, rows and shelves that change
-  are put in place at once.
+  are put in place at once. The chrome: the toolbar's and the switch's
+  focused controls do not grow, toasts and hints only fade, the sidebar's
+  rows are put in place at once and its loading glyph stands still.
+- **The pointer keeps its glide under Reduce Motion** (owner, 2026-11-15).
+  It moves only while the thumb moves it, so the motion is the person's
+  own; stopping it would make the pointer jump (stage 7 audit, M4).
 - **VoiceOver.** Every toolbar control has a name and, for a switch, a
   value. On a page VoiceOver uses smart focus and speaks the focused
   element's name, as Links mode does today.
@@ -1405,9 +1521,9 @@ Built in stage 1.
   mapping over it. Its colours are dynamic: each resolves for the
   appearance and contrast of the view that draws it, so a UIKit view that
   set one once follows a change (a layer's `CGColor` does not, and is set
-  again on a trait change: `Theme.cgColor`). The windows stay forced Dark
-  (`Theme.appearance`, the Info.plist) until design stage 7 part B;
-  `-WBAppearance light|dark|system` overrides that for one launch
+  again on a trait change: `Theme.cgColor`). The windows follow the
+  system's appearance since design stage 7 part B; `-WBAppearance
+  light|dark|system` picks one for a launch
   ([`testing.md`](docs/testing.md)). The Top Shelf extension reads no tokens; the
   app draws its pictures (`TopShelfPublisher`) from them since stage 3.
 - `DesignTokensTests` parses this file's front matter and compares it with
@@ -1421,10 +1537,17 @@ Built in stage 1.
   reason, in `scripts/lint/design-tokens.allow`.
 - Since design stage 7 part A the same lint fails on a system colour:
   `.secondary`, `.tertiary`, `.white`, `.black` and the named hues, bare or
-  as `Color.` and `UIColor.`. The stage 6 chrome is exempt from that rule
-  until part B restyles it (`PART_B_FILES` in the script); the uses that
-  stay (a QR code's white, a web page's own background, subtitles' black
-  outline) are in the allow list with their reasons.
+  as `Color.` and `UIColor.`. Since part B every file is checked, the
+  chrome too. The uses that stay (a QR code's white, a
+  web page's own background, subtitles' black outline, the pointer's
+  shadows) are in the allow list with their reasons.
+- **Design Options (TEMPORARY)**: `DesignOptions` in BrowserCore, three
+  settings of the TV (`BrowserSettings.designOptions`) and their section,
+  first in Settings > Advanced: the toolbar as three groups or one bar,
+  the sidebar wide or narrow, the glass darker or lighter. The defaults are
+  the owner's lean (three groups, wide, darker). Once the owner picks on
+  the TV, the file, its tests, the two `chrome-tint-*-lighter` tokens and
+  the section leave in one commit.
 - A change that needs a new colour, size or radius edits this file in the
   same commit.
 - Copies: `Browser/UI/TVDialog.swift` keeps its own numbers, because it
@@ -1457,6 +1580,8 @@ dependency in `scripts/package.json`, and `mise run lint:design`, part of
 `mise run lint`, runs it and fails on its errors only. With the pointer
 group it reports 0 errors, 77 warnings and 1 info: six more unreferenced
 colours (the pointer's) and `pointer` as a key the spec does not know.
+After design stage 7 part B added `platter-focus` and the two lighter
+tints it reports 0 errors, 87 warnings and 1 info (2026-11-15).
 Its nine runtime
 dependencies are installed with it, but its bundled `dist/index.js` imports
 only Node's built-in modules, so none of them is loaded.

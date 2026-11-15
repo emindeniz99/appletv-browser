@@ -12,21 +12,29 @@ import SwiftUI
 /// token turned into the framework's colour. Every value comes from DESIGN.md through the module;
 /// `scripts/lint/design-tokens.py` fails on a colour, font size or radius written out anywhere else.
 enum Theme {
-    /// The app is Dark only until stage 7 turns Light on (docs/design/2026-11-12-safari-for-tvos.md).
-    /// This is the one place that will change.
-    static let appearance = DesignAppearance.dark
+    /// The Top Shelf's pictures are drawn once and kept, so in one appearance: Dark, as design stage
+    /// 7 part A pinned them. The app itself follows the system's appearance since part B.
+    static let topShelfAppearance = DesignAppearance.dark
 
-    /// The appearance the windows draw: `appearance`, or what `-WBAppearance` asks for
-    /// (docs/testing.md); `system` reads the system's own from the screen at launch.
-    static func drawnAppearance(on screen: UIScreen) -> DesignAppearance {
-        guard let choice = TestMode.appearance else { return appearance }
-        return choice.resolved(system: screen.traitCollection.userInterfaceStyle == .light ? .light : .dark)
+    /// The window follows the system's appearance (design stage 7 part B turned Light on), unless
+    /// `-WBAppearance` asks for one for this launch (docs/testing.md). Every colour below is dynamic,
+    /// so the views under it follow a change of the system's appearance as it happens.
+    static func applyAppearance(to window: UIWindow) {
+        guard let choice = TestMode.appearance else {
+            window.overrideUserInterfaceStyle = .unspecified
+            return
+        }
+        let system: DesignAppearance = window.screen.traitCollection.userInterfaceStyle == .light ? .light : .dark
+        window.overrideUserInterfaceStyle = choice.resolved(system: system) == .light ? .light : .dark
     }
 
-    /// Gives the window the drawn appearance. Every colour below is dynamic, so the views under it
-    /// follow; the Info.plist's forced Dark is the default the window overrides.
-    static func applyAppearance(to window: UIWindow) {
-        window.overrideUserInterfaceStyle = drawnAppearance(on: window.screen) == .light ? .light : .dark
+    /// Keeps the window in the appearance it has while the app is in the background, until
+    /// `applyAppearance` lets it follow the system again as the app comes back. In the background
+    /// the system redraws the app in the other appearance too, for its snapshots; the start page's
+    /// views rebuilt for that and came back with nothing focused
+    /// (FocusTransitions/testBackgroundAndForeground, once Light was on).
+    static func holdAppearance(of window: UIWindow) {
+        window.overrideUserInterfaceStyle = window.traitCollection.userInterfaceStyle
     }
 
     /// The token in the appearance and contrast it is drawn in: a dynamic colour, resolved again
@@ -56,6 +64,9 @@ enum Theme {
         isDark ? ColorToken.labelOnFocus[.dark] : ColorToken.primary[.dark]
     }
 
+    /// The traits a colour depends on: what a UIKit view that sets a layer's `CGColor` registers for.
+    static let colorTraits: [UITrait] = [UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]
+
     /// For UIKit's layers, which take a `CGColor` once: the token resolved for `traits`. A view that
     /// sets one sets it again on a trait change (`registerForTraitChanges`).
     static func cgColor(_ token: ColorToken, for traits: UITraitCollection) -> CGColor {
@@ -65,6 +76,18 @@ enum Theme {
     /// The accent the user picked in Settings. Reading it in a view's body subscribes the view to
     /// changes, so a new theme repaints every open screen.
     static var accent: Color { BrowserSettings.shared.accentTheme.color }
+
+    /// TEMPORARY (Design Options, design stage 7 part B): the drawings the owner compares on the TV
+    /// (Settings > Advanced). Reading it in a body subscribes the view, as `accent` does.
+    static var designOptions: DesignOptions { BrowserSettings.shared.designOptions }
+
+    /// The tint of the chrome's glass over a page: one token for the toolbar, the menus, the pill, the
+    /// toasts and the sidebar, so they draw one grey (design check of stage 6a: three greys). The
+    /// Design Options' lighter glass reaches the large surfaces only (`followsGlassOption`): on the
+    /// pill, the toasts and the name chip the tint alone carries the text, 3.4:1 at 45%.
+    static func chromeTint(isPrivate: Bool, followsGlassOption: Bool = true) -> ColorToken {
+        DesignOptions.chromeTint(isPrivate: isPrivate, glass: followsGlassOption ? designOptions.glass : .darker)
+    }
 
     /// The backdrop of every native screen: one solid colour, as DESIGN.md's content layer is.
     static var backdrop: Color { color(.neutral) }
@@ -125,9 +148,8 @@ extension AccentTheme {
     }
 
     /// What a label drawn on the accent is: black on the light accents (`labelIsDark`).
-    var labelColor: Color {
-        Color(uiColor: Theme.dynamic { appearance, _ in Theme.ink(isDark: labelIsDark(in: appearance)) })
-    }
+    var labelColor: Color { Color(uiColor: labelUIColor) }
+    var labelUIColor: UIColor { Theme.dynamic { appearance, _ in Theme.ink(isDark: labelIsDark(in: appearance)) } }
 }
 
 extension UserAgentMode {
@@ -385,12 +407,116 @@ private struct PanelSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
+/// The chrome's glass: the toolbar and its groups, the page menu, Share, the sidebar, the focused
+/// control's name and the hints (DESIGN.md, Colors and Accessibility; design stage 7 part B).
+///
+/// - Over a page the system's glass is tinted with `Theme.chromeTint`, the one tint all the chrome
+///   shares; over the app's own screens with `surface-raised-2`, where the dark tint left no visible
+///   body and the untinted glass little more.
+/// - It always has a `hairline` edge, `hairline-contrast` and 2 pt under Increase Contrast: over a
+///   white page the Light glass had none (stage 7 audit, L3 and L5), and on the start page the Dark
+///   toolbar's body measured 1.17:1.
+/// - Under Reduce Transparency it is opaque: `chrome-opaque`, or `surface-private` in a private tab,
+///   in place of the system's own opaque glass, which had no edge (R1).
+private struct ChromeSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let isPrivate: Bool
+    let overPage: Bool
+    let followsGlassOption: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if reduceTransparency { shape.fill(Theme.color(isPrivate ? .surfacePrivate : .chromeOpaque)) }
+            }
+            .glassEffect(reduceTransparency ? .identity : glass, in: shape)
+            .overlay {
+                shape.strokeBorder(Theme.color(.hairline), lineWidth: contrast == .increased ? 2 : 1)
+                    .accessibilityHidden(true)
+            }
+            // In Light the edge alone is 1.27:1 over a white page, and the toast, the pill and the
+            // opaque menu under Reduce Transparency had no shadow (design check of stage 7 part B).
+            .background {
+                if scheme == .light {
+                    // Cut out under the surface itself, which is translucent and would darken.
+                    shape.fill(Theme.color(.shadowChrome)).blur(radius: 10).offset(y: 6)
+                        .mask {
+                            Rectangle().padding(-60).overlay { shape.blendMode(.destinationOut) }.compositingGroup()
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+
+    /// Over the app's own screens the glass takes `surface-raised-2`: untinted, the start page's
+    /// toolbar body measured 1.17:1 on the Dark backdrop (design check of stage 6a).
+    private var glass: Glass {
+        .regular.tint(
+            Theme.color(
+                overPage
+                    ? Theme.chromeTint(isPrivate: isPrivate, followsGlassOption: followsGlassOption)
+                    : .surfaceRaised2))
+    }
+}
+
+/// The light platter behind a focused control of the chrome (DESIGN.md, Focus: a light platter with
+/// dark content), `platter-focus`. On the Light glass over a white page a bare white platter measured
+/// 1.02:1 (stage 7 audit, L2 and R2), so in Light it has a `hairline-contrast` edge, 2 pt under
+/// Increase Contrast in both appearances, and a shadow always. tvOS's High Contrast focus style has no
+/// public API to read, so Increase Contrast stands in for it (I2).
+struct FocusPlatter<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        shape.fill(Theme.color(.platterFocus))
+            .overlay {
+                if scheme == .light || contrast == .increased {
+                    shape.strokeBorder(Theme.color(.hairlineContrast), lineWidth: contrast == .increased ? 2 : 1)
+                }
+            }
+            .shadow(color: Theme.color(.scrimModal), radius: 10, y: 4)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The selected look of the chrome (DESIGN.md, Focus, selected and the other states): the accent at
+/// 18%, and under Increase Contrast a 2 pt accent outline (DESIGN.md, Accessibility).
+struct SelectedWash<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        shape.fill(Theme.accent.opacity(FocusToken.selectedWash.value))
+            .overlay {
+                if contrast == .increased { shape.strokeBorder(Theme.accent, lineWidth: 2) }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 extension View {
     /// See `SurfaceEdge`.
     func surfaceEdge(_ shape: some InsettableShape) -> some View { modifier(SurfaceEdge(shape: shape)) }
 
     /// See `PanelSurface`.
     func panelSurface(_ shape: some InsettableShape) -> some View { modifier(PanelSurface(shape: shape)) }
+
+    /// See `ChromeSurface`.
+    /// `followsGlassOption` false for the small pieces (the pill, toasts, the name chip, hints):
+    /// see `Theme.chromeTint`.
+    func chromeSurface(
+        _ shape: some InsettableShape, isPrivate: Bool = false, overPage: Bool = true, followsGlassOption: Bool = true
+    ) -> some View {
+        modifier(
+            ChromeSurface(
+                shape: shape, isPrivate: isPrivate, overPage: overPage, followsGlassOption: followsGlassOption)
+        )
+    }
 }
 
 extension MotionPolicy {
@@ -814,18 +940,19 @@ extension PanelContainer where Accessory == EmptyView {
     }
 }
 
-/// "Private" in white on a purple capsule, shown wherever a private tab is on screen (the HUD
-/// draws the same pill in UIKit).
+/// "Private" with the hand, on the private grey, wherever a private tab's screen needs saying so (the
+/// QR code). Private is grey with the word, never purple (DESIGN.md, Colors; stage 7 audit, L5).
 struct PrivatePill: View {
     var font: Font = .caption2
 
     var body: some View {
-        Label("Private", systemImage: "eye.slash.fill")
+        Label("Private", systemImage: TabSwitchWords.privateSymbol)
             .font(font)
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.color(.primary))
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(Color.purple, in: Capsule())
+            .background(Theme.color(.surfacePrivate), in: Capsule())
+            .surfaceEdge(Capsule())
             .accessibilityLabel("Private Tab")
     }
 }
@@ -873,6 +1000,84 @@ struct FormTextField: View {
         ) { label }
         .focused($isFocused)
     }
+}
+
+/// A site in a list of the app's own: its icon, its title and its host, and a trailing note, on a
+/// system card in the 1160 pt column. The search screen and History draw their rows with it, one
+/// style for both (design check of stage 4).
+struct SiteRowCard<Trailing: View>: View {
+    let url: URL
+    let title: String
+    /// False for private tabs: only an icon already in the cache is shown.
+    var allowsNetwork = true
+    let action: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 24) {
+                FaviconView(url: url, size: 56, allowsNetwork: allowsNetwork)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: title).font(.callout).lineLimit(1)
+                    Text(verbatim: URLResolver.displayHost(url)).font(.caption2)
+                        .onFocusPlatter(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                trailing()
+            }
+            .padding(.horizontal, 30)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(RowCardStyle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A row on a card in a list of the app's own (History, the search screen): `surface-raised` at rest,
+/// with its edge in Light, and the light platter with dark content when focused, as tvOS Settings
+/// draws its rows (DESIGN.md, Focus). The system's `.card` focus was a grey lift in Dark: 1.72:1
+/// on the backdrop (design check of stage 7 part B). Text that is not `primary` takes its colour with
+/// `onFocusPlatter`.
+struct RowCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
+                .background {
+                    if isFocused {
+                        FocusPlatter(shape: RadiusToken.lg.shape)
+                    } else {
+                        RadiusToken.lg.shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(RadiusToken.lg.shape)
+                    }
+                }
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.easeOut(duration: 0.12), value: isFocused)
+                .contentShape(RadiusToken.lg.shape)
+        }
+    }
+}
+
+/// A colour token on a row that turns into the light platter when focused: the token itself at rest,
+/// its Light value on the platter, which is white in both appearances (`secondary` there is 5.6:1;
+/// as `FormTextField`'s placeholder).
+private struct OnFocusPlatter: ViewModifier {
+    let token: ColorToken
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isFocused ? Theme.color(token, in: .light) : Theme.color(token))
+    }
+}
+
+extension View {
+    /// See `OnFocusPlatter`.
+    func onFocusPlatter(_ token: ColorToken) -> some View { modifier(OnFocusPlatter(token: token)) }
 }
 
 struct SectionHeader: View {

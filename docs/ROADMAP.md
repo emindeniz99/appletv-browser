@@ -313,46 +313,28 @@ Apple TV and pushed before the next starts. Open bugs
    Click Only as choices (owner, 2026-11-15). Left open: the two sites
    behind an entry gate the trial has not pressed.
 6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
-   (`dd7f578`): every screen outside the toolbar, pill, sidebar and page
-   menu reads its colours for Light and Dark and follows Larger Text,
-   Increase Contrast, Reduce Transparency and Reduce Motion, while the app
-   stays forced Dark (`-WBAppearance light` shows Light); the design
-   check's fixes to it are on `fix/design-stage7a-review`. Part B, after
-   the last stage 6 branch: the chrome's findings (L2 to L6, T3, T4, M2,
-   the chrome's edges), the segment switch's focus in Light, then Light
-   turns on. Whether the pointer still glides under Reduce Motion (M4) is
-   the owner's call. Light turns on: the app follows the system's appearance, and every
-   finished screen is checked in Light once. Larger Text, Reduce
-   Transparency, Increase Contrast and Reduce Motion on every screen, in
-   Light and in Dark. With the owner on the TV: how light the
-   tint over a page can go; one toolbar capsule
-   against three groups; the wide sidebar against the narrow one; Left at
-   the leading edge opening the sidebar; Up at the top on the owner's sites.
-   - **The audit to work through:** 27 findings in Light, Larger Text,
-     Increase Contrast, Reduce Transparency, Reduce Motion and VoiceOver,
-     the worst first:
-     [`audits/2026-11-14-stage7-light-accessibility.md`](audits/2026-11-14-stage7-light-accessibility.md).
-   - **Carried from the design checks of stages 4 to 6:** three greys over
-     a page; the More circle has no body on the start page; the reading
-     pill's progress line (1.25:1) and the start page's toolbar body
-     (1.17:1) are too faint; the pill turning into the toolbar (optional);
-     History rows and search cards in one style; the Bookmarks hint line
-     shown once; Favorites and Bookmarks as sections instead of the star;
-     History's inset follows Settings'. VoiceOver starts on the current
-     tab in the sidebar and All Tabs (`accessibilityDefaultFocus`). From
-     the sidebar's check: the panel's top (y 30) and the toolbar's (y 60)
-     settle with the width and glass choice; Share hangs from the
-     toolbar's end while the page menu hangs from its own button (pick
-     one); a faint accent fringe on Share's top glass edge; the focused
-     current-tab row is pale blue where the focus table wants the focus
-     look; screenshots still missing for the narrow sidebar beside the
-     toolbar and the Private side.
-   - **The three TV picks** start from the owner's lean: the wide sidebar,
-     the darker glass, the toolbar in three groups. A temporary Design
-     Options section in Settings > Advanced (toolbar one bar or three
-     groups; sidebar wide or narrow; glass darker or lighter) lets the
-     owner try the others on the TV; it leaves the code once the owner
-     settles.
+   (`dd7f578`, review fixes `c6f2c1c`): every screen outside the chrome
+   reads its colours for Light and Dark and follows Larger Text, Increase
+   Contrast, Reduce Transparency and Reduce Motion. Part B, on
+   `feat/design-stage7b`: the chrome's findings, the carried design-check
+   items, the temporary Design Options, and Light turns on: the app
+   follows the system's appearance. See
+   [`roadmap/done/2026-11-15-design-stage-7.md`](roadmap/done/2026-11-15-design-stage-7.md).
+   The pointer keeps its glide under Reduce Motion (owner, 2026-11-15).
+   What is left is the owner's, on the TV: how light the tint over a page
+   can go; one toolbar capsule against three groups; the wide sidebar
+   against the narrow one (all three in Settings > Advanced > Design
+   Options until then); Left at the leading edge opening the sidebar; Up
+   at the top on the owner's sites. Then Design Options leaves in one
+   commit.
+   - **The audit** ([`audits/2026-11-14-stage7-light-accessibility.md`](audits/2026-11-14-stage7-light-accessibility.md))
+     carries each finding's status. Open after part B: I2 (no public API
+     reads tvOS's Focus Style), V2 (a recheck of the toolbar's VoiceOver
+     values, not in part B's list). L12 is moot: stage 6d deleted the old
+     menu.
+   - **Left from the design checks:** the pill turning into the toolbar
+     (optional); the panel's top (y 30) and the toolbar's (y 60) settle
+     with the width and glass the owner picks.
    - **On the TV:** the tint, the groups, the sidebar width, the Left edge,
      Up at the top, the pill's 4 seconds, and whether tvOS 27's generated
      subtitles appear on top of a page's own in the native player.

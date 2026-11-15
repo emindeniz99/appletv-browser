@@ -8,7 +8,11 @@ and sidebar. Severity: unreadable, ugly, minor.
 
 Each finding carries its status after design stage 7 part A (2026-11-15,
 branch `feat/design-stage7a`): fixed in part A, or left for part B, which
-restyles the stage 6 chrome once stage 6 ends.
+restyles the stage 6 chrome once stage 6 ends. Part B (2026-11-15, branch
+`feat/design-stage7b`) adds its own status to each of those; its before
+and after screenshots, Light and Dark, English and Turkish, default and
+Accessibility XXXL, were kept in the session's scratchpad for the design
+check.
 
 | Setting | Findings |
 | --- | --- |
@@ -68,23 +72,39 @@ the page menu over a dark page all read correctly.
   accent are dynamic, `Theme.cgColor` serves layers; the forced Dark stays
   until part B, and `-WBAppearance` shows Light. **Left for part B:** the
   `CursorView` views, and dropping the key.
+  **Part B: fixed.** The pointer, the link ring, the reading pill and the
+  toast set their layers' colours again on a change of appearance or
+  contrast, and the pill and toast restyle on Reduce Transparency and the
+  Design Options' glass. The key and the forced Dark are gone, in the
+  branch's last commit.
 - L2 (unreadable focus). Worst #4. Fix: a platter token that flips, or a
   white platter with a `hairline-contrast` ring.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed** with the second: `platter-focus`
+  with a shadow and, in Light, a 1 pt `hairline-contrast` edge
+  (`FocusPlatter`), on the page menu, Share and the toolbar.
 - L3 (ugly). Menu glass has no edge over a white page; page text bleeds
   through (also faintly in Dark). Fix: `hairline` stroke on glass shapes,
   stronger tint.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed** with the edge on every chrome
+  surface (`chromeSurface`). The tint stays 60%: how light or dark it
+  should be is the Design Options' glass, for the owner on the TV.
 - L4 (unreadable). Worst #3.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** The pill's text is white or black
+  by the colour it shows (`PillInk`, tested over a white and a black
+  page); where neither reads, the pill keeps its plain glass.
 - L5 (ugly). Capsule has no edge on a white page; the toast loses its
   capsule. `ChromeGlass` `CursorView.swift:458-464`, `ToastView` `:396-450`,
   `HintToast.swift:48`. Private capsule fine (~4.8:1); purple remains
   (`CursorView.swift:228,361`, `Components.swift:787`).
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** The pill, the toast, the hint and
+  every other chrome surface have the edge; `PrivatePill` is grey with the
+  hand and the word. The purple in `CursorView` was gone already (stage
+  6a).
 - L6 (unreadable). Worst #2, also in the sidebar. Fix: a white platter
   token, not `primary`.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** Focused, the segment is
+  `platter-focus` with `label-on-focus`; selected, a `primary` label on
+  the wash; the track has its edge in Light.
 - L7 (unreadable glyph). Favourite star `favorite` Light `#B25000` on
   `badge-disc` (black 60%) ~1.1:1 (`Components.swift:236-238`). Fix: always
   the Dark value `#FFD60A`.
@@ -114,7 +134,8 @@ the page menu over a dark page all read correctly.
   **Part A: fixed.**
 - L12 (unreadable, goes with stage 6d). Old Play/Pause menu: white on light
   glass. Do not repair.
-  **Left for part B.**
+  **Left for part B.** **Moot:** stage 6d deleted the old menu
+  (`7af21b4`), and with it the tokens lint's last exemption.
 - Not seen in Light: Website Settings for a site, All Tabs with a private
   tab, the narrow sidebar, empty start page and Bookmarks, the phone
   remote QR panel, the toolbar, the reading pill, smart focus (not on main
@@ -133,10 +154,15 @@ Settings pages are right (value under label, picture dropped).
 - T3 (ugly). Page menu rows fixed 66 pt: text touches, "Request Desktop
   We…" and "Pointer M…" truncate, glyphs overlap checkmarks. Fix: minHeight
   and two lines.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** At the accessibility sizes the
+  menu (and Share) is 860 pt wide, names take two lines, a value goes under
+  its name, the columns grow with the text and the rows scroll inside the
+  safe area.
 - T4 (ugly). Sidebar switch truncates "Priv…", rows touch, a row under New
   Tab is clipped (`SegmentSwitch.swift` 54 pt segment, `SidebarView.swift`).
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** The switch stacks its segments
+  at the accessibility sizes, and the fixed row groups grow with Body's
+  line.
 - T5 (minor). All Tabs keeps 4 columns (spec 3) but fits. Not checked: PIN
   pad, Tab History, error screen, search.
   **Part A: fixed** (3 columns).
@@ -151,9 +177,15 @@ Settings pages are right (value under label, picture dropped).
   **Part A: fixed outside the chrome**: `secondary` and `hairline` follow
   the setting in the tokens, cards and our panels get an edge. **Left for
   part B:** the chrome's edges.
+  **Part B: fixed.** Every chrome surface has a 2 pt `hairline-contrast`
+  edge under Increase Contrast, the focused platter a 2 pt ring, and a
+  selected wash its 2 pt accent outline.
 - I2 (minor). The page menu's own white platter ignores tvOS's High
   Contrast Focus Style.
-  **Left for part B.**
+  **Left for part B.** **Part B: reported, not fixable as asked.** The
+  tvOS 27.2 SDK has no public API that reads Focus Style (searched in
+  UIKit's and SwiftUI's interfaces). The platter follows Increase
+  Contrast instead: a 2 pt `hairline-contrast` ring.
 
 ## Reduce Transparency
 
@@ -163,8 +195,13 @@ Settings pages are right (value under label, picture dropped).
   `ChromeGlass`, `HintToast.swift:48`.
   **Part A: fixed for our panels** (`panelSurface`). **Left for part B:**
   the page menu, `ChromeGlass`, the hint.
+  **Part B: fixed.** The chrome draws `chrome-opaque` (`surface-private`
+  in a private tab) with a `hairline` edge instead of the system's opaque
+  glass (`chromeSurface`, and `ChromeBackdropView` for the UIKit pill and
+  toast).
 - R2 (unreadable focus). As L2 (white platter on `#F5F5F5`, 1.1:1).
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed** as L2: the platter's edge and
+  shadow, on `chrome-opaque`.
 
 ## Reduce Motion (from the code)
 
@@ -175,15 +212,21 @@ Already right: `SegmentSwitch.swift:91-111`, `Components.swift:607,678`,
   **Part A: fixed.**
 - M2 (ugly). Toast scales and springs (`CursorView.swift:443`); hint scales
   (`HintToast.swift:46`). Spec: fade.
-  **Left for part B.**
+  **Left for part B.** **Part B: fixed.** Under Reduce Motion both only
+  fade. The toolbar's and the switch's focused controls no longer grow
+  either.
 - M3 (minor). Tab move/close animations (`SidebarView.swift:114,374,379,396,405`,
   `LibraryViews.swift:192,204`), spinner `.symbolEffect(.rotate)`
   (`SidebarView.swift:361`), `StartPageView.swift:205`, `SiteSettingsView.swift:322`.
   **Part A: fixed** in `LibraryViews`, `StartPageView` and
   `SiteSettingsView`. **Left for part B:** `SidebarView`.
+  **Part B: fixed.** The sidebar's rows go to their places at once and the
+  loading glyph stands still under Reduce Motion.
 - M4 (minor, probably keep). Pointer glide (`CursorView.swift:41-198`,
   `BrowserViewController.swift:2169`): functional; decide.
   **Owner's decision**, unchanged in part A.
+  **Kept, owner's decision** (2026-11-15): the pointer keeps its glide under
+  Reduce Motion (DESIGN.md, Accessibility).
 
 ## VoiceOver
 
@@ -224,7 +267,9 @@ session's scratchpad.
   in Light; Install Userscript's excluded patterns put "Except" in a
   caption over the pattern, which is cut in the middle.
 - Left for part B: the segment switch's focus and selected colours and
-  its track's edge, and the system's chevrons.
+  its track's edge, and the system's chevrons. **Part B:** the switch is
+  fixed (L6); the system's chevrons were not in part B's list and are
+  unchanged.
 
 ## How to set these in the tvOS simulator (simctl ui is unsupported on tvOS)
 

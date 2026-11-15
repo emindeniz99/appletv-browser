@@ -193,8 +193,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find on Page'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "History lists no page")
         XCTAssertLessThanOrEqual(row.frame.width, 1160 + 4, "History rows are wider than the 1160 pt column")
-        // The system's list insets its rows by 20 points inside the column.
-        XCTAssertEqual(row.frame.minX, 100, accuracy: 24, "the column's leading edge is not on the safe area")
+        // The rows are cards in the search screen's style, their edge on the safe area, and focus
+        // does not grow them past the column (design stage 7 part B).
+        XCTAssertEqual(row.frame.minX, 80, accuracy: 4, "the column's leading edge is not on the safe area")
         XCTAssertLessThanOrEqual(row.frame.maxX, 80 + 1160 + 4, "a row runs past the 1160 pt column")
         let clear = app.descendants(matching: .any)["history.clear.destructive"].firstMatch
         moveFocus(app, to: clear)

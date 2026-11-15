@@ -27,6 +27,8 @@ struct TabSwitcherView: View {
 
     @State private var side: TabSide
     @FocusState private var focusedCard: UUID?
+    /// VoiceOver starts on the current tab's card too (`accessibilityDefaultFocus`).
+    @AccessibilityFocusState private var spokenCard: UUID?
     @State private var confirmCloseAll = false
     @State private var hintShown = false
     /// The phone remote's Back closes a panel through the dismiss registered under this
@@ -177,6 +179,7 @@ struct TabSwitcherView: View {
                                 onCloseOthers: { closeOthers(than: tab) }, onBookmark: { bookmark(tab) }
                             )
                             .focused($focusedCard, equals: tab.id)
+                            .accessibilityFocused($spokenCard, equals: tab.id)
                             .transition(.asymmetric(insertion: .opacity, removal: .opacity))
                         }
                     }
@@ -190,6 +193,7 @@ struct TabSwitcherView: View {
                 }
                 .focusSection()
                 .defaultFocus($focusedCard, startCard)
+                .accessibilityDefaultFocus($spokenCard, startCard)
                 // The grid is lazy: past 12 tabs the current tab's card is not made until the grid
                 // scrolls to it, and focus cannot open on a card that does not exist
                 // (docs/bugs/2026-11-14-held-menu-rows-missing.md). Scroll first, then focus it.
@@ -340,6 +344,8 @@ struct BookmarksView: View {
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The hint line shows the first time Bookmarks opens in this profile only (`TeachingHint`).
+    @State private var showsHint = false
 
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
@@ -347,50 +353,67 @@ struct BookmarksView: View {
                 emptyState(icon: "star", text: "Press Play/Pause on any page and choose Favorite to save it here.")
             } else {
                 ScrollView {
-                    // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
-                    LazyVGrid(
-                        columns: StartPageGrid.columns(.siteTile, typeSize),
-                        alignment: .leading, spacing: StartPageGrid.gutter
-                    ) {
-                        ForEach(library.bookmarks) { bookmark in
-                            SiteTile(
-                                title: bookmark.tileTitle, url: bookmark.url,
-                                subtitle: URLResolver.displayHost(bookmark.url),
-                                badge: bookmark.isFavorite ? "star.fill" : nil, icon: bookmark.icon
-                            ) { onOpen(bookmark.url) }
-                            .contextMenu {
-                                Button {
-                                    library.toggleFavorite(bookmark)
-                                } label: {
-                                    Label(
-                                        bookmark.isFavorite ? "Remove from Start Page" : "Show on Start Page",
-                                        systemImage: bookmark.isFavorite ? "star.slash" : "star")
-                                }
-                                Button {
-                                    library.moveToFront(bookmark)
-                                } label: {
-                                    Label("Move to Front", systemImage: "arrow.left.to.line")
-                                }
-                                Button(role: .destructive) {
-                                    library.remove(bookmark)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
-                        }
+                    // Favorites, the bookmarks the start page shows, in a section of their own rather
+                    // than marked with a star on a shared grid (design check of stage 4).
+                    VStack(alignment: .leading, spacing: StartPageGrid.titleGap) {
+                        section("Favorites", library.bookmarks.filter(\.isFavorite))
+                        section("Bookmarks", library.bookmarks.filter { !$0.isFavorite })
                     }
                     .padding(.vertical, StartPageGrid.titleGap)
                     // Under the grid, inside the scroll view: outside it, the grid's last rows drew
                     // over it at the larger text sizes (design stage 7 review).
-                    Text("Press and hold a bookmark for more options.")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.color(.secondary))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, StartPageGrid.gutter)
-                        .padding(.bottom, StartPageGrid.gutter)
+                    if showsHint {
+                        Text("Press and hold a bookmark for more options.")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.color(.secondary))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, StartPageGrid.gutter)
+                            .padding(.bottom, StartPageGrid.gutter)
+                    }
                 }
                 .scrollClipDisabled()
+                .onAppear { showsHint = TeachingHintStore.takeFirstTime(.holdForBookmarkOptions) }
             }
+        }
+    }
+
+    /// A titled grid of bookmarks; nothing when there are none.
+    @ViewBuilder
+    private func section(_ title: LocalizedStringKey, _ bookmarks: [Bookmark]) -> some View {
+        if !bookmarks.isEmpty {
+            SectionHeader(title: title)
+            // The shared cell (DESIGN.md, Layout): the start page's six 260 pt columns.
+            LazyVGrid(
+                columns: StartPageGrid.columns(.siteTile, typeSize),
+                alignment: .leading, spacing: StartPageGrid.gutter
+            ) {
+                ForEach(bookmarks) { bookmark in
+                    SiteTile(
+                        title: bookmark.tileTitle, url: bookmark.url,
+                        subtitle: URLResolver.displayHost(bookmark.url), icon: bookmark.icon
+                    ) { onOpen(bookmark.url) }
+                    .contextMenu {
+                        Button {
+                            library.toggleFavorite(bookmark)
+                        } label: {
+                            Label(
+                                bookmark.isFavorite ? "Remove from Start Page" : "Show on Start Page",
+                                systemImage: bookmark.isFavorite ? "star.slash" : "star")
+                        }
+                        Button {
+                            library.moveToFront(bookmark)
+                        } label: {
+                            Label("Move to Front", systemImage: "arrow.left.to.line")
+                        }
+                        Button(role: .destructive) {
+                            library.remove(bookmark)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, StartPageGrid.titleGap)
         }
     }
 }
@@ -429,41 +452,45 @@ struct HistoryView: View {
             }
         } content: {
             if !entries.isEmpty {
-                List {
-                    ForEach(groups, id: \.title) { group in
-                        Section {
+                // The search screen's cards in its 1160 pt column, under sentence-case group titles:
+                // one style for both lists (design check of stage 4), and the column's edge on the
+                // safe area, where Settings' list starts its rows too.
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 20) {
+                        ForEach(groups, id: \.title) { group in
+                            Text(verbatim: group.title)
+                                .font(.callout)
+                                .foregroundStyle(Theme.color(.primary))
+                                .padding(.top, SpacingToken.lg.value)
+                                .accessibilityAddTraits(.isHeader)
                             ForEach(group.entries) { entry in
-                                Button {
-                                    onOpen(entry.url)
-                                } label: {
-                                    row(entry)
-                                }
-                                .onAppear {
-                                    if readAllIDs.contains(entry.id), !library.isAllHistoryLoaded {
-                                        library.loadAllHistory()
+                                row(entry)
+                                    .onAppear {
+                                        if readAllIDs.contains(entry.id), !library.isAllHistoryLoaded {
+                                            library.loadAllHistory()
+                                        }
                                     }
-                                }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        library.remove(entry)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            library.remove(entry)
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
                                     }
-                                }
-                            }
-                        } header: {
-                            FormNote {
-                                groupHeader(group.title)
                             }
                         }
-                    }
-                    if entries.count == limit {
-                        Button("Show Older Pages") {
-                            limit += Self.pageSize
-                            reload()
+                        if entries.count == limit {
+                            Button("Show Older Pages") {
+                                limit += Self.pageSize
+                                reload()
+                            }
+                            .buttonStyle(RowCardStyle())
                         }
                     }
+                    .frame(width: CGFloat(SpacingToken.listColumn.value), alignment: .leading)
+                    .padding(.vertical, SpacingToken.lg.value)
                 }
+                .scrollClipDisabled()
             }
         }
         .overlay {
@@ -485,29 +512,13 @@ struct HistoryView: View {
         readAllIDs = Set(entries.dropFirst(min(Self.readAllFrom, max(0, entries.count - 1))).map(\.id))
     }
 
-    /// The look of Settings' list headers (uppercase, secondary, 29 pt) with room above the first
-    /// row, so the focus platter never touches a descender. A `List` draws its own header large.
-    private func groupHeader(_ title: String) -> some View {
-        Text(title)
-            .textCase(.uppercase)
-            .font(.subheadline)
-            .foregroundStyle(Theme.color(.secondary))
-            .padding(.bottom, 24)
-            .accessibilityAddTraits(.isHeader)
-    }
-
+    /// A visit on the search screen's card (`SiteRowCard`), with the time it was last visited.
     private func row(_ entry: HistoryEntry) -> some View {
-        HStack(spacing: 24) {
-            FaviconView(url: entry.url, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title)
-                    .font(.body).lineLimit(1)
-                Text(entry.url.absoluteString).font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
-            }
-            Spacer()
-            Text(entry.lastVisited, style: .time).font(.caption2).foregroundStyle(Theme.color(.secondary))
+        SiteRowCard(url: entry.url, title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title) {
+            onOpen(entry.url)
+        } trailing: {
+            Text(entry.lastVisited, style: .time).font(.caption2).onFocusPlatter(.secondary)
         }
-        .padding(.vertical, 6)
     }
 
     private struct HistoryGroup {
