@@ -436,9 +436,12 @@ enum UserscriptHost {
             urlRequest.setValue(cookie, forHTTPHeaderField: "Cookie")
         }
         urlRequest.httpBody = request.body
-        let (data, response) = try await UserscriptInstaller.session.data(
-            for: urlRequest, delegate: RedirectGuard(allows: allows))
-        guard data.count <= UserscriptResponse.maxBytes else {
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await CappedFetch.data(
+                for: urlRequest, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes,
+                redirects: RedirectGuard(allows: allows))
+        } catch CappedFetch.Failure.tooLarge {
             throw URLError(.dataLengthExceedsMaximum)
         }
         let http = response as? HTTPURLResponse

@@ -4180,7 +4180,11 @@ final class BrowserViewController: UIViewController {
             request.setValue(value, forHTTPHeaderField: field)
         }
         if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
-        guard let (data, response) = try? await sniffSession.data(for: request, delegate: MediaRedirects.headerRule),
+        // A server that ignores Range would send the whole video: only the first bytes are read.
+        guard
+            let (data, response) = try? await CappedFetch.data(
+                for: request, session: sniffSession, maxBytes: PlaylistSniff.prefixLength, overflow: .keepPrefix,
+                redirects: MediaRedirects.headerRule),
             let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
             PlaylistSniff.isHLSPlaylist(data.prefix(PlaylistSniff.prefixLength))
         else { return nil }
@@ -4189,7 +4193,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// No cookie jar, cache or credentials: the only cookies sent are those set on the request.
-    private static let sniffSession = URLSession(configuration: .browserEphemeral)
+    private static let sniffSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 8))
 
     /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
     /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and

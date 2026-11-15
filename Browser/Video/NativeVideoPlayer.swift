@@ -122,7 +122,10 @@ final class NativeVideoPlayer: NSObject {
     private var captionStyleObserver: (any NSObjectProtocol)?
     /// Subtitle files come from an ephemeral session: no cookie jar, cache or credentials,
     /// so the only cookies sent are the page's own, set on the request.
-    private static let subtitleSession = URLSession(configuration: .browserEphemeral)
+    private static let subtitleSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 20))
+    /// The largest WebVTT file fetched: 2 MB, as for one sent from the phone
+    /// (`SubtitleTransfer.maxFileBytes`); a film's subtitles are a few hundred KB.
+    private static let maxSubtitleBytes = 2 * 1024 * 1024
     /// Presents the player again when Picture in Picture hands it back.
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called with true once the video is in Picture in Picture, false once it is back full screen.
@@ -784,7 +787,10 @@ extension NativeVideoPlayer {
 
     /// The cues of a WebVTT file, or nil when it cannot be fetched or is not WebVTT.
     private static func fetchCues(_ request: URLRequest) async -> [SubtitleCue]? {
-        guard let (data, response) = try? await subtitleSession.data(for: request, delegate: MediaRedirects.headerRule),
+        guard
+            let (data, response) = try? await CappedFetch.data(
+                for: request, session: subtitleSession, maxBytes: maxSubtitleBytes, redirects: MediaRedirects.headerRule
+            ),
             (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
         else { return nil }
         return WebVTT.parse(String(decoding: data, as: UTF8.self))
