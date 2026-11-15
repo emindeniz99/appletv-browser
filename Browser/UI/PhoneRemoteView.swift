@@ -2,8 +2,8 @@
 //  PhoneRemoteView.swift
 //  Browser
 //
-//  Phone Remote in the menu: turns the remote on or off and, while it runs, shows the QR code
-//  that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
+//  The pairing screen (Settings > Phone Remote > Pair a Phone; Send to Phone with no phone
+//  connected): turns the remote on or off and, while it runs, shows the QR code that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
 //  The code holds the pairing secret, so only the address without it is written out under the
 //  code. The code is one-time: when a phone pairs with it, the TV makes a new one and this screen
 //  shows it at once (`PhoneRemote.pairingURL` changes). Under it is the same code as seven
@@ -19,7 +19,8 @@ struct PhoneRemoteView: View {
     @State private var confirmingForget = false
 
     var body: some View {
-        PanelContainer(title: "Phone Remote", dismiss: dismiss) {
+        // Titled with the Settings row that opens it (Settings > Phone Remote > Pair a Phone).
+        PanelContainer(title: "Pair a Phone", dismiss: dismiss) {
             HStack(alignment: .center, spacing: 70) {
                 code
                 VStack(alignment: .leading, spacing: 28) {

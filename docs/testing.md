@@ -1024,6 +1024,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBRemotePortBase <n>` | the phone remote listens on n to n + 2 (TCP and UDP) instead of 47801 to 47803; the pool's simulators get it from their global defaults ([The simulator pool](#the-simulator-pool)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
+| `-WBTestDownAsSwipe YES` | the Down press over the raised toolbar goes to the focus engine, as a touch-surface swipe down does, so a UI test reaches the strip under the toolbar (`ToolbarDownCatcher`; `testSwipeDownLeavesTheToolbar`) |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
 | `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
@@ -1273,8 +1274,8 @@ own full-screen request (`/fullscreen?anyclick=1`) opening the native
 player, and with Site's Player leaving the page full screen, with the
 toolbar and the sidebar taking focus over it and after Back left it. The
 first page load's "Press Play/Pause for the toolbar" shows once, and the
-Remote Controls Guide (from Settings) closes on Play/Pause, the cycle's
-next step. Pages that report into their titles are read from the current
+Remote Controls Guide opens over Settings > Siri Remote, and Back and
+Play/Pause close it back onto its row. Pages that report into their titles are read from the current
 tab's row in the sidebar (`ToolbarPath.pageTitle`). For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
