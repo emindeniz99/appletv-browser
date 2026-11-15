@@ -295,45 +295,23 @@ Apple TV and pushed before the next starts. Open bugs
    the rest of This Site as a panel in the stage 2 style (part B, after
    stage 2). No Translate: the Translation framework is unavailable to
    tvOS apps (DESIGN.md, The page menu).
-6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
-   started. Four branches. The toolbar: raised by Play/Pause, and by a
-   fresh swipe up once the page is already at its top; the reading pill
-   on a site change and while loading, Back on a tab's first page as Safari does it (a tab records
-   which tab opened it, in memory). The sidebar: the tab list with the
-   switch, New Tab, the pinned Bookmarks, History and Settings, the
-   focused tab's picture behind it, the same one-time hint, and the
-   Play/Pause cycle page, toolbar, sidebar, page. Smart focus: the
-   default from this stage; held Select switches a page to the pointer
-   and back, and Pointer Mode keeps a site's choice. Then a trial on the
-   TV over the owner's seven most-used sites and five public ones, which
-   blocks nothing: a failure gets a fix or a site's Pointer Mode, and the
-   owner then decides once whether smart focus stays the default. Then the
-   menu's removal, the guide moved to Settings and a one-time hint,
-   "Press Play/Pause for the toolbar".
-   `engine.md`'s "The menu" and `remote-controls.md` change here.
-   *Where it stands (2026-11-15):* smart focus is merged (`43e2159`); the
-   toolbar is merged (`fa9d7bd`, see
-   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md));
-   the sidebar beside it, the Play/Pause cycle, Left at the edge and Share
-   are merged (`48b9c2c`, see
-   [`roadmap/done/2026-11-15-design-stage-6b-sidebar.md`](roadmap/done/2026-11-15-design-stage-6b-sidebar.md)).
-   The last branch, removing the menu, is being built on
-   `feat/design-stage6d`.
-   The owner's site trial ran on `2648f83` and found five smart focus
-   bugs. Four are fixed (`0b3d4d4`, see
-   [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md));
-   the hover menu waits for the owner's pick between the two rules its
-   file proposes:
-   [`bugs/2026-11-14-smart-focus-budget-hidden-menu.md`](bugs/2026-11-14-smart-focus-budget-hidden-menu.md),
-   [`bugs/2026-11-14-smart-focus-skips-players.md`](bugs/2026-11-14-smart-focus-skips-players.md),
-   [`bugs/2026-11-14-select-clicks-hidden-ring.md`](bugs/2026-11-14-select-clicks-hidden-ring.md),
-   [`bugs/2026-11-14-smart-focus-behind-modal.md`](bugs/2026-11-14-smart-focus-behind-modal.md),
-   [`bugs/2026-11-14-hover-menu-traps-down.md`](bugs/2026-11-14-hover-menu-traps-down.md).
-   Two of the owner's sites stop at an entry gate the trial has not
-   pressed yet. Left for the last branch: remove `BrowserMenuView`,
-   `MenuRows` and `RecentTabs`, and the temporary More button;
-   the guide and the hint; the add-ons e2e path that opens
-   `menu.pageMenu`; the Settings copy that names the menu.
+6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Done
+   (2026-11-15); see
+   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md),
+   [`roadmap/done/2026-11-15-design-stage-6b-sidebar.md`](roadmap/done/2026-11-15-design-stage-6b-sidebar.md),
+   [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md)
+   and [`roadmap/done/2026-11-15-design-stage-6d-remove-the-menu.md`](roadmap/done/2026-11-15-design-stage-6d-remove-the-menu.md).
+   The toolbar, raised by Play/Pause, a fresh Up at the top and Back on a
+   tab's first page; the reading pill; the sidebar beside it with the
+   Play/Pause cycle page, toolbar, sidebar, page, and Left at the edge;
+   Share; smart focus as the default, with held Select for the pointer and
+   Pointer Mode per site. The old Play/Pause menu is gone, every button
+   with a home ([`engine.md`](engine.md#the-old-menu-and-where-its-buttons-went));
+   the Remote Controls Guide is in Settings only, and a profile's first
+   page says "Press Play/Pause for the toolbar" once. Hover menus open on
+   Select (`2cb3785`). Smart focus stays the default, with Pointer and
+   Click Only as choices (owner, 2026-11-15). Left open: the two sites
+   behind an entry gate the trial has not pressed.
 6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
    (`dd7f578`, review fixes `c6f2c1c`): every screen outside the chrome
    reads its colours for Light and Dark and follows Larger Text, Increase
@@ -350,12 +328,13 @@ Apple TV and pushed before the next starts. Open bugs
    at the top on the owner's sites. Then Design Options leaves in one
    commit.
    - **The audit** ([`audits/2026-11-14-stage7-light-accessibility.md`](audits/2026-11-14-stage7-light-accessibility.md))
-     carries each finding's status. Open after part B: L12 (the old menu,
-     which stage 6d deletes), I2 (no public API reads tvOS's Focus Style),
-     V2 (a recheck of the toolbar's VoiceOver values, not in part B's list).
-   - **Left from the design checks:** the More circle's body on the start
-     page (stage 6d removes More); the pill turning into the toolbar
-     (optional); the panel's top (y 30) and the toolbar's (y 60) settle
+     carries each finding's status. Open after part B: I2 (no public API
+     reads tvOS's Focus Style), V2 (a recheck of the toolbar's VoiceOver
+     values, not in part B's list). L12 is moot: stage 6d deleted the old
+     menu.
+   - **Left from the design checks:** the pill turning into the toolbar
+     (optional); the pill's progress line in the label's colour against the
+     owner's earlier "the accent, as in Safari" (asked, 2026-11-15); the panel's top (y 30) and the toolbar's (y 60) settle
      with the width and glass the owner picks.
    - **On the TV:** the tint, the groups, the sidebar width, the Left edge,
      Up at the top, the pill's 4 seconds, and whether tvOS 27's generated
@@ -370,8 +349,10 @@ Apple TV and pushed before the next starts. Open bugs
      plain words for a TLS 1.0 or 1.1 server, and the accent-colour check.
      `networkResourcePriority` was left out: it ranks only players within
      the app. The lever that does what it was meant for is
-     `networkServiceType = .background` on the block-list session, for
-     automatic refreshes only, so a refresh the owner starts stays fast.
+     `networkServiceType = .background` on the block-list downloads, for
+     automatic refreshes only, so a refresh the owner starts stays fast:
+     done 2026-11-15 (`RefreshLane`,
+     [`engine.md`](engine.md#which-network-lane-a-refresh-uses)).
      Still for the TV in stage 7: whether generated subtitles appear on
      top of a page's own.
    - After the toolbar merges and before stage 7's tint pick: the scroll
@@ -384,6 +365,18 @@ Apple TV and pushed before the next starts. Open bugs
      (#7) beside the bare `AVPlayerViewController` app its next step
      already plans
      ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)).
+6i. **The old input modes leave the code** (owner, 2026-11-15, after
+   deciding smart focus stays the default). After stage 7 merges, while
+   few branches are open: remove the code nothing reachable uses (the
+   pointer label's dead branch, held Select's Scroll leftover, the stale
+   String Catalog entries, comments and file names that describe the old
+   mode cycle), and remove Scroll mode with Settings > Siri Remote > Switch
+   Modes With > Double Click, its only way in. Pointer and Click Only stay.
+   Later, when no branch touches the input code: rename the internal names
+   to the product's words (`cursor` to pointer, link mode to smart focus),
+   with the stored setting values, backups and agent output that carry
+   them. The list of what goes, with file and line:
+   [`design/2026-11-15-old-input-modes.md`](design/2026-11-15-old-input-modes.md).
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's

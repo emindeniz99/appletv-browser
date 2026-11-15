@@ -35,6 +35,8 @@ struct TabHistoryView: View {
     let onChoose: (Int) -> Void
     let onOpenInNewTab: (Int) -> Void
     let dismiss: () -> Void
+    /// Play/Pause: back to the page (owner, 2026-11-14), not to the toolbar's Back it opened from.
+    let onPlayPause: () -> Void
 
     @State private var expanded: Set<Int> = []
     @State private var layout: TabHistoryMap
@@ -55,7 +57,7 @@ struct TabHistoryView: View {
 
     init(
         tree: NavigationTree, tabID: UUID, isPrivate: Bool, onChoose: @escaping (Int) -> Void,
-        onOpenInNewTab: @escaping (Int) -> Void, dismiss: @escaping () -> Void
+        onOpenInNewTab: @escaping (Int) -> Void, dismiss: @escaping () -> Void, onPlayPause: @escaping () -> Void
     ) {
         self.tree = tree
         self.tabID = tabID
@@ -63,6 +65,7 @@ struct TabHistoryView: View {
         self.onChoose = onChoose
         self.onOpenInNewTab = onOpenInNewTab
         self.dismiss = dismiss
+        self.onPlayPause = onPlayPause
         let layout = TabHistoryMap(tree: tree)
         _layout = State(initialValue: layout)
         let start = tree.current.flatMap { layout.item(containing: $0.id) } ?? layout.items.first
@@ -178,7 +181,7 @@ struct TabHistoryView: View {
                 .buttonStyle(MapButtonStyle())
                 .focused($focus, equals: .map)
                 .onMoveCommand(perform: move)
-                .onPlayPauseCommand(perform: dismiss)
+                .onPlayPauseCommand(perform: onPlayPause)
                 .contextMenu {
                     if focused?.isPill == false {
                         Button(action: openInNewTab) {

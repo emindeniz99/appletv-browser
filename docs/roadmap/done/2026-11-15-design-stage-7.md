@@ -40,8 +40,8 @@ The sidebar.
   Favorites and Bookmarks as sections, and its hint line once.
 - **The UIKit chrome** (the pointer, the link ring, the pill, the toast)
   sets its layers' colours again when the appearance or contrast changes.
-- **The tokens lint** checks the chrome; only the old menu, which stage 6d
-  deletes, stays exempt.
+- **The tokens lint** checks every file, the chrome too; its part B
+  exemption went with the old menu, which stage 6d deleted.
 - **Design Options (TEMPORARY)** in Settings > Advanced: the toolbar as
   three groups or one capsule, the sidebar wide or narrow, the glass
   darker or lighter, defaulting to the owner's lean (three groups, wide,

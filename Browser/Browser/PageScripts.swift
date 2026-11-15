@@ -564,36 +564,44 @@ enum PageScripts {
     // MARK: Link mode
 
     /// Every element the link ring can reach in this frame (`PageFunctions.linkTargets`), as
-    /// `LinkTargets` JSON with the frame's scroll position and the ring's element's index (`cur`).
-    /// The elements are kept on this world's `window` for `linkReveal`. Run in the pointer world
-    /// (the main frame and its same-origin frames) like the click.
-    static let linkTargets = """
+    /// `LinkTargets` JSON with the frame's scroll position, the ring's element's index (`cur`),
+    /// and Select's hover marks (`PageFunctions.linkHoverMarks`: `trig`, and `a` on the targets
+    /// that appeared since `hoverBase`). The elements are kept on this world's `window` for
+    /// `linkReveal`. Run in the pointer world (the main frame and its same-origin frames) like
+    /// the click.
+    static func linkTargets(hoverBase: Bool = false) -> String {
+        """
         (function(){
-          \(linkTargetsBody)
+          \(linkTargetsBody(hoverBase: hoverBase))
         })();
         """
+    }
 
     /// `linkTargets` in the frame from another origin at `path`, in its client world; another
     /// frame answers `{kind: 'wrongFrame'}` (`BrowserTab.runInFrame`).
-    static func frameLinkTargets(path: String) -> String {
+    static func frameLinkTargets(path: String, hoverBase: Bool = false) -> String {
         """
         (function(path){
           if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
-          \(linkTargetsBody)
+          \(linkTargetsBody(hoverBase: hoverBase))
         })(\(JavaScript.stringLiteral(path)));
         """
     }
 
-    private static let linkTargetsBody = """
+    private static func linkTargetsBody(hoverBase: Bool) -> String {
+        """
         var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
           \(PageFunctions.framePath));
           window.__wbLinks = res.els;
+          window.__wbLinkKinds = res.items.map(function(m) { return m.k; });
           res.cur = window.__wbLinkFocus ? res.els.indexOf(window.__wbLinkFocus) : -1;
+          res.trig = (\(PageFunctions.linkHoverMarks))(window, res.items, res.els, window.__wbLinkFocus || null, \(hoverBase));
           delete res.els;
           res.sx = window.scrollX;
           res.sy = window.scrollY;
           return JSON.stringify(res);
         """
+    }
 
     /// Puts the ring on element `index` of the last `linkTargets`: keeps it as the ring's
     /// element, scrolls the page's own scrolling boxes around it (`PageFunctions.revealInside`;
@@ -606,6 +614,7 @@ enum PageScripts {
           var el = (window.__wbLinks || [])[i];
           if (!el || !el.isConnected) { return ''; }
           window.__wbLinkFocus = el;
+          window.__wbLinkFocusKind = (window.__wbLinkKinds || [])[i] || '';
           try { (\(PageFunctions.leaveField))(document, el); } catch (err) {}
           try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
           \(linkAnswer)
@@ -625,14 +634,19 @@ enum PageScripts {
         """
     }
 
+    /// The ring's element's answer (`LinkReveal`): its box, a name (a player with none of its own
+    /// gets `PageFunctions.playerName`), its corner, whether it is a player (`m`), and whether a
+    /// modal now covers it (`out`, `PageFunctions.linkOutsideModal`).
     private static let linkAnswer = """
         var b = (\(PageFunctions.linkBox))(el, null);
           if (!b) { return ''; }
-          var name = '', corner = 0;
+          var name = '', corner = 0, player = window.__wbLinkFocusKind === 'm', out = false;
           try { name = (\(PageFunctions.linkName))(el); } catch (err) {}
+          try { if (!name && player) { name = (\(PageFunctions.playerName))(el); } } catch (err) {}
           try { corner = (\(PageFunctions.linkCorner))(el); } catch (err) {}
+          try { out = (\(PageFunctions.linkOutsideModal))(window, el, '\(PageFunctions.linkSelector)'); } catch (err) {}
           return JSON.stringify({l: b.l, t: b.t, r: b.r, b: b.b, sx: window.scrollX, sy: window.scrollY,
-                                 vw: window.innerWidth, n: name, rr: corner});
+                                 vw: window.innerWidth, n: name, rr: corner, m: player ? 1 : 0, out: out ? 1 : 0});
         """
 
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing

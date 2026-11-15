@@ -296,7 +296,7 @@ check('the TV publishes its state', !!first && Array.isArray(first.tabs), first 
 // Both would answer at once with agent access (`ui`, and a press that asks for no settle).
 const unanswered = phone.next((m) => m.t === 'ui', 1000);
 phone.send({ t: 'ui' });
-phone.send({ t: 'press', id: 'menu.settings', settle: 0 });
+phone.send({ t: 'press', id: 'toolbar.allTabs', settle: 0 });
 check('without agent access, ui and press are refused', (await unanswered) === null);
 
 // Open the page in a tab of the test's own: on the owner's Apple TV, the tabs already there are
@@ -513,8 +513,8 @@ if (!quick) {
   let since = Date.now();
   phone.send({ t: 'btn', b: 'menu' });
   // Focus reaches the address a moment after the toolbar appears; the list follows it. Its
-  // controls: Sidebar, Back, Forward, the page menu, the address, Reload, Share, New Tab, All Tabs
-  // and More, the dimmed ones listed as dimmed.
+  // controls: Sidebar, Back, Forward, the page menu, the address, Reload, Share, New Tab and All
+  // Tabs, the dimmed ones listed as dimmed.
   state = await phone.until((s) => s.screen && controls().length >= 9 && controls().some((c) => c.f), focusWait);
   check('Menu raises the toolbar, and the phone lists its controls with the address focused',
     !!state && controls().some((c) => c.l === 'All Tabs') && controls().some((c) => c.l === 'Sidebar' && c.d)
@@ -662,13 +662,20 @@ async function act(message: Record<string, unknown>, ready?: (text: string) => b
   }
   return { ...answer, text };
 }
-const inMenu = (text: string) => text.includes('BrowserMenuView') && text.includes('[menu.tabs] button');
 const inToolbar = (text: string) => text.includes('focus: [toolbar.');
-/** The old menu, behind the toolbar's More until design stage 6d: Play/Pause raises the toolbar. */
-async function openMenu(): Promise<Message> {
-  const raised = await act({ t: 'key', key: 'playpause' }, inToolbar);
+/** The sidebar beside the toolbar: its pinned rows are listed. */
+const inSidebar = (text: string) => text.includes('[sidebar.settings]') && text.includes('[sidebar.newTab]');
+/** Play/Pause raises the toolbar (design stage 6a); a screen opened from it closes back onto it. */
+async function raiseToolbar(): Promise<Message> {
+  const now = await ask({ t: 'ui' });
+  if (inToolbar(now.text)) return now;
+  return act({ t: 'key', key: 'playpause' }, inToolbar);
+}
+/** All Tabs, from the toolbar. */
+async function openAllTabs(): Promise<Message> {
+  const raised = await raiseToolbar();
   if (raised.error) return raised;
-  return act({ t: 'press', id: 'toolbar.more' }, inMenu);
+  return act({ t: 'press', id: 'toolbar.allTabs' }, inTabs);
 }
 const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
@@ -678,10 +685,13 @@ check('with agent access, ui describes the screen', /^screen: BrowserViewControl
 reply = await act({ t: 'key', key: 'playpause' }, inToolbar);
 check('key playpause raises the toolbar, and its controls are listed by identifier',
   inToolbar(reply.text) && reply.text.includes('[toolbar.allTabs] button'), reply.error || reply.text.split('\n')[0]);
-reply = await act({ t: 'press', id: 'toolbar.more' }, inMenu);
-check('the toolbar\'s More opens the old menu (until stage 6d)', inMenu(reply.text),
+check('the toolbar has no More since the old menu went (stage 6d)', !reply.text.includes('toolbar.more'),
+  reply.text.split('\n')[0]);
+reply = await act({ t: 'key', key: 'playpause' }, inSidebar);
+check('key playpause again opens the sidebar beside the toolbar', inSidebar(reply.text),
   reply.error || reply.text.split('\n')[0]);
-reply = await act({ t: 'press', id: 'menu.tabs' }, inTabs);
+reply = await act({ t: 'key', key: 'playpause' }, onPage);
+reply = await openAllTabs();
 check('press by identifier opens All Tabs', !!reply.result && inTabs(reply.text),
   reply.error || reply.text.split('\n')[0]);
 reply = await act({ t: 'press', label: 'no such button' });
@@ -696,11 +706,13 @@ timing.section('held menu');
   const before = agent.state!.tabs.length;
   agent.send({ t: 'tab', op: 'new' });
   await agent.until((s) => s.tabs.length === before + 1, 8000);
-  await openMenu();
-  await act({ t: 'press', id: 'menu.tabs' }, inTabs);
+  await openAllTabs();
   const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
   const closeOfNewTab = () => rows().findIndex((c) => c.l === 'Close Tab' && c.h === 'Start Page');
-  await agent.until(() => closeOfNewTab() >= 0, 8000);
+  // The grid as it is with the new tab in it: a list sent before the grid caught up names one tab
+  // fewer, and a press on it is refused once the TV replaces it (`screen-changed`).
+  const listsEveryTab = () => rows().some((c) => c.l === `${before + 1} Tabs`);
+  await agent.until(() => listsEveryTab() && closeOfNewTab() >= 0, 8000);
   check('the phone lists a card\'s held-menu actions (Close Tab first) as rows',
     closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
     `${agent.state?.tabs.length} tabs: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
@@ -720,8 +732,20 @@ timing.section('private tab');
 const secretURL = pageURL.replace('/test', '/secret');
 const tabsBefore = agent.state?.tabs.length;
 const privatePage = (text: string) => /^page: .*\(private\)/m.test(text);
-await openMenu();
-await act({ t: 'press', id: 'menu.newPrivateTab' }, (text) => privatePage(text) && !text.includes('BrowserMenuView'));
+/** Presses a held Select's item that the phone lists as a row under its control (docs/remote.md,
+ *  The screen list): `label` under the control named `under`. */
+async function pressHeldItem(label: string, under: string): Promise<boolean> {
+  const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
+  const index = () => rows().findIndex((c) => c.l === label && c.h === under);
+  if (!(await agent.until(() => index() >= 0, 8000))) return false;
+  agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: index() });
+  return true;
+}
+// New Private Tab: New Tab held in the toolbar (the old menu's Private Tab went in stage 6d).
+await raiseToolbar();
+check('the phone lists New Tab\'s held item New Private Tab, and pressing it opens a private tab',
+  await pressHeldItem('New Private Tab', 'New Tab')
+    && privatePage((await act({ t: 'ui' }, privatePage)).text), agent.state?.screen ? 'listed' : 'no screen list');
 agent.send({ t: 'open', text: secretURL, newTab: false });
 reply = await ask({ t: 'ui' });
 for (const start = Date.now(); !reply.text.includes(secretTitle) && Date.now() - start < 15000;) {
@@ -730,22 +754,28 @@ for (const start = Date.now(); !reply.text.includes(secretTitle) && Date.now() -
 }
 const seen: string[] = [];
 agent.listeners.push((message) => { if (message.t === 'state') seen.push(JSON.stringify(message)); });
-// Every state while the menu, then the tab grid, is up: wait until the phone has the screen list of
-// each, rather than a fixed time.
-await openMenu();
-const privateMenu = await agent.until((s) => !!s.screen && seen.length > 0, 5000).then(() => agent.state?.screen);
-await act({ t: 'press', id: 'menu.tabs' }, inTabs);
-await agent.until((s) => !!s.screen && s.screen.id !== privateMenu?.id, 5000);
+// Every state while the toolbar, the sidebar, then the tab grid, is up: wait until the phone has
+// the screen list of each, rather than a fixed time.
+await raiseToolbar();
+const privateToolbar = await agent.until((s) => !!s.screen && seen.length > 0, 5000).then(() => agent.state?.screen);
+await act({ t: 'key', key: 'playpause' }, inSidebar);
+const privateSidebar = await agent.until((s) => !!s.screen && s.screen.id !== privateToolbar?.id, 5000)
+  .then(() => agent.state?.screen);
+await act({ t: 'key', key: 'playpause' }, onPage);
+await openAllTabs();
+await agent.until((s) => !!s.screen && s.screen.id !== privateSidebar?.id, 5000);
 const leaks = seen.filter((text) => text.includes(secretTitle) || text.includes('/secret'));
-check('a private tab\'s title and address are never sent to the phone (state, menu, tab grid)',
-  reply.text.includes(secretTitle) && seen.length > 0 && leaks.length === 0 && !!privateMenu,
+check('a private tab\'s title and address are never sent to the phone (state, toolbar, sidebar, tab grid)',
+  reply.text.includes(secretTitle) && seen.length > 0 && leaks.length === 0 && !!privateToolbar && !!privateSidebar,
   `${seen.length} states, ${leaks.length} with the private page`);
 check('over a private tab the Page tab has no site name, and its choices are dimmed',
   agent.state?.site?.isPrivate === true && !('name' in agent.state.site)
     && agent.state.site.settings.filter((entry) => !entry.enabled).every((entry) => !('value' in entry)));
 await act({ t: 'key', key: 'menu' }, onPage);
-await openMenu();
-await act({ t: 'press', id: 'menu.closeTab' }, (text) => onPage(text) && !privatePage(text));
+// Close This Tab: All Tabs held in the toolbar.
+await raiseToolbar();
+await pressHeldItem('Close This Tab', 'All Tabs');
+await act({ t: 'ui' }, (text) => onPage(text) && !privatePage(text));
 check('the private test tab is closed again', agent.state?.tabs.length === tabsBefore
   && !(agent.state?.tabs || []).some((tab) => tab.url.includes('/secret')), `${agent.state?.tabs.length} tabs`);
 agent.close();
@@ -791,19 +821,19 @@ if (sim && !quick) {
   }
   const listed = () => (p.state?.screen?.sections || []).flatMap((section) => section.controls);
   const axe = (...keys: string[]) => execFileSync('axe', ['key', ...keys, '--udid', sim], { stdio: 'ignore' });
-  // Edit Profile for `id`, from the picker over the page: the menu's avatar (the toolbar's More), focus on the card
+  // Edit Profile for `id`, from the picker over the page: the sidebar's profile row, focus on the card
   // (axe arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
   // its row closed Settings in the simulator on 2026-11-08 instead of opening Edit Profile.
   async function openEdit(id: string): Promise<boolean> {
     // Play/Pause right after a screen went can be dropped (as in FocusTransitions): again if the
-    // menu did not come.
-    // The old menu is behind the toolbar's More until design stage 6d.
+    // toolbar did not come. The next Play/Pause opens the sidebar, whose profile row shows from the
+    // second profile on, as here.
     for (let i = 0; i < 3; i++) {
       if ((await actOn({ t: 'key', key: 'playpause' }, (text) => text.includes('focus: [toolbar.'), 3000)).text
         .includes('focus: [toolbar.')) break;
     }
-    await actOn({ t: 'press', id: 'toolbar.more' }, (text) => text.includes('[menu.profiles]'));
-    await actOn({ t: 'press', id: 'menu.profiles' }, (text) => text.includes('focus: [profiles.card.'));
+    await actOn({ t: 'key', key: 'playpause' }, (text) => text.includes('[sidebar.profile]'));
+    await actOn({ t: 'press', id: 'sidebar.profile' }, (text) => text.includes('focus: [profiles.card.'));
     for (let i = 0; i < 8 && !(await askOn({ t: 'ui' })).text.includes(`focus: [profiles.card.${id}]`); i++) {
       axe('79');
       await sleep(300);
@@ -818,23 +848,9 @@ if (sim && !quick) {
     return false;
   }
   const notices = () => p.messages.filter((m) => m.t === 'notice').length;
-  // A profile's first launch (and every Guest session) opens on the Siri Remote guide; close it.
-  async function closeGuide() {
-    for (const start = Date.now(); Date.now() - start < 5000;) {
-      const seen = await askOn({ t: 'ui' });
-      if (seen.text.includes('Start Browsing')) {
-        // Until the browser is on top again with focus in it, not only until the guide's text went.
-        await actOn({ t: 'press', label: 'Start Browsing' },
-          (text) => topScreen(text) === 'screen: BrowserViewController' && /^focus: (?!none)/m.test(text));
-        return;
-      }
-      await sleep(250);
-    }
-  }
   const typePIN = (pin: string) => { for (const digit of pin) p.send({ t: 'pin', digit: Number(digit) }); };
 
   let s = await p.until((x) => x.profile?.id === testProfile);
-  await closeGuide();
   const ids = (p.state?.profiles || []).map((entry) => entry.id);
   const keys = new Set((p.state?.profiles || []).flatMap((entry) => Object.keys(entry)));
   check('the state names the active profile and lists the profiles, Guest last, by name and picture only',
@@ -922,7 +938,6 @@ if (sim && !quick) {
   s = await p.until((x) => x.profile?.guest === true, 15000);
   check('Guest opens from the phone, named by the TV', !!s && !!s.profile?.name && notices() === before,
     JSON.stringify(p.state?.profile));
-  await closeGuide();
   p.send({ t: 'profile', id: 'nope0000' });
   const gone = await p.next((m) => m.t === 'notice' && m.code === 'profile-gone', 4000);
   check('a profile the TV does not have is answered as gone', !!gone);

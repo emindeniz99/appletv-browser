@@ -64,29 +64,31 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
-    /// The menu's avatar opens the picker over the page; a card opens that profile, whose own
-    /// avatar the menu then shows; Menu on the picker goes back to the page unchanged.
+    /// The sidebar's profile row (from the second profile on) opens the picker over the page; a card
+    /// opens that profile, which the row then names; Back on the picker changes nothing.
     @MainActor
     func testPickerSwitchesProfiles() {
         // Makes sure the alpha profile exists.
         launch(profile: Self.alpha).terminate()
         let app = launch(profile: "default", page: "/find")
-        openMenu(app)
-        let before = app.buttons["menu.profiles"].label
+        ToolbarPath.openSidebar(app)
+        let row = app.buttons["sidebar.profile"]
+        let before = row.label
         XCTAssertTrue(before.contains("Me"), before)
-        choose(app, "menu.profiles")
+        ToolbarPath.chooseInSidebar(app, row)
         expectFocus(app, on: "profiles.card.default", "the picker, on the open profile")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: Self.surface, "the page after Menu on the picker")
+        if ToolbarPath.waitForSidebar(app, timeout: 2) { XCUIRemote.shared.press(.playPause) }
+        expectFocus(app, on: Self.surface, "the page after Back on the picker")
 
-        openMenu(app)
-        choose(app, "menu.profiles")
+        ToolbarPath.openSidebar(app)
+        ToolbarPath.chooseInSidebar(app, app.buttons["sidebar.profile"])
         expectFocus(app, on: "profiles.card.default", "the picker again")
         choose(app, "profiles.card.\(Self.alpha)")
         expectFocus(app, onAnyOf: ["start.first", Self.surface], "the alpha profile's first screen", timeout: 15)
-        openMenu(app, focus: nil)
-        let after = app.buttons["menu.profiles"].label
-        XCTAssertTrue(after != before && after.contains("Test aaaa"), "the menu shows another profile: \(after)")
+        ToolbarPath.openSidebar(app)
+        let after = app.buttons["sidebar.profile"].label
+        XCTAssertTrue(after != before && after.contains("Test aaaa"), "the sidebar shows another profile: \(after)")
         app.terminate()
     }
 
@@ -100,8 +102,7 @@ nonisolated final class ProfileTests: XCTestCase {
         // A new name each run: a profile a failed run left would make the add fail as a duplicate.
         let name = "Del \(Int.random(in: 1000...9999))"
         let app = launch(profile: "default", page: "/find")
-        openMenu(app)
-        choose(app, "menu.settings")
+        ToolbarPath.openSettings(app)
         openSettingsPage(app, "Profiles")
         let add = app.buttons["settings.addProfile"].firstMatch
         XCTAssertTrue(
@@ -171,8 +172,7 @@ nonisolated final class ProfileTests: XCTestCase {
     func testPINLocksAndUnlocks() {
         let lock = ["-WBProfileLockSeconds", "2"]
         let app = launch(profile: Self.beta, page: "/find", arguments: lock)
-        openMenu(app)
-        choose(app, "menu.settings")
+        ToolbarPath.openSettings(app)
         openSettingsPage(app, "Profiles")
         let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.beta)'")
         XCTAssertTrue(pressDown(app, until: row, presses: 60), "the beta profile is not in Settings")
@@ -206,8 +206,7 @@ nonisolated final class ProfileTests: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the right PIN", timeout: 10)
 
         // Remove the PIN again, so other tests open the profile without it.
-        openMenu(app)
-        choose(app, "menu.settings")
+        ToolbarPath.openSettings(app)
         openSettingsPage(app, "Profiles")
         XCTAssertTrue(pressDown(app, until: row, presses: 60))
         XCUIRemote.shared.press(.select)
@@ -234,8 +233,7 @@ nonisolated final class ProfileTests: XCTestCase {
         }
         let app = launch(profile: Self.gamma, page: "/find")
         expectFocus(app, on: Self.surface, "the test profile's page", timeout: 10)
-        openMenu(app)
-        choose(app, "menu.settings")
+        ToolbarPath.openSettings(app)
         openSettingsPage(app, "Profiles")
         let row = NSPredicate(
             format: "hasFocus == true AND label CONTAINS 'Test \(Self.gamma)'")
@@ -268,11 +266,12 @@ nonisolated final class ProfileTests: XCTestCase {
     func testGuestLeavesNothing() {
         var app = launch(profile: "guest", page: "/profile-data?set=guest")
         expectReport(where: "Guest wrote its data") { $0["ls"] == "guest" }
-        openMenu(app, focus: nil)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["Private Tab"].exists || app.staticTexts["Private"].exists,
-            "a Guest tab is not private")
-        XCTAssertFalse(app.buttons["menu.toggleBookmark"].isEnabled, "Guest can save favorites")
+        ToolbarPath.raise(app)
+        XCTAssertTrue(app.buttons["toolbar.address"].label.hasPrefix("Private"), "a Guest tab is not private")
+        choose(app, "toolbar.share")
+        let favorite = app.buttons["share.addToFavorites"]
+        XCTAssertTrue(favorite.waitForExistence(timeout: 3), "Share has no Add to Favorites")
+        XCTAssertFalse(favorite.isEnabled, "Guest can save favorites")
         app.terminate()
 
         app = launch(profile: "guest", page: "/profile-data")
@@ -365,13 +364,6 @@ nonisolated final class ProfileTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.3)
         }
         Thread.sleep(forTimeInterval: 1)
-    }
-
-    /// Opens the menu through the toolbar and waits for `focus` (nil: anything in the menu).
-    @MainActor
-    func openMenu(_ app: XCUIApplication, focus: String? = "menu.address") {
-        ToolbarPath.openMenu(app)
-        if let focus { expectFocus(app, on: focus, "the menu") }
     }
 
     @MainActor

@@ -466,6 +466,15 @@ The large one. Four branches, each merged on its own:
   Controls Guide is rewritten, stops opening at first launch and stays in
   Settings; the one-time hint "Press Play/Pause for the toolbar" replaces
   it. The temporary button goes.
+  *As built (branch `feat/design-stage6d`):* every button of the old menu
+  has the home the table above gives it, with two additions the table
+  only named: Phone Remote's code is Settings > Phone Remote > Pair a
+  Phone (it turns the remote on), and Send to Phone with no phone
+  connected opens that screen instead of a toast. Tab History, opened from
+  the toolbar's Back held, now sends focus to the page when a page is
+  chosen or Play/Pause pressed, as Bookmarks and History do. Scroll mode
+  is reached only from Settings > Switch Modes With > Double Click. Where each button went:
+  [`engine.md`](../engine.md#the-old-menu-and-where-its-buttons-went).
 
 - **Files.** `Browser/Browser/BrowserViewController.swift`
   (`handlePlayPause`, `handlePlayPauseHold`, the Back chain in
@@ -755,7 +764,8 @@ default. This replaces the pass mark above.
 - **One decision after the trial.** The owner gets one row per site
   (works, needs the pointer, fixed) and decides once whether smart focus
   stays the default. The current modes leave the code only after that
-  decision.
+  decision. Decided 2026-11-15: smart focus stays the default; Pointer and
+  Click Only stay as choices (held Select, Pointer Mode).
 - **No setting for it.** Putting the pointer back as the default is a
   one-line change in the code.
 - **The automatic fit is per page now** (owner, 2026-11-14). A page too

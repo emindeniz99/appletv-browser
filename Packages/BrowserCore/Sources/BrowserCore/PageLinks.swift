@@ -132,6 +132,10 @@ extension PageFunctions {
     /// 6,000 elements are looked at, so a long page costs about the same as a short one; a
     /// `display: none` subtree counts as one, since it draws nothing (a hidden menu of thousands
     /// of items used up the budget before the content, owner's trial, 2026-11-14).
+    ///
+    /// Each item has a kind (`k`): "f" a field, "l" a link, "m" a player (a `<video>` or
+    /// `<audio controls>`, a box that clicks and holds a `<video>`, or a play surface), "b"
+    /// anything else. `af: 1` marks the element with `autofocus` or the document's focus.
     public static let linkTargets = """
         function(win, strong, weak, framePath) {
           var doc = win.document, vw = win.innerWidth || 0, vh = win.innerHeight || 0;
@@ -301,6 +305,10 @@ extension PageFunctions {
               if (c === 'gone') { continue; }
               if (c) { m.o = 1; }
               m.k = kind(el, tag);
+              // A player: a box that clicks and holds a <video> (its picture under its own layers).
+              if (m.k === 'b' && !isStrong && el.querySelector && el.querySelector('video')) { m.k = 'm'; }
+              // The element the page asked to have focus first: where the ring starts in a modal.
+              if (attr(el, 'autofocus') !== null || (el.ownerDocument && el.ownerDocument.activeElement === el)) { m.af = 1; }
               if (big) { bigs.push({m: m, el: el}); continue; }
               items.push(m);
               els.push(el);
@@ -323,29 +331,8 @@ extension PageFunctions {
             for (var k = 0; k < list.length; k++) { if (list[k] !== a && within(a, list[k])) { return true; } }
             return false;
           }
-          // The modal on screen, if any: an open modal <dialog> (the rest of the page is inert), else
-          // the nearest fixed element round the screen's middle that covers 85% of the screen (a
-          // dialog's layer), or a third of it clear of every edge (a dialog's panel; a sheet
-          // fixed to the bottom edge, such as a large cookie bar, is not one). Hit-tested, so a layer the page draws under its content
-          // (a fixed background) is not taken; one that lets clicks through still is, by what
-          // the middle hit inside it.
-          function modalLayer() {
-            var dlg = null;
-            try { dlg = doc.querySelector ? doc.querySelector('dialog:modal') : null; } catch (err) { dlg = null; }
-            if (dlg) { return {el: dlg, sure: true}; }
-            var hit = null;
-            try { hit = doc.elementFromPoint(vw / 2, vh / 2); } catch (err) { hit = null; }
-            for (var p = hit, d = 0; p && d < 64; p = parentOf(p), d++) {
-              var ps = style(p);
-              if (!ps || ps.position !== 'fixed') { continue; }
-              var r = p.getBoundingClientRect();
-              var w0 = Math.min(r.right, vw) - Math.max(r.left, 0), h0 = Math.min(r.bottom, vh) - Math.max(r.top, 0);
-              var area = w0 > 0 && h0 > 0 ? w0 * h0 : 0;
-              var floats = r.left > 1 && r.top > 1 && r.right < vw - 1 && r.bottom < vh - 1;
-              if (area >= vw * vh * 0.85 || (floats && area >= vw * vh / 3)) { return {el: p, sure: false}; }
-            }
-            return null;
-          }
+          // The modal on screen, if any (`linkModal`).
+          function modalLayer() { return (\(linkModal))(doc, vw, vh); }
           walk(doc, win, 0, 0, 1, 0);
           // An element larger than 60% of the screen that holds other targets is a page wrapper
           // with a click handler, and stays out; one that holds none is a play surface (a poster
@@ -354,6 +341,7 @@ extension PageFunctions {
           for (var g = 0; g < bigs.length; g++) {
             var gel = bigs[g].el;
             if (holdsAny(gel, els) || holdsAny(gel, bigEls) || holdsAny(gel, frameEls)) { continue; }
+            bigs[g].m.k = 'm';
             items.push(bigs[g].m);
             els.push(gel);
           }
@@ -369,6 +357,103 @@ extension PageFunctions {
             items = keptItems; els = keptEls; frames = keptFrames;
           }
           return {vw: vw, vh: vh, items: items, els: els, frames: frames};
+        }
+        """
+
+    /// `function(window, items, els, focus, base) -> number`: the bookkeeping for Select's hover
+    /// (`LinkHover`), run on each `linkTargets` answer (`items`, with `els` one element per item).
+    /// With `base` true, just before the hover, `els` are kept on `window` as what was there and
+    /// `focus`, the ring's element, as the hover's trigger. On every later answer, an item whose
+    /// element was not there gets `a: 1`: the targets the hover brought out, a menu's items and a
+    /// nested menu's too. Answers the trigger's index in `els`, or -1. Nothing is marked before
+    /// the first `base`; the next one starts again.
+    public static let linkHoverMarks = """
+        function(win, items, els, focus, base) {
+          if (base) { win.__wbHoverBase = new WeakSet(els); win.__wbHoverTrigger = focus || null; }
+          var before = win.__wbHoverBase;
+          if (!base && before) {
+            for (var i = 0; i < els.length; i++) { if (!before.has(els[i])) { items[i].a = 1; } }
+          }
+          return win.__wbHoverTrigger ? els.indexOf(win.__wbHoverTrigger) : -1;
+        }
+        """
+
+    /// `function(document, vw, vh) -> {el, sure} | null`: the modal on screen, if any: an open
+    /// modal `<dialog>` (`sure`: the rest of the page is inert), else the nearest fixed element
+    /// round the screen's middle that covers 85% of the screen (a dialog's layer), or a third of
+    /// it clear of every edge (a dialog's panel; a sheet fixed to the bottom edge, such as a large
+    /// cookie bar, is not one). Hit-tested, so a layer the page draws under its content (a fixed
+    /// background) is not taken; one that lets clicks through still is, by what the middle hit
+    /// inside it. A fixed layer counts only when it holds something to reach, which the caller
+    /// checks (`linkTargets`, `linkOutsideModal`).
+    public static let linkModal = """
+        function(doc, vw, vh) {
+          function parentOf(el) {
+            var p = el.assignedSlot || el.parentNode;
+            if (p && p.nodeType === 11) { p = p.host || null; }
+            return p && p.nodeType === 1 ? p : null;
+          }
+          function style(el) {
+            try { var v = el.ownerDocument && el.ownerDocument.defaultView; return v ? v.getComputedStyle(el) : null; } catch (err) { return null; }
+          }
+          var dlg = null;
+          try { dlg = doc.querySelector ? doc.querySelector('dialog:modal') : null; } catch (err) { dlg = null; }
+          if (dlg) { return {el: dlg, sure: true}; }
+          var hit = null;
+          try { hit = doc.elementFromPoint(vw / 2, vh / 2); } catch (err) { hit = null; }
+          for (var p = hit, d = 0; p && d < 64; p = parentOf(p), d++) {
+            var ps = style(p);
+            if (!ps || ps.position !== 'fixed') { continue; }
+            var r = p.getBoundingClientRect();
+            var w0 = Math.min(r.right, vw) - Math.max(r.left, 0), h0 = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+            var area = w0 > 0 && h0 > 0 ? w0 * h0 : 0;
+            var floats = r.left > 1 && r.top > 1 && r.right < vw - 1 && r.bottom < vh - 1;
+            if (area >= vw * vh * 0.85 || (floats && area >= vw * vh / 3)) { return {el: p, sure: false}; }
+          }
+          return null;
+        }
+        """
+
+    /// `function(window, element, strong) -> bool`: whether a modal is on screen in `window`
+    /// (`linkModal`; a fixed layer only when it holds an element matching `strong`) and
+    /// `element`, the ring's, lies outside it, through shadow roots and out of same-origin
+    /// frames. A popup that opens after the ring has landed then covers the ring's element.
+    public static let linkOutsideModal = """
+        function(win, el, strong) {
+          var doc = win.document, m = (\(linkModal))(doc, win.innerWidth || 0, win.innerHeight || 0);
+          if (!m) { return false; }
+          if (!m.sure) {
+            var any = null;
+            try { any = m.el.querySelector(strong); } catch (err) { any = null; }
+            if (!any) { return false; }
+          }
+          for (var p = el, d = 0; p && d < 256; d++) {
+            if (p === m.el) { return false; }
+            var q = p.assignedSlot || p.parentNode;
+            if (q && q.nodeType === 11) { q = q.host || null; }
+            if (q && q.nodeType === 9) {
+              var fv = q.defaultView;
+              try { q = q !== doc && fv ? fv.frameElement : null; } catch (err) { q = null; }
+            }
+            p = q;
+          }
+          return true;
+        }
+        """
+
+    /// `function(element) -> string`: a name for a player the ring is on that has none of its own
+    /// (`linkName`): the title of the frame it is in, else the `aria-label` or `title` of its
+    /// `<video>` (itself or inside it), else '' (the browser then says "Video").
+    public static let playerName = """
+        function(el) {
+          function clean(s) { return String(s || '').replace(/\\s+/g, ' ').trim(); }
+          var doc = el.ownerDocument, view = doc && doc.defaultView, name = '';
+          try { if (view && view.top !== view) { name = clean(doc.title); } } catch (err) { name = ''; }
+          if (!name) {
+            var v = el.tagName === 'VIDEO' ? el : (el.querySelector ? el.querySelector('video') : null);
+            if (v && v.getAttribute) { name = clean(v.getAttribute('aria-label')) || clean(v.getAttribute('title')); }
+          }
+          return name.slice(0, 80);
         }
         """
 

@@ -540,13 +540,13 @@ private final class Received: Sendable {
             defer { server.stop() }
             let (client, challenge) = try await pair(port: port)
             client.send(frame(["t": "ui"], challenge: challenge, counter: 1))
-            client.send(frame(["t": "press", "id": "menu.settings"], challenge: challenge, counter: 2))
+            client.send(frame(["t": "press", "id": "sidebar.settings"], challenge: challenge, counter: 2))
             client.send(frame(["t": "c"], challenge: challenge, counter: 3))
             let commands = await waitFor(received) { $0.last == .click }
             if access {
                 #expect(
                     commands == [
-                        .agent(.ui(all: false)), .agent(.press(.identifier("menu.settings"), index: 0)), .click,
+                        .agent(.ui(all: false)), .agent(.press(.identifier("sidebar.settings"), index: 0)), .click,
                     ])
             } else {
                 #expect(commands == [.click], "an ordinary pairing gets nothing but its own commands")

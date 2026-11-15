@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Records the menu in a simulator while focus moves, and fails on a frame where buttons
+"""Records the toolbar in a simulator while focus moves, and fails on a frame where buttons
 that do not have focus show as white tiles.
 
-Two glitches this catches (docs/bugs/2026-11-08-menu-flash.md, "Menu buttons flashed white"):
+Two glitches this catches (docs/bugs/2026-11-08-menu-flash.md, "Menu buttons flashed white", found
+on the old Play/Pause menu, which design stage 6d removed):
 
 - a row whose other buttons light up white for a moment as focus moves (more than two bright
   tiles in one frame: the button losing focus and the one gaining it are the only ones that
@@ -10,15 +11,13 @@ Two glitches this catches (docs/bugs/2026-11-08-menu-flash.md, "Menu buttons fla
 - a blank white tile: a light button with no dark label on it, the button focus just left
   when its label turned white before its glass did.
 
-Both are found on the video alone, without the buttons' positions, so the menu may scroll.
-
-With --toolbar it watches the toolbar (design stage 6a) instead: over the start page, whose
+Both are found on the video alone, without the buttons' positions. Over the start page, whose
 dark backdrop shows any white, focus sweeps along the toolbar's row of 66-point controls, and
 only the toolbar's band of the screen is read.
 
-usage: python3 -I scripts/ui/menu-flash.py <sim-udid> [--page URL] [--toolbar] [--out DIR] [--keep]
+usage: python3 -I scripts/ui/menu-flash.py <sim-udid> [--page URL] [--out DIR] [--keep]
 
-Needs the app installed in that simulator, axe, ffmpeg and ffprobe, and the test server
+Needs the app installed in that simulator, axe, ffmpeg and ffprobe, and with --page the test server
 (`mise run test-server -- --port 8200`). Standard library only.
 """
 
@@ -35,18 +34,16 @@ import urllib.request
 BUNDLE = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bundle-id.sh")],
                         capture_output=True, text=True, check=True).stdout.strip()
 # axe keycodes for the Siri Remote (docs/testing.md).
-SELECT_PLAY, RIGHT, LEFT, DOWN, UP = 44, 79, 80, 81, 82
+SELECT_PLAY, RIGHT, LEFT = 44, 79, 80
 # Frames are scaled to 480 x 270, 4 points a pixel.
 W, H, SCALE = 480, 270, 4
 BRIGHT = 170
 # The focused glass is about 204 in the simulator's recording.
 WHITE = 190
-# What a button is, in points: the menu's (wider than 120 and narrower than 200, so the tab
-# thumbnail and the address bar are left out, at least 72 high), and where on screen to look.
-# `--toolbar` sets the toolbar's: 56 to 100 wide (its 66-point controls, focused or not), and
-# only its band, under the safe area's top and above the focused control's name.
-BUTTON = {"width": (120, 200), "height": 72, "area": 400, "band": (0, 1080)}
-TOOLBAR_BUTTON = {"width": (56, 100), "height": 56, "area": 120, "band": (40, 170)}
+# What a button is, in points: the toolbar's 66-point controls, focused or not (56 to 100 wide), and
+# where on screen to look: only its band, under the safe area's top and above the focused control's
+# name.
+BUTTON = {"width": (56, 100), "height": 56, "area": 120, "band": (40, 170)}
 
 
 def key(udid, code, pause, hold=None):
@@ -55,7 +52,7 @@ def key(udid, code, pause, hold=None):
     time.sleep(pause)
 
 
-def toolbar_presses(udid):
+def presses(udid):
     """Quick sweeps along the toolbar, both ways, after pauses."""
     for _ in range(4):
         for code in (RIGHT, LEFT):
@@ -64,30 +61,9 @@ def toolbar_presses(udid):
             time.sleep(0.5)
 
 
-def presses(udid):
-    """The sequences that showed both glitches on 2026-11-08: quick sweeps along PAGE and
-    LIBRARY after a pause, and Up through the rows while the menu scrolls."""
-    for _ in range(3):  # address bar, TABS, GO, PAGE
-        key(udid, DOWN, 0.6)
-    for row in ("PAGE", "LIBRARY"):
-        for _ in range(3):
-            for code in (RIGHT, LEFT):
-                for _ in range(5):
-                    key(udid, code, 0.15)
-                time.sleep(0.5)
-        if row == "PAGE":
-            key(udid, DOWN, 0.6)
-    for _ in range(2):
-        for _ in range(3):
-            key(udid, DOWN, 0.4)
-        for _ in range(6):
-            key(udid, UP, 0.25)
-
-
 def tiles(frame):
-    """Bright blobs the size of a menu button (wider than 120 and narrower than 200 points,
-    so the tab thumbnail and the address bar are left out), each with its glass's brightness
-    and the share of pixels inside it that stand out from the glass, which is its label."""
+    """Bright blobs the size of a toolbar button (`BUTTON`), each with its glass's brightness and
+    the share of pixels inside it that stand out from the glass, which is its label."""
     seen = bytearray(W * H)
     found = []
     for start in range(W * H):
@@ -150,41 +126,36 @@ def analyse(video):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("udid")
-    parser.add_argument("--page", default="http://127.0.0.1:8200/find")
+    parser.add_argument("--page", help="a page under the toolbar instead of the start page")
     parser.add_argument("--out", default=os.path.join(os.environ.get("WB_WORK_ROOT", "build"), "menu-flash"))
     parser.add_argument("--keep", action="store_true", help="keep the video when nothing is found")
-    parser.add_argument("--toolbar", action="store_true", help="watch the toolbar over the start page")
     args = parser.parse_args()
-    if args.toolbar:
-        BUTTON.update(TOOLBAR_BUTTON)
     for tool in ("axe", "ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             sys.exit(f"{tool} is not on PATH (docs/testing.md, Tools)")
-    try:
-        urllib.request.urlopen(args.page, timeout=3).read()
-    except OSError as error:
-        sys.exit(f"No test server answers at {args.page} ({error}): mise run test-server -- --port 8200")
+    if args.page:
+        try:
+            urllib.request.urlopen(args.page, timeout=3).read()
+        except OSError as error:
+            sys.exit(f"No test server answers at {args.page} ({error}): mise run test-server -- --port 8200")
     os.makedirs(args.out, exist_ok=True)
     video = os.path.join(args.out, f"menu-flash-{time.strftime('%Y%m%d-%H%M%S')}.mp4")
 
     subprocess.run(["xcrun", "simctl", "terminate", args.udid, BUNDLE], capture_output=True)
-    page = [] if args.toolbar else ["-WBOpenURL", args.page]
+    # The start page: its dark backdrop shows any white. `--page` opens a page under it instead.
+    page = ["-WBOpenURL", args.page] if args.page else []
     subprocess.run(
         ["xcrun", "simctl", "launch", args.udid, BUNDLE, "-settings.showHints", "NO",
          "-settings.restoreTabs", "NO"] + page, check=True, capture_output=True)
     time.sleep(5)
-    # Play/Pause raises the toolbar on its address; the old menu is its More's (until 6d).
+    # Play/Pause raises the toolbar on its address.
     key(args.udid, SELECT_PLAY, 1.5, hold=0.15)
-    if not args.toolbar:
-        for _ in range(10):
-            key(args.udid, RIGHT, 0.2)
-        key(args.udid, 40, 1.5, hold=0.15)
     recorder = subprocess.Popen(
         ["xcrun", "simctl", "io", args.udid, "recordVideo", "--codec", "h264", "--force", video],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
     try:
-        (toolbar_presses if args.toolbar else presses)(args.udid)
+        presses(args.udid)
         time.sleep(1)
     finally:
         recorder.send_signal(signal.SIGINT)

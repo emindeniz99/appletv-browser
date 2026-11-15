@@ -1083,24 +1083,21 @@ final class PhoneRemote {
                 browser.dismiss(animated: true)
             }
         case .menu, .menuHold:
-            // Play/Pause: the next step of the toolbar's cycle over the page or the start page; over
-            // the old menu (the toolbar's More, until stage 6d) it closes it. The toolbar is not
-            // presented, so media plays on under it. Over the native player a hold answers busy:
-            // the player keeps Play/Pause, as with the Siri Remote.
+            // Play/Pause: the next step of the toolbar's cycle over the page or the start page. The
+            // toolbar and the sidebar are not presented, so media plays on under them. Over the
+            // native player a hold answers busy: the player keeps Play/Pause, as with the Siri Remote.
             if browser.presentedViewController == nil {
-                if button == .menu { browser.handlePlayPause() } else { browser.openMenuKeepingMedia() }
+                if button == .menu { browser.handlePlayPause() } else { browser.raiseToolbarKeepingMedia() }
             } else if button == .menu, browser.isShowingControlsGuide {
-                // As the Siri Remote's Play/Pause: the guide closes and the menu opens.
+                // As the Siri Remote's Play/Pause: the guide closes, back to Settings.
                 browser.handlePlayPause()
-            } else if let menu = browser.menuController, PhoneScreen.top(of: browser) === menu {
-                browser.dismiss(animated: true)
             } else if button == .menuHold, browser.presentedViewController === browser.nativePlayer?.controller {
                 return notice("busy", to: client)
             }
         case .home:
             whenFree(browser, client) { $0.run(.home) }
         case .tabHistory:
-            // The menu offers Tab History only for a tab with a page; a new tab has no history.
+            // Tab History is only for a tab with a page; a new tab has no history.
             guard browser.currentTab?.url != nil else { return notice("no-page", to: client) }
             whenFree(browser, client) { $0.run(.tabHistory) }
         case .select:

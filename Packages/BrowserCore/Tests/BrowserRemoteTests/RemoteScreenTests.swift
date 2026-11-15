@@ -8,22 +8,24 @@ import Testing
     /// One row per element: `y` steps of 10 are 100 points apart.
     static func frame(_ y: Double) -> AgentSnapshot.Frame { .init(x: 10, y: y * 10, width: 100, height: 50) }
 
-    /// The menu over a normal tab while a private tab ("Secret plans" on private.example) is open
-    /// too: the menu's thumbnails show it.
+    /// A screen over a normal tab while a private tab ("Secret plans" on private.example) is open
+    /// too, and a row names it (the layout of the Play/Pause menu, which went in design stage 6d).
     let menu = AgentSnapshot(
-        screens: ["BrowserViewController", "BrowserMenuView"], page: nil,
+        screens: ["BrowserViewController", "PageMenuView"], page: nil,
         elements: [
             Element(label: "News of the day", traits: [.staticText], frame: frame(0)),
-            Element(identifier: "menu.address", label: "news.example/today", traits: [.button], frame: Self.frame(10)),
+            Element(
+                identifier: "toolbar.address", label: "news.example/today", traits: [.button], frame: Self.frame(10)),
             Element(label: "TABS", traits: [.header, .staticText], frame: frame(20)),
-            Element(identifier: "menu.tab.0", label: "News of the day", traits: [.button], frame: frame(30)),
-            Element(identifier: "menu.tab.1", label: "Secret plans", traits: [.button], frame: frame(40)),
+            Element(identifier: "sidebar.tab", label: "News of the day", traits: [.button], frame: frame(30)),
+            Element(identifier: "sidebar.tab", label: "Secret plans", traits: [.button], frame: frame(40)),
             Element(label: "GO", traits: [.header, .staticText], frame: frame(50)),
             Element(
-                identifier: "menu.back", label: "Back", traits: [.button, .disabled], frame: frame(60), isFocused: true),
+                identifier: "toolbar.back", label: "Back", traits: [.button, .disabled], frame: frame(60),
+                isFocused: true),
             Element(label: "Untitled thing", traits: [.button], frame: frame(70)),
             Element(
-                identifier: "menu.find", label: "Find", value: "typed words", traits: [.searchField], frame: frame(80)),
+                identifier: "page.find", label: "Find", value: "typed words", traits: [.searchField], frame: frame(80)),
             Element(
                 identifier: "settings.darkPages", label: "Dark Pages", value: "1", traits: [.toggle], frame: frame(90)),
         ])
@@ -109,7 +111,8 @@ import Testing
 
     @Test("A header beside a row of taller controls leads that row; rows read top to bottom, left to right")
     func rows() {
-        // The menu: "TABS" is centred beside 130-point thumbnails, so its top is below theirs.
+        // A header centred beside 130-point cards (as the old Play/Pause menu drew TABS): its top is
+        // below theirs.
         let snapshot = AgentSnapshot(
             screens: [], page: nil,
             elements: [
@@ -168,7 +171,7 @@ import Testing
             screens: [], page: nil,
             elements: [
                 Element(
-                    identifier: "menu.find", label: "Find", hint: "Search for typed words", traits: [.searchField],
+                    identifier: "page.find", label: "Find", hint: "Search for typed words", traits: [.searchField],
                     frame: Self.frame(0))
             ])
         let listing = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false)
@@ -185,7 +188,7 @@ import Testing
             elements: [
                 Self.networkChoice,
                 Element(
-                    identifier: "menu.tab.1", label: "Tab 2", hint: "Secret plans", traits: [.button],
+                    identifier: "sidebar.tab", label: "Tab 2", hint: "Secret plans", traits: [.button],
                     frame: Self.frame(10)),
             ])
         let listing = RemoteScreen.listing(of: snapshot, hiding: privateTab, privateOnScreen: false)
@@ -229,14 +232,14 @@ import Testing
                 // Text that happens to read "Delete" is not a button the alert offers.
                 Element(label: "Delete", traits: [.staticText], frame: Self.frame(30)),
                 // A control with an identifier of its own keeps it.
-                Element(identifier: "menu.delete", label: "Delete", traits: [.button], frame: Self.frame(40)),
+                Element(identifier: "library.delete", label: "Delete", traits: [.button], frame: Self.frame(40)),
             ])
         let map = snapshot.identifyAlertButtons(
             [Action(title: "Delete", style: .destructive), Action(title: "Cancel", style: .cancel)], pageWords: false)
         #expect(snapshot.elements.map(\.isDestructive) == [false, false, true, false, false])
         #expect(
             snapshot.elements.map(\.identifier) == [
-                nil, "alert.cancel", "alert.delete.destructive", nil, "menu.delete",
+                nil, "alert.cancel", "alert.delete.destructive", nil, "library.delete",
             ])
         // The press is the action's: the buttons on screen in their order, the actions in theirs.
         #expect(map == [1: 1, 2: 0])

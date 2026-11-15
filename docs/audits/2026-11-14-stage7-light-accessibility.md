@@ -134,9 +134,8 @@ the page menu over a dark page all read correctly.
   **Part A: fixed.**
 - L12 (unreadable, goes with stage 6d). Old Play/Pause menu: white on light
   glass. Do not repair.
-  **Left for part B.** **Part B: not repaired**, as planned: the old menu
-  is still on main and `feat/design-stage6d` deletes it. It is the one
-  file the tokens lint still exempts.
+  **Left for part B.** **Moot:** stage 6d deleted the old menu
+  (`7af21b4`), and with it the tokens lint's last exemption.
 - Not seen in Light: Website Settings for a site, All Tabs with a private
   tab, the narrow sidebar, empty start page and Bookmarks, the phone
   remote QR panel, the toolbar, the reading pill, smart focus (not on main

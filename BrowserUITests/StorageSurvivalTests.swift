@@ -20,16 +20,20 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
     @MainActor
     func testTabsAndHistorySurviveEmptiedCaches() {
         let first = launch(["-settings.restoreTabs", "YES", "-WBOpenURL", server + "/hop?p=survive"])
-        XCTAssertTrue(waitForAddress(first, containing: "p=survive"), "the page did not open")
+        XCTAssertTrue(ToolbarPath.waitForTitle(first, containing: "Hop survive", timeout: 20), "the page did not open")
         // A bookmark and a per-site zoom: preferences, which live in the store too.
-        openMenu(first)
-        choose(first, "menu.toggleBookmark")
+        ToolbarPath.raise(first)
+        choose(first, "toolbar.share")
+        choose(first, "share.addBookmark")
         Thread.sleep(forTimeInterval: 1)
-        openMenu(first)
-        let zoomBefore = first.buttons["menu.zoomReset"].label
-        choose(first, "menu.zoomIn")
+        ToolbarPath.raise(first)
+        choose(first, "toolbar.pageMenu")
+        let level = first.descendants(matching: .any)["page.zoomReset"].firstMatch
+        XCTAssertTrue(level.waitForExistence(timeout: 3), "the page menu did not open")
+        let zoomBefore = level.value as? String ?? ""
+        choose(first, "page.zoomIn")
         Thread.sleep(forTimeInterval: 1)
-        let zoomed = first.buttons["menu.zoomReset"].label
+        let zoomed = level.value as? String ?? ""
         XCTAssertNotEqual(zoomed, zoomBefore, "Zoom In changed nothing")
         XCUIRemote.shared.press(.menu)
         // The store writes 1.5 s after the last change, the session 2 s after the last load.
@@ -37,10 +41,17 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         first.terminate()
 
         let restored = launch(["-settings.restoreTabs", "YES", "-WBTestPurgeCaches", "YES"])
-        XCTAssertTrue(waitForAddress(restored, containing: "p=survive"), "the tab did not come back after the purge")
-        openMenu(restored)
-        XCTAssertEqual(restored.buttons["menu.zoomReset"].label, zoomed, "the site's zoom did not survive the purge")
-        choose(restored, "menu.bookmarks")
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(restored, containing: "Hop survive", timeout: 20),
+            "the tab did not come back after the purge")
+        ToolbarPath.raise(restored)
+        choose(restored, "toolbar.pageMenu")
+        let restoredLevel = restored.descendants(matching: .any)["page.zoomReset"].firstMatch
+        XCTAssertTrue(restoredLevel.waitForExistence(timeout: 3), "the page menu did not open")
+        XCTAssertEqual(restoredLevel.value as? String, zoomed, "the site's zoom did not survive the purge")
+        XCUIRemote.shared.press(.menu)
+        ToolbarPath.openSidebar(restored)
+        ToolbarPath.chooseInSidebar(restored, restored.buttons["sidebar.bookmarks"])
         let bookmark = restored.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Hop survive")).firstMatch
         XCTAssertTrue(bookmark.waitForExistence(timeout: 10), "the bookmark did not survive the purge")
@@ -109,11 +120,6 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         return app
     }
 
-    @MainActor
-    private func openMenu(_ app: XCUIApplication) {
-        ToolbarPath.openMenu(app)
-    }
-
     /// Moves focus to `identifier` with the arrows, then presses it.
     @MainActor
     private func choose(_ app: XCUIApplication, _ identifier: String) {
@@ -131,20 +137,5 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         }
         XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
         XCUIRemote.shared.press(.select)
-    }
-
-    /// Opens the menu to read the page's address until it contains `text`, closing it each time.
-    @MainActor
-    private func waitForAddress(_ app: XCUIApplication, containing text: String, timeout: TimeInterval = 20) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            Thread.sleep(forTimeInterval: 1.5)
-            ToolbarPath.openMenu(app)
-            guard app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) else { continue }
-            let address = app.buttons["menu.address"].label
-            XCUIRemote.shared.press(.menu)
-            if address.contains(text) { return true }
-        } while Date() < deadline
-        return false
     }
 }

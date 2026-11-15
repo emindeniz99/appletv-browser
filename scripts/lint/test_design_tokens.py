@@ -94,11 +94,6 @@ class DesignTokensLintTests(unittest.TestCase):
         ):
             self.assertEqual(check(line + "\n"), [], line)
 
-    def test_the_old_menu_is_exempt_from_the_system_colour_rule_only(self):
-        # Stage 6's last branch deletes the old menu; until then only its system colours are let through.
-        self.assertEqual(check(".foregroundStyle(.white)\n", path="Browser/UI/BrowserMenuView.swift"), [])
-        self.assertEqual(len(check("Color(white: 0.1)\n", path="Browser/UI/BrowserMenuView.swift")), 1)
-
     def test_the_restyled_chrome_is_checked(self):
         # Design stage 7 part B restyled the chrome for Light: a system colour there is a finding again,
         # as the white platter on the white glass (1.02:1) and the black-on-black switch were.

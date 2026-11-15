@@ -6,8 +6,7 @@
 //  1244 × 90 points, centred, its top on the safe area. Leading to trailing: Sidebar, Back,
 //  Forward; the address field with the page menu, the address, the page's offer and Reload; Share,
 //  New Tab and All Tabs (`ToolbarControl`). Icons only; the focused control's name shows under the
-//  toolbar. A control that does not apply is dimmed and focus passes over it. Until stage 6d a More
-//  button after the capsule opens the old Play/Pause menu.
+//  toolbar. A control that does not apply is dimmed and focus passes over it.
 //
 //  It lives in a hosting controller over the page, not presented (`BrowserViewController`), so a
 //  page's media plays on under it. When it shows, and where focus goes, is `ToolbarMachine`.
@@ -75,7 +74,10 @@ struct ToolbarView: View {
 
     @FocusState private var focus: ToolbarControl?
     @State private var frames: [ToolbarControl: CGRect] = [:]
-    /// A held Select on Back or Forward opened Tab History; the press's own end is ignored.
+    /// A held Select on Back or Forward opened Tab History; the press's own end is ignored. It is
+    /// cleared when focus comes back to the toolbar: Tab History usually takes focus before the
+    /// press ends, so the end never reaches the button, and the flag then swallowed the next press
+    /// of Back or Forward (docs/bugs/2026-11-15-toolbar-press-lost-after-held-back.md).
     @State private var heldForHistory = false
 
     private static let space = "toolbar"
@@ -83,13 +85,8 @@ struct ToolbarView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            HStack(spacing: ToolbarGeometry.padding) {
-                capsule
-                // Beside the sidebar the capsule reaches the trailing safe area: the temporary More
-                // would stand past it, so it waits until the sidebar closes (it goes in stage 6d).
-                if model.besideSidebar == nil { more }
-            }
-            .offset(x: model.frame.leading - model.hostLeading, y: ToolbarGeometry.top)
+            capsule
+                .offset(x: model.frame.leading - model.hostLeading, y: ToolbarGeometry.top)
             name
         }
         .coordinateSpace(.named(Self.space))
@@ -98,6 +95,9 @@ struct ToolbarView: View {
         .onChange(of: model.focusRequest) {
             // Asked once focus has entered the host: a request made as it lands elsewhere is dropped.
             Task { @MainActor in focus = model.focusTarget }
+        }
+        .onChange(of: focus) { old, new in
+            if old == nil, new != nil { heldForHistory = false }
         }
         .onChange(of: model.context.isStartPage) {
             // A control that has just been dimmed takes no focus; the address always can.
@@ -146,15 +146,10 @@ struct ToolbarView: View {
         .accessibilityLabel(model.isPrivate ? Text("Toolbar, Private") : Text("Toolbar"))
     }
 
-    /// Over a page the chrome's tint; over the start page untinted, as over every screen of the app's
-    /// own (DESIGN.md, Elevation & Depth): the dark tint on the dark backdrop left the toolbar no
-    /// visible body. Either way with the chrome's edge (`chromeSurface`).
+    /// Over a page the chrome's tint; over the start page `surface-raised-2`, as over every screen of
+    /// the app's own (DESIGN.md, Elevation & Depth): the dark tint on the dark backdrop left the
+    /// toolbar no visible body. Either way with the chrome's edge (`chromeSurface`).
     private var overPage: Bool { !model.context.isStartPage }
-
-    /// The old menu's More, until stage 6d removes it.
-    private var glass: Glass {
-        overPage ? .regular.tint(Theme.color(Theme.chromeTint(isPrivate: model.isPrivate))) : .regular
-    }
 
     /// The address field: a darker well, not a second sheet of glass (DESIGN.md: no glass on glass).
     private var field: some View {
@@ -332,12 +327,6 @@ struct ToolbarView: View {
             .accessibilityAction(named: Text("Close This Tab")) { onAction(.closeTab) }
     }
 
-    /// The old Play/Pause menu, on its own glass after the capsule, until stage 6d removes it.
-    private var more: some View {
-        button(.more, "ellipsis")
-            .glassEffect(glass, in: .circle)
-    }
-
     // MARK: The name
 
     /// The focused control's name, under it, in Caption 1 (DESIGN.md, The toolbar).
@@ -370,7 +359,6 @@ struct ToolbarView: View {
         case .share: "Share"
         case .newTab: "New Tab"
         case .allTabs: "All Tabs"
-        case .more: "Menu"
         }
     }
 }

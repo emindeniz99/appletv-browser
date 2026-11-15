@@ -21,12 +21,23 @@ public struct LinkTargets: Equatable, Sendable {
         public var isHidden: Bool
         /// "f" a field, "m" a player, "l" a link, "b" anything else that clicks.
         public var kind: String
+        /// Not there before Select's last hover in its frame (`PageFunctions.linkHoverMarks`).
+        public var appeared: Bool
+        /// It has `autofocus`, or the page's focus: where the ring starts in a modal.
+        public var isAutofocus: Bool
 
-        public init(rect: CGRect, isHidden: Bool = false, kind: String = "b") {
+        public init(
+            rect: CGRect, isHidden: Bool = false, kind: String = "b", appeared: Bool = false, isAutofocus: Bool = false
+        ) {
             self.rect = rect
             self.isHidden = isHidden
             self.kind = kind
+            self.appeared = appeared
+            self.isAutofocus = isAutofocus
         }
+
+        /// A `<video>`, a box that holds one, or a play surface (`PageFunctions.linkTargets`).
+        public var isPlayer: Bool { kind == "m" }
     }
 
     /// A frame from another origin inside the answering frame: its path (`PageFunctions.framePath`)
@@ -47,19 +58,23 @@ public struct LinkTargets: Equatable, Sendable {
     public var items: [Item]
     /// The index of the element the ring is on, if it is still among `items`.
     public var current: Int?
+    /// The index of the element Select's last hover in this frame was on, if it is among `items`.
+    public var trigger: Int?
     public var frames: [Frame]
 
     public init(
-        viewport: CGSize, scroll: CGPoint = .zero, items: [Item], current: Int? = nil, frames: [Frame] = []
+        viewport: CGSize, scroll: CGPoint = .zero, items: [Item], current: Int? = nil, trigger: Int? = nil,
+        frames: [Frame] = []
     ) {
         self.viewport = viewport
         self.scroll = scroll
         self.items = items
         self.current = current
+        self.trigger = trigger
         self.frames = frames
     }
 
-    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k}], cur, frames: [{path, l, t, w, h}]}`.
+    /// Parses `{vw, vh, sx, sy, items: [{l, t, r, b, o, k, a}], cur, trig, frames: [{path, l, t, w, h}]}`.
     /// Nil for anything else, a `wrongFrame` answer included. Items of no size and frame paths
     /// that are not paths (`FrameClickTarget.isPath`) are dropped.
     public init?(json: String?) {
@@ -78,10 +93,12 @@ public struct LinkTargets: Equatable, Sendable {
             items.append(
                 Item(
                     rect: rect, isHidden: Self.number(raw["o"]).map { $0 != 0 } ?? false,
-                    kind: raw["k"] as? String ?? "b"))
+                    kind: raw["k"] as? String ?? "b", appeared: Self.number(raw["a"]).map { $0 != 0 } ?? false,
+                    isAutofocus: Self.number(raw["af"]).map { $0 != 0 } ?? false))
         }
         self.items = items
         current = Self.number(object["cur"]).flatMap { indexes[Int($0)] }
+        trigger = Self.number(object["trig"]).flatMap { indexes[Int($0)] }
         frames = (object["frames"] as? [[String: Any]] ?? []).compactMap { raw in
             guard let path = raw["path"] as? String, FrameClickTarget.isPath(path),
                 let left = Self.number(raw["l"]), let top = Self.number(raw["t"]),
@@ -127,19 +144,25 @@ public struct LinkReveal: Equatable, Sendable {
     /// The element's corner as a share of its box's shorter side (`PageFunctions.linkCorner`),
     /// nil when the answer had none.
     public var cornerShare: CGFloat?
+    /// The element is a player (`LinkTargets.Item.isPlayer`): with no name it reads "Video".
+    public var isPlayer: Bool
+    /// A modal is on screen and the element lies outside it (`PageFunctions.linkOutsideModal`).
+    public var isOutsideModal: Bool
 
     public init(
         rect: CGRect, scroll: CGPoint = .zero, viewportWidth: CGFloat = 0, name: String = "",
-        cornerShare: CGFloat? = nil
+        cornerShare: CGFloat? = nil, isPlayer: Bool = false, isOutsideModal: Bool = false
     ) {
         self.rect = rect
         self.scroll = scroll
         self.viewportWidth = viewportWidth
         self.name = name
         self.cornerShare = cornerShare
+        self.isPlayer = isPlayer
+        self.isOutsideModal = isOutsideModal
     }
 
-    /// Parses `{l, t, r, b, sx, sy, vw, n, rr}`; nil for an empty answer (the element is gone).
+    /// Parses `{l, t, r, b, sx, sy, vw, n, rr, m, out}`; nil for an empty answer (the element is gone).
     public init?(json: String?) {
         guard let data = json?.data(using: .utf8),
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -155,5 +178,7 @@ public struct LinkReveal: Equatable, Sendable {
         cornerShare = (object["rr"] as? NSNumber).map { CGFloat($0.doubleValue) }.flatMap {
             $0.isFinite && $0 >= 0 ? min($0, 0.5) : nil
         }
+        isPlayer = (object["m"] as? NSNumber)?.boolValue ?? false
+        isOutsideModal = (object["out"] as? NSNumber)?.boolValue ?? false
     }
 }

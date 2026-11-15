@@ -171,7 +171,7 @@ Record the tvOS build (Settings > General > About) with every result.
     Picture in Picture supported`, `Picture in Picture started`, `… back
     full screen` and `… closed`. Also note what a Play/Pause press and a
     held Play/Pause do on a page while the small window plays (does the
-    small window pause, does the menu open?), and whether the TV goes to
+    small window pause, does the toolbar come up?), and whether the TV goes to
     the screen saver while only the small window plays.
 14a. **Picture in Picture ended by the browser.** Use a profile with a PIN
     and Lock After at 5 minutes. Start the small window as in 14, press the
@@ -241,7 +241,7 @@ Record the tvOS build (Settings > General > About) with every result.
 19. **iPhone keyboard and dictation.** In the address bar and in page 8's
     prompt, type from the iPhone's keyboard notification and dictate with
     the remote's microphone button.
-20. **VoiceOver.** Turn it on (Settings > Accessibility): the menu buttons,
+20. **VoiceOver.** Turn it on (Settings > Accessibility): the toolbar's controls, the sidebar's rows,
     the browsing surface ("page, mode, how to move the pointer"), the
     status capsule, Settings rows and the Accent Color list read sensibly;
     toasts are announced.
@@ -585,6 +585,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     and the list back afterwards, on either TV. On a TV with a second TV
     user, switch user: that user's profiles get nothing of the first
     user's iCloud copy.
+65. **The first page's hint and the guide** (design stage 6d). In a new
+    test profile, open a page: "Press Play/Pause for the toolbar" shows at
+    the foot for 6 s and reads from the couch; a second page and a relaunch
+    show it no more. No Remote Controls Guide opens at the profile's first
+    launch. Settings > Siri Remote > Remote Controls Guide fits the screen
+    in English and Turkish, and Play/Pause on it raises the toolbar.
+    Settings > Phone Remote > Pair a Phone shows the code; Share > Send to
+    Phone with no phone connected opens the same screen. Delete the test
+    profile afterwards.
 
 ## Results
 

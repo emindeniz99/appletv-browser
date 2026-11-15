@@ -453,9 +453,9 @@ final class ToastView: UIView {
         layer.cornerRadius = bounds.height / 2
     }
 
-    /// One at a time, for `MotionToken.toastVisible` (DESIGN.md, Dialogs, toasts, errors).
-    func show(_ text: String) {
-        let duration = MotionToken.toastVisible.value
+    /// One at a time, for `MotionToken.toastVisible` (DESIGN.md, Dialogs, toasts, errors); a
+    /// one-time hint asks for `MotionToken.hintVisible`.
+    func show(_ text: String, for duration: Double = MotionToken.toastVisible.value) {
         label.text = text
         // The toast never takes focus, so VoiceOver hears it as an announcement.
         if UIAccessibility.isVoiceOverRunning {

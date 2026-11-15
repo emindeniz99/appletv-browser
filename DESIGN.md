@@ -577,7 +577,8 @@ The canvas is 1920 × 1080 points.
 
 - **Safe area: 60 pt top and bottom, 80 pt left and right.** Nothing you
   must read or focus sits outside it. Backdrops and the web page bleed to
-  the edge. Today the menu's address bar runs from x 42 to 1878.
+  the edge. The old Play/Pause menu's address bar ran from x 42 to 1878
+  (the menu went in stage 6d).
 - **Grid: 40 pt between columns, 100 pt between shelves.** The 100 points
   leave room for a focused card to grow and for the shelf title.
 - **Column widths** (Apple's, for 1760 pt of content): 2 columns 860,
@@ -1213,7 +1214,9 @@ gets.
 - **One decision after the trial.** The owner gets one row per site
   (works, needs the pointer, fixed) and decides once whether smart focus
   stays the default. Putting the pointer back is a one-line change in the
-  code, not a setting.
+  code, not a setting. Decided after two rounds of the trial: smart focus
+  stays the default, and Pointer and Click Only stay as the choices above
+  (owner, 2026-11-15).
 
 - **A swipe or an arrow moves focus to the next link, button, field or
   video in that direction.** When nothing is on screen that way, the page
@@ -1221,12 +1224,27 @@ gets.
 - **Select acts only on what is highlighted** (owner's trial, 2026-11-14).
   With no highlight on screen, Select brings the highlight back and clicks
   nothing.
+- **A hover menu opens on Select, not on focus** (owner, 2026-11-15). The
+  highlight passing a navigation link does not open its menu, so Down
+  passes the bar in one press. Select on it opens the menu and clicks
+  nothing; Down then enters the menu, and leaving the link and its menu
+  closes it. A second Select clicks the link. A link whose hover opens
+  nothing clicks on the first Select, about a quarter of a second later than
+  before.
+  Reason: tvOS menus open on Select; WebKit on iOS treats a tap on an
+  element whose hover changes the page the same way.
 - **A dialog keeps the highlight.** While a modal covers the page, the
   arrows move only among the modal's own controls, its close button
-  included, even when the button sits inside a larger link.
+  included, even when the button sits inside a larger link. A popup that
+  opens after the page loaded takes the highlight at once, onto its
+  default button, else its first.
 - **A player is one stop.** A play poster, a player in a frame and a video
   under its own controls are each one element for the highlight, and
-  Select starts it.
+  Select starts it. Down from links over a player's picture stops on the
+  player first. A player without a name is read as "Video". When Select
+  replaces a poster with its player, or shows the player's controls, the
+  highlight moves onto the player or its play button, so the next Select
+  plays (second trial, 2026-11-15).
 - **No mode is shown.** There is no mode name on screen and no toast for
   the default.
 - **The highlight slides** from one element to the next and takes its
@@ -1472,9 +1490,8 @@ Built in stage 1.
   reason, in `scripts/lint/design-tokens.allow`.
 - Since design stage 7 part A the same lint fails on a system colour:
   `.secondary`, `.tertiary`, `.white`, `.black` and the named hues, bare or
-  as `Color.` and `UIColor.`. Since part B the chrome is checked too; only
-  the old menu, which stage 6's last branch deletes, is exempt
-  (`PART_B_FILES` in the script). The uses that stay (a QR code's white, a
+  as `Color.` and `UIColor.`. Since part B every file is checked, the
+  chrome too. The uses that stay (a QR code's white, a
   web page's own background, subtitles' black outline, the pointer's
   shadows) are in the allow list with their reasons.
 - **Design Options (TEMPORARY)**: `DesignOptions` in BrowserCore, three

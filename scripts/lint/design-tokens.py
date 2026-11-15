@@ -20,9 +20,6 @@ A `Form` section's `header:` or `footer:` must wrap its content in `FormNote`, w
 `secondary`: the system's grey there is 2.6:1 in Dark (design stage 7 review). A section titled by a
 string (`Section("Runs On")`) fails too: its title is drawn in the same grey.
 
-The chrome that design stage 7 part B restyles once stage 6 ends is exempt from the system-colour
-rule only (`PART_B_FILES`); each file leaves that list as part B reaches it.
-
 `Browser/UI/TVDialog.swift` is exempt as a whole: it imitates the system alert's own sizes and is
 shown only when the real alert cannot be used (DESIGN.md, Tokens in code). A use that must stay
 elsewhere goes into design-tokens.allow, one line each, `path | the line, trimmed`, with the reason
@@ -39,11 +36,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOW = pathlib.Path(__file__).with_name("design-tokens.allow")
 SCANNED = ("Browser", "TopShelf")
 EXEMPT_FILES = {"Browser/UI/TVDialog.swift"}
-# Design stage 7 part B: the old menu, which stage 6's last branch deletes; the chrome left this list
-# as part B restyled it.
-PART_B_FILES = {
-    "Browser/UI/BrowserMenuView.swift",
-}
 
 COLOR_LITERAL = re.compile(
     r"\b(?:Color|UIColor)\s*\(\s*(?:\.\w+\s*,\s*)?(?:red|white|hue|displayP3Red)\s*:\s*[-+]?[0-9.]")
@@ -87,18 +79,15 @@ def findings_in(relative: str, text: str) -> list[tuple[str, int, str, str]]:
     if relative in EXEMPT_FILES:
         return []
     found = []
-    if relative not in PART_B_FILES:
-        code_text = "\n".join(code(line) for line in text.splitlines())
-        lines = text.splitlines()
-        for match in FORM_NOTE.finditer(code_text):
-            number = code_text.count("\n", 0, match.start()) + 1
-            found.append((relative, number, lines[number - 1].strip(), FORM_NOTE_WHY))
+    code_text = "\n".join(code(line) for line in text.splitlines())
+    lines = text.splitlines()
+    for match in FORM_NOTE.finditer(code_text):
+        number = code_text.count("\n", 0, match.start()) + 1
+        found.append((relative, number, lines[number - 1].strip(), FORM_NOTE_WHY))
     for number, line in enumerate(text.splitlines(), 1):
         stripped = code(line)
         for pattern, why in WHY:
             if pattern is SYSTEM_COLOR:
-                if relative in PART_B_FILES:
-                    continue
                 checked = TOKEN_READ.sub("", stripped)
             else:
                 checked = stripped

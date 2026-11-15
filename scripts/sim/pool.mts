@@ -18,6 +18,11 @@
 // while the Mac has at least half its memory available (kern.memorystatus_level). Booting a
 // shut-down one costs about as much as creating a new one (10 to 20 s to an app that launches);
 // a booted one is ready in 1 to 5 s, but holds 1 to 2 GB while idle, so never more than one.
+//
+// A booted Apple TV simulator sometimes stops taking `axe key` presses until it reboots while the
+// agent channel still works (docs/bugs/2026-11-15-sim-stops-taking-key-presses.md). A claim of one
+// presses Down (then Up) in the Settings app, which needs none of ours, and reboots the simulator
+// when the screen did not change.
 
 import { spawnSync } from 'node:child_process';
 
@@ -53,6 +58,11 @@ const defaultTtl = 3 * 60 * 60;
 /** The least kern.memorystatus_level (percent of memory available) at which a released Apple TV
  * simulator stays booted. */
 const keepBootedAtLevel = 50;
+/** tvOS's own Settings app: the claim's key check runs in it, so it needs none of ours. */
+const settingsBundle = 'com.apple.TVSettings';
+/** HID keycodes for `axe key`: Down, then Up. */
+const keyDown = '81';
+const keyUp = '82';
 
 export type Result = { status: number; stdout: string; stderr: string };
 export type Tools = {
@@ -72,7 +82,8 @@ export class Pool {
     private readonly tools: Tools,
   ) {}
 
-  /** Boots a free simulator of `kind`, or the one this token already holds, and returns its UDID. */
+  /** Boots a free simulator of `kind`, or the one this token already holds, and returns its UDID. A
+   * simulator that does not take key presses is rebooted first (see the top). */
   async claim(kind: Kind, reason: string, ttl = defaultTtl, wait = true): Promise<string> {
     for (const name of pool[kind]) {
       if (this.mine(name, reason, ttl)) return this.ready(kind, name, true);
@@ -153,7 +164,7 @@ export class Pool {
     return this.devlock('acquire', lock(name), reason, String(ttl)).status === 0;
   }
 
-  private ready(kind: Kind, name: string, renewal: boolean): string {
+  private async ready(kind: Kind, name: string, renewal: boolean): Promise<string> {
     try {
       let sim = this.find(name);
       if (!sim) {
@@ -166,13 +177,72 @@ export class Pool {
       // A holder that never released (its session ended) left its apps behind.
       if (!renewal) this.clean(sim.udid);
       // Its own phone-remote ports for every launch (an erase forgets them, so each claim writes them).
-      this.xcrun('simctl', 'spawn', sim.udid, 'defaults', 'write', '-g', 'WBRemotePortBase', '-int', String(portBases[name]));
+      const writePorts = () =>
+        this.xcrun('simctl', 'spawn', sim.udid, 'defaults', 'write', '-g', 'WBRemotePortBase', '-int', String(portBases[name]));
+      writePorts();
+      // A renewal keeps what its holder is running: the check would put Settings in front of it.
+      const keysWork = !renewal && kind === 'tv' ? await this.takesKeyPresses(sim) : true;
+      if (!renewal && kind === 'tv' && keysWork) this.tools.log(`${name} takes key presses`);
+      if (!keysWork) {
+        this.tools.log(`${name} does not take key presses: rebooting it (docs/bugs/2026-11-15-sim-stops-taking-key-presses.md)`);
+        this.xcrun('simctl', 'shutdown', sim.udid);
+        this.slim({ ...sim, state: 'Shutdown' }, slimProfiles[kind]);
+        this.xcrun('simctl', 'bootstatus', sim.udid, '-b');
+        writePorts();
+        this.tools.log(
+          (await this.takesKeyPresses(sim))
+            ? `${name} takes key presses again`
+            : `${name} still does not take key presses after a reboot: \`mise run sim -- release ${name} --erase\` and claim again`,
+        );
+      }
       this.tools.log(`${renewal ? 'still yours' : 'claimed'}: ${name} (${sim.udid})`);
       return sim.udid;
     } catch (error) {
       if (!renewal) this.devlock('release', lock(name));
       throw error;
     }
+  }
+
+  /** Whether `axe key` presses reach the simulator: in Settings, Down or Up moves the focus, which
+   * changes the accessibility tree, and an idle tree does not change. Without axe the answer is yes
+   * (nothing to check with), and so it is when the tree cannot be read: only a press that is seen
+   * not to arrive counts as a fault. Leaves Settings closed. */
+  private async takesKeyPresses(sim: Simulator): Promise<boolean> {
+    if (this.tools.run('axe', ['--version']).status !== 0) {
+      this.tools.log('axe is not installed: key presses are not checked');
+      return true;
+    }
+    try {
+      this.tools.run('xcrun', ['simctl', 'launch', sim.udid, settingsBundle]);
+      let before = await this.settledTree(sim.udid);
+      if (before === null) {
+        this.tools.log(`${sim.name}'s screen could not be read: key presses are not checked`);
+        return true;
+      }
+      for (const key of [keyDown, keyUp]) {
+        this.tools.run('axe', ['key', key, '--udid', sim.udid]);
+        const after = await this.settledTree(sim.udid);
+        if (after !== null && after !== before) return true;
+        before = after ?? before;
+      }
+      return false;
+    } finally {
+      this.tools.run('xcrun', ['simctl', 'terminate', sim.udid, settingsBundle]);
+    }
+  }
+
+  /** The accessibility tree once two reads a second apart agree (an app launching or a focus moving
+   * is still animating before), or null when `axe describe-ui` fails. */
+  private async settledTree(udid: string): Promise<string | null> {
+    let last: string | null = null;
+    for (let read = 0; read < 8; read++) {
+      const result = this.tools.run('axe', ['describe-ui', '--udid', udid]);
+      if (result.status !== 0) return null;
+      if (result.stdout === last) return last;
+      last = result.stdout;
+      await this.tools.sleep(1000);
+    }
+    return last;
   }
 
   /** Makes a simulator slim with `profile`. A shut-down one gets the profile before it boots, so its

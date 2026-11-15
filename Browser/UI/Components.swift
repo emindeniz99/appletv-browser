@@ -342,93 +342,6 @@ struct SiteTile: View {
     }
 }
 
-/// Icon + label button used in the menu and on the start page. These are controls, so they
-/// take the system's Liquid Glass button style; the focus lift and highlight are the system's.
-/// A switch (`isOn` not nil) shows its state: on, it is drawn in the accent colour. It stays one
-/// button whatever its state, only its tint changes: the menu stays open after a switch is
-/// pressed (`MenuBehavior`), and swapping between two buttons sent focus away from it, as it
-/// did in This Site's quick row.
-///
-/// The style is `.glass` with the accent as the glass's tint (`chrome(isOn:)`), not
-/// `.glassProminent` with a clear tint: with that, or in a `GlassEffectContainer`, a focus move
-/// lit the other buttons of the row white for a moment (docs/bugs/2026-11-08-menu-flash.md).
-struct ChromeButton: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    var tint: Color = .white
-    /// A switch's state; nil for a plain button.
-    var isOn: Bool? = nil
-    var isEnabled = true
-    /// The name VoiceOver and the UI tests read, where the title shows a state (THIS SITE's
-    /// Request As); nil reads the title.
-    var label: LocalizedStringKey? = nil
-    /// The value read instead of On or Off, for a choice of more than two.
-    var value: String? = nil
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) { buttonLabel }
-            .buttonStyle(.chrome(isOn: isOn == true))
-            .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
-            .disabled(!isEnabled)
-            .accessibilityLabel(label ?? title)
-            .accessibilityValue(
-                value.map { Text(verbatim: $0) } ?? isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: "")
-            )
-            .accessibilityAddTraits(isOn == true ? .isSelected : [])
-    }
-
-    private var buttonLabel: some View {
-        ChromeButtonLabel(
-            title: Text(title), systemImage: systemImage, tint: tint, isOn: isOn == true, isEnabled: isEnabled)
-    }
-}
-
-extension PrimitiveButtonStyle where Self == GlassButtonStyle {
-    /// The menu's and This Site's buttons: the system's glass, tinted with the accent while a
-    /// switch is on. One style type for both states, so a switch stays one button.
-    static func chrome(isOn: Bool) -> GlassButtonStyle {
-        .glass(isOn ? .regular.tint(Theme.accent) : .regular)
-    }
-}
-
-/// The glass turns light when focused, so the label turns dark with it. On the accent fill of
-/// a switch that is on, the label is white, or black on a light accent. This Site's quick row
-/// draws its buttons with it too.
-///
-/// `isFocused` changes at once, while the system's glass turns light within about 0.15 s and
-/// dark again over about 0.35 s (measured in the simulator). So the label turns dark at once and
-/// fades back over 0.35 s: switched at once, the button focus left showed a white label on its
-/// still white glass, a blank white tile; faded in too, the button gaining focus did.
-struct ChromeButtonLabel: View {
-    let title: Text
-    let systemImage: String
-    let tint: Color
-    let isOn: Bool
-    let isEnabled: Bool
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .accessibilityHidden(true)
-                .font(.headline)
-                .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
-                .frame(height: 46)
-            title
-                .font(.caption2)
-                .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(width: 124, height: 100)
-        .opacity(isEnabled ? 1 : FocusToken.disabledOpacity.value)
-        .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
-    }
-
-    private var onAccent: Color { BrowserSettings.shared.accentTheme.labelColor }
-}
-
 /// The solid background of a content panel (settings, tabs, bookmarks, history). Content
 /// surfaces stay opaque, so text reads the same over any page and with any accessibility
 /// setting.
@@ -575,17 +488,6 @@ extension MotionPolicy {
     /// `animation` where items slide to their places, nil under Reduce Motion: they are put there
     /// at once (DESIGN.md, Accessibility).
     func animation(_ animation: Animation) -> Animation? { slides ? animation : nil }
-}
-
-/// Behind the menu: the system's glass over the page, so the page stays visible, tinted dark so
-/// white labels read over a white page. With Reduce Transparency on, the system draws the glass
-/// opaque.
-struct MenuBackdrop: View {
-    var body: some View {
-        Color.clear
-            .glassEffect(.regular.tint(Theme.color(.chromeTint)), in: .rect)
-            .ignoresSafeArea()
-    }
 }
 
 /// The one style of a destructive row or button (DESIGN.md, Panels and Settings): its glyph and

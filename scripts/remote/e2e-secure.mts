@@ -54,6 +54,7 @@ import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { bundleID } from '../bundle-id.mts';
+import { cleanUp } from './e2e-secure-cleanup.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -109,7 +110,14 @@ function check(name: string, ok: boolean, detail: string | number = '') {
 }
 // The app is closed however the run ends, an exception included: a test app left running holds one
 // of the remote's three ports for every other simulator.
+// A PIN on the default profile and the test profiles are taken away first, in a process of their own
+// (e2e-secure-cleanup.mts): an exit handler cannot wait for the phone's answers. Ctrl-C and a
+// terminate come here too. The next run also clears a PIN it finds (below), after a kill.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(130));
 process.on('exit', () => {
+  try { execFileSync(process.execPath, [join(here, 'e2e-secure-cleanup.mts'), '--sim', sim!], { stdio: 'inherit', timeout: 180000 }); } catch {
+    console.log('CLEANUP  did not finish: run bun scripts/remote/e2e-secure-cleanup.mts --sim <udid>');
+  }
   try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
 });
 /** The summary and the exit status; `early` when a check the rest depends on failed. */
@@ -147,14 +155,15 @@ timing.section('launch');
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
-relaunch(sim, bundle, [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+const startArgs = [...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
   '-WBProfile', 'default',
   // Half time: the auto-answers come after 2.5 s instead of 5, and the code on screen still lasts
   // 30 s, longer than a check takes from reading it to using it.
-  '-WBTestTimeScale', '0.5']);
+  '-WBTestTimeScale', '0.5'];
+relaunch(sim, bundle, startArgs);
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : `no answer on ${ports.join('/')}`);
@@ -191,6 +200,18 @@ check('the TV runs the secure transport with a certificate in use and the next o
   JSON.stringify(secure));
 if (!secure) finish(true);
 await watcher.until(() => true);
+// A PIN on the default profile, left by a run that was killed: this launch's phone starts locked and
+// every check would fail at the PIN. Remove it the way `-WBProfilePIN none` does, and say so.
+if (watcher.state?.phoneLocked) {
+  console.log('NOTE  the default profile has a PIN left by an earlier run: removing it (-WBProfilePIN none)');
+  relaunch(sim, bundle, [...startArgs, '-WBProfilePIN', 'none']);
+  watcher.close();
+  watcher.state = null;
+  await findPort('127.0.0.1', 20000, token);
+  await watcher.open();
+  await watcher.until(() => true);
+}
+check('the default profile has no PIN to start with', !watcher.state?.phoneLocked);
 
 // ---- The phone: a WKWebView ----------------------------------------------------------------------
 
@@ -231,8 +252,7 @@ async function codeOnScreen(): Promise<string | null> {
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();
   await watcher.open();
-  await openMenu();
-  await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
+  await openPairing();
   let found: string | null = null;
   for (let i = 0; i < 10 && !found; i++) {
     const shot = join(work, 'screen.png');
@@ -241,7 +261,7 @@ async function codeOnScreen(): Promise<string | null> {
     found = /[#&]s=([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? null;
     if (!found) await sleep(500);
   }
-  await act({ t: 'press', id: 'phoneRemote.done' }, (text) => !text.includes('[phoneRemote.done]'));
+  await closePairing();
   return found;
 }
 
@@ -252,13 +272,12 @@ async function sharedThenHome() {
   watcher.close();
   watcher.state = null;
   await watcher.open();
-  await openMenu();
-  await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
+  await openPairing();
   await act({ t: 'press', label: 'Shared or public network' });
   await watcher.until((s) => s.network === 'shared', 8000);
   await act({ t: 'press', label: 'Home (private network)' });
   await watcher.until((s) => s.network === 'home', 8000);
-  await act({ t: 'press', id: 'phoneRemote.done' }, (text) => !text.includes('[phoneRemote.done]'));
+  await closePairing();
 }
 
 class Page {
@@ -316,8 +335,8 @@ const isOpen = "document.documentElement.dataset.transport && window.tvRemote &&
 const bootText = "return (document.getElementById('boot') || {}).textContent || '';";
 
 /** The sidebar beside the toolbar (stage 6b): its switch's "N Tabs" segment and its pinned rows are
- *  listed. The old menu lists Bookmarks and History too, but no switch: taken for the sidebar, it
- *  drew extra Menu presses that left the toolbar raised without focus. */
+ *  listed. (The old Play/Pause menu, gone since stage 6d, listed Bookmarks and History too but no
+ *  switch; taken for the sidebar, it drew extra Menu presses.) */
 const sidebarOpen = (s: State | null) => {
   const labels = (s?.screen?.sections || []).flatMap((section) => section.controls).map((control) => control.l);
   return labels.some((label) => /^\d+ Tabs?$/.test(label)) && labels.includes('Bookmarks');
@@ -338,26 +357,12 @@ const screenLine = (s: State | null) => {
   return s?.screen ? `screen ${s.screen.id}: ${labels.slice(0, 4).join(', ') || 'no controls'}` : 'no screen list';
 };
 
-/** The Remote Controls Guide, which a profile's first launch opens over the browser
- *  (`settings.showHints`): the phone lists its Start Browsing. */
-const guideUp = (s: State | null) =>
-  (s?.screen?.sections || []).some((section) => section.controls.some((control) => control.l === 'Start Browsing'));
-
-/** A freshly installed app opens the default profile on the Remote Controls Guide. Over it the
- *  TV's Play/Pause does nothing, from the remote and from the phone alike, so Menu from the phone
- *  cannot open the menu until the guide is closed (docs/bugs/2026-11-08-e2e-failed-under-load.md:
- *  this is what failed the first press after pairing in every run on a freshly claimed simulator).
- *  The phone's Back closes it, as a person would. A simulator whose profile saw the guide in an
- *  earlier run has none; that is printed, not checked. */
-async function closeGuide(page: Page) {
-  if (!(await watcher.until(guideUp, 3000))) {
-    console.log(`INFO  no Remote Controls Guide on screen (this profile saw it before): ${screenLine(watcher.state)}`);
-    return;
-  }
-  await page.run("document.getElementById('keyBack').click(); return true;");
-  const closed = await watcher.until((s) => !guideUp(s), 8000);
-  check('a fresh profile opens on the Remote Controls Guide, and Back in the panel closes it', !!closed,
-    screenLine(watcher.state));
+/** A profile's first launch opened on the Remote Controls Guide until design stage 6d, and over it
+ *  the first press after pairing was lost (docs/bugs/2026-11-08-e2e-failed-under-load.md). Now the
+ *  guide is in Settings only, and the first page teaches Play/Pause with a toast. */
+async function expectNoGuide() {
+  const top = (await act({ t: 'ui' })).text.split('\n')[0];
+  check('the app opens on the browser, not on the Remote Controls Guide', !top.includes('ControlsGuideView'), top);
 }
 
 /** Presses Menu in the panel and checks the TV's toolbar took focus (the watcher sees it), then
@@ -388,10 +393,24 @@ async function endCycle(page: Page) {
   }
 }
 
-/** The old menu, behind the toolbar's More until design stage 6d. */
-async function openMenu() {
+/** The Phone Remote screen with its code: Settings > Phone Remote > Pair a Phone, from the sidebar
+ *  (the old menu's Phone Remote went in stage 6d). */
+async function openPairing() {
   await act({ t: 'key', key: 'playpause' }, (text) => text.includes('focus: [toolbar.'));
-  await act({ t: 'press', id: 'toolbar.more' }, (text) => text.includes('[menu.phoneRemote]'));
+  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[sidebar.settings]'));
+  await act({ t: 'press', id: 'sidebar.settings' }, (text) => text.includes('[settings.page.phoneRemote]'));
+  await act({ t: 'press', id: 'settings.page.phoneRemote' }, (text) => text.includes('[settings.pairPhone]'));
+  await act({ t: 'press', id: 'settings.pairPhone' }, (text) => text.includes('[phoneRemote.done]'));
+}
+
+/** Done on the code comes back to Settings, which closes to the sidebar; Play/Pause ends the cycle. */
+async function closePairing() {
+  await act({ t: 'press', id: 'phoneRemote.done' }, (text) => !text.includes('[phoneRemote.done]'));
+  await act({ t: 'key', key: 'menu' }, (text) => text.split('\n')[0] === 'screen: BrowserViewController');
+  const now = (await act({ t: 'ui' })).text;
+  if (now.includes('[sidebar.settings]')) {
+    await act({ t: 'key', key: 'playpause' }, (text) => !text.includes('[sidebar.settings]'));
+  }
 }
 
 /** The trackpad's scroll strip (one-handed scrolling): a drag that starts on it sends scrolls and
@@ -718,7 +737,7 @@ timing.section('secure transport');
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
     check('right after pairing, the panel asks once for a name for this phone',
       (await page.until("document.getElementById('name')", 3000)) !== null);
-    await closeGuide(page);
+    await expectNoGuide();
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
     timing.section('profiles on the phone');

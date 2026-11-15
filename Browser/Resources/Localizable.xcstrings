@@ -728,6 +728,7 @@
       }
     },
     "%lld open" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1497,7 +1498,30 @@
         }
       }
     },
+    "Again: back to the page." : {
+      "comment" : "Remote Controls Guide: the third press of Play/Pause",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir kez daha: sayfaya döner."
+          }
+        }
+      }
+    },
+    "Again: the sidebar beside it, with your tabs, Bookmarks, History and Settings." : {
+      "comment" : "Remote Controls Guide: the second press of Play/Pause",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir kez daha: yanında sekmeleriniz, Yer İmleri, Geçmiş ve Ayarlar ile kenar çubuğu."
+          }
+        }
+      }
+    },
     "All Pop-ups" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1802,6 +1826,7 @@
       }
     },
     "Back" : {
+      "comment" : "Remote Controls Guide: an input",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1813,6 +1838,7 @@
     },
     "Back / Menu" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1874,6 +1900,7 @@
       }
     },
     "Block Ads" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1984,7 +2011,18 @@
         }
       }
     },
+    "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose Block Ads in the page menu." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellenen yüklemeler Apple TV’den hiç çıkmaz. Engellemeyi tek bir sitede kapatmak için sayfa menüsünde Reklam Engeli’ni seçin."
+          }
+        }
+      }
+    },
     "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2502,6 +2540,7 @@
     },
     "Click" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2512,7 +2551,7 @@
       }
     },
     "Click & Hold" : {
-      "comment" : "Remote Controls Guide: an input\nSwitch Modes With setting",
+      "comment" : "Switch Modes With setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2737,6 +2776,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm sekmeler kapatılsın mı?"
+          }
+        }
+      }
+    },
+    "Close the sidebar, then the toolbar, else go back a page. On a tab's first page: the tab that opened it, or the toolbar; again, leave the app." : {
+      "comment" : "Remote Controls Guide: what Back does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar çubuğunu, sonra araç çubuğunu kapatır, yoksa geri gider. Sekmenin ilk sayfasında açan sekmeye ya da araç çubuğuna gider; yeniden basınca uygulamadan çıkar."
           }
         }
       }
@@ -3018,6 +3068,7 @@
     },
     "D-pad Edges" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3723,6 +3774,7 @@
       }
     },
     "Find" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4071,6 +4123,7 @@
     },
     "Go back a page. On the start page, return to your page." : {
       "comment" : "Remote Controls Guide: what Back does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4203,6 +4256,7 @@
       }
     },
     "Help" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4380,7 +4434,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oynat / Duraklat'ı Basılı Tut"
+            "value" : "Oynat / Duraklat’ı Basılı Tutun"
           }
         }
       }
@@ -4416,6 +4470,7 @@
       }
     },
     "Home" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4907,6 +4962,17 @@
         }
       }
     },
+    "Left at the Edge" : {
+      "comment" : "Remote Controls Guide: an input",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenarda Sola"
+          }
+        }
+      }
+    },
     "Let %@ Reach %@?" : {
       "localizations" : {
         "en" : {
@@ -4934,6 +5000,7 @@
       }
     },
     "Library" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5111,6 +5178,7 @@
       }
     },
     "Menu" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5193,6 +5261,7 @@
       }
     },
     "More…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5243,8 +5312,20 @@
         }
       }
     },
+    "Move the highlight to the next link, button or field that way; where there is none, scroll the page. With the pointer, a swipe moves it and an edge scrolls." : {
+      "comment" : "Remote Controls Guide: what a swipe or a click on the clickpad's edge does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vurguyu o yöndeki sonraki bağlantıya, düğmeye veya alana taşır; yoksa sayfayı kaydırır. İmleçle, kaydırma imleci taşır, kenarlar sayfayı kaydırır."
+          }
+        }
+      }
+    },
     "Move the highlight, or scroll where there is nothing that way. With the pointer, scroll the page under it." : {
       "comment" : "Remote Controls Guide: what the clickpad's edges do",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5312,6 +5393,7 @@
     },
     "Move to the next link, button or field that way; where there is none, scroll the page. With the pointer, move it." : {
       "comment" : "Remote Controls Guide: what a swipe does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5456,6 +5538,7 @@
       }
     },
     "No Pop-ups" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5545,7 +5628,18 @@
         }
       }
     },
+    "No phone is connected." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlı telefon yok."
+          }
+        }
+      }
+    },
     "No phone is connected. Scan the code in Menu > Phone Remote with your phone." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5616,11 +5710,22 @@
       }
     },
     "No website has settings of its own. Choose them in This Site, in the menu over a page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kendi ayarları olan bir web sitesi yok. Bunları bir sayfanın üzerindeki menüde, Bu Site'de seçin."
+          }
+        }
+      }
+    },
+    "No website has settings of its own. Choose them in Website Settings, in the page menu over a page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi ayarları olan bir web sitesi yok. Bunları bir sayfanın sayfa menüsünde, Web Sitesi Ayarları’nda seçin."
           }
         }
       }
@@ -6042,6 +6147,7 @@
     },
     "Open the menu: the address bar, tabs, favorites and tools." : {
       "comment" : "Remote Controls Guide: what Play/Pause does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6227,8 +6333,20 @@
         }
       }
     },
+    "Otherwise, play the highlighted video, or the page's main video, full screen." : {
+      "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aksi halde vurgulanan videoyu ya da sayfanın ana videosunu tam ekran oynatır."
+          }
+        }
+      }
+    },
     "Otherwise, play the video under the pointer full screen." : {
       "comment" : "Remote Controls Guide: a held Play/Pause when nothing plays",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6364,6 +6482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ziyaret ettiğiniz sayfalar burada görünür."
+          }
+        }
+      }
+    },
+    "Pair a Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon Eşle"
           }
         }
       }
@@ -6647,6 +6775,16 @@
         }
       }
     },
+    "Press Play/Pause for the toolbar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğu için Oynat/Duraklat’a basın"
+          }
+        }
+      }
+    },
     "Press Play/Pause on any page and choose Favorite to save it here." : {
       "localizations" : {
         "tr" : {
@@ -6843,6 +6981,7 @@
     },
     "Push the pointer to an edge to scroll that way." : {
       "comment" : "Remote Controls Guide: what pushing the pointer at the screen's edge does",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6883,6 +7022,7 @@
       }
     },
     "Reader" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7464,6 +7604,7 @@
     },
     "Screen Edges" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7495,6 +7636,7 @@
       }
     },
     "Scroll Mode" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -7824,6 +7966,17 @@
         }
       }
     },
+    "Show the toolbar: the address, Back, Share and your tabs." : {
+      "comment" : "Remote Controls Guide: the first press of Play/Pause",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç çubuğunu gösterir: adres, Geri, Paylaş ve sekmeleriniz."
+          }
+        }
+      }
+    },
     "Show these %lld pages" : {
       "localizations" : {
         "en" : {
@@ -7945,6 +8098,7 @@
       }
     },
     "Siri Remote Controls" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8111,6 +8265,7 @@
       }
     },
     "Start Browsing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -8254,11 +8409,45 @@
     },
     "Swipe" : {
       "comment" : "Remote Controls Guide: an input",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydır"
+          }
+        }
+      }
+    },
+    "Swipe or Arrows" : {
+      "comment" : "Remote Controls Guide: an input",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydırma ve Yön Tuşları"
+          }
+        }
+      }
+    },
+    "Swipe or click left once nothing lies further left to open the sidebar with your tabs." : {
+      "comment" : "Remote Controls Guide: what Left does at the leading edge of a page",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solda başka bir şey kalmadığında sola kaydırın veya basın: sekmelerinizle kenar çubuğu açılır."
+          }
+        }
+      }
+    },
+    "Swipe or click up once the page is at its top to show the toolbar." : {
+      "comment" : "Remote Controls Guide: what Up does at the top of a page",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa en üstteyken yukarı kaydırın veya basın: araç çubuğu görünür."
           }
         }
       }
@@ -8316,11 +8505,23 @@
     },
     "Switch this page between %@. With the pointer on a slider, map or canvas, drag it." : {
       "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfada %@ arasında geçiş yapar. İmleç bir kaydırıcının, haritanın veya tuvalin üzerindeyken onu sürükler."
+          }
+        }
+      }
+    },
+    "Switch this page between %@. With the pointer on a slider, map or canvas, drag it. On the toolbar's Back or Forward, Tab History; on New Tab, All Tabs or a tab, more choices." : {
+      "comment" : "Remote Controls Guide: what a held click does; the argument names the two modes, such as “Smart Focus and Pointer”",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfada %@ arasında geçiş yapar; imleç kaydırıcıyı, haritayı sürükler. Geri, İleri, Yeni Sekme, Tüm Sekmeler ve sekmelerde başka seçenekler (Sekme Geçmişi) açar."
           }
         }
       }
@@ -9322,6 +9523,7 @@
       }
     },
     "Turns blocking on or off for this site" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9337,6 +9539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saldırganların kullandığı özellikleri kapatır; oyunlar, haritalar ve bazı oynatıcılar çalışmaz."
+          }
+        }
+      }
+    },
+    "Turns the remote on and shows the code to scan with your phone's camera." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumandayı açar ve telefonunuzun kamerasıyla okutacağınız kodu gösterir."
           }
         }
       }
@@ -9427,6 +9639,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılmış Hali"
+          }
+        }
+      }
+    },
+    "Up at the Top" : {
+      "comment" : "Remote Controls Guide: an input",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Üstte Yukarı"
           }
         }
       }
@@ -9528,6 +9751,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çok Hızlı"
+          }
+        }
+      }
+    },
+    "Video" : {
+      "comment" : "The name of a video player the highlight is on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
           }
         }
       }
@@ -9715,6 +9949,7 @@
     },
     "While something plays, open the menu; it plays on." : {
       "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9724,7 +9959,29 @@
         }
       }
     },
+    "While something plays, show the toolbar; it plays on." : {
+      "comment" : "Remote Controls Guide: a held Play/Pause while media plays",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir şey oynatılırken araç çubuğunu gösterir; oynatma sürer."
+          }
+        }
+      }
+    },
+    "While the app is open, phones that scanned the code in Pair a Phone can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama açıkken, Telefon Eşle’deki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Özel sekmeler telefonda hiçbir zaman gösterilmez."
+          }
+        }
+      }
+    },
     "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9868,6 +10125,7 @@
       }
     },
     "Zoom In" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9878,6 +10136,7 @@
       }
     },
     "Zoom Out" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -9903,6 +10162,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sekme Geçmişi kapanır"
+          }
+        }
+      }
+    },
+    "controlsGuide.holdSelect" : {
+      "comment" : "Remote Controls Guide: an input, Select held",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold Select"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç Düğmesini Basılı Tutun"
+          }
+        }
+      }
+    },
+    "controlsGuide.select" : {
+      "comment" : "Remote Controls Guide: an input, the Siri Remote's Select (the clickpad's press)",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç Düğmesi"
           }
         }
       }

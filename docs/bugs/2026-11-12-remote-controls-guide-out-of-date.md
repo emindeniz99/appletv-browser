@@ -41,3 +41,13 @@ the order to the cycle. The button says Start Browsing only at a
 profile's first launch (`ControlsGuide.Opener`); from Help and from
 Settings it says Done. Seen in the tvOS 27.2 simulator in English and
 Turkish.
+
+Rewritten again on 2026-11-15 (design stage 6d, `4bdf029`), when the
+toolbar and the sidebar replaced the menu: the rows are now swipe and the
+arrows, click, held Select, Play/Pause, held Play/Pause, Back, Up at the
+top and Left at the edge. The Play/Pause row is built from
+`ControlsGuide.playPauseCycle`, which steps `ToolbarMachine` itself
+(toolbar, sidebar, page), so a change to the cycle changes the guide or
+fails `ControlsGuideTests`. The guide no longer opens at a profile's first
+launch; it is in Settings > Siri Remote, and its button says Done. Seen in
+the tvOS 27.2 simulator in English and Turkish.

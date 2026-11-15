@@ -41,6 +41,80 @@ import Testing
         #expect(step(panel, .down, [panel, inner, below], skip: 0) == .focus(2))
     }
 
+    @Test("Down from links over a player's picture reaches the player before its controls below the middle")
+    func playerHoldingLinks() {
+        // A video page (second trial, 2026-11-15): a player box with two links at its top left and
+        // a progress bar in its control row under the picture, all inside the box.
+        let player = CGRect(x: 100, y: 50, width: 700, height: 470)
+        let channel = CGRect(x: 120, y: 60, width: 90, height: 24)
+        let title = CGRect(x: 230, y: 60, width: 160, height: 24)
+        let bar = CGRect(x: 110, y: 470, width: 680, height: 20)
+        let candidates = [player, channel, title, bar]
+        let players = [true, false, false, false]
+        func step(_ from: Int, _ direction: LinkDirection, players: [Bool]) -> LinkNavigation.Step {
+            LinkNavigation.step(
+                from: candidates[from], direction: direction, candidates: candidates, viewport: screen, skip: from,
+                players: players)
+        }
+        #expect(step(1, .down, players: players) == .focus(0), "Down skipped the player for its progress bar")
+        #expect(step(1, .down, players: [false, false, false, false]) == .focus(3), "before: the bar")
+        #expect(step(0, .down, players: players) == .focus(3), "and on from the player, its bar")
+        #expect(step(3, .up, players: players) == .focus(0), "Up from the bar reaches the player, as before")
+        // Left and Right stay in the row of links.
+        #expect(step(1, .right, players: players) == .focus(2))
+        // A link between the origin and the player's middle comes first.
+        let second = CGRect(x: 120, y: 120, width: 90, height: 24)
+        #expect(
+            LinkNavigation.step(
+                from: channel, direction: .down, candidates: [player, channel, second], viewport: screen, skip: 1,
+                players: [true, false, false]) == .focus(2))
+        // A video inside a player box: Down from the video goes on to the bar, not out to the box.
+        let video = CGRect(x: 100, y: 50, width: 700, height: 400)
+        #expect(
+            LinkNavigation.step(
+                from: video, direction: .down, candidates: [player, video, bar], viewport: screen, skip: 1,
+                players: [true, true, false]) == .focus(2))
+    }
+
+    @Test("A card is no player: Down from a link inside it still goes to the next card")
+    func cardIsNoPlayer() {
+        let card = CGRect(x: 100, y: 100, width: 300, height: 200)
+        let link = CGRect(x: 120, y: 120, width: 60, height: 20)
+        let more = CGRect(x: 120, y: 260, width: 60, height: 20)
+        let next = CGRect(x: 100, y: 320, width: 300, height: 200)
+        #expect(
+            LinkNavigation.step(
+                from: link, direction: .down, candidates: [card, link, more, next], viewport: screen, skip: 1,
+                players: [false, false, false, false]) == .focus(2), "the card's own lower link comes next")
+    }
+
+    @Test("What took an element's place overlaps it by half their joint area; a small link where it was does not")
+    func replacement() {
+        let poster = CGRect(x: 70, y: 40, width: 1000, height: 560)
+        let player = CGRect(x: 70, y: 42, width: 1000, height: 562)
+        let corner = CGRect(x: 80, y: 50, width: 100, height: 30)
+        #expect(LinkNavigation.replacement(of: poster, candidates: [corner, player]) == 1)
+        #expect(LinkNavigation.replacement(of: poster, candidates: [corner]) == nil)
+        #expect(LinkNavigation.replacement(of: poster, candidates: []) == nil)
+    }
+
+    @Test("What an element holds, and where the ring starts in a modal")
+    func containedAndModalStart() {
+        let player = CGRect(x: 0, y: 0, width: 600, height: 340)
+        let play = CGRect(x: 270, y: 140, width: 60, height: 60)
+        let outside = CGRect(x: 0, y: 400, width: 60, height: 30)
+        #expect(LinkNavigation.contained(in: player, candidates: [player, play, outside], skip: 0) == [1])
+        // What the player holds now that it did not before: Play, not its video, nor a box that
+        // moved by a point.
+        let video = CGRect(x: 0, y: 0, width: 600, height: 300)
+        #expect(LinkNavigation.added([video, play], since: [video.offsetBy(dx: 1, dy: 0)]) == [1])
+        #expect(LinkNavigation.added([video], since: [video]).isEmpty)
+        #expect(LinkNavigation.modalStart(autofocus: [false, true, false], visible: [true, true, true]) == 1)
+        #expect(LinkNavigation.modalStart(autofocus: [false, false], visible: [false, true]) == 1, "the first shown")
+        #expect(LinkNavigation.modalStart(autofocus: [true, false], visible: [false, true]) == 1, "not one hidden")
+        #expect(LinkNavigation.modalStart(autofocus: [], visible: []) == nil)
+    }
+
     @Test("In a grid each arrow goes to the neighbour on that side")
     func gridNeighbours() {
         let cells = grid
@@ -213,6 +287,35 @@ import Testing
         #expect(targets.frames == [LinkTargets.Frame(path: "0", box: CGRect(x: 300, y: 100, width: 600, height: 300))])
         #expect(LinkTargets(json: #"{"kind":"wrongFrame"}"#) == nil)
         #expect(LinkTargets(json: nil) == nil)
+    }
+
+    @Test("Select's hover marks are read: the targets that appeared, and the trigger kept on its element")
+    func hoverMarks() throws {
+        let json = """
+            {"vw":980,"vh":551,"cur":0,"trig":2,
+             "items":[{"l":5,"t":5,"r":5,"b":9},{"l":10,"t":20,"r":110,"b":60},
+                      {"l":10,"t":60,"r":110,"b":100},{"l":10,"t":100,"r":110,"b":140,"a":1}]}
+            """
+        let targets = try #require(LinkTargets(json: json))
+        #expect(targets.items.map(\.appeared) == [false, false, true])
+        // Item 2 of the answer is item 1 here, since the empty one went; -1 or none is no trigger.
+        #expect(targets.trigger == 1)
+        #expect(LinkTargets(json: #"{"vw":980,"vh":551,"trig":-1,"items":[]}"#)?.trigger == nil)
+    }
+
+    @Test("Players, the page's autofocus and a modal over the ring's element are read")
+    func playerAndModalFlags() throws {
+        let targets = try #require(
+            LinkTargets(
+                json:
+                    #"{"vw":980,"vh":551,"items":[{"l":0,"t":0,"r":9,"b":9,"k":"m"},{"l":0,"t":0,"r":9,"b":9,"af":1}]}"#
+            ))
+        #expect(targets.items.map(\.isPlayer) == [true, false])
+        #expect(targets.items.map(\.isAutofocus) == [false, true])
+        let reveal = try #require(LinkReveal(json: #"{"l":1,"t":2,"r":11,"b":22,"n":"","m":1,"out":1}"#))
+        #expect(reveal.isPlayer && reveal.isOutsideModal)
+        let plain = try #require(LinkReveal(json: #"{"l":1,"t":2,"r":11,"b":22,"n":"Row"}"#))
+        #expect(!plain.isPlayer && !plain.isOutsideModal)
     }
 
     @Test("A frame's boxes map into the page through the frame's box and its scale")

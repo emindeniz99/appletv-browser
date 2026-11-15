@@ -31,8 +31,8 @@ system alert's button ([The screen list](#the-screen-list)).
 
 ## When the server runs
 
-Only while Settings > Phone Remote (or Turn On in the menu's Phone Remote)
-is on **and** the app is in front. It stops when the app goes to the
+Only while Settings > Phone Remote is on (Pair a Phone there turns it on,
+and so does Turn On on the Phone Remote screen) **and** the app is in front. It stops when the app goes to the
 background and starts again when it comes back. It is off by default.
 
 It listens on TCP port 47801, or 47802 or 47803 when that is taken, on
@@ -548,7 +548,7 @@ three directions of the
   Library, a sheet with the profile's favourites, bookmarks, history and
   website settings ([The Library on the phone](#the-library-on-the-phone)).
 - **Media:** Now Playing: the seek bar, back and forward 10 s, and
-  play/pause (held: the menu with the media playing); below it, Add
+  play/pause (held: the toolbar with the media playing); below it, Add
   Subtitles… and the phone's subtitle file
   ([Subtitles from the phone](#subtitles-from-the-phone)).
 
@@ -683,7 +683,7 @@ Phone to TV (`t`), over either transport:
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
 | `diag` | `op`: `get` with `id`; `clear` | the diagnostics log for this phone only, or Clear Log ([Diagnostics on the phone](#diagnostics-on-the-phone)) |
 | `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
-| `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
+| `zoom` | `op`: `out`, `in`, `reset` | Smaller, Larger and the zoom level of the page menu's Zoom row |
 | `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
 | `site` | `op`: `fit`, `clear`, `reset`, `home` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for these two), Set as Home Page |
 | `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
@@ -723,7 +723,7 @@ with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
 `profile-saved`, `profile-deleted`, `profile-copied`, and `opened` for a
 shared link).
 `sent` goes to every phone that may see the active profile when the TV's
-menu sends a page ([Send to Phone](#send-to-phone)). To the phone that
+Share menu sends a page ([Send to Phone](#send-to-phone)). To the phone that
 asked: `import` (a bookmark file's `preview`, `done` or `failed`),
 `export` (the file), `lib` (one of the Library's lists), `set` (the
 settings' description), `backup`
@@ -1507,8 +1507,8 @@ simulator's player and reads the line back off its screen
 Roadmap step 11, item 6 (owner, 2026-11-10): the TV's page opened,
 copied or shared on the phone.
 
-**From the TV.** The menu's Library row has Send to Phone (dimmed on the
-start page). It sends the link under the pointer when the pointer is on
+**From the TV.** The toolbar's Share menu has Send to Phone (Share is
+dimmed on the start page). It sends the link under the pointer when the pointer is on
 one (in link mode, the ring's element), else the page on screen, to every
 connected phone whose session may see the active profile
 (`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
@@ -1519,9 +1519,12 @@ link mode keeps its ring); a frame from another origin is not searched,
 so there the page goes. Only an `http` or `https` address with a host, at
 most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
 can be sent to a phone". The toast names the phone ("Sent to iPhone ·
-Safari") or the count; with no phone connected it says to scan the code
-in Menu > Phone Remote, and with every session waiting for the profile's
-PIN, to type it on the phone first.
+Safari") or the count. With no phone connected it opens the Phone Remote
+screen, whose code pairs one (DESIGN.md: an action that cannot happen
+offers the way; Guest, which pairs no phone, gets "No phone is
+connected."); with every session waiting for the profile's PIN, the toast
+says to type it on the phone first. The code's other way in is Settings >
+Phone Remote > Pair a Phone, which turns the remote on first.
 
 - In a private tab it works too: pressing the button is the owner's own
   choice. The message is marked `private`, and the diagnostics log says
@@ -1533,7 +1536,7 @@ PIN, to type it on the phone first.
 
 **From the phone.** This Site (aA) starts with the TV's page: Open on
 This Phone, Copy and Share. Over a private tab the state has no address,
-so the sheet says to use Send to Phone in the TV's menu instead.
+so the sheet says to use Send to Phone in the TV's Share menu instead.
 
 What works where, by the page the panel runs in:
 
@@ -1634,8 +1637,8 @@ phone gets no site name, and no value for a choice it cannot change.
 ## The remote's buttons
 
 Back, Menu, Home and Select sit under the trackpad and the screen list;
-holding Back opens Tab History, and holding Media's play/pause opens the
-menu with the media playing.
+holding Back opens Tab History, and holding Media's play/pause raises the
+toolbar with the media playing.
 
 - **Back** over a page does what the Siri Remote's does up to the tab's
   first page: stops Hide an Element, puts an enlarged video back, leaves
@@ -1649,23 +1652,24 @@ menu with the media playing.
   Site still reloads the page for a change that needs it), else the screen
   on top. Over the native player it closes the player.
 - **Held Back** (`history`) opens Tab History for the tab on screen, as
-  the menu's Tab History does; it closes the menu or a panel first, and
-  over the native player answers `busy`. On a new tab or the start page,
-  where the menu dims Tab History, it answers `no-page`. The TV then shows
+  the toolbar's Back held does; it closes a panel first, and over the
+  native player answers `busy`. On a new tab or the start page, which have
+  no history, it answers `no-page`. The TV then shows
   Tab History and the phone lists its rows (The screen list); the phone
   gets no history of its own.
 - **Menu** is Play/Pause: it raises the toolbar over the page with focus on
-  the address, and a second press ends the cycle on the page (design stage
-  6a); on the start page it moves focus between the shelves and the address.
-  It closes the old menu (the toolbar's More, until stage 6d). While the
-  toolbar has focus the phone lists its controls, and the phone's Back
-  lowers it. It does not close This Site or Settings (the remote's Menu
+  the address, the next press opens the sidebar beside it, and the next
+  ends the cycle on the page (design stages 6a and 6b); on the start page
+  it moves focus between the shelves and the address. While the toolbar
+  or the sidebar has focus the phone lists its controls, and the phone's
+  Back lowers it. It does not close This Site or Settings (the remote's Menu
   does); Back does.
 - **Held Play/Pause** (`menuhold`, Media's play/pause held) raises the toolbar
   too; the toolbar is not presented, so the page's media plays on under it.
-  It closes the old menu too, and over the native player answers `busy`.
-- **Home** loads the home page, or shows the start page, as the menu's
-  Home does; it closes the menu or a panel first.
+  Over the native player it answers `busy`.
+- **Home** loads the home page, or shows the start page, as the old menu's
+  Home did (the TV has no Home button since stage 6d); it closes a panel
+  first.
 - **Select** over a page is the remote's Select (a click at the pointer, or
   out of Scroll or Drag mode). On other screens it activates the focused
   control, as VoiceOver does.
@@ -1681,8 +1685,8 @@ dismiss each `PanelContainer` registers (`PanelDismissals`).
 
 ## The screen list
 
-On a screen without the pointer (the toolbar while it has focus, the menu,
-the start page, a panel, the tab grid, the search screen, a dialog) Pointer mode shows the screen's
+On a screen without the pointer (the toolbar or the sidebar while it has
+focus, the page menu, the start page, a panel, the tab grid, the search screen, a dialog) Pointer mode shows the screen's
 controls instead of the trackpad, and a tap presses one (option A, owner,
 2026-11-07). The TV reads the screen the way agent access does
 (`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
@@ -1692,7 +1696,7 @@ title, its `accessibilityHint`, so the phone shows title and description
 apart), a kind (`button`, `toggle`, `field`, `link`, `adjustable`) and
 flags for focus, dimmed, selected and destructive (`x`). Rows read
 top to bottom, each left to right; a header beside a row of taller
-controls (the menu's TABS) leads that row. A tap sends `ctl` with the list's
+controls (as the old menu's TABS did) leads that row. A tap sends `ctl` with the list's
 `id` and the control's place; a list the TV has replaced since answers
 `screen-changed` and presses nothing. The press is `accessibilityActivate()`
 on the element, as for agent access; focus does not move.
@@ -1783,7 +1787,7 @@ and tested there:
   those of any page in its history (Tab History's rows are the browser's
   own controls, so they would otherwise be listed over a private tab): an
   element whose label, value or hint contains one is left out (the tab grid and
-  the menu's thumbnails show private tabs while a normal tab is on screen);
+  the sidebar list private tabs while a normal tab is on screen);
   a title of one or two characters hides only a label that is exactly it;
 - while a private tab is on screen, only the browser's own controls: those
   with an accessibility identifier, which the app's code sets and a page
@@ -1864,7 +1868,7 @@ ignores a request for an item outside the focused environment, and
 (simulator, 2026-11-07). Move focus with pyatv's arrows when a check needs
 it. The answer comes 1.5 s later, after the screen has settled: at 0.8 s
 focus had not yet reached Settings' first row. `key playpause` does what Play/Pause does with nothing
-over the page (opens the menu); `key menu` closes the topmost panel, all of
+over the page (raises the toolbar, then the sidebar); `key menu` closes the topmost panel, all of
 it, not one level. Arrows and Select have no public way in; `press` or
 pyatv covers them.
 

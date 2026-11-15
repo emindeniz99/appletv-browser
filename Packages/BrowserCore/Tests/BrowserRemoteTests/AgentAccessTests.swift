@@ -6,7 +6,7 @@ import Testing
     @Test("Agent requests are unknown commands unless the server has agent access")
     func gated() {
         let messages: [[String: Any]] = [
-            ["t": "ui"], ["t": "ui", "all": true], ["t": "press", "id": "menu.settings"],
+            ["t": "ui"], ["t": "ui", "all": true], ["t": "press", "id": "sidebar.settings"],
             ["t": "press", "label": "Settings", "index": 1], ["t": "key", "key": "playpause"],
             ["t": "key", "key": "menu"],
         ]
@@ -22,8 +22,8 @@ import Testing
         #expect(RemoteCommand(["t": "ui"], agentAccess: true) == .agent(.ui(all: false)))
         #expect(RemoteCommand(["t": "ui", "all": true], agentAccess: true) == .agent(.ui(all: true)))
         #expect(
-            RemoteCommand(["t": "press", "id": "menu.back", "label": "ignored"], agentAccess: true)
-                == .agent(.press(.identifier("menu.back"), index: 0)), "an identifier wins over a label")
+            RemoteCommand(["t": "press", "id": "toolbar.back", "label": "ignored"], agentAccess: true)
+                == .agent(.press(.identifier("toolbar.back"), index: 0)), "an identifier wins over a label")
         #expect(
             RemoteCommand(["t": "press", "label": "All Tabs", "index": 2], agentAccess: true)
                 == .agent(.press(.label("All Tabs"), index: 2)))
@@ -63,20 +63,21 @@ import Testing
     }
 
     let menu = AgentSnapshot(
-        screens: ["BrowserViewController", "BrowserMenuView"],
+        screens: ["BrowserViewController", "PageMenuView"],
         page: .init(
             title: "Example", url: "https://example.com/", isPrivate: true, isStartPage: false, pointer: (960, 540),
             mode: "cursor"),
         elements: [
             Element(label: "TABS", traits: [.header, .staticText], frame: frame(10, 10)),
-            Element(identifier: "menu.newTab", label: "New Tab", traits: [.button], frame: frame(200, 10)),
+            Element(identifier: "toolbar.newTab", label: "New Tab", traits: [.button], frame: frame(200, 10)),
             Element(
-                identifier: "menu.back", label: "Back", traits: [.button, .disabled], frame: frame(320.4, 10.6),
+                identifier: "toolbar.back", label: "Back", traits: [.button, .disabled], frame: frame(320.4, 10.6),
                 isFocused: false),
-            Element(identifier: "menu.reader", label: "Reader", value: "Off", traits: [.button], frame: frame(440, 10)),
+            Element(identifier: "page.reader", label: "Reader", value: "Off", traits: [.button], frame: frame(440, 10)),
             Element(label: "Reader", traits: [.staticText], frame: frame(440, 70)),
             Element(
-                identifier: "menu.tabs", label: "All Tabs", traits: [.button], frame: frame(560, 10), isFocused: true),
+                identifier: "toolbar.allTabs", label: "All Tabs", traits: [.button], frame: frame(560, 10),
+                isFocused: true),
             Element(identifier: "tabs.card", label: "One", traits: [.button], frame: frame(10, 200)),
             Element(identifier: "tabs.card", label: "Two", traits: [.button], frame: frame(200, 200)),
         ])
@@ -84,12 +85,12 @@ import Testing
     @Test("The text names the screen, the page, the focus, and one line per pressable element")
     func text() {
         let lines = menu.text().split(separator: "\n").map(String.init)
-        #expect(lines[0] == "screen: BrowserViewController > BrowserMenuView")
+        #expect(lines[0] == "screen: BrowserViewController > PageMenuView")
         #expect(lines[1] == "page: \"Example\" https://example.com/ (private) pointer 960,540 mode cursor")
-        #expect(lines[2] == "focus: [menu.tabs] button \"All Tabs\" @560,10 100x50")
-        #expect(lines.contains("* [menu.tabs] button \"All Tabs\" @560,10 100x50"))
-        #expect(lines.contains("  [menu.back] button,disabled \"Back\" @320,11 100x50"), "frames are rounded")
-        #expect(lines.contains("  [menu.reader] button \"Reader\" = \"Off\" @440,10 100x50"))
+        #expect(lines[2] == "focus: [toolbar.allTabs] button \"All Tabs\" @560,10 100x50")
+        #expect(lines.contains("* [toolbar.allTabs] button \"All Tabs\" @560,10 100x50"))
+        #expect(lines.contains("  [toolbar.back] button,disabled \"Back\" @320,11 100x50"), "frames are rounded")
+        #expect(lines.contains("  [page.reader] button \"Reader\" = \"Off\" @440,10 100x50"))
         #expect(lines.contains("  header,text \"TABS\" @10,10 100x50"), "headers stay for context")
         #expect(!lines.contains { $0.hasPrefix("  text \"Reader\"") }, "plain text only with all")
         #expect(menu.text(all: true).contains("  text \"Reader\" @440,70 100x50"))
@@ -110,8 +111,8 @@ import Testing
 
     @Test("A press by identifier is exact; by label, exact first, then contains; buttons before text")
     func match() {
-        #expect(menu.match(.identifier("menu.tabs")) == .found(5, of: 1))
-        #expect(menu.match(.identifier("menu")) == .notFound(count: 0), "identifiers never match partly")
+        #expect(menu.match(.identifier("toolbar.allTabs")) == .found(5, of: 1))
+        #expect(menu.match(.identifier("toolbar")) == .notFound(count: 0), "identifiers never match partly")
         #expect(menu.match(.label("reader")) == .found(3, of: 2), "the button, not its caption")
         #expect(menu.match(.label("reader"), index: 1) == .found(4, of: 2))
         #expect(menu.match(.label("all tab")) == .found(5, of: 1))
@@ -130,7 +131,7 @@ import Testing
 
     @Test("Controller names lose SwiftUI's wrappers")
     func typeNames() {
-        #expect(AgentSnapshot.shortTypeName("UIHostingController<BrowserMenuView>") == "BrowserMenuView")
+        #expect(AgentSnapshot.shortTypeName("UIHostingController<PageMenuView>") == "PageMenuView")
         #expect(
             AgentSnapshot.shortTypeName(
                 "UIHostingController<ModifiedContent<SettingsView, _EnvironmentKeyWritingModifier<Bool>>>")

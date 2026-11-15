@@ -82,7 +82,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// it. The browser covers the page with the error screen while it is set
     /// (`BrowserViewController.syncContent`).
     private(set) var failure: PageFailure?
-    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// The page's own colour for the status capsule (`SiteColor.tint`), nil
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
     private(set) var siteColor: SiteColor?
@@ -851,6 +851,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var isHidden: Bool
         /// Whether its frame says the ring is on it.
         var isCurrent: Bool
+        /// Select's hover marks in its frame (`PageFunctions.linkHoverMarks`): it was the hover's
+        /// trigger, or it was not there before the hover.
+        var isTrigger = false
+        var appeared = false
+        /// A player (`LinkTargets.Item.isPlayer`), and whether the page asked to focus it first.
+        var isPlayer = false
+        var isAutofocus = false
         /// A frame's content box in page coordinates (CSS pixels from the page's top left) and
         /// the frame's own viewport width, to map the frame's answers into the page.
         var frameBox: CGRect?
@@ -863,23 +870,29 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Every element the link ring can reach in the main frame and, through `runInFrame`, in up to
     /// `linkFramesAsked` frames from other origins that are near the screen, nested ones
     /// included. Boxes come back in the main viewport's CSS pixels; also the main viewport's size
-    /// and scroll position. Nil when the page did not answer.
-    func scanLinks() async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
-        guard let top = LinkTargets(json: await evaluatePointer(PageScripts.linkTargets, fallback: .client)) else {
-            return nil
-        }
+    /// and scroll position. Nil when the page did not answer. `hoverBase` is the scan just before
+    /// Select's hover: each frame asked keeps what it lists as what was there before
+    /// (`PageFunctions.linkHoverMarks`).
+    func scanLinks(hoverBase: Bool = false) async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
+        guard
+            let top = LinkTargets(
+                json: await evaluatePointer(PageScripts.linkTargets(hoverBase: hoverBase), fallback: .client))
+        else { return nil }
         let viewport = CGRect(origin: .zero, size: top.viewport)
         var candidates = top.items.enumerated().map { index, item in
             LinkCandidate(
                 owner: .main, index: index, rect: item.rect, isHidden: item.isHidden, isCurrent: index == top.current,
-                frameBox: nil, frameWidth: 0)
+                isTrigger: index == top.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
+                isAutofocus: item.isAutofocus, frameBox: nil, frameWidth: 0)
         }
         var queue = top.frames.map { (path: $0.path, box: $0.box) }
         var asked = 0
         while !queue.isEmpty, asked < Self.linkFramesAsked {
             let (path, box) = queue.removeFirst()
             asked += 1
-            guard let (frame, answer) = await runInFrame(path: path, PageScripts.frameLinkTargets(path: path)),
+            guard
+                let (frame, answer) = await runInFrame(
+                    path: path, PageScripts.frameLinkTargets(path: path, hoverBase: hoverBase)),
                 let targets = LinkTargets(json: answer)
             else { continue }
             let width = targets.viewport.width
@@ -890,7 +903,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     LinkCandidate(
                         owner: .frame(frame, path: path), index: index, rect: rect,
                         isHidden: item.isHidden || !viewport.intersects(rect), isCurrent: index == targets.current,
-                        frameBox: pageBox, frameWidth: width))
+                        isTrigger: index == targets.trigger, appeared: item.appeared, isPlayer: item.isPlayer,
+                        isAutofocus: item.isAutofocus, frameBox: pageBox, frameWidth: width))
             }
             queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }
         }
@@ -900,7 +914,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Puts the ring on `candidate`: its frame keeps it as the ring's element and scrolls its own
     /// scrolling boxes to show it. Answers its box in page coordinates and its name, or nil when
     /// it has gone.
-    func revealLink(_ candidate: LinkCandidate) async -> (pageRect: CGRect, name: String, corner: CGFloat?)? {
+    func revealLink(_ candidate: LinkCandidate) async -> LinkSpot? {
         switch candidate.owner {
         case .main:
             let answer = await evaluatePointer(
@@ -914,7 +928,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The ring's element's box now, in page coordinates, or nil when it has gone.
-    func linkRect(of candidate: LinkCandidate) async -> (pageRect: CGRect, name: String, corner: CGFloat?)? {
+    func linkRect(of candidate: LinkCandidate) async -> LinkSpot? {
         switch candidate.owner {
         case .main:
             return Self.pageRect(
@@ -928,16 +942,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// A frame's answer in page coordinates: the main frame adds its scroll position; a frame
     /// from another origin is mapped through its box (`LinkTargets.map`).
-    private static func pageRect(_ reveal: LinkReveal?, in candidate: LinkCandidate) -> (
-        pageRect: CGRect, name: String, corner: CGFloat?
-    )? {
+    private static func pageRect(_ reveal: LinkReveal?, in candidate: LinkCandidate) -> LinkSpot? {
         guard let reveal else { return nil }
-        guard let box = candidate.frameBox else {
-            return (reveal.rect.offsetBy(dx: reveal.scroll.x, dy: reveal.scroll.y), reveal.name, reveal.cornerShare)
-        }
-        return (
-            LinkTargets.map(reveal.rect, fromFrameOf: candidate.frameWidth, into: box), reveal.name, reveal.cornerShare
-        )
+        // A player with no name of its own, nor its frame's or its video's, reads as one.
+        let name =
+            reveal.name.isEmpty && reveal.isPlayer
+            ? String(localized: "Video", comment: "The name of a video player the highlight is on") : reveal.name
+        let rect =
+            candidate.frameBox.map { LinkTargets.map(reveal.rect, fromFrameOf: candidate.frameWidth, into: $0) }
+            ?? reveal.rect.offsetBy(dx: reveal.scroll.x, dy: reveal.scroll.y)
+        return LinkSpot(pageRect: rect, name: name, corner: reveal.cornerShare, isOutsideModal: reveal.isOutsideModal)
+    }
+
+    /// Where the ring's element is (in page coordinates), its name and corner, and whether a modal
+    /// now covers it (`LinkReveal`).
+    struct LinkSpot {
+        var pageRect: CGRect
+        var name: String
+        var corner: CGFloat?
+        var isOutsideModal: Bool
     }
 
     /// The tab's picture for the menu's TABS row, and Tab History's for the page on screen

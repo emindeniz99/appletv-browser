@@ -16,13 +16,20 @@ const slimProfile = slimProfiles.tv;
 
 const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
 
-type FakeSim = { name: string; udid: string; state: string; apps: string[]; slim: boolean };
+type FakeSim = {
+  name: string; udid: string; state: string; apps: string[]; slim: boolean;
+  /** Takes no `axe key` presses until it is shut down (the bug), while the screen still reads. */
+  deaf: boolean;
+  /** Which row of Settings has the focus, which the tree shows once Settings is in front. */
+  focus: number;
+};
 
 /** simctl as far as the pool uses it: a device list, create, boot, the installed apps; and simslim:
  * `on` makes a simulator slim, `verify` says whether it is, an erase makes it stock again. */
-function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
+function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axeInstalled = true) {
   const sims: FakeSim[] = [];
   const calls: string[] = [];
+  const logs: string[] = [];
   const ok = (stdout = ''): Result => ({ status: 0, stdout, stderr: '' });
   const byUdid = (udid: string) => sims.find((sim) => sim.udid === udid)!;
   const tools: Tools = {
@@ -44,6 +51,15 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
         if (slimVerb === 'on') byUdid(udid).slim = true;
         return ok();
       }
+      if (command === 'axe') {
+        calls.push(`axe ${args.join(' ')}`);
+        if (!axeInstalled) return { status: 127, stdout: '', stderr: 'axe: command not found' };
+        const udid = args[args.indexOf('--udid') + 1];
+        const target = sims.find((sim) => sim.udid === udid);
+        if (args[0] === 'key' && target && !target.deaf) target.focus += args[1] === '81' ? 1 : -1; // Down, Up
+        // The tree is what describe-ui prints: the focus shows in it, an idle screen does not change.
+        return ok(`{"screen":"Settings","focus":${target?.focus ?? 0}}`);
+      }
       const [, verb, ...rest] = args;
       calls.push(`${verb} ${rest.join(' ')}`);
       switch (verb) {
@@ -51,7 +67,7 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
           return ok(JSON.stringify({ devices: { runtime: sims } }));
         case 'create': {
           const udid = `UDID-${rest[0]}`;
-          sims.push({ name: rest[0], udid, state: 'Shutdown', apps: [], slim: false });
+          sims.push({ name: rest[0], udid, state: 'Shutdown', apps: [], slim: false, deaf: false, focus: 0 });
           return ok(`${udid}\n`);
         }
         case 'bootstatus':
@@ -59,6 +75,7 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
           return ok();
         case 'shutdown':
           byUdid(rest[0]).state = 'Shutdown';
+          byUdid(rest[0]).deaf = false; // a reboot cures it
           return ok();
         case 'erase':
           byUdid(rest[0]).apps = [];
@@ -75,11 +92,11 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true) {
           return ok(); // terminate, keychain reset, privacy reset
       }
     },
-    log: () => {},
+    log: (line) => { logs.push(line); },
     sleep: async () => {},
   };
   const sim = (name: string) => sims.find((sim) => sim.name === name)!;
-  return { sims, sim, calls, tools };
+  return { sims, sim, calls, logs, tools };
 }
 
 describe.skipIf(!hasDevlock)('simulator pool', () => {
@@ -214,6 +231,71 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     new Pool('first-agent-task', mac.tools).release(udid);
     expect(mac.sim('WB-Pool-tv1').state).toBe('Shutdown');
+  });
+
+  // A simulator that swallows `axe key` presses made a whole round of checks report a stuck ring as
+  // an app bug. The claim must notice that before handing it out, reboot it, and say so; and it must
+  // not reboot one that works, or touch the app of a holder who claims again.
+  test('a simulator that takes no key presses is rebooted, slimmed again, and the claim says so', async () => {
+    const mac = fakeMac(lockDir, 80);
+    const first = new Pool('first-agent-task', mac.tools);
+    const udid = await first.claim('tv', 'one');
+    first.release(udid); // stays booted for the next claim
+    mac.sim('WB-Pool-tv1').deaf = true;
+    mac.calls.length = 0;
+    mac.logs.length = 0;
+    expect(await new Pool('second-agent-task', mac.tools).claim('tv', 'two')).toBe(udid);
+    expect(mac.logs.some((line) => /does not take key presses: rebooting/.test(line))).toBe(true);
+    expect(mac.logs.some((line) => /takes key presses again/.test(line))).toBe(true);
+    const shutdown = mac.calls.indexOf(`shutdown ${udid}`);
+    const slimmed = mac.calls.indexOf(`simslim on ${udid} --profile ${slimProfile} --preserve-boot-state`);
+    const booted = mac.calls.indexOf(`bootstatus ${udid} -b`, shutdown);
+    expect(shutdown).toBeGreaterThanOrEqual(0);
+    expect(slimmed).toBeGreaterThan(shutdown);
+    expect(booted).toBeGreaterThan(slimmed);
+    expect(mac.sim('WB-Pool-tv1')).toMatchObject({ state: 'Booted', deaf: false });
+    expect(mac.calls).toContain(`terminate ${udid} com.apple.TVSettings`);
+  });
+
+  test('a simulator that still takes no key presses after the reboot is handed out with a warning, not refused', async () => {
+    const mac = fakeMac(lockDir);
+    // Deaf at every boot: a reboot does not cure this one.
+    const run = mac.tools.run;
+    mac.tools.run = (command, args, options) => {
+      const result = run(command, args, options);
+      if (args[1] === 'bootstatus') mac.sim('WB-Pool-tv1').deaf = true;
+      return result;
+    };
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    expect(mac.sim('WB-Pool-tv1')).toMatchObject({ udid, state: 'Booted' });
+    expect(mac.logs.some((line) => /still does not take key presses after a reboot/.test(line))).toBe(true);
+  });
+
+  test('a simulator that takes key presses is not rebooted', async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    expect(mac.calls).toContain(`axe key 81 --udid ${udid}`);
+    expect(mac.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
+    expect(mac.logs.filter((line) => /key presses/.test(line))).toEqual([`WB-Pool-tv1 takes key presses`]);
+  });
+
+  test('a holder who claims again keeps its app: no key check, no Settings in front of it', async () => {
+    const mac = fakeMac(lockDir);
+    await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    mac.calls.length = 0;
+    await new Pool('first-agent-task', mac.tools).claim('tv', 'one, again');
+    expect(mac.calls.some((call) => call.startsWith('axe') || call.includes('com.apple.TVSettings'))).toBe(false);
+  });
+
+  test('the iPhone simulator has no key check, and a Mac without axe still gets its simulator', async () => {
+    const ios = fakeMac(lockDir);
+    await new Pool('first-agent-task', ios.tools).claim('ios', 'phone');
+    expect(ios.calls.some((call) => call.startsWith('axe'))).toBe(false);
+    const bare = fakeMac(lockDir, 30, true, false);
+    const udid = await new Pool('second-agent-task', bare.tools).claim('tv', 'one');
+    expect(bare.sim('WB-Pool-tv1')).toMatchObject({ udid, state: 'Booted' });
+    expect(bare.logs.some((line) => /axe is not installed/.test(line))).toBe(true);
+    expect(bare.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
   });
 
   test('each pool simulator gets its own phone-remote ports at every claim, so two apps never share them', async () => {

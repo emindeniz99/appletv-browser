@@ -133,7 +133,7 @@ enum WebKitRuntime {
             feature: "Global Privacy Control"),
         .init(
             className: "WKWebView", proto: WebKitWebViewMediaPlayback.self, isRequired: false,
-            feature: "suspending media under the menu and in background tabs, and WebKit's playback state"),
+            feature: "suspending media under a screen and in background tabs, and WebKit's playback state"),
         .init(
             className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
             feature: "the pointer inside closed shadow roots"),
@@ -148,7 +148,7 @@ enum WebKitRuntime {
             feature: "a tab's session storage after a relaunch or a dropped engine"),
         .init(
             className: "WKWebView", proto: WebKitWebViewPageColors.self, isRequired: false,
-            feature: "the site's colour in the menu's header"),
+            feature: "the site's colour in the status capsule"),
         .init(
             className: "WKWebpagePreferences", proto: WebKitWebpageSecurityRestriction.self, isRequired: false,
             feature: "Strict Security for a site"),

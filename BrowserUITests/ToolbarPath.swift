@@ -2,9 +2,9 @@
 //  ToolbarPath.swift
 //  BrowserUITests
 //
-//  Since design stage 6a Play/Pause raises the toolbar, and the old Play/Pause menu is one press
-//  further, on the toolbar's More button, until stage 6d removes it. The tests that still drive the
-//  menu go there through this one path.
+//  Since design stage 6 Play/Pause raises the toolbar, and the next press opens the sidebar beside
+//  it; the Play/Pause menu the tests drove before is gone (stage 6d). The tests reach the toolbar,
+//  the sidebar, Settings and the page's title through these paths.
 //
 
 import XCTest
@@ -27,23 +27,83 @@ enum ToolbarPath {
             XCUIRemote.shared.press(.playPause)
             if waitForFocus(on: address, timeout: 3) { return }
         }
+        // What was on screen instead, as the other tests print it.
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
         XCTFail("Play/Pause did not put focus on the toolbar's address", file: file, line: line)
     }
 
-    /// The old menu: the toolbar, then its More button, Right of every other control.
+    /// The Play/Pause cycle's next step after the toolbar: the sidebar, focus on the current tab's row.
     @MainActor
-    static func openMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    static func openSidebar(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         raise(app, file: file, line: line)
-        let more = app.descendants(matching: .any)["toolbar.more"].firstMatch
-        for _ in 0..<10 where !more.hasFocus {
-            XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(waitForSidebar(app), "the second Play/Pause opened no sidebar", file: file, line: line)
+    }
+
+    /// The sidebar is open with focus in its list (its rows are list cells, which have no identifier).
+    @MainActor
+    static func waitForSidebar(_ app: XCUIApplication, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if app.buttons["sidebar.newTab"].exists, focusedCell(app) != nil { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+        return false
+    }
+
+    /// Moves focus in the open sidebar to `target` and selects it.
+    @MainActor
+    static func chooseInSidebar(
+        _ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(target) is not in the sidebar", file: file, line: line)
+        for _ in 0..<24 {
+            if hasFocus(app, target) { break }
+            guard let from = focusedCell(app) else { break }
+            XCUIRemote.shared.press(target.frame.midY > from.frame.midY ? .down : .up)
             Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTAssertTrue(more.hasFocus, "Right did not reach the toolbar's More", file: file, line: line)
+        XCTAssertTrue(hasFocus(app, target), "could not move focus to \(target)", file: file, line: line)
         XCUIRemote.shared.press(.select)
+    }
+
+    /// Settings, from the sidebar's pinned row.
+    @MainActor
+    static func openSettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openSidebar(app, file: file, line: line)
+        chooseInSidebar(app, app.buttons["sidebar.settings"], file: file, line: line)
         XCTAssertTrue(
-            app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 5), "More opened no menu",
-            file: file, line: line)
+            app.buttons["settings.page.general"].waitForExistence(timeout: 5), "Settings did not open", file: file,
+            line: line)
+    }
+
+    /// The current tab's title, as its row in the sidebar shows it, then back to the page. The test
+    /// pages put what they report in their titles (the old menu's header showed it until stage 6d).
+    @MainActor
+    static func pageTitle(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> String {
+        openSidebar(app, file: file, line: line)
+        let rows = app.buttons.matching(identifier: "sidebar.tab")
+        let current = rows.matching(NSPredicate(format: "isSelected == true")).firstMatch
+        let title = current.waitForExistence(timeout: 3) ? current.label : ""
+        // The cycle's last step: back to the page.
+        XCUIRemote.shared.press(.playPause)
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the sidebar stayed", file: file, line: line)
+        Thread.sleep(forTimeInterval: 0.5)
+        return title
+    }
+
+    /// Up to `timeout` seconds for the page's title to contain `text`.
+    @MainActor
+    static func waitForTitle(_ app: XCUIApplication, containing text: String, timeout: TimeInterval = 8) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            Thread.sleep(forTimeInterval: 1)
+            if pageTitle(app).contains(text) { return true }
+        } while Date() < deadline
+        return false
     }
 
     /// The toolbar's control with focus, if one has it.
@@ -61,5 +121,20 @@ enum ToolbarPath {
             Thread.sleep(forTimeInterval: 0.2)
         } while Date() < deadline
         return false
+    }
+
+    /// The sidebar's rows are system list rows: XCUITest reports their cell as focused, with the
+    /// row's button inside it (SidebarTests).
+    @MainActor
+    static func focusedCell(_ app: XCUIApplication) -> XCUIElement? {
+        let cell = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        return cell.exists ? cell : nil
+    }
+
+    @MainActor
+    static func hasFocus(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
+        if element.hasFocus { return true }
+        guard let cell = focusedCell(app), element.exists else { return false }
+        return cell.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 }

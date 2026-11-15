@@ -74,7 +74,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         expectRingInMiddleBand(app, "on Item 15")
         let state = pageState(app)
         XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring (the page scrolled \(state.page))")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.down, forDuration: 2)
         Thread.sleep(forTimeInterval: 1)
         let held = itemNumber(ringLabel(app))
@@ -122,7 +122,7 @@ nonisolated final class LinkModeTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             Thread.sleep(forTimeInterval: 1)
             XCTAssertEqual(pageState(app).clicked, "frame-b", "the frame's button was not clicked on \(page)")
-            closeMenu(app)
+            expectPageFocus(app)
             XCUIRemote.shared.press(.down)
             expectRing(app, "After the frame", "Down out of the frame on \(page)")
         }
@@ -152,7 +152,8 @@ nonisolated final class LinkModeTests: XCTestCase {
     func testRingReachesContentAfterALargeHiddenMenu() {
         let app = launch(page: "/links?kind=hidden-menu")
         expectRing(app, "Logo", "the ring starts on the logo")
-        XCTAssertTrue(press(.down, app, until: ["Tile 1", "Tile 2", "Tile 3"], presses: 3), "Down never reached a tile")
+        XCTAssertTrue(
+            press(.down, app, until: ["Tile 1", "Tile 2", "Tile 3"], presses: 3), "Down never reached a tile")
     }
 
     /// The three player shapes are each one target, reached from above and below, and Select
@@ -171,13 +172,13 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "layer", "Select did not reach the video's controls layer")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.up)
         expectRing(app, "Play in frame", "Up onto the player frame")
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "frame-play", "Select did not start the framed player")
-        closeMenu(app)
+        expectPageFocus(app)
         XCUIRemote.shared.press(.up)
         expectRing(app, "Play poster", "Up onto the poster")
         XCUIRemote.shared.press(.select)
@@ -196,6 +197,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         for button in [XCUIRemote.Button.down, .down, .left, .up, .up, .right] {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.6)
+            stayOnThePage(app)
             seen.insert(ringLabel(app))
         }
         XCTAssertTrue(seen.isSubset(of: ["Promo", "Close"]), "the ring left the modal: \(seen)")
@@ -205,9 +207,192 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(pageState(app).clicked, "close", "Select did not click Close")
-        closeMenu(app)
+        expectPageFocus(app)
         XCTAssertTrue(
             press(.down, app, until: Set((1...18).map { "Card \($0)" }), presses: 4), "the page after the modal")
+    }
+
+    // MARK: Hover on Select (docs/bugs/2026-11-14-hover-menu-traps-down.md)
+
+    /// The ring passing a navigation link no longer hovers it, so its `:hover` menu stays shut and
+    /// Down from it reaches the grid in one press. Before, the menu opened under the ring and Down
+    /// walked its items first (eight presses on the owner's site).
+    @MainActor
+    func testDownPassesAHoverMenuInOnePress() {
+        let app = launch(page: "/links?kind=hover-menu")
+        reachProducts(app)
+        XCUIRemote.shared.press(.down)
+        expectRing(app, in: ["r1c1", "r1c2", "r1c3"], "Down from Products: the grid, not the menu")
+    }
+
+    /// Select on the trigger hovers it and stops: the menu opens and nothing is clicked. Down then
+    /// enters the menu, the menu stays open while the ring walks it, and Select on an item clicks
+    /// the item: the page saw one click in all, the item's.
+    @MainActor
+    func testSelectOpensAHoverMenuAndDownEntersIt() {
+        let app = launch(page: "/links?kind=hover-menu")
+        reachProducts(app)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        expectRing(app, "Products", "Select on the trigger keeps the ring there")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Menu item 1", "Down from the opened trigger: into its menu")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Menu item 2", "Down in the open menu")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let state = pageState(app)
+        XCTAssertEqual(state.clicked, "menu-2", "Select on the menu's item did not click it")
+        XCTAssertEqual(state.clicks, 1, "Select on the trigger clicked it as well as opening the menu")
+    }
+
+    /// Leaving the trigger and its menu ends the hover and closes the menu: back on the trigger,
+    /// Down reaches the grid again. Up from the menu onto the trigger keeps it open.
+    @MainActor
+    func testLeavingAHoverMenuClosesIt() {
+        let app = launch(page: "/links?kind=hover-menu")
+        reachProducts(app)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Menu item 1", "Down into the menu")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Products", "Up from the menu onto its trigger")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Menu item 1", "the menu stayed open on the trigger")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Products", "Up onto the trigger again")
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "Help", "Right off the trigger: the menu's hover ends")
+        XCUIRemote.shared.press(.left)
+        expectRing(app, "Products", "Left back onto the trigger")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, in: ["r1c1", "r1c2", "r1c3"], "Down after leaving: the menu closed")
+        XCTAssertEqual(pageState(app).clicks, 0, "walking the menu clicked something")
+    }
+
+    /// A second Select on the trigger, its menu open, clicks it, once.
+    @MainActor
+    func testSecondSelectClicksTheTrigger() {
+        let app = launch(page: "/links?kind=hover-menu")
+        reachProducts(app)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let state = pageState(app)
+        XCTAssertEqual(state.clicked, "products", "the second Select did not click the trigger")
+        XCTAssertEqual(state.clicks, 1)
+    }
+
+    /// A plain link, whose hover opens nothing, still clicks on the first Select.
+    @MainActor
+    func testPlainLinkClicksOnTheFirstSelect() {
+        let app = launch(page: "/links?kind=hover-menu")
+        reachProducts(app)
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "Help", "Right from Products")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let state = pageState(app)
+        XCTAssertEqual(state.clicked, "help", "Select did not click the plain link")
+        XCTAssertEqual(state.clicks, 1)
+    }
+
+    /// A hover that changes the page without adding a target (a caption shows) clicks on the
+    /// first Select. One whose hover brings out a target (a preview player) takes two: the first
+    /// stops at the hover, as for a menu, and the second clicks. This is the rule's cost.
+    @MainActor
+    func testHoverPreviewTakesTwoSelectsOnlyWhenATargetAppears() {
+        let app = launch(page: "/links?kind=hover-preview")
+        expectRing(app, "Still card", "the ring starts on the first card")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        var state = pageState(app)
+        XCTAssertEqual(state.clicked, "still", "a caption that appeared on hover held the first Select back")
+        expectPageFocus(app)
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "Moving card", "Right onto the second card")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        state = pageState(app)
+        XCTAssertEqual(state.clicked, "moving", "the second Select did not click the card")
+        XCTAssertEqual(state.clicks, 2, "the preview's first Select clicked the card: want one click on each card")
+    }
+
+    // MARK: The owner's site trial, second round (2026-11-15)
+
+    /// A popup that opens a moment after the page loaded takes the ring from the element its
+    /// backdrop now covers, without an arrow: onto its autofocus button, else its first.
+    /// docs/bugs/2026-11-15-ring-starts-behind-late-popup.md
+    @MainActor
+    func testLatePopupTakesTheRing() {
+        var app = launch(page: "/links?kind=late-modal")
+        expectRing(app, "Accept", "the popup's autofocus button, with no arrow pressed")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "accept", "Select did not click the popup's button")
+        app = launch(page: "/links?kind=late-modal&autofocus=0")
+        expectRing(app, "Decline", "with no autofocus, the popup's first button")
+    }
+
+    /// Down from links over the top of a player's picture reaches the player, not its progress
+    /// bar under the picture; Down again reaches the bar.
+    /// docs/bugs/2026-11-15-down-skips-player-holding-links.md
+    @MainActor
+    func testDownFromLinksOverAPlayerReachesIt() {
+        let app = launch(page: "/links?kind=player-links")
+        // The player's box is nearer the screen's corner than the link inside it, so the ring
+        // starts on the box; Up walks in, through the video, to the link at the top of the
+        // picture (`nestedStep`: each holds the next, whose middle lies higher).
+        expectRing(app, "Main player", "the ring starts on the player's box")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Main video", "Up from the box: its video")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, in: ["Channel", "Episode title"], "Up from the video: a link over the picture")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Main video", "Down from the links: the player's picture")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Progress", "Down again: the control row")
+    }
+
+    /// The ring on a player with no name reads "Video", and on a player frame its title. When
+    /// Select replaces the poster with the player frame, the ring moves onto the player, so the
+    /// film starts with the second Select, not the third.
+    /// docs/bugs/2026-11-15-player-ring-has-no-name.md
+    @MainActor
+    func testPosterReplacedByItsPlayerKeepsTheRing() {
+        let app = launch(page: "/links?kind=player-swap")
+        expectRing(app, "Above the player", "the ring starts above the poster")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Video", "an unnamed poster reads as a video")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Film frame", "the ring moved onto the player that replaced the poster")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let state = pageState(app)
+        XCTAssertEqual(state.clicked, "frame-play", "the second Select did not start the player")
+        XCTAssertEqual(state.clicks, 2, "the poster's click and the player's")
+    }
+
+    /// Select on a player that shows its controls on a click moves the ring into the controls,
+    /// onto Play in the middle, and the next Select clicks Play.
+    /// docs/bugs/2026-11-15-player-controls-unreachable.md
+    @MainActor
+    func testPlayerControlsTakeTheRingAfterSelect() {
+        let app = launch(page: "/links?kind=player-controls")
+        expectRing(app, "Above the player", "the ring starts above the player")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Episode player", "Down onto the player")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Play", "the ring moved into the controls the click showed")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "play", "the second Select did not click Play")
     }
 
     // MARK: Helpers
@@ -232,15 +417,22 @@ nonisolated final class LinkModeTests: XCTestCase {
         return app
     }
 
-    /// Closes the menu `pageState` left open and waits until the page holds focus again, so the
-    /// next press reaches the page and not the closing menu.
+    /// Waits until the page holds focus again after `pageState`'s trip through the sidebar, so the
+    /// next press reaches the page and not the closing sidebar.
     @MainActor
-    private func closeMenu(_ app: XCUIApplication) {
-        XCUIRemote.shared.press(.menu)
+    private func expectPageFocus(_ app: XCUIApplication) {
         let surface = app.descendants(matching: .any)["browser.surface"]
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the page did not get focus back")
         Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// From the hover-menu page's first element, Home, onto Products, the menu's trigger.
+    @MainActor
+    private func reachProducts(_ app: XCUIApplication) {
+        expectRing(app, "Home", "the ring starts on the bar's first link")
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "Products", "Right from Home")
     }
 
     @MainActor
@@ -249,21 +441,34 @@ nonisolated final class LinkModeTests: XCTestCase {
         return ring.exists ? ring.label : ""
     }
 
+    /// Up with nothing above the highlight and the page at its top raises the toolbar (design stage
+    /// 6a), and Left with nothing further left opens the sidebar beside it (6b): back to the page,
+    /// the highlight where it was, so a walk of the arrows stays a walk on the page.
+    @MainActor
+    private func stayOnThePage(_ app: XCUIApplication) {
+        if app.buttons["sidebar.newTab"].exists {
+            XCUIRemote.shared.press(.menu)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        if ToolbarPath.focusedControl(app).exists {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
     /// Presses `button` until the ring's label is one of `labels`, at most `presses` times.
     @MainActor
     private func press(
         _ button: XCUIRemote.Button, _ app: XCUIApplication, until labels: Set<String>, presses: Int = 12
     ) -> Bool {
         var seen: [String] = []
+        // Already there: a press would go past it, or out of the page (Left at the leading edge
+        // opens the sidebar since stage 6b).
+        if labels.contains(ringLabel(app)) { return true }
         for _ in 0..<presses {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.5)
-            // Up with nothing above the highlight and the page at its top raises the toolbar
-            // (design stage 6a); Down from it is the page again, the highlight where it was.
-            if button == .up, ToolbarPath.focusedControl(app).exists {
-                XCUIRemote.shared.press(.down)
-                Thread.sleep(forTimeInterval: 0.5)
-            }
+            stayOnThePage(app)
             let label = ringLabel(app)
             if labels.contains(label) { return true }
             seen.append(label)
@@ -281,6 +486,19 @@ nonisolated final class LinkModeTests: XCTestCase {
         let result = XCTWaiter().wait(for: [match], timeout: 3)
         XCTAssertEqual(
             result, .completed, "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
+    }
+
+    @MainActor
+    private func expectRing(
+        _ app: XCUIApplication, in labels: [String], _ what: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label IN %@", labels), object: ring)
+        let result = XCTWaiter().wait(for: [match], timeout: 3)
+        XCTAssertEqual(
+            result, .completed, "\(what): the ring is on '\(ringLabel(app))', not one of \(labels)", file: file,
+            line: line)
     }
 
     /// The ring sits in the screen's middle band (`LinkNavigation.safeArea`: a fifth of the height
@@ -303,26 +521,27 @@ nonisolated final class LinkModeTests: XCTestCase {
         Int(label.split(separator: " ").last ?? "") ?? -1
     }
 
-    /// The `/links` page's title, read from the menu's header: the last click, the page's scroll
-    /// and its panel's. The menu stays open; Menu closes it.
+    /// The `/links` page's title, as the sidebar's tab row shows it: the last click, how many
+    /// clicks, the page's scroll and its panel's. The Play/Pause cycle comes back to the page.
     @MainActor
-    private func pageState(_ app: XCUIApplication) -> (clicked: String, page: Int, list: Int) {
-        ToolbarPath.openMenu(app)
-        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Links clicked='")).firstMatch
-        guard title.waitForExistence(timeout: 4) else { return ("", -1, -1) }
+    private func pageState(_ app: XCUIApplication) -> (clicked: String, clicks: Int, page: Int, list: Int) {
+        let title = ToolbarPath.pageTitle(app)
+        guard let start = title.range(of: "Links clicked=") else { return ("", -1, -1, -1) }
         var clicked = ""
+        var clicks = -1
         var page = -1
         var list = -1
-        for part in title.label.split(separator: " ") {
+        for part in title[start.lowerBound...].split(separator: " ") {
             let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
             guard pair.count == 2 else { continue }
             switch pair[0] {
             case "clicked": clicked = pair[1]
+            case "clicks": clicks = Int(pair[1]) ?? -1
             case "page": page = Int(pair[1]) ?? -1
             case "list": list = Int(pair[1]) ?? -1
             default: break
             }
         }
-        return (clicked, page, list)
+        return (clicked, clicks, page, list)
     }
 }

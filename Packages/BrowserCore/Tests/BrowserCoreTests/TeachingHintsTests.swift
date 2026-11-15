@@ -48,4 +48,36 @@ import Testing
         let seen = SeenHints(stored: ["someFutureHint", TeachingHint.holdToCloseInAllTabs.rawValue])
         #expect(seen.stored.contains("someFutureHint"))
     }
+
+    /// The Remote Controls Guide no longer opens at a first launch (stage 6d); one line on the first
+    /// page says the one press a new owner needs, and only where it can be seen and acted on.
+    @Test("The Play/Pause hint shows over a loaded page only, never in Guest or behind the lock")
+    func firstPageHint() {
+        func mayShow(
+            page: Bool = true, covered: Bool = false, on: Bool = true, guest: Bool = false, locked: Bool = false
+        )
+            -> Bool
+        {
+            FirstPageHint.mayShow(isWebPage: page, isCovered: covered, hintsOn: on, isGuest: guest, isLocked: locked)
+        }
+        #expect(mayShow())
+        // The start page is not a page load; a screen over the page would hide the toast under it.
+        #expect(!mayShow(page: false))
+        #expect(!mayShow(covered: true))
+        // The UI tests turn the first-run hints off; Guest would see it at every launch.
+        #expect(!mayShow(on: false))
+        #expect(!mayShow(guest: true))
+        #expect(!mayShow(locked: true))
+    }
+
+    @Test("The Play/Pause hint has its own first time")
+    func playPauseHintIsSeparate() {
+        var seen = SeenHints(stored: [
+            TeachingHint.holdToCloseInAllTabs.rawValue, TeachingHint.holdToCloseInSidebar.rawValue,
+        ])
+        let first = seen.takeFirstTime(.playPauseForToolbar)
+        let again = seen.takeFirstTime(.playPauseForToolbar)
+        #expect(first)
+        #expect(!again)
+    }
 }
