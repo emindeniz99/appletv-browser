@@ -108,9 +108,12 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canBlock)
             .accessibilityIdentifier("site.blocking")
-            ChoiceRow("Dark Pages", selection: preference(\.dark), choices: onOffChoices(fallback: darkFallback))
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.dark")
+            ChoiceRow(
+                "Dark Pages", selection: preference(\.dark), choices: darkChoices,
+                about: SettingsView.darkPagesAbout
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.dark")
             ChoiceRow("Request As", selection: preference(\.requestAs), choices: requestAsChoices)
                 .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.requestAs")
@@ -130,7 +133,12 @@ struct SiteSettingsForm: View {
         }
     }
 
-    private var darkFallback: Bool { inherited.isDark(settings: settings.darkPages) }
+    /// Default (naming what it gives: Settings', or a parent site's own), Off, On and Automatic.
+    private var darkChoices: [(String, DarkPages?)] {
+        let fallback = inherited.darkPages(settings: settings.darkPages)
+        return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
+            + DarkPages.allCases.map { ($0.localizedName, $0) }
+    }
 
     /// The level the page is drawn at (`PageZoomLevel`): over a page, its own, which an automatic
     /// fit may have set; without one, the site's zoom or Default Page Zoom.

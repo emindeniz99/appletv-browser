@@ -99,7 +99,9 @@ final class BrowserSettings {
     /// too wide for its zoom is fitted whether this is on or not (`FitToWidth.afterLoad`).
     var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
-    var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    /// Off, On or Automatic (`DarkPages`); stored as the choice's name. A switch stored by a build
+    /// before Automatic reads as On or Off.
+    var darkPages: DarkPages { didSet { defaults.set(darkPages.rawValue, forKey: Keys.darkPages) } }
     /// Reading: text drawn smaller than this many CSS pixels grows to it; 0 is Off.
     var minimumFontSize: Int { didSet { defaults.set(minimumFontSize, forKey: Keys.minimumFontSize) } }
     /// Reading: the page's text at this percent of its size, its layout's widths kept.
@@ -283,7 +285,7 @@ final class BrowserSettings {
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
-            Keys.darkPages: false,
+            Keys.darkPages: DarkPages.off.rawValue,
             Keys.minimumFontSize: ReadingOptions.standard.minimumFontSize,
             Keys.textSize: ReadingOptions.standard.textSize,
             Keys.boldText: ReadingOptions.standard.boldText,
@@ -324,7 +326,7 @@ final class BrowserSettings {
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
-        darkPages = defaults.bool(forKey: Keys.darkPages)
+        darkPages = DarkPages(stored: defaults.object(forKey: Keys.darkPages))
         minimumFontSize = ReadingScale.nearest(
             defaults.integer(forKey: Keys.minimumFontSize), in: ReadingScale.minimumFontSizes)
         textSize = ReadingScale.nearest(defaults.integer(forKey: Keys.textSize), in: ReadingScale.textSizes)
@@ -544,9 +546,19 @@ final class BrowserSettings {
         sitePreferences(for: url, isPrivate: isPrivate).userAgent(settings: userAgentMode, for: url)
     }
 
-    /// Whether the page at `url` is darkened: This Site's choice, else Dark Pages in Settings.
+    /// The appearance the app is drawn in, which Dark Pages' Automatic follows: the system's, or
+    /// the one `-WBAppearance` asks for. The same for every profile, so not stored with one;
+    /// `BrowserViewController` sets it at launch and on every change of its traits.
+    static var appearance: DesignAppearance = .dark
+
+    /// Dark Pages for the page at `url`: This Site's choice, else Dark Pages in Settings.
+    func darkPages(for url: URL?, isPrivate: Bool) -> DarkPages {
+        sitePreferences(for: url, isPrivate: isPrivate).darkPages(settings: darkPages)
+    }
+
+    /// Whether the page at `url` is darkened now: its Dark Pages in the app's appearance.
     func isDarkPages(for url: URL?, isPrivate: Bool) -> Bool {
-        sitePreferences(for: url, isPrivate: isPrivate).isDark(settings: darkPages)
+        darkPages(for: url, isPrivate: isPrivate).isDark(in: Self.appearance)
     }
 
     /// Settings' reading choices.
@@ -625,6 +637,16 @@ extension SitePointerMode {
         case .smartFocus: "square.dashed"
         case .pointer: "cursorarrow"
         case .clicksOnly: "hand.tap"
+        }
+    }
+}
+
+extension DarkPages {
+    var localizedName: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .on: String(localized: "On")
+        case .automatic: String(localized: "Automatic")
         }
     }
 }

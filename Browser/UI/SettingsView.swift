@@ -48,6 +48,10 @@ struct SettingsView: View {
         (String(localized: "Very Fast", comment: "Pointer or scroll speed"), 3.0),
     ]
 
+    /// Dark Pages' explanation, here and on the phone's Settings page (`SettingsDescription`).
+    static let darkPagesAbout: LocalizedStringKey =
+        "Automatic darkens pages while the Apple TV's Appearance is Dark (Settings > General > Appearance, where Automatic switches by time of day)."
+
     var body: some View {
         ZStack {
             // Settings is a content panel: an opaque background, so its rows read the same over
@@ -152,8 +156,11 @@ struct SettingsView: View {
                         choices: UserAgentMode.allCases.map { ($0.localizedName, $0) }
                     )
                     .accessibilityIdentifier("settings.userAgent")
-                    Toggle("Dark Pages", isOn: $settings.darkPages)
-                        .accessibilityIdentifier("settings.darkPages")
+                    ChoiceRow(
+                        "Dark Pages", selection: $settings.darkPages,
+                        choices: DarkPages.allCases.map { ($0.localizedName, $0) }, about: Self.darkPagesAbout
+                    )
+                    .accessibilityIdentifier("settings.darkPages")
                 } footer: {
                     FormNote {
                         Text(
@@ -289,8 +296,11 @@ struct SettingsView: View {
                 about: "The device sites are told this is. They send a page made for it."
             )
             .accessibilityIdentifier("settings.userAgent")
-            Toggle("Dark Pages", isOn: $settings.darkPages)
-                .accessibilityIdentifier("settings.darkPages")
+            ChoiceRow(
+                "Dark Pages", selection: $settings.darkPages,
+                choices: DarkPages.allCases.map { ($0.localizedName, $0) }, about: Self.darkPagesAbout
+            )
+            .accessibilityIdentifier("settings.darkPages")
             Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                 .accessibilityIdentifier("settings.openPopupsInNewTab")
             ChoiceRow(

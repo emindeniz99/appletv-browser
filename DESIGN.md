@@ -799,7 +799,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 1. Zoom: smaller, the level (Select resets), larger, in one row
 2. Reader
-3. Dark
+3. Dark for this site: Default, Off, On, Automatic
 4. Hide Distracting Items (the element picker; "Show Hidden Items" when
    the site has some)
 5. Clear Overlays
@@ -826,6 +826,20 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Pointer Mode is the site's lasting choice** (owner, 2026-11-13), kept
   per site as the per-site Pointer Mode is today. For one page, hold
   Select.
+- **Dark opens its choices beside the menu, as Pointer Mode does**
+  (owner, 2026-11-15): Default (naming what it gives), Off, On and
+  Automatic, the site's own checked; choosing one closes the menu. The row
+  names what the site's pages get and is checked while the page is dark.
+  Automatic darkens pages while the app is drawn Dark, so it follows the
+  Apple TV's Appearance (Settings > General > Appearance), whose own
+  Automatic is Light by day and Dark at night: a news site set to
+  Automatic is dark at night. The switch happens on the page as the
+  appearance changes, with no reload. Settings > General > Dark Pages has
+  Off, On and Automatic, and stays Off by default: darkening by
+  inversion changes how every site looks, so it is something to ask for,
+  and Safari has no such default either. The four choices' symbols:
+  `circle.dashed`, `sun.max`, `moon.fill`, and `circle.lefthalf.filled`,
+  the half-filled circle tvOS draws for Appearance's Automatic.
 - **The video rows sit together in the panel's Page section**, in this
   order: Full-Screen Player (what the site's full-screen button opens),
   then When You Start a Video (owner, 2026-11-15): Default, Play in the
@@ -842,7 +856,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   A video that is not ready gets the click and opens when it starts; the
   film after an ad opens, the ad does not. The rows' words stay as they
   are: the choice is the same, only quicker.
-- **Adjustments keep the menu open** (rows 1 to 3, 8, 9), with focus on
+- **Adjustments keep the menu open** (rows 1, 2, 8, 9), with focus on
   the row; the rest close it. This is today's `MenuBehavior`.
 - **The menu opens on Zoom, or on the row you last adjusted** on this page
   in the last five minutes (today's `MenuFocusMemory`, narrowed to this

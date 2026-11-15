@@ -116,6 +116,7 @@ def index(handler, query):
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
+            ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
@@ -1774,6 +1775,18 @@ def article(handler, query):
         "characters, and the article holds several of them, so the total passes three hundred.</p>"
     )
     return page("An article for Reader", "<article>" + paragraph * 6 + "</article>")
+
+
+@route("/dark-state")
+def dark_state(handler, query):
+    # Dark Pages darkens a light page by adding a style element with the id "__wb-dark"
+    # (PageScripts.darkPages); the title reports it, so a UI test reads it from the sidebar's tab.
+    script = (
+        "<script>function report(){var t='Dark state dark='+(document.getElementById('__wb-dark')?1:0);"
+        "if(document.title!==t){document.title=t;}}report();"
+        "new MutationObserver(report).observe(document.documentElement,{childList:true,subtree:true});</script>"
+    )
+    return page("Dark state", "<p>A white page with dark text.</p>" + script)
 
 
 # The sample userscript's version; /userscripts/bump raises it, for Check for Updates.

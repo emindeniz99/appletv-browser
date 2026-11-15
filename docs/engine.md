@@ -1496,9 +1496,10 @@ page menu control at the address field's leading end opens it
 focus there (stage 6a). Every button
 has an identifier, `page.<action>` (`page.zoomIn`,
 `page.sitePointerMode.smartFocus`, `page.pointerMode` for the row that
-opens the three).
+opens the three; `page.siteDarkPages.automatic`, `page.darkPages` for
+Dark's row).
 
-- **What stays open.** Zoom, Reader, Dark, Block Ads and Request Desktop
+- **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
   needs a reload (blocking, the agent, Show Hidden Items) reloads the page
@@ -1526,6 +1527,12 @@ opens the three).
   to what Default gives (the profile's Pointer Mode, or a parent site's choice) is
   stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
   below for what it does to a page.
+- **Dark** opens Default (naming what it gives), Off, On and Automatic
+  beside the menu in the same way (owner, 2026-11-15; it was a switch
+  that kept the menu open). The site's own choice is checked and has
+  focus; choosing one stores exactly that, Default included, and closes
+  the menu. The row names what the site's pages get and is checked while
+  the page is dark. See [Dark Pages](#dark-pages).
 - **Top and Bottom** share a row, each glyph in the menu's icon column after
   the checkmark column, as every row's is (a centred label put Top's 15
   points off it until stage 6a).
@@ -1674,6 +1681,41 @@ History and Settings pinned at the bottom.
   now reaches 60 pt past Settings, over the safe area. Each fixed group of
   rows reaches 7 pt past its rows for the platter's lift.
 
+### Dark Pages
+
+Dark Pages inverts a light page so it reads light on dark, and inverts
+pictures and video back; a page already dark is left alone
+(`PageScripts.darkPages`, `BrowserTab.applyDarkPages`). It has three
+values (`DarkPages` in BrowserCore; owner, 2026-11-15):
+
+- **Off** and **On**, as before.
+- **Automatic**: the page is dark while the app is drawn Dark and normal
+  while it is Light. The app follows the Apple TV's Appearance (Settings >
+  General > Appearance), whose own Automatic is Light by day and Dark at
+  night, so a site set to Automatic is dark at night. `-WBAppearance`
+  picks the appearance for one launch (docs/testing.md).
+
+Settings > General > Dark Pages is Off, On or Automatic, Off by default.
+A site's own choice in Website Settings, the page menu's Dark or the
+phone's Page tab is Default, Off, On or Automatic; Default follows
+Settings or a parent site's choice (`SitePreferences.darkPages`).
+
+The appearance is the window's (`BrowserSettings.appearance`, one for every
+profile), set by `BrowserViewController` at launch and on each change of
+its `userInterfaceStyle` trait. On a change, every open tab whose Dark
+Pages is Automatic, private tabs included, adds or removes the inversion
+at once, with no reload; the page menu, if open, reads it again. While the
+app is in the background the window keeps its appearance
+(`Theme.holdAppearance`), so the system's snapshots in the other one do
+not switch pages; the switch comes as the app returns.
+
+Stored values: Settings keeps the choice's name (`off`, `on`,
+`automatic`); a site's record keeps it under `d`. A switch stored before
+Automatic (`true` or `false`, in the defaults, a site's record, a backup
+file or iCloud) reads as On or Off (`DarkPages(stored:)`,
+`BackupSettings.Rule.darkPages`). The phone's protocol uses the same names
+(`SiteSetting.dark`, the Settings description's `darkPages` choice).
+
 ### This Site
 
 This Site is the full panel of a site's choices, called Website Settings
@@ -1720,11 +1762,9 @@ What each does:
   and Out write it) and zooms the page at once. Request As:
   Default, Apple TV, iPhone, iPad or Desktop. A site's choice beats
   Settings and the built-in exceptions (`SitePreferences.userAgent`), so
-  YouTube can be asked for its desktop page. Dark Pages: Default, On or
-  Off. The menu's Dark button now sets this for the page's site and goes
-  back to Default when it lands on what the site would get anyway (in a
-  private tab, for private tabs only); on a page with no site it still
-  switches Settings' Dark Pages. Pointer Mode: Default (naming what
+  YouTube can be asked for its desktop page. Dark Pages: Default, Off, On
+  or Automatic ([Dark Pages](#dark-pages)); the menu's Dark sets the same
+  choice (in a private tab, for private tabs only). Pointer Mode: Default (naming what
   Settings > Siri Remote > Pointer Mode, or a parent site, gives), Smart
   Focus, Pointer or Click Only (owner, 2026-11-13; Cursor and Scroll
   before). It stands in for the profile's Pointer Mode on the site's pages

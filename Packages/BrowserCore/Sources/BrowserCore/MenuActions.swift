@@ -4,7 +4,7 @@
 //
 //  What the browser can be asked to do from the toolbar, the page menu, Share and the sidebar (and
 //  the start page, the keyboard, Siri and the phone), and what each page menu button does to the
-//  menu itself (owner, 2026-11-08). An adjustment (Zoom In, Dark, Reader, Block Ads) keeps the menu
+//  menu itself (owner, 2026-11-08). An adjustment (Zoom In, Reader, Block Ads) keeps the menu
 //  open with focus on the button, so it can be pressed again, and the page menu reopens there;
 //  anything that goes somewhere (Find, Website Settings) closes the menu and is not remembered. The
 //  behaviour of every action is one switch (`menuBehavior`), so a new action cannot be added
@@ -15,7 +15,7 @@ import Foundation
 
 public enum BrowserAction: Equatable, Hashable, Sendable {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
-    case find, toggleDarkPages, scrollToTop, scrollToBottom, showQRCode
+    case find, scrollToTop, scrollToBottom, showQRCode
     /// Hides the layers left over the page and unlocks its scrolling, once (`ClearOverlays`).
     case clearOverlays
     case toggleBookmark, bookmarks, history, settings
@@ -33,6 +33,8 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case siteRequestDesktop
     /// The page menu's Pointer Mode: one of the three for the site (`SiteSwitches.chosen`).
     case sitePointerMode(SitePointerMode)
+    /// The page menu's Dark: Default (nil), Off, On or Automatic for the site.
+    case siteDarkPages(DarkPages?)
     /// The current tab's history as a tree (`NavigationTree`).
     case tabHistory
     /// The phone remote's pairing screen: Settings > Phone Remote > Pair a Phone, and Send to
@@ -47,6 +49,7 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     public var identifier: String {
         switch self {
         case .sitePointerMode(let mode): "sitePointerMode.\(mode)"
+        case .siteDarkPages(let choice): "siteDarkPages.\(choice?.rawValue ?? "default")"
         default: String(describing: self)
         }
     }
@@ -74,12 +77,12 @@ extension BrowserAction {
     /// The table: every action's behaviour as a menu button.
     public var menuBehavior: MenuBehavior {
         switch self {
-        case .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .siteRequestDesktop:
+        case .zoomIn, .zoomOut, .zoomReset, .toggleSiteBlocking, .reader, .siteRequestDesktop:
             .adjusts
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote, .sendToPhone,
-            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode:
+            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages:
             .closes
         }
     }

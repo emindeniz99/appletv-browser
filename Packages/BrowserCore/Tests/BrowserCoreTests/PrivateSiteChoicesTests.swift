@@ -17,7 +17,7 @@ import Testing
     @Test("Precedence: a private change, else the saved choice, else Default; normal tabs see only the saved one")
     func precedence() {
         var choices = PrivateSiteChoices()
-        let list = saved(SitePreferences(site: "example.com", dark: true, javaScript: false))
+        let list = saved(SitePreferences(site: "example.com", dark: .on, javaScript: false))
         // Nothing chosen privately: private tabs start from the saved choices.
         #expect(choices.resolved(for: page, saved: list, isPrivate: true).javaScript == false)
         // A private tab turns JavaScript back to Default (on) and Strict Security on.
@@ -28,7 +28,7 @@ import Testing
         let inPrivate = choices.resolved(for: page, saved: list, isPrivate: true)
         #expect(inPrivate.allowsJavaScript, "Default chosen in a private tab must override the saved Off")
         #expect(inPrivate.isStrict)
-        #expect(inPrivate.dark == true, "the fields it did not change keep the saved choice")
+        #expect(inPrivate.dark == .on, "the fields it did not change keep the saved choice")
         let inNormal = choices.resolved(for: page, saved: list, isPrivate: false)
         #expect(!inNormal.allowsJavaScript && !inNormal.isStrict)
         // No record anywhere: Default.
@@ -39,9 +39,9 @@ import Testing
     func subdomains() {
         var choices = PrivateSiteChoices()
         let list = saved(SitePreferences(site: "news.example.com", javaScript: false))
-        choices.set(SitePreferences(site: "example.com", dark: true, javaScript: true))
+        choices.set(SitePreferences(site: "example.com", dark: .on, javaScript: true))
         let news = choices.resolved(for: url("https://news.example.com/"), saved: list, isPrivate: true)
-        #expect(news.javaScript == false && news.dark == true)
+        #expect(news.javaScript == false && news.dark == .on)
         // The subdomain's private record stands in for its saved one.
         choices.set(SitePreferences(site: "news.example.com", javaScript: true))
         #expect(choices.resolved(for: url("https://news.example.com/"), saved: list, isPrivate: true).allowsJavaScript)
@@ -50,20 +50,20 @@ import Testing
         // Skipping the site's own record is what This Site's Default rows show: the parent's.
         let parent = choices.resolved(
             for: url("https://news.example.com/"), skipping: "news.example.com", saved: list, isPrivate: true)
-        #expect(parent.dark == true)
+        #expect(parent.dark == .on)
     }
 
     @Test("Nothing private can be written: the type has no encoded form and the saved values are never changed")
     func neverWritten() throws {
         var choices = PrivateSiteChoices()
-        let list = saved(SitePreferences(site: "example.com", dark: true))
+        let list = saved(SitePreferences(site: "example.com", dark: .on))
         let off = BlockingOffSites(hosts: ["other.test"])
         let rules = SiteStyleRules(rules: [SiteStyleRule(site: "example.com", kind: .hide, text: ".ad")])
         // What the app writes to UserDefaults, with sorted keys so two encodings compare.
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let before = try [encoder.encode(list), encoder.encode(off), encoder.encode(rules)]
-        choices.set(SitePreferences(site: "example.com", dark: false))
+        choices.set(SitePreferences(site: "example.com", dark: .off))
         choices.setZoom(1.5, forHost: "example.com")
         choices.set(.blocking, off: true, for: page)
         _ = choices.hide(SiteStyleRule(site: "example.com", kind: .hide, text: ".banner"))
@@ -76,16 +76,16 @@ import Testing
     @Test("When the private tabs end, every private choice goes and private tabs follow the saved ones again")
     func endsWithPrivateTabs() {
         var choices = PrivateSiteChoices()
-        let list = saved(SitePreferences(site: "example.com", dark: true))
+        let list = saved(SitePreferences(site: "example.com", dark: .on))
         let rules = SiteStyleRules(rules: [SiteStyleRule(site: "example.com", kind: .hide, text: ".ad")])
-        choices.set(SitePreferences(site: "example.com", dark: false))
+        choices.set(SitePreferences(site: "example.com", dark: .off))
         choices.setZoom(2, forHost: "example.com")
         choices.set(.cookieBanners, off: true, for: page)
         choices.showHiddenElements(for: page, saved: rules)
         #expect(!choices.isEmpty)
         choices.end()
         #expect(choices.isEmpty)
-        #expect(choices.resolved(for: page, saved: list, isPrivate: true).dark == true)
+        #expect(choices.resolved(for: page, saved: list, isPrivate: true).dark == .on)
         #expect(choices.zoom(forHost: "example.com", saved: nil, isPrivate: true) == nil)
         #expect(!choices.isOff(.cookieBanners, for: page, saved: CookieBannerOffSites(), isPrivate: true))
         #expect(choices.rules(for: page, saved: rules, isPrivate: true).count == 1)
@@ -139,19 +139,19 @@ import Testing
     @Test("Reset This Site in a private tab forgets only the private choices covering the site")
     func reset() {
         var choices = PrivateSiteChoices()
-        let list = saved(SitePreferences(site: "example.com", dark: true))
+        let list = saved(SitePreferences(site: "example.com", dark: .on))
         let rules = SiteStyleRules(rules: [SiteStyleRule(site: "example.com", kind: .hide, text: ".ad")])
-        choices.set(SitePreferences(site: "example.com", dark: false))
-        choices.set(SitePreferences(site: "other.test", dark: false))
+        choices.set(SitePreferences(site: "example.com", dark: .off))
+        choices.set(SitePreferences(site: "other.test", dark: .off))
         choices.setZoom(2, forHost: "news.example.com")
         choices.set(.trackingParameters, off: true, for: page)
         choices.showHiddenElements(for: page, saved: rules)
         choices.reset(site: "news.example.com", saved: rules)
         let news = url("https://news.example.com/")
-        #expect(choices.resolved(for: news, saved: list, isPrivate: true).dark == true, "back to the saved choice")
+        #expect(choices.resolved(for: news, saved: list, isPrivate: true).dark == .on, "back to the saved choice")
         #expect(choices.zoom(forHost: "news.example.com", saved: nil, isPrivate: true) == nil)
         #expect(!choices.isOff(.trackingParameters, for: news, saved: TrackingParameterSites(), isPrivate: true))
         #expect(choices.rules(for: news, saved: rules, isPrivate: true).count == 1)
-        #expect(choices.resolved(for: url("https://other.test/"), saved: list, isPrivate: true).dark == false)
+        #expect(choices.resolved(for: url("https://other.test/"), saved: list, isPrivate: true).dark == .off)
     }
 }

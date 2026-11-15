@@ -131,7 +131,7 @@ import Testing
         // A value a later version adds reads as Default, and the site's other choices stay.
         let later = #"{"s":"films.example","n":"pictureInPicture","d":true}"#
         let read = try JSONDecoder().decode(SitePreferences.self, from: Data(later.utf8))
-        #expect(read.videoStart == nil && read.dark == true)
+        #expect(read.videoStart == nil && read.dark == .on)
     }
 
     @Test("A private tab's choice stays in private tabs and ends with them; a normal tab keeps the saved one")

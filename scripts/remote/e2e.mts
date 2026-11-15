@@ -473,10 +473,10 @@ check('Zoom In from the phone goes to the next zoom level on the TV', !!state, `
 phone.send({ t: 'zoom', op: 'reset' });
 state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - zoomBefore) < 0.01);
 check('the zoom level resets to Default (175%)', !!state, `${site()?.zoom}`);
-phone.send({ t: 'site', key: 'dark', value: 'on' });
+phone.send({ t: 'site', key: 'dark', value: 'automatic' });
 phone.send({ t: 'site', key: 'requestAs', value: 'iPad' });
 phone.send({ t: 'site', key: 'textSize', value: '75' });
-state = await phone.until(() => setting('dark')?.value === 'on' && setting('requestAs')?.value === 'iPad'
+state = await phone.until(() => setting('dark')?.value === 'automatic' && setting('requestAs')?.value === 'iPad'
   && setting('textSize')?.value === '75');
 check('a choice from the phone is written for the site, as This Site writes it, a reading one too', !!state,
   JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));

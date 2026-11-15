@@ -178,7 +178,7 @@ extension WebsiteSettingsIndex.Kind {
         func word(_ on: Bool?) -> String? { on.map { $0 ? "on" : "off" } }
         switch self {
         case .requestAs: return record.requestAs?.rawValue
-        case .dark: return word(record.dark)
+        case .dark: return record.dark?.rawValue
         case .pointer: return record.pointer?.rawValue
         case .autoplay: return record.autoplay.map { $0 ? "allow" : "block" }
         case .popups: return record.popups?.rawValue

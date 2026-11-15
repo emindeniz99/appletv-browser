@@ -54,8 +54,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         switch self {
         case .homePage: .text
         case .minimumFontSize, .textSize, .defaultZoom: .number
-        case .searchEngine, .accentTheme, .topShelf, .userAgent, .restoreTabs, .pageMargins, .tabSwitchMedia,
-            .fullScreenPlayer, .videoStart,
+        case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
+            .tabSwitchMedia, .fullScreenPlayer, .videoStart,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface:
             .choice
         default: .toggle

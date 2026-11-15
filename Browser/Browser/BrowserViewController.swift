@@ -446,6 +446,11 @@ final class BrowserViewController: UIViewController {
                     tab.applyDarkPages(self.settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate))
                 }
             })
+        // Dark Pages' Automatic follows the app's appearance, at once and without a reload.
+        BrowserSettings.appearance = traitCollection.designAppearance
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: BrowserViewController, _) in
+            controller.appearanceChanged()
+        }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
@@ -2952,6 +2957,8 @@ final class BrowserViewController: UIViewController {
                 defaultZoom: settings.defaultZoom),
             isReaderActive: tab.isReaderActive,
             isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
+            darkChoice: model?.preferences.dark,
+            darkFallback: model?.inherited.darkPages(settings: settings.darkPages) ?? settings.darkPages,
             hasHiddenItems: (model?.hiddenCount ?? 0) > 0,
             canHideItems: tab.webView != nil,
             blockedCount: tab.blockedCount,
@@ -3173,8 +3180,8 @@ final class BrowserViewController: UIViewController {
             if tabManager.reopenClosedTab() == nil { toast.show(String(localized: "No recently closed tabs")) }
         case .find:
             presentFind()
-        case .toggleDarkPages:
-            toggleDarkPages(in: tab)
+        case .siteDarkPages(let choice):
+            chooseSiteDarkPages(choice, in: tab)
         case .tabs:
             presentAllTabs()
         case .toggleBookmark:
@@ -3405,27 +3412,29 @@ final class BrowserViewController: UIViewController {
         if reloads { reloadForSiteChange(tab) }
     }
 
-    /// Dark in the page menu: remembered for the page's site (This Site > Dark Pages; in a private tab
-    /// for private tabs only, in memory), or, on a page with no site, Dark Pages in Settings as
-    /// before. Going back to what the site would get anyway forgets the choice.
-    private func toggleDarkPages(in tab: BrowserTab) {
-        guard let site = BlockingOffSites.site(of: tab.url) else {
-            settings.darkPages.toggle()
-            toast.show(settings.darkPages ? String(localized: "Dark Pages On") : String(localized: "Dark Pages Off"))
-            return
-        }
-        let isPrivate = tab.isPrivate
-        let on = !settings.isDarkPages(for: tab.url, isPrivate: isPrivate)
-        let fallback = settings.sitePreferences(for: tab.url, skipping: site, isPrivate: isPrivate).isDark(
-            settings: settings.darkPages)
-        var preferences = settings.sitePreferences(forSite: site, isPrivate: isPrivate)
-        preferences.dark = on == fallback ? nil : on
-        settings.setSitePreferences(preferences, isPrivate: isPrivate)
+    /// Dark in the page menu: Default, Off, On or Automatic for the page's site (This Site > Dark
+    /// Pages; in a private tab for private tabs only, in memory), through Website Settings' model.
+    /// Every open tab on the site follows at once.
+    private func chooseSiteDarkPages(_ choice: DarkPages?, in tab: BrowserTab) {
+        guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
+        model.set(\.dark, to: choice)
         for other in tabManager.tabs {
             other.applyDarkPages(settings.isDarkPages(for: other.url, isPrivate: other.isPrivate))
         }
-        toast.show(
-            on ? String(localized: "Dark Pages On for \(site)") : String(localized: "Dark Pages Off for \(site)"))
+        let name = settings.darkPages(for: tab.url, isPrivate: tab.isPrivate).localizedName
+        toast.show(String(localized: "Dark Pages: \(name)"))
+    }
+
+    /// The app's appearance changed (the Apple TV's Appearance, or its Automatic at dusk and
+    /// dawn): every open tab whose Dark Pages is Automatic follows at once, private tabs included.
+    private func appearanceChanged() {
+        let appearance = traitCollection.designAppearance
+        guard appearance != BrowserSettings.appearance else { return }
+        BrowserSettings.appearance = appearance
+        for tab in tabManager.tabs where settings.darkPages(for: tab.url, isPrivate: tab.isPrivate) == .automatic {
+            tab.applyDarkPages(settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate))
+        }
+        refreshMenu()
     }
 
     /// After This Site's choices changed (the panel closing, or the phone's Page tab): every tab

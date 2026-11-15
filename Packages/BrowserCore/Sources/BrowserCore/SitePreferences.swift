@@ -67,8 +67,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var site: String
     /// The agent to request as; nil follows Settings and the built-in exceptions.
     public var requestAs: UserAgentMode?
-    /// Dark Pages on or off; nil follows Settings.
-    public var dark: Bool?
+    /// Dark Pages: Off, On or Automatic; nil follows Settings.
+    public var dark: DarkPages?
     /// Pointer Mode: how the remote works on the site's pages; nil follows Touch Surface.
     public var pointer: SitePointerMode?
     /// False blocks media that starts without a click; nil allows it, as the browser always has.
@@ -100,7 +100,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var clickThrough: Bool?
 
     public init(
-        site: String, requestAs: UserAgentMode? = nil, dark: Bool? = nil, pointer: SitePointerMode? = nil,
+        site: String, requestAs: UserAgentMode? = nil, dark: DarkPages? = nil, pointer: SitePointerMode? = nil,
         autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil, fullScreen: FullScreenPlayer? = nil,
@@ -148,12 +148,17 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
     /// stored as "scroll" before 2026-11-14, or a value a later version adds) reads as Default
     /// for that field alone: one unknown value would otherwise fail the whole list, and every
-    /// site would lose its choices. The site and the other fields read as stored.
+    /// site would lose its choices. The site and the other fields read as stored. Dark Pages
+    /// stored as a switch (before Automatic, 2026-11-15) reads as On or Off.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(site: try c.decode(String.self, forKey: .site))
         requestAs = Self.choice(c, .requestAs)
-        dark = try c.decodeIfPresent(Bool.self, forKey: .dark)
+        if let on = try? c.decodeIfPresent(Bool.self, forKey: .dark) {
+            dark = DarkPages(on)
+        } else {
+            dark = Self.choice(c, .dark)
+        }
         pointer = Self.choice(c, .pointer)
         autoplay = try c.decodeIfPresent(Bool.self, forKey: .autoplay)
         popups = Self.choice(c, .popups)
@@ -212,9 +217,14 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         requestAs ?? settings.effective(for: url)
     }
 
-    /// Whether the page is darkened.
-    public func isDark(settings: Bool) -> Bool {
+    /// Dark Pages for the site's pages: its own choice, else Settings'.
+    public func darkPages(settings: DarkPages) -> DarkPages {
         dark ?? settings
+    }
+
+    /// Whether the page is darkened while the app is drawn in `appearance`.
+    public func isDark(settings: DarkPages, appearance: DesignAppearance) -> Bool {
+        darkPages(settings: settings).isDark(in: appearance)
     }
 
     /// Whether the page's own JavaScript runs.
