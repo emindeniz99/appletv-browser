@@ -5383,6 +5383,50 @@ without it), and a forced refresh (`-WBBlocklistExpiry 1`) fetched
 EasyPrivacy's new text and left the privacy group for later; the next
 launch without the flag converted and compiled it.
 
+## The app's own requests
+
+Everything the app fetches itself, outside WebKit, reads its body through
+`CappedFetch` in BrowserCore, over a session made by
+`URLSessionConfiguration.browserEphemeral(resourceTimeout:)` (the userscript
+and extension session, `UserscriptInstaller.session`, sets the same limits by
+hand). Until 2026-11-15 each one called `URLSession.data(for:)`, which reads
+the whole body before the caller can look at its size, and set only the
+request's timeout, which is the longest silence: a site's icon was held in
+memory whatever its size before the 512 KB check refused it, on every
+normal page load, and a server sending a byte a second held a request for ever
+([`bugs/2026-11-15-app-fetches-read-whole-bodies.md`](bugs/2026-11-15-app-fetches-read-whole-bodies.md)).
+
+`CappedFetch.data(for:session:maxBytes:)` runs a data task with its own
+delegate. A declared length over the cap is refused before a byte of the
+body comes; a body without one is stopped (the task cancelled) as soon as
+it passes the cap; both throw `CappedFetch.Failure.tooLarge`. The body
+arrives in the network's chunks, not byte by byte: `bytes(for:)` read one
+byte at a time took 39 s for a 2 MB list on the TV. `overflow: .keepPrefix`
+answers with the first bytes instead, for the playlist sniff, whose server
+may ignore `Range` and send the whole video. A redirect rule (a task
+delegate's `willPerformHTTPRedirection`) is passed through. `timeoutIntervalForResource`
+bounds the whole request, redirects and body.
+
+| Request | Cap | Whole request |
+| --- | --- | --- |
+| Site icons, a favourite's large icon (`FaviconStore`) | 512 KB | 15 s |
+| A favourite's web app manifest | 64 KB | 15 s |
+| Now Playing image (`PageMediaCenter`) | 4 MB | 20 s |
+| Subtitles for the native player (`NativeVideoPlayer`) | 2 MB, as for a file sent from the phone | 20 s |
+| The playlist sniff (`BrowserViewController.sniffPlaylist`) | the first 1 KB, the rest never read | 8 s |
+| The redirect probe (`MediaRedirects`) | no body: cancelled at the headers | 10 s |
+| Search suggestions | 256 KB | 10 s |
+| Update check | 1 MB | 30 s |
+| Block lists and catalogs (`BlocklistLibrary`) | 10 MB a list, 1 MB a catalog (`BlocklistRefresh`) | 5 min |
+| A userscript and its files, an extension (`UserscriptInstaller`, `ExtensionInstaller`) | 5 MB; 32 MB for an extension | 2 min |
+| `GM_xmlhttpRequest`, an extension's background `fetch` | 5 MB (`UserscriptResponse.maxBytes`) | 2 min |
+
+`CappedFetchTests` hold it to that against a stub server that counts how
+much of its body it sent: a body without a length stops a few chunks past
+the cap, a declared one before its body, a trickling server at the resource
+timeout. A block list that passes its cap now fails with "over the N KB
+cap" without the size, since the rest is never read.
+
 ## Our own downloads and TLS 1.2
 
 An app built with the tvOS 26 SDK gets TLS 1.2 as URLSession's lowest

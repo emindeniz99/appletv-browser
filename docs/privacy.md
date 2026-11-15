@@ -8,7 +8,18 @@ Pages load in WebKit; everything below happens outside the page.
 Pages make their own requests through WebKit. Apart from those, the app
 sends exactly these, all from ephemeral `URLSession`s with no cookie
 storage, no URL cache and no credential storage
-(`Browser/Store/AppSession.swift`):
+(`URLSessionConfiguration.browserEphemeral` in BrowserCore's
+`CappedFetch.swift`; the userscript and extension session sets the same by
+hand). Every body is read through `CappedFetch`, which refuses a declared
+length over the request's cap before a byte of the body comes and stops a
+body without one as soon as it passes the cap, and every session bounds the
+whole request (`timeoutIntervalForResource`): 15 s for icons, 20 s for the
+Now Playing image and subtitles, 8 s for the playlist sniff, 10 s for
+suggestions and the redirect probe, 30 s for the update check, 2 minutes
+for installs, `GM_xmlhttpRequest` and an extension's `fetch`, 5 minutes for
+block lists ([`engine.md`](engine.md#the-apps-own-requests)). A PDF link's
+file is not among them: WebKit fetches it in the tab's own session
+([`engine.md`](engine.md#pdfs)).
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
