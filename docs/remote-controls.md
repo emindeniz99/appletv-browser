@@ -58,6 +58,10 @@ File names in the cells are short:
   Edit Address are its buttons. Back shows the page behind the failed
   address, if the tab has one; else it does what it does on a first page.
   Play/Pause raises the toolbar, as on a page.
+- **PDF reader**: a PDF link's document over the page the link was on
+  (`PDFReaderViewController`, a cover like the error screen;
+  [`engine.md`](engine.md#pdfs)). Its own table is
+  [In the PDF reader](#in-the-pdf-reader).
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
 - **Panels**: Website Settings, Settings, Bookmarks, History, QR Code, Phone
   Remote and the Remote Controls Guide (Settings > Siri Remote; since stage
@@ -155,6 +159,23 @@ does comes from Apple's guide
 
 The browser ends the small window by itself on a PIN lock, a profile
 switch, and when its private tab closes.
+
+### In the PDF reader
+
+The reader takes the arrows and Select itself; Back and Play/Pause reach
+the browser, as on a page. Checked in the tvOS 27.2 simulator
+(`PDFReaderTests` and by hand), not on the Apple TV.
+
+| Input | What happens |
+| --- | --- |
+| **Right, Down** (press or keyboard arrow; Page Down) | The next page. At the last page, nothing |
+| **Left, Up** (Page Up) | The previous page. At the first page Up raises the toolbar and Left opens the sidebar, as at a page's top and leading edge (`PDFPageTurn`) |
+| **Select** | Zooms the page to twice its fitted size, top first; again, back to fitted. A page turn also fits it again |
+| **Touch swipe** | While zoomed: moves around the page, which follows the finger. Fitted: nothing |
+| **Back** | Closes the reader onto the page the link was on, with the highlight back on the link; a toolbar raised over the reader collapses first |
+| **Play/Pause** | The toolbar, showing the document's address; the cycle goes on as on a page. Back from the toolbar returns to the reader |
+| **Select hold, Play/Pause hold** | Nothing of the reader's; the held Play/Pause raises the toolbar while page media plays, as elsewhere |
+| **Phone** | Back closes the reader, Menu raises the toolbar, Home leaves for the home page. The touchpad, clicks and the Page tab rest; there are no page buttons |
 
 ### Other inputs
 

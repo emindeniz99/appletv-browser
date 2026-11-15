@@ -62,6 +62,11 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// `HTTPSignIn`). `answer` takes the credential, or nil to go on without one, so the
     /// server's 401 page shows; one released unanswered replies nil.
     func webView(_ webView: BrowserWebView, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>)
+    /// A main-frame response is a PDF, or a file WebKit cannot show whose bytes may be one
+    /// (`PDFResponse`). True turns it into a download for the reader; false leaves it to WebKit.
+    func webView(_ webView: BrowserWebView, takesDocument response: URLResponse) -> Bool
+    /// The download WebKit made of a response the tab took.
+    func webView(_ webView: BrowserWebView, downloadsDocument download: WebKitDownload, response: URLResponse)
 }
 
 final class BrowserWebView: UIView {
@@ -1047,6 +1052,33 @@ final class BrowserWebView: UIView {
                 destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
             if allow, action.targetFrame?.isMainFrame == true { owner.willLoadPage(action.request.url) }
             return allow
+        }
+
+        /// PDF links: WebKit on tvOS shows a PDF as a blank page, so the tab may take the response
+        /// as a download for the native reader (`PDFResponse`). Everything else is WebKit's.
+        func webView(
+            _ webView: WebKitWebView, decidePolicyForNavigationResponse response: AnyObject,
+            decisionHandler: @escaping (Int) -> Void
+        ) {
+            guard WebKitRuntime.canOpenPDFs, let navigation = response as? WebKitNavigationResponse, let owner,
+                let delegate = owner.delegate
+            else { return decisionHandler(1) }
+            let answer = navigation.response
+            let verdict = PDFResponse.verdict(
+                mimeType: answer.mimeType, url: answer.url, suggestedFilename: answer.suggestedFilename,
+                isMainFrame: navigation.isForMainFrame, canShowMIMEType: navigation.canShowMIMEType)
+            guard verdict != .leave, delegate.webView(owner, takesDocument: answer) else { return decisionHandler(1) }
+            // WKNavigationResponsePolicyDownload.
+            decisionHandler(2)
+        }
+
+        func webView(
+            _ webView: WebKitWebView, navigationResponse response: AnyObject, didBecomeDownload download: AnyObject
+        ) {
+            guard let owner, let download = download as? WebKitDownload,
+                let navigation = response as? WebKitNavigationResponse
+            else { return }
+            owner.delegate?.webView(owner, downloadsDocument: download, response: navigation.response)
         }
 
         func webView(_ webView: WebKitWebView, didStartProvisionalNavigation navigation: AnyObject?) {

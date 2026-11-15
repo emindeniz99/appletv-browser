@@ -646,6 +646,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     (`/webgpu`). The page says whether there is an adapter and "triangle
     drawn" or not; the log's `WebGPU probe:` line says what WebKit had.
     Without the flag the page says `navigator.gpu: missing`.
+71. **PDF reader on the TV.** In a private tab, open test page 47 (`/pdf`)
+    and a well-known public PDF (a W3C or IETF document). Each opens in the
+    reader with its title and "Page 1 of N"; the arrows turn pages at once
+    and Select zooms, a swipe moving the zoomed page. A long or scanned
+    document: note how long a page takes to draw. Back returns to the
+    page, and the link opens again where the reader was. Play/Pause raises
+    the toolbar over the reader. `/pdf/broken.pdf` says it could not be
+    opened and the app stays up (it crashed CoreGraphics in the simulator
+    before the catalog check).
 
 ## Results
 

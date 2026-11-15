@@ -72,7 +72,9 @@ Only a class that passes adopts its protocol.
   session storage after a relaunch), `WKWebpagePreferences`'
   `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
   asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
-  Global Privacy Control, and its Settings row is hidden).
+  Global Privacy Control, and its Settings row is hidden),
+  `WKNavigationResponse` and `WKDownload` (no PDF reader: a PDF link shows
+  WebKit's blank page, [PDFs](#pdfs)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -5212,6 +5214,121 @@ Filters say "Its server offers only TLS 1.0 or 1.1, and the app needs TLS
 1.2 or later."; the diagnostics log and an include's failure give the same
 reason in English. The phone gets no reason for an add-on install it asked
 for (it hears only that the sheet closed), as for any other install failure.
+
+## PDFs
+
+Candidate C47, built on 2026-11-15
+([`roadmap/done/2026-11-15-pdf-reader.md`](roadmap/done/2026-11-15-pdf-reader.md)).
+
+**What WebKit shows.** On tvOS 27.2 a main-frame PDF loads and commits, and
+the page stays blank white. The toolbar shows the address and the load ends.
+A PDF served as `application/octet-stream` does the same. Seen in the
+simulator with the test server's `/pdf` page, on main before this change.
+
+**Which responses the browser takes.** The navigation delegate's
+`decidePolicyForNavigationResponse:` hands each response to `PDFResponse`
+in BrowserCore (tested there):
+
+- A subframe's response stays WebKit's. A frame on a page keeps its PDF.
+- A type that says PDF (`application/pdf`, `application/x-pdf` and four
+  other names servers send) opens the reader.
+- A type that says only "a file" (`application/octet-stream` and its
+  kind), or none, opens the reader when the address or the file name
+  (Content-Disposition, through `URLResponse.suggestedFilename`) ends in
+  `.pdf`. Without a name, a file WebKit cannot show is downloaded and read:
+  `%PDF-` in its first 1,024 bytes opens the reader.
+- Everything else stays WebKit's, a page named `.pdf` included.
+
+Every downloaded file is read the same way before the reader opens, so a
+`.pdf` address that answers with HTML gets a toast, not a broken reader.
+It must also name a document catalog (`/Root` or `/Catalog`,
+`PDFResponse.namesCatalog`). In the tvOS 27.2 simulator CoreGraphics
+stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every file
+it could not make a document of (a `%PDF-` header and nothing usable, one
+of zeros, one with a trailer and no root), where macOS answers nil. A file
+cut before its cross-reference table still opens: CoreGraphics rebuilds it.
+The check keeps the files seen to crash away from CoreGraphics; it cannot
+prove that no other damaged file does.
+
+**The download.** The policy turns the navigation into a `WKDownload`
+(`PDFDownload`). WebKit fetches it in the web view's own network session,
+so the site's cookies, its sign-in and the private store of a private tab
+apply, and nothing is requested twice. The navigation then fails quietly
+(WebKit's 102), and the page the link was on stays. The toolbar's bar shows
+the download's progress. The file goes to `tmp/PDFs/` under a new name.
+
+**The cap: 100 MB** (`PDFResponse.maximumBytes`). The TV has no place to
+keep a file, tvOS may purge an app's temporary files under storage
+pressure, and a larger file would take minutes on the TV's network. A
+declared length over the cap is refused before a byte comes. Without one,
+the download stops once it passes the cap. Both say "This PDF is larger
+than 100 MB, too large to open on the TV."
+
+**The reader** (`PDFReaderViewController`) covers the page as the error
+screen does (`BrowserViewController.setCover`), so the pointer and the
+page's presses rest. It shows one page at a time, fitted to the screen,
+white on the backdrop. CoreGraphics draws it (`CGPDFDocument`), turned by
+the page's `/Rotate`; `PDFPageLayout` in BrowserCore does the sums. The
+title (the document's own, else the file's name, else the address's last
+part) and "Page N of M" show in a capsule at the bottom on opening and
+after each turn, then fade after 6 s.
+
+Why not PDFKit: the tvOS 27.2 SDK and the simulator's runtime have it,
+and `PDFDocument` read the test file there (pages, title, first page's
+text and a thumbnail). But `PDFView` stops the app as it is made: its
+`PDFViewController` sends `-[UIEditMenuInteraction initWithDelegate:]`,
+which tvOS's UIKit lacks (`NSInvalidArgumentException`). Apple's
+documentation lists no tvOS for PDFKit, and CoreGraphics' PDF drawing is
+documented on tvOS, so the reader uses only CoreGraphics and the app does
+not link PDFKit.
+
+**The remote** ([`remote-controls.md`](remote-controls.md)): Right and Down
+the next page, Left and Up the previous one (`PDFPageTurn`). Up at the first
+page raises the toolbar and Left there opens the sidebar, as at a page's top
+and leading edge. Select zooms the page to twice its fitted size, top first,
+and back; while zoomed, a swipe moves around the page. A zoomed picture
+keeps the fitted one's pixels (at most 4,096 on its longest side, about 37
+MB), so zoom costs no more memory than a fitted page. Back closes the reader
+onto the page the link was on, with the highlight back on the link.
+Play/Pause raises the toolbar, which shows the document's address; Back
+from the toolbar returns to the reader. The toolbar's Back closes the
+reader, Reload fetches the document again, and the page menu says "The
+page menu is for web pages. Back closes the PDF." There is no text
+selection and no find.
+
+**The place.** Each document opens at the page the reader last showed
+(`PDFPlaces`, keyed by the address without its fragment, 100 documents at
+most). Normal tabs keep it in memory for the app's run, emptied when
+another profile opens; private tabs keep it in `PrivateSession`, which ends
+with the last private tab. Nothing is written to disk.
+
+**Files and private tabs.** The tab's document and the reader on screen
+share the file (`TemporaryFile`), which removes itself when both let go:
+when the reader closes, the tab goes elsewhere or closes. Every launch
+empties `tmp/PDFs/` first, so a crash leaves nothing for long. The
+diagnostics log names the address through `DiagnosticsLog.page`, so a
+private tab's never appears.
+
+**What it says when it cannot.** "This file is not a PDF, and the TV cannot
+show it.", "The PDF could not be downloaded.", "This PDF is locked with a
+password, which the TV cannot open." (a file encrypted only against changes
+opens with the empty password) and "This PDF could not be opened." (no
+catalog, or CoreGraphics found no pages). The tab
+then shows the page the link was on, or the start page for an address
+typed into an empty tab.
+
+**The phone remote.** Its Back closes the reader and its Menu raises the
+toolbar, as the Siri Remote's do; Home leaves for the home page. Its
+touchpad, clicks and Page tab rest over the reader, as over the error
+screen, and it has no page buttons yet.
+
+**Checked** in the tvOS 27.2 simulator: `PDFReaderTests` (the reader, the
+page turns, Back and the place, Up to the toolbar, the cookie, the two
+toasts) and by hand every link of the `/pdf` page, the toolbar's Back and
+Reload over the reader, the page menu's toast, and a private tab's file
+gone once the reader closed. Not checked: the Apple TV, tvOS 26 (no runtime
+on this Mac), a locked PDF, a large scanned document's drawing time,
+VoiceOver.
 
 ## The scroll edge effect under the toolbar
 
