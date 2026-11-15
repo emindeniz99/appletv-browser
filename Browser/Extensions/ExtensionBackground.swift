@@ -227,8 +227,27 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     func userContentController(
         _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
     ) {
-        guard message.frameInfo.isMainFrame else { return }
+        // Only the extension's own page: a website its main frame was moved to gets nothing here
+        // (docs/bugs/2026-11-15-extension-background-navigation.md).
+        let origin = message.frameInfo.securityOrigin
+        guard
+            ExtensionBackgroundPolicy.accepts(
+                scheme: origin.scheme, host: origin.host, isMainFrame: message.frameInfo.isMainFrame, extensionID: id)
+        else { return }
         ExtensionHost.handleBackground(message.body, from: self)
+    }
+
+    /// The main frame stays on the extension's own pages; frames may load websites.
+    func webView(
+        _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction,
+        decisionHandler: @escaping (Int) -> Void
+    ) {
+        let isMainFrame = action.targetFrame?.isMainFrame ?? true
+        let allowed = ExtensionBackgroundPolicy.allows(action.request.url, isMainFrame: isMainFrame, extensionID: id)
+        if !allowed {
+            Diagnostics.log(.engine, "Extension \(name): its background page may not go to that address; refused")
+        }
+        decisionHandler(allowed ? 1 : 0)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {

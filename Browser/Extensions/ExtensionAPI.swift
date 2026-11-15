@@ -111,18 +111,38 @@ extension ExtensionHost {
                 .filter { !$0.isEmpty }
             ExtensionAPIState.showToast(([loaded.record.name] + parts).joined(separator: ": "))
             reply(notificationID)
+        // Optional permissions are held once the person turns them on in Settings; a request for
+        // one that is off answers false, as a declined prompt does in Chrome
+        // (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
         case ("permissions", "request"):
-            switch ExtensionPermissions.request(.init(object as? [String: Any] ?? [:]), in: loaded.manifest) {
+            switch ExtensionPermissions.request(
+                .init(object as? [String: Any] ?? [:]), in: loaded.manifest, granted: loaded.record.granted)
+            {
             case .failure(let failure): fail(failure.message)
-            case .success(let granted): reply(granted)
+            case .success(let granted):
+                if !granted { ExtensionAPIState.notePermissionRequest(loaded.record) }
+                reply(granted)
             }
         case ("permissions", "contains"):
-            reply(ExtensionPermissions.declares(.init(object as? [String: Any] ?? [:]), in: loaded.manifest))
+            reply(
+                ExtensionPermissions.grants(
+                    .init(object as? [String: Any] ?? [:]), in: loaded.manifest, granted: loaded.record.granted))
         case ("permissions", "getAll"):
-            reply(ExtensionPermissions.all(in: loaded.manifest))
+            reply(ExtensionPermissions.all(in: loaded.manifest, granted: loaded.record.granted))
+        case ("permissions", "remove"):
+            switch ExtensionPermissions.remove(
+                .init(object as? [String: Any] ?? [:]), in: loaded.manifest, granted: loaded.record.granted)
+            {
+            case .failure(let failure): fail(failure.message)
+            case .success(let left):
+                library.setGranted(left, for: id)
+                reply(true)
+            }
         case ("webNavigation", "getFrame"), ("webNavigation", "getAllFrames"):
             let details = object as? [String: Any] ?? [:]
-            guard let tab = (details["tabId"] as? NSNumber)?.intValue, let view = tabs[tab]?.view else {
+            guard let tab = (details["tabId"] as? NSNumber)?.intValue,
+                let view = ExtensionTabs.view(tab, for: loaded.record)
+            else {
                 return reply(nil)
             }
             var list: [[String: Any]] = [
@@ -155,26 +175,17 @@ extension ExtensionHost {
 
     // MARK: Tabs
 
-    /// The tab on screen, by its number.
-    static var activeTab: (id: Int, view: BrowserWebView)? {
-        guard let view = ExtensionAPIState.browser?.currentTab?.webView else { return nil }
-        return (tabID(for: view), view)
-    }
-
     private static func handleTabs(
         _ loaded: ExtensionLibrary.Loaded, action: String, object: Any, reply: (Any?) -> Void,
         fail: (String) -> Void
     ) {
         let details = object as? [String: Any] ?? [:]
         let tabId = (details["tabId"] as? NSNumber)?.intValue
+        // A tab by number, or the active one when none is named; never a private tab the
+        // extension is off in (docs/bugs/2026-11-15-extension-reaches-private-tab.md).
         func view(_ number: Int?) -> (Int, BrowserWebView)? {
-            if let number {
-                guard let view = tabs[number]?.view, !view.isPrivate || loaded.record.runsInPrivateTabs else {
-                    return nil
-                }
-                return (number, view)
-            }
-            return activeTab.map { ($0.id, $0.view) }
+            if let number { return ExtensionTabs.view(number, for: loaded.record).map { (number, $0) } }
+            return ExtensionTabs.active(for: loaded.record).map { ($0.id, $0.view) }
         }
         switch action {
         case "create":
@@ -182,7 +193,7 @@ extension ExtensionHost {
             guard let url = (details["url"] as? String).flatMap({ URL(string: $0, relativeTo: nil) }) else {
                 // A new tab with nothing in it: the start page.
                 let tab = browser.tabManager.newTab(url: nil, select: details["active"] as? Bool ?? true)
-                return reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0) })
+                return reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0, for: loaded) })
             }
             // The extension's own page opens in a panel, as its options page does.
             if url.scheme == ExtensionRuntime.scheme {
@@ -199,7 +210,7 @@ extension ExtensionHost {
             }
             let tab = browser.tabManager.newTab(
                 url: url, select: details["active"] as? Bool ?? true, after: browser.currentTab)
-            reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0) })
+            reply(tab.makeWebViewIfNeeded().map { tabInfo(tabID(for: $0), view: $0, for: loaded) })
         case "update":
             guard let (number, target) = view(tabId) else { return fail("No tab with id: \(tabId ?? -1).") }
             let properties = details["properties"] as? [String: Any] ?? [:]
@@ -211,7 +222,7 @@ extension ExtensionHost {
             if properties["active"] as? Bool == true, let tab = target.delegate as? BrowserTab {
                 ExtensionAPIState.browser?.tabManager.select(tab)
             }
-            reply(tabInfo(number, view: target))
+            reply(tabInfo(number, view: target, for: loaded))
         case "remove":
             for number in (object as? [Any])?.compactMap({ ($0 as? NSNumber)?.intValue }) ?? [] {
                 guard let (_, target) = view(number), let tab = target.delegate as? BrowserTab else {
@@ -232,21 +243,29 @@ extension ExtensionHost {
     // MARK: Injection
 
     private static var pendingInjections: [Int: CheckedContinuation<String, Never>] = [:]
-    private static var nextInjection = 1
+    /// Their numbers and the extension each belongs to (docs/bugs/2026-11-15-extension-answers-another.md).
+    private static var injectionCalls = ExtensionPendingCalls()
 
-    /// An injected function's promise settled in the frame.
-    static func injectionFinished(_ call: Int, text: String) {
+    /// An injected function's promise settled in a frame of extension `owner`; another
+    /// extension's frame cannot settle it.
+    static func injectionFinished(_ call: Int, text: String, from owner: String) {
+        guard injectionCalls.take(call, owner: owner) else { return }
         pendingInjections.removeValue(forKey: call)?.resume(returning: text)
     }
 
-    /// Whether the extension may reach the page in tab `tab`: its host permissions cover the page,
-    /// or `activeTab` was granted there.
+    /// Call `call` waited 30 s: it answers null.
+    private static func injectionTimedOut(_ call: Int) {
+        injectionCalls.drop(call)
+        pendingInjections.removeValue(forKey: call)?.resume(returning: #"{"v":null}"#)
+    }
+
+    /// Whether the extension may reach the page in tab `tab`: the hosts it holds cover the page
+    /// (an optional one only once turned on), or `activeTab` was granted there.
     static func mayReach(_ loaded: ExtensionLibrary.Loaded, url: URL, tab: Int) -> Bool {
         if loaded.manifest.permissions.contains("activeTab"), activeTabGrants[loaded.record.id]?.contains(tab) == true {
             return true
         }
-        let hosts = loaded.manifest.hostPermissions + loaded.manifest.optionalHostPermissions
-        return ScriptMatcher(matches: hosts, excludeMatches: [], includeGlobs: [], excludeGlobs: []).matches(url)
+        return ExtensionPermissions.reaches(url, in: loaded.manifest, granted: loaded.record.granted)
     }
 
     /// Runs one `executeScript`, `insertCSS` or `removeCSS` in its tab and frames. Answers the
@@ -259,11 +278,11 @@ extension ExtensionHost {
         let library = ExtensionLibrary.shared
         let target: (Int, BrowserWebView)?
         if let number = injection.tabId {
-            target = tabs[number]?.view.map { (number, $0) }
+            target = ExtensionTabs.view(number, for: loaded.record).map { (number, $0) }
         } else {
-            target = activeTab.map { ($0.id, $0.view) }
+            target = ExtensionTabs.active(for: loaded.record).map { ($0.id, $0.view) }
         }
-        guard let (tab, view) = target, !view.isPrivate || loaded.record.runsInPrivateTabs else {
+        guard let (tab, view) = target else {
             return .failure(Failure("No tab with id: \(injection.tabId ?? -1)."))
         }
         guard let url = view.url, url.scheme == "http" || url.scheme == "https", mayReach(loaded, url: url, tab: tab)
@@ -335,8 +354,7 @@ extension ExtensionHost {
             case .code(let code):
                 result = await view.evaluateJSON(code, in: frame.info, worldNamed: worldName).json
             case .function(let source, let arguments):
-                let call = nextInjection
-                nextInjection += 1
+                let call = injectionCalls.add(owner: id)
                 let script = ExtensionScripting.functionCall(
                     source, arguments: arguments, reply: library.replyName(id), call: call)
                 let answer = await view.evaluateJSON(script, in: frame.info, worldNamed: worldName).json
@@ -347,7 +365,7 @@ extension ExtensionHost {
                         pendingInjections[call] = continuation
                         Task {
                             try? await Task.sleep(for: .seconds(30))
-                            injectionFinished(call, text: #"{"v":null}"#)
+                            injectionTimedOut(call)
                         }
                     }
                     envelope = (try? JSONSerialization.jsonObject(with: Data(settled.utf8))) as? [String: Any]
@@ -426,7 +444,7 @@ extension ExtensionHost {
         guard let loaded = library.load(command.extensionID), loaded.manifest.background != .none else { return }
         let tab = tabID(for: view)
         activeTabGrants[command.extensionID, default: []].insert(tab)
-        let info = tabInfo(tab, view: view)
+        let info = tabInfo(tab, view: view, for: loaded)
         let details: [String: Any]
         let name: String
         if let itemID = command.itemID {
@@ -451,7 +469,8 @@ extension ExtensionHost {
 
     // MARK: Events
 
-    /// Sends a tab's commit or finish to the listeners.
+    /// Sends a tab's commit or finish to the listeners, each with what it may see: the address
+    /// and title only where `seesTab` allows, `webNavigation` events only with that permission.
     static func tabEvent(_ view: BrowserWebView, tab: Int, committed: Bool) {
         guard let url = view.url, url.scheme == "http" || url.scheme == "https" else { return }
         let address = url.absoluteString
@@ -460,38 +479,50 @@ extension ExtensionHost {
             "tabId": tab, "frameId": 0, "parentFrameId": -1, "url": address, "timeStamp": time,
             "processId": -1, "documentLifecycle": "active", "frameType": "outermost_frame",
         ]
+        let isPrivate = view.isPrivate
+        func change(_ loaded: ExtensionLibrary.Loaded, _ values: [String: Any]) -> [String: Any] {
+            seesTab(loaded, url: url, tab: tab) ? values : values.filter { $0.key != "url" }
+        }
         if committed {
             var commit = navigation
             commit["transitionType"] = "link"
             commit["transitionQualifiers"] = [String]()
-            sendEvent("webNavigation.onCommitted", args: [commit], isPrivate: view.isPrivate)
-            sendEvent(
-                "tabs.onUpdated", args: [tab, ["status": "loading", "url": address], tabInfo(tab, view: view)],
-                isPrivate: view.isPrivate)
+            sendEvent("webNavigation.onCommitted", isPrivate: isPrivate) { _ in [commit] }
+            sendEvent("tabs.onUpdated", isPrivate: isPrivate) { loaded in
+                [tab, change(loaded, ["status": "loading", "url": address]), tabInfo(tab, view: view, for: loaded)]
+            }
         } else {
-            sendEvent("webNavigation.onDOMContentLoaded", args: [navigation], isPrivate: view.isPrivate)
-            sendEvent("webNavigation.onCompleted", args: [navigation], isPrivate: view.isPrivate)
-            var info = tabInfo(tab, view: view)
-            info["status"] = "complete"
-            sendEvent("tabs.onUpdated", args: [tab, ["status": "complete"], info], isPrivate: view.isPrivate)
+            sendEvent("webNavigation.onDOMContentLoaded", isPrivate: isPrivate) { _ in [navigation] }
+            sendEvent("webNavigation.onCompleted", isPrivate: isPrivate) { _ in [navigation] }
+            sendEvent("tabs.onUpdated", isPrivate: isPrivate) { loaded in
+                var info = tabInfo(tab, view: view, for: loaded)
+                info["status"] = "complete"
+                return [tab, ["status": "complete"], info]
+            }
         }
     }
 
     /// Delivers `event` to every extension whose background listens for it, starting the
     /// background when it has stopped, as Chrome wakes a service worker. Events about a private
-    /// tab (`isPrivate`) go only to extensions that run in private tabs.
-    static func sendEvent(_ event: String, args: [Any], isPrivate: Bool?) {
+    /// tab (`isPrivate`) go only to extensions that run in private tabs, and `webNavigation`
+    /// events only to those with the permission. `args` makes each extension's own copy.
+    static func sendEvent(_ event: String, isPrivate: Bool?, args: (ExtensionLibrary.Loaded) -> [Any]) {
         let library = ExtensionLibrary.shared
         for (id, events) in listeners where events.contains(event) {
             guard let record = library.record(id), record.runs(isPrivateTab: isPrivate ?? false),
                 let loaded = library.load(id), loaded.manifest.background != .none
             else { continue }
+            if event.hasPrefix("webNavigation."),
+                !ExtensionPermissions.has("webNavigation", in: loaded.manifest, granted: record.granted)
+            {
+                continue
+            }
             let background = background(for: loaded)
             background.evaluate(
                 ExtensionRuntime.deliver(
                     library.replyName(id), kind: "event", id: 0,
                     payload: [
-                        "name": event, "details": ["args": args],
+                        "name": event, "details": ["args": args(loaded)],
                     ]))
         }
     }
@@ -523,6 +554,21 @@ enum ExtensionAPIState {
 
     static var browser: BrowserViewController? {
         SceneDelegate.window?.rootViewController as? BrowserViewController
+    }
+
+    /// Extensions told this launch where to turn on what they asked for.
+    private static var toldAboutRequest: Set<String> = []
+
+    /// `permissions.request` for an optional permission that is off: Chrome and Safari would ask;
+    /// here a toast says where to turn it on, once per extension and launch.
+    static func notePermissionRequest(_ record: InstalledExtension) {
+        guard toldAboutRequest.insert(record.id).inserted else { return }
+        Diagnostics.log(.engine, "Extension \(record.name) asked for an optional permission that is off")
+        showToast(
+            String(
+                localized:
+                    "\(record.name) asks for more access. Turn it on in Settings > General > Extensions > \(record.name)."
+            ))
     }
 
     /// One tab every five seconds per extension: a loop in an extension must not bury the TV in tabs.

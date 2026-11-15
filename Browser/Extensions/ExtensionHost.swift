@@ -25,15 +25,6 @@ enum ExtensionHost {
 
     // MARK: Tabs and frames
 
-    final class WeakView {
-        weak var view: BrowserWebView?
-        init(_ view: BrowserWebView) { self.view = view }
-    }
-
-    /// Tab numbers, one per web view, for `sender.tab.id` and `tabs.*`.
-    static var tabs: [Int: WeakView] = [:]
-    private static var nextTab = 1
-
     struct Frame {
         let info: WebKitFrameInfo
         let frameId: Int
@@ -44,23 +35,16 @@ enum ExtensionHost {
     static var frames: [String: [Int: [String: Frame]]] = [:]
     private static var nextFrame: [Int: Int] = [:]
 
-    /// The web view's tab number, made on first use.
-    static func tabID(for view: BrowserWebView) -> Int {
-        if let entry = tabs.first(where: { $0.value.view === view }) { return entry.key }
-        tabs = tabs.filter { $0.value.view != nil }
-        let id = nextTab
-        nextTab += 1
-        tabs[id] = WeakView(view)
-        return id
-    }
+    /// The web view's tab number, made on first use (`ExtensionTabs`).
+    static func tabID(for view: BrowserWebView) -> Int { ExtensionTabs.id(for: view) }
 
     /// A new document: the frames of the old one are gone, and so are their ports and the
     /// `activeTab` grants for it. Listeners hear `webNavigation.onCommitted` and `tabs.onUpdated`.
     static func pageCommitted(_ view: BrowserWebView) {
-        guard let entry = tabs.first(where: { $0.value.view === view }) else { return }
-        framesGone(inTab: entry.key)
-        for id in activeTabGrants.keys { activeTabGrants[id]?.remove(entry.key) }
-        tabEvent(view, tab: entry.key, committed: true)
+        guard let tab = ExtensionTabs.existingID(for: view) else { return }
+        framesGone(inTab: tab)
+        for id in activeTabGrants.keys { activeTabGrants[id]?.remove(tab) }
+        tabEvent(view, tab: tab, committed: true)
     }
 
     /// The page finished loading: `webNavigation.onDOMContentLoaded`, `onCompleted` and
@@ -72,8 +56,8 @@ enum ExtensionHost {
     /// The tab's web view went away.
     static func tabClosed(_ tab: Int) {
         framesGone(inTab: tab)
-        tabs[tab] = nil
-        sendEvent("tabs.onRemoved", args: [tab, ["windowId": 1, "isWindowClosing": false]], isPrivate: nil)
+        ExtensionTabs.remove(tab)
+        sendEvent("tabs.onRemoved", isPrivate: nil) { _ in [tab, ["windowId": 1, "isWindowClosing": false]] }
     }
 
     private static func framesGone(inTab tab: Int) {
@@ -82,12 +66,24 @@ enum ExtensionHost {
         for id in ports.keys { closePorts(id) { $0.isIn(tab: tab) } }
     }
 
-    static func tabInfo(_ id: Int, view: BrowserWebView) -> [String: Any] {
-        [
-            "id": id, "index": id, "windowId": 1, "active": view.window != nil, "highlighted": view.window != nil,
-            "incognito": view.isPrivate, "url": view.url?.absoluteString ?? "", "title": view.title ?? "",
-            "status": view.isLoading ? "loading" : "complete", "pinned": false, "discarded": false, "audible": false,
-        ]
+    /// The tab object `loaded` gets: without its address and title unless it may see them
+    /// (`ExtensionPermissions.seesTab`; docs/bugs/2026-11-15-extension-tabs-without-permission.md).
+    static func tabInfo(_ id: Int, view: BrowserWebView, for loaded: ExtensionLibrary.Loaded) -> [String: Any] {
+        ExtensionPermissions.scrub(
+            [
+                "id": id, "index": id, "windowId": 1, "active": view.window != nil, "highlighted": view.window != nil,
+                "incognito": view.isPrivate, "url": view.url?.absoluteString ?? "", "title": view.title ?? "",
+                "status": view.isLoading ? "loading" : "complete", "pinned": false, "discarded": false,
+                "audible": false,
+            ], sees: seesTab(loaded, url: view.url, tab: id))
+    }
+
+    /// Whether `loaded` may see the address and title of tab `tab`, at `url`.
+    static func seesTab(_ loaded: ExtensionLibrary.Loaded, url: URL?, tab: Int) -> Bool {
+        ExtensionPermissions.seesTab(
+            url, in: loaded.manifest, granted: loaded.record.granted,
+            activeTab: loaded.manifest.permissions.contains("activeTab")
+                && activeTabGrants[loaded.record.id]?.contains(tab) == true)
     }
 
     // MARK: Content scripts
@@ -118,7 +114,7 @@ enum ExtensionHost {
         let endpoint = ExtensionEndpoint.frame(tab: tab, document: message.frame)
         let sender: [String: Any] = [
             "id": id, "url": message.url?.absoluteString ?? "", "origin": origin(of: message.url),
-            "frameId": frame.frameId, "documentId": message.frame, "tab": tabInfo(tab, view: view),
+            "frameId": frame.frameId, "documentId": message.frame, "tab": tabInfo(tab, view: view, for: loaded),
         ]
         switch message.kind {
         case .hello, .ready, .reload:
@@ -128,7 +124,9 @@ enum ExtensionHost {
         case .sendMessage(let text):
             Task { answer(await sendRuntimeMessage(loaded, text: text, sender: sender, from: endpoint)) }
         case .respond(let reply, let text):
-            pendingTabMessages[reply]?.answer(text)
+            // Only this extension's own calls: another's content script could name any number.
+            guard tabMessageCalls.owns(reply, owner: id), let pending = pendingTabMessages[reply] else { return }
+            pending.answer(text)
         case .connect(let port, let name, _, _):
             // A content script reaches the background (`tabs.connect` is not given to it).
             connect(
@@ -141,7 +139,7 @@ enum ExtensionHost {
         case .unsupported(let name, let ignored):
             noteUnsupported(record, api: name, ignored: ignored)
         case .injected(let call, let text):
-            injectionFinished(call, text: text)
+            injectionFinished(call, text: text, from: id)
         case .listen, .api:
             // Content scripts have neither: the shim gives them no such namespace.
             answer(["error": "This API is only in the background page"])
@@ -325,8 +323,9 @@ enum ExtensionHost {
         backgrounds[id]?.evaluate(
             ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload))
         let script = ExtensionRuntime.deliver(library.replyName(id), kind: "storage", id: 0, payload: payload)
+        guard let record = library.record(id) else { return }
         for (tab, tabFrames) in frames[id] ?? [:] {
-            guard let view = tabs[tab]?.view else { continue }
+            guard let view = ExtensionTabs.view(tab, for: record) else { continue }
             for frame in tabFrames.values {
                 Task { _ = await view.evaluate(script, in: frame.info, worldNamed: ExtensionLibrary.worldName(id)) }
             }
@@ -382,6 +381,9 @@ enum ExtensionHost {
 
     /// The top frame of tab `tab` (or frame `frameId`) where the extension's content scripts run.
     private static func frameEndpoint(_ id: String, tab: Int, frameId: Int?) -> ExtensionEndpoint? {
+        guard let record = ExtensionLibrary.shared.record(id), ExtensionTabs.view(tab, for: record) != nil else {
+            return nil
+        }
         let target = frameId ?? 0
         guard let token = frames[id]?[tab]?.first(where: { $0.value.frameId == target })?.key else { return nil }
         return .frame(tab: tab, document: token)
@@ -444,7 +446,9 @@ enum ExtensionHost {
             guard let page = ExtensionPageController.open[number] else { return closePorts(id) { $0 == endpoint } }
             page.evaluate(script)
         case .frame(let tab, let document):
-            guard let view = tabs[tab]?.view, let frame = frames[id]?[tab]?[document] else {
+            guard let record = ExtensionLibrary.shared.record(id), let view = ExtensionTabs.view(tab, for: record),
+                let frame = frames[id]?[tab]?[document]
+            else {
                 return closePorts(id) { $0 == endpoint }
             }
             Task {
@@ -503,7 +507,8 @@ enum ExtensionHost {
     }
 
     private static var pendingTabMessages: [Int: PendingTabMessage] = [:]
-    private static var nextTabMessage = 1
+    /// Their numbers and the extension each belongs to: only its own frames' answers count.
+    private static var tabMessageCalls = ExtensionPendingCalls()
 
     /// What a background page posts.
     static func handleBackground(_ body: Any, from background: ExtensionBackground) {
@@ -544,7 +549,7 @@ enum ExtensionHost {
         case .api(let namespace, let action, let args):
             handleAPI(loaded, namespace: namespace, action: action, args: args, answer: answer)
         case .injected(let call, let text):
-            injectionFinished(call, text: text)
+            injectionFinished(call, text: text, from: id)
         case .listen(let event):
             if endpoint == .background { listeners[id, default: []].insert(event) }
         case .storage(let area, let action, let items, let keys):
@@ -572,20 +577,22 @@ enum ExtensionHost {
         case .tabs(let action, let query, let tabId, let text, let frameId, let documentId):
             switch action {
             case "query":
-                let list = tabs.compactMap { entry -> [String: Any]? in
-                    guard let view = entry.value.view, !view.isPrivate || loaded.record.runsInPrivateTabs,
-                        query.matches(address: view.url, isActive: view.window != nil)
+                // A tab whose address it may not see matches no `url` filter.
+                let list = ExtensionTabs.all(for: loaded.record).compactMap { entry -> [String: Any]? in
+                    let address = seesTab(loaded, url: entry.view.url, tab: entry.id) ? entry.view.url : nil
+                    guard query.url.isEmpty || address != nil,
+                        query.matches(address: address, isActive: entry.view.window != nil)
                     else { return nil }
-                    return tabInfo(entry.key, view: view)
+                    return tabInfo(entry.id, view: entry.view, for: loaded)
                 }
-                answer(["tabs": list.sorted { ($0["id"] as? Int ?? 0) < ($1["id"] as? Int ?? 0) }])
+                answer(["tabs": list])
             case "get":
-                guard let tabId, let view = tabs[tabId]?.view, !view.isPrivate || loaded.record.runsInPrivateTabs else {
+                guard let tabId, let view = ExtensionTabs.view(tabId, for: loaded.record) else {
                     return answer(["error": "No tab with id \(tabId ?? -1)."])
                 }
-                answer(["tab": tabInfo(tabId, view: view)])
+                answer(["tab": tabInfo(tabId, view: view, for: loaded)])
             case "sendMessage":
-                guard let tabId, let text, let view = tabs[tabId]?.view else {
+                guard let tabId, let text, let view = ExtensionTabs.view(tabId, for: loaded.record) else {
                     return answer(["error": noReceiver])
                 }
                 let targets = (frames[id]?[tabId] ?? [:]).filter { token, frame in
@@ -594,10 +601,10 @@ enum ExtensionHost {
                 guard !targets.isEmpty else {
                     return answer(["error": noReceiver])
                 }
-                let number = nextTabMessage
-                nextTabMessage += 1
+                let number = tabMessageCalls.add(owner: id)
                 let pending = PendingTabMessage(remaining: targets.count) { text in
                     pendingTabMessages[number] = nil
+                    tabMessageCalls.drop(number)
                     answer(text.map { ["text": $0] } ?? [:])
                 }
                 pendingTabMessages[number] = pending
@@ -626,12 +633,15 @@ enum ExtensionHost {
                 answer(["error": "tabs.\(action) is not supported by this browser"])
             }
         case .fetch(let url, let method, let headers, let body):
-            let hosts = loaded.manifest.hostPermissions
-            let allowed = ScriptMatcher(matches: hosts, excludeMatches: [], includeGlobs: [], excludeGlobs: []).matches(
-                url)
-            guard allowed else {
-                return answer(["error": "\(url.host() ?? "This host") is not in the extension's host permissions"])
+            // The hosts it holds, for the address and for every redirect hop
+            // (docs/bugs/2026-11-15-extension-fetch-redirect.md).
+            let manifest = loaded.manifest
+            let granted = loaded.record.granted
+            let allows: @Sendable (URL) -> Bool = { ExtensionPermissions.reaches($0, in: manifest, granted: granted) }
+            func refused(_ url: URL) -> [String: Any] {
+                ["error": "\(url.host() ?? "This host") is not in the extension's host permissions"]
             }
+            guard allows(url) else { return answer(refused(url)) }
             Task {
                 var request = URLRequest(url: url)
                 request.httpMethod = method
@@ -645,9 +655,12 @@ enum ExtensionHost {
                     request.setValue(value, forHTTPHeaderField: name)
                 }
                 if let body { request.httpBody = Data(body.utf8) }
+                let redirects = FetchRedirectGuard(allows: allows)
                 do {
                     let (data, response) = try await CappedFetch.data(
-                        for: request, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes)
+                        for: request, session: UserscriptInstaller.session, maxBytes: UserscriptResponse.maxBytes,
+                        redirects: redirects)
+                    if let hop = redirects.refused { return answer(refused(hop)) }
                     let http = response as? HTTPURLResponse
                     var fields: [String: String] = [:]
                     for (key, value) in http?.allHeaderFields ?? [:] { fields["\(key)"] = "\(value)" }

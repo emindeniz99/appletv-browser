@@ -3764,12 +3764,46 @@ the same extension installs over it, and it has no Check for Update.
   stopped.
 - **Notifications and permissions.** `notifications.create` shows the
   browser's toast, "Extension: title: message", and answers the id; nothing
-  fires its events. `permissions.request` and `contains` answer true for
-  what the manifest declares, required or optional
-  (`optional_permissions`, `optional_host_permissions`), since the TV has
-  no permission dialog; anything else is refused with Chrome's error
-  ("Only permissions specified in the manifest may be requested.").
-  `getAll` lists both; `remove` answers false.
+  fires its events. An extension holds what its manifest requires
+  (`permissions`, `host_permissions`, MV2's host patterns), and each
+  optional one (`optional_permissions`, `optional_host_permissions`) only
+  once the person turns it on in Settings > General > Extensions > the
+  extension, under Optional Access; the install sheet lists them as off
+  until then (`ExtensionPermissions`, `InstalledExtension.grantedPermissions`;
+  docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+  `permissions.contains` and `getAll` answer what it holds. `request`
+  answers true for what it holds, false for an optional one not turned on
+  (with a toast naming where to turn it on, once per extension and launch),
+  and Chrome's error for anything the manifest does not name ("Only
+  permissions specified in the manifest may be requested."). `remove`
+  takes back optional ones and refuses required ones ("You cannot remove
+  required permissions."). `onAdded` and `onRemoved` never fire; a change
+  in Settings reaches the extension's pages and content scripts from their
+  next load. Chrome and Safari ask with a dialog when the extension calls
+  `request`; that is not built here. A question on the TV would have to be
+  the TV's own (no phone may answer it, as with "Allow Trusted Rules?"),
+  and the compatibility round saw one extension ask (Consent-O-Matic's
+  options page); a switch per permission in Settings is Safari's other
+  way, Settings > Extensions > the extension's websites.
+- **Host access.** Where the extension may reach a page (`executeScript`
+  and the other injections, the background's `fetch`, registered content
+  scripts) is the hosts it holds: required ones and optional ones turned on.
+  A script registered with `scripting.registerContentScripts` runs only
+  within them: its patterns are narrowed to the held hosts
+  (`ExtensionPermissions.intersect`; `<all_urls>` with a host permission
+  for one site runs on that site), and with none it runs nowhere. The
+  manifest's own content scripts run where their `matches` say, as in
+  Chrome, where a content script's patterns are a grant of their own.
+- **Tabs it may see.** A private tab is not there for an extension that is
+  off in private tabs: every lookup of a tab by number, the active tab
+  when a call names none, and delivery to a frame go through `ExtensionTabs`,
+  which leaves it out (docs/bugs/2026-11-15-extension-reaches-private-tab.md).
+  A tab's `url`, `title` and `favIconUrl` are in its tab object, its
+  `sender.tab` and `tabs.onUpdated` only with the `tabs` permission, a held
+  host or a manifest content script for its address, or `activeTab` there,
+  as in Chrome; a `tabs.query` by `url` skips a tab whose address it may not
+  see. `webNavigation` events go only to an extension with that permission
+  (docs/bugs/2026-11-15-extension-tabs-without-permission.md).
 - **Tab and navigation events.** For a tab's main frame:
   `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)
   when it commits a document, `webNavigation.onDOMContentLoaded`,
@@ -3795,20 +3829,35 @@ the same extension installs over it, and it has no Check for Update.
   for. It waits for `load` before taking messages, and stops after five
   minutes without one, persistent or not, so state kept only in memory is
   lost.
-  Its `fetch` of an http(s) address within the host permissions goes
+  Its `fetch` of an http(s) address within the hosts it holds goes
   through the app without cookies, as an extension's would skip CORS in
-  Chrome; anything else is WebKit's own.
+  Chrome, and every redirect hop is checked against the same hosts
+  (`FetchRedirectGuard`, which `GM_xmlhttpRequest` uses too), and never
+  from https to plain http (`RedirectRule`): a refused hop ends the request, and the `fetch` rejects with "<host> is not in the
+  extension's host permissions"
+  (docs/bugs/2026-11-15-extension-fetch-redirect.md). An http(s) `fetch`
+  outside them is refused with the same message.
+  Its main frame stays on its own extension's `wbext://` pages; frames may
+  load websites. Only that main frame can post to its handler
+  (`ExtensionBackgroundPolicy`;
+  docs/bugs/2026-11-15-extension-background-navigation.md).
 - **`wbext:`** (`ExtensionSchemeHandler`, a `WKURLSchemeHandler` through
   the bridge, checked by BridgeCheck as `WebKitURLSchemeHandlers` on
   `WKWebViewConfiguration` and `WebKitURLSchemeTask` on
   `WKURLSchemeTaskImpl`). A background page's handler serves its own
   extension's files only. Every tab has the shared handler, which serves
   only what an extension lists as web-accessible (MV3: to the pages its
-  entry names), and 403 otherwise.
-- **Senders.** Tabs are numbered from 1 (`ExtensionHost.tabID`); the top
+  entry names), and 404 otherwise: the same answer as for an extension
+  that is not installed, so a page cannot list the installed ones
+  (`ExtensionResourceAccess`;
+  docs/bugs/2026-11-15-extension-wbext-fingerprint.md).
+- **Senders.** Tabs are numbered from 1 (`ExtensionTabs.id`); the top
   frame is frame 0 and each other frame that says hello gets the next
   number; `documentId` is a random token per frame. The numbers last until
-  the page commits a new document.
+  the page commits a new document. A frame's answer to a
+  `tabs.sendMessage` and an injected function's settled value count only
+  from the extension that made the call (`ExtensionPendingCalls`;
+  docs/bugs/2026-11-15-extension-answers-another.md).
 - **Ports** (`ExtensionPorts`, `ExtensionHost`). `runtime.connect` from a
   content script reaches the background's `onConnect` (starting it); from
   the background it reaches the newest open popup or options page, and from

@@ -198,6 +198,16 @@ public struct RegisteredContentScript: Codable, Equatable, Sendable {
             allFrames: allFrames, mainWorld: world.uppercased() == "MAIN")
     }
 
+    /// As a manifest entry that runs only within `hosts`, the host patterns the extension holds:
+    /// its patterns narrowed to them (`ExtensionPermissions.intersect`), or nil when none is left.
+    /// A registration for `<all_urls>` used to run on every site whatever the extension held
+    /// (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+    public func contentScript(within hosts: [String]) -> ExtensionManifest.ContentScript? {
+        var narrowed = self
+        narrowed.matches = ExtensionPermissions.intersect(matches, hosts: hosts)
+        return narrowed.matches.isEmpty ? nil : narrowed.contentScript
+    }
+
     /// Chrome's `RegisteredContentScript` object.
     public var object: [String: Any] {
         var object: [String: Any] = [

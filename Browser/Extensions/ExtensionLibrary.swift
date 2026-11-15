@@ -44,7 +44,9 @@ final class ExtensionLibrary {
     @ObservationIgnored let launchToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
 
     struct Loaded {
-        let record: InstalledExtension
+        /// The record as it is now: `load` fills in the current one, so a switch or a grant
+        /// changed since the files were read counts at once.
+        var record: InstalledExtension
         let manifest: ExtensionManifest
         /// manifest.json with its messages filled in, for `runtime.getManifest`.
         let manifestJSON: String
@@ -159,7 +161,10 @@ final class ExtensionLibrary {
 
     /// The extension's files and manifest, read once per launch, or nil when it cannot run.
     func load(_ id: String) -> Loaded? {
-        if let cached = loaded[id] { return cached }
+        if var cached = loaded[id] {
+            if let current = record(id) { cached.record = current }
+            return cached
+        }
         guard let record = record(id), !broken.contains(id) else { return nil }
         func fail(_ why: String) -> Loaded? {
             broken.insert(id)
@@ -204,13 +209,17 @@ final class ExtensionLibrary {
 
     /// The content scripts of every extension that runs on `page`: the shim, then each entry's
     /// CSS and files, in the extension's own world (or the page's for `world: "MAIN"`). The
-    /// manifest's entries come first, then those registered at run time.
+    /// manifest's entries come first, then those registered at run time, each narrowed to the hosts
+    /// the extension holds (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
     func pageScripts(for page: URL, isPrivate: Bool) -> [PageScript] {
         guard WebKitRuntime.canHostExtensions else { return [] }
         var scripts: [PageScript] = []
         for record in extensions where record.runs(isPrivateTab: isPrivate) {
             guard let loaded = load(record.id) else { continue }
-            let entries = loaded.manifest.contentScripts + registeredScripts(record.id).map(\.contentScript)
+            let hosts = ExtensionPermissions.hosts(in: loaded.manifest, granted: record.granted)
+            let entries =
+                loaded.manifest.contentScripts
+                + registeredScripts(record.id).compactMap { $0.contentScript(within: hosts) }
             guard entries.contains(where: { $0.allFrames || $0.matcher.matches(page) }) else { continue }
             let world = PageScript.World.named(Self.worldName(record.id))
             let anyAllFrames = entries.contains(where: \.allFrames)
@@ -268,7 +277,10 @@ final class ExtensionLibrary {
             id: id, name: prepared.manifest.name, version: prepared.manifest.version,
             sourceURL: prepared.sourceURL?.absoluteString ?? "", sha256: prepared.sha256, bytes: prepared.data.count,
             isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false,
-            fileName: prepared.fileName.map { String($0.prefix(UserscriptEdit.maxFileName)) })
+            fileName: prepared.fileName.map { String($0.prefix(UserscriptEdit.maxFileName)) },
+            // As in Chrome, what the person allowed stays across an update, within what it still declares.
+            grantedPermissions: existing?.grantedPermissions?.filter(
+                ExtensionPermissions.optional(in: prepared.manifest).contains))
         guard hasRoom(for: record) else { throw InstallError.full }
         // From a file picked on the phone, the copy in UserDefaults is all there is after a purge.
         guard record.canBeFetchedAgain || AddOnCopy.fits(extension: id, data: prepared.data) else {
@@ -349,6 +361,25 @@ final class ExtensionLibrary {
         }
         extensions[index].isEnabled = on
         if !on { ExtensionHost.stopBackground(id) }
+        save()
+    }
+
+    /// Turns one optional permission or host on or off (Settings > Extensions > the extension).
+    func setGranted(_ item: String, _ on: Bool, for id: String) {
+        guard let record = record(id) else { return }
+        var granted = record.granted
+        if on { granted.insert(item) } else { granted.remove(item) }
+        setGranted(granted, for: id)
+    }
+
+    /// The optional permissions and hosts the extension holds; pages take it from their next load.
+    func setGranted(_ granted: Set<String>, for id: String) {
+        guard let index = extensions.firstIndex(where: { $0.id == id }) else { return }
+        let ordered =
+            load(id).map { ExtensionPermissions.optional(in: $0.manifest).filter(granted.contains) }
+            ?? granted.sorted()
+        extensions[index].grantedPermissions = ordered.isEmpty ? nil : ordered
+        Diagnostics.log(.engine, "Extension \(extensions[index].name): optional access now \(ordered.count) items")
         save()
     }
 
