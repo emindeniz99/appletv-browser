@@ -63,6 +63,10 @@ public enum ToolbarEvent: Equatable, Sendable {
     /// Left with nothing more to the left and the page at its leading edge: the sidebar, as in the
     /// TV app (DESIGN.md, The sidebar).
     case leftAtEdge
+    /// Right from a sidebar row below the top one, where nothing lies to the right but the page:
+    /// the sidebar closes with the toolbar raised beside it, as in the TV app (DESIGN.md, The
+    /// sidebar). The top row's Right goes into the toolbar and is the focus engine's.
+    case rightFromSidebar
     /// Down from the toolbar on a page.
     case down
     /// A page was chosen from the toolbar's screens (the search screen, a shelf): focus to the page.
@@ -143,6 +147,9 @@ public struct ToolbarMachine: Equatable, Sendable {
             state = .expandedWithSidebar
             raisedBy = .leftAtEdge
             return .sidebar
+        case .rightFromSidebar:
+            guard state == .expandedWithSidebar else { return nil }
+            return endCycle(now: now)
         case .backOnFirstPage:
             guard !state.isExpanded else { return nil }
             return raise(.back)

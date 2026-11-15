@@ -98,6 +98,9 @@ final class BrowserViewController: UIViewController {
     var sidebarHost: UIHostingController<SidebarView>?
     /// For one focus update: the sidebar, as it opens.
     var prefersSidebarFocus = false
+    /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
+    /// and closes the sidebar (`SidebarRightCatcher`).
+    let sidebarRightCatcher = SidebarRightCatcher()
     /// Up from the start page's first shelf goes to the address, not to whichever control is
     /// straight above it: a strip between the toolbar and the shelves that hands focus to the
     /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
@@ -364,6 +367,8 @@ final class BrowserViewController: UIViewController {
         // control a swipe down starts from, the strip lies straight below it.
         toolbarDownCatcher.isAccessibilityElement = false
         view.addSubview(toolbarDownCatcher)
+        sidebarRightCatcher.isAccessibilityElement = false
+        view.addSubview(sidebarRightCatcher)
 
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
@@ -556,6 +561,25 @@ final class BrowserViewController: UIViewController {
                 self.applyToolbar(self.toolbar.handle(.down, now: CACurrentMediaTime()))
             }
         }
+        // The strip past the sidebar's rows answers only rows below the toolbar's foot. The top row
+        // sits on the toolbar's line and its Right belongs to the toolbar; the strip starts 12 pt
+        // under that row's corner, so this does not leave it to the focus engine's choice of the
+        // nearer of the two.
+        if let item = context.nextFocusedItem, let host = sidebarHost, Self.environment(item, isInside: host.view),
+            let rowFrame = frame(of: item)
+        {
+            sidebarRightCatcher.isFocusBelowToolbar = rowFrame.midY > toolbarFoot
+        } else {
+            sidebarRightCatcher.isFocusBelowToolbar = false
+        }
+        // Right from a sidebar row below the top one reached the strip past it: the page.
+        if context.nextFocusedItem === sidebarRightCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.toolbar.state == .expandedWithSidebar else { return }
+                PressLog.note("Right from the sidebar: the page")
+                self.handleToolbar(.rightFromSidebar)
+            }
+        }
     }
 
     /// Where focus goes in the browser itself: the expanded toolbar over a page; the start page,
@@ -630,6 +654,12 @@ final class BrowserViewController: UIViewController {
     static func requestFocus(into controller: UIViewController) {
         guard let window = controller.view.window else { return }
         UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)
+    }
+
+    /// A focus item's frame in the browser's view; SwiftUI's items are not views.
+    private func frame(of item: UIFocusItem) -> CGRect? {
+        if let itemView = item as? UIView { return itemView.convert(itemView.bounds, to: view) }
+        return item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace.convert(item.frame, to: view)
     }
 
     /// Whether `environment` is `container` or lies inside it, following the focus environment
@@ -1285,6 +1315,13 @@ final class BrowserViewController: UIViewController {
             guard type == .downArrow, !isStartPageVisible, !TestMode.downAsSwipe else { return false }
             applyToolbar(toolbar.handle(.down, now: CACurrentMediaTime()))
             return true
+        }
+        // The sidebar has focus: the focus engine moves along it. Its arrows reached the page here
+        // as well and walked the highlight under the sidebar (simulator, 2026-11-15).
+        if toolbar.state == .expandedWithSidebar,
+            Self.linkDirection(of: type) != nil || type == .pageUp || type == .pageDown
+        {
+            return false
         }
         switch type {
         case .menu:

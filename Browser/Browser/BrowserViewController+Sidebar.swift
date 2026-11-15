@@ -13,6 +13,19 @@
 import BrowserCore
 import SwiftUI
 
+/// A strip along the open sidebar's trailing edge, from the toolbar's foot down: the only thing to
+/// the right of the rows below the top one, which the toolbar does not reach, so Right from them,
+/// a press or a swipe on the touch surface, comes here through the focus engine. Reaching it
+/// closes the sidebar and the toolbar raised with it, as in the TV app (owner, 2026-11-15;
+/// `BrowserViewController.didUpdateFocus`). The top row sits on the toolbar's line, so its Right
+/// still goes into the toolbar.
+final class SidebarRightCatcher: UIView {
+    var isActive = false
+    /// Focus is on a sidebar row whose middle lies below the toolbar's foot.
+    var isFocusBelowToolbar = false
+    override var canBecomeFocused: Bool { isActive && isFocusBelowToolbar }
+}
+
 extension BrowserViewController {
     /// The width the sidebar opens at: Settings > Advanced > Design Options (TEMPORARY; wide by
     /// default, the owner's lean), or the one `-WBTestSidebar` asks for.
@@ -41,6 +54,7 @@ extension BrowserViewController {
             host.removeFromParent()
             sidebarHost = nil
         }
+        placeSidebarRightCatcher(shown: shown)
         let beside: SidebarWidth? = shown ? sidebarWidth : nil
         if toolbarModel.besideSidebar != beside {
             // The toolbar's host covers only what is right of the panel while the sidebar is open.
@@ -51,6 +65,18 @@ extension BrowserViewController {
             toolbarModel.besideSidebar = beside
         }
         if presentedViewController == nil { toolbarModel.openControl = shown ? .sidebar : nil }
+    }
+
+    /// The toolbar's foot, where the rows below the top one start.
+    var toolbarFoot: CGFloat { ToolbarGeometry.top + ToolbarGeometry.height }
+
+    /// Past the rows (which end a gutter short of the panel's edge), from just under the toolbar to
+    /// the screen's foot.
+    private func placeSidebarRightCatcher(shown: Bool) {
+        sidebarRightCatcher.frame = CGRect(
+            x: SidebarWidth.panelLeading + sidebarWidth.panel - 2, y: toolbarFoot, width: 2,
+            height: view.bounds.height - toolbarFoot)
+        sidebarRightCatcher.isActive = shown
     }
 
     private func makeSidebar() -> SidebarView {

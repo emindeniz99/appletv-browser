@@ -968,6 +968,14 @@ Top to bottom:
   leading edge. A Left that moved on the way stops there, as Up does at
   the top. Back from the sidebar goes to the toolbar. The owner tries it
   on the TV in stage 7.
+- **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
+  a row below the top one, pressed or swiped, on either side of the
+  switch, closes the sidebar and the toolbar raised with it, and focus
+  goes back to the page where the highlight was. Nothing else lies to the
+  right of those rows. The top row (the switch, or the profile row from
+  the second profile on) sits on the toolbar's line, so Right from it
+  goes into the toolbar and the sidebar stays. On the start page the
+  toolbar stays and focus goes to the shelves.
 
 ### All Tabs
 
@@ -1216,6 +1224,7 @@ Where focus starts, and where it returns:
 | The toolbar expands on a page | The address |
 | Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
 | The sidebar opens | The current tab's row |
+| Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |
 | The search screen opens | The keyboard |
@@ -1227,7 +1236,7 @@ Where focus starts, and where it returns:
 
 | Input | On a page | In the toolbar | Start page | Sidebar | All Tabs | Menus, panels |
 | --- | --- | --- | --- | --- | --- | --- |
-| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls | Moves focus | Moves focus | Moves focus | Moves focus | Moves focus |
+| Swipe or arrow | Moves focus to the next link that way; with none on screen, scrolls; Left at the leading edge opens the sidebar | Moves focus | Moves focus | Moves focus; Right from a row below the top one closes it, to the page | Moves focus | Moves focus |
 | Up, a fresh swipe at the top | Raises the toolbar | | To the toolbar | | To the header | |
 | Select | Clicks the focused element | Activates | Activates | Shows the tab | Shows the tab | Activates |
 | Hold Select | Switches this page to the pointer; again, back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
