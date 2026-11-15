@@ -103,7 +103,11 @@ struct SidebarView: View {
         .onExitCommand(perform: back)
         .onMoveCommand(perform: carry)
         .onAppear {
-            focus = openingFocus
+            // A tab row takes focus once the list has scrolled to it (`tabList`).
+            switch openingFocus {
+            case .tab: break
+            default: focus = openingFocus
+            }
             if TeachingHintStore.takeFirstTime(.holdToCloseInSidebar) { withAnimation { hintShown = true } }
         }
     }
@@ -263,6 +267,21 @@ struct SidebarView: View {
     // MARK: The tab rows
 
     private var tabList: some View {
+        ScrollViewReader { scroller in
+            tabRows
+                // The list builds only the rows near the screen: with a long list the current tab's
+                // row did not exist yet when focus was asked for, and focus fell back to the switch
+                // (docs/bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md). Scroll to it first,
+                // then focus it, as All Tabs does.
+                .onAppear {
+                    guard case .tab(let id) = openingFocus else { return }
+                    scroller.scrollTo(id, anchor: .center)
+                    DispatchQueue.main.async { focus = openingFocus }
+                }
+        }
+    }
+
+    private var tabRows: some View {
         List {
             ForEach(shown) { tab in
                 tabRow(tab)

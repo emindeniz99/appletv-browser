@@ -1624,7 +1624,12 @@ History and Settings pinned at the bottom.
 - **Focus** opens on the current tab's row, which carries the accent wash
   while focus is elsewhere, on the current tab's side
   (`SidebarRows.opening`); VoiceOver starts there too
-  (`accessibilityDefaultFocus`). After a close it goes
+  (`accessibilityDefaultFocus`). The tab rows are a lazy `List`, so with a
+  long list the row was not built yet and focus fell back to the switch
+  ([bug](bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md)): the list
+  scrolls to the current row first (`ScrollViewReader`), then focus moves to
+  it, as All Tabs does; `SidebarTests` checks it with 20 tabs on both sides.
+  After a close it goes
   to the row that took the tab's place, the last row when it was last, and
   New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
   sidebar stays open.
