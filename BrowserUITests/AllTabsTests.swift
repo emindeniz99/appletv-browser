@@ -3,10 +3,11 @@
 //  BrowserUITests
 //
 //  All Tabs with more tabs than fit on the screen (docs/bugs/2026-11-14-held-menu-rows-missing.md).
-//  With more than 12 tabs, the grid was lazy: the current tab's card, last in the grid, was never
-//  made, so focus opened on the first card, the grid stayed at the top, and the phone's screen list
-//  could not reach the current tab's card. Focus must open on the current tab's card, on screen,
-//  on either side of the switch.
+//  With more than 12 tabs the lazy grid had not made the current tab's card, last in the grid, when
+//  All Tabs opened, so focus opened on the first card, the grid stayed at the top, and the phone's
+//  screen list could not reach the current tab's card. Focus must open on the current tab's card,
+//  on screen, on either side of the switch. The grid stays lazy (it scrolls to the card first), so
+//  only the cards near it exist.
 //
 //  The tabs come from `-WBTestTabs 20`: XCUIRemote opens a few tabs a minute.
 //  Needs the test server, as FocusTransitions does (`mise run ui:only` starts one).
@@ -82,17 +83,18 @@ nonisolated final class AllTabsTests: XCTestCase {
         _ app: XCUIApplication, _ what: String, file: StaticString = #filePath, line: UInt = #line
     ) {
         let cards = app.buttons.matching(identifier: "tabs.card")
-        let focused = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        let found = focused.waitForExistence(timeout: 5)
+        let current = cards.matching(NSPredicate(format: "selected == true")).firstMatch
+        let found = current.waitForExistence(timeout: 5) && ToolbarPath.waitForFocus(on: current, timeout: 5)
         if !found { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
-        XCTAssertTrue(found, "no card has focus on \(what)", file: file, line: line)
-        XCTAssertEqual(cards.count, Self.tabCount, "not every card is in the grid on \(what)", file: file, line: line)
-        let last = cards.element(boundBy: Self.tabCount - 1)
-        XCTAssertTrue(last.isSelected, "the last card is not the current tab's on \(what)", file: file, line: line)
-        XCTAssertTrue(last.hasFocus, "focus did not open on the current tab's card on \(what)", file: file, line: line)
-        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(found, "focus did not open on the current tab's card on \(what)", file: file, line: line)
+        // The current tab is the last: no card lies below or after it.
+        let frame = current.frame
+        let later = cards.allElementsBoundByIndex.filter {
+            $0.frame.minY > frame.maxY || ($0.frame.minY == frame.minY && $0.frame.minX > frame.minX)
+        }
+        XCTAssertTrue(later.isEmpty, "the focused card is not the last tab's on \(what)", file: file, line: line)
         XCTAssertTrue(
-            screen.contains(last.frame), "the current tab's card is off screen on \(what): \(last.frame)", file: file,
-            line: line)
+            app.windows.firstMatch.frame.contains(frame), "the current tab's card is off screen on \(what): \(frame)",
+            file: file, line: line)
     }
 }

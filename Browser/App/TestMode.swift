@@ -41,6 +41,12 @@ enum TestMode {
     /// (`AllTabsTests`): XCUIRemote opens a few tabs a minute. 0 without the flag.
     static let tabs = UserDefaults.standard.integer(forKey: "WBTestTabs")
 
+    /// `-WBTestTabPages icons|pictures`: the tabs `-WBTestTabs` adds hold a page of their own
+    /// (`site<n>.example`, not loaded until chosen) instead of the start page, as restored tabs do:
+    /// `icons` shows the site's colour and icon on their cards, `pictures` gives each a 640 × 360
+    /// page picture as a visited tab has. For measuring a long All Tabs.
+    static let tabPages = UserDefaults.standard.string(forKey: "WBTestTabPages")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

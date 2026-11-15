@@ -43,7 +43,19 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         if TestMode.tabs > 0, let tabs = browser?.tabManager {
             let side: TabSide = TestMode.privateTabs ? .private : .normal
-            while tabs.tabs(on: side).count < TestMode.tabs { tabs.newTab(isPrivate: side == .private) }
+            while tabs.tabs(on: side).count < TestMode.tabs {
+                let count = tabs.tabs(on: side).count
+                guard let pages = TestMode.tabPages else {
+                    tabs.newTab(isPrivate: side == .private)
+                    continue
+                }
+                // The last one, current, stays a start page: a page there would load.
+                let last = count + 1 == TestMode.tabs
+                let tab = tabs.newTab(
+                    url: last ? nil : URL(string: "https://site\(count).example/"), select: last,
+                    isPrivate: side == .private)
+                if pages == "pictures", !last { tab.snapshot = Self.testPicture(count) }
+            }
         }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
@@ -54,6 +66,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0
             else { return }
             self?.browser?.toast.show(String(localized: "Userscript updates: \(count). See Settings > Userscripts."))
+        }
+    }
+
+    /// A 640 × 360 page picture in its own colour, as `-WBTestTabPages pictures` gives a test tab.
+    private static func testPicture(_ number: Int) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 640, height: 360), format: format).image { context in
+            UIColor(hue: CGFloat(number % 12) / 12, saturation: 0.6, brightness: 0.7, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
         }
     }
 

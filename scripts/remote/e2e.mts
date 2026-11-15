@@ -731,7 +731,8 @@ timing.section('held menu');
 // All Tabs closes a tab through a held Select's menu, which a phone cannot do: it lists each card's
 // actions as rows under it (docs/remote.md, The screen list) and presses one by its place. With 20
 // tabs, more than the grid shows at once: the new tab's card, the last, was off screen and missing
-// from the list past 12 (docs/bugs/2026-11-14-held-menu-rows-missing.md).
+// from the list past 12 (docs/bugs/2026-11-14-held-menu-rows-missing.md). The grid is lazy and
+// opens scrolled to it, so the phone lists the cards around it, not all 20.
 {
   const heldTabs = 20;
   const before = agent.state!.tabs.length;
@@ -751,10 +752,10 @@ timing.section('held menu');
   // fewer, and a press on it is refused once the TV replaces it (`screen-changed`).
   const listsEveryTab = () => rows().some((c) => c.l === `${filled + 1} Tabs`);
   await agent.until(() => listsEveryTab() && closeOfNewTab() >= 0, 8000);
-  // A card is a row with its own Close Tab under it.
+  // A card is a row with its own Close Tab under it: those the lazy grid has made.
   const cards = rows().filter((c, i) => rows()[i + 1]?.l === 'Close Tab' && rows()[i + 1]?.h === c.l).length;
-  check(`with ${filled + 1} tabs the phone lists every card, and the new tab's held-menu actions (Close Tab first) as rows`,
-    closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs' && cards === filled + 1,
+  check(`with ${filled + 1} tabs the phone lists the new tab's card, last in the grid, with its held-menu actions (Close Tab first) as rows`,
+    closeOfNewTab() >= 0 && rows()[closeOfNewTab() + 1]?.l === 'Close Other Tabs',
     `${agent.state?.tabs.length} tabs, ${cards} cards: ${rows().map((c) => (c.h ? `${c.l}/${c.h}` : c.l)).join(' | ')}`);
   // The system's More menu cannot be pressed from the phone, so its items are actions under More.
   check('the phone lists More\'s items (Close All) as rows under it',
