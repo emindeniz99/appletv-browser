@@ -91,6 +91,33 @@ public enum MyFiltersCheck {
         return result
     }
 
+    /// The line of `text` whose rule blocks the main document at `url`, as written, for the
+    /// blocked page's screen (C25). WebKit names only the compiled list that blocked, so each
+    /// network rule is converted alone, as the whole text is (`SafariListConverter`), and its
+    /// JSON asked (`ContentRuleMatch`). Hiding rules, scriptlets and exceptions block no page and
+    /// are skipped. The first line that blocks is the one named. A few milliseconds a line: run
+    /// only when My Filters blocked a page.
+    public static func blockingRule(for url: URL, in text: String) async -> String? {
+        let candidates = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter(isNetworkBlock)
+        guard !candidates.isEmpty else { return nil }
+        return try? await LargeStack.run {
+            candidates.first { line in
+                let converted = SafariListConverter.convertNow(line, library: nil)
+                return converted.rules > 0 && ContentRuleMatch.blocksMainDocument(json: converted.json, url: url)
+            }
+        }
+    }
+
+    /// A line that can block a load: not a comment, not an exception, not a hiding rule or a
+    /// scriptlet (`##`, `#@#`, `#?#`, `#$#`, `#%#` and their exceptions), not an HTML filter.
+    static func isNetworkBlock(_ line: String) -> Bool {
+        guard !line.isEmpty, !line.hasPrefix("!"), !line.hasPrefix("#"), !line.hasPrefix("["), !line.hasPrefix("@@")
+        else { return false }
+        return !["##", "#@#", "#?#", "#$#", "#%#", "#@%#", "#@$#", "#@?#", "$$", "$@$"].contains { line.contains($0) }
+    }
+
     /// `#%#` followed by code rather than a scriptlet call: the app counts such rules and never
     /// runs them (docs/engine.md, Advanced rules).
     private static func isRawScript(_ line: String) -> Bool {

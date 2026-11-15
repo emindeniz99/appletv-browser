@@ -823,8 +823,9 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 
 - **What the page offers sits above Zoom** (2026-11-15, the video-site
   pack): the site's own Skip Intro, Skip Recap, Skip Ad or Next Episode, a
-  redirect the browser stopped (Open, Allow Redirects on This Site), Open
-  in YouTube and Open in Infuse, under a divider, only while they apply.
+  redirect the browser stopped (Open, Allow Redirects on This Site), Allow
+  This Website over a page a block list stopped, Open in YouTube and Open
+  in Infuse, under a divider, only while they apply.
   The eleven rows keep their order under them and the menu still opens on
   Zoom. Turkish: Girişi Atla, Özeti Atla, Reklamı Atla, Sonraki Bölüm,
   YouTube'da Aç, Infuse'da Aç. To confirm with the owner: these rows appear
@@ -1465,6 +1466,16 @@ gets.
 - **A page that cannot load gets a native error screen**: a symbol, the
   reason in Title 3, the address in `secondary`, and Reload and Edit
   Address. Today it is a blank white page.
+- **A page a block list stopped says so** (C25): the same screen with a
+  raised hand, "This Website Was Blocked", one Body sentence naming the
+  list or the owner's rule, and Go Back, Allow This Website and Edit
+  Address. Focus starts on Go Back, the choice that keeps the block, as a
+  warning's safe button does. Reload is left out: it would be blocked
+  again. Allow uses the existing per-site switch (Block Ads on This Site),
+  and the page menu offers it too, as it offers a stopped redirect. No
+  blocking badge in the toolbar: its places are fixed and its address
+  holds only the lock, the host and "Private". Turkish: Bu Web Sitesi
+  Engellendi, Bu Web Sitesine İzin Ver.
 - **An action that cannot happen says why.** Send to Phone with no paired
   phone opens Phone Remote's pairing screen.
 

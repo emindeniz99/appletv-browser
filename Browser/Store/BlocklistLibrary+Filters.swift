@@ -149,6 +149,15 @@ extension BlocklistLibrary {
         apply()
     }
 
+    /// The line of My Filters that blocks the main document at `url`, for the blocked page's
+    /// screen (C25). Only while the text saved is the text in use: a text that did not convert is
+    /// not what blocked the page.
+    func myFiltersRule(blocking url: URL) async -> String? {
+        let text = mine.text
+        guard mine.isEnabled, mine.applied == MyFilters.digest(text) else { return nil }
+        return await MyFiltersCheck.blockingRule(for: url, in: text)
+    }
+
     private func saveMine() {
         profileDefaults.set(try? JSONEncoder().encode(mine), forKey: MyFilters.key)
         NotificationCenter.default.post(name: Self.filtersDidChange, object: nil)
