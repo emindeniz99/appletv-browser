@@ -435,6 +435,9 @@ public struct BackupFile: Codable, Equatable, Sendable {
     /// The version this build writes and the newest it reads. A newer file is refused rather than
     /// half read: a newer build may have changed what a field means.
     public static let currentVersion = 1
+    /// How an older file reaches `currentVersion` (docs/storage.md, Migrations): one step per
+    /// change, none yet.
+    public static let format = JSONFormat(key: "version", current: currentVersion, steps: [])
 
     public var format: String
     public var version: Int
@@ -509,19 +512,22 @@ public enum ProfileBackup {
     }
 
     /// Reads a file from the phone. The checks come in order: the size, that it is JSON with
-    /// this format's id, that its version is one this build reads, then the sections. Unknown
-    /// keys anywhere are ignored.
-    public static func decode(_ data: Data) -> Result<BackupFile, BackupProblem> {
+    /// this format's id, that its version is one this build reads (an older one runs the steps of
+    /// `format` first), then the sections. Unknown keys anywhere are ignored.
+    public static func decode(_ data: Data, format: JSONFormat = BackupFile.format)
+        -> Result<BackupFile, BackupProblem>
+    {
         guard data.count <= maxFileBytes else { return .failure(.tooLarge) }
-        struct Header: Decodable {
-            var format: String?
-            var version: Int?
-        }
+        struct Header: Decodable { var format: String? }
         guard let header = try? JSONDecoder().decode(Header.self, from: data) else { return .failure(.broken) }
         guard header.format == BackupFile.formatID else { return .failure(.foreign) }
-        guard let version = header.version, version >= 1 else { return .failure(.broken) }
-        guard version <= BackupFile.currentVersion else { return .failure(.newer) }
-        guard let file = try? JSONDecoder().decode(BackupFile.self, from: data) else { return .failure(.broken) }
+        let current: Data
+        switch format.upgrade(data) {
+        case .success(let upgraded): current = upgraded
+        case .failure(.newer): return .failure(.newer)
+        case .failure: return .failure(.broken)
+        }
+        guard let file = try? JSONDecoder().decode(BackupFile.self, from: current) else { return .failure(.broken) }
         return .success(file)
     }
 }
