@@ -46,6 +46,11 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case profiles
     /// A row the page offers at the top of the page menu (`PageOffer`).
     case offer(PageOffer)
+    /// The page menu's Read Aloud, while Reader shows: starts reading the article, or pauses or
+    /// resumes it (`ReadAloudPress` for Play/Pause).
+    case readAloud
+    /// The page menu's Theme, in Dark's place while Reader shows: one of Reader's looks.
+    case readerTheme(ReaderTheme)
 
     /// A stable name for UI tests and the phone's screen list (the page menu's `page.<name>`).
     public var identifier: String {
@@ -53,6 +58,7 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
         case .sitePointerMode(let mode): "sitePointerMode.\(mode)"
         case .siteDarkPages(let choice): "siteDarkPages.\(choice?.rawValue ?? "default")"
         case .offer(let offer): offer.identifier
+        case .readerTheme(let theme): "readerTheme.\(theme.rawValue)"
         default: String(describing: self)
         }
     }
@@ -85,7 +91,8 @@ extension BrowserAction {
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .settings, .playVideo, .sendEnter, .newPrivateTab, .siteSettings, .tabHistory, .phoneRemote, .sendToPhone,
-            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer:
+            .profiles, .pageMenu, .hideItems, .showHiddenItems, .sitePointerMode, .siteDarkPages, .offer, .readAloud,
+            .readerTheme:
             .closes
         }
     }

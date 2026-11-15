@@ -22,7 +22,7 @@ import Testing
             .home, .back, .forward, .bookmarks, .history, .tabHistory, .newTab, .newPrivateTab, .settings,
             .siteSettings, .tabs, .closeTab, .search, .phoneRemote, .sendToPhone, .showQRCode, .pageMenu, .hideItems,
             .showHiddenItems, .sitePointerMode(.smartFocus), .siteDarkPages(.automatic), .siteDarkPages(nil), .find,
-            .scrollToTop,
+            .scrollToTop, .readAloud, .readerTheme(.sepia), .readerTheme(.automatic),
         ]
         for action in closes {
             #expect(!action.menuBehavior.keepsMenuOpen, "\(action) goes somewhere; the menu must close")
@@ -51,6 +51,8 @@ import Testing
         #expect(BrowserAction.sitePointerMode(.clicksOnly).identifier == "sitePointerMode.clicksOnly")
         #expect(BrowserAction.siteDarkPages(nil).identifier == "siteDarkPages.default")
         #expect(BrowserAction.siteDarkPages(.automatic).identifier == "siteDarkPages.automatic")
+        #expect(BrowserAction.readAloud.identifier == "readAloud")
+        #expect(BrowserAction.readerTheme(.sepia).identifier == "readerTheme.sepia")
     }
 
     @Test("The page menu reopens on the last adjustment, in the same tab and page, for a while")

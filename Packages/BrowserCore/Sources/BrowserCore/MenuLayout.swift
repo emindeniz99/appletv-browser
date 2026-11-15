@@ -29,10 +29,16 @@ public enum MenuContext: Equatable, Sendable {
 /// menu starts with it. It replaced This Site's quick row (stage 5).
 public enum PageMenuRow: String, CaseIterable, Sendable {
     /// Smaller, the level (Select goes back to Default), larger.
+    /// While Reader shows, it steps Reader's own text size instead of the page's zoom.
     case zoom
     case reader
+    /// Read Aloud, Pause Reading or Resume Reading: only while Reader shows, under Reader.
+    case readAloud
     /// Dark Pages for this site: Default, Off, On or Automatic.
     case dark
+    /// Reader's look, in Dark's place while Reader shows (Dark Pages does not reach the reader):
+    /// Automatic, Light, Sepia, Grey, Dark.
+    case readerTheme
     /// Hide Distracting Items (the element picker), or Show Hidden Items once the site has some.
     case hideItems
     case clearOverlays
@@ -53,7 +59,9 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
         switch self {
         case .zoom: [.zoomOut, .zoomReset, .zoomIn]
         case .reader: [.reader]
+        case .readAloud: [.readAloud]
         case .dark: PageMenu.darkChoices.map(BrowserAction.siteDarkPages)
+        case .readerTheme: ReaderTheme.allCases.map(BrowserAction.readerTheme)
         case .hideItems: [hasHiddenItems ? .showHiddenItems : .hideItems]
         case .clearOverlays: [.clearOverlays]
         case .find: [.find]
@@ -67,6 +75,23 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
 }
 
 public enum PageMenu {
+    /// The rows shown, in order: on a page the eleven, and while Reader shows Read Aloud under
+    /// Reader and Theme in Dark's place. Everything else keeps its place, so a row is found where
+    /// it always is; Hide Distracting Items, Clear Overlays and Find are dimmed there, since they
+    /// act on the page under the reader.
+    public static func rows(inReader: Bool) -> [PageMenuRow] {
+        PageMenuRow.allCases.filter { row in
+            switch row {
+            case .readAloud, .readerTheme: inReader
+            case .dark: !inReader
+            default: true
+            }
+        }
+    }
+
+    /// The rows that act on the page under the reader, dimmed while Reader shows.
+    public static let dimmedInReader: Set<PageMenuRow> = [.hideItems, .clearOverlays, .find]
+
     /// Where focus starts when nothing is remembered (`MenuFocusMemory`): Zoom's larger, the
     /// zoom change asked for most on a TV. The level would reset the zoom on a stray Select.
     public static let initialFocus: BrowserAction = .zoomIn

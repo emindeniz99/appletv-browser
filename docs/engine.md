@@ -1760,7 +1760,7 @@ survives a relaunch (`FocusTransitions`).
 
 The page menu (design stage 5; DESIGN.md, The page menu) holds what can
 be changed about the page on screen and its site, in eleven rows: Zoom
-(smaller, the level, larger), Show or Hide Reader, Dark, Hide Distracting
+(smaller, the level, larger), Show or Hide Reader ([Reader](#reader)), Dark, Hide Distracting
 Items (Show Hidden Items once the site has some), Clear Overlays, Find on
 Page, Top and Bottom, Block Ads on This Site (with the page's blocked
 count), Request Desktop Website, Pointer Mode and Website Settings
@@ -5405,8 +5405,121 @@ contrast, and the page stayed 1,920 pixels wide.
 Limits: text in frames gets WebKit's minimum but not the script's size,
 weight or colours; an element whose page script changes its class keeps
 the size it was given; the script reads each element once, so text the
-page later restyles is not read again; the Reader view gets the choices
-too.
+page later restyles is not read again. Reader's article sits in a shadow
+root the script does not enter: Reader has a text size of its own
+([Reader](#reader)).
+
+## Reader
+
+Reader shows the page's article as a clean page: its title, byline, text
+and pictures, in the app's type, in a column about 70 letters wide, centred
+(owner, 2026-11-15; C49). The article comes from Mozilla's Readability
+0.6.0 ([`Browser/Resources/Readability`](../Browser/Resources/Readability/README.md),
+Apache-2.0), run as a page script in WebKit's default client world, where
+the page can neither see it nor forge its answers.
+
+- **When it is offered.** After each load, and again 1.5 s later for pages
+  that build their article late, `isProbablyReaderable` decides whether the
+  page has an article (`BrowserTab.checkReaderable`). The page menu's second
+  row is Show Reader then, Hide Reader while Reader shows, and Show Reader
+  dimmed in its place otherwise (`ReaderOffer.row`). Opening the menu asks
+  again.
+- **Drawn over the page, in the same web view.** `ReaderScript.show` runs
+  `Readability` on a copy of the document, cleans the article (no scripts,
+  frames, forms, styles or event handlers), and puts it in an open shadow
+  root on a `<wb-reader>` element at the end of `<html>`. A style sheet
+  hides the page's `<body>` and anything else under the root, so the page
+  keeps its scripts, its state and its scroll position underneath. The page
+  cannot restyle the article, and smart focus reaches its links through the
+  shadow root as on any page (`PageFunctions.linkTargets`). A page that
+  removes the element while Reader shows gets it back (a `MutationObserver`).
+  The page's media rests while Reader shows (`MediaSuspension.reader`).
+- **Back and Hide Reader** take the element away and scroll the page back to
+  where it was (`ReaderScript.hide`). No load, no history entry: Back on a
+  tab's first page closes Reader first. Reload under Reader reloads the page
+  from the page's place. A new document ends Reader.
+- **Why not a document of its own.** Until this change Reader loaded a
+  reader document into the web view (`loadHTMLString`), and Hide Reader
+  loaded the page again from the network, at its top. A second web view per
+  tab, as Safari keeps, would have meant moving smart focus, scrolling and
+  the pointer between two views.
+- **Its look.** Settings keeps Reader's look (`settings.readerTheme`:
+  Automatic, Light, Sepia, Grey, Dark) and text size
+  (`settings.readerTextSize`, 70% to 200%) for the profile; private tabs
+  keep theirs in memory (`PrivateSession.readerAppearance`). Automatic is
+  Dark where Dark Pages would darken the page or the app is drawn Dark, else
+  Light (`ReaderTheme.resolved`), and follows a change of either at once.
+  The colours are the article page's own (`ReaderTheme.palette`), held by
+  `ReaderTests` to 7:1 for the text and 4.5:1 for bylines, captions, links
+  and the paragraph Read Aloud marks, under every accent. Sizes are the
+  app's text styles in points (`ReaderStyle.css`): Headline for the text,
+  Title 2 for the title, never under Caption 2, times the text size and
+  Larger Text. A point is measured on the page (`--wb-pt`, the page's width
+  in CSS pixels over the screen's in points, through the root's CSS zoom),
+  since a page is drawn larger than its pixels by the site's zoom and by its
+  own viewport: Wikipedia lays out at 1,120 pixels over 1,920 points, and
+  its article came out 1.7 times too large while Reader divided by the zoom
+  alone (`ReaderTests`).
+- **The page menu in Reader.** Zoom steps Reader's text size (the level
+  reads "Reader"), Read Aloud joins under Reader, Theme takes Dark's place
+  with Automatic (naming what it gives), Light, Sepia, Grey and Dark, and
+  Hide Distracting Items, Clear Overlays and Find are dimmed: they act on
+  the page under the article (`PageMenu.rows(inReader:)`). Identifiers:
+  `page.readAloud`, `page.readerTheme`, `page.readerTheme.<theme>`.
+- **Use Reader Automatically** (Website Settings > Reading; Default Off, as
+  in Safari): the site's articles open in Reader once they load, and the
+  article on screen opens when the choice is turned on. After Hide Reader
+  the page stays out of Reader until another page loads
+  (`ReaderOffer.opensAutomatically`). The choice is `rd` in the site's
+  record; the phone's Websites list names it.
+
+### Read Aloud
+
+Read Aloud reads the Reader article with the system's voices
+(`ReadAloudPlayer`, `AVSpeechSynthesizer`), one utterance per heading,
+paragraph, list item, quotation or caption (`ReaderScript.paragraphs`),
+with the viewer's Spoken Content settings where tvOS has them
+(`prefersAssistiveTechnologySettings`). The block being read gets the
+accent's wash and scrolls into view when it is not on screen in full
+(`ReaderScript.mark`).
+
+- **The language** is the page's `lang` unless the system's language
+  detector is at least 90% sure of another one in the text; with no `lang`,
+  the detector's; else the app's (`ReadAloudVoice.language`). Pages built
+  from a template often keep `lang="en"` over another language.
+- **The voice** is one for that language and region, then that language in
+  the viewer's region, then any region, the better quality first
+  (`ReadAloudVoice.choose`). With no voice for the language it does not read
+  and says "This Apple TV has no voice for Turkish": an English voice reads
+  Turkish as noise.
+- **It stops** when Reader closes, the tab shows another page, another tab
+  is shown or the tab closes. The synthesizer keeps its own audio session
+  (`usesApplicationAudioSession = false`), so the page media's session,
+  which the app lets go when the page stops playing, never cuts it off.
+- **Play/Pause** pauses and resumes it while it is on (reading or paused),
+  and two presses within half a second raise the toolbar with the reading
+  as it was (`ReadAloudPress`, `BrowserViewController.handleReadAloudPlayPause`).
+  Reason: on the TV Play/Pause pauses whatever is playing, in every audio
+  app and over a video in the page, where tvOS takes the press and the app
+  already raises the toolbar on two presses (`MediaDoublePress`). Read
+  Aloud is something playing, so it gets the same press; the toolbar stays
+  two presses away, as it is over page media, and Up at the page's top
+  still raises it. With Read Aloud off, Play/Pause is the toolbar's cycle.
+  The page menu's row (Read Aloud, Pause Reading, Resume Reading) does the
+  same as one press.
+
+In the simulator (tvOS 27.2, 2026-11-15), `/reader` from the test server:
+Readability offered Reader on the article and not on `/find`; Reader drew
+the title, byline, text, picture and caption without the page's bars,
+navigation, advertisements and related links; Back put the page back at
+`scrolled 2460` with no reload; Automatic was Dark with Dark Pages on and
+the TV in Light; Sepia changed the page at once; the system's English
+voice read it, marking each block in turn; Play/Pause paused and resumed,
+and two presses raised the toolbar with the reading as it was. `/reader?lang=tr`
+was read with the Turkish voice (`Read Aloud: 17 blocks in tr, voice
+tr-TR`). On en.wikipedia.org (Lighthouse) and a BBC News article Reader
+showed the title, byline, text and pictures without the sites' menus,
+banners and related links.
 
 ## Scroll position
 
