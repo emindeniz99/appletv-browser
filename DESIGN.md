@@ -410,9 +410,10 @@ Five principles, each with its reason:
 ## Colors
 
 Every colour token has two values from stage 1: the plain name is the
-Light value and `-dark` the Dark one. The app itself stays Dark only
-through stages 1 to 6, and stage 7 turns Light on, so that it follows the
-system's appearance (owner, 2026-11-13; the order, 2026-11-14). Reasons:
+Light value and `-dark` the Dark one. The app was Dark only through stages
+1 to 6; since design stage 7 part B it follows the system's appearance
+(owner, 2026-11-13; the order, 2026-11-14). The Top Shelf's pictures stay
+Dark (`Theme.topShelfAppearance`): they are drawn once and kept. Reasons:
 Apple's apps follow the system, and a dark-only app beside a Light Home
 Screen and Light alerts looks foreign; but checking every screen twice
 while it is still changing doubles the work, so Light is checked once, on
@@ -1519,9 +1520,9 @@ Built in stage 1.
   mapping over it. Its colours are dynamic: each resolves for the
   appearance and contrast of the view that draws it, so a UIKit view that
   set one once follows a change (a layer's `CGColor` does not, and is set
-  again on a trait change: `Theme.cgColor`). The windows stay forced Dark
-  (`Theme.appearance`, the Info.plist) until design stage 7 part B;
-  `-WBAppearance light|dark|system` overrides that for one launch
+  again on a trait change: `Theme.cgColor`). The windows follow the
+  system's appearance since design stage 7 part B; `-WBAppearance
+  light|dark|system` picks one for a launch
   ([`testing.md`](docs/testing.md)). The Top Shelf extension reads no tokens; the
   app draws its pictures (`TopShelfPublisher`) from them since stage 3.
 - `DesignTokensTests` parses this file's front matter and compares it with

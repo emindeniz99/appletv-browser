@@ -23,9 +23,9 @@ public enum DesignAppearance: Sendable {
     case light, dark
 }
 
-/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the app's forced
-/// appearance (docs/testing.md). The app stays Dark for its users until design stage 7 part B; the
-/// flag lets the tests and the design checks see Light before then.
+/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the system's
+/// appearance, which the app follows since design stage 7 part B (docs/testing.md): the tests and the
+/// design checks pick one.
 public enum AppearanceChoice: String, Sendable {
     case light, dark, system
 

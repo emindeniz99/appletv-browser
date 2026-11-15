@@ -77,6 +77,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
+        if let window { Theme.applyAppearance(to: window) }
         Diagnostics.runInFront(build: SettingsView.version)
         lockIfAwayLong()
         ICloudService.shared.cameToFront()
@@ -124,6 +125,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        if let window { Theme.holdAppearance(of: window) }
         leftFront = (Date(), ProcessInfo.processInfo.systemUptime)
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()

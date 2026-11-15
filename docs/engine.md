@@ -855,8 +855,8 @@ the page's picture, else the same tile; tvOS draws the progress bar and the
 title. The carousel's caption uses the text styles (Title 1, Headline,
 Callout, with the size pinned so Larger Text does not redraw a picture that is
 drawn once) and takes its ink from the tile's colour by contrast. For the same
-reason a picture is drawn in one appearance, `Theme.appearance` (Dark), whatever
-the app's windows draw: the tokens' colours are dynamic and would otherwise take
+reason a picture is drawn in one appearance, `Theme.topShelfAppearance` (Dark),
+whatever the app's windows draw, now that they follow the system's appearance: the tokens' colours are dynamic and would otherwise take
 the renderer's.
 
 #### The error screen

@@ -12,21 +12,29 @@ import SwiftUI
 /// token turned into the framework's colour. Every value comes from DESIGN.md through the module;
 /// `scripts/lint/design-tokens.py` fails on a colour, font size or radius written out anywhere else.
 enum Theme {
-    /// The app is Dark only until stage 7 turns Light on (docs/design/2026-11-12-safari-for-tvos.md).
-    /// This is the one place that will change.
-    static let appearance = DesignAppearance.dark
+    /// The Top Shelf's pictures are drawn once and kept, so in one appearance: Dark, as design stage
+    /// 7 part A pinned them. The app itself follows the system's appearance since part B.
+    static let topShelfAppearance = DesignAppearance.dark
 
-    /// The appearance the windows draw: `appearance`, or what `-WBAppearance` asks for
-    /// (docs/testing.md); `system` reads the system's own from the screen at launch.
-    static func drawnAppearance(on screen: UIScreen) -> DesignAppearance {
-        guard let choice = TestMode.appearance else { return appearance }
-        return choice.resolved(system: screen.traitCollection.userInterfaceStyle == .light ? .light : .dark)
+    /// The window follows the system's appearance (design stage 7 part B turned Light on), unless
+    /// `-WBAppearance` asks for one for this launch (docs/testing.md). Every colour below is dynamic,
+    /// so the views under it follow a change of the system's appearance as it happens.
+    static func applyAppearance(to window: UIWindow) {
+        guard let choice = TestMode.appearance else {
+            window.overrideUserInterfaceStyle = .unspecified
+            return
+        }
+        let system: DesignAppearance = window.screen.traitCollection.userInterfaceStyle == .light ? .light : .dark
+        window.overrideUserInterfaceStyle = choice.resolved(system: system) == .light ? .light : .dark
     }
 
-    /// Gives the window the drawn appearance. Every colour below is dynamic, so the views under it
-    /// follow; the Info.plist's forced Dark is the default the window overrides.
-    static func applyAppearance(to window: UIWindow) {
-        window.overrideUserInterfaceStyle = drawnAppearance(on: window.screen) == .light ? .light : .dark
+    /// Keeps the window in the appearance it has while the app is in the background, until
+    /// `applyAppearance` lets it follow the system again as the app comes back. In the background
+    /// the system redraws the app in the other appearance too, for its snapshots; the start page's
+    /// views rebuilt for that and came back with nothing focused
+    /// (FocusTransitions/testBackgroundAndForeground, once Light was on).
+    static func holdAppearance(of window: UIWindow) {
+        window.overrideUserInterfaceStyle = window.traitCollection.userInterfaceStyle
     }
 
     /// The token in the appearance and contrast it is drawn in: a dynamic colour, resolved again
