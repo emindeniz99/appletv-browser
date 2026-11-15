@@ -474,9 +474,10 @@ Apple TV and pushed before the next starts. Open bugs
     - Share: Open In, Remove Bookmark and Remove from Favorites, Send to
       Phone naming the phone, a large QR code; tvOS has no share sheet,
       AirDrop or clipboard for apps (`608ba51`).
-    - PDF links open in a native reader drawn with CoreGraphics
-      (`29ff9c7`). The pre-public scan found a crafted PDF can reach it
-      without a click; the fix is running (below).
+    - PDF links open in PDF.js in a sandboxed web view with no network,
+      only after the user picks Open, with a crash marker and lower caps;
+      the app's own requests stop at their size and time limits
+      (`09070e6`, `a089176`).
     - Storage migrations: numbered steps per device and per profile, old
       data kept until the new data reads back, migrate or drop on purpose
       (`c0c2e24`).
@@ -489,52 +490,69 @@ Apple TV and pushed before the next starts. Open bugs
       sidebar's tab Move too), and Left from the start page opens the
       sidebar (`03b06c7`).
     - The TV checks of the morning merges passed on the TV (device
-      checklist 22b, 66 to 70, Infuse, YouTube). Left for the session
-      with the owner tonight: the phone PIN, the sleep rule (now with
+      checklist 22b, 66 to 70, Infuse, YouTube). Left for the next
+      session with the owner: the phone PIN, the sleep rule (now with
       `atv.py` sleep and wake steps), the pattern swipe retest, and the
       six TV-only bugs.
+    - Reader view on Mozilla's Readability with themes and text size,
+      and Read Aloud with the best installed voice, a voice per language
+      and a speed (`50ef8b5`, `d1e7546`).
+    - Tab pictures survive a restart, kept in the cache and never shown
+      before a locked profile opens (`c2ee7e7`).
+    - User agents: Safari's version from the running tvOS, the app named
+      in its own requests, and the Apple TV agent's load loop fixed
+      (`9210173`).
+    - Add Profile: each picture, colour and button takes focus on its
+      own, with a lint against several buttons in one form row
+      (`8d455ea`).
+    - A calmer jiggle that slides at the edges, Left from the toolbar's
+      leftmost control opens the sidebar, and look-alike userscripts
+      start afresh (`6ca1074`).
+    - The pre-public scan's fixes: block lists can no longer run
+      `trusted-` scriptlets past the gate, privileged userscripts stay
+      out of the page's world, `@connect self` and the install sheet's
+      focus (`8c8df86`); only the TV approves add-ons and trusted rules, a
+      phone unlocks only by its own PIN, locks are checked when a command
+      runs, and Siri waits for the PIN (`8d0f4f9`); licence texts, the
+      update check trusting only this repository over https, launch
+      flags from the arguments only, documentation addresses in tests
+      (`5f684c1`); extensions reach only the hosts and tabs they hold,
+      and every redirect hop is checked (`6324d7d`).
+    - The 30 userscripts measured again after the world change: four
+      lost part of what they do (RU AdList, AutoPager, AdsBypasser,
+      h5player), with three ways back for the owner to choose from
+      ([`userscript-compat.md`](userscript-compat.md#since-the-world-rule-changed-2026-11-15),
+      `e8d673d`).
+    - A loopback stream proxy for Infuse is unworkable: tvOS suspends
+      the app about 31 s after Infuse comes forward (`bf710b8`).
     Running:
-    - Fixes from the pre-public scan (report kept outside the repository
-      until they land): block lists running `trusted-` scriptlets past the
-      trust gate, a page taking a userscript's privileged bridge, `@connect
-      self`, the install sheet's focus (`fix/injected-code-trust`); a
-      paired phone approving its own add-ons and My Filters, a phone
-      unlocking by digit count, the session lock re-check, Siri past a
-      locked profile (`fix/phone-and-siri-trust`); a PDF opens only after
-      a choice, with a crash marker and lower caps, and the app's own
-      fetches get size and time limits (`fix/pdf-and-fetch-caps`).
-    - Reader view and Read Aloud on Mozilla's Readability
-      (`feat/reader-view`).
-    - Which PDF engine replaces CoreGraphics: PDF.js, EmbedPDF (PDFium in
-      WebAssembly), mupdf.js, measured in the app's web view
-      (`docs/pdf-engines`). The owner prefers a JavaScript engine fetched
-      from cdnjs or jsDelivr, newest release at least 7 days old, no
-      review step, with an integrity check and a cached copy; AGPL is
-      acceptable for this open-source app.
-    - The same one-snapshot focus reading for the other UI test classes
-      (`test/focus-one-snapshot`).
-    The path to public (owner: in two days, about 2026-11-17): the scan's
-    HIGH fixes merged; then extensions' permission gaps (M4 to M6), the
-    licence texts, SOURCES.md's "stays private" line, the update check
-    accepting only this repository's release pages over https, launch
-    flags read from the arguments only; a full check green on main; the
-    history rewrite that also removes the owner's name and email, home
-    path, volume paths and home network addresses (`git filter-repo` from
-    `b4f43a1`, as before); then the GitHub repository made again and made
-    public by the owner, v0.1.0 cut by hand, and `UPDATE_FEED_URL` set
-    (CONTRIBUTING.md, Releases). The phone remote's public HTTPS loader
-    stays off until its two transport findings are fixed.
-    Queued after that, in order: seeking with Left and Right in a page's
-    own full screen and ±10 s buttons in the native player (C19, C12);
-    Save for Later (a Share row, a start page shelf and a list; not
-    "Watchlist"); actions for the link under the highlight on a held
-    Select (C5); Vision text recognition for smart focus (API #3) and our
-    own generated subtitles in Turkish (API #4); only allowed websites as
-    a child profile (C36, owner: we will do it); Edit the address from the
-    phone (small). Left out for now (owner: the phone remote is good
-    enough): Send to Phone at the video's time and the phone keyboard
-    opening by itself (C40). The stage 7 picks on the TV wait for the
-    owner, with Design Options kept until then.
+    - Seeking with Left and Right in a page's own full screen and ±10 s
+      buttons in the native player (C19, C12; `feat/seeking`).
+    - Save for Later: a Share row, a start page shelf and a list; not
+      "Watchlist" (`feat/save-for-later`).
+    - Actions for the link under the highlight on a held Select (C5;
+      `feat/link-actions`).
+    - Edit the address from the phone (`feat/phone-edit-address`).
+    - Vision text recognition for smart focus, measured before it is
+      built (API #3; `feat/vision-smart-focus`).
+    - The history rewrite, written and tried on a copy outside the
+      repository.
+    The path to public (owner, 2026-11-15: no fixed day, the weekend at
+    the earliest, once everything is right): a full check green on main;
+    the history rewrite that removes the owner's name and email, home
+    path, volume paths and home network addresses (`git filter-repo`,
+    its range set by the earliest commit that carries one); then the
+    GitHub repository made again and made public by the owner, v0.1.0
+    cut by hand, and `UPDATE_FEED_URL` set (CONTRIBUTING.md, Releases).
+    The phone remote's public HTTPS loader stays off until its two
+    transport findings are fixed.
+    Queued after that, in order: the owner's choice for the four
+    userscripts that lost features (above); our own generated subtitles
+    in Turkish (API #4); only allowed websites as a child profile (C36,
+    owner: we will do it, later). Left out for now (owner: the phone
+    remote is good enough): Send to Phone at the video's time and the
+    phone keyboard opening by itself (C40). The stage 7 picks on the TV
+    wait for the owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow

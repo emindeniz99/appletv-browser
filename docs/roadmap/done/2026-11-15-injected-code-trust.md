@@ -49,8 +49,10 @@ with the word "trusted", where the old gate dropped 736.
 Not done here: the 30 Greasy Fork scripts of
 [`userscript-compat.md`](../../userscript-compat.md) were not measured
 again, since that corpus is fetched from Greasy Fork; the local sample
-stands in for the `unsafeWindow` plus requests shape. Not checked on the
-Apple TV.
+stands in for the `unsafeWindow` plus requests shape. They were measured
+again later the same day: four lost part of what they do
+([`userscript-compat.md`](../../userscript-compat.md#since-the-world-rule-changed-2026-11-15)).
+Not checked on the Apple TV.
 
 Commits:
 
