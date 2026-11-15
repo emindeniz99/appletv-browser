@@ -456,8 +456,8 @@ Apple TV and pushed before the next starts. Open bugs
     - The two PIN fixes from the research: a recent unlock survives a
       relaunch, and a PIN typed on the phone unlocks the TV too. Then a
       direction pattern as a second way to lock a profile (owner's pick
-      over phone approval): six directions, clicks or swipes, only dots
-      on screen (`fix/pin-quick-wins`).
+      over phone approval): 4, 5 or 6 directions, default 4 (owner),
+      clicks or swipes, only dots on screen (`fix/pin-quick-wins`).
     - Video sites: block automatic redirects, off everywhere and turned
       on per site (C55, owner's choice), remember subtitle language,
       audio language and speed, each one a setting, speed per site, for
