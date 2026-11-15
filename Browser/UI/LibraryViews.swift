@@ -105,7 +105,7 @@ struct TabSwitcherView: View {
             Button {
                 onNewTab(isPrivateSide)
             } label: {
-                Label("New Tab", systemImage: "plus")
+                Label("New Tab", systemImage: "plus").lineLimit(1).fixedSize()
             }
             .accessibilityIdentifier("tabs.newTab")
             Menu {
@@ -122,7 +122,7 @@ struct TabSwitcherView: View {
                 }
                 .disabled(shown.isEmpty)
             } label: {
-                Label("More", systemImage: "ellipsis")
+                Label("More", systemImage: "ellipsis").lineLimit(1).fixedSize()
             }
             .accessibilityLabel("More")
             // A phone cannot open the system's menu (activating it does nothing), so its two items are
@@ -238,6 +238,7 @@ private struct TabCard: View {
     let onCloseOthers: () -> Void
     let onBookmark: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: onOpen) {
@@ -296,7 +297,9 @@ private struct TabCard: View {
                 Theme.color(SiteMonogram.of(host: URLResolver.displayHost(url)).background)
                 FaviconView(url: url, size: 96, allowsNetwork: !tab.isPrivate)
             } else {
-                Theme.color(.surfaceRaised)
+                // A card with no page yet. In Light a white card on `neutral` is a blank slab, so it
+                // takes `surface-raised-2` there (design stage 7 review).
+                Theme.color(scheme == .light ? .surfaceRaised2 : .surfaceRaised)
                 Image(systemName: tab.isPrivate ? "hand.raised.fill" : "house.fill")
                     .font(.title2).foregroundStyle(Theme.color(.secondary))
                     .accessibilityHidden(true)
@@ -364,12 +367,16 @@ struct BookmarksView: View {
                         }
                     }
                     .padding(.vertical, StartPageGrid.titleGap)
+                    // Under the grid, inside the scroll view: outside it, the grid's last rows drew
+                    // over it at the larger text sizes (design stage 7 review).
+                    Text("Press and hold a bookmark for more options.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, StartPageGrid.gutter)
+                        .padding(.bottom, StartPageGrid.gutter)
                 }
                 .scrollClipDisabled()
-                Text("Press and hold a bookmark for more options.")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.color(.secondary))
-                    .padding(.bottom, 40)
             }
         }
     }
@@ -432,7 +439,9 @@ struct HistoryView: View {
                                 }
                             }
                         } header: {
-                            groupHeader(group.title)
+                            FormNote {
+                                groupHeader(group.title)
+                            }
                         }
                     }
                     if entries.count == limit {

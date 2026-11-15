@@ -33,11 +33,15 @@ struct ExtensionCommandsSection: View {
                     .disabled(!command.enabled)
                 }
             } header: {
-                Text("Extension Commands")
+                FormNote {
+                    Text("Extension Commands")
+                }
             } footer: {
-                Text(
-                    "What this page's extensions put in their menus, and their toolbar buttons. A press lets the extension reach this page until it loads another."
-                )
+                FormNote {
+                    Text(
+                        "What this page's extensions put in their menus, and their toolbar buttons. A press lets the extension reach this page until it loads another."
+                    )
+                }
             }
         }
     }

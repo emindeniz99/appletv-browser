@@ -16,6 +16,10 @@ together). A value typed into a view would drift from it and would not change wh
   `secondary`, `warning`, `positive` and `destructive`. `.primary` and `.clear` stay: the system's
   primary label is the `primary` token's black and white.
 
+A `Form` section's `header:` or `footer:` must wrap its content in `FormNote`, which draws it in
+`secondary`: the system's grey there is 2.6:1 in Dark (design stage 7 review). A section titled by a
+string (`Section("Runs On")`) fails too: its title is drawn in the same grey.
+
 The chrome that design stage 7 part B restyles once stage 6 ends is exempt from the system-colour
 rule only (`PART_B_FILES`); each file leaves that list as part B reaches it.
 
@@ -67,6 +71,10 @@ SYSTEM_COLOR = re.compile(
     r"|(?<![\w)\]])(?<!weight: )(?<![wW]eight\()\.(?:" + SYSTEM_COLOR_NAMES + r")\b(?!:)")
 # A token read names tokens that share the system's names (`Theme.color(.secondary)`); it is taken
 # out of the line before the system-colour rule looks at it.
+# A `header:`/`footer:` closure not wrapped in `FormNote`, or a section titled by a string, which the
+# system draws in its grey.
+FORM_NOTE = re.compile(r"\b(?:header|footer):\s*\{(?!\s*FormNote\s*\{)|\bSection\(\s*(?:\"|String\()")
+FORM_NOTE_WHY = "a Form header or footer in the system's grey: wrap it in `FormNote { … }` (secondary, DESIGN.md, Colors)"
 TOKEN_READ = re.compile(r"\bTheme\.(?:color|uiColor|cgColor)\((?:[^()]|\([^()]*\))*\)")
 
 WHY = (
@@ -89,6 +97,12 @@ def findings_in(relative: str, text: str) -> list[tuple[str, int, str, str]]:
     if relative in EXEMPT_FILES:
         return []
     found = []
+    if relative not in PART_B_FILES:
+        code_text = "\n".join(code(line) for line in text.splitlines())
+        lines = text.splitlines()
+        for match in FORM_NOTE.finditer(code_text):
+            number = code_text.count("\n", 0, match.start()) + 1
+            found.append((relative, number, lines[number - 1].strip(), FORM_NOTE_WHY))
     for number, line in enumerate(text.splitlines(), 1):
         stripped = code(line)
         for pattern, why in WHY:

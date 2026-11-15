@@ -311,10 +311,14 @@ Apple TV and pushed before the next starts. Open bugs
    menu's removal, the guide moved to Settings and a one-time hint,
    "Press Play/Pause for the toolbar".
    `engine.md`'s "The menu" and `remote-controls.md` change here.
-   *Where it stands (2026-11-14):* smart focus is merged (`43e2159`); the
-   sidebar's part A is merged without wiring (`6c73c3f`); the toolbar is
-   merged (`fa9d7bd`, see
-   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md)).
+   *Where it stands (2026-11-15):* smart focus is merged (`43e2159`); the
+   toolbar is merged (`fa9d7bd`, see
+   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md));
+   the sidebar beside it, the Play/Pause cycle, Left at the edge and Share
+   are merged (`48b9c2c`, see
+   [`roadmap/done/2026-11-15-design-stage-6b-sidebar.md`](roadmap/done/2026-11-15-design-stage-6b-sidebar.md)).
+   The last branch, removing the menu, is being built on
+   `feat/design-stage6d`.
    The owner's site trial ran on `2648f83` and found five smart focus
    bugs. Four are fixed (`0b3d4d4`, see
    [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md));
@@ -326,15 +330,20 @@ Apple TV and pushed before the next starts. Open bugs
    [`bugs/2026-11-14-smart-focus-behind-modal.md`](bugs/2026-11-14-smart-focus-behind-modal.md),
    [`bugs/2026-11-14-hover-menu-traps-down.md`](bugs/2026-11-14-hover-menu-traps-down.md).
    Two of the owner's sites stop at an entry gate the trial has not
-   pressed yet. Left for the sidebar's part B: the sidebar beside the
-   toolbar, not modal; Play/Pause steps 2 and 3; Left at the leading edge;
-   Share; Up from a new tab's first shelf lands on the address; the page
-   menu button's open state; another look at the dimmed controls. Left for
-   the last branch: remove `BrowserMenuView`, `MenuRows` and `RecentTabs`;
+   pressed yet. Left for the last branch: remove `BrowserMenuView`,
+   `MenuRows` and `RecentTabs`, and the temporary More button;
    the guide and the hint; the add-ons e2e path that opens
    `menu.pageMenu`; the Settings copy that names the menu.
-6g. **Design stage 7: Light, accessibility and the TV.** Not started.
-   Light turns on: the app follows the system's appearance, and every
+6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
+   (`dd7f578`): every screen outside the toolbar, pill, sidebar and page
+   menu reads its colours for Light and Dark and follows Larger Text,
+   Increase Contrast, Reduce Transparency and Reduce Motion, while the app
+   stays forced Dark (`-WBAppearance light` shows Light); the design
+   check's fixes to it are on `fix/design-stage7a-review`. Part B, after
+   the last stage 6 branch: the chrome's findings (L2 to L6, T3, T4, M2,
+   the chrome's edges), the segment switch's focus in Light, then Light
+   turns on. Whether the pointer still glides under Reduce Motion (M4) is
+   the owner's call. Light turns on: the app follows the system's appearance, and every
    finished screen is checked in Light once. Larger Text, Reduce
    Transparency, Increase Contrast and Reduce Motion on every screen, in
    Light and in Dark. With the owner on the TV: how light the
@@ -352,7 +361,14 @@ Apple TV and pushed before the next starts. Open bugs
      History rows and search cards in one style; the Bookmarks hint line
      shown once; Favorites and Bookmarks as sections instead of the star;
      History's inset follows Settings'. VoiceOver starts on the current
-     tab in the sidebar and All Tabs (`accessibilityDefaultFocus`).
+     tab in the sidebar and All Tabs (`accessibilityDefaultFocus`). From
+     the sidebar's check: the panel's top (y 30) and the toolbar's (y 60)
+     settle with the width and glass choice; Share hangs from the
+     toolbar's end while the page menu hangs from its own button (pick
+     one); a faint accent fringe on Share's top glass edge; the focused
+     current-tab row is pale blue where the focus table wants the focus
+     look; screenshots still missing for the narrow sidebar beside the
+     toolbar and the Private side.
    - **The three TV picks** start from the owner's lean: the wide sidebar,
      the darker glass, the toolbar in three groups. A temporary Design
      Options section in Settings > Advanced (toolbar one bar or three

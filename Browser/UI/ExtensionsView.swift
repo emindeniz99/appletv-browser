@@ -41,9 +41,13 @@ struct ExtensionInstallView: View {
                         Button("Close") { done(nil) }
                             .accessibilityIdentifier("installSheet.close")
                     } header: {
-                        Text("Couldn't Read the Extension")
+                        FormNote {
+                            Text("Couldn't Read the Extension")
+                        }
                     } footer: {
-                        Text(url?.absoluteString ?? file?.name ?? "")
+                        FormNote {
+                            Text(url?.absoluteString ?? file?.name ?? "")
+                        }
                     }
                 }
             case .ready(let prepared):
@@ -73,18 +77,22 @@ struct ExtensionInstallView: View {
                 Button("Cancel", role: .cancel) { done(nil) }
                     .accessibilityIdentifier("installSheet.cancel")
             } header: {
-                Text("\(manifest.name) \(manifest.version)")
+                FormNote {
+                    Text("\(manifest.name) \(manifest.version)")
+                }
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !manifest.description.isEmpty { Text(manifest.description) }
-                    if let old = prepared.replaces {
-                        Text("Replaces version \(old.version). Its settings and stored data stay.")
+                FormNote {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !manifest.description.isEmpty { Text(manifest.description) }
+                        if let old = prepared.replaces {
+                            Text("Replaces version \(old.version). Its settings and stored data stay.")
+                        }
+                        if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                     }
-                    if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                 }
             }
 
-            Section("Runs On") {
+            Section {
                 if manifest.contentScripts.isEmpty { Text("No page: it has no content scripts").infoRow() }
                 ForEach(manifest.contentScripts.indices, id: \.self) { index in
                     let entry = manifest.contentScripts[index]
@@ -98,6 +106,10 @@ struct ExtensionInstallView: View {
                     .infoRow()
                 }
                 LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
+            } header: {
+                FormNote {
+                    Text("Runs On")
+                }
             }
 
             Section {
@@ -140,11 +152,15 @@ struct ExtensionInstallView: View {
                     }
                 }
             } header: {
-                Text("Permissions")
+                FormNote {
+                    Text("Permissions")
+                }
             } footer: {
-                Text(
-                    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says."
-                )
+                FormNote {
+                    Text(
+                        "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says."
+                    )
+                }
             }
 
             Section {
@@ -156,9 +172,13 @@ struct ExtensionInstallView: View {
                 LabeledContent("Unpacked", value: prepared.unpackedBytes.formatted(.byteCount(style: .file)))
                 LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
             } header: {
-                Text("File")
+                FormNote {
+                    Text("File")
+                }
             } footer: {
-                Text("Nothing in it has run. Its signature is not checked: install only what you trust.")
+                FormNote {
+                    Text("Nothing in it has run. Its signature is not checked: install only what you trust.")
+                }
             }
         }
     }
@@ -234,7 +254,10 @@ struct ExtensionsView: View {
                     }
                     ExtensionPageButtons(library: library, id: item.id)
                 }
-                TextField("Address of a .crx, .xpi or .zip file", text: $address)
+            }
+            Section {
+                // The header names the field; its placeholder only says which files.
+                FormTextField(".crx, .xpi or .zip file", text: $address)
                     .textContentType(.URL)
                     .keyboardType(.URL)
                     .autocorrectionDisabled()
@@ -244,10 +267,16 @@ struct ExtensionsView: View {
                         ExtensionInstallPage(url: url)
                     }
                 }
+            } header: {
+                FormNote {
+                    Text("Install from an Address")
+                }
             } footer: {
-                Text(
-                    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar."
-                )
+                FormNote {
+                    Text(
+                        "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar."
+                    )
+                }
             }
         }
         .panelPage("Extensions", picture: .symbol("puzzlepiece.extension.fill"))
@@ -288,25 +317,35 @@ private struct ExtensionDetailView: View {
                         isOn: Binding(
                             get: { item.runsInPrivateTabs }, set: { library.setRunsInPrivateTabs($0, for: id) }))
                 } footer: {
-                    if library.broken.contains(id) {
-                        Text(
-                            "Its file is missing or changed on disk, so it does not run. Install it again from its address."
-                        )
-                        .foregroundStyle(Theme.color(.warning))
+                    FormNote {
+                        if library.broken.contains(id) {
+                            Text(
+                                "Its file is missing or changed on disk, so it does not run. Install it again from its address."
+                            )
+                            .foregroundStyle(Theme.color(.warning))
+                        }
                     }
                 }
                 if item.isEnabled,
                     library.load(id).map({ $0.manifest.popupPage != nil || $0.manifest.optionsPage != nil }) == true
                 {
-                    Section("Pages") { ExtensionPageButtons(library: library, id: id) }
+                    Section {
+                        ExtensionPageButtons(library: library, id: id)
+                    } header: {
+                        FormNote { Text("Pages") }
+                    }
                 }
-                Section("About") {
+                Section {
                     LabeledContent("Version", value: item.version)
                     LabeledContent(
                         "From",
                         value: item.fileName.map { String(localized: "A file from the phone: \($0)") } ?? item.sourceURL
                     )
                     LabeledContent("Size", value: item.bytes.formatted(.byteCount(style: .file)))
+                } header: {
+                    FormNote {
+                        Text("About")
+                    }
                 }
                 Section {
                     if let url = URL(string: item.sourceURL) {
@@ -320,7 +359,11 @@ private struct ExtensionDetailView: View {
                     }
                     .accessibilityIdentifier("extension.delete.destructive")
                 } footer: {
-                    Text("Deleting it also deletes what it stored. Updates are only fetched when you install it again.")
+                    FormNote {
+                        Text(
+                            "Deleting it also deletes what it stored. Updates are only fetched when you install it again."
+                        )
+                    }
                 }
             }
             .panelPage(item.name, picture: .symbol("puzzlepiece.extension.fill"))

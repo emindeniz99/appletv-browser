@@ -47,17 +47,19 @@ struct SearchEnginesView: View {
                 Button("Add Search Engine…") { editing = .add }
                     .accessibilityIdentifier("searchEngines.add")
             } footer: {
-                if let status {
-                    Text(status).foregroundStyle(Theme.color(failed ? .warning : .positive))
-                } else {
-                    Text(
-                        "Type a keyword and words in the address bar to search that engine: “yt cats” searches YouTube for cats. The phone remote's Settings page adds and edits engines faster."
-                    )
+                FormNote {
+                    if let status {
+                        Text(status).foregroundStyle(Theme.color(failed ? .warning : .positive))
+                    } else {
+                        Text(
+                            "Type a keyword and words in the address bar to search that engine: “yt cats” searches YouTube for cats. The phone remote's Settings page adds and edits engines faster."
+                        )
+                    }
                 }
             }
             let presets = settings.searchEngines.availablePresets
             if !presets.isEmpty {
-                Section("Add a Well-Known Engine") {
+                Section {
                     ForEach(presets, id: \.template) { preset in
                         Button {
                             report(
@@ -73,6 +75,10 @@ struct SearchEnginesView: View {
                             }
                         }
                         .accessibilityIdentifier("searchEngines.preset")
+                    }
+                } header: {
+                    FormNote {
+                        Text("Add a Well-Known Engine")
                     }
                 }
             }
@@ -189,24 +195,26 @@ private struct EngineEditView: View {
                     if let builtIn {
                         LabeledContent("Name", value: builtIn.name)
                     } else {
-                        TextField("Name", text: $name)
+                        FormTextField("Name", text: $name)
                             .accessibilityIdentifier("searchEngines.name")
-                        TextField(String(localized: "Address with \(SearchTemplate.placeholder)"), text: $template)
+                        FormTextField(String(localized: "Address with \(SearchTemplate.placeholder)"), text: $template)
                             .keyboardType(.URL)
                             .textContentType(.URL)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("searchEngines.address")
                     }
-                    TextField("Keyword (optional)", text: $keyword)
+                    FormTextField("Keyword (optional)", text: $keyword)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .accessibilityIdentifier("searchEngines.keyword")
                 } footer: {
-                    if let problem {
-                        Text(problem).foregroundStyle(Theme.color(.warning))
-                    } else if builtIn == nil {
-                        Text("For example https://www.example.com/search?q=\(SearchTemplate.placeholder)")
+                    FormNote {
+                        if let problem {
+                            Text(problem).foregroundStyle(Theme.color(.warning))
+                        } else if builtIn == nil {
+                            Text("For example https://www.example.com/search?q=\(SearchTemplate.placeholder)")
+                        }
                     }
                 }
                 Section {

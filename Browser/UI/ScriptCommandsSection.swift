@@ -26,9 +26,13 @@ struct ScriptCommandsSection: View {
                     }
                 }
             } header: {
-                Text("Script Commands")
+                FormNote {
+                    Text("Script Commands")
+                }
             } footer: {
-                Text("What this page's userscripts offer in their menus. A command may open one tab.")
+                FormNote {
+                    Text("What this page's userscripts offer in their menus. A command may open one tab.")
+                }
             }
         }
     }

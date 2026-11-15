@@ -42,6 +42,14 @@ import Testing
         }
     }
 
+    /// A destructive button's label (History's Clear History) sits on the system's grey button fill,
+    /// `surface-raised-2` in Light. `#D70015` measured 4.3:1 there; Body text needs 4.5:1.
+    @Test func destructiveTextReadsOnARestingButtonInLight() {
+        let fill = ColorToken.surfaceRaised2[.light]
+        #expect(DesignColor.contrast(ColorToken.destructive[.light], fill) >= 4.5)
+        #expect(DesignColor.contrast(ColorToken.destructive[.light], ColorToken.neutral[.light]) >= 4.5)
+    }
+
     /// The favourite star sits on `badge-disc` (black 60%) over a site's icon, in both appearances.
     /// The Light star measured 1.1:1 there, so the app draws the Dark star always (L7). Checked over a
     /// white icon plate, the lightest thing the disc can sit on.

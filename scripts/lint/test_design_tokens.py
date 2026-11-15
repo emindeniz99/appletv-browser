@@ -99,6 +99,18 @@ class DesignTokensLintTests(unittest.TestCase):
         self.assertEqual(check(".foregroundStyle(.white)\n", path="Browser/UI/ToolbarView.swift"), [])
         self.assertEqual(len(check("Color(white: 0.1)\n", path="Browser/UI/ToolbarView.swift")), 1)
 
+    def test_form_headers_and_footers_need_form_note(self):
+        # The system's grey section text is 2.6:1 in Dark (design stage 7 review).
+        bare = "Section {\n    Text(\"Row\")\n} header: {\n    Text(\"Built In\")\n} footer: {\n    Text(\"More\")\n}\n"
+        self.assertEqual(len(check(bare)), 2)
+        wrapped = (
+            "Section {\n} header: {\n    FormNote {\n        Text(\"Built In\")\n    }\n"
+            "} footer: { FormNote { Text(\"More\") } }\n"
+        )
+        self.assertEqual(check(wrapped), [])
+        self.assertEqual(len(check('Section("Runs On") {\n}\n')), 1)
+        self.assertEqual(len(check('Section(String(localized: "x")) {\n}\n')), 1)
+
     def test_a_comment_naming_the_pattern_passes(self):
         self.assertEqual(check("let x = 1  // never .system(size: 24) or Color(red: 1)\n"), [])
 

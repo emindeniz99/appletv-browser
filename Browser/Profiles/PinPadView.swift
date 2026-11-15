@@ -165,6 +165,7 @@ struct PinPadView: View {
     @State private var model: PinPadModel
     @FocusState private var focusedKey: Key?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum Key: Hashable {
         case digit(Int)
@@ -184,7 +185,9 @@ struct PinPadView: View {
     var body: some View {
         ZStack {
             PanelBackground()
-            VStack(spacing: 28) {
+            // At the accessibility text sizes the header grows; tighter gaps keep the bottom row of
+            // keys inside the safe area (it ended 8 pt past it at XXXL).
+            VStack(spacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.sm.value) : 28) {
                 header
                 dots
                 messageLine
@@ -301,21 +304,23 @@ struct PinPadView: View {
     /// The keys on one grid, the bottom row included: 0 under 8 and ⌫ under 9, so Up and Down go
     /// straight between them (DESIGN.md, Profiles).
     private var keys: some View {
-        Grid(horizontalSpacing: 30, verticalSpacing: 22) {
+        Grid(horizontalSpacing: 30, verticalSpacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 22)
+        {
             ForEach([[1, 2, 3], [4, 5, 6], [7, 8, 9]], id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { digitKey($0) }
                 }
             }
             GridRow {
-                Color.clear.frame(width: Self.keySize, height: Self.keySize)
+                Color.clear.frame(
+                    width: PinKeyLabel<EmptyView>.side(typeSize), height: PinKeyLabel<EmptyView>.side(typeSize))
                 digitKey(0)
                 Button {
                     model.deleteLast()
                 } label: {
                     PinKeyLabel(content: Image(systemName: "delete.left"))
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .buttonBorderShape(.circle)
                 .focused($focusedKey, equals: .delete)
                 .accessibilityLabel(
@@ -330,15 +335,13 @@ struct PinPadView: View {
         .disabled(model.isFinished)
     }
 
-    private static let keySize: CGFloat = 120
-
     private func digitKey(_ digit: Int) -> some View {
         Button {
             model.type(digit)
         } label: {
             PinKeyLabel(content: Text(verbatim: String(digit)))
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .focused($focusedKey, equals: .digit(digit))
         .accessibilityLabel(Text(verbatim: String(digit)))
@@ -415,18 +418,24 @@ struct PinPadView: View {
     }
 }
 
-/// A key's face. The glass turns light when focused, so the label turns dark with it: at once, and
-/// back over 0.35 s as the glass darkens again. At rest it is `primary`: white on the Light keys was unreadable
-/// (stage 7 audit, L11).
+/// A key's face. The keys are the system's bordered buttons, as the error screen's: a grey fill at
+/// rest and a white platter when focused (the glass keys were white on white in Light, 1.12:1). The
+/// label turns dark with the platter at once and back over 0.35 s as it fades; at rest it is
+/// `primary` (stage 7 audit, L11, and its review).
 private struct PinKeyLabel<Content: View>: View {
     let content: Content
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// A key's face, points: smaller at the accessibility text sizes, where the header grows and the
+    /// pad must still fit the safe area with its bottom row (design stage 7 review).
+    static func side(_ typeSize: DynamicTypeSize) -> CGFloat { typeSize.isAccessibilitySize ? 104 : 120 }
 
     var body: some View {
         content
             .font(.title3.monospacedDigit())
             .foregroundStyle(Theme.color(isFocused ? .labelOnFocus : .primary))
-            .frame(width: 120, height: 120)
+            .frame(width: Self.side(typeSize), height: Self.side(typeSize))
             .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
     }
 }

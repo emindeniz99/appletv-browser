@@ -70,9 +70,13 @@ struct UserscriptInstallView: View {
                         Button("Close") { done(nil) }
                             .accessibilityIdentifier("installSheet.close")
                     } header: {
-                        Text("Couldn't Read the Userscript")
+                        FormNote {
+                            Text("Couldn't Read the Userscript")
+                        }
                     } footer: {
-                        Text(url?.absoluteString ?? "")
+                        FormNote {
+                            Text(url?.absoluteString ?? "")
+                        }
                     }
                 }
             case .upToDate(let version):
@@ -82,7 +86,9 @@ struct UserscriptInstallView: View {
                         Button("Close") { done(nil) }
                             .accessibilityIdentifier("installSheet.close")
                     } header: {
-                        Text("No Update")
+                        FormNote {
+                            Text("No Update")
+                        }
                     }
                 }
             case .ready(let prepared):
@@ -127,29 +133,45 @@ struct UserscriptInstallView: View {
                 Button("Cancel", role: .cancel) { done(nil) }
                     .accessibilityIdentifier("installSheet.cancel")
             } header: {
-                Text("\(metadata.displayName(languages: languages)) \(metadata.version)")
+                FormNote {
+                    Text("\(metadata.displayName(languages: languages)) \(metadata.version)")
+                }
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !metadata.description.isEmpty { Text(metadata.description) }
-                    if prepared.origin == .edit {
-                        Text("Edited on the phone: what it may do has changed. Check it before you save.")
-                    } else if let old = prepared.replaces {
-                        Text("Replaces version \(old.version). Its settings and stored data stay.")
-                        if old.isEdited {
-                            Text("The edits made on the phone are replaced.").foregroundStyle(Theme.color(.warning))
+                FormNote {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !metadata.description.isEmpty { Text(metadata.description) }
+                        if prepared.origin == .edit {
+                            Text("Edited on the phone: what it may do has changed. Check it before you save.")
+                        } else if let old = prepared.replaces {
+                            Text("Replaces version \(old.version). Its settings and stored data stay.")
+                            if old.isEdited {
+                                Text("The edits made on the phone are replaced.").foregroundStyle(Theme.color(.warning))
+                            }
                         }
+                        if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                     }
-                    if let installError { Text(installError).foregroundStyle(Theme.color(.destructive)) }
                 }
             }
 
-            Section("Runs On") {
+            Section {
                 if metadata.matches.isEmpty, metadata.includes.isEmpty {
                     Text("Every website").infoRow()
                 }
                 ForEach(Self.capped(metadata.matches + metadata.includes), id: \.self) { Text($0).infoRow() }
                 ForEach(Self.capped(metadata.excludes + metadata.excludeMatches), id: \.self) { pattern in
-                    Text("Except \(pattern)").foregroundStyle(Theme.color(.secondary)).infoRow()
+                    // The pattern on its own line, cut in the middle: run into "Except" it wrapped, and in
+                    // Turkish the word came after it (design stage 7 review).
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(
+                            "Except",
+                            comment: "Install Userscript, Runs On: the caption over a pattern it does not run on"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(Theme.color(.secondary))
+                        Text(verbatim: pattern).lineLimit(1).truncationMode(.middle)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .infoRow()
                 }
                 let hidden =
                     Self.hiddenCount(metadata.matches + metadata.includes)
@@ -166,6 +188,10 @@ struct UserscriptInstallView: View {
                     value: metadata.noframes
                         ? String(localized: "Top page only") : String(localized: "Page and its frames"))
                 LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
+            } header: {
+                FormNote {
+                    Text("Runs On")
+                }
             }
 
             Section {
@@ -194,12 +220,16 @@ struct UserscriptInstallView: View {
                     }
                 }
             } header: {
-                Text("Permissions")
+                FormNote {
+                    Text("Permissions")
+                }
             } footer: {
-                if metadata.grantsUnsafeWindow {
-                    Text(
-                        "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores."
-                    )
+                FormNote {
+                    if metadata.grantsUnsafeWindow {
+                        Text(
+                            "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores."
+                        )
+                    }
                 }
             }
 
@@ -218,11 +248,15 @@ struct UserscriptInstallView: View {
                     }
                 }
             } header: {
-                Text("Can Send Requests To")
+                FormNote {
+                    Text("Can Send Requests To")
+                }
             } footer: {
-                Text(
-                    "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never."
-                )
+                FormNote {
+                    Text(
+                        "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never."
+                    )
+                }
             }
 
             Section {
@@ -260,9 +294,13 @@ struct UserscriptInstallView: View {
                     }
                 }
             } header: {
-                Text("File")
+                FormNote {
+                    Text("File")
+                }
             } footer: {
-                Text("Nothing in it has run. Updates are only fetched when you choose Check for Updates.")
+                FormNote {
+                    Text("Nothing in it has run. Updates are only fetched when you choose Check for Updates.")
+                }
             }
         }
     }
