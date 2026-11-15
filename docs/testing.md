@@ -824,11 +824,12 @@ xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)" -WBTestFreshUpdates YES
 
 The UI tests (`UpdateCheckTests`) pass their own server with
 `-WBUpdateFeedURL`, and `-WBTestFreshUpdates YES` so each test starts
-from nothing. A Release build on the Apple TV can ask the mock too: put
-`UPDATE_FEED_URL = http:/$()/<mac-address>:8000/repos/example/web-browser/releases/latest`
-in `Config/Local.xcconfig` (`/$()/` keeps `//` from starting a comment),
-start the server on the Mac and build. Remove the line again before the
-repository's real address is set, or the local one wins.
+from nothing. A Release build cannot ask the mock: it asks only an https
+feed, and the mock is plain http (the server's https port has a
+self-signed certificate no device trusts). Try the notice in a simulator,
+and on the Apple TV once the real feed is set.
+The mock answers GitHub's page addresses for the owner and repository in
+its path, which is what the check requires of `html_url`.
 
 ### Userscripts and extensions
 

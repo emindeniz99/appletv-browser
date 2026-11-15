@@ -16,8 +16,7 @@ OPEN_ON_TV_SHORTCUT_URL =
 // this repository, in the shape of GET /repos/{owner}/{repo}/releases/latest. Empty: no check and
 // no request. It stays empty while the repository is private (GitHub answers 404) and is set in
 // the commit that makes it public. Debug builds ask the test server's mock of that endpoint on this
-// Mac (docs/testing.md, The GitHub mock). A Release build on the TV can ask the mock too, from
-// Config/Local.xcconfig: UPDATE_FEED_URL = http:/$()/<mac-address>:8000/repos/example/web-browser/releases/latest
+// Mac (docs/testing.md, The GitHub mock) over http; a Release build asks only an https feed.
 UPDATE_FEED_URL =
 UPDATE_FEED_URL[config=Debug] = http:/$()/127.0.0.1:8000/repos/example/web-browser/releases/latest
 

@@ -1656,7 +1656,9 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   request. It stays empty until the repository is public, since GitHub
   answers 404 for a private one. Debug builds ask the test server's mock
   on the Mac ([`testing.md`](testing.md#the-github-mock)).
-  `-WBUpdateFeedURL <address>` replaces it for one launch.
+  `-WBUpdateFeedURL <address>` replaces it for one launch. A Release build
+  asks only an https feed (`UpdateCheck.feed`); a Debug build also asks an
+  http one, which the mock is.
 - **When:** at launch and at every return to the front (from
   `sceneWillEnterForeground`, after the profile lock has decided, so a
   profile that just locked shows the picker and no notice), while Settings >
@@ -1673,6 +1675,17 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   `If-None-Match`, from the app's ephemeral session with no cookies. A 304
   keeps the stored release; a 404 or an answer that is not a release
   changes nothing and shows nothing.
+- **What an answer may name:** its `html_url` becomes the QR code and the
+  Send to Phone link, so it must be a release page of the feed's own
+  repository, `https://github.com/<owner>/<repo>/releases/…` with the
+  owner and repository from the feed's `/repos/<owner>/<repo>/releases/`
+  path (`UpdateCheck.isReleasePage`: no other host, scheme, port,
+  credentials, query, dot segments or percent escapes). An answer naming
+  any other page, or a tag over 64 characters, is not kept and counts as
+  Couldn't Check. An ETag over 256 characters or a publication time over
+  64 is dropped. A stored release that would fail these checks is dropped
+  at launch (`UpdateCheck.sanitized`), so a value written into the suite
+  by hand never shows.
 - **Versions** compare as three numbers (`0.10.0` is newer than `0.9.9`),
   with a leading `v` and a missing patch allowed. A tag with anything else
   (`0.2.0-beta.1`, `nightly`) does not parse and never causes a notice, so

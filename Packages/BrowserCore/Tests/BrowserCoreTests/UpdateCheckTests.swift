@@ -20,12 +20,18 @@ import Testing
         return state
     }
 
-    static func body(tag: String, draft: Bool = false, prerelease: Bool = false) -> Data {
-        Data(
+    static let feed = URL(string: "https://api.github.com/repos/example/web-browser/releases/latest")!
+
+    static func body(
+        tag: String, draft: Bool = false, prerelease: Bool = false, page: String? = nil,
+        published: String = "2026-11-15T10:00:05Z"
+    ) -> Data {
+        let page = page ?? "https://github.com/example/web-browser/releases/tag/\(tag)"
+        return Data(
             """
-            {"url":"https://api.github.com/repos/example/web-browser/releases/1","html_url":"https://github.com/example/web-browser/releases/tag/\(tag)",
+            {"url":"https://api.github.com/repos/example/web-browser/releases/1","html_url":"\(page)",
              "id":1,"tag_name":"\(tag)","name":"\(tag)","draft":\(draft),"prerelease":\(prerelease),
-             "created_at":"2026-11-15T10:00:00Z","published_at":"2026-11-15T10:00:05Z","assets":[],"body":null}
+             "created_at":"2026-11-15T10:00:00Z","published_at":"\(published)","assets":[],"body":null}
             """.utf8)
     }
 
@@ -126,7 +132,8 @@ import Testing
     @Test("A 200 stores the release and its ETag, whatever the header's case")
     func ok() {
         let state = UpdateCheck.answered(
-            UpdateState(), status: 200, headers: ["ETag": "W/\"one\""], body: Self.body(tag: "v0.3.0"), at: Self.start)
+            UpdateState(), status: 200, headers: ["ETag": "W/\"one\""], body: Self.body(tag: "v0.3.0"), at: Self.start,
+            feed: Self.feed)
         #expect(state.latest?.tag == "v0.3.0")
         #expect(state.latest?.page == Self.page)
         #expect(state.latest?.published == "2026-11-15T10:00:05Z")
@@ -141,7 +148,7 @@ import Testing
         state.etag = "W/\"one\""
         state.failed = true
         let later = Self.start.addingTimeInterval(600)
-        let after = UpdateCheck.answered(state, status: 304, headers: [:], body: Data(), at: later)
+        let after = UpdateCheck.answered(state, status: 304, headers: [:], body: Data(), at: later, feed: Self.feed)
         #expect(after.latest == state.latest)
         #expect(after.etag == "W/\"one\"")
         #expect(after.lastAnswer == later)
@@ -153,7 +160,7 @@ import Testing
         let before = UpdateState()
         let after = UpdateCheck.answered(
             before, status: 404, headers: [:], body: Data(#"{"message":"Not Found","status":"404"}"#.utf8),
-            at: Self.start)
+            at: Self.start, feed: Self.feed)
         #expect(after.latest == nil)
         #expect(after.retryAfter == nil, "a 404 is no reason to wait longer than the floor")
         #expect(UpdateCheck.notice(after, running: "0.1.0", today: "2026-11-15") == nil)
@@ -163,15 +170,115 @@ import Testing
     @Test("A body that is not a release, a draft or a prerelease leaves the stored release alone")
     func ignoredBodies() {
         let state = Self.state(latest: "v0.3.0")
-        let garbage = UpdateCheck.answered(state, status: 200, headers: [:], body: Data("<html>".utf8), at: Self.start)
+        let garbage = UpdateCheck.answered(
+            state, status: 200, headers: [:], body: Data("<html>".utf8), at: Self.start, feed: Self.feed)
         #expect(garbage.latest == state.latest)
         #expect(garbage.failed)
         let draft = UpdateCheck.answered(
-            state, status: 200, headers: [:], body: Self.body(tag: "v0.4.0", draft: true), at: Self.start)
+            state, status: 200, headers: [:], body: Self.body(tag: "v0.4.0", draft: true), at: Self.start,
+            feed: Self.feed)
         #expect(draft.latest == state.latest)
         let pre = UpdateCheck.answered(
-            state, status: 200, headers: [:], body: Self.body(tag: "v0.4.0", prerelease: true), at: Self.start)
+            state, status: 200, headers: [:], body: Self.body(tag: "v0.4.0", prerelease: true), at: Self.start,
+            feed: Self.feed)
         #expect(pre.latest == state.latest)
+    }
+
+    // MARK: What a feed may make the app show
+
+    @Test(
+        "The page must be this repository's release page: it becomes the QR code and the Send to Phone link",
+        arguments: [
+            "http://github.com/example/web-browser/releases/tag/v0.4.0",
+            "https://github.com.example/example/web-browser/releases/tag/v0.4.0",
+            "https://evil.example/example/web-browser/releases/tag/v0.4.0",
+            "https://github.com/other/web-browser/releases/tag/v0.4.0",
+            "https://github.com/example/other-repo/releases/tag/v0.4.0",
+            "https://github.com/example/web-browser/issues/1",
+            "https://github.com/example/web-browser/releases/../../../other/repo",
+            "https://github.com/example/web-browser/releases/%2e%2e/%2e%2e/x",
+            "https://user@github.com/example/web-browser/releases/tag/v0.4.0",
+            "https://github.com:8443/example/web-browser/releases/tag/v0.4.0",
+            "https://github.com/example/web-browser/releases/tag/v0.4.0?next=https://evil.example",
+            "https://github.com/example/web-browser/releases",
+            "javascript:alert(1)",
+        ])
+    func foreignPage(page: String) {
+        let state = Self.state(latest: "v0.3.0")
+        let after = UpdateCheck.answered(
+            state, status: 200, headers: ["ETag": "W/\"two\""], body: Self.body(tag: "v0.4.0", page: page),
+            at: Self.start, feed: Self.feed)
+        #expect(after.latest == state.latest, "the stored release stays")
+        #expect(after.failed)
+        #expect(after.etag == nil, "nor is the answer's ETag kept, or a 304 would vouch for it later")
+    }
+
+    @Test("The repository's release pages are believed, the owner's and repository's case aside")
+    func ownPage() {
+        for page in [
+            "https://github.com/example/web-browser/releases/tag/v0.4.0",
+            "https://github.com/Example/Web-Browser/releases/tag/v0.4.0",
+            "https://GitHub.com/example/web-browser/releases/latest",
+        ] {
+            #expect(UpdateCheck.isReleasePage(page, feed: Self.feed), "\(page)")
+        }
+        let mock = URL(string: "http://127.0.0.1:8000/repos/example/web-browser/releases/latest")!
+        #expect(
+            UpdateCheck.isReleasePage("https://github.com/example/web-browser/releases/tag/v0.4.0", feed: mock),
+            "the test server's mock answers GitHub's pages for the repository its path names")
+        let other = URL(string: "https://updates.example/latest.json")!
+        #expect(
+            !UpdateCheck.isReleasePage("https://github.com/example/web-browser/releases/tag/v0.4.0", feed: other),
+            "a feed that is not GitHub's shape names no repository, so no page is believed")
+    }
+
+    @Test("Overlong values are not kept: a tag fails the answer, an ETag or a publication time is dropped")
+    func caps() {
+        let longTag = "v0.4.0" + String(repeating: "0", count: UpdateCheck.maxTagLength)
+        let tag = UpdateCheck.answered(
+            UpdateState(), status: 200, headers: [:], body: Self.body(tag: longTag), at: Self.start, feed: Self.feed)
+        #expect(tag.latest == nil)
+        #expect(tag.failed)
+
+        let etag = "W/\"" + String(repeating: "a", count: UpdateCheck.maxETagLength) + "\""
+        let published = String(repeating: "9", count: UpdateCheck.maxPublishedLength + 1)
+        let state = UpdateCheck.answered(
+            UpdateState(), status: 200, headers: ["etag": etag], body: Self.body(tag: "v0.4.0", published: published),
+            at: Self.start, feed: Self.feed)
+        #expect(state.latest?.tag == "v0.4.0", "the release itself is fine")
+        #expect(state.etag == nil)
+        #expect(state.latest?.published == nil)
+
+        let longPage =
+            "https://github.com/example/web-browser/releases/tag/"
+            + String(repeating: "x", count: UpdateCheck.maxPageLength)
+        #expect(!UpdateCheck.isReleasePage(longPage, feed: Self.feed))
+    }
+
+    @Test("A stored release the feed would not have kept is dropped at launch, so a hand-written value never shows")
+    func sanitizedAtLaunch() throws {
+        var state = Self.state(latest: "v9.0.0")
+        state.latest?.page = "https://evil.example/download"
+        state.etag = String(repeating: "e", count: UpdateCheck.maxETagLength + 1)
+        let kept = UpdateCheck.sanitized(state, feed: Self.feed)
+        #expect(kept.latest == nil)
+        #expect(kept.etag == nil)
+        #expect(UpdateCheck.available(kept, running: "0.1.0") == nil)
+
+        let good = Self.state(latest: "v0.3.0")
+        #expect(UpdateCheck.sanitized(good, feed: Self.feed) == good, "the feed's own release stays")
+        #expect(UpdateCheck.sanitized(good, feed: nil).latest == nil, "with no feed nothing stored shows")
+    }
+
+    @Test("A Release build asks only an https feed; a Debug build may ask the test server's http mock")
+    func feedScheme() {
+        let mock = "http://127.0.0.1:8000/repos/example/web-browser/releases/latest"
+        #expect(UpdateCheck.feed(mock, allowsHTTP: false) == nil, "Release: plain http is never asked")
+        #expect(UpdateCheck.feed(mock, allowsHTTP: true)?.absoluteString == mock)
+        #expect(UpdateCheck.feed(" \(Self.feed.absoluteString) ", allowsHTTP: false) == Self.feed)
+        for value in ["", "ftp://example.com/feed", "file:///etc/passwd", "https://", "not a url"] {
+            #expect(UpdateCheck.feed(value, allowsHTTP: true) == nil, "\(value)")
+        }
     }
 
     @Test("A 403 at the primary limit waits until x-ratelimit-reset, Check Now included")
@@ -181,7 +288,8 @@ import Testing
             "x-ratelimit-limit": "60", "x-ratelimit-remaining": "0",
             "x-ratelimit-reset": String(Int(reset.timeIntervalSince1970)),
         ]
-        let state = UpdateCheck.answered(UpdateState(), status: 403, headers: headers, body: Data(), at: Self.start)
+        let state = UpdateCheck.answered(
+            UpdateState(), status: 403, headers: headers, body: Data(), at: Self.start, feed: Self.feed)
         #expect(state.retryAfter == reset)
         #expect(!UpdateCheck.isDue(state, now: reset.addingTimeInterval(-1), manual: true))
         #expect(UpdateCheck.isDue(state, now: reset))
@@ -190,14 +298,14 @@ import Testing
     @Test("A 429 with retry-after waits that long; with both headers, the later time wins")
     func secondaryLimit() {
         let state = UpdateCheck.answered(
-            UpdateState(), status: 429, headers: ["Retry-After": "120"], body: Data(), at: Self.start)
+            UpdateState(), status: 429, headers: ["Retry-After": "120"], body: Data(), at: Self.start, feed: Self.feed)
         #expect(state.retryAfter == Self.start.addingTimeInterval(120))
         let both = UpdateCheck.answered(
             UpdateState(), status: 403,
             headers: [
                 "retry-after": "120", "x-ratelimit-remaining": "0",
                 "x-ratelimit-reset": String(Int(Self.start.timeIntervalSince1970) + 900),
-            ], body: Data(), at: Self.start)
+            ], body: Data(), at: Self.start, feed: Self.feed)
         #expect(both.retryAfter == Self.start.addingTimeInterval(900))
     }
 
@@ -208,16 +316,18 @@ import Testing
             headers: [
                 "x-ratelimit-remaining": "12", "x-ratelimit-reset": String(Int(Self.start.timeIntervalSince1970) + 60),
             ],
-            body: Data(), at: Self.start)
+            body: Data(), at: Self.start, feed: Self.feed)
         #expect(state.retryAfter == Self.start.addingTimeInterval(UpdateCheck.fallbackWait))
     }
 
     @Test("A 403 or 429 that names no time waits an hour, and no wait is believed past a day")
     func waitBounds() {
-        let none = UpdateCheck.answered(UpdateState(), status: 403, headers: [:], body: Data(), at: Self.start)
+        let none = UpdateCheck.answered(
+            UpdateState(), status: 403, headers: [:], body: Data(), at: Self.start, feed: Self.feed)
         #expect(none.retryAfter == Self.start.addingTimeInterval(3600))
         let absurd = UpdateCheck.answered(
-            UpdateState(), status: 429, headers: ["retry-after": "99999999"], body: Data(), at: Self.start)
+            UpdateState(), status: 429, headers: ["retry-after": "99999999"], body: Data(), at: Self.start,
+            feed: Self.feed)
         #expect(absurd.retryAfter == Self.start.addingTimeInterval(24 * 3600))
     }
 

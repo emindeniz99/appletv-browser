@@ -113,6 +113,63 @@ public enum UpdateCheck {
     /// request without the same `Accept` got 200 instead of 304 (measured 2026-11-15).
     public static let accept = "application/vnd.github+json"
 
+    /// The longest tag, page, ETag and publication time the device keeps. GitHub's are far
+    /// shorter (`v0.3.0`, `https://github.com/<owner>/<repo>/releases/tag/v0.3.0`, `W/"<64 hex>"`,
+    /// `2026-11-15T12:00:00Z`); a feed that answers longer ones is not GitHub's, and its answer
+    /// is not kept.
+    public static let maxTagLength = 64
+    public static let maxPageLength = 512
+    public static let maxETagLength = 256
+    public static let maxPublishedLength = 64
+
+    // MARK: The feed
+
+    /// The feed the check may ask, from the build's `UPDATE_FEED_URL` or a launch's
+    /// `-WBUpdateFeedURL`: an https address, or an http one too when `allowsHTTP` (Debug builds,
+    /// which ask the test server's mock on this Mac). Nil turns the check off: no request.
+    public static func feed(_ value: String, allowsHTTP: Bool) -> URL? {
+        guard let url = URL(string: value.trimmingCharacters(in: .whitespaces)), url.host() != nil else { return nil }
+        switch url.scheme?.lowercased() {
+        case "https": return url
+        case "http": return allowsHTTP ? url : nil
+        default: return nil
+        }
+    }
+
+    /// The repository a feed is about: the two path parts after `repos` in GitHub's
+    /// `/repos/{owner}/{repo}/releases/latest`, which the test server's mock serves too. Nil for
+    /// a feed of another shape, whose answer then names no page the app will show.
+    public static func repository(of feed: URL) -> (owner: String, repo: String)? {
+        let parts = feed.pathComponents
+        guard let index = parts.firstIndex(of: "repos"), index + 3 < parts.count, parts[index + 3] == "releases"
+        else { return nil }
+        let owner = parts[index + 1]
+        let repo = parts[index + 2]
+        guard ![owner, repo].contains(where: { [".", ".."].contains($0) || $0.isEmpty }) else { return nil }
+        return (owner, repo)
+    }
+
+    /// Whether `page` (the answer's `html_url`) is one of the feed's repository's release pages,
+    /// `https://github.com/<owner>/<repo>/releases/…`. The page becomes the QR code and the Send to
+    /// Phone link, so a feed that names any other address, another repository's included, is not
+    /// believed. Owner and repository match without regard to case, as GitHub's do; dot segments,
+    /// percent escapes, a port, credentials, a query and a fragment are refused.
+    public static func isReleasePage(_ page: String, feed: URL) -> Bool {
+        guard page.count <= maxPageLength, let (owner, repo) = repository(of: feed),
+            let components = URLComponents(string: page), components.scheme == "https",
+            components.host?.lowercased() == "github.com", components.port == nil, components.user == nil,
+            components.password == nil, components.query == nil, components.fragment == nil
+        else { return false }
+        let path = components.percentEncodedPath
+        guard !path.contains("%"), !path.contains("\\") else { return false }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count >= 5, parts[0].isEmpty, parts[1].lowercased() == owner.lowercased(),
+            parts[2].lowercased() == repo.lowercased(), parts[3] == "releases",
+            !parts.dropFirst(4).contains(where: { $0 == "." || $0 == ".." })
+        else { return false }
+        return true
+    }
+
     // MARK: When
 
     /// Whether to ask now. Check Now (`manual`) skips the 5 minute floor but never a retry time
@@ -143,16 +200,18 @@ public enum UpdateCheck {
 
     // MARK: The answer
 
-    /// The state after GitHub's answer. `headers` may come in any case.
+    /// The state after the answer of `feed`. `headers` may come in any case. A 200 counts only
+    /// with a tag of at most `maxTagLength` characters and a page of the feed's repository
+    /// (`isReleasePage`); an ETag or publication time over its cap is not kept.
     public static func answered(
-        _ state: UpdateState, status: Int, headers: [String: String], body: Data, at now: Date
+        _ state: UpdateState, status: Int, headers: [String: String], body: Data, at now: Date, feed: URL
     ) -> UpdateState {
         var state = state
         let headers = Dictionary(headers.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
         switch status {
         case 200:
             guard let release = try? JSONDecoder().decode(GitHubRelease.self, from: body),
-                let page = URL(string: release.htmlURL), ["http", "https"].contains(page.scheme?.lowercased() ?? "")
+                release.tagName.count <= maxTagLength, isReleasePage(release.htmlURL, feed: feed)
             else {
                 state.failed = true
                 return state
@@ -161,8 +220,9 @@ public enum UpdateCheck {
             state.lastAnswer = now
             // `releases/latest` never names a draft or a prerelease; another feed might.
             guard release.draft != true, release.prerelease != true else { return state }
-            state.latest = LatestRelease(tag: release.tagName, page: release.htmlURL, published: release.publishedAt)
-            state.etag = headers["etag"]
+            let published = release.publishedAt.flatMap { $0.count <= maxPublishedLength ? $0 : nil }
+            state.latest = LatestRelease(tag: release.tagName, page: release.htmlURL, published: published)
+            state.etag = headers["etag"].flatMap { $0.count <= maxETagLength ? $0 : nil }
         case 304:
             state.failed = false
             state.lastAnswer = now
@@ -173,6 +233,23 @@ public enum UpdateCheck {
             // 404: the repository is private, or has no release yet. Nothing changes, nothing shows.
             state.failed = true
         }
+        return state
+    }
+
+    /// The stored state as the app may use it: a release whose tag or page `answered` would not
+    /// have kept (another feed's, or one written into the suite by hand) is dropped, and so is an
+    /// ETag over its cap. With no feed nothing stored is shown.
+    public static func sanitized(_ state: UpdateState, feed: URL?) -> UpdateState {
+        var state = state
+        if let latest = state.latest,
+            feed.map({ latest.tag.count <= maxTagLength && isReleasePage(latest.page, feed: $0) }) != true
+        {
+            state.latest = nil
+        }
+        if let published = state.latest?.published, published.count > maxPublishedLength {
+            state.latest?.published = nil
+        }
+        if let etag = state.etag, etag.count > maxETagLength { state.etag = nil }
         return state
     }
 
