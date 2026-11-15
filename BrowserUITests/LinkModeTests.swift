@@ -321,6 +321,79 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCTAssertEqual(state.clicks, 2, "the preview's first Select clicked the card: want one click on each card")
     }
 
+    // MARK: The owner's site trial, second round (2026-11-15)
+
+    /// A popup that opens a moment after the page loaded takes the ring from the element its
+    /// backdrop now covers, without an arrow: onto its autofocus button, else its first.
+    /// docs/bugs/2026-11-15-ring-starts-behind-late-popup.md
+    @MainActor
+    func testLatePopupTakesTheRing() {
+        var app = launch(page: "/links?kind=late-modal")
+        expectRing(app, "Accept", "the popup's autofocus button, with no arrow pressed")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "accept", "Select did not click the popup's button")
+        app = launch(page: "/links?kind=late-modal&autofocus=0")
+        expectRing(app, "Decline", "with no autofocus, the popup's first button")
+    }
+
+    /// Down from links over the top of a player's picture reaches the player, not its progress
+    /// bar under the picture; Down again reaches the bar.
+    /// docs/bugs/2026-11-15-down-skips-player-holding-links.md
+    @MainActor
+    func testDownFromLinksOverAPlayerReachesIt() {
+        let app = launch(page: "/links?kind=player-links")
+        // The player's box is nearer the screen's corner than the link inside it, so the ring
+        // starts on the box; Up walks in, through the video, to the link at the top of the
+        // picture (`nestedStep`: each holds the next, whose middle lies higher).
+        expectRing(app, "Main player", "the ring starts on the player's box")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, "Main video", "Up from the box: its video")
+        XCUIRemote.shared.press(.up)
+        expectRing(app, in: ["Channel", "Episode title"], "Up from the video: a link over the picture")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Main video", "Down from the links: the player's picture")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Progress", "Down again: the control row")
+    }
+
+    /// The ring on a player with no name reads "Video", and on a player frame its title. When
+    /// Select replaces the poster with the player frame, the ring moves onto the player, so the
+    /// film starts with the second Select, not the third.
+    /// docs/bugs/2026-11-15-player-ring-has-no-name.md
+    @MainActor
+    func testPosterReplacedByItsPlayerKeepsTheRing() {
+        let app = launch(page: "/links?kind=player-swap")
+        expectRing(app, "Above the player", "the ring starts above the poster")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Video", "an unnamed poster reads as a video")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Film frame", "the ring moved onto the player that replaced the poster")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        let state = pageState(app)
+        XCTAssertEqual(state.clicked, "frame-play", "the second Select did not start the player")
+        XCTAssertEqual(state.clicks, 2, "the poster's click and the player's")
+    }
+
+    /// Select on a player that shows its controls on a click moves the ring into the controls,
+    /// onto Play in the middle, and the next Select clicks Play.
+    /// docs/bugs/2026-11-15-player-controls-unreachable.md
+    @MainActor
+    func testPlayerControlsTakeTheRingAfterSelect() {
+        let app = launch(page: "/links?kind=player-controls")
+        expectRing(app, "Above the player", "the ring starts above the player")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "Episode player", "Down onto the player")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 2)
+        expectRing(app, "Play", "the ring moved into the controls the click showed")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "play", "the second Select did not click Play")
+    }
+
     // MARK: Helpers
 
     private var server: String {

@@ -9444,6 +9444,17 @@
         }
       }
     },
+    "Video" : {
+      "comment" : "The name of a video player the highlight is on",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
     "Waiting for this profile's next opening: %@." : {
       "localizations" : {
         "tr" : {
