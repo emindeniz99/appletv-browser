@@ -495,8 +495,9 @@ Apple TV and pushed before the next starts. Open bugs
       #10 and C47, `feat/pdf-reader`).
     - Remote input: taps do nothing over a playing page video (owner:
       yes), Tap to Click in the toolbar, sidebar, menus and panels too
-      (owner asked; the PIN and pattern pads stay press only until the
-      owner says), and a double press of Play/Pause raises the toolbar
+      (owner asked; the PIN and pattern pads stay press only, owner's
+      decision, since a stray tap costs a wrong try), and a double press
+      of Play/Pause raises the toolbar
       while page media plays (owner: start; the bug's design C)
       (`feat/remote-input-round2`).
     - A return from the background after the TV slept asks for the lock
