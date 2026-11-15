@@ -89,10 +89,12 @@ public enum SiteUserAgent {
         case changeAndRestart
     }
 
+    /// `current` is what the web view reports: WebKit answers an empty string, never nil, when
+    /// it sends its own agent, so empty and nil are the same agent here.
     public static func decide(current: String?, wanted: String?, kind: NavigationKind, httpMethod: String?)
         -> Switch
     {
-        guard current != wanted else { return .keep }
+        guard (current ?? "") != (wanted ?? "") else { return .keep }
         let method = (httpMethod ?? "GET").uppercased()
         switch kind {
         case .backForward, .reload, .formResubmitted: return .change

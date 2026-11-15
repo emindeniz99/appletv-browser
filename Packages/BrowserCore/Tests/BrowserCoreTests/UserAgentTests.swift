@@ -84,6 +84,20 @@ import Testing
         #expect(SiteUserAgent.decide(current: desktop, wanted: mobile, kind: kind, httpMethod: "GET") == .change)
     }
 
+    /// Measured 2026-11-15: `-[WKWebView customUserAgent]` answers "" when the view sends WebKit's
+    /// own agent. Read as a different agent from the Apple TV setting's nil, every page load in
+    /// Apple TV mode was cancelled and sent again, forever, and no page ever loaded.
+    @Test("WebKit's empty answer is the same agent as nil, so Apple TV mode does not restart every load")
+    func emptyIsWebKitsOwn() {
+        #expect(SiteUserAgent.decide(current: "", wanted: nil, kind: .other, httpMethod: "GET") == .keep)
+        #expect(SiteUserAgent.decide(current: nil, wanted: "", kind: .linkActivated, httpMethod: "GET") == .keep)
+        #expect(
+            SiteUserAgent.decide(current: "", wanted: mobile, kind: .linkActivated, httpMethod: "GET")
+                == .changeAndRestart)
+        #expect(
+            SiteUserAgent.decide(current: mobile, wanted: nil, kind: .other, httpMethod: "GET") == .changeAndRestart)
+    }
+
     @Test("A POST is never sent twice: the agent changes and the form goes on")
     func postIsNotRestarted() {
         #expect(

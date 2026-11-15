@@ -388,9 +388,11 @@ final class BrowserWebView: UIView {
         return SiteColor.tint(SiteColor(colors.themeColor), SiteColor(colors.underPageBackgroundColor))
     }
 
-    /// The user agent sent with every request; nil uses the system's.
+    /// The user agent sent with every request; nil uses WebKit's own. WebKit answers "" rather
+    /// than nil for its own, which read as another agent restarted every load in Apple TV mode
+    /// (docs/bugs/2026-11-15-apple-tv-agent-load-loop.md); it is nil here.
     var customUserAgent: String? {
-        get { engine.customUserAgent }
+        get { engine.customUserAgent.flatMap { $0.isEmpty ? nil : $0 } }
         set { engine.customUserAgent = newValue }
     }
 
