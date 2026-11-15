@@ -382,6 +382,18 @@ Apple TV and pushed before the next starts. Open bugs
      (#7) beside the bare `AVPlayerViewController` app its next step
      already plans
      ([`bugs/2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)).
+6i. **The old input modes leave the code** (owner, 2026-11-15, after
+   deciding smart focus stays the default). After stage 7 merges, while
+   few branches are open: remove the code nothing reachable uses (the
+   pointer label's dead branch, held Select's Scroll leftover, the stale
+   String Catalog entries, comments and file names that describe the old
+   mode cycle), and remove Scroll mode with Settings > Siri Remote > Switch
+   Modes With > Double Click, its only way in. Pointer and Click Only stay.
+   Later, when no branch touches the input code: rename the internal names
+   to the product's words (`cursor` to pointer, link mode to smart focus),
+   with the stored setting values, backups and agent output that carry
+   them. The list of what goes, with file and line:
+   [`design/2026-11-15-old-input-modes.md`](design/2026-11-15-old-input-modes.md).
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
