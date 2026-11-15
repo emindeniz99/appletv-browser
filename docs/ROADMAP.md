@@ -466,8 +466,11 @@ Apple TV and pushed before the next starts. Open bugs
       links), and Open in YouTube, from the page menu and from YouTube's
       own Open App buttons (`feat/video-site-pack`).
     - Tap to Click, off by default in Settings > Siri Remote, for the
-      pointer and for smart focus's Select (owner: both from the start;
-      `feat/tap-to-click`). Checked on the TV after the merge.
+      pointer and for smart focus's Select (owner: both from the start).
+      Merged `c2f4024`
+      ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
+      check on the TV (device checklist 22b), and whether a tap over a
+      playing page video should do nothing.
     Next after these: try WebGPU on the TV (C53, owner said yes), free
     idle tabs (C29) and two crash reloads instead of one (C28); then a
     blocked page says so (C25). The stage 7 picks on the TV wait for the
@@ -698,10 +701,10 @@ one PIN typed on the phone unlocks the TV too (S; the code suggests the TV
 asks again, not yet seen), a paired phone approves the unlock (M), a
 direction pattern instead of digits (M; today's pad shows which keys are
 pressed to anyone watching), Face ID through WebAuthn on the hosted HTTPS
-panel (L), a native tvOS passkey (spike first). A tap on the clickpad can
-confirm, but only as an opt-in Tap to Click for the pointer (M, needs the
-real TV to test); Apple's guidelines keep the press for Select everywhere
-else. Nothing chosen yet.
+panel (L), a native tvOS passkey (spike first). The owner chose the
+direction pattern; it and the first two are step 14 under Next. A tap on
+the clickpad: built as Tap to Click, off by default, for the pointer and
+smart focus (step 14).
 
 ## Ongoing
 
