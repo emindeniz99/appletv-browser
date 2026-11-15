@@ -4094,6 +4094,10 @@ final class BrowserViewController: UIViewController {
     /// Starts the picker on the page on screen, in Cursor mode.
     private func startElementPicker() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
+        // The picker takes the page: the toolbar that led to it (page menu, Website Settings) goes
+        // down, or the pointer stays hidden under it and every move goes to the toolbar
+        // (docs/bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md).
+        if isToolbarRaisedOverPage { pageChosen() }
         if mode != .cursor { setMode(.cursor, announce: false) }
         isPicking = true
         toast.show(

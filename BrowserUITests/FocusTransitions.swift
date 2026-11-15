@@ -250,6 +250,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "start.first", "a new private tab's start page")
     }
 
+    /// Hide an Element, reached through the toolbar's page menu and Website Settings, starts the
+    /// picker on the page with the toolbar lowered: the pointer shows and moves, and Menu stops it.
+    /// The toolbar stayed raised over the page, so the pointer was hidden and every move went to the
+    /// toolbar (docs/bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md).
+    @MainActor
+    func testHideAnElementLowersTheToolbar() {
+        let app = launch(page: "/find")
+        openWebsiteSettings(app)
+        let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Hide an Element'")
+        XCTAssertTrue(pressDown(app, until: row), "Website Settings has no Hide an Element row")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page, picking an element")
+        XCTAssertFalse(ToolbarPath.focusedControl(app).exists, "the toolbar is still up over the picker")
+    }
+
     @MainActor
     func testGoToSiteRoot() {
         let app = launch(page: "/find")
