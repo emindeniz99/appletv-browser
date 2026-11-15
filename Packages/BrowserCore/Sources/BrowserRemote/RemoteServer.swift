@@ -1291,12 +1291,9 @@ public final class RemoteServer: @unchecked Sendable {
     private func enqueue(_ command: RemoteCommand, from clientID: Int) {
         let schedule = inbox.withLock { inbox -> Bool in
             if let last = inbox.items.last, last.1 == clientID {
-                switch (last.0, command) {
-                case (.move(let x, let y), .move(let dx, let dy)):
-                    inbox.items[inbox.items.count - 1].0 = .move(dx: x + dx, dy: y + dy)
-                case (.scroll(let x, let y), .scroll(let dx, let dy)):
-                    inbox.items[inbox.items.count - 1].0 = .scroll(dx: x + dx, dy: y + dy)
-                default:
+                if let merged = last.0.merged(with: command) {
+                    inbox.items[inbox.items.count - 1].0 = merged
+                } else {
                     inbox.items.append((command, clientID))
                 }
             } else {

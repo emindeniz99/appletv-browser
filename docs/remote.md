@@ -737,7 +737,12 @@ scripts send `settle: 0` and then read the screen with `ui` until what they
 expect is there.
 
 The server adds up the moves and scrolls that arrive between two hops to
-the main thread, keeping their order with the other commands. The panel
+the main thread, keeping their order with the other commands. Only those
+that go the same way on both axes add up (`RemoteCommand.merged`): the
+pointer stops at the screen's edge and Scroll at Screen Edges reads each
+move's direction, so a push past the bottom edge and the move back up,
+queued behind a busy main thread, once summed to a push that kept the page
+scrolling ([bug](bugs/2026-11-15-edge-scroll-keeps-going.md)). The panel
 sends at most one move and one scroll per animation frame, as whole
 points, and keeps the fraction for the next frame (Nebula rounded each
 frame's sum, so slow moves were lost). A tap is under 200 ms and 10 px; a
