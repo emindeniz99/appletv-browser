@@ -219,6 +219,9 @@ final class BrowserViewController: UIViewController {
     /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
     /// presses the clickpad's edges (`ArrowTouchGuard`).
     private var arrowTouchGuard = ArrowTouchGuard()
+    /// Tells a light tap on the clickpad from a rest, a swipe and a press (`TapToClick`); with
+    /// Settings > Siri Remote > Tap to Click on, a tap does what Select does (`handleTouchTap`).
+    private var tapToClick = TapToClick()
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -1259,6 +1262,7 @@ final class BrowserViewController: UIViewController {
     // together, and a press that was looked past kept its arrow held
     // (docs/bugs/2026-11-07-pointer-glide.md).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { tapToClick.pressBegan(at: press.timestamp) }
         guard presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
             return
@@ -1279,6 +1283,7 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -1286,6 +1291,7 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { tapToClick.pressEnded(at: press.timestamp) }
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
@@ -2014,6 +2020,7 @@ final class BrowserViewController: UIViewController {
             return
         }
         isTouching = true
+        tapToClick.touchBegan(at: touch.timestamp)
         touchPointer.begin()
         linkSwipe.begin()
         lastTouchPoint = touch.location(in: view)
@@ -2031,6 +2038,7 @@ final class BrowserViewController: UIViewController {
         }
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
+        tapToClick.touchMoved(dx: Double(delta.x), dy: Double(delta.y))
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
         // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
         // never moves it.
@@ -2068,7 +2076,9 @@ final class BrowserViewController: UIViewController {
             super.touchesEnded(touches, with: event)
             return
         }
+        let verdict = tapToClick.touchEnded(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
+        if settings.tapToClick { handleTouchTap(verdict) }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2076,7 +2086,21 @@ final class BrowserViewController: UIViewController {
             super.touchesCancelled(touches, with: event)
             return
         }
+        tapToClick.touchCancelled(at: touches.first?.timestamp ?? CACurrentMediaTime())
         endTouch()
+    }
+
+    /// Tap to Click: a tap on a page does what Select does there, a click at the pointer or the
+    /// highlighted element in smart focus (`TapToClick.acts`). Everywhere else the touch never
+    /// reached here (`touchesBegan`) or something came up meanwhile, and only a press selects:
+    /// the toolbar, the sidebar, menus, panels and the PIN pad are the system's focus engine.
+    private func handleTouchTap(_ verdict: TapToClick.Verdict) {
+        PressLog.note("Touch lifted: \(verdict)")
+        guard verdict == .tap, !isPageCovered, presentedViewController == nil, !isToolbarRaisedOverPage,
+            TapToClick.acts(in: pageMode, isDragging: mode == .drag)
+        else { return }
+        PressLog.note("Tap to Click: Select")
+        handleSelectTap()
     }
 
     private func endTouch() {

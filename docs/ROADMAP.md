@@ -315,10 +315,10 @@ Apple TV and pushed before the next starts. Open bugs
 6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
    (`dd7f578`, review fixes `c6f2c1c`): every screen outside the chrome
    reads its colours for Light and Dark and follows Larger Text, Increase
-   Contrast, Reduce Transparency and Reduce Motion. Part B, on
-   `feat/design-stage7b`: the chrome's findings, the carried design-check
-   items, the temporary Design Options, and Light turns on: the app
-   follows the system's appearance. See
+   Contrast, Reduce Transparency and Reduce Motion. Part B merged
+   (`ffcf35f`): the chrome's findings, the carried design-check items, the
+   temporary Design Options, and Light turns on: the app follows the
+   system's appearance. See
    [`roadmap/done/2026-11-15-design-stage-7.md`](roadmap/done/2026-11-15-design-stage-7.md).
    The pointer keeps its glide under Reduce Motion (owner, 2026-11-15).
    What is left is the owner's, on the TV: how light the tint over a page
@@ -450,6 +450,31 @@ Apple TV and pushed before the next starts. Open bugs
     `feat/dark-pages-automatic`,
     [done entry](roadmap/done/2026-11-15-dark-pages-automatic.md)). Left:
     an evening on the TV with Appearance set to Automatic.
+14. **Useful before the API list** (owner, 2026-11-15: things you use
+    every day come before the tvOS API items, which now start with the
+    PDF probe and end with AVMetrics). Running, each on its own branch:
+    - The two PIN fixes from the research: a recent unlock survives a
+      relaunch, and a PIN typed on the phone unlocks the TV too. Then a
+      direction pattern as a second way to lock a profile (owner's pick
+      over phone approval): 4, 5 or 6 directions, default 4 (owner),
+      clicks or swipes, only dots on screen (`fix/pin-quick-wins`).
+    - Video sites: block automatic redirects, off everywhere and turned
+      on per site (C55, owner's choice), remember subtitle language,
+      audio language and speed, each one a setting, speed per site, for
+      all sites or off (C15), press a site's own Skip Intro or Next
+      Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
+      links), and Open in YouTube, from the page menu and from YouTube's
+      own Open App buttons (`feat/video-site-pack`).
+    - Tap to Click, off by default in Settings > Siri Remote, for the
+      pointer and for smart focus's Select (owner: both from the start).
+      Merged `c2f4024`
+      ([done entry](roadmap/done/2026-11-15-tap-to-click.md)). Left: the
+      check on the TV (device checklist 22b), and whether a tap over a
+      playing page video should do nothing.
+    Next after these: try WebGPU on the TV (C53, owner said yes), free
+    idle tabs (C29) and two crash reloads instead of one (C28); then a
+    blocked page says so (C25). The stage 7 picks on the TV wait for the
+    owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
@@ -533,6 +558,37 @@ C1, C2, C31 (done: [bookmarks on the phone](roadmap/done/2026-11-09-phone-bookma
 C36, C4, C13 (done, with C11) with C14, and C38 (done, the same as C31).
 
 ### Moved here by the owner
+
+Moved here by the owner on 2026-11-15, to discuss again later. None of
+these is decided, and any of them may never be built. The search screen
+is the system's (`UISearchController`): tvOS draws the field, the keyboard
+and dictation at the top, and the app fills the results below
+(`AddressSearchView.swift`).
+
+- **Search: Switch to Tab.** When what you type matches a page open in
+  another tab, a row that goes to that tab instead of opening it again, as
+  Safari does. Small.
+- **Search: a dictation hint.** One line before you type saying that
+  holding the Siri button dictates. Very small.
+- **Search: recent searches.** Your last few searches before you type.
+  This reverses the decision not to store searches, so it needs the
+  owner's privacy call first (for example only in normal tabs, per
+  profile). Small.
+- **Search: "Type on your iPhone".** A line saying the paired phone can
+  type, when one is paired. Small.
+- **Start page: a "From your iPhone" shelf.** The pages sent to the TV
+  from the phone (Send to TV, Open on TV). Medium.
+- **Start page: Edit.** Show, hide and order the shelves, as Safari's
+  start page does. Medium.
+- **Start page: a first-launch screen.** A new profile has no favourites
+  yet: say how to add them and offer a few sites. Small.
+- **Start page: a background picture**, as Safari has. Low value: it
+  fights the contrast that stage 7 balanced. Medium.
+
+Not possible on tvOS: iCloud Tabs, Shared with You and Siri Suggestions
+have no API for apps. New Tab itself stays the start page for now; the
+owner has not chosen between that and opening the search screen straight
+away, as iPhone Safari does.
 
 Moved here by the owner on 2026-11-12, from the design pass:
 
@@ -629,11 +685,26 @@ close it, and what was ruled out:
 **tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14):
 [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
 The ones that touch what already ships are 6h under Next. The rest come
-after stage 7 (owner, 2026-11-14: first make it usable), in this order:
-AVMetrics in the diagnostics log (#6), the PDFKit probe (#10), the
-super-resolution probe on the TV (#8), Vision text recognition for smart
-focus (#3), our own Turkish subtitles (#4), and the subtitle style row
-(#5) if tvOS 27's player menu does not already offer one.
+after stage 7 and after step 14's everyday items (owner, 2026-11-14:
+first make it usable; 2026-11-15: AVMetrics, only diagnostics, moves to
+the end), in this order: the PDFKit probe (#10), the super-resolution
+probe on the TV (#8), Vision text recognition for smart focus (#3), our
+own Turkish subtitles (#4), the subtitle style row (#5) if tvOS 27's
+player menu does not already offer one, and AVMetrics in the diagnostics
+log (#6).
+
+**Other ways to unlock a profile, and a clickpad tap** (owner's questions,
+2026-11-15):
+[`research/2026-11-15-pin-entry-and-clickpad-touch.md`](research/2026-11-15-pin-entry-and-clickpad-touch.md).
+Its ranked list for the PIN: keep a recent unlock across a relaunch (S),
+one PIN typed on the phone unlocks the TV too (S; the code suggests the TV
+asks again, not yet seen), a paired phone approves the unlock (M), a
+direction pattern instead of digits (M; today's pad shows which keys are
+pressed to anyone watching), Face ID through WebAuthn on the hosted HTTPS
+panel (L), a native tvOS passkey (spike first). The owner chose the
+direction pattern; it and the first two are step 14 under Next. A tap on
+the clickpad: built as Tap to Click, off by default, for the pointer and
+smart focus (step 14).
 
 ## Ongoing
 

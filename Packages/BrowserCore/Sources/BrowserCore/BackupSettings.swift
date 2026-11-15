@@ -88,6 +88,7 @@ public enum BackupSettings {
         "settings.arrowButtons": .choice(appChoices["settings.arrowButtons"] ?? []),
         "settings.touchSurface": .choice(appChoices["settings.touchSurface"] ?? []),
         "settings.snapToLinks": .flag,
+        "settings.tapToClick": .flag,
         "settings.defaultZoom": .number(ZoomSteps.levels),
         "settings.fitNarrowPages": .flag,
         "settings.showHints": .flag,
