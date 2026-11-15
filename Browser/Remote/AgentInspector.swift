@@ -327,6 +327,8 @@ enum AgentInspector {
             guard top !== browser else { return "nothing to close: Menu on a page goes back, use pyatv for that" }
             top.presentingViewController?.dismiss(animated: true)
             return nil
+        case .tap:
+            return TapToClickInput.testTap()
         }
     }
 }

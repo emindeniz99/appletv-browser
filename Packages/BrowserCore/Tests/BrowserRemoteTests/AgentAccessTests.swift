@@ -28,6 +28,8 @@ import Testing
             RemoteCommand(["t": "press", "label": "All Tabs", "index": 2], agentAccess: true)
                 == .agent(.press(.label("All Tabs"), index: 2)))
         #expect(RemoteCommand(["t": "key", "key": "playpause"], agentAccess: true) == .agent(.key(.playPause)))
+        // A clickpad tap, which the simulator cannot send (Tap to Click's UI tests).
+        #expect(RemoteCommand(["t": "key", "key": "tap"], agentAccess: true) == .agent(.key(.tap)))
         // The phone's own commands still work with access on.
         #expect(RemoteCommand(["t": "c"], agentAccess: true) == .click)
     }

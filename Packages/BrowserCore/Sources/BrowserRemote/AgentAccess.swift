@@ -73,6 +73,10 @@ public enum AgentKey: String, Sendable, CaseIterable {
     case playPause = "playpause"
     /// Closes the panel on top (the whole panel, not one level of it).
     case menu
+    /// A light tap on the clickpad, as Settings > Siri Remote > Tap to Click takes it: through the
+    /// same timing rule, so it does nothing within half a second of a press. For UI tests, since
+    /// the simulator sends no clickpad touches.
+    case tap
 }
 
 /// What is on screen, as the app's views and SwiftUI's accessibility elements describe it.
