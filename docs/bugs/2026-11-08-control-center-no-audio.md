@@ -2,6 +2,10 @@
 
 Status: open
 
+Seen again on 2026-11-15 by the owner on the Apple TV (main `26040fe`):
+Radio Garden playing in the browser shows no card in the TV's Control
+Center, while the same site on the iPhone does.
+
 On the owner's TV a live radio stream played in a page, kept playing in
 the background, and the iPhone's Apple TV Remote showed it as Now
 Playing, but the TV's own Control Center (hold the TV button) showed
