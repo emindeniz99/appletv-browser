@@ -158,7 +158,72 @@ relaunch or a crash, gets its Back and Forward list and session storage
 back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
 each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
-switch or when its page finishes loading.
+switch or when its page finishes loading. Idle tabs give theirs up sooner
+([Idle tabs](#idle-tabs)).
+
+### Idle tabs
+
+A tab nobody has looked at for five minutes gives up its web view too, as
+a memory warning makes every background tab do (`IdleTabs` in BrowserCore,
+`TabManager.freeIdleTabs`). The browser looks every 30 s, so a tab goes
+between 5:00 and 5:30 after it was left. A tab that was never shown counts
+from when it opened. The log says `Freed 2 idle tabs' engines (unseen for
+300 s)`. Shown again, the tab loads its page as a tab past the four live
+engines does: its address, Back and Forward, session storage and scroll
+position come back, and its picture stays in the sidebar and All Tabs
+meanwhile.
+
+Why five minutes, and why at all:
+
+- Every web view has a web content process of its own, a few hundred MB
+  for a busy page: the currency page of the open bug started at 375 to
+  506 MB in the simulators and grew 60 to 145 MB a minute
+  ([`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)).
+- A background page keeps running. In a web view out of the window WebKit
+  still ran a 100 ms timer about once a second
+  ([`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md),
+  row 23), so a page that grows keeps growing behind the shown tab.
+- The four-engine cap does nothing for a viewer with two to four tabs, and
+  that is already too many on the TV: its log of 2026-11-07 has memory
+  warnings with 2, 3 and 4 tabs open (device checklist 4, heavy pages).
+  The app's own footprint in that log is 9 to 127 MB, so the memory is the
+  pages'.
+- Five minutes is what tvOSofaBrowse keeps an inactive tab's page
+  ([research](research/2026-11-08-comparison.md), its Stability notes). A
+  freed tab costs a reload when it comes back, so a shorter time would
+  reload tabs a viewer flips between to compare two pages or look
+  something up.
+
+It is a constant (`IdleTabs.limit`), not a setting: nothing in
+[`DESIGN.md`](../DESIGN.md) asks for one, and the cap and memory warnings
+still apply. `-WBIdleTabSeconds <n>` shortens it for a test.
+
+What keeps its web view however long it waits:
+
+- The tab on screen.
+- A page still loading. It goes at a later look, once loaded.
+- Sound that goes on behind the shown tab (When You Switch Tabs > Keep
+  Playing).
+- Media that was playing when the tab was left: the page's media is
+  suspended with the tab and plays on from there when it is shown, and a
+  reload would start it again from nothing.
+- The tab whose video the native player shows, full screen or in Picture
+  in Picture: when the player closes, the page takes the video's time back
+  ([Picture in Picture](#picture-in-picture)).
+- Text the user typed into a field of the page through the app's prompt
+  (a field or a sign-in form), until the tab shows another document. A
+  reload would empty the field. The app writes every typed text into
+  pages itself (`PageFill`), so it knows without asking WebKit; text a
+  page script put there, or a choice in a `<select>`, does not count.
+
+Private tabs are freed like the others, and nothing about them reaches the
+disk. Their Back and Forward list (`interactionState`) waits in the tab's
+memory for its next web view and goes with the tab; session storage is not
+kept for them, so a private page that kept a form step only in session
+storage starts that step again. Their cookies and site storage stay in the
+private store, which lasts while any private tab is open. Before this
+change a private tab that lost its engine (past the four live ones, or a
+memory warning) came back without Back and Forward.
 
 The engine view has `isUserInteractionEnabled = false`. The browser moves its
 own pointer and sends clicks into the page with JavaScript, as Webby did.

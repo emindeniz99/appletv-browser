@@ -497,6 +497,10 @@ private tab with the hand symbol and "Private · not saved", not a purple pill.
   Favorites only: no Continue Watching, Frequently Visited or Recently Closed. A video in a private tab never resumes from a position a normal
   tab saved. A subtitle delay chosen there stays in memory
   (`PrivateSession.subtitleDelays`) and goes with the last private tab.
+- A private tab that gives up its web view (idle for five minutes, past
+  the four live ones, or a memory warning) keeps its Back and Forward list
+  in the tab's memory for its next web view, never on disk, and loses its
+  session storage ([`engine.md`](engine.md#idle-tabs)).
 - Its video can go into Picture in Picture and saves nothing there either:
   no position, no checkpoint, "Private Tab" in Now Playing. Closing the
   private tab closes the small window, so the video never outlives the tab

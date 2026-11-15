@@ -150,6 +150,8 @@ final class BrowserViewController: UIViewController {
     /// its hand-back (`NativePlayerSession`).
     private weak var nativePlayerTab: BrowserTab?
     private var nativePlayerDocument = 0
+    /// Looks for tabs nobody has looked at for a while and frees their engines (`IdleTabs`).
+    private var idleTabTimer: Timer?
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
@@ -495,6 +497,11 @@ final class BrowserViewController: UIViewController {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applyLinkMode() } }
 
         tabManager.restoreSession()
+        idleTabTimer = Timer.scheduledTimer(
+            withTimeInterval: IdleTabs.checkInterval(limit: TabManager.idleLimit), repeats: true
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.freeIdleTabs() }
+        }
         Task {
             await CookieVault.restoreMissingCookies()
             isEngineReady = true
@@ -531,6 +538,12 @@ final class BrowserViewController: UIViewController {
             player.finishIfClosed()
             completion?()
         }
+    }
+
+    /// Frees idle tabs' engines; the native player's tab keeps its own while the player is open,
+    /// full screen or in Picture in Picture.
+    private func freeIdleTabs() {
+        tabManager.freeIdleTabs(nativePlayerTab: nativePlayer == nil ? nil : nativePlayerTab)
     }
 
     override func didReceiveMemoryWarning() {
@@ -2634,6 +2647,8 @@ final class BrowserViewController: UIViewController {
             title: title, site: AutoFillSite.site(reportedOrigin: origin), fields: [field],
             primaryTitle: inputType == "search" ? String(localized: "Search") : String(localized: "Go")
         ) { [weak tab] values, submit in
+            // Text in the page keeps its tab's web view when the tab goes idle (`IdleTabs`).
+            if values.first?.isEmpty == false { tab?.noteTypedText() }
             tab?.runPointer(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
         }
         present(entry, animated: true)
@@ -2667,6 +2682,7 @@ final class BrowserViewController: UIViewController {
         ) { [weak tab] values, submit in
             let user = username == nil ? nil : values.first ?? ""
             let password = values.last ?? ""
+            if values.contains(where: { !$0.isEmpty }) { tab?.noteTypedText() }
             tab?.runPointer(
                 PageFill.login(username: user, password: password, submit: submit, origin: origin))
         }

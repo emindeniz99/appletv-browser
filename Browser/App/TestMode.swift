@@ -47,6 +47,13 @@ enum TestMode {
     /// page picture as a visited tab has. For measuring a long All Tabs.
     static let tabPages = UserDefaults.standard.string(forKey: "WBTestTabPages")
 
+    /// `-WBIdleTabSeconds <n>`: a tab unseen this many seconds gives up its engine, instead of
+    /// five minutes (`IdleTabs.limit`), so a check need not wait.
+    static let idleTabSeconds: TimeInterval? = {
+        let value = UserDefaults.standard.double(forKey: "WBIdleTabSeconds")
+        return value > 0 ? value : nil
+    }()
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = UserDefaults.standard.bool(forKey: "WBScrollEdgeEffect")
 

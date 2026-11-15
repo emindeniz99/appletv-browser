@@ -111,6 +111,7 @@ def index(handler, query):
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
+            ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
@@ -1004,6 +1005,24 @@ def heavy(handler, query):
         "  requestAnimationFrame(tick); }"
         "requestAnimationFrame(tick);"
         "</script>",
+    )
+
+
+@route("/idle-probe")
+def idle_probe(handler, query):
+    # Idle tabs (IdleTabsTests): every load of the page reports to /idle-probe/report, which counts
+    # the loads under the page's id in /test-state, so a test can tell a tab that gave up its web
+    # view (it loads again when shown) from one that kept it. ?audio=1 plays a looping tone from the
+    # start, so the tab is left with its media playing.
+    probe = query.get("id", [""])[0]
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", probe):
+        probe = "none"
+    audio = '<audio autoplay loop src="/test.mp4"></audio>' if query.get("audio", [""])[0] == "1" else ""
+    return page(
+        "Idle probe",
+        f"<p>Probe {probe}.</p>{audio}"
+        "<script>window.addEventListener('pageshow', function() {"
+        f"fetch('/idle-probe/report?id={probe}'); }});</script>",
     )
 
 
@@ -3244,6 +3263,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/hover/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
             STATE.setdefault("hover", {})[entry.get("where", "?")] = entry
+            return self.send(204, "")
+        if url.path == "/idle-probe/report":
+            # Each load of /idle-probe counts under its id in /test-state's "idle-probe".
+            probe = parse_qs(url.query).get("id", [""])[0]
+            loads = STATE.setdefault("idle-probe", {})
+            loads[probe] = loads.get(probe, 0) + 1
             return self.send(204, "")
         if url.path == "/hover/state":
             if "reset" in parse_qs(url.query):

@@ -148,7 +148,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
     /// Back and Forward as WebKit last had them (`TabHistory`), given to the next web view this
-    /// tab makes: after a relaunch, a dropped engine or a crash. Never for a private tab.
+    /// tab makes: after a relaunch, a dropped engine or a crash. A private tab's is kept in memory
+    /// only, from a dropped engine to the next, and never saved (`historyForSaving`).
     @ObservationIgnored private var history: TabHistory?
     /// The session storage last read from the live web view, saved with `history`.
     @ObservationIgnored private var sessionStorage: Data?
@@ -257,7 +258,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the list comes from another WebKit build: the caller then loads `page` itself. A list
     /// whose current page is not `page` is kept below it: `page` loads on top.
     private func restoreHistory(in view: BrowserWebView, page: URL) -> Bool {
-        guard !isPrivate, let state = history?.interactionState(currentWebKit: WebKitRuntime.version) else {
+        guard let state = history?.interactionState(currentWebKit: WebKitRuntime.version) else {
             return false
         }
         let storage = sessionStorage
@@ -291,6 +292,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 sessionStorage: sessionStorage)
         }
         return history
+    }
+
+    /// A private tab's Back and Forward list, for its next web view (an idle or surplus engine
+    /// dropped): in memory only, without session storage, gone with the tab. Nothing saves it:
+    /// `historyForSaving` answers nil for a private tab, and the saved session leaves private tabs
+    /// out (`PrivateTabs`).
+    private func keepPrivateHistory() {
+        guard isPrivate, let webView, historyRestore == nil, webView.url != nil else { return }
+        history = TabHistory(interactionState: webView.interactionState, webKit: WebKitRuntime.version)
     }
 
     /// Reads the live engine's session storage, for the next save.
@@ -364,6 +374,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func rebuildWebView() {
         rememberScroll()
         _ = historyForSaving()
+        keepPrivateHistory()
         historyRestore?.cancel()
         historyRestore = nil
         let current = url
@@ -375,6 +386,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         resetProgress()
         media.clear()
         mediaFrames = [:]
+        mediaPlayedWhenLeft = false
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
@@ -563,6 +575,31 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The tab's sound goes on while another tab is shown (`TabManager.playingBehind`); its engine
     /// is then kept, never dropped as a surplus one.
     @ObservationIgnored var playsBehind = false
+
+    /// When the tab was last on screen, or opened if it never was (`IdleTabs`). `TabManager` sets
+    /// it as the tab is left.
+    @ObservationIgnored var lastShown = Date()
+
+    /// The page's reports say watched or audible media plays.
+    var isPlayingMedia: Bool { media.keepsScreenAwake || media.isPlayingAudio }
+
+    /// Media played when the tab was last left (`TabManager.select`): suspended with the tab, it
+    /// plays on from there when the tab is shown again (`IdleTabs`). Read before the suspension,
+    /// which pauses the elements (in the simulator the page's `pause` event came, 2026-11-15). A
+    /// new engine forgets it.
+    @ObservationIgnored var mediaPlayedWhenLeft = false
+
+    /// The document the user last typed into through the app's text prompt (`documentCount`).
+    @ObservationIgnored private var typedDocument: Int?
+
+    /// The app's prompt wrote what the user typed into a field of this page.
+    func noteTypedText() {
+        typedDocument = documentCount
+    }
+
+    /// The page on screen holds text the user typed: a reload would empty the field (`IdleTabs`).
+    /// A new document, or a new engine, forgets it.
+    var hasTypedText: Bool { webView != nil && typedDocument == documentCount }
 
     /// The page plays sound, by its reports (with their few seconds of grace).
     var playsAudio: Bool { media.verdict(webKit: nil, at: Date()).playsAudio }

@@ -608,6 +608,13 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Settings > Phone Remote > Pair a Phone shows the code; Share > Send to
     Phone with no phone connected opens the same screen. Delete the test
     profile afterwards.
+66. **Idle tabs and the memory they free.** In private tabs, open a
+    YouTube page, test page 46 (`/idle-probe?id=tv`) and a news site, then
+    use a fourth tab for six minutes. The log has `Freed … idle tabs'
+    engines (unseen for 300 s)` and no memory warning while one tab is in
+    use; the first three come back where they were, with Back and Forward.
+    A tab left playing a video, or with text typed into a field, comes back
+    without loading again. `-WBIdleTabSeconds 30` shortens the wait.
 
 ## Results
 
