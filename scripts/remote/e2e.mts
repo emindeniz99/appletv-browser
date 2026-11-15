@@ -603,10 +603,13 @@ if (!quick) {
   }
 }
 
-// Close the test's own tab.
+// Close the test's own tab. The store writes the session two seconds after a change, and the
+// relaunch below comes sooner: the closed tab came back with it, and every run left one more test
+// page open (docs/bugs/2026-11-14-held-menu-rows-missing.md).
 if (testTab) {
   phone.send({ t: 'tab', op: 'close', id: testTab.id });
   await phone.until((s) => !s.tabs.some((tab) => tab.id === testTab.id));
+  await sleep(3000);
 }
 const tabIDs = (s: State | null) => (s?.tabs || []).map((tab) => tab.id).sort().join();
 check('the test leaves the tabs as it found them', tabIDs(phone.state) === tabIDs(first),

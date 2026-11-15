@@ -5,7 +5,7 @@
 // default profile's tabs when they start, and their exit handler closes any tab that was not there
 // then (e2e-secure-cleanup.mts, `--keep-tabs`), as it takes away a PIN a run left.
 
-import type { State } from './channel.mts';
+import { sleep, type State } from './channel.mts';
 
 /** The ids of the tabs in `now` that were not open at the start (`start`, the ids then). */
 export function leftBehind(start: readonly string[], now: readonly { id: string }[]): string[] {
@@ -34,6 +34,9 @@ export async function closeLeftBehind(tv: Watching, keep: readonly string[]): Pr
   const pages = state.tabs.filter((tab) => extra.includes(tab.id)).map((tab) => tab.url || 'start page');
   for (const id of extra) tv.send({ t: 'tab', op: 'close', id });
   const done = extra.length === 0 || !!(await tv.until((s) => leftBehind(keep, s.tabs).length === 0, 10000));
+  // The store writes the session two seconds after a change: the caller ends the app next, and
+  // closed at once the tabs came back with the next launch (simulator, 2026-11-15).
+  if (extra.length > 0) await sleep(3000);
   if (extra.length > 0) {
     console.log(`CLEANUP  closed ${extra.length} tab${extra.length === 1 ? '' : 's'} the run left open: ${pages.join(', ')}`);
   }
