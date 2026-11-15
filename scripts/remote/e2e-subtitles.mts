@@ -134,7 +134,13 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
       time >= seconds - 0.1 && time < seconds + 1, `asked ${seconds} s, at ${time.toFixed(2)} s`);
     return time >= 2 && time <= 28 ? Math.floor(time) : null;
   };
-  const click = (id: string) => page.run(`document.getElementById('${id}').click(); return true;`);
+  /** Clicks a control of the Media tab once the panel shows it: the panel draws the card's
+   *  controls a moment after the state that brings them, and a click before that threw and ended
+   *  the run. False when it never shows. */
+  const click = async (id: string) => {
+    await page.until(`document.getElementById('${id}')`, 5000);
+    return page.run(`const control = document.getElementById('${id}'); control?.click(); return !!control;`);
+  };
 
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();

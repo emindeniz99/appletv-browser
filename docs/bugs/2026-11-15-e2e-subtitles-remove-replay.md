@@ -35,5 +35,10 @@ merged) and on `5a85aec`, so it is older than those changes.
 
 The app does what DESIGN.md asks (the Play/Pause cycle, and a screen opened
 from the toolbar closes back onto it), so the check was changed: it presses
-Play/Pause only while Play Video is not on screen, at most twice. Fixed in
-the commit that closes this file, on branch `fix/subtitles-remove-replay`.
+Play/Pause only while Play Video is not on screen, at most twice (`896d25d`).
+With that, one run then stopped at Remove itself: the phone's panel draws
+the subtitle card's buttons a moment after the state that brings them, and
+the click on `subRemove` came first and threw, ending the run. The check's
+clicks now wait up to 5 s for their control (the commit after `896d25d`).
+Two full `e2e-secure` runs in a row then passed, 188/188 each, on a fresh
+install of `fix/subtitles-remove-replay` (from main `8dc1eb3`).
