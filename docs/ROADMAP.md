@@ -666,6 +666,19 @@ super-resolution probe on the TV (#8), Vision text recognition for smart
 focus (#3), our own Turkish subtitles (#4), and the subtitle style row
 (#5) if tvOS 27's player menu does not already offer one.
 
+**Other ways to unlock a profile, and a clickpad tap** (owner's questions,
+2026-11-15):
+[`research/2026-11-15-pin-entry-and-clickpad-touch.md`](research/2026-11-15-pin-entry-and-clickpad-touch.md).
+Its ranked list for the PIN: keep a recent unlock across a relaunch (S),
+one PIN typed on the phone unlocks the TV too (S; the code suggests the TV
+asks again, not yet seen), a paired phone approves the unlock (M), a
+direction pattern instead of digits (M; today's pad shows which keys are
+pressed to anyone watching), Face ID through WebAuthn on the hosted HTTPS
+panel (L), a native tvOS passkey (spike first). A tap on the clickpad can
+confirm, but only as an opt-in Tap to Click for the pointer (M, needs the
+real TV to test); Apple's guidelines keep the press for Select everywhere
+else. Nothing chosen yet.
+
 ## Ongoing
 
 - Review new Webby and Nebula commits line by line before taking anything
