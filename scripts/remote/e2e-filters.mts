@@ -205,6 +205,12 @@ export async function checkFilters({ page, watcher, check, sim }: {
     check('a second one asks about that one alone; Don\'t Allow on the TV takes it out of My Filters',
       askedAgain && pressedDeny && without?.text === `${rules}\n${allowed}`,
       `asked ${askedAgain}, pressed ${pressedDeny}, ${JSON.stringify(without)}; panel ${await panel()}`);
+    // A question a failed check left open would refuse the phones' commands from here on, and in
+    // the next run too (the rule waits in the profile): Don't Allow takes the rule out.
+    for (let i = 0; i < 3 && (await ui(true)).includes('Allow Trusted Rules?'); i++) {
+      await remote('tvOnly.trustedRules.deny');
+      await sleep(1500);
+    }
     await save(rules);
     await until((f) => f.text === rules && f.status === 'ok');
 
