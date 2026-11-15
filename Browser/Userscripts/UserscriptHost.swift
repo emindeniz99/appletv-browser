@@ -177,7 +177,13 @@ enum UserscriptHost {
             }
             broadcast(record.id, key: key, value: nil, from: webView)
         case .error(let text):
-            Diagnostics.log(.engine, "Userscript \(record.name) stopped with an error: \(text)")
+            // The text comes from the page's run (a message, a URL in a stack); a private tab's
+            // must leave no trace of the site (AGENTS.md, Privacy rules).
+            Diagnostics.log(
+                .engine,
+                webView.isPrivate
+                    ? "Userscript \(record.name) stopped with an error in a private tab"
+                    : "Userscript \(record.name) stopped with an error: \(text)")
         case .unsupported(let name):
             if reportedUnsupported.insert(record.id + name).inserted {
                 Diagnostics.log(.engine, "Userscript \(record.name) called \(name), which this browser does not have")
@@ -323,7 +329,10 @@ enum UserscriptHost {
                         from: webView)
                 else {
                     Diagnostics.log(
-                        .engine, "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
+                        .engine,
+                        isPrivate
+                            ? "Userscript \(record.name): a request from a private tab was refused"
+                            : "Userscript \(record.name): a request to \(request.url.host() ?? "") was refused")
                     tasks[key] = nil
                     _ = await webView.evaluate(
                         UserscriptRuntime.reply(
@@ -404,7 +413,10 @@ enum UserscriptHost {
                         allowed ? "true" : "false", forKey: host, owner: UserscriptLibrary.connectOwner(record.id))
                 }
                 Diagnostics.log(
-                    .engine, "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
+                    .engine,
+                    isPrivate
+                        ? "Userscript \(record.name): \(allowed ? "allowed" : "refused") a host in a private tab"
+                        : "Userscript \(record.name): \(allowed ? "allowed" : "refused") requests to \(host)")
                 return allowed
             }
         asking[key] = question
