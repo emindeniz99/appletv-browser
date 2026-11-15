@@ -779,7 +779,9 @@ the safe area (y 60). One focus row. Leading to trailing:
   what Share is for. Its rows show only while they can work: Open in
   YouTube on a YouTube video page with the YouTube app installed, Open in
   Infuse when Infuse is installed and the page's video has an http(s)
-  address, with "Without the site's sign-in" under it. A row for an app
+  address, with "Without the site's sign-in" under it. Where Open in
+  YouTube is offered, Infuse is not: YouTube's streams most likely do not
+  play there (owner, 2026-11-15). A row for an app
   that is not installed would open nothing, so these are the one place
   Share's rows come and go. Infuse's row joins a moment after the menu
   opens, since it asks the page for its video; focus stays where it is.

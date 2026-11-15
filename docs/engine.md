@@ -4032,8 +4032,9 @@ own AVPlayerViewController
   (`canOpenURL(infuse://)`; `infuse` is in `LSApplicationQueriesSchemes`),
   Share offers Open in Infuse in its Open In group whenever Play Video has an
   http(s) address to play (the video's own, or the stream the page
-  loaded), and Can't Play This Video offers it beside OK, at the player's
-  position. The link is Infuse's documented play link
+  loaded), except on a page where it offers Open in YouTube (owner,
+  2026-11-15: YouTube's streams most likely do not play in Infuse). Can't
+  Play This Video offers it beside OK, at the player's position. The link is Infuse's documented play link
   (support.firecore.com, article 215090997, Infuse 8.4.7 and later):
   `infuse://x-callback-url/play?url=<address>&position=<whole seconds>`,
   every value percent-encoded (`InfuseLink` in BrowserCore). Only the
