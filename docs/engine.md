@@ -1761,7 +1761,7 @@ survives a relaunch (`FocusTransitions`).
 
 The page menu (design stage 5; DESIGN.md, The page menu) holds what can
 be changed about the page on screen and its site, in eleven rows: Zoom
-(smaller, the level, larger), Show or Hide Reader, Dark, Hide Distracting
+(smaller, the level, larger), Show or Hide Reader ([Reader](#reader)), Dark, Hide Distracting
 Items (Show Hidden Items once the site has some), Clear Overlays, Find on
 Page, Top and Bottom, Block Ads on This Site (with the page's blocked
 count), Request Desktop Website, Pointer Mode and Website Settings
@@ -2410,7 +2410,9 @@ for Peter Lowe's rule (audit finding 15), and `ScriptletTrust` drops `trusted-` 
 publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for; a list added by address is, once the
 TV's question was answered Allow,
-[below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
+[below](#trusted-rules-from-a-list-added-by-address)). It judges a rule by
+the scriptlet it calls once converted, read with the converter's own code
+([below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
 `ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
@@ -3087,8 +3089,22 @@ sets any value, and `trusted-replace-fetch-response` and the other
 `trusted-replace-*` change what a page's code gets. They run from the
 built-in lists whose publishers vouch for them and from My Filters; a
 catalog list its publisher does not vouch for never runs them
-(`ScriptletTrust`). A list added by address runs them only after the TV
-asked (owner, 2026-11-12):
+(`ScriptletTrust`, in BrowserBlocking). A list added by address runs them only after the TV
+asked (owner, 2026-11-12).
+
+`ScriptletTrust` reads each line that has the word "trusted" in it the way
+the conversion does: `ConverterInput`, then the converter's
+`RuleFactory.createRules`, which turns uBO's `+js()` and Adblock Plus's
+snippets into AdGuard's `//scriptlet()`, then `ScriptletParser`, the parser
+the engine reads the call with. A line goes when a call it becomes is named
+`trusted-…`, in any case, also as `ubo-trusted-…` (with or without `.js`)
+and `abp-trusted-…`; exceptions (`#@%#`, `#@#+js()`) go with their rules. A
+test of the text used to decide it, and the parser skips commas and spaces
+before the name, so `#%#//scriptlet(,'trusted-create-element', …)` ran
+from any list (docs/bugs/2026-11-15-trusted-scriptlet-comma.md). A line
+another newline splits (`\r`, U+2028) is judged as the pieces the converter
+sees. A name the bundled library would map to a trusted one without the
+word fails `ScriptletTrustTests` when the library is updated.
 
 - When the custom group converts and a list in it has trusted rules
   (counted after its includes are fetched), and the profile has no answer
@@ -3253,8 +3269,8 @@ names its world and is never moved to another:
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
-| Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
-| Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
+| Userscript with only page-safe grants (`unsafeWindow` or not, `@inject-into page` or `auto`) | page | `__wbUS_<launch token>_<id>`, page world |
+| Any other userscript (one that may send requests, read cookies or open tabs, whatever `@inject-into` says), or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
 | Extension popup and options page | its own web view in a panel | `__wbExtPage`, its main frame only |
@@ -3292,16 +3308,32 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   and `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
   later. `@noframes` is main frame only. `context-menu` never runs.
 - **World** (`UserscriptRuntime.runsInPageWorld`). `@inject-into content`
-  gives the script its own world even with `@grant none`; `@inject-into
-  page` puts it in the page's world whatever it grants. The default,
-  `auto`, follows Violentmonkey and BrownBear: the page's world for
-  `@grant none`, `unsafeWindow`, or grants that only touch the script's own
-  values, the DOM and the browser's UI (`pageSafeFunctions`: values,
-  styles, elements, menu commands, resources, notifications, tab objects);
-  its own world as soon as it asks for `GM_xmlhttpRequest`,
-  `GM_openInTab` or `GM_cookie`, which reach past the page. A script in
+  gives the script its own world even with `@grant none`. The default,
+  `auto`, and `@inject-into page` give the page's world when every
+  function the script grants only touches its own values, the DOM and the
+  browser's UI (`pageSafeFunctions`: values, styles, elements, menu
+  commands, resources, notifications, tab objects), with or without
+  `unsafeWindow`; as soon as it grants `GM_xmlhttpRequest`,
+  `GM_openInTab` or `GM_cookie`, which reach past the page, it gets its
+  own world, whatever `@inject-into` and `unsafeWindow` say. A script in
   the page's world sees the page's globals without `unsafeWindow`, and the
-  page could reach what it stores. Trusted Types (Safari 26 enforces them
+  page could reach what it stores. In its own world `unsafeWindow` is that
+  world's window: the page's document and elements, not the variables the
+  page's scripts set, as in Chrome's content scripts (Violentmonkey's
+  content mode on Chrome gives the same). WebKit has no way to hand one
+  world another's objects.
+  - Why: a script injected at document end (`document-end`,
+    `document-idle`, the default) goes in after the page's own scripts ran.
+    A page that replaced `Reflect.apply` or another built-in the runtime
+    calls is handed the handler with the script's first message, can wrap
+    the hook, and posts whatever the script was granted. With
+    `GM_xmlhttpRequest` that was a request to any host the script may
+    reach, with the user's cookies; with `GM_cookie`, the site's
+    `HttpOnly` cookies (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    Violentmonkey and Tampermonkey keep the privileged API in the
+    extension's own context for the same reason; here that context is the
+    script's own world. The install sheet says when a script that asked
+    for the page's world gets its own. Trusted Types (Safari 26 enforces them
   in the page's world only, WebKit PR 42707) apply to page-world scripts:
   on YouTube, which requires them, a page-world script that assigns
   `innerHTML` a string throws; the same script with `@inject-into content`
@@ -3411,19 +3443,35 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     the server's, else UTF-8.
 - **The page's world.** A page-world script's runtime takes its own
   references to the built-ins it calls (`Reflect.apply`, `JSON`,
-  `Object.keys`, constructors) before the page's scripts run, keeps no
-  prototype calls on its paths, and posts through the handler object it
-  found then. The app answers through a hook on `window` that cannot be
-  replaced or deleted, whose name (`__wbUSReply_<another token>_<id>`)
-  says nothing about the handler's, and that ignores any call without a
-  per-launch secret. The answer script calls it directly, never through
-  `Function.prototype`. A page can find the hook but cannot forge an
-  answer or learn the handler's name from it.
+  `Object.keys`, constructors) when it is injected and posts through the
+  handler object it found then. The app answers through a hook on
+  `window` that cannot be replaced or deleted, whose name
+  (`__wbUSReply_<another token>_<id>`) says nothing about the handler's,
+  and that ignores any call without a per-launch secret. The answer script
+  calls it directly, never through `Function.prototype`. That holds
+  against the page only for a script injected at document start, before
+  the page's scripts. One injected at document end comes after them, and a
+  page that replaced those built-ins first takes the handler, the hook and
+  the secret (the test `pageTakesTheHandlerAtDocumentEnd` does it). It can
+  then do what the script's page-safe grants allow: write its values, add
+  its menu commands and notices, read its tab objects. The app checks
+  every message against the script's grants, so nothing more.
+- **`@connect self`** is the host of the frame the message came from, as
+  WebKit reports it with the message (`WKFrameInfo`, its request's address
+  or else its security origin), never an address in the message: a page
+  holding a handler could name any site there
+  (docs/bugs/2026-11-15-connect-self-from-message.md).
 - **Installing.** A main-frame load of a `.user.js` address is cancelled
   and the install sheet opens (one at a time; the same address again within
   10 s of closing it is ignored), whether typed, clicked or sent from the
   phone remote; an `appletvbrowser://open` link to one opens the sheet
-  without a tab. The sheet's rows all take focus, so the remote can scroll
+  without a tab. Focus lands on Cancel, since a page can open the sheet
+  by loading the address (the extension sheet too). A script that takes an
+  installed one's place by name and namespace alone, from another address,
+  a file or the phone's editor, is flagged in the sheet; it keeps the old
+  one's stored values, but not the hosts the user let it reach or its
+  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
+  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,
@@ -5406,8 +5454,121 @@ contrast, and the page stayed 1,920 pixels wide.
 Limits: text in frames gets WebKit's minimum but not the script's size,
 weight or colours; an element whose page script changes its class keeps
 the size it was given; the script reads each element once, so text the
-page later restyles is not read again; the Reader view gets the choices
-too.
+page later restyles is not read again. Reader's article sits in a shadow
+root the script does not enter: Reader has a text size of its own
+([Reader](#reader)).
+
+## Reader
+
+Reader shows the page's article as a clean page: its title, byline, text
+and pictures, in the app's type, in a column about 70 letters wide, centred
+(owner, 2026-11-15; C49). The article comes from Mozilla's Readability
+0.6.0 ([`Browser/Resources/Readability`](../Browser/Resources/Readability/README.md),
+Apache-2.0), run as a page script in WebKit's default client world, where
+the page can neither see it nor forge its answers.
+
+- **When it is offered.** After each load, and again 1.5 s later for pages
+  that build their article late, `isProbablyReaderable` decides whether the
+  page has an article (`BrowserTab.checkReaderable`). The page menu's second
+  row is Show Reader then, Hide Reader while Reader shows, and Show Reader
+  dimmed in its place otherwise (`ReaderOffer.row`). Opening the menu asks
+  again.
+- **Drawn over the page, in the same web view.** `ReaderScript.show` runs
+  `Readability` on a copy of the document, cleans the article (no scripts,
+  frames, forms, styles or event handlers), and puts it in an open shadow
+  root on a `<wb-reader>` element at the end of `<html>`. A style sheet
+  hides the page's `<body>` and anything else under the root, so the page
+  keeps its scripts, its state and its scroll position underneath. The page
+  cannot restyle the article, and smart focus reaches its links through the
+  shadow root as on any page (`PageFunctions.linkTargets`). A page that
+  removes the element while Reader shows gets it back (a `MutationObserver`).
+  The page's media rests while Reader shows (`MediaSuspension.reader`).
+- **Back and Hide Reader** take the element away and scroll the page back to
+  where it was (`ReaderScript.hide`). No load, no history entry: Back on a
+  tab's first page closes Reader first. Reload under Reader reloads the page
+  from the page's place. A new document ends Reader.
+- **Why not a document of its own.** Until this change Reader loaded a
+  reader document into the web view (`loadHTMLString`), and Hide Reader
+  loaded the page again from the network, at its top. A second web view per
+  tab, as Safari keeps, would have meant moving smart focus, scrolling and
+  the pointer between two views.
+- **Its look.** Settings keeps Reader's look (`settings.readerTheme`:
+  Automatic, Light, Sepia, Grey, Dark) and text size
+  (`settings.readerTextSize`, 70% to 200%) for the profile; private tabs
+  keep theirs in memory (`PrivateSession.readerAppearance`). Automatic is
+  Dark where Dark Pages would darken the page or the app is drawn Dark, else
+  Light (`ReaderTheme.resolved`), and follows a change of either at once.
+  The colours are the article page's own (`ReaderTheme.palette`), held by
+  `ReaderTests` to 7:1 for the text and 4.5:1 for bylines, captions, links
+  and the paragraph Read Aloud marks, under every accent. Sizes are the
+  app's text styles in points (`ReaderStyle.css`): Headline for the text,
+  Title 2 for the title, never under Caption 2, times the text size and
+  Larger Text. A point is measured on the page (`--wb-pt`, the page's width
+  in CSS pixels over the screen's in points, through the root's CSS zoom),
+  since a page is drawn larger than its pixels by the site's zoom and by its
+  own viewport: Wikipedia lays out at 1,120 pixels over 1,920 points, and
+  its article came out 1.7 times too large while Reader divided by the zoom
+  alone (`ReaderTests`).
+- **The page menu in Reader.** Zoom steps Reader's text size (the level
+  reads "Reader"), Read Aloud joins under Reader, Theme takes Dark's place
+  with Automatic (naming what it gives), Light, Sepia, Grey and Dark, and
+  Hide Distracting Items, Clear Overlays and Find are dimmed: they act on
+  the page under the article (`PageMenu.rows(inReader:)`). Identifiers:
+  `page.readAloud`, `page.readerTheme`, `page.readerTheme.<theme>`.
+- **Use Reader Automatically** (Website Settings > Reading; Default Off, as
+  in Safari): the site's articles open in Reader once they load, and the
+  article on screen opens when the choice is turned on. After Hide Reader
+  the page stays out of Reader until another page loads
+  (`ReaderOffer.opensAutomatically`). The choice is `rd` in the site's
+  record; the phone's Websites list names it.
+
+### Read Aloud
+
+Read Aloud reads the Reader article with the system's voices
+(`ReadAloudPlayer`, `AVSpeechSynthesizer`), one utterance per heading,
+paragraph, list item, quotation or caption (`ReaderScript.paragraphs`),
+with the viewer's Spoken Content settings where tvOS has them
+(`prefersAssistiveTechnologySettings`). The block being read gets the
+accent's wash and scrolls into view when it is not on screen in full
+(`ReaderScript.mark`).
+
+- **The language** is the page's `lang` unless the system's language
+  detector is at least 90% sure of another one in the text; with no `lang`,
+  the detector's; else the app's (`ReadAloudVoice.language`). Pages built
+  from a template often keep `lang="en"` over another language.
+- **The voice** is one for that language and region, then that language in
+  the viewer's region, then any region, the better quality first
+  (`ReadAloudVoice.choose`). With no voice for the language it does not read
+  and says "This Apple TV has no voice for Turkish": an English voice reads
+  Turkish as noise.
+- **It stops** when Reader closes, the tab shows another page, another tab
+  is shown or the tab closes. The synthesizer keeps its own audio session
+  (`usesApplicationAudioSession = false`), so the page media's session,
+  which the app lets go when the page stops playing, never cuts it off.
+- **Play/Pause** pauses and resumes it while it is on (reading or paused),
+  and two presses within half a second raise the toolbar with the reading
+  as it was (`ReadAloudPress`, `BrowserViewController.handleReadAloudPlayPause`).
+  Reason: on the TV Play/Pause pauses whatever is playing, in every audio
+  app and over a video in the page, where tvOS takes the press and the app
+  already raises the toolbar on two presses (`MediaDoublePress`). Read
+  Aloud is something playing, so it gets the same press; the toolbar stays
+  two presses away, as it is over page media, and Up at the page's top
+  still raises it. With Read Aloud off, Play/Pause is the toolbar's cycle.
+  The page menu's row (Read Aloud, Pause Reading, Resume Reading) does the
+  same as one press.
+
+In the simulator (tvOS 27.2, 2026-11-15), `/reader` from the test server:
+Readability offered Reader on the article and not on `/find`; Reader drew
+the title, byline, text, picture and caption without the page's bars,
+navigation, advertisements and related links; Back put the page back at
+`scrolled 2460` with no reload; Automatic was Dark with Dark Pages on and
+the TV in Light; Sepia changed the page at once; the system's English
+voice read it, marking each block in turn; Play/Pause paused and resumed,
+and two presses raised the toolbar with the reading as it was. `/reader?lang=tr`
+was read with the Turkish voice (`Read Aloud: 17 blocks in tr, voice
+tr-TR`). On en.wikipedia.org (Lighthouse) and a BBC News article Reader
+showed the title, byline, text and pictures without the sites' menus,
+banners and related links.
 
 ## Scroll position
 

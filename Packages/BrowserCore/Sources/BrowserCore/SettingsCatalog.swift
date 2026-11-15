@@ -123,6 +123,10 @@ public enum SettingsCatalog {
         "settings.playerChoices":
             "What the native player learned (languages, speeds), not a choice: Clear History empties it.",
         "settings.searchEngines": "The engines' list: the description's engines, changed with `engine` commands.",
+        "settings.readerTheme":
+            "Reader's look: not on the Settings screen; the page menu's Theme sets it while Reader shows.",
+        "settings.readerTextSize":
+            "Reader's text size: not on the Settings screen; the page menu's Zoom row sets it while Reader shows.",
     ]
 
     /// The Settings screen's rows (accessibility identifiers after `settings.`) that are not a

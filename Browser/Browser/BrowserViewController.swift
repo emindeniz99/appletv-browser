@@ -240,6 +240,10 @@ final class BrowserViewController: UIViewController {
     /// session got the last press.
     private var mediaDoublePress = MediaDoublePress()
     private weak var mediaSessionTab: BrowserTab?
+    /// Read Aloud in Reader (`ReadAloudPlayer`), and what Play/Pause does while it is on
+    /// (`ReadAloudPress`).
+    private let readAloud = ReadAloudPlayer()
+    private var readAloudPress = ReadAloudPress()
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -442,9 +446,12 @@ final class BrowserViewController: UIViewController {
 
         tabManager.tabDelegate = self
         tabManager.onClose = { [weak self] tab in
-            guard let self, tab === self.nativePlayerTab else { return }
+            guard let self else { return }
+            if tab === self.readAloud.tab { self.readAloud.stop() }
+            guard tab === self.nativePlayerTab else { return }
             self.nativePlayer?.handle(.ownerTabClosed)
         }
+        readAloud.onChange = { [weak self] in self?.refreshMenu() }
         observe(
             { [tabManager] in tabManager.selectedID },
             onChange: { [weak self] _ in self?.displaySelectedTab() })
@@ -462,6 +469,8 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.grabIconColor = theme.labelUIColor
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
+                // The paragraph Read Aloud marks is washed in the accent.
+                for tab in self?.tabManager.tabs ?? [] { tab.restyleReader() }
             })
         observe(
             { [settings] in settings.touchSurface }, skipFirst: true,
@@ -877,6 +886,8 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             if isPicking { stopElementPicker(in: observedTab) }
+            // Read Aloud reads the article on screen; another tab shown ends it.
+            if readAloud.tab != nil, readAloud.tab !== tab { readAloud.stop() }
             // A page left full screen goes back into its tab.
             observedTab?.webView?.exitFullscreen()
             observedTab = tab
@@ -1273,11 +1284,33 @@ final class BrowserViewController: UIViewController {
             performPlayPauseHold()
             return
         }
+        if handleReadAloudPlayPause() { return }
         if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
             Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
             mediaSessionTab?.undoMediaSessionCommand(first)
         }
         handlePlayPause()
+    }
+
+    /// Play/Pause while Read Aloud is on in the tab on screen, with nothing over the page but the
+    /// toolbar: it pauses or resumes the reading, as it does a video playing in the page; the second
+    /// of two presses within half a second puts the reading back as it was and takes the Play/Pause
+    /// cycle's next step, as two presses over page media do (`ReadAloudPress`). True when it handled
+    /// the press.
+    private func handleReadAloudPlayPause() -> Bool {
+        guard readAloud.state != .off, let tab = currentTab, readAloud.tab === tab, presentedViewController == nil
+        else { return false }
+        cancelGrab()
+        switch readAloudPress.press(at: CACurrentMediaTime()) {
+        case .toggle:
+            PressLog.note("Play/Pause tap: Read Aloud \(readAloud.state == .reading ? "pauses" : "resumes")")
+            readAloud.toggle()
+        case .undoAndToolbar:
+            PressLog.note("Play/Pause twice over Read Aloud: the toolbar, the reading as it was")
+            readAloud.toggle()
+            stepPlayPauseCycle()
+        }
+        return true
     }
 
     private func stepPlayPauseCycle() {
@@ -3148,7 +3181,16 @@ final class BrowserViewController: UIViewController {
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
-        if !isDocument { scanPageOffers(for: tab) }
+        // Over the PDF reader the web page's offers and its article do not apply.
+        guard !isDocument else { return }
+        scanPageOffers(for: tab)
+        // A page that built its article since it loaded gets Show Reader now.
+        if !tab.isReaderActive {
+            Task {
+                let was = tab.isReaderable
+                if await tab.checkReaderable() != was, tab === currentTab { refreshMenu() }
+            }
+        }
     }
 
     /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
@@ -3269,6 +3311,7 @@ final class BrowserViewController: UIViewController {
         let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
         let fallbackAgent = model?.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
         let agent = model?.preferences.requestAs ?? fallbackAgent ?? settings.userAgentMode
+        let reader = settings.readerAppearance(isPrivate: tab.isPrivate)
         return PageMenuState(
             site: model?.site ?? "",
             isPrivate: tab.isPrivate,
@@ -3276,6 +3319,13 @@ final class BrowserViewController: UIViewController {
                 page: tab.zoom, site: settings.siteZoom(for: tab.url, isPrivate: tab.isPrivate),
                 defaultZoom: settings.defaultZoom),
             isReaderActive: tab.isReaderActive,
+            reader: ReaderOffer.row(isActive: tab.isReaderActive, isReaderable: tab.isReaderable),
+            readAloud: readAloud.tab === tab ? readAloud.state : .off,
+            readerTheme: reader.theme,
+            readerThemeShown: reader.theme.resolved(
+                pageIsDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
+                appearance: BrowserSettings.appearance),
+            readerTextSize: reader.textSize,
             isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             darkChoice: model?.preferences.dark,
             darkFallback: model?.inherited.darkPages(settings: settings.darkPages) ?? settings.darkPages,
@@ -3583,9 +3633,19 @@ final class BrowserViewController: UIViewController {
                 ))
         case .reader:
             Task {
-                if await !tab.toggleReader() { toast.show(String(localized: "Reader isn't available for this page")) }
+                if tab.isReaderActive {
+                    await tab.hideReader(byViewer: true)
+                } else if await !tab.showReader() {
+                    toast.show(String(localized: "Reader isn't available for this page"))
+                }
                 refreshMenu()
             }
+        case .readAloud:
+            toggleReadAloud(in: tab)
+        case .readerTheme(let theme):
+            var look = settings.readerAppearance(isPrivate: tab.isPrivate)
+            look.theme = theme
+            setReaderAppearance(look, from: tab)
         case .playVideo:
             playPageVideo(in: tab, at: nil)
         case .scrollToTop:
@@ -3614,6 +3674,8 @@ final class BrowserViewController: UIViewController {
                 default: toast.show(String(localized: "Click a text field first"))
                 }
             }
+        case .zoomIn where tab.isReaderActive, .zoomOut where tab.isReaderActive, .zoomReset where tab.isReaderActive:
+            stepReaderTextSize(action, in: tab)
         case .zoomIn:
             if let next = ZoomSteps.step(from: tab.zoom, direction: 1) { tab.applyZoom(next) }
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
@@ -3739,6 +3801,47 @@ final class BrowserViewController: UIViewController {
         if reloads { reloadForSiteChange(tab) }
     }
 
+    // MARK: Reader
+
+    /// Read Aloud's row: starts reading the article on screen, or pauses or resumes it.
+    private func toggleReadAloud(in tab: BrowserTab) {
+        guard readAloud.tab === tab, readAloud.state != .off else {
+            Task {
+                switch await readAloud.start(in: tab) {
+                case .started:
+                    readAloudPress = ReadAloudPress()
+                case .nothingToRead:
+                    toast.show(String(localized: "There's nothing to read on this page"))
+                case .noVoice(let language):
+                    let name = Locale.current.localizedString(forIdentifier: language) ?? language
+                    toast.show(String(localized: "This Apple TV has no voice for \(name)"))
+                }
+            }
+            return
+        }
+        readAloud.toggle()
+    }
+
+    /// The Zoom row while Reader shows: Reader's own text size, larger, smaller or back to 100%,
+    /// for every Reader (private tabs' in memory).
+    private func stepReaderTextSize(_ action: BrowserAction, in tab: BrowserTab) {
+        var look = settings.readerAppearance(isPrivate: tab.isPrivate)
+        switch action {
+        case .zoomIn: look.textSize = ReaderTextSize.step(from: look.textSize, direction: 1) ?? look.textSize
+        case .zoomOut: look.textSize = ReaderTextSize.step(from: look.textSize, direction: -1) ?? look.textSize
+        default: look.textSize = ReaderTextSize.standard
+        }
+        setReaderAppearance(look, from: tab)
+        toast.show(String(localized: "Text Size \(look.textSize)%"))
+    }
+
+    /// Reader's new look or text size, for the tab's kind (normal tabs in the profile, private tabs
+    /// in memory): every Reader of that kind on screen or behind follows.
+    private func setReaderAppearance(_ look: ReaderAppearance, from tab: BrowserTab) {
+        settings.setReaderAppearance(look, isPrivate: tab.isPrivate)
+        for other in tabManager.tabs where other.isPrivate == tab.isPrivate { other.restyleReader() }
+    }
+
     /// Dark in the page menu: Default, Off, On or Automatic for the page's site (This Site > Dark
     /// Pages; in a private tab for private tabs only, in memory), through Website Settings' model.
     /// Every open tab on the site follows at once.
@@ -3747,6 +3850,7 @@ final class BrowserViewController: UIViewController {
         model.set(\.dark, to: choice)
         for other in tabManager.tabs {
             other.applyDarkPages(settings.isDarkPages(for: other.url, isPrivate: other.isPrivate))
+            other.restyleReader()
         }
         let name = settings.darkPages(for: tab.url, isPrivate: tab.isPrivate).localizedName
         toast.show(String(localized: "Dark Pages: \(name)"))
@@ -3761,6 +3865,8 @@ final class BrowserViewController: UIViewController {
         for tab in tabManager.tabs where settings.darkPages(for: tab.url, isPrivate: tab.isPrivate) == .automatic {
             tab.applyDarkPages(settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate))
         }
+        // Reader's Automatic follows the appearance too.
+        for tab in tabManager.tabs { tab.restyleReader() }
         refreshMenu()
     }
 
@@ -4458,6 +4564,8 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {
+        // Reader closed (Hide Reader, Back, a new page): its reading ends with it.
+        if tab === readAloud.tab, !tab.isReaderActive { readAloud.stop() }
         // A tab's newest page reaches the saved session soon, not only when tabs change.
         tabManager.scheduleSave()
         // A New Tab that has a page now is no longer its opener's (`TabOpeners`).

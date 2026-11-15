@@ -1808,6 +1808,16 @@
         }
       }
     },
+    "Automatic (%@)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik (%@)"
+          }
+        }
+      }
+    },
     "Automatic Redirects" : {
       "localizations" : {
         "tr" : {
@@ -3675,6 +3685,26 @@
         }
       }
     },
+    "For Reader in private tabs, until they are closed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel sekmelerdeki Okuyucu için, sekmeler kapanana kadar."
+          }
+        }
+      }
+    },
+    "For Reader on every site. Automatic is Dark with Dark Pages or when the Apple TV is in Dark." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her sitedeki Okuyucu için. Otomatik, Koyu Sayfalar açıkken ya da Apple TV Koyu görünümdeyken Koyu olur."
+          }
+        }
+      }
+    },
     "For example https://www.example.com/search?q=%@" : {
       "localizations" : {
         "tr" : {
@@ -4007,6 +4037,16 @@
         }
       }
     },
+    "Goes back to 100%" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%100'e döner"
+          }
+        }
+      }
+    },
     "Goes back to Default Page Zoom" : {
       "localizations" : {
         "tr" : {
@@ -4024,6 +4064,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altın"
+          }
+        }
+      }
+    },
+    "Grey" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gri"
           }
         }
       }
@@ -4514,6 +4564,16 @@
         }
       }
     },
+    "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın betikleri arasında çalışmak istiyor, ama istek de gönderebilir, çerezleri okuyabilir veya sekme açabilir; bu yüzden kendi alanında çalışır: sayfanın öğelerini görür, sayfanın kendi değişkenlerini görmez."
+          }
+        }
+      }
+    },
     "It contains a file outside its folder (%@)." : {
       "localizations" : {
         "tr" : {
@@ -4761,6 +4821,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tıklamaları Geçir"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık"
           }
         }
       }
@@ -5932,6 +6002,16 @@
         }
       }
     },
+    "Opens the site's articles in Reader as they load. Hide Reader shows the page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin yazılarını yüklenirken Okuyucu'da açar. Okuyucuyu Gizle sayfayı gösterir."
+          }
+        }
+      }
+    },
     "Opens this profile again with what changed on another Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -6208,6 +6288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola"
+          }
+        }
+      }
+    },
+    "Pause Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okumayı Duraklat"
           }
         }
       }
@@ -6652,6 +6742,26 @@
         }
       }
     },
+    "Read Aloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Oku"
+          }
+        }
+      }
+    },
+    "Reader" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucu"
+          }
+        }
+      }
+    },
     "Reader isn't available for this page" : {
       "localizations" : {
         "tr" : {
@@ -6984,6 +7094,16 @@
         }
       }
     },
+    "Replaces version %@, which came from somewhere else: %@. Its stored data stays; the sites you let it reach and its private-tab switch do not." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir yerden gelmiş %1$@ sürümünün yerini alır: %2$@. Sakladığı veriler kalır; erişmesine izin verdiğiniz siteler ve gizli sekme anahtarı kalmaz."
+          }
+        }
+      }
+    },
     "Replaces version %@. Its settings and stored data stay." : {
       "localizations" : {
         "tr" : {
@@ -7081,6 +7201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yedekten geri yüklendi"
+          }
+        }
+      }
+    },
+    "Resume Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okumayı Sürdür"
           }
         }
       }
@@ -7472,6 +7602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld telefona gönderildi"
+          }
+        }
+      }
+    },
+    "Sepia" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sepya"
           }
         }
       }
@@ -8159,6 +8299,16 @@
         }
       }
     },
+    "Text Size %lld%%" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu %%%lld"
+          }
+        }
+      }
+    },
     "Text drawn smaller than this grows to it." : {
       "localizations" : {
         "tr" : {
@@ -8619,6 +8769,16 @@
         }
       }
     },
+    "Theme" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        }
+      }
+    },
     "There is no room for another list." : {
       "localizations" : {
         "tr" : {
@@ -8669,12 +8829,32 @@
         }
       }
     },
+    "There's nothing to read on this page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfada okunacak bir şey yok"
+          }
+        }
+      }
+    },
     "Thickens thin text and darkens faint text." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnce yazıları kalınlaştırır, soluk yazıları koyulaştırır."
+          }
+        }
+      }
+    },
+    "This Apple TV has no voice for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de %@ için ses yok"
           }
         }
       }
@@ -9338,6 +9518,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sürümüne güncelle"
+          }
+        }
+      }
+    },
+    "Use Reader Automatically" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucuyu Otomatik Kullan"
           }
         }
       }

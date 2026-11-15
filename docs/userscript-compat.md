@@ -98,3 +98,17 @@ policy.
 - YouTube Center's one `@resource` answers 404; it used to stop the install.
 - AdsBypasser reads `this.unsafeWindow`; RU AdList calls Firefox's
   `cloneInto`. Both are provided now (`c67cfd6`).
+
+## Since the world rule changed (2026-11-15)
+
+A script that grants `GM_xmlhttpRequest`, `GM_cookie` or `GM_openInTab`
+now runs in its own world even when it grants `unsafeWindow` or says
+`@inject-into page`
+([`docs/bugs/2026-11-15-page-takes-userscript-bridge.md`](bugs/2026-11-15-page-takes-userscript-bridge.md)).
+There `unsafeWindow` reaches the page's document but not the variables
+the page's own scripts set. The table above was measured before that
+change and has not been measured again: the corpus is fetched from Greasy
+Fork, and that check ran with local pages only. A row whose script
+grants `unsafeWindow` with one of those functions and reads the page's
+variables through it may now do less. The local checks that did run are in
+[`roadmap/done/2026-11-15-injected-code-trust.md`](roadmap/done/2026-11-15-injected-code-trust.md).

@@ -834,7 +834,9 @@ repository's real address is set, or the local one wins.
 
 The server serves a sample userscript (`/userscripts/sample.user.js`, its
 `@require` and its `@updateURL`; `/userscripts/bump` publishes a new
-version), a `@grant none` one (`/userscripts/page.user.js`) and a sample
+version), a `@grant none` one (`/userscripts/page.user.js`), one that grants
+`unsafeWindow` with `GM_xmlhttpRequest` (`/userscripts/unsafe.user.js`, for
+`/userscripts/unsafe`) and a sample
 extension (`/extension/sample.crx`, the same files as `/extension/sample.zip`),
 each built so that what it can and cannot reach shows up in the server log
 as `/beacon?us=…` and `/beacon?ext=…` lines ([`test-pages.md`](test-pages.md),
@@ -842,7 +844,8 @@ rows 20 to 24). Opening an address deep-links straight to the install sheet:
 
 ```bash
 xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8400%2Fextension%2Fsample.crx"
-axe key 40 --udid <sim-udid>    # Install has focus
+axe key 82 --udid <sim-udid>    # Cancel has focus; Up moves to Install
+axe key 40 --udid <sim-udid>    # Select
 ```
 
 For Dark Reader, download its release zip once (outside the repository),

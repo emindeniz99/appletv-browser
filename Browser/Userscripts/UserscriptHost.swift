@@ -125,6 +125,12 @@ enum UserscriptHost {
         asking = [:]
     }
 
+    /// The hosts answered for a script in private tabs this run, for a script that another from
+    /// somewhere else replaced (`UserscriptLibrary.install`).
+    static func forgetAnswers(_ id: String) {
+        privateAnswers[id] = nil
+    }
+
     /// Everything kept in memory for a script that was deleted.
     static func forget(_ id: String) {
         privateValues[UserscriptLibrary.owner(id)] = nil
@@ -142,7 +148,7 @@ enum UserscriptHost {
 
     static func handle(_ body: Any, handler: String, from frame: WebKitFrameInfo, in webView: BrowserWebView) {
         guard let (record, script) = UserscriptLibrary.shared.script(forHandler: handler),
-            let message = UserscriptMessage(body: body)
+            let message = UserscriptMessage(body: body, page: frame.documentURL)
         else { return }
         let granted = Set(script.metadata.grantedFunctions)
         let owner = UserscriptLibrary.owner(record.id)

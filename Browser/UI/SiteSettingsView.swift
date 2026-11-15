@@ -316,6 +316,12 @@ struct SiteSettingsForm: View {
     private var readingSection: some View {
         Section {
             ChoiceRow(
+                "Use Reader Automatically", selection: preference(\.reader),
+                choices: onOffChoices(fallback: inherited.usesReaderAutomatically), about: About.readerAutomatically
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.reader")
+            ChoiceRow(
                 "Minimum Font Size", selection: preference(\.minimumFontSize),
                 choices: ReadingChoices.minimumFontSizes(fallback: inheritedReading.minimumFontSize),
                 about: About.minimumFontSize
@@ -604,6 +610,7 @@ struct WebsiteSettingsView: View {
         case .videoStart: String(localized: "When You Start a Video")
         case .clickThrough: String(localized: "Let Clicks Through")
         case .redirects: String(localized: "Automatic Redirects")
+        case .reader: String(localized: "Use Reader Automatically")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")
