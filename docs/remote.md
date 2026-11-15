@@ -1701,6 +1701,24 @@ controls (as the old menu's TABS did) leads that row. A tap sends `ctl` with the
 `screen-changed` and presses nothing. The press is `accessibilityActivate()`
 on the element, as for agent access; focus does not move.
 
+The list holds what is on screen and what is scrolled out of a scroll view
+that is on screen: every All Tabs card, however long the grid, and the start
+page's shelves below the fold. The phone has no arrows to scroll with, so a
+card it could not list was a card it could not press
+([bug](bugs/2026-11-14-held-menu-rows-missing.md)). A press and a card's
+actions need no scrolling, and focus stays where it is. Anything else off
+screen (a toolbar moved out of view) is left out
+(`AgentSnapshot.Element.isReachable`). The walk finds an element's scroll views
+through its `accessibilityContainer` chain (for SwiftUI a group, then
+`HostingScrollView`). An element in a scroll view is read by the part of it in
+view, so a card scrolled half under All Tabs' header is not read as beside the
+header; one scrolled out goes with that scroll view's content, before what is
+in view when it lies above or to the left, after when below or to the right
+(`RemoteScreen.readingOrder`, tested). Only laid-out views are listed: a lazy
+list (Settings' rows, Bookmarks' grid, the sidebar's list) has no element for a
+row it has not made. The list stops at 200 rows (`RemoteScreen.maxControls`),
+about 48 cards with their action rows, after the header's controls.
+
 A control that deletes or forgets something carries `x: true`, and the
 phone shows it in red; one that only stops something, such as Turn Off,
 does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessibility property,

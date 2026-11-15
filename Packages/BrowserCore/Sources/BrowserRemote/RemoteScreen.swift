@@ -183,24 +183,60 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
     /// Rows top to bottom, each left to right. A row is what shares at least half the height of
     /// the shorter of two elements, so a section's header beside a row of tall thumbnails (the
     /// menu) comes before them, and a header above a list (Settings) before the list.
+    ///
+    /// Inside a scroll view an element is read by the part of it in view, so a card scrolled half
+    /// under All Tabs' header is not read as beside the header. An element scrolled out of view
+    /// goes with the content of the scroll view it left: before what is in view of it when it lies
+    /// above or to the left, after when below or to the right (`Element.scrolledOutOf`).
     static func readingOrder(_ indices: [Int], in elements: [AgentSnapshot.Element]) -> [Int] {
-        var rows: [(top: Int, bottom: Int, members: [Int])] = []
-        for index in indices.sorted(by: { elements[$0].frame.y < elements[$1].frame.y }) {
-            let frame = elements[index].frame
-            let (top, bottom) = (frame.y, frame.y + frame.height)
-            let row = rows.indices.last { row in
-                let shared = min(rows[row].bottom, bottom) - max(rows[row].top, top)
-                return shared > 0 && shared * 2 >= min(frame.height, rows[row].bottom - rows[row].top)
-            }
-            if let row {
-                rows[row].members.append(index)
-                rows[row].top = min(rows[row].top, top)
-                rows[row].bottom = max(rows[row].bottom, bottom)
+        var inView: [Int] = []
+        var away: [(index: Int, viewport: AgentSnapshot.Frame)] = []
+        for index in indices {
+            if let viewport = elements[index].scrolledOutOf {
+                away.append((index, viewport))
             } else {
-                rows.append((top, bottom, [index]))
+                inView.append(index)
             }
         }
-        return rows.flatMap { row in row.members.sorted { elements[$0].frame.x < elements[$1].frame.x } }
+        var order = rows(inView) { element in element.viewports.reduce(element.frame) { $0.clipped(to: $1) } }
+        var viewports: [AgentSnapshot.Frame] = []
+        for entry in away where !viewports.contains(entry.viewport) { viewports.append(entry.viewport) }
+        for viewport in viewports {
+            let left = away.filter { $0.viewport == viewport }.map(\.index)
+            let after = left.filter {
+                let frame = elements[$0].frame
+                return frame.y >= viewport.y + viewport.height || frame.x >= viewport.x + viewport.width
+            }
+            let before = left.filter { !after.contains($0) }
+            let shown = order.indices.filter { elements[order[$0]].viewports.contains(viewport) }
+            guard let first = shown.first, let last = shown.last else {
+                order += rows(before) { $0.frame } + rows(after) { $0.frame }
+                continue
+            }
+            order.insert(contentsOf: rows(after) { $0.frame }, at: last + 1)
+            order.insert(contentsOf: rows(before) { $0.frame }, at: first)
+        }
+        return order
+
+        func rows(_ indices: [Int], by frameOf: (AgentSnapshot.Element) -> AgentSnapshot.Frame) -> [Int] {
+            var rows: [(top: Int, bottom: Int, members: [(index: Int, x: Int)])] = []
+            let framed = indices.map { (index: $0, frame: frameOf(elements[$0])) }
+            for (index, frame) in framed.sorted(by: { $0.frame.y < $1.frame.y }) {
+                let (top, bottom) = (frame.y, frame.y + frame.height)
+                let row = rows.indices.last { row in
+                    let shared = min(rows[row].bottom, bottom) - max(rows[row].top, top)
+                    return shared > 0 && shared * 2 >= min(frame.height, rows[row].bottom - rows[row].top)
+                }
+                if let row {
+                    rows[row].members.append((index, frame.x))
+                    rows[row].top = min(rows[row].top, top)
+                    rows[row].bottom = max(rows[row].bottom, bottom)
+                } else {
+                    rows.append((top, bottom, [(index, frame.x)]))
+                }
+            }
+            return rows.flatMap { row in row.members.sorted { $0.x < $1.x }.map(\.index) }
+        }
     }
 
     private static func control(

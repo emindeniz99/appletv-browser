@@ -195,7 +195,14 @@ enum AgentInspector {
             if frame.isEmpty, let view = object as? UIView, let window = view.window {
                 frame = view.convert(view.bounds, to: window)
             }
-            guard !frame.isEmpty, frame.intersects(screen) else { return }
+            guard !frame.isEmpty else { return }
+            let placed = Self.frame(frame)
+            // On screen, or scrolled out of a scroll view that is: an All Tabs card far down the
+            // grid is listed too, since the phone has no arrows to scroll with
+            // (docs/bugs/2026-11-14-held-menu-rows-missing.md).
+            let viewports = Self.viewports(of: object)
+            guard AgentSnapshot.Element(frame: placed, viewports: viewports).isReachable(on: Self.frame(screen))
+            else { return }
             let identifier = Self.identifier(of: object)
             let label = Self.label(of: object)
             // A navigation title arrives as a header with nothing to read or press.
@@ -218,10 +225,33 @@ enum AgentInspector {
                 AgentSnapshot.Element(
                     identifier: identifier, label: label,
                     value: object.accessibilityValue, hint: object.accessibilityHint, traits: mapped,
-                    frame: AgentSnapshot.Frame(
-                        x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
-                    actions: (object.accessibilityCustomActions ?? []).map(\.name)))
+                    frame: placed, actions: (object.accessibilityCustomActions ?? []).map(\.name),
+                    viewports: viewports))
             objects.append(object)
+        }
+
+        private static func frame(_ rect: CGRect) -> AgentSnapshot.Frame {
+            AgentSnapshot.Frame(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
+        }
+
+        /// The visible part of each scroll view `object` lies in, in screen points, outermost first.
+        /// SwiftUI's elements name their container (`accessibilityContainer`: a group, then the
+        /// scroll view's `HostingScrollView`, then the hosting view, in the tvOS 27.2 simulator); a
+        /// view without one goes by its superview.
+        private static func viewports(of object: NSObject) -> [AgentSnapshot.Frame] {
+            let selector = NSSelectorFromString("accessibilityContainer")
+            var found: [AgentSnapshot.Frame] = []
+            var next: NSObject? = object
+            for _ in 0..<60 {
+                guard let current = next else { break }
+                if current !== object, let scroll = current as? UIScrollView, let window = scroll.window {
+                    found.insert(frame(scroll.convert(scroll.bounds, to: window)), at: 0)
+                }
+                let container =
+                    current.responds(to: selector) ? current.perform(selector)?.takeUnretainedValue() as? NSObject : nil
+                next = container ?? (current as? UIView)?.superview
+            }
+            return found
         }
 
         private static func identifier(of object: NSObject) -> String? {

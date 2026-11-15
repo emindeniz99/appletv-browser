@@ -97,10 +97,16 @@ public struct AgentSnapshot: Sendable, Equatable {
         /// menu offers (Close Tab on an All Tabs card), as VoiceOver lists them. A phone cannot hold
         /// Select, so it lists and presses these instead (`RemoteScreen.listing`).
         public var actions: [String]
+        /// The visible part of each scroll view the element lies in, in screen points, outermost
+        /// first. An element scrolled out of its scroll view (an All Tabs card far down the grid)
+        /// is still listed and placed with that scroll view's content (`isReachable`,
+        /// `RemoteScreen.readingOrder`).
+        public var viewports: [Frame]
 
         public init(
             identifier: String? = nil, label: String? = nil, value: String? = nil, hint: String? = nil,
-            traits: Set<Trait> = [], frame: Frame, isFocused: Bool = false, actions: [String] = []
+            traits: Set<Trait> = [], frame: Frame, isFocused: Bool = false, actions: [String] = [],
+            viewports: [Frame] = []
         ) {
             self.identifier = identifier
             self.label = label
@@ -110,6 +116,22 @@ public struct AgentSnapshot: Sendable, Equatable {
             self.frame = frame
             self.isFocused = isFocused
             self.actions = actions
+            self.viewports = viewports
+        }
+
+        /// On `screen`, or scrolled out of a scroll view that is: a press reaches it all the same
+        /// (`accessibilityActivate` and the custom actions need no scrolling), and the phone, which
+        /// has no arrows to scroll with, can reach it only from the list. Anything else off screen
+        /// (a toolbar moved out of view) is not on the screen at all.
+        public func isReachable(on screen: Frame) -> Bool {
+            frame.intersection(screen) > 0 || viewports.first.map { $0.intersection(screen) > 0 } == true
+        }
+
+        /// The innermost scroll view this element is scrolled out of: the one whose visible part
+        /// does not hold its centre. Nil while it is in view.
+        var scrolledOutOf: Frame? {
+            let (x, y) = (frame.x + frame.width / 2, frame.y + frame.height / 2)
+            return viewports.last { !(($0.x..<$0.x + $0.width).contains(x) && ($0.y..<$0.y + $0.height).contains(y)) }
         }
 
         /// The TV's own question that only the Siri Remote answers ("Allow a new phone?"): its
@@ -228,6 +250,16 @@ public struct AgentSnapshot: Sendable, Equatable {
             let width = min(x + self.width, other.x + other.width) - max(x, other.x)
             let height = min(y + self.height, other.y + other.height) - max(y, other.y)
             return width > 0 && height > 0 ? width * height : 0
+        }
+
+        /// The part of this frame inside `other`; this frame when they do not overlap.
+        func clipped(to other: Frame) -> Frame {
+            guard intersection(other) > 0 else { return self }
+            let left = max(x, other.x)
+            let top = max(y, other.y)
+            return Frame(
+                x: Double(left), y: Double(top), width: Double(min(x + width, other.x + other.width) - left),
+                height: Double(min(y + height, other.y + other.height) - top))
         }
 
         /// Intersection over union, 0 to 1.
