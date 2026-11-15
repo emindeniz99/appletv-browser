@@ -166,6 +166,7 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
           return {rects: res.items.map(function(m) { return [m.l, m.t, m.r, m.b]; }),
                   hidden: res.items.map(function(m) { return !!m.o; }),
                   kinds: res.items.map(function(m) { return m.k; }),
+                  autofocus: res.items.map(function(m) { return !!m.af; }),
                   names: res.els.map(function(e) { return e.getAttribute('id') || ''; }),
                   frames: res.frames};
         })()
@@ -681,5 +682,105 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(steps[3] == "trigger cell trig=0", "a closed menu leaves no marks")
         // A hover made with the menu already open finds nothing new: Select clicks.
         #expect(steps[5] == "trigger item-1 item-2 cell trig=0")
+    }
+}
+
+/// The second round of the owner's site trial (2026-11-15): players, popups that open late, and
+/// names for players. A player listed as anything else is never reached first from links over
+/// its picture; a modal the check misses leaves the ring on the backdrop's far side.
+@Suite struct LinkTargetsSecondTrialTests {
+    @Test("A box that clicks and holds a video is a player, as is a play surface; autofocus is marked")
+    func playersAndAutofocus() throws {
+        let (listed, value) = try list(
+            """
+            return Win(1920, 1080, [
+              El('div', {rect: [100, 100, 700, 470], attrs: {id: 'player'}, style: {cursor: 'pointer'}}, [
+                El('video', {rect: [100, 100, 700, 400], attrs: {id: 'video'}}),
+              ]),
+              El('div', {rect: [900, 100, 300, 200], attrs: {id: 'card'}, style: {cursor: 'pointer'}}),
+              El('button', {rect: [900, 400, 100, 40], attrs: {id: 'accept', autofocus: ''}}),
+            ]);
+            """)
+        #expect(listed.names == ["player", "video", "card", "accept"])
+        #expect(listed.kinds == ["m", "m", "b", "b"])
+        let autofocus = value.forProperty("autofocus").toArray() as? [Bool]
+        #expect(autofocus == [false, false, false, true])
+        let (surface, _) = try list(
+            """
+            return Win(1780, 1000, [El('div', {rect: [0, 0, 1780, 1000], attrs: {id: 'surface'}, style: {cursor: 'pointer'}})]);
+            """)
+        #expect(surface.kinds == ["m"], "a play surface covering the frame is a player")
+    }
+
+    /// Runs `linkOutsideModal` on the page `setup` builds, for the element with id `ring`.
+    private func outside(_ setup: String, ring: String) throws -> Bool {
+        let context = try context()
+        let script = """
+            (function(){
+              var win = (function(){ \(setup) })();
+              var all = descendants(win.document), el = null;
+              for (var i = 0; i < all.length; i++) { if (all[i].getAttribute('id') === '\(ring)') { el = all[i]; } }
+              return (\(PageFunctions.linkOutsideModal))(win, el, '\(PageFunctions.linkSelector)');
+            })()
+            """
+        return try #require(context.evaluateScript(script)).toBool()
+    }
+
+    private static let latePopup = """
+        return Win(1000, 600, [
+          El('a', {rect: [10, 10, 100, 30], attrs: {href: '/', id: 'logo'}}),
+          El('div', {rect: [0, 0, 1000, 600], attrs: {id: 'layer'}, style: {position: 'fixed'}}, [
+            El('div', {rect: [300, 150, 400, 300], attrs: {id: 'panel'}}, [
+              El('button', {rect: [320, 400, 100, 30], attrs: {id: 'accept'}}),
+            ]),
+          ]),
+        ]);
+        """
+
+    @Test("A modal that came up over the ring's element is found; inside it, or with no modal, it is not")
+    func outsideModal() throws {
+        #expect(try outside(Self.latePopup, ring: "logo"), "the logo lies under the popup's backdrop")
+        #expect(try !outside(Self.latePopup, ring: "accept"))
+        #expect(
+            try !outside(
+                "return Win(1000, 600, [El('a', {rect: [10, 10, 100, 30], attrs: {href: '/', id: 'logo'}})]);",
+                ring: "logo"))
+        // A fixed background that holds nothing to reach is no modal.
+        #expect(
+            try !outside(
+                """
+                return Win(1000, 600, [
+                  El('div', {rect: [0, 0, 1000, 600], style: {position: 'fixed'}}),
+                  El('a', {rect: [10, 10, 100, 30], attrs: {href: '/', id: 'logo'}}),
+                ]);
+                """, ring: "logo"))
+    }
+
+    @Test("A player's name: its frame's title, else its video's label or title, else none")
+    func playerNames() throws {
+        let context = try context()
+        func name(_ setup: String) -> String {
+            context.evaluateScript(
+                "(function(){ var el = (function(){ \(setup) })(); return (\(PageFunctions.playerName))(el); })()")?
+                .toString() ?? "?"
+        }
+        #expect(
+            name(
+                """
+                var top = Win(1000, 600, []), frame = El('iframe', {rect: [0, 0, 800, 450]});
+                var layer = El('div', {rect: [0, 0, 800, 450]}), inner = Win(800, 450, [layer]);
+                attach(top, frame, inner, true);
+                inner.document.title = 'Film  frame';
+                return layer;
+                """) == "Film frame")
+        #expect(
+            name(
+                """
+                var v = El('video', {rect: [0, 0, 800, 450], attrs: {'aria-label': 'Trailer'}});
+                var box = El('div', {rect: [0, 0, 800, 450]}, [v]);
+                Win(1000, 600, [box]);
+                return box;
+                """) == "Trailer")
+        #expect(name("var box = El('div', {rect: [0, 0, 800, 450]}); Win(1000, 600, [box]); return box;") == "")
     }
 }

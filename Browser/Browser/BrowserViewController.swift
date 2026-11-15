@@ -276,6 +276,9 @@ final class BrowserViewController: UIViewController {
         case menu(tab: BrowserTab, url: URL?, owner: BrowserTab.LinkOwner)
     }
     private var linkHover = LinkHoverState.none
+    /// The targets the ring's element held when the ring moved onto it (`LinkNavigation.contained`),
+    /// in page coordinates: after Select, new ones are controls it showed (`followSelect`).
+    private var linkFocusHeld: [CGRect] = []
     /// A page opened or another tab came up: once it has loaded, smart focus puts the highlight
     /// on its first element on screen (`syncContent`).
     private var needsFirstHighlight = false
@@ -1689,7 +1692,8 @@ final class BrowserViewController: UIViewController {
             var origin = CGRect(origin: pointerInViewport, size: .zero)
             if let current, viewport.intersects(rects[current]) { origin = rects[current] }
             switch LinkNavigation.step(
-                from: origin, direction: direction, candidates: rects, viewport: viewport, skip: current)
+                from: origin, direction: direction, candidates: rects, viewport: viewport, skip: current,
+                players: scan.candidates.map(\.isPlayer))
             {
             case .focus(let found):
                 // A move made: a held arrow or a long swipe that reaches the top later stops there.
@@ -1723,6 +1727,7 @@ final class BrowserViewController: UIViewController {
         }
         guard let index else { return }
         followLinkHover(onto: scan.candidates[index], tab: tab)
+        linkFocusHeld = Self.held(by: index, rects: rects, scroll: scan.scroll)
         await focusLink(scan.candidates[index], tab: tab, webView: webView, scrolls: scrolls)
     }
 
@@ -1795,6 +1800,11 @@ final class BrowserViewController: UIViewController {
                 moveLinkFocus(nil)
                 return
             }
+            // A modal came up over the element: Select would land on its backdrop.
+            if now.isOutsideModal {
+                moveLinkFocusIntoModal()
+                return
+            }
             let ring = screenRect(forPage: now.pageRect, in: webView)
             guard view.bounds.intersects(ring) else {
                 // Scrolled off screen since: the ring goes to what is there instead of a blind click.
@@ -1811,7 +1821,113 @@ final class BrowserViewController: UIViewController {
             // The click's own move (`hoverBeforeClick`) puts the mouse here; it stays until the ring moves.
             if !isMouseOnRing { linkHover = .element(serial: serial) }
             performClick()
+            followSelect(tab: tab, webView: webView, owner: focus.candidate.owner, serial: serial, page: now.pageRect)
         }
+    }
+
+    /// After Select clicked the ring's element, the page may put something else there. For
+    /// about two seconds, unless the ring moves or the page goes: when the element went away and
+    /// something took its place (`LinkNavigation.replacement`: a play poster the page replaced
+    /// with its player), the ring moves onto it, so the next Select starts the film; when the
+    /// element now holds targets it did not when the ring came (a player that showed its
+    /// controls), the ring moves onto the new one nearest the hidden pointer, which sat on the
+    /// element's middle (its play button). Second trial, 2026-11-15.
+    private func followSelect(
+        tab: BrowserTab, webView: BrowserWebView, owner: BrowserTab.LinkOwner, serial: Int, page: CGRect
+    ) {
+        let url = tab.url
+        let held = linkFocusHeld
+        Task {
+            for wait in [0.4, 0.8, 1.6] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard tab === currentTab, tab.url == url, isLinkMode, !isPageCovered, presentedViewController == nil
+                else { return }
+                // An arrow moved the ring on: nothing to follow.
+                if linkFocus != nil, linkFocusSerial != serial { return }
+                guard !isLinkMoveInFlight else { continue }
+                isLinkMoveInFlight = true
+                let done = await followSelectOnce(
+                    tab: tab, webView: webView, owner: owner, serial: serial, page: page, held: held)
+                finishLinkMove()
+                if done { return }
+            }
+        }
+    }
+
+    /// One look for `followSelect`; true when it is over (the ring moved, or the page went).
+    private func followSelectOnce(
+        tab: BrowserTab, webView: BrowserWebView, owner: BrowserTab.LinkOwner, serial: Int, page: CGRect,
+        held: [CGRect]
+    ) async -> Bool {
+        guard let scan = await tab.scanLinks() else { return false }
+        guard tab === currentTab, isLinkMode, presentedViewController == nil else { return true }
+        if linkFocus != nil, linkFocusSerial != serial { return true }
+        let rects = scan.candidates.map(\.rect)
+        let old = page.offsetBy(dx: -scan.scroll.x, dy: -scan.scroll.y)
+        let current =
+            linkFocus == nil
+            ? nil : scan.candidates.firstIndex { $0.isCurrent && Self.sameOwner($0.owner, owner) }
+        var index: Int?
+        if current == nil { index = LinkNavigation.replacement(of: old, candidates: rects) }
+        if index == nil {
+            let inside = LinkNavigation.contained(
+                in: current.map { rects[$0] } ?? old, candidates: rects, skip: current)
+            let shown = LinkNavigation.added(
+                inside.map { rects[$0].offsetBy(dx: scan.scroll.x, dy: scan.scroll.y) }, since: held
+            ).map { inside[$0] }
+            guard !shown.isEmpty else { return false }
+            let point = pagePoint(for: cursor.hotspot, in: webView)
+            let pointer = CGPoint(x: point.x - scan.scroll.x, y: point.y - scan.scroll.y)
+            index = LinkNavigation.nearest(
+                to: pointer, candidates: shown.map { rects[$0] }, visible: shown.map { !scan.candidates[$0].isHidden }
+            ).map { shown[$0] }
+        }
+        guard let index else { return false }
+        followLinkHover(onto: scan.candidates[index], tab: tab)
+        linkFocusHeld = Self.held(by: index, rects: rects, scroll: scan.scroll)
+        await focusLink(scan.candidates[index], tab: tab, webView: webView)
+        return true
+    }
+
+    /// A modal came up over the ring's element (a popup a page opens a moment after it loads,
+    /// whose backdrop now covers the element): the ring moves into it, onto its `autofocus`
+    /// element or the page's focus, else its first target (`LinkNavigation.modalStart`). The
+    /// scan lists only what the modal holds. A move already asking the page tries again shortly.
+    private func moveLinkFocusIntoModal() {
+        guard isLinkMode, !isPageCovered, presentedViewController == nil, let tab = currentTab,
+            let webView = tab.webView
+        else { return }
+        guard !isLinkMoveInFlight else {
+            scheduleLinkRefresh(after: 0.3)
+            return
+        }
+        isLinkMoveInFlight = true
+        let url = tab.url
+        Task {
+            defer { finishLinkMove() }
+            guard let scan = await tab.scanLinks(), tab === currentTab, tab.url == url, isLinkMode,
+                presentedViewController == nil,
+                let index = LinkNavigation.modalStart(
+                    autofocus: scan.candidates.map(\.isAutofocus), visible: scan.candidates.map { !$0.isHidden })
+            else { return }
+            let rects = scan.candidates.map(\.rect)
+            followLinkHover(onto: scan.candidates[index], tab: tab)
+            linkFocusHeld = Self.held(by: index, rects: rects, scroll: scan.scroll)
+            await focusLink(scan.candidates[index], tab: tab, webView: webView)
+        }
+    }
+
+    /// What candidate `index` holds (`LinkNavigation.contained`), in page coordinates.
+    private static func held(by index: Int, rects: [CGRect], scroll: CGPoint) -> [CGRect] {
+        LinkNavigation.contained(in: rects[index], candidates: rects, skip: index).map {
+            rects[$0].offsetBy(dx: scroll.x, dy: scroll.y)
+        }
+    }
+
+    /// A move that asked the page is over: the next waiting press goes.
+    private func finishLinkMove() {
+        isLinkMoveInFlight = false
+        if !pendingLinkMoves.isEmpty { moveLinkFocus(pendingLinkMoves.removeFirst()) }
     }
 
     /// Hover on Select (docs/bugs/2026-11-14-hover-menu-traps-down.md, rule A): the ring does not
@@ -1828,10 +1944,7 @@ final class BrowserViewController: UIViewController {
     ) async -> Bool {
         guard canHover, !isMouseOnRing, !isLinkMoveInFlight else { return false }
         isLinkMoveInFlight = true
-        defer {
-            isLinkMoveInFlight = false
-            if !pendingLinkMoves.isEmpty { moveLinkFocus(pendingLinkMoves.removeFirst()) }
-        }
+        defer { finishLinkMove() }
         func gone() -> Bool {
             tab !== currentTab || !isLinkMode || serial != linkFocusSerial || presentedViewController != nil
         }
@@ -1877,6 +1990,10 @@ final class BrowserViewController: UIViewController {
             guard tab === currentTab, isLinkMode, serial == linkFocusSerial, !isPageCovered else { return }
             guard let now else {
                 clearLinkFocus()
+                return
+            }
+            if now.isOutsideModal {
+                moveLinkFocusIntoModal()
                 return
             }
             let ring = screenRect(forPage: now.pageRect, in: webView)
