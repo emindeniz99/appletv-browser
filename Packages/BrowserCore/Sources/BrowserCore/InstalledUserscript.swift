@@ -68,12 +68,17 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
     /// TV's Install (`RestoredAddOns`): the switch the backup had. The script stays off
     /// (`isEnabled` false) until then. Nil for every script the user installed here.
     public var held: Bool?
+    /// The user's switch "Run among the page's scripts" (`UserscriptRuntime.runsInPageWorld`), set
+    /// only on the TV and only for a script that offers it. Kept here, apart from the code, so no
+    /// version of the code can turn it on. Nil (not written) for off. A record from a backup, another
+    /// profile or iCloud arrives with it off (`RestoredAddOns.hold`, `ProfileBackup`).
+    public var runsAmongPageScripts: Bool?
 
     public init(
         id: String, name: String, namespace: String, version: String, sourceURL: String?, sha256: String, bytes: Int,
         requires: [PinnedFile], resourcesSHA256: String? = nil, resourceBytes: Int? = nil, isEnabled: Bool,
         runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false, fileName: String? = nil, edited: Bool? = nil,
-        held: Bool? = nil
+        held: Bool? = nil, runsAmongPageScripts: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -91,7 +96,11 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
         self.fileName = fileName
         self.edited = edited
         self.held = held
+        self.runsAmongPageScripts = runsAmongPageScripts
     }
+
+    /// Whether the user put it among the page's scripts.
+    public var isAmongPageScripts: Bool { runsAmongPageScripts == true }
 
     /// Its code was edited on the phone since it was installed.
     public var isEdited: Bool { edited == true }

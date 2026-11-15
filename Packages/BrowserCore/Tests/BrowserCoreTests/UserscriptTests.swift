@@ -85,9 +85,9 @@ import Testing
         ).get()
         #expect(UserscriptRuntime.runsInPageWorld(page))
         #expect(UserscriptRuntime.needsBridge(page))
-        // GM_openInTab reaches past the page, so `auto` keeps the script out of the page's world.
+        // GM_xmlhttpRequest reaches past the page, so `auto` keeps the script out of the page's world.
         let isolated = try UserscriptMetadata.parse(
-            "// ==UserScript==\n// @name A\n// @grant GM_addStyle\n// @grant GM_download\n// @grant GM.openInTab\n// ==/UserScript=="
+            "// ==UserScript==\n// @name A\n// @grant GM_addStyle\n// @grant GM_download\n// @grant GM.xmlHttpRequest\n// ==/UserScript=="
         ).get()
         #expect(!UserscriptRuntime.runsInPageWorld(isolated))
         #expect(UserscriptRuntime.needsBridge(isolated))
@@ -101,12 +101,13 @@ import Testing
 
     /// The page's world is the page's: a page script that ran first can replace the built-ins a
     /// script injected at document end calls, and take its handler and whatever it is answered. So a
-    /// function that reaches past the page (requests with the user's cookies, `HttpOnly` cookies, new
-    /// tabs) is never given there, whatever else the script asks for
-    /// (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
+    /// function that reaches past the page (requests with the user's cookies, `HttpOnly` cookies) is
+    /// never given there, whatever else the script asks for, unless the user put it there
+    /// (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). `GM_openInTab` is page-safe since
+    /// it follows the page's own window rule (`UserscriptWorldTests.openInTabIsPageSafe`).
     @Test(
-        "A script that may send requests, read cookies or open tabs runs in its own world, unsafeWindow or not",
-        arguments: ["GM_xmlhttpRequest", "GM.xmlHttpRequest", "GM_cookie", "GM.cookie", "GM_openInTab", "GM.openInTab"])
+        "A script that may send requests or read cookies runs in its own world, unsafeWindow or not",
+        arguments: ["GM_xmlhttpRequest", "GM.xmlHttpRequest", "GM_cookie", "GM.cookie"])
     func privilegedGrantsStayOutOfThePage(grant: String) throws {
         for lines in [
             "// @grant unsafeWindow\n", "// @grant unsafeWindow\n// @grant GM_setValue\n",

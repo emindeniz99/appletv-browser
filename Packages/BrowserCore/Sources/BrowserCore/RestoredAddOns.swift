@@ -15,10 +15,20 @@ import Foundation
 public enum RestoredAddOns {
     /// A userscript record a restore writes with its code: off, waiting, the backup's switch kept.
     /// A record held already (a backup made while it waited) keeps the switch it was waiting with.
+    /// It never brings "Run among the page's scripts" back (`arriving`).
     public static func hold(_ record: InstalledUserscript) -> InstalledUserscript {
-        var record = record
+        var record = arriving(record)
         record.held = record.held ?? record.isEnabled
         record.isEnabled = false
+        return record
+    }
+
+    /// Any userscript record that comes from outside this TV (a backup, another profile, iCloud):
+    /// "Run among the page's scripts" off. That switch hands the page the script's grants, so only
+    /// the TV that shows its warning sets it; a file or another TV cannot.
+    public static func arriving(_ record: InstalledUserscript) -> InstalledUserscript {
+        var record = record
+        record.runsAmongPageScripts = nil
         return record
     }
 

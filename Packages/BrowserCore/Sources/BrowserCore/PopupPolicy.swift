@@ -30,4 +30,13 @@ public enum PopupPolicy {
         case nil: return allows(at: date, lastClick: lastClick)
         }
     }
+
+    /// A userscript's `GM_openInTab`, which a page in the script's world may call too: never more
+    /// than the page's own windows get. Block refuses it; otherwise only right after a click (or a
+    /// script command, which counts as one). Allow does not let it through without a click: a
+    /// page's windows without one open in the background and load only when shown, and a script's
+    /// tab may open in front.
+    public static func allowsScriptTab(at date: Date, lastClick: Date?, site: SitePopups?) -> Bool {
+        site != .block && allows(at: date, lastClick: lastClick)
+    }
 }

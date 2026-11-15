@@ -367,6 +367,39 @@ struct ICloudSyncTests {
         #expect(RestoredAddOns.release(arrived).isEnabled)
     }
 
+    /// Another TV's "Run Among the Page's Scripts" is that TV's choice, made after its warning there.
+    @Test("A userscript from iCloud arrives with Run Among the Page's Scripts off; the one here keeps its own")
+    func pageWorldSwitchStaysOnItsTV() throws {
+        let id = UUID().uuidString
+        var theirs = script(id, code: "two()", enabled: true)
+        theirs.runsAmongPageScripts = true
+        var remote = ICloudContent()
+        remote.userscripts = [theirs]
+        remote.extensions = []
+        let empty = ICloudAddOns.Records(userscripts: [], extensions: [], siteRules: [])
+        let arrived = try #require(ICloudAddOns.plan(remote, here: empty, firstContact: false))
+        #expect(arrived.userscripts.first?.runsAmongPageScripts == nil, "a new script arrived with the switch on")
+
+        var mine = script(id, code: "one()", enabled: true)
+        mine.runsAmongPageScripts = nil
+        let newCode = try #require(
+            ICloudAddOns.plan(
+                remote, here: ICloudAddOns.Records(userscripts: [mine], extensions: [], siteRules: []),
+                firstContact: false))
+        #expect(newCode.userscripts.first?.runsAmongPageScripts == nil, "new code from iCloud turned it on")
+
+        var same = theirs
+        same.runsAmongPageScripts = nil
+        var local = script(id, code: "two()", enabled: true)
+        local.runsAmongPageScripts = true
+        remote.userscripts = [same]
+        let kept = try #require(
+            ICloudAddOns.plan(
+                remote, here: ICloudAddOns.Records(userscripts: [local], extensions: [], siteRules: []),
+                firstContact: false))
+        #expect(kept.userscripts.first?.runsAmongPageScripts == true, "this TV's own choice stays")
+    }
+
     @Test("A record already here with the same code keeps its code; new code is fetched and asked about again")
     func addOnUpdates() throws {
         let id = UUID().uuidString

@@ -48,6 +48,10 @@ final class UserscriptLibrary {
     @ObservationIgnored let launchToken = UserscriptLibrary.random()
     @ObservationIgnored private let hookToken = UserscriptLibrary.random()
     @ObservationIgnored private let secretToken = UserscriptLibrary.random()
+    /// The event the page's world helper answers this launch (`UserscriptRuntime.pageValueHelper`).
+    /// Not a secret: the helper holds nothing a page could use. Random so a page cannot tell from a
+    /// fixed name that such a script is installed.
+    @ObservationIgnored private lazy var pageValueEvent = "wbpv" + UserscriptLibrary.random()
 
     private static func random() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
 
@@ -233,12 +237,33 @@ final class UserscriptLibrary {
             guard
                 let injection = UserscriptRuntime.injection(
                     metadata: script.metadata, matcher: script.matcher, id: record.id, channel: channel(for: record.id),
-                    code: script.code, values: values, resources: script.resources, metadataBlock: script.block)
+                    code: script.code, values: values, resources: script.resources, metadataBlock: script.block,
+                    amongPageScripts: record.isAmongPageScripts, pageValues: pageValueEvent)
             else { continue }
             if let handler = injection.handlerName { handlers[handler] = record.id }
             result.append((record.id, injection))
         }
+        // One helper in the page's world for the scripts whose `unsafeWindow` reads page values, at
+        // document start and before the page's scripts; in frames when one of them runs there.
+        let readers = result.filter { $0.1.readsPageValues }
+        if !readers.isEmpty {
+            result.append(
+                (
+                    "page-values",
+                    UserscriptRuntime.pageValueInjection(
+                        event: pageValueEvent, mainFrameOnly: readers.allSatisfy { $0.1.mainFrameOnly })
+                ))
+        }
         return result
+    }
+
+    /// The world a script's answers go to: nil for the page's, else its own world's name. The same
+    /// rule as its injection, the user's switch included.
+    func world(of record: InstalledUserscript, _ loaded: Loaded) -> String? {
+        switch UserscriptRuntime.world(loaded.metadata, id: record.id, amongPageScripts: record.isAmongPageScripts) {
+        case .page: nil
+        case .isolated(let name): name
+        }
     }
 
     /// The store owner of a script's values.
@@ -272,8 +297,32 @@ final class UserscriptLibrary {
     /// Installs `prepared`, or replaces the script with the same name and namespace (an update),
     /// keeping its switches and stored values. The files are written first; the list changes
     /// only when they are on disk.
+    /// What "Run among the page's scripts" starts as on the install sheet for `prepared`: off for a
+    /// new script, else what the install would keep (`InstalledUserscript.keepsRunningAmongPageScripts`).
+    func startsAmongPageScripts(_ prepared: PreparedUserscript) -> Bool {
+        let existing =
+            prepared.replaces.flatMap { old in scripts.first { $0.id == old.id && !$0.isBuiltIn } }
+            ?? scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
+        let carry =
+            prepared.changesSource
+            ? .nothing
+            : InstalledUserscript.carryOver(from: existing, to: prepared.origin, isItsUpdate: prepared.replaces != nil)
+        return InstalledUserscript.keepsRunningAmongPageScripts(
+            existing, carry: carry, old: existing.flatMap(installedMetadata), new: prepared.metadata)
+    }
+
+    /// The metadata of the code installed now, for Settings; nil when its file is gone.
+    func metadata(of record: InstalledUserscript) -> UserscriptMetadata? { installedMetadata(record) }
+
+    /// The metadata of the code installed now, read from its file.
+    private func installedMetadata(_ record: InstalledUserscript) -> UserscriptMetadata? {
+        load(record)?.metadata
+    }
+
+    /// `amongPageScripts` is the install sheet's "Run among the page's scripts", which the user saw
+    /// with its warning; it counts only for a script that offers it.
     @discardableResult
-    func install(_ prepared: PreparedUserscript) throws -> InstalledUserscript {
+    func install(_ prepared: PreparedUserscript, amongPageScripts: Bool = false) throws -> InstalledUserscript {
         // The script the sheet said it replaces (an update or an edit keeps its id even when its
         // name changed), else one with the same name and namespace.
         let existing =
@@ -300,7 +349,9 @@ final class UserscriptLibrary {
             isEnabled: existing?.isEnabled ?? true,
             runsInPrivateTabs: carry.privateTabs ? existing?.runsInPrivateTabs ?? false : false,
             fileName: provenance.fileName,
-            edited: provenance.edited)
+            edited: provenance.edited,
+            runsAmongPageScripts: amongPageScripts && UserscriptRuntime.offersPageWorldChoice(prepared.metadata)
+                ? true : nil)
         guard hasRoom(for: record) else { throw InstallError.full }
         let contents = Self.files(of: prepared, manifest: manifest)
         // With no address, the copy in UserDefaults is all there is after a purge.
@@ -419,6 +470,19 @@ final class UserscriptLibrary {
     func releaseHeld(_ ids: Set<String>) {
         guard scripts.contains(where: { ids.contains($0.id) && $0.held != nil }) else { return }
         scripts = scripts.map { ids.contains($0.id) ? RestoredAddOns.release($0) : $0 }
+        save()
+    }
+
+    /// "Run among the page's scripts", from the script's settings on the TV only (its control is
+    /// `tvOnly.`, so a paired phone cannot flip it). Only for a script that offers it.
+    func setRunsAmongPageScripts(_ on: Bool, for id: String) {
+        guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
+        if on {
+            guard let metadata = installedMetadata(scripts[index]), UserscriptRuntime.offersPageWorldChoice(metadata)
+            else { return }
+        }
+        scripts[index].runsAmongPageScripts = on ? true : nil
+        Diagnostics.log(.engine, "Userscript \(scripts[index].name): run among the page's scripts \(on ? "on" : "off")")
         save()
     }
 
