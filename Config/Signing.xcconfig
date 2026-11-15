@@ -9,4 +9,23 @@ APP_BUNDLE_ID = local.appletvbrowser
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic
 
+// A free Apple account (a Personal Team) cannot sign the App Group, the iCloud key-value store or
+// User Management, which Apple's capability table lists for paid memberships only (README.md, Install).
+// WB_FREE_ACCOUNT = YES in Config/Local.xcconfig builds without them: no entitlements, no App
+// Group in either Info.plist, so no Top Shelf and no iCloud sync, and every tvOS user of the Apple
+// TV shares one set of data. Write YES or NO exactly.
+WB_FREE_ACCOUNT = NO
+
 #include? "Local.xcconfig"
+
+// What WB_FREE_ACCOUNT chooses. The project file names WB_APP_ENTITLEMENTS and
+// WB_TOPSHELF_ENTITLEMENTS, both Info.plists WB_APP_GROUP (scripts/lint/bundle-id.py).
+WB_APP_ENTITLEMENTS = $(WB_APP_ENTITLEMENTS_$(WB_FREE_ACCOUNT))
+WB_APP_ENTITLEMENTS_NO = Browser/Resources/Browser.entitlements
+WB_APP_ENTITLEMENTS_YES =
+WB_TOPSHELF_ENTITLEMENTS = $(WB_TOPSHELF_ENTITLEMENTS_$(WB_FREE_ACCOUNT))
+WB_TOPSHELF_ENTITLEMENTS_NO = TopShelf/TopShelf.entitlements
+WB_TOPSHELF_ENTITLEMENTS_YES =
+WB_APP_GROUP = $(WB_APP_GROUP_$(WB_FREE_ACCOUNT))
+WB_APP_GROUP_NO = group.$(APP_BUNDLE_ID)
+WB_APP_GROUP_YES =

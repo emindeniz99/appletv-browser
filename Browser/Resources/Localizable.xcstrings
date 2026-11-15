@@ -8643,6 +8643,16 @@
         }
       }
     },
+    "This build has no Top Shelf: it was built without the App Group." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu derlemede Top Shelf yok: App Group olmadan derlendi."
+          }
+        }
+      }
+    },
     "This build has no address to check for updates." : {
       "localizations" : {
         "tr" : {

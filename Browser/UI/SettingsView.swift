@@ -462,13 +462,22 @@ struct SettingsView: View {
                 choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color }
             )
             .accessibilityIdentifier("settings.accentColor")
-            ChoiceRow(
-                "Top Shelf", selection: $settings.topShelf,
-                choices: ShelfLayout.allCases.map { ($0.localizedName, $0) },
-                about:
-                    "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there."
-            )
-            .accessibilityIdentifier("settings.topShelf")
+            // A build without the App Group (a free Apple account's) has no Top Shelf to choose for.
+            if AppGroup.identifier() != nil {
+                ChoiceRow(
+                    "Top Shelf", selection: $settings.topShelf,
+                    choices: ShelfLayout.allCases.map { ($0.localizedName, $0) },
+                    about:
+                        "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there."
+                )
+                .accessibilityIdentifier("settings.topShelf")
+            }
+        } footer: {
+            FormNote {
+                if AppGroup.identifier() == nil {
+                    Text("This build has no Top Shelf: it was built without the App Group.")
+                }
+            }
         }
     }
 

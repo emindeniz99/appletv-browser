@@ -34,6 +34,6 @@
 		<string>arm64</string>
 	</array>
 	<key>WBAppGroup</key>
-	<string>group.$(APP_BUNDLE_ID)</string>
+	<string>$(WB_APP_GROUP)</string>
 </dict>
 </plist>

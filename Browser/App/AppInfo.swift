@@ -43,6 +43,10 @@ enum AppInfo {
         return value.isEmpty ? nil : value
     }()
 
+    /// A build for a free Apple account (`WB_FREE_ACCOUNT = YES` in Config/Local.xcconfig): signed
+    /// without the App Group, iCloud and User Management, so without Top Shelf and iCloud sync.
+    static let isFreeAccountBuild = (Bundle.main.object(forInfoDictionaryKey: "WBFreeAccount") as? String) == "YES"
+
     /// The Open on TV Shortcut's iCloud link (`OPEN_ON_TV_SHORTCUT_URL` in Config/App.xcconfig), or
     /// nil when this build has none; the panel then shows the Shortcut's recipe.
     static let shortcutURL: String? = {
