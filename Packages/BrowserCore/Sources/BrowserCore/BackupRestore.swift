@@ -1001,7 +1001,7 @@ extension ProfileBackup {
         }
         var seenScripts = Set<String>()
         for script in file.userscripts {
-            var record = script.record
+            var record = RestoredAddOns.arriving(script.record)
             guard AddOnPaths.isUserscriptID(record.id), seenScripts.insert(record.id).inserted,
                 record.isBuiltIn == record.id.hasPrefix("builtin.")
             else {

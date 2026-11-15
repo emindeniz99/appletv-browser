@@ -852,6 +852,27 @@ private let every = Set(BackupSection.allCases)
         #expect(RestoredAddOns.allowsSwitch(to: true, held: nil))
     }
 
+    /// "Run Among the Page's Scripts" hands every page the script runs on the script's grants, so it
+    /// is set only on the TV, after its warning. A backup file is written by anyone with the phone,
+    /// and a restore must not bring it back on, whatever the file says (docs/storage.md, Backups).
+    @Test("A restore brings every userscript back with Run Among the Page's Scripts off, in Merge and Replace")
+    func restoreTurnsThePageWorldSwitchOff() throws {
+        let original = fullProfile()
+        var scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: original)
+        for index in scripts.indices where !scripts[index].isBuiltIn { scripts[index].runsAmongPageScripts = true }
+        original.set(scripts, BackupKeys.userscripts)
+        let file = try backUp(original, [.addOns])
+        #expect(file.sections.addOns?.userscripts.contains { $0.record.runsAmongPageScripts == true } == true)
+
+        for mode in [RestoreMode.merge, .replace] {
+            let target = fullProfile()
+            _ = restore(file, into: target, [.addOns], mode: mode)
+            let restored = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target)
+            #expect(!restored.isEmpty)
+            #expect(restored.allSatisfy { $0.runsAmongPageScripts == nil }, "\(mode): the switch came back on")
+        }
+    }
+
     @Test("A held add-on backed up again keeps waiting with the switch it had, and the app's own scripts never wait")
     func heldAndBuiltIn() throws {
         let first = MemoryProfile()

@@ -1848,6 +1848,16 @@
         }
       }
     },
+    "Ask you, in the script's name, to let it reach other websites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiğin adıyla, başka web sitelerine ulaşmasına izin vermenizi istemek"
+          }
+        }
+      }
+    },
     "Asks GitHub for the newest version when the app opens. GitHub sees this Apple TV's IP address. Nothing about your pages is sent." : {
       "localizations" : {
         "tr" : {
@@ -4707,6 +4717,16 @@
         }
       }
     },
+    "It asks for its own space: it sees the page's elements, not the page's own variables." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi alanını istiyor: sayfanın öğelerini görür, sayfanın kendi değişkenlerini görmez."
+          }
+        }
+      }
+    },
     "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores." : {
       "localizations" : {
         "tr" : {
@@ -4717,12 +4737,12 @@
         }
       }
     },
-    "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables." : {
+    "It asks to run among the page's scripts, but it may also send requests or read cookies, so it runs in its own space: it sees the page's elements and copies of the page's own values, and cannot call the page's functions or change them." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sayfanın betikleri arasında çalışmak istiyor, ama istek de gönderebilir, çerezleri okuyabilir veya sekme açabilir; bu yüzden kendi alanında çalışır: sayfanın öğelerini görür, sayfanın kendi değişkenlerini görmez."
+            "value" : "Sayfanın betikleri arasında çalışmak istiyor, ama istek de gönderebilir veya çerezleri okuyabilir; bu yüzden kendi alanında çalışır: sayfanın öğelerini ve sayfanın kendi değerlerinin kopyalarını görür, sayfanın işlevlerini çağıramaz ve değiştiremez."
           }
         }
       }
@@ -4753,6 +4773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılamayacak kadar büyük."
+          }
+        }
+      }
+    },
+    "It runs among the page's scripts, as it asks: it can call the page's functions and change them." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstediği gibi sayfanın betikleri arasında çalışır: sayfanın işlevlerini çağırabilir ve değiştirebilir."
           }
         }
       }
@@ -6105,6 +6135,16 @@
         }
       }
     },
+    "Open tabs right after a click, as its own windows can" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi pencereleri gibi, bir tıklamanın hemen ardından sekme açmak"
+          }
+        }
+      }
+    },
     "Open the Native Player" : {
       "comment" : "When You Start a Video setting",
       "localizations" : {
@@ -7038,6 +7078,16 @@
         }
       }
     },
+    "Read the site's cookies, HttpOnly ones included" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HttpOnly olanlar dahil, sitenin çerezlerini okumak"
+          }
+        }
+      }
+    },
     "Reader" : {
       "localizations" : {
         "tr" : {
@@ -7573,6 +7623,16 @@
         }
       }
     },
+    "Run Among the Page's Scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın Betikleri Arasında Çalıştır"
+          }
+        }
+      }
+    },
     "Runs In" : {
       "localizations" : {
         "tr" : {
@@ -7897,6 +7957,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter Gönder"
+          }
+        }
+      }
+    },
+    "Send requests that carry your cookies to %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerezlerinizi taşıyan istekleri şunlara göndermek: %@"
+          }
+        }
+      }
+    },
+    "Send requests that carry your cookies to any website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerezlerinizi taşıyan istekleri her web sitesine göndermek"
+          }
+        }
+      }
+    },
+    "Send requests that carry your cookies to the page's own site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerezlerinizi taşıyan istekleri sayfanın kendi sitesine göndermek"
           }
         }
       }
@@ -9827,6 +9917,16 @@
         }
       }
     },
+    "Turn it on only for a script you need there and sites you trust." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca orada gereken bir betik ve güvendiğiniz siteler için açın."
+          }
+        }
+      }
+    },
     "Turns off features attackers use; games, maps and some players stop working." : {
       "localizations" : {
         "tr" : {
@@ -10403,6 +10503,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JavaScript kapalıyken birçok site çalışmaz."
+          }
+        }
+      }
+    },
+    "With the switch on, every site it runs on could use its permissions as its own:" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu açıkken, çalıştığı her site onun izinlerini kendi izni gibi kullanabilir:"
           }
         }
       }

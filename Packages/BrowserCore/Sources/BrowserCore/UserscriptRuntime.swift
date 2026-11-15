@@ -20,9 +20,14 @@
 //  - `auto` (the default) and `page`: the page's world when every function it grants only touches
 //    the script's own values, the DOM and the browser's UI (`pageSafeFunctions`), `unsafeWindow`
 //    or not; its own world as soon as it grants one that reaches past the page (requests with the
-//    user's cookies, cookies, new tabs), whatever it says. There `unsafeWindow` is the window of
-//    its world: the page's document, not the page's own variables (Chrome's content scripts, and
-//    Violentmonkey's content mode there, give the same).
+//    user's cookies, cookies), whatever it says. There `unsafeWindow` is the window of its world,
+//    which reads the page's own variables through `pageValueHelper` for names its world lacks: a
+//    copy of their data, never a page function (Chrome's content scripts, and Violentmonkey's
+//    content mode there, see the page's document the same way).
+//  - The user's switch "Run among the page's scripts" (`amongPageScripts`, kept in the script's
+//    record on the TV, never in its code): the page's world for a script that asks for it
+//    (`offersPageWorldChoice`), whatever it grants. The page can then take its handler and use
+//    every grant it has (`UserscriptPageWorldRisk`); the switch's warning says so.
 //  - `@unwrap`: the page's world, the code as written at the top level, no GM API.
 //
 //  In the page's world the page could reach what the script keeps. A script that goes in at
@@ -79,6 +84,9 @@ public struct UserscriptInjection: Equatable, Sendable {
     public var handlerName: String?
     /// The function the app calls in the script's world to answer it (`UserscriptRuntime.deliver`).
     public var hookName: String
+    /// Its `unsafeWindow` reads the page's values through the helper in the page's world
+    /// (`UserscriptRuntime.pageValueHelper`), which must then go into the page at document start.
+    public var readsPageValues: Bool = false
 }
 
 /// The names and the secret one script gets for this launch. The handler's and the hook's names
@@ -110,20 +118,24 @@ public enum UserscriptRuntime {
     /// The GM functions the browser provides. `GM_setClipboard` does nothing (tvOS has no
     /// pasteboard) and `GM_download` refuses (nowhere to keep a file); docs/engine.md says what each
     /// of the others does here.
-    public static let supportedFunctions: Set<String> = pageSafeFunctions.union([
-        "GM_xmlhttpRequest", "GM_openInTab", "GM_cookie",
-    ])
+    public static let supportedFunctions: Set<String> = pageSafeFunctions.union(reachingFunctions)
+
+    /// Functions that reach past the page: requests that carry the user's cookies for other sites,
+    /// and the site's cookies, `HttpOnly` ones included. A page that held them could do both.
+    public static let reachingFunctions: Set<String> = ["GM_xmlhttpRequest", "GM_cookie"]
 
     /// Functions that touch only the script's own values, the DOM and the browser's UI: a page that
-    /// reached them could write the script's values, add its menu commands and notices, and read
-    /// its tab objects, nothing beyond the page. Only a script that asks for nothing else goes into
-    /// the page's world (`runsInPageWorld`).
+    /// reached them could write the script's values, add its menu commands and notices, read its tab
+    /// objects, and open a tab under the rule for the page's own windows (`GM_openInTab`: one tab
+    /// right after a click into the page or a script command, none on a site whose pop-ups are
+    /// blocked; `PopupPolicy.allowsScriptTab`), nothing beyond the page. Only a script that asks
+    /// for nothing else goes into the page's world (`runsInPageWorld`).
     public static let pageSafeFunctions: Set<String> = [
         "GM_info", "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues", "GM_getValues", "GM_setValues",
         "GM_deleteValues", "GM_addValueChangeListener", "GM_removeValueChangeListener", "GM_addStyle",
         "GM_addElement", "GM_log", "GM_registerMenuCommand", "GM_unregisterMenuCommand", "GM_getResourceText",
         "GM_getResourceURL", "GM_notification", "GM_setClipboard", "GM_download", "GM_getTab", "GM_saveTab",
-        "GM_getTabs",
+        "GM_getTabs", "GM_openInTab",
     ]
 
     /// Functions that work without the app: no handler is needed for a script that has only these.
@@ -132,13 +144,42 @@ public enum UserscriptRuntime {
         "GM_getResourceURL", "GM_setClipboard", "GM_addValueChangeListener", "GM_removeValueChangeListener",
     ]
 
-    /// Which world `metadata` gets (see the file comment).
+    /// Which world `metadata` gets with the user's switch off (see the file comment).
     public static func runsInPageWorld(_ metadata: UserscriptMetadata) -> Bool {
+        runsInPageWorld(metadata, amongPageScripts: false)
+    }
+
+    /// Which world `metadata` gets; `amongPageScripts` is the user's switch "Run among the page's
+    /// scripts", which counts only for a script that offers it (`offersPageWorldChoice`).
+    public static func runsInPageWorld(_ metadata: UserscriptMetadata, amongPageScripts: Bool) -> Bool {
         if metadata.unwrap { return true }
         switch metadata.injectInto {
         case .content: return false
-        case .page, .auto: return isPageSafe(metadata)
+        case .page, .auto: return isPageSafe(metadata) || (amongPageScripts && offersPageWorldChoice(metadata))
         }
+    }
+
+    /// The world the script runs in, as the injection and every answer from the app name it.
+    public static func world(_ metadata: UserscriptMetadata, id: String, amongPageScripts: Bool)
+        -> UserscriptInjection.World
+    {
+        runsInPageWorld(metadata, amongPageScripts: amongPageScripts) ? .page : .isolated(name: worldName(id: id))
+    }
+
+    /// Whether the user may put the script among the page's scripts: it asks for the page's world
+    /// (`unsafeWindow` or `@inject-into page`) and grants a function that keeps it out
+    /// (`reachingFunctions`). A script that is there already, or says `@inject-into content`, has
+    /// no such choice.
+    public static func offersPageWorldChoice(_ metadata: UserscriptMetadata) -> Bool {
+        guard !metadata.unwrap, metadata.injectInto != .content, !isPageSafe(metadata) else { return false }
+        return metadata.grantsUnsafeWindow || metadata.injectInto == .page
+    }
+
+    /// Whether a script in its own world reads the page's values through `unsafeWindow`
+    /// (`pageValueHelper`): one that grants it and did not ask for its own world.
+    static func readsPageValues(_ metadata: UserscriptMetadata, inPage: Bool) -> Bool {
+        !inPage && !metadata.unwrap && !metadata.grantsNone && metadata.grantsUnsafeWindow
+            && metadata.injectInto != .content
     }
 
     /// Whether every function `metadata` grants is one a page may reach (`pageSafeFunctions`).
@@ -158,25 +199,110 @@ public enum UserscriptRuntime {
     /// The injection for one script. `id` names its world; `channel` gives the names and the
     /// secret for this launch; `values` are its stored values (key to JSON text); `code` is its
     /// `@require` files in order, then its own source; `resources` its `@resource` files by name.
+    /// `amongPageScripts` is the user's switch (`runsInPageWorld`); `pageValues` the event the
+    /// page's world helper answers for this launch (`pageValueHelper`), nil to read no page values.
     public static func injection(
         metadata: UserscriptMetadata, matcher: ScriptMatcher, id: String, channel: UserscriptChannel, code: [String],
-        values: [String: String], resources: [String: UserscriptResource] = [:], metadataBlock: String
+        values: [String: String], resources: [String: UserscriptResource] = [:], metadataBlock: String,
+        amongPageScripts: Bool = false, pageValues: String? = nil
     ) -> UserscriptInjection? {
         guard metadata.unsupportedRunAt == nil else { return nil }
-        let inPage = runsInPageWorld(metadata)
+        let world = world(metadata, id: id, amongPageScripts: amongPageScripts)
+        let inPage = world == .page
         let handler = needsBridge(metadata) ? channel.handlerName : nil
-        let world: UserscriptInjection.World = inPage ? .page : .isolated(name: worldName(id: id))
+        let reads = pageValues != nil && readsPageValues(metadata, inPage: inPage)
         let source =
             metadata.unwrap
             ? unwrapped(matcher: matcher, code: code)
             : wrap(
                 metadata: metadata, matcher: matcher, code: code, values: values, resources: resources,
                 handler: handler, channel: channel, injectInto: inPage ? "page" : "content",
-                metadataBlock: metadataBlock)
+                metadataBlock: metadataBlock, pageValues: reads ? pageValues : nil)
         let start = metadata.runAt == .documentStart || metadata.runAt == .documentBody
         return UserscriptInjection(
             world: world, injectionTime: start ? 0 : 1, mainFrameOnly: metadata.noframes, source: source,
-            handlerName: handler, hookName: channel.hookName)
+            handlerName: handler, hookName: channel.hookName, readsPageValues: reads)
+    }
+
+    /// The helper's injection (`pageValueHelper`): the page's world, at document start, with no
+    /// handler; in every frame unless every script that reads through it is main frame only.
+    public static func pageValueInjection(event: String, mainFrameOnly: Bool) -> UserscriptInjection {
+        UserscriptInjection(
+            world: .page, injectionTime: 0, mainFrameOnly: mainFrameOnly, source: pageValueHelper(event: event),
+            handlerName: nil, hookName: "")
+    }
+
+    /// The largest answer the helper gives, as JSON text: a bigger value reads as missing.
+    public static let maxPageValueBytes = 1024 * 1024
+
+    /// The helper in the page's world that answers a script's `unsafeWindow` with a copy of a page
+    /// value (docs/engine.md, Userscripts). It goes in at document start, before the page's scripts,
+    /// in every frame a script that reads through it may run in. It holds no handler, hook or
+    /// secret, and is handed nothing: the script's world sends a name as a `CustomEvent`'s detail
+    /// (`event`), and the helper answers with a second event (`event` + `_r`) whose detail is JSON
+    /// text. Only text crosses between the worlds. A page that takes or replaces it can answer with
+    /// anything it likes about its own variables, which it can set anyway, or not answer; it cannot
+    /// reach the script's world through it. A page function, a DOM node and anything past eight
+    /// levels or 20 000 values is left out of the copy, so the script never calls page code.
+    public static func pageValueHelper(event: String) -> String {
+        """
+        (function () {
+        'use strict';
+        var W = window, D = document;
+        if (!D || !W.EventTarget || !W.CustomEvent) { return; }
+        var REQ = \(JavaScript.stringLiteral(event)), REPLY = \(JavaScript.stringLiteral(event + "_r"));
+        var apply = Reflect.apply, has = Reflect.has, read = Reflect.get, keysOf = Object.keys, isArray = Array.isArray;
+        var stringify = JSON.stringify, create = Object.create, CE = W.CustomEvent, NodeC = W.Node;
+        var MAX = \(maxPageValueBytes);
+        var addL = W.EventTarget.prototype.addEventListener, dispatch = W.EventTarget.prototype.dispatchEvent;
+        var push = Array.prototype.push, pop = Array.prototype.pop;
+        var copy = function (v, path, count) {
+          if (v === null) { return null; }
+          var t = typeof v;
+          if (t === 'string' || t === 'boolean') { return v; }
+          if (t === 'number') { return v === v && v !== Infinity && v !== -Infinity ? v : null; }
+          if (t !== 'object') { return undefined; }
+          if (path.length >= 8 || ++count.n > 20000 || v === W) { return undefined; }
+          if (NodeC && v instanceof NodeC) { return undefined; }
+          for (var p = 0; p < path.length; p++) { if (path[p] === v) { return undefined; } }
+          apply(push, path, [v]);
+          var out;
+          try {
+            if (isArray(v)) {
+              out = [];
+              for (var i = 0; i < v.length && count.n <= 20000; i++) {
+                var item = copy(v[i], path, count);
+                out[i] = item === undefined ? null : item;
+              }
+            } else {
+              out = create(null);
+              var ks = keysOf(v);
+              for (var k = 0; k < ks.length && count.n <= 20000; k++) {
+                var c = copy(v[ks[k]], path, count);
+                if (c !== undefined) { out[ks[k]] = c; }
+              }
+            }
+          } catch (e) { out = undefined; }
+          apply(pop, path, []);
+          return out;
+        };
+        apply(addL, D, [REQ, function (event) {
+          var name = event.detail, answer = 'u';
+          if (typeof name === 'string' && name.length <= 256) {
+            try {
+              if (has(W, name)) {
+                var value = read(W, name);
+                if (typeof value !== 'function') {
+                  var text = stringify({ v: copy(value, [], { n: 0 }) });
+                  if (typeof text === 'string' && text.length <= MAX) { answer = text; }
+                }
+              }
+            } catch (e) {}
+          }
+          try { apply(dispatch, D, [new CE(REPLY, { detail: answer })]); } catch (e) {}
+        }, true]);
+        })();
+        """
     }
 
     static func json(_ object: Any) -> String {
@@ -231,7 +357,7 @@ public enum UserscriptRuntime {
     static func wrap(
         metadata: UserscriptMetadata, matcher: ScriptMatcher, code: [String], values: [String: String],
         resources: [String: UserscriptResource], handler: String?, channel: UserscriptChannel, injectInto: String,
-        metadataBlock: String
+        metadataBlock: String, pageValues: String?
     ) -> String {
         let granted = Set(metadata.grantsNone ? [] : metadata.grantedFunctions)
         // Every granted name, supported or not, becomes a parameter of the script's function;
@@ -243,7 +369,8 @@ public enum UserscriptRuntime {
             "resources": resourceTable(resources), "names": names, "granted": granted.sorted(),
             "unsupported": names.filter { !supportedFunctions.contains($0) }, "runAt": metadata.runAt.rawValue,
             "urlchange": metadata.grantsURLChange && !metadata.grantsNone,
-            "unsafeWindow": metadata.grantsUnsafeWindow,
+            "unsafeWindow": metadata.grantsUnsafeWindow, "pageValues": pageValues ?? NSNull(),
+            "maxPageValue": maxPageValueBytes,
             "budget": [
                 "value": ScriptStorageBudget.maxValueBytes, "total": ScriptStorageBudget.maxTotalBytes,
                 "keys": ScriptStorageBudget.maxKeys,
@@ -795,13 +922,67 @@ public enum UserscriptRuntime {
           if (scope && options && options.defineAs) { scope[options.defineAs] = fn; }
           return fn;
         };
+        // `unsafeWindow` in a world of its own: this world's window, which reads a name this world
+        // lacks from the page's world as a copy of its data, through the helper there
+        // (`pageValueHelper`). Only text crosses: a name out, JSON back. Writes stay in this world.
+        var view = W;
+        if (C.pageValues && typeof Proxy === 'function' && W.EventTarget && CustomEventC) {
+          var REQ = C.pageValues, REPLY = C.pageValues + '_r', ABSENT = {};
+          var addL = W.EventTarget.prototype.addEventListener, dispatchE = W.EventTarget.prototype.dispatchEvent;
+          var bindF = Function.prototype.bind, describe = Object.getOwnPropertyDescriptor;
+          var reflectHas = Reflect.has, reflectSet = Reflect.set;
+          var waiting = false, answerText = null;
+          try {
+            apply(addL, doc, [REPLY, function (event) {
+              if (!waiting || answerText !== null) { return; }
+              var detail = event.detail;
+              if (typeof detail === 'string' && detail.length <= C.maxPageValue) { answerText = detail; }
+            }, true]);
+          } catch (e) {}
+          var lookup = function (name) {
+            if (waiting) { return ABSENT; }
+            waiting = true;
+            answerText = null;
+            try { apply(dispatchE, doc, [new CustomEventC(REQ, { detail: name })]); } catch (e) {}
+            waiting = false;
+            var text = answerText;
+            answerText = null;
+            if (text === null || text === 'u') { return ABSENT; }
+            try {
+              var answer = parse(text);
+              return answer && typeof answer === 'object' && has(answer, 'v') ? answer.v : ABSENT;
+            } catch (e) { return ABSENT; }
+          };
+          var ownWorld = function (name) { return typeof name !== 'string' || reflectHas(W, name); };
+          // This world's own methods, called on the view, need this world's window as `this`.
+          var bound = create(null);
+          var method = function (name, value) {
+            if (typeof value !== 'function' || 'prototype' in value) { return value; }
+            var d = describe(W, name);
+            if (d && !d.configurable && !d.writable) { return value; }
+            var entry = bound[name];
+            if (!entry || entry.fn !== value) { entry = bound[name] = { fn: value, bound: apply(bindF, value, [W]) }; }
+            return entry.bound;
+          };
+          try {
+            view = new Proxy(W, {
+              get: function (target, name) {
+                if (ownWorld(name)) { return method(name, W[name]); }
+                var value = lookup(name);
+                return value === ABSENT ? undefined : value;
+              },
+              set: function (target, name, value) { return reflectSet(W, name, value); },
+              has: function (target, name) { return ownWorld(name) || lookup(name) !== ABSENT; }
+            });
+          } catch (e) { view = W; }
+        }
         // Tampermonkey's `this.unsafeWindow`: bundles that test `this.unsafeWindow` find it.
         if (C.unsafeWindow && !('unsafeWindow' in W)) {
-          try { define(W, 'unsafeWindow', { value: W, enumerable: false, configurable: true, writable: true }); } catch (e) {}
+          try { define(W, 'unsafeWindow', { value: view, enumerable: false, configurable: true, writable: true }); } catch (e) {}
         }
 
         return function (body) {
-          var args = [GM, W, cloneInto, exportFunction];
+          var args = [GM, view, cloneInto, exportFunction];
           for (var n = 0; n < C.names.length; n++) { args.push(api[C.names[n]]); }
           var run = function () { try { apply(body, W, args); } catch (e) { report(e); } };
           if (C.runAt === 'document-idle') { later(run); }

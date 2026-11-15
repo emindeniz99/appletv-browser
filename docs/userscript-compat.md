@@ -1,8 +1,10 @@
 # Userscript compatibility
 
 How 30 real scripts from Greasy Fork run in this browser: before and after
-the second userscript round (`feat/userscripts-2`), and again on 2026-11-15
-after the world rule changed (`a3f7690d`). The list came from a comparison
+the second userscript round (`feat/userscripts-2`), again on 2026-11-15
+after the world rule changed (`a3f7690d`), and on 2026-11-16 for the ten
+scripts that changed world, after the three ways back
+(`feat/userscript-worlds`). The list came from a comparison
 with Violentmonkey, quoid/userscripts, ScriptCat, Greasemonkey 4 and
 BrownBear: 16 general scripts and 14 for video and TV sites.
 
@@ -35,6 +37,16 @@ batches of 8 to 10, the most the add-ons' share holds.
   script running in the page's world sets (below). Picviewer CE+ was hovered
   and clicked with `mise run wb -- move` and `click`. The YouTube rows used a
   watch page whose video has sponsor segments in SponsorBlock.
+- **2026-11-16:** `feat/userscript-worlds` (based on `d47dbc05`), a Debug
+  build, in the pool's `WB-Pool-tv1` (tvOS 27.2). The ten scripts that
+  changed world, installed from the same addresses through the install
+  sheet (a deep link, then Up and Select with `axe`: the sheet's buttons
+  are `tvOnly.` and agent access cannot press them), in two profiles, since
+  the add-ons' share held eight. Pages in private tabs, read by
+  `-WBPageProbe` 15 s after the load (12 s in the second profile), with
+  screenshots for Bing and YouTube. Then Run Among the Page's Scripts was
+  turned on in Settings for RU AdList, AutoPager and AdsBypasser with the
+  remote (`axe`) and the same pages loaded again.
 - **The world check (2026-11-15):** ten scripts changed world with
   `a3f7690d`. They ran again on a second build of the same main with only
   `UserscriptRuntime.runsInPageWorld` put back to the rule before
@@ -103,6 +115,12 @@ works to partial because of the world change; Picviewer CE+ went from
 partial to works because this run hovered an image, not because anything
 changed. The five failures are the same five.
 
+2026-11-16, the ten scripts that changed world only: with the new defaults
+h5player is back in the page's world with its hooks, and AutoPager finds
+Gitea again; with Run Among the Page's Scripts on, RU AdList's wrappers and
+AdsBypasser's settings page work again
+([2026-11-16: three ways back](#2026-11-16-three-ways-back)).
+
 ## Trusted Types on YouTube
 
 `m.youtube.com` sends `require-trusted-types-for 'script'`. In the
@@ -164,10 +182,12 @@ canvas page). YouTube + showed the same dislike count and settings button
 with both rules. YouTube Center and Hide youtube google ad fail with either
 rule, for their own reasons.
 
-### What the app could do (not done)
+### What the app could do (built 2026-11-16)
 
 Each of these keeps the rule that a page never holds a handler that can send
-requests with the user's cookies or read cookies.
+requests with the user's cookies or read cookies, unless the user turns on
+the third for one script. The owner chose all three; what was built and
+measured is in [2026-11-16: three ways back](#2026-11-16-three-ways-back).
 
 1. **Count `GM_openInTab` as page-safe.** It already follows the rule for a
    page's windows (a tab only after a click into the page or a script
@@ -216,3 +236,66 @@ the page.
 - A video in a closed shadow root or with a locked speed, for h5player.
 - A signed-in Discord for Undiscord; Maximize Video was not hovered.
 - The Apple TV.
+
+## 2026-11-16: three ways back
+
+Built on `feat/userscript-worlds`
+([done entry](roadmap/done/2026-11-16-userscript-worlds.md)):
+`GM_openInTab` counts as page-safe, the switch Run Among the Page's
+Scripts, and a read-only view of the page's values for a script in its own
+world (`engine.md`, Userscripts, World). Measured as described under
+[How it was measured](#how-it-was-measured).
+
+### The four scripts that lost part of what they do
+
+| Script | Probe | 2026-11-15 | 2026-11-16, defaults | 2026-11-16, switch on |
+| --- | --- | --- | --- | --- |
+| h5player | `Element.prototype._attachShadow`, `HTMLMediaElement.prototype._rawAddEventListener_` in the page | neither | both, on every page it runs on: it is in the page's world again (`GM_openInTab` is page-safe) | not offered: it is in the page's world already |
+| AutoPager | gitea.com/explore/repos: `#Autopage_number…` | missing | present: its Gitea check reads the page's `config` through the view | present |
+| AdsBypasser | adsbypasser.github.io/configure.html | "It seems that AdsBypasser is not installed or active" | the same: the settings page calls page functions, which the view does not give | its settings form (the page's `render` ran with the script's `commit`) |
+| RU AdList JS Fixes | `Object.getOwnPropertyDescriptor(window, 'videojs')` in the page | none | none: its wrappers patch the page's objects, which the view does not give | an accessor, on every page loaded (w3schools, gitea.com, Wikipedia, the AdsBypasser page) |
+
+No script logged an error in either run. AdsBypasser's 25 handlers that
+read page variables (a link's address, a token) get them through the view
+now; the two-world test `viewReadsCopies` reads `linkDestUrl` the way they
+do. Its handlers that call page functions (`confirmAge`, `jQuery`) still
+need the switch. Shortlink sites were not tested, as before.
+
+### The six others that changed world, with the new defaults
+
+| Script | Page | 2026-11-16 |
+| --- | --- | --- |
+| AC-baidu | bing.com search | works (own world): two columns and its button, as before |
+| SearchJumper | bing.com search | works (own world): its engine bar at the left |
+| Picviewer CE+ | Wikipedia | not checked: the hover landed on the logo, which it ignores; no error |
+| YouTube + | m.youtube.com watch | same: the dislike count (522K) and its settings button; its request to the dislike API answered 200 |
+| YouTube Center | m.youtube.com watch | same: nothing to act on (desktop only), no error |
+| Hide youtube google ad | installed, not loaded on YouTube this run | not checked; it failed at `document-start` with either rule |
+
+All six grant `GM_xmlhttpRequest` with `unsafeWindow`, so they stay in
+their own world, and their `unsafeWindow` is now the view. None of the
+visible effects checked changed.
+
+### In WebKit, a hostile page
+
+The test server's `/userscripts/unsafe` replaces `Reflect.apply`,
+`Function.prototype.call` and `apply`, `JSON`, `CustomEvent`,
+`dispatchEvent` and `addEventListener` before anything else, keeps every
+string they are handed, and holds a value, a config object and a function.
+With WB unsafeWindow Sample (`unsafeWindow`, `GM_xmlhttpRequest`) the page
+showed: "own-world, reads page values, document shared, xhr 200", "Reply
+hooks the page sees: 0", "The page sees the script write: no", "Bridge
+names the page caught: 0".
+
+### Not checked on 2026-11-16
+
+- The Apple TV.
+- Picviewer CE+'s button bar on a hovered image, and Hide youtube google ad
+  on YouTube.
+- Shortlink sites for AdsBypasser and Bypass All Shortlinks; RU AdList's
+  per-site fixes; AutoPager's comic sites; a video in a closed shadow root
+  or with a locked speed for h5player.
+- The twenty scripts that did not change world: none of the three changes
+  touches a script whose grants were page-safe already, except that a
+  script's tab now respects Pop-ups Block.
+

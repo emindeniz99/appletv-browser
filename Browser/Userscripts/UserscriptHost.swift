@@ -77,7 +77,7 @@ enum UserscriptHost {
         (view.delegate as? BrowserTab)?.noteScriptCommand()
         let code = UserscriptRuntime.deliver(
             UserscriptLibrary.shared.channel(for: record.id), kind: "menu", id: command.commandID)
-        Task { _ = await view.evaluate(code, in: nil, worldNamed: world(of: record.id, script.metadata)) }
+        Task { _ = await view.evaluate(code, in: nil, worldNamed: world(of: record, script)) }
     }
 
     /// Per-tab objects (`GM_saveTab`), by tab and script, in memory.
@@ -145,9 +145,10 @@ enum UserscriptHost {
         for key in commands.keys { commands[key]?.removeAll { $0.scriptID == id } }
     }
 
-    /// The world the script runs in: nil for the page's.
-    private static func world(of id: String, _ metadata: UserscriptMetadata) -> String? {
-        UserscriptRuntime.runsInPageWorld(metadata) ? nil : UserscriptRuntime.worldName(id: id)
+    /// The world the script runs in: nil for the page's. Its injection's rule, the user's switch
+    /// included (`UserscriptLibrary.world`), so every answer goes where the script is.
+    private static func world(of record: InstalledUserscript, _ script: UserscriptLibrary.Loaded) -> String? {
+        UserscriptLibrary.shared.world(of: record, script)
     }
 
     // MARK: Messages
@@ -158,7 +159,7 @@ enum UserscriptHost {
         else { return }
         let granted = Set(script.metadata.grantedFunctions)
         let owner = UserscriptLibrary.owner(record.id)
-        let world = world(of: record.id, script.metadata)
+        let world = world(of: record, script)
         let channel = UserscriptLibrary.shared.channel(for: record.id)
         let tab = webView.delegate as? BrowserTab
         func answer(_ code: String) { Task { _ = await webView.evaluate(code, in: frame, worldNamed: world) } }
@@ -298,13 +299,13 @@ enum UserscriptHost {
         pendingChanges = [:]
         views.removeAll { $0.view == nil }
         for (id, change) in changes {
-            guard let (_, script) = UserscriptLibrary.shared.script(id: id) else { continue }
+            guard let (record, script) = UserscriptLibrary.shared.script(id: id) else { continue }
             let channel = UserscriptLibrary.shared.channel(for: id)
             let code = change.values.map { key, value in
                 UserscriptRuntime.deliver(
                     channel, kind: "value", id: 0, payload: ["key": key, "value": value.map { $0 as Any } ?? NSNull()])
             }.joined()
-            let world = world(of: id, script.metadata)
+            let world = world(of: record, script)
             for entry in views {
                 guard let view = entry.view, ObjectIdentifier(view) != change.source,
                     view.isPrivate == change.isPrivate
@@ -322,7 +323,7 @@ enum UserscriptHost {
     ) {
         let key = "\(handler)#\(request.id)"
         let isPrivate = webView.isPrivate
-        let world = world(of: record.id, script.metadata)
+        let world = world(of: record, script)
         tasks[key] = Task {
             let answer: String
             // The page's own agent, as the browser's own request would carry (Apple TV mode

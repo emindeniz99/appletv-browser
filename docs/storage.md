@@ -641,7 +641,15 @@ the phone carries `edited: true`; its edited code replaces
 `script.user.js` with a new SHA-256 in the record, as an install does, so
 it is checked and backed up the same way. The `@resource` files sit beside the script as `resource-<n>`, pinned
 like `@require` files. Past it, the install sheet says
-there is no room. The share came out of the fallback tabs', which held 21
+there is no room. A script the user put among the page's scripts carries
+`runsAmongPageScripts: true` (off is not written; a new optional field, no
+migration). It lives in the record, never in the code, and only the TV sets
+it ([`privacy.md`](privacy.md#userscripts-and-extensions)): an update or an
+edit keeps it only when the patterns, grants and `@connect` hosts stay the
+same, and a look-alike from another source drops it. A restore from a
+backup, a copy from another profile and a record from iCloud always arrive
+with it off (`RestoredAddOns.arriving`), whatever the file or the other TV
+had; the user turns it on again on this TV. The share came out of the fallback tabs', which held 21
 typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
 about 40 hidden elements; past it, Hide an Element says so and nothing
 already there is dropped.
@@ -869,6 +877,11 @@ holds, and what Merge and Replace would do; nothing is written yet.
   code) take their switches from the file as before; an add-on written
   without its code is Needs Reinstalling, which only the install sheet
   brings back.
+- A userscript never comes back with Run Among the Page's Scripts on, in
+  Merge or Replace, whatever the file says (`RestoredAddOns.arriving`): the
+  switch hands the page the script's grants, and a file can be written by
+  anyone with the phone. The user turns it on again on the TV, after its
+  warning.
 - A list added by address never brings the TV's answer about its trusted
   rules ([`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)):
   a list keeps the answer it has in the profile, and one new to the
@@ -1896,7 +1909,10 @@ the person sends the file from the phone again or deletes it.
 
 - A record already here with the same digests keeps its code, its stored
   values and its state; only its switches follow iCloud (one held here
-  stays held).
+  stays held), except Run Among the Page's Scripts, which stays as this TV
+  set it.
+- An arriving record never brings Run Among the Page's Scripts: it lands
+  off, whatever the other TV had (`RestoredAddOns.arriving`).
 - A record whose digests changed (updated on the other TV) loses its old
   code here, is held, and is fetched and asked about as a new one. What it
   stored stays.
