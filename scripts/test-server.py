@@ -113,6 +113,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
+            ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, behind a cookie, too large"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
@@ -3376,6 +3377,90 @@ def digest_ok(header, method):
     return fields.get("response") == expected
 
 
+def make_pdf(title, pages):
+    """A PDF of `pages` pages, each with "Page N of M" in large type and a line under it, and
+    `title` in its document information. Page 3, when there is one, is portrait; the rest are
+    landscape. Hand-written PDF 1.4 with one Helvetica font, so no library is needed."""
+    objects = []
+
+    def add(body):
+        objects.append(body)
+        return len(objects)
+
+    font = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    page_ids = []
+    pages_id = len(objects) + 2 * pages + 1
+    for n in range(1, pages + 1):
+        width, height = (612, 792) if n == 3 else (792, 612)
+        text = (
+            f"BT /F1 64 Tf 60 {height - 160} Td (Page {n} of {pages}) Tj ET "
+            f"BT /F1 28 Tf 60 {height - 230} Td (A local test document for the PDF reader.) Tj ET"
+        ).encode()
+        content = add(b"<< /Length %d >>\nstream\n" % len(text) + text + b"\nendstream")
+        page_ids.append(
+            add(
+                b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R "
+                b"/Resources << /Font << /F1 %d 0 R >> >> >>" % (pages_id, width, height, content, font)
+            )
+        )
+    kids = " ".join(f"{i} 0 R" for i in page_ids).encode()
+    assert add(b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, pages)) == pages_id
+    catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
+    info = add(b"<< /Title (%s) >>" % title.encode())
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root %d 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1, catalog, info, xref)
+    return bytes(out)
+
+
+# The PDF reader's files (docs/test-pages.md, row 47): path -> (Content-Type, Content-Disposition).
+PDF_FILES = {
+    "/pdf/sample.pdf": ("application/pdf", None),
+    "/pdf/report": ("application/pdf", None),
+    "/pdf/download.pdf": ("application/octet-stream", None),
+    "/pdf/attachment": ("application/octet-stream", 'attachment; filename="minutes.pdf"'),
+    "/pdf/sniff": ("application/octet-stream", None),
+    "/pdf/members.pdf": ("application/pdf", None),
+}
+# Over the reader's 100 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
+PDF_TOO_LARGE = 101 * 1024 * 1024
+
+
+@route("/pdf")
+def pdf_index(handler, query):
+    # ?only=<file> is one link over the whole page to /pdf/<file>, so a UI test opens it with Select
+    # wherever the highlight starts (PDFReaderTests). ?signin=1 also signs in, as /login does, so
+    # members.pdf answers.
+    only = query.get("only", [""])[0]
+    if re.fullmatch(r"[A-Za-z0-9.-]{1,40}", only):
+        return page(
+            "One PDF link",
+            f'<a href="/pdf/{only}" style="position:fixed; inset:0; padding-top:300px; text-align:center;'
+            f' font-size:60px">Open {html.escape(only)}</a>',
+        )
+    links = [
+        ("/pdf/sample.pdf", "Sample PDF (application/pdf, 5 pages)"),
+        ("/pdf/report", "Report (application/pdf, no extension)"),
+        ("/pdf/download.pdf", "Download (application/octet-stream, .pdf)"),
+        ("/pdf/attachment", "Attachment (octet-stream, a .pdf file name)"),
+        ("/pdf/sniff", "Sniffed (octet-stream, no name; the bytes say PDF)"),
+        ("/pdf/not-a-pdf.pdf", "Not a PDF (octet-stream, .pdf, HTML bytes)"),
+        ("/pdf/broken.pdf", "Broken PDF (application/pdf, not a PDF inside)"),
+        ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
+        ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
+        ("/pdf/too-large.pdf", "Too large (101 MB)"),
+    ]
+    items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
+    return page("PDF links", f"<ul>{items}</ul>")
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -3614,6 +3699,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/userscripts/bump":
             SAMPLE["version"] += 1
             return self.send(200, page("New version", f"<p>WB Sample is now 1.0.{SAMPLE['version']}.</p>"))
+        if url.path.startswith("/pdf/"):
+            return self.send_pdf(url.path)
         if url.path == "/manifest.webmanifest":
             return self.send(200, json.dumps(MANIFEST), "application/manifest+json")
         if url.path.startswith("/icons/") and os.path.basename(url.path) in ICONS:
@@ -3627,6 +3714,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, page("Not found", ""))
         if url.path == "/cookie-probe":
             return self.send(200, handler(self, parse_qs(url.query)), headers=[("Set-Cookie", "wbprobe=1; Path=/")])
+        if url.path == "/pdf" and parse_qs(url.query).get("signin", [""])[0] == "1":
+            cookie = f"{SESSION_COOKIE}=reader; Max-Age={THIRTY_DAYS}; Path=/; HttpOnly; SameSite=Lax"
+            return self.send(200, handler(self, parse_qs(url.query)), headers=[("Set-Cookie", cookie)])
         self.send(200, handler(self, parse_qs(url.query)))
 
     def do_POST(self):
@@ -3706,6 +3796,41 @@ class Handler(BaseHTTPRequestHandler):
         if name == "test.mp4":
             return self.send_video()
         return self.send_hls(name)
+
+    def send_pdf(self, path):
+        if path == "/pdf/too-large.pdf":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(PDF_TOO_LARGE))
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            piece = b"%PDF-1.4\n" + b"0" * (1024 * 1024 - 9)
+            try:
+                for _ in range(PDF_TOO_LARGE // len(piece)):
+                    self.wfile.write(piece)
+                    piece = b"0" * len(piece)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
+        if path == "/pdf/not-a-pdf.pdf":
+            body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
+            return self.send(200, body, "application/octet-stream")
+        if path == "/pdf/truncated.pdf":
+            # Cut before its cross-reference table and trailer: CoreGraphics rebuilds it.
+            data = make_pdf("Truncated Document", 3)
+            return self.send(200, data[: data.rindex(b"xref")], "application/pdf")
+        if path == "/pdf/broken.pdf":
+            return self.send(200, b"%PDF-1.4\nthis is not a usable PDF\n%%EOF\n", "application/pdf")
+        if path not in PDF_FILES:
+            return self.send(404, page("Not found", ""))
+        if path == "/pdf/members.pdf" and not signed_in_user(self):
+            return self.send(403, page("Members only", "<p>Sign in first: /login?user=reader</p>"))
+        kind, disposition = PDF_FILES[path]
+        pages = 5 if path == "/pdf/sample.pdf" else 3
+        titles = {"/pdf/sample.pdf": "Sample Test Document", "/pdf/members.pdf": "Members Document"}
+        headers = [("Content-Disposition", disposition)] if disposition else []
+        self.send(200, make_pdf(titles.get(path, ""), pages), kind, headers)
 
     def send_live(self, name):
         """A live HLS stream made of the test video's full segments played in a loop: a window of
