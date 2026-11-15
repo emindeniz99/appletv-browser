@@ -105,8 +105,16 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
     await page.until("document.querySelector('#subStatus[data-phase=added], #subStatus[data-phase=failed]')", 15000);
     return page.run("const s = document.getElementById('subStatus'); return s ? { phase: s.dataset.phase, code: s.dataset.code } : {};");
   };
+  /** Play Video from the toolbar. A screen opened from the toolbar closes back onto it, so after
+   *  the native player the toolbar may be up already, or the sidebar beside it, where one more
+   *  Play/Pause would take the cycle back to the page
+   *  (docs/bugs/2026-11-15-e2e-subtitles-remove-replay.md). Play/Pause is pressed only while
+   *  Play Video is not on screen, at most twice: page, then toolbar. */
+  const offer = (text: string) => text.includes('[toolbar.pageOffer]');
   const playVideo = async () => {
-    await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[toolbar.pageOffer]'));
+    for (let press = 0; press < 2 && !offer(String((await act({ t: 'ui' })).text ?? '')); press++) {
+      await act({ t: 'key', key: 'playpause' }, offer);
+    }
     await act({ t: 'press', id: 'toolbar.pageOffer' });
     return watcher.until((s) => (s.media as Media | null)?.native === true, 15000);
   };

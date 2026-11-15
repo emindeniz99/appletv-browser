@@ -1,6 +1,6 @@
 # e2e-secure's subtitle Remove check times out when the video plays again
 
-Status: open
+Status: closed
 
 Found on 2026-11-15 on `fix/hide-element-toolbar` (from main `910d9b7`, tvOS
 27.2 simulator, Debug). Two full `e2e-secure` runs in a row failed the same
@@ -19,5 +19,21 @@ Play Video not reaching the native player. Not narrowed down further. The
 change on the branch (the element picker lowers the toolbar) does not touch
 the player or subtitles.
 
-Next: run the subtitles part alone with the state printed after each step,
-and check against the native player changes that merged before `910d9b7`.
+Cause (2026-11-15): the check's helper, not the app. Run alone with the
+state printed after each step (main `910d9b7`), Remove worked: the player
+showed no subtitle at once. The third Play Video never ran. The helper
+pressed Play/Pause once and then pressed `toolbar.pageOffer`, assuming
+Play/Pause always raises the toolbar from the page. But a screen opened from
+the toolbar closes back onto it: after the first native player closed, the
+toolbar was up (focus on the address), so the second Play/Pause opened the
+sidebar beside it, where Play Video is still listed and the press worked;
+after the second player closed, the sidebar was still there, and the third
+Play/Pause took the cycle's last step back to the page, with no Play Video
+to press. The state printed after each close showed exactly that. The same
+check fails the same way on `287b7be` (before the native player on play
+merged) and on `5a85aec`, so it is older than those changes.
+
+The app does what DESIGN.md asks (the Play/Pause cycle, and a screen opened
+from the toolbar closes back onto it), so the check was changed: it presses
+Play/Pause only while Play Video is not on screen, at most twice. Fixed in
+the commit that closes this file, on branch `fix/subtitles-remove-replay`.
