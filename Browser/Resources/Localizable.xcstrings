@@ -6067,6 +6067,37 @@
         }
       }
     },
+    "Open the Native Player" : {
+      "comment" : "When You Start a Video setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcıyı Aç"
+          }
+        }
+      }
+    },
+    "Open the Native Player plays a video you start in the Native Player. Muted loops, small previews and recognized ads stay in the page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcıyı Aç, başlattığınız videoyu Yerleşik Oynatıcı'da oynatır. Sessiz döngüler, küçük önizlemeler ve tanınan reklamlar sayfada kalır."
+          }
+        }
+      }
+    },
+    "Open the Native Player plays a video you start on this site in the Native Player. Muted loops, small previews and recognized ads stay in the page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcıyı Aç, bu sitede başlattığınız videoyu Yerleşik Oynatıcı'da oynatır. Sessiz döngüler, küçük önizlemeler ve tanınan reklamlar sayfada kalır."
+          }
+        }
+      }
+    },
     "Open the menu: address bar, tabs, favorites & tools" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6570,6 +6601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Videoyu Oynat"
+          }
+        }
+      }
+    },
+    "Play in the Page" : {
+      "comment" : "When You Start a Video setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfada Oynat"
           }
         }
       }
@@ -9779,6 +9821,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne Zaman"
+          }
+        }
+      }
+    },
+    "When You Start a Video" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Başlatınca"
           }
         }
       }

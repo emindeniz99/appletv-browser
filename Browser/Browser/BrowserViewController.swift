@@ -3623,6 +3623,7 @@ final class BrowserViewController: UIViewController {
     /// the native player. The main frame's script also reaches videos in same-origin frames;
     /// a frame from another origin is reached through its own full-screen button.
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
+        tab.forgetPageClick()
         Task {
             var video = await tab.pickVideo(at: point)
             if let picked = video { video = await withSource(picked, in: tab, at: point) }
@@ -3677,7 +3678,8 @@ final class BrowserViewController: UIViewController {
     /// position, and writes the position back when the player closes. A video whose source
     /// AVPlayer cannot open (`blob:`, or none yet), or no video at all, plays the stream the page
     /// loaded instead, when one was captured (`StreamCapture.source`). Only the user's own
-    /// request, or a page's request right after a click (`NativePlayback`), gets here.
+    /// request, a page's request right after a click (`NativePlayback`), or a video the viewer
+    /// started on a site whose videos open here (`NativeOnPlay`) gets here.
     private func startNativePlayback(
         of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
@@ -3710,7 +3712,8 @@ final class BrowserViewController: UIViewController {
             mediaFrameURL = stream.frameURL
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
-            guard let video, !pageGoesFullscreen else { return }
+            // A video that opens because it started stays in the page as it is, playing.
+            guard let video, !pageGoesFullscreen, trigger != .pagePlay else { return }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
@@ -3731,7 +3734,7 @@ final class BrowserViewController: UIViewController {
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
-            if pageGoesFullscreen { return }
+            if pageGoesFullscreen || trigger == .pagePlay { return }
             toast.show(String(localized: "This video has no source the player can open"))
             return
         }
@@ -4209,8 +4212,11 @@ extension BrowserViewController: BrowserTabDelegate {
         refreshLinkRing()
     }
 
-    func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
-        Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
+    func tab(
+        _ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo,
+        trigger: NativePlaybackTrigger
+    ) {
+        Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: trigger) }
     }
 
     /// A new page starts in its site's Pointer Mode, or the profile's (smart focus unless

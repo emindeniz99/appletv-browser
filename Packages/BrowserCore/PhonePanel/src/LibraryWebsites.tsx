@@ -17,13 +17,14 @@ type Ask = { title: string; text: string; run: () => void };
 /** A kind's name: This Site's own words where the panel has them, else the Library's. */
 const KIND_NAMES: Record<string, Key> = {
   zoom: 'libKindZoom', strict: 'libKindStrict', referrer: 'libKindReferrer', tabSwitch: 'libKindTabSwitch',
-  fullScreen: 'libKindFullScreen', clickThrough: 'libKindClickThrough', blockingOff: 'libKindBlockingOff',
-  bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept', siteRules: 'libKindSiteRules',
+  fullScreen: 'libKindFullScreen', videoStart: 'libKindVideoStart', clickThrough: 'libKindClickThrough',
+  blockingOff: 'libKindBlockingOff', bannersOff: 'libKindBannersOff', parametersKept: 'libKindParametersKept',
+  siteRules: 'libKindSiteRules',
 };
 /** Values whose word differs from This Site's. */
 const VALUE_NAMES: Record<string, Key> = {
   keepPlaying: 'libValueKeepPlaying', pause: 'libValuePause', native: 'libValueNative', site: 'libValueSitePlayer',
-  origin: 'libValueOrigin', none: 'libValueNone',
+  page: 'libValuePage', origin: 'libValueOrigin', none: 'libValueNone',
 };
 
 export function kindName(kind: string): string {

@@ -88,6 +88,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/play-native", "A film that a click starts, for When You Start a Video (?kind=preview: a muted looping preview)"),
             ("/shadow", "A button and a field in an open shadow root and in a closed one"),
             ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
@@ -2862,6 +2863,41 @@ def reattach(handler, query):
     )
 
 
+@route("/play-native")
+def play_native(handler, query):
+    # When You Start a Video (owner, 2026-11-15). ?kind=film, the default: a large video with
+    # sound and no controls of its own, in a player box with a Play button in its middle; a click
+    # anywhere but a link plays it, as a film site's play overlay does, so a UI test can click
+    # from where the pointer starts, and smart focus's ring on the button or the player works too.
+    # ?kind=preview: a muted looping preview that plays by itself at load and that a click
+    # restarts. Every second /play-native/report gets the video's state and `plays`, the page's
+    # play events: a test reads the video paused at the native player's time after the player
+    # closed, and sees that it did not start again. Add ?run=<anything new> so no saved resume
+    # position from an earlier run moves the player's start.
+    kind = "preview" if query.get("kind", [""])[0] == "preview" else "film"
+    if kind == "preview":
+        video = "<video id=v playsinline muted loop autoplay width=960 src=/test.mp4?play-native=preview></video>"
+        click = "v.pause(); v.play().catch(function() {});"
+    else:
+        video = "<video id=v playsinline width=960 src=/test.mp4?play-native=film></video>"
+        click = "v.play().catch(function() {});"
+    return page(
+        "Start a video",
+        '<div id=player style="position:relative; width:960px; background:#000">'
+        f"{video}<button id=play style=\"position:absolute; left:430px; top:240px; width:100px; height:60px\">"
+        "Play</button></div><p id=s></p>"
+        "<script>var v = document.getElementById('v'), plays = 0;"
+        "v.addEventListener('play', function() { plays++; });"
+        "document.addEventListener('click', function(e) { if (e.target.closest && e.target.closest('a')) { return; }"
+        f" {click} }});{PLAYBACK_REPORT}"
+        f"wbReport('play-native', v, function() {{ return {{kind: '{kind}', plays: plays}}; }});</script>"
+        "<p>Expect, with When You Start a Video set to Open the Native Player (Settings or Website Settings): "
+        "a click plays the film in the native player; closing it leaves the film paused at the player's time, "
+        "and it does not open again. With Play in the Page, the default, the film plays here. The preview "
+        "never opens the player.</p>",
+    )
+
+
 @route("/redirect-video")
 def redirect_video(handler, query):
     # The video's address answers 302 (C17): ?to=same to this host, ?to=other to the server's other
@@ -3169,7 +3205,13 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/watchdog/report":
             STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
             return self.send(204, "")
-        if url.path in ("/reattach/report", "/click-catcher/report", "/visibility/report", "/script-cues/report"):
+        if url.path in (
+            "/reattach/report",
+            "/click-catcher/report",
+            "/visibility/report",
+            "/script-cues/report",
+            "/play-native/report",
+        ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
             report = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}

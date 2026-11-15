@@ -316,6 +316,13 @@ struct SettingsView: View {
                     "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
             )
             .accessibilityIdentifier("settings.fullScreenPlayer")
+            ChoiceRow(
+                "When You Start a Video", selection: $settings.videoStart,
+                choices: VideoStart.allCases.map { ($0.localizedName, $0) },
+                about:
+                    "Open the Native Player plays a video you start in the Native Player. Muted loops, small previews and recognized ads stay in the page."
+            )
+            .accessibilityIdentifier("settings.videoStart")
             SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
                 .accessibilityIdentifier("settings.clickThroughLayers")
         }
