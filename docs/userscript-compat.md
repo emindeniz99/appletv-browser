@@ -1,9 +1,10 @@
 # Userscript compatibility
 
-How 30 real scripts from Greasy Fork run in this browser, before and after
-the second userscript round (`feat/userscripts-2`). The list came from a
-comparison with Violentmonkey, quoid/userscripts, ScriptCat, Greasemonkey 4
-and BrownBear: 16 general scripts and 14 for video and TV sites.
+How 30 real scripts from Greasy Fork run in this browser: before and after
+the second userscript round (`feat/userscripts-2`), and again on 2026-11-15
+after the world rule changed (`a3f7690d`). The list came from a comparison
+with Violentmonkey, quoid/userscripts, ScriptCat, Greasemonkey 4 and
+BrownBear: 16 general scripts and 14 for video and TV sites.
 
 ## How it was measured
 
@@ -24,6 +25,21 @@ batches of 8 to 10, the most the add-ons' share holds.
   (the first run could not install the first four, and AutoPager's
   first-run `alert` held the GitHub page, so those pages were run again
   without it).
+- **2026-11-15:** main at `a089176b`, a Debug build, in the pool's
+  `WB-Pool-tv3` (tvOS 27.2, Apple TV 4K 2nd generation). Each script was
+  installed from the same address through the install sheet (a deep link,
+  then `mise run wb -- press installSheet.install`), in four batches of 6 to
+  9 with the app reinstalled between them. Each page opened in a private
+  tab (`-WBTestPrivate YES`), and `-WBPageProbe` read it 15 s after the
+  load: DOM markers of each script, plus page-world values that only a
+  script running in the page's world sets (below). Picviewer CE+ was hovered
+  and clicked with `mise run wb -- move` and `click`. The YouTube rows used a
+  watch page whose video has sponsor segments in SponsorBlock.
+- **The world check (2026-11-15):** ten scripts changed world with
+  `a3f7690d`. They ran again on a second build of the same main with only
+  `UserscriptRuntime.runsInPageWorld` put back to the rule before
+  `a3f7690d` (a local build, never committed), on the same pages, so a
+  difference between the two runs is the world rule's.
 
 The app's YouTube is the mobile site (`m.youtube.com`, the iPhone agent;
 `engine.md`, Video), so scripts written for the desktop site's DOM, or that
@@ -33,52 +49,59 @@ Not measured on the Apple TV. The run there stopped after the first two
 installs: the harness took the TV while the owner held it for testing
 (`devlock acquire` without checking its result), and the coordinator
 stopped TV work. The simulator runs the same WebKit; what only the TV can
-change (Caches being emptied, memory) does not bear on these scripts.
+change (Caches being emptied, memory) does not bear on these scripts. The
+2026-11-15 run did not use the TV either.
 
 ## Results
 
 Works: the script's visible effect showed. Partial: it ran without errors
 but only part of its effect showed, or the effect needs something the test
-page lacks. Fails: an error, or nothing to act on.
+page lacks. Fails: an error, or nothing to act on. "Own world" marks the
+ten scripts that `a3f7690d` moved out of the page's world.
 
-| Id | Script | Test page | Before | After |
-| --- | --- | --- | --- | --- |
-| 14178 | AC-baidu (search result layout) | bing.com search | partial: its button showed, but `GM_getResourceText` gave empty styles, so one column | works: two columns, counters, its menu button; 22 `@resource` files pinned |
-| 28497 | 网页限制解除 (unblock copy and select) | every page | works (its markers on every page); its menu did nothing | works; its settings under Script Commands |
-| 381682 | 音视频增强 (h5player) | w3schools video | partial: ran, but `GM_getTab`, `GM_openInTab` would throw when used | partial: runs without errors; its keyboard shortcuts need a keyboard |
-| 30545 | HTML5视频播放工具 | v.qq.com | partial: throws "Process the main page only" in frames (by design); no player on the front page | same |
-| 372673 | 计时器掌控者 (timer speed-up) | every page | works (its control on every page) | works (same) |
-| 412245 | Github Enhancement | github.com repository | partial: style added; menu did nothing, `GM_openInTab`/`GM_notification` threw when used | works: its style sheet on the repository page; its menu under Script Commands |
-| 419215 | AutoPager | github.com | not installed: no room in the add-ons' share | works: asks with `alert` on first run, then fetches its rules |
-| 438684 | Pagetual | Hacker News | fails: stopped at `GM_openInTab` | works: fetches its rules, its paging markers on Hacker News |
-| 431691 | Bypass All Shortlinks | every page | partial: runs; acts only on shortlink sites | same |
-| 4881 | AdsBypasser | every page | fails: `context.unsafeWindow.Future` (Tampermonkey's `this.unsafeWindow`) | partial: runs without errors; acts only on shortlink sites |
-| 24204 | Picviewer CE+ | wikipedia.org | fails: stopped at `GM_openInTab` | partial: runs without errors; nothing of it shows until an image is hovered, which the probe does not do |
-| 445274 | SearchJumper | bing.com search | fails: stopped at `GM_openInTab` | works: its engine bar at the left |
-| 406540 | Undiscord | discord.com/login | partial: needs a signed-in Discord | same |
-| 4870 | Maximize Video | w3schools video | partial: its button shows on hover only | same |
-| 426377 | Dark Mode | every page | partial: dark, but its menu (the only way to turn it off) did nothing | works: dark; on/off under Script Commands |
-| 19993 | RU AdList JS Fixes | every page | fails: `cloneInto` is not defined | works: runs everywhere without errors (`cloneInto` provided) |
-| 436115 | Return YouTube Dislike | m.youtube.com watch | fails: no count on the mobile dislike button | fails: same; its selectors are the desktop site's |
-| 459541 | youtube-adb | m.youtube.com watch | partial: runs; no ad on the test video | same |
-| 519077 | Simple YouTube Age Restriction Bypass | m.youtube.com watch | partial: runs; needs an age-restricted video | same |
-| 560869 | SponsorBlock Lite | m.youtube.com watch (has sponsor segments) | partial: fetches segments; the bar shows only while the mobile player's controls do | same |
-| 453320 | Simple Sponsor Skipper | m.youtube.com watch | fails: never asked for segments | works: fetches segments from `sponsor.ajay.app` |
-| 431573 | YouTube CPU Tamer | m.youtube.com watch | fails: matches `www.youtube.com` only | same (`@unwrap` and `@inject-into page` now read) |
-| 9165 | Auto Close YouTube Ads | m.youtube.com watch | partial: runs (`document-body`); no ad shown | same |
-| 38182 | Hide youtube google ad | m.youtube.com watch | fails: `document.head` is null at `document-start` in its own code | same |
-| 439993 | Youtube shorts redirect | youtube.com/shorts/… | works: ends on `/watch?v=` | same |
-| 537017 | YouTube + | m.youtube.com watch | partial: loads its tools and calls its APIs; most of its UI is for the desktop site | same |
-| 943 | YouTube Center | m.youtube.com watch | fails: desktop-only (2016) | fails: same; a dead `@resource` no longer blocks the install |
-| 23329 | Disable YouTube 60 FPS | m.youtube.com watch | fails: matches `www.youtube.com` only | same |
-| 397070 | Anti-AdBlocker Fuckoff | every page | partial: runs; no anti-adblock wall on the test pages | same |
-| 34613 | YouTube Ultimate Downloader | m.youtube.com watch | works: its menu shows | same |
+| Id | Script | Test page | Before | After | 2026-11-15 |
+| --- | --- | --- | --- | --- | --- |
+| 14178 | AC-baidu (search result layout) | bing.com search | partial: its button showed, but `GM_getResourceText` gave empty styles, so one column | works: two columns, counters, its menu button; 22 `@resource` files pinned | works (own world): two columns and its button, as before |
+| 28497 | 网页限制解除 (unblock copy and select) | every page | works (its markers on every page); its menu did nothing | works; its settings under Script Commands | works |
+| 381682 | 音视频增强 (h5player) | w3schools video | partial: ran, but `GM_getTab`, `GM_openInTab` would throw when used | partial: runs without errors; its keyboard shortcuts need a keyboard | partial (own world): its interface is on the page, but its patches to the page's prototypes no longer reach the page (below) |
+| 30545 | HTML5视频播放工具 | v.qq.com | partial: throws "Process the main page only" in frames (by design); no player on the front page | same | same |
+| 372673 | 计时器掌控者 (timer speed-up) | every page | works (its control on every page) | works (same) | works |
+| 412245 | Github Enhancement | github.com repository | partial: style added; menu did nothing, `GM_openInTab`/`GM_notification` threw when used | works: its style sheet on the repository page; its menu under Script Commands | works |
+| 419215 | AutoPager | github.com | not installed: no room in the add-ons' share | works: asks with `alert` on first run, then fetches its rules | partial (own world): the `alert`, then its rules; but on gitea.com it no longer finds the site (below) |
+| 438684 | Pagetual | Hacker News | fails: stopped at `GM_openInTab` | works: fetches its rules, its paging markers on Hacker News | works |
+| 431691 | Bypass All Shortlinks | every page | partial: runs; acts only on shortlink sites | same | same |
+| 4881 | AdsBypasser | every page | fails: `context.unsafeWindow.Future` (Tampermonkey's `this.unsafeWindow`) | partial: runs without errors; acts only on shortlink sites | partial (own world): runs without errors; its settings page now says it is not installed (below) |
+| 24204 | Picviewer CE+ | wikipedia.org | fails: stopped at `GM_openInTab` | partial: runs without errors; nothing of it shows until an image is hovered, which the probe does not do | works (own world): hovering an image shows its button bar, and its first button opens the full-size image |
+| 445274 | SearchJumper | bing.com search | fails: stopped at `GM_openInTab` | works: its engine bar at the left | works (own world): its engine bar |
+| 406540 | Undiscord | discord.com/login | partial: needs a signed-in Discord | same | same: its button shows; not signed in |
+| 4870 | Maximize Video | w3schools video | partial: its button shows on hover only | same | same (not hovered) |
+| 426377 | Dark Mode | every page | partial: dark, but its menu (the only way to turn it off) did nothing | works: dark; on/off under Script Commands | works: its style on every page |
+| 19993 | RU AdList JS Fixes | every page | fails: `cloneInto` is not defined | works: runs everywhere without errors (`cloneInto` provided) | partial (own world): runs without errors, but its fixes to the page's JavaScript no longer reach the page (below) |
+| 436115 | Return YouTube Dislike | m.youtube.com watch | fails: no count on the mobile dislike button | fails: same; its selectors are the desktop site's | same |
+| 459541 | youtube-adb | m.youtube.com watch | partial: runs; no ad on the test video | same | same |
+| 519077 | Simple YouTube Age Restriction Bypass | m.youtube.com watch | partial: runs; needs an age-restricted video | same | same |
+| 560869 | SponsorBlock Lite | m.youtube.com watch (has sponsor segments) | partial: fetches segments; the bar shows only while the mobile player's controls do | same | same: fetches segments |
+| 453320 | Simple Sponsor Skipper | m.youtube.com watch | fails: never asked for segments | works: fetches segments from `sponsor.ajay.app` | works: fetches segments |
+| 431573 | YouTube CPU Tamer | m.youtube.com watch | fails: matches `www.youtube.com` only | same (`@unwrap` and `@inject-into page` now read) | same |
+| 9165 | Auto Close YouTube Ads | m.youtube.com watch | partial: runs (`document-body`); no ad shown | same | same |
+| 38182 | Hide youtube google ad | m.youtube.com watch | fails: `document.head` is null at `document-start` in its own code | same | same error (own world; it fails the same way in the page's world) |
+| 439993 | Youtube shorts redirect | youtube.com/shorts/… | works: ends on `/watch?v=` | same | same |
+| 537017 | YouTube + | m.youtube.com watch | partial: loads its tools and calls its APIs; most of its UI is for the desktop site | same | same (own world): the dislike count and its settings button, as with the old rule |
+| 943 | YouTube Center | m.youtube.com watch | fails: desktop-only (2016) | fails: same; a dead `@resource` no longer blocks the install | same (own world) |
+| 23329 | Disable YouTube 60 FPS | m.youtube.com watch | fails: matches `www.youtube.com` only | same | same |
+| 397070 | Anti-AdBlocker Fuckoff | every page | partial: runs; no anti-adblock wall on the test pages | same | same |
+| 34613 | YouTube Ultimate Downloader | m.youtube.com watch | works: its menu shows | same | same: its download button |
 
 Before: 4 work, 14 partial, 11 fail, 1 did not install. After: 12 work, 13
 partial, 5 fail; every failure left is the script's own (desktop YouTube's
 DOM, a `www`-only match, a bug at `document-start`), none the browser's.
 Most partial rows need something the test pages lack (an ad, a shortlink,
 a hover, a signed-in account), not something the browser lacks.
+
+2026-11-15: 11 work, 14 partial, 5 fail. AutoPager and RU AdList went from
+works to partial because of the world change; Picviewer CE+ went from
+partial to works because this run hovered an image, not because anything
+changed. The five failures are the same five.
 
 ## Trusted Types on YouTube
 
@@ -106,9 +129,90 @@ now runs in its own world even when it grants `unsafeWindow` or says
 `@inject-into page`
 ([`docs/bugs/2026-11-15-page-takes-userscript-bridge.md`](bugs/2026-11-15-page-takes-userscript-bridge.md)).
 There `unsafeWindow` reaches the page's document but not the variables
-the page's own scripts set. The table above was measured before that
-change and has not been measured again: the corpus is fetched from Greasy
-Fork, and that check ran with local pages only. A row whose script
-grants `unsafeWindow` with one of those functions and reads the page's
-variables through it may now do less. The local checks that did run are in
-[`roadmap/done/2026-11-15-injected-code-trust.md`](roadmap/done/2026-11-15-injected-code-trust.md).
+the page's own scripts set. The install sheet says so for each of them
+("It asks to run among the page's scripts, but…"; seen on AdsBypasser's
+sheet).
+
+Ten of the 30 changed world: AC-baidu, h5player, AutoPager, AdsBypasser,
+Picviewer CE+, SearchJumper, RU AdList, Hide youtube google ad, YouTube +
+and YouTube Center. Each grants `unsafeWindow` with one of the three
+functions; none says `@inject-into page`. The other twenty run where they
+ran before.
+
+### What broke
+
+Four lost part of what they do. In each case the world check gave the old
+result with the old rule and the new result with the new one, on the same
+build and page.
+
+| Script | What it does through the page's world | Old rule | New rule |
+| --- | --- | --- | --- |
+| RU AdList JS Fixes (grants `GM.cookie`) | Takes `win = unsafeWindow` and wraps the page's own objects with it: on every page an accessor for `videojs` that strips ad options from players; per site, popup blockers and property traps | the page's `window` has the `videojs` accessor | none: the wrappers land on its own world's `window` |
+| AutoPager (grants `GM_xmlhttpRequest`, `GM_openInTab`) | Finds Gitea and Forgejo sites by the page's `config` object, and two comic sites by page variables | gitea.com: its page-number button (`#Autopage_number…`) | gitea.com: no button; it does not know the site |
+| AdsBypasser (grants `GM_xmlhttpRequest`, `GM_openInTab`) | Its settings page (`adsbypasser.github.io/configure.html`, which its Configure command opens) calls the page's `render` and gives the page a `commit` function; 25 of its 369 site handlers read or patch the page's `window` | the settings form | "It seems that AdsBypasser is not installed or active" |
+| h5player (grants `GM_openInTab`) | At `document-start` it replaces `Element.prototype.attachShadow` (to open closed shadow roots that hide a video), `Object.defineProperty` (so a site cannot lock `playbackRate`) and `HTMLMediaElement.prototype.addEventListener`, through `window`, not `unsafeWindow` | the page's `Element.prototype._attachShadow` and `HTMLMediaElement.prototype._rawAddEventListener_` exist | neither exists; on a page that hides its video in a closed shadow root or locks the speed, h5player can no longer reach it |
+
+h5player shows the cause is not only `unsafeWindow`: in the page's world a
+script's plain `window` was the page's too.
+
+The other six kept their visible effect. AC-baidu, SearchJumper and
+Picviewer CE+ set flags on `unsafeWindow` (`isACBaiduInit`,
+`searchJumperInited`) that the page no longer sees, which only matters to a
+second copy of the script; Picviewer's canvas and `URL.createObjectURL`
+wrappers now catch its own world's calls, not the page's (not checked on a
+canvas page). YouTube + showed the same dislike count and settings button
+with both rules. YouTube Center and Hide youtube google ad fail with either
+rule, for their own reasons.
+
+### What the app could do (not done)
+
+Each of these keeps the rule that a page never holds a handler that can send
+requests with the user's cookies or read cookies.
+
+1. **Count `GM_openInTab` as page-safe.** It already follows the rule for a
+   page's windows (a tab only after a click into the page or a script
+   command), so a page that took it could do no more than `window.open`
+   after a click, apart from `active: false`. h5player grants nothing
+   else beyond the page-safe set and would return to the page's world.
+   It fixes no other row here: the rest also grant `GM_xmlhttpRequest` or
+   `GM_cookie`.
+2. **A read-only view of page values for a script in its own world.** A
+   helper put into the page's world at `document-start`, holding no handler,
+   answers a synchronous lookup (a DOM event the script's world dispatches,
+   the answer written back as JSON) with a copy of a page value. The
+   script's `unsafeWindow` would read through it for names its own world
+   lacks. A page that takes the helper gains nothing; it can only lie about
+   its own variables, which it can do anyway. That gives AutoPager its
+   `config` check and AdsBypasser its page-variable handlers. It cannot
+   call page functions or patch the page's prototypes, so it leaves RU
+   AdList, h5player's hooks and AdsBypasser's settings page as they are.
+3. **Let the user put one script in the page's world.** A switch on the
+   install sheet and in the script's settings, off by default, for a script
+   that grants `unsafeWindow` or says `@inject-into page`. Its warning names
+   what the page could then do with the script's grants: send requests with
+   the user's cookies to the hosts the script may reach (listed), read this
+   site's `HttpOnly` cookies, open tabs. This is the only option that brings
+   back RU AdList's fixes, h5player's hooks and AdsBypasser's settings page.
+   The choice belongs to the user, as in Tampermonkey's and Violentmonkey's
+   injection modes. Keep the switch apart from the script's code, so an
+   update cannot turn it on.
+
+Option 1 is the smallest change and fixes h5player. Option 3 covers every
+row here; option 2 adds safety for scripts that only read values, but is
+the largest to build. Rejected: injecting the runtime into the page's world
+at `document-start`, before the page's scripts. The runtime would keep clean
+built-ins, but the script's own code still calls page-replaceable functions
+such as `Function.prototype.call` on its GM functions, which hands them to
+the page.
+
+### Not tested
+
+- Shortlink sites, so the 25 AdsBypasser handlers that use the page's
+  `window` were judged from their code, not run, and Bypass All Shortlinks
+  was not exercised.
+- The per-site fixes of RU AdList (Russian sites) and AutoPager's comic
+  sites: the probe read RU AdList's every-page wrapper, and AutoPager was
+  tried on gitea.com only.
+- A video in a closed shadow root or with a locked speed, for h5player.
+- A signed-in Discord for Undiscord; Maximize Video was not hovered.
+- The Apple TV.
