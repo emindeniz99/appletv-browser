@@ -1,6 +1,6 @@
 # Select on an extension's Options opened its Popup too
 
-Status: open
+Status: fixed (aeca2f80)
 
 Found while fixing
 [`2026-11-15-add-profile-picture-not-taken.md`](2026-11-15-add-profile-picture-not-taken.md),
@@ -14,3 +14,14 @@ test server's extras extension, which has both pages:
 `ExtensionPagesTests/testOptionsAndPopupOpenOnePageEach` installs it,
 opens Settings > General > Extensions and presses Select on the Options
 row. It failed with "Select on Options opened Popup too".
+
+**Fix** (`aeca2f80`): Options and Popup are each a system row of their
+own, in the Extensions list and on the extension's page. The same test
+passed: Select on Options opens only the options page, and on Popup only
+the popup.
+
+**Against the next one:** `lint:form-rows` (`106f7f30`,
+`scripts/lint/form-rows.py`) fails on a stack or grid of several
+system-style controls in a file with a Form or List. A search of the app
+for that shape found these two rows and no others
+([`testing.md`](../testing.md#rows-with-several-buttons)).

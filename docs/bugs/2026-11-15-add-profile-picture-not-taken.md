@@ -51,7 +51,8 @@ colours are separate radio buttons with a drawn selected state, and
 `scripts/remote/e2e-profiles.mts` already checks that the TV saves the
 symbol and colour picked there.
 
-**Same shape elsewhere, not changed here:** `ExtensionPageButtons`
-(`Browser/UI/ExtensionsView.swift`) puts an extension's Options and Popup
-buttons in one Form row. For an extension with both, Select on that row
-would likely open both pages. Not checked in the simulator.
+**Same shape elsewhere:** an extension's Options and Popup shared one Form
+row and Select opened both
+([`2026-11-15-extension-pages-one-row.md`](2026-11-15-extension-pages-one-row.md)).
+`lint:form-rows` now fails on the shape
+([`testing.md`](../testing.md#rows-with-several-buttons)).
