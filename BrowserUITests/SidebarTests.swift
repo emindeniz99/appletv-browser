@@ -86,6 +86,62 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after Back in the toolbar")
     }
 
+    /// Right from a row below the top one closes the sidebar and the toolbar raised with it, as in
+    /// the TV app: nothing lies to the right of those rows but the page (owner, 2026-11-15). On
+    /// both sides of the switch, and with the page's highlight where it was: arrows pressed in the
+    /// sidebar used to reach the page's own arrow handling as well and walk the highlight under it.
+    @MainActor
+    func testRightFromALowerRowClosesIt() {
+        let app = launch(page: "/links?kind=list")
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "no highlight on the page")
+        let ringed = ring.label
+        openSidebar(app)
+        expectFocus(app, on: "sidebar.tab", "the current tab's row")
+        // Moving in the sidebar, past its last row too, leaves the page's highlight alone.
+        for button in [XCUIRemote.Button.down, .down, .down, .down, .up, .up, .up] {
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        expectFocus(app, on: "sidebar.tab", "the tab row again")
+        XCUIRemote.shared.press(.right)
+        expectFocus(app, on: Self.surface, "the page after Right from a tab row")
+        XCTAssertEqual(ring.label, ringed, "the highlight moved while the sidebar was open")
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "the sidebar stayed")
+        XCTAssertFalse(app.buttons["toolbar.address"].exists, "the toolbar raised with the sidebar stayed")
+
+        openSidebar(app)
+        choose(app, "sidebar.side.private")
+        moveFocus(app, .down, toAnyOf: ["sidebar.newTab"])
+        XCUIRemote.shared.press(.right)
+        expectFocus(app, on: Self.surface, "the page after Right from the Private side's New Tab row")
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "the sidebar stayed on the Private side")
+    }
+
+    /// The top row sits on the toolbar's line, so Right from it goes into the toolbar beside it
+    /// and the sidebar stays. From the second profile on that row is the profile row, and the
+    /// switch under it is a lower row, whose Right closes the sidebar. Where the switch is the top
+    /// row, with one profile, is not checked here: a pool simulator keeps ProfileTests' profiles
+    /// (`testProfileRowFromTheSecondProfile`); the rule is the same, by where the row sits.
+    @MainActor
+    func testRightFromTheTopRowGoesToTheToolbar() {
+        let app = launch(page: "/find", arguments: ["-WBProfile", Self.secondProfile])
+        openSidebar(app)
+        moveFocus(app, .up, toAnyOf: ["sidebar.profile"])
+        XCUIRemote.shared.press(.right)
+        expectFocus(app, on: "toolbar.sidebar", "the toolbar after Right from the profile row")
+        XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Right from the profile row closed the sidebar")
+
+        XCUIRemote.shared.press(.left)
+        expectFocus(app, on: "sidebar.profile", "the profile row after Left from the toolbar")
+        moveFocus(app, .down, toAnyOf: ["sidebar.side.normal", "sidebar.side.private"])
+        // Right first crosses the switch to its trailing side, then leaves it.
+        moveFocus(app, .right, toAnyOf: ["sidebar.side.private"])
+        XCUIRemote.shared.press(.right)
+        expectFocus(app, on: Self.surface, "the page after Right from the switch under the profile row")
+        XCTAssertFalse(app.buttons["sidebar.newTab"].exists, "Right from the switch kept the sidebar")
+    }
+
     /// Left with nothing further left, pressed at the page's leading edge, opens the sidebar, as in
     /// the TV app (DESIGN.md, The sidebar). `/find` has no link left of its highlight.
     @MainActor
@@ -312,6 +368,19 @@ nonisolated final class SidebarTests: XCTestCase {
         }
         XCTAssertTrue(hasFocus(app, target), "could not move focus to \(identifier)")
         XCUIRemote.shared.press(.select)
+    }
+
+    /// Presses `button` until one of `identifiers` has focus, at most eight times.
+    @MainActor
+    private func moveFocus(
+        _ app: XCUIApplication, _ button: XCUIRemote.Button, toAnyOf identifiers: Set<String>,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for _ in 0..<8 where !identifiers.contains(focusedIdentifier(app)) {
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        expectFocus(app, onAnyOf: identifiers, "\(identifiers.sorted()) after \(button)", file: file, line: line)
     }
 
     @MainActor

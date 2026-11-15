@@ -85,6 +85,27 @@ import Testing
         #expect(start.state == .expanded)
     }
 
+    @Test(
+        "Right from a lower sidebar row closes the sidebar and the toolbar raised with it; on the start page the toolbar stays"
+    )
+    func rightFromSidebar() {
+        var machine = ToolbarMachine(hasSidebar: true)
+        machine.handle(.startPage(false), now: 0)
+        machine.handle(.leftAtEdge, now: 1)
+        #expect(machine.handle(.rightFromSidebar, now: 2) == .page)
+        #expect(machine.state == .hidden)
+        #expect(machine.raisedBy == nil)
+        // Only the open sidebar closes this way: Right in the toolbar alone moves along it.
+        machine.handle(.playPause(focusInToolbar: false), now: 3)
+        #expect(machine.handle(.rightFromSidebar, now: 4) == nil)
+        #expect(machine.state == .expanded)
+        var start = ToolbarMachine(hasSidebar: true)
+        start.handle(.startPage(true), now: 0)
+        start.handle(.playPause(focusInToolbar: true), now: 1)
+        #expect(start.handle(.rightFromSidebar, now: 2) == .page)
+        #expect(start.state == .expanded)
+    }
+
     @Test("No timer: the expanded toolbar outlives any wait, and only Down, Back or the cycle end it")
     func noIdleCollapse() {
         var machine = page()
