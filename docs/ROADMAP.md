@@ -450,6 +450,28 @@ Apple TV and pushed before the next starts. Open bugs
     `feat/dark-pages-automatic`,
     [done entry](roadmap/done/2026-11-15-dark-pages-automatic.md)). Left:
     an evening on the TV with Appearance set to Automatic.
+14. **Useful before the API list** (owner, 2026-11-15: things you use
+    every day come before the tvOS API items, which now start with the
+    PDF probe and end with AVMetrics). Running, each on its own branch:
+    - The two PIN fixes from the research: a recent unlock survives a
+      relaunch, and a PIN typed on the phone unlocks the TV too. Then a
+      direction pattern as a second way to lock a profile (owner's pick
+      over phone approval): 4, 5 or 6 directions, default 4 (owner),
+      clicks or swipes, only dots on screen (`fix/pin-quick-wins`).
+    - Video sites: block automatic redirects, off everywhere and turned
+      on per site (C55, owner's choice), remember subtitle language,
+      audio language and speed, each one a setting, speed per site, for
+      all sites or off (C15), press a site's own Skip Intro or Next
+      Episode (C23), Open in Infuse (C21; VLC for Apple TV takes no
+      links), and Open in YouTube, from the page menu and from YouTube's
+      own Open App buttons (`feat/video-site-pack`).
+    - Tap to Click, off by default in Settings > Siri Remote, for the
+      pointer and for smart focus's Select (owner: both from the start;
+      `feat/tap-to-click`). Checked on the TV after the merge.
+    Next after these: try WebGPU on the TV (C53, owner said yes), free
+    idle tabs (C29) and two crash reloads instead of one (C28); then a
+    blocked page says so (C25). The stage 7 picks on the TV wait for the
+    owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
@@ -660,11 +682,13 @@ close it, and what was ruled out:
 **tvOS 26 to 27.2 APIs, ranked for this app** (2026-11-14):
 [`research/2026-11-14-tvos-26-27-apis.md`](research/2026-11-14-tvos-26-27-apis.md).
 The ones that touch what already ships are 6h under Next. The rest come
-after stage 7 (owner, 2026-11-14: first make it usable), in this order:
-AVMetrics in the diagnostics log (#6), the PDFKit probe (#10), the
-super-resolution probe on the TV (#8), Vision text recognition for smart
-focus (#3), our own Turkish subtitles (#4), and the subtitle style row
-(#5) if tvOS 27's player menu does not already offer one.
+after stage 7 and after step 14's everyday items (owner, 2026-11-14:
+first make it usable; 2026-11-15: AVMetrics, only diagnostics, moves to
+the end), in this order: the PDFKit probe (#10), the super-resolution
+probe on the TV (#8), Vision text recognition for smart focus (#3), our
+own Turkish subtitles (#4), the subtitle style row (#5) if tvOS 27's
+player menu does not already offer one, and AVMetrics in the diagnostics
+log (#6).
 
 **Other ways to unlock a profile, and a clickpad tap** (owner's questions,
 2026-11-15):
