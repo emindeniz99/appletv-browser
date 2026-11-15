@@ -2147,7 +2147,11 @@ its 40 KB icon, the TV's preview counts two new, one already there and one
 bookmarklet without changing anything, and Add merges it after the other
 favourites; Edit, Move Up, Export (the saved file has the new title, the
 new order and the bar folder) and Delete after its question each reach
-the TV, and nothing the check added is left; `checkManage`
+the TV, and nothing the check added is left; `checkEditAddress`
+(`e2e-address.mts`, both tiers) finds Type's empty address field naming
+the site on the TV, a focus putting the whole address in it selected, an
+edited address sent with Open loading in the same tab on the TV, and,
+handed a private tab's state (no `page`), the field filling nothing; `checkManage`
 (`e2e-profiles.mts`, both tiers) adds a profile with a name, symbol and
 colour, renames it, copies the default profile's bookmarks into it with
 Merge (read back from a preview the TV makes from it) and deletes it, and

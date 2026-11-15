@@ -544,6 +544,21 @@ three directions of the
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
+- **The address field works as Safari's address bar on the iPhone**
+  (owner, 2026-11-15). While it is empty it shows the site on the TV
+  (`example.com`) where it would show "Address or search". A tap puts the
+  page's whole address in it, selected, so typing replaces it and a second
+  tap places the cursor to edit it; ✕ (Clear Text) empties it. Open loads
+  the result in the tab on screen, Open in New Tab in a new one. An address
+  filled in and left as it was follows the next page the TV opens; one
+  being edited is kept. The address is the state's `page`, which the TV
+  already sends: the protocol is unchanged.
+- **A private tab's address never reaches the phone.** The TV sends no
+  `page` while a private tab is on screen, so the pill says "Private tab"
+  without its title, and the address field shows "Address or search" and
+  fills nothing. The address follows the same rule as the title: no
+  separate choice for it (decided 2026-11-15, when the field began to
+  fill). While a profile waits for its PIN there is no `page` either.
 - **Tabs:** the TV's normal tabs (select, close), New Tab, Tab History and
   Library, a sheet with the profile's favourites, bookmarks, history and
   website settings ([The Library on the phone](#the-library-on-the-phone)).
