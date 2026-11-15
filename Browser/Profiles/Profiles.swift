@@ -10,6 +10,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Observation
 
@@ -51,7 +52,7 @@ final class Profiles {
         list = ProfileList.decoded(device.data(forKey: Keys.list), defaultName: Self.defaultName)
         recentlyDeleted = RecentlyDeleted.decoded(device.data(forKey: Keys.deleted))
         askAtLaunch = device.bool(forKey: Keys.askAtLaunch)
-        lockAfter = (device.object(forKey: Keys.lockAfter) as? Int).flatMap(LockAfter.init(rawValue:)) ?? .default
+        lockAfter = device.optionalInt(forKey: Keys.lockAfter).flatMap(LockAfter.init(rawValue:)) ?? .default
     }
 
     var active: Profile? { list.profile(activeID) }

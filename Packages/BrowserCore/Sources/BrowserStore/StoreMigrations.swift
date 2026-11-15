@@ -154,7 +154,7 @@ public struct DefaultsAccess: StoreAccess {
         UserDefaults.standard.setPersistentDomain(domain, forName: suite)
     }
     public func removeDomain(_ suite: String) { UserDefaults.standard.removePersistentDomain(forName: suite) }
-    public func format(forKey key: String) -> Int? { UserDefaults.standard.object(forKey: key) as? Int }
+    public func format(forKey key: String) -> Int? { UserDefaults.standard.optionalInt(forKey: key) }
     public func setFormat(_ format: Int?, forKey key: String) { UserDefaults.standard.set(format, forKey: key) }
 }
 
