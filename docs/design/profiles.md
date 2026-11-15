@@ -52,11 +52,13 @@ explicit App ID and has no lock.
   the app's name and nothing of the page, from page media and the native
   player ([`privacy.md`](../privacy.md)).
 - **Lock After and sleep.** A profile with a PIN locks when the app comes
-  back after Lock After (30 minutes by default) or, with Ask at Launch on,
-  after the TV slept, which the app tells by the wall clock running on while
-  the system's uptime stood still (`ProfileLock`); not yet seen on the TV.
-  A cold launch honours Lock After as well, and always asks after a restart
-  or a sleep ([Coming back](#coming-back), 2026-11-15).
+  back after Lock After (30 minutes by default) or after the TV slept,
+  whatever Ask at Launch and Lock After say (owner, 2026-11-15; before, a
+  sleep locked only with Ask at Launch on). The app tells a sleep by the
+  continuous clock running on while the system's uptime stood still
+  (`ProfileLock`); not yet seen on the TV. A cold launch honours Lock After
+  as well, and always asks after a restart or a sleep
+  ([Coming back](#coming-back), 2026-11-15).
 - **The phone** (step 6): the state carries the active profile, the
   profiles (id, name, symbol, colour; Guest last, never whether one has a
   PIN) and, while the TV shows its pad, `pin` with the digit count; the
@@ -269,8 +271,10 @@ page asks nothing more: the current profile's tabs are saved anyway.
 Lock After (Never, 5 minutes, 30 minutes, 4 hours; default 30 minutes):
 when the app comes back to the front after being in the background that
 long, a profile with a PIN shows the picker again with its own card
-focused, its pages hidden behind it. A profile without a PIN just comes
-back. The privacy cover the private tabs use already hides the page in
+focused, its pages hidden behind it. It does the same after the Apple TV
+slept while the app was in the background, however short the time and
+whatever Lock After (Never too) and Ask at Launch say (owner, 2026-11-15).
+A profile without a PIN just comes back. The privacy cover the private tabs use already hides the page in
 the app switcher; the same cover stays up until the PIN is right.
 
 **A cold launch honours Lock After too** (2026-11-15). tvOS often ends an
@@ -299,12 +303,26 @@ not used: Apple says it was never API, and iOS 18 stopped answering it
 ([Apple forums](https://developer.apple.com/forums/thread/774658)).
 
 Why a sleep asks: a TV goes to sleep when it is turned off or left alone,
-which is when the person at it may change. A return from the background
-after a sleep still follows the owner's answer 8 (it asks after a sleep
-only with Ask at Launch on); a cold launch after a sleep always asks. A
-launch that asked before this change still asks, so nothing got weaker.
-Ask at Launch, Guest and private tabs are unchanged: Guest is never the
-profile a launch opens, and private tabs end with the app.
+which is when the person at it may change. A launch that asked before this
+change still asks, so nothing got weaker. Ask at Launch, Guest and private
+tabs are unchanged: Guest is never the profile a launch opens, and private
+tabs end with the app.
+
+**A return from the background after a sleep asks too** (owner,
+2026-11-15). Until then a return followed answer 8: it asked after a sleep
+only with Ask at Launch on, while a cold launch after the same sleep always
+asked, so whether tvOS happened to end the app decided whether the PIN was
+asked. Now both ask, for every profile with a PIN or a pattern, whatever
+Ask at Launch and Lock After say. The return uses the cold launch's
+measure, taken from the moment the app went to the background: the
+continuous clock against the uptime (`ProfileLock.slept`), a minute or
+more apart. The wall clock against the uptime, the measure before, also
+counted a clock set forward as a sleep. A return without a sleep keeps
+Lock After on the wall clock, as before. The phones' sessions lock with
+the TV, as they did after a sleep already. Guest and private tabs are
+unchanged. The diagnostics log's line ends in "(slept)". In the simulator,
+which never sleeps, `-WBTestSleepSeconds <n>` makes every return count as
+after a sleep ([`testing.md`](../testing.md), Launch flags).
 
 ## The PIN
 
@@ -660,7 +678,8 @@ the next, as the roadmap asks:
 6. Userscripts and extensions per profile.
 7. Lock After: 30 minutes by default.
 8. Ask at Launch comes back after the TV sleeps only when a profile has a
-   PIN.
+   PIN. Since 2026-11-15 a return after a sleep asks for every profile with
+   a PIN or a pattern, whatever Ask at Launch says ([Coming back](#coming-back)).
 
 Build all steps (owner, same day), with parallel agents where steps do not
 touch the same files.

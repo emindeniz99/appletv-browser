@@ -488,7 +488,94 @@ Apple TV and pushed before the next starts. Open bugs
       Left: device checklist 69 and 70 on the TV. The simulators have
       no WebGPU adapter (Safari on the iOS simulator neither), so only
       the TV can say whether it draws.
-    Next: a blocked page says so (C25). The stage 7 picks on the TV wait for the
+    Running or merged (owner, 2026-11-15, "make it parallel"):
+    - Merged `ae0a617`: a blocked page says so, naming the list or the
+      My Filters rule, with Go Back, Allow This Website and Edit Address
+      (C25, [done entry](roadmap/done/2026-11-15-blocked-page.md)).
+    - Merged `8cbcf92`: a return from the background after the TV slept
+      asks for the PIN or pattern too (owner: yes).
+    - Built, merging after the blocked page: Share with an Open In group
+      (Infuse, YouTube), Remove Bookmark and Remove from Favorites on a
+      saved page, Send to Phone naming the phone, and a large QR code.
+      tvOS has no share sheet, no AirDrop and no clipboard for apps
+      (`ShareLink`, `UIActivityViewController`, `UIPasteboard` are
+      unavailable on tvOS 27.2) (`feat/share-open-in`).
+    - Running: PDF links, a PDFKit probe then a native reader (API #10
+      and C47, `feat/pdf-reader`).
+    - Running: remote input. Taps do nothing over a playing page video
+      (owner: yes), Tap to Click in the toolbar, sidebar, menus, panels
+      and the PIN pad too (owner), and a double press of Play/Pause
+      raises the toolbar while page media plays (owner: start; the bug's
+      design C) (`feat/remote-input-round2`).
+    - Running: the two SidebarTests the full check on `359cc04` failed
+      (focus on a pinned row instead of the current tab), bisected and
+      fixed (`fix/sidebar-focus-regression`).
+    - Done: the TV checks of today's merges (device checklist 22b, 66 to
+      70, Infuse and YouTube): Tap to Click, the relaunch unlock, the
+      pattern, idle tabs, Open in YouTube and Open in Infuse pass on the
+      TV. The Apple TV has no WebGPU (`navigator.gpu` missing with the
+      feature on). Not yet seen on the TV: the sleep and restart rules
+      (no sleep step in `atv.py`), the phone PIN, and a swipe right after
+      a ring click being ignored (inconclusive, retest).
+    Queued, each starting when a running one finishes (the Mac's memory
+    is the limit, not the simulators), in this order:
+    0. Versions and the update notice (owner, 2026-11-15, moved to the
+       front): the project starts at 0.1.0 and stays below 1.0, so
+       breaking changes stay free (owner: "feel free to change
+       everything"; stored data may be dropped rather than migrated).
+       GitHub is the distribution channel: people pull the source and
+       build it onto their Apple TV. At every launch and every return
+       from the background the app asks GitHub for the latest release and
+       compares it with its own version; when behind, it shows that a new
+       version is out, the first time it sees that version and then at
+       most once a day (owner). Research first (GitHub's API and limits,
+       how other source-distributed apps do it, release-please for a
+       pre-1.0 project, what else belongs with it, such as About and What's
+       New): `docs/updates-research`, then the build.
+    0b. Migrations (owner, 2026-11-15, before going public): a runner on
+       the existing `storage.format` number runs ordered steps at launch,
+       per device and per profile, keeps the old data until the new data
+       reads back, then deletes it; a step may migrate or drop on purpose.
+       Backups and iCloud records get the same treatment
+       (`feat/storage-migrations`, running). Pre-1.0 breaking changes stay
+       allowed; each one chooses migrate or drop.
+    Then the path to public (owner: start after these): a full check
+    green on main, the publishing checks (gitleaks and trufflehog over
+    the history, `/security-review`, the sweep for the owner's paths and
+    device names), the launch flags in Release decision, an install guide,
+    and the GitHub repository made again from the rewritten history
+    (Before the repository goes public, below).
+    1. Rearranging like the Apple TV's Home Screen (owner, 2026-11-15):
+       hold Select on a favourite tile or a bookmark, choose Edit or Move,
+       the items jiggle (still under Reduce Motion), the arrows and swipes
+       carry the held one, and Select drops it. Today the TV offers only
+       Move to Front (StartPageView, LibraryViews), though DESIGN.md says
+       Move; only the phone reorders freely.
+    2. Seeking with Left and Right in a page's own full screen, and
+       visible ±10 s buttons in the native player (C19, C12).
+    3. Save for Later (owner: a reading list that is also a watch list,
+       named for later rather than reading): a Share row, a shelf on the
+       start page and a list screen. Not "Watchlist", which is the TV
+       app's.
+    4. Actions for the link under the highlight on a held Select, such
+       as Open in New Tab, Open in Private Tab, Add to Favourites (C5).
+    5. Reader view and Read Aloud (owner: yes; postponed on 2026-11-07).
+    6. Vision text recognition for smart focus (API #3) and our own
+       generated subtitles in Turkish (API #4).
+    7. Only allowed websites, as a child profile (C36, owner: we will do
+       it): Allowed Websites Only with a list, the blocked page without
+       Allow, search only if its engine is listed, and changes, private
+       tabs, Guest and profile switching behind another profile's PIN.
+       Medium, after the blocked page merges.
+    8. Edit the address from the phone (owner, 2026-11-15): the phone's
+       This Site sheet already has Open on This Phone, Copy and Share, and
+       its Open card takes an address or a search, but it starts empty.
+       Add Edit, which opens that field holding the TV page's address, so
+       part of it can be changed. Small.
+    Left out for now (owner: the phone remote is good enough, don't put
+    much more into it): Send to Phone at the video's time and the phone
+    keyboard opening by itself (C40). Copy Address on the phone already
+    exists (This Site > Copy). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`

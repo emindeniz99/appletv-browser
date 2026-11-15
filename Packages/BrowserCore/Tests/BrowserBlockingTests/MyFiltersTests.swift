@@ -132,4 +132,30 @@ import Testing
         ).engine
         #expect(both.rules(for: url).scriptlets.isEmpty, "\(mine.converted.advanced)")
     }
+
+    /// The blocked page names the owner's rule that stopped it (C25). WebKit names only the
+    /// compiled list, so the line is found by converting each rule alone with the real converter
+    /// and reading its JSON as WebKit would for a main document: the rules that only hide, only
+    /// block scripts, or name another site must not be named.
+    @Test("The line that blocked a page is found among rules that hide, except or name other loads")
+    func blockingRuleIsNamed() async throws {
+        let text = """
+            ! My rules
+            example.com##.ad
+            @@||ads.example/ok
+            ||ads.example^$script
+            ||other.example^
+            /landing/*$document,domain=ads.example
+            ||ads.example^
+            """
+        let page = try #require(URL(string: "https://www.ads.example/landing/1"))
+        #expect(await MyFiltersCheck.blockingRule(for: page, in: text) == "/landing/*$document,domain=ads.example")
+        let home = try #require(URL(string: "https://ads.example/"))
+        #expect(await MyFiltersCheck.blockingRule(for: home, in: text) == "||ads.example^")
+        let elsewhere = try #require(URL(string: "https://news.example/"))
+        #expect(await MyFiltersCheck.blockingRule(for: elsewhere, in: text) == nil)
+        // A plain path rule blocks a page too, as it did the test server's page in the simulator.
+        let local = try #require(URL(string: "http://127.0.0.1:8200/blocked-page/target"))
+        #expect(await MyFiltersCheck.blockingRule(for: local, in: "/blocked-page/target") == "/blocked-page/target")
+    }
 }

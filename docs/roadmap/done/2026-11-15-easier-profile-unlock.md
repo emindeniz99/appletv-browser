@@ -57,3 +57,30 @@ Not verified: anything on the Apple TV; items 66 to 68 of
   surface and the simulator gives the app no touches, so swipes are covered
   only by unit tests.
 - Back on the pattern pad takes a step off with the real remote.
+
+## Follow-up: a return after a sleep asks too
+
+The question this work left for the owner, whether a return from the
+background after the Apple TV slept should ask for the PIN, is answered
+(owner, 2026-11-15): it asks, for every profile with a PIN or a pattern, whatever Ask at Launch
+and Lock After say (Never too). Until then only Ask at Launch brought the
+picker back after a sleep, while a cold launch after the same sleep always
+asked, so whether tvOS happened to end the app decided it. The return now
+uses the cold launch's measure, from the moment the app went to the
+background: the continuous clock against the uptime (`ProfileLock.slept`).
+The old measure, the wall clock against the uptime, also counted a clock
+set forward as a sleep. A return without a sleep keeps Lock After as
+before. Guest and private tabs are unchanged. Described in
+[`design/profiles.md`](../../design/profiles.md) (Coming back).
+
+Commits: `7d968c6b` (the rule, its tests and `-WBTestSleepSeconds`), and
+the docs commit after it.
+
+Tests: `ProfilesTests` (`lock`: every Lock After with and without a sleep,
+a clock set forward is no sleep) and `ProfileRelaunchTests`
+(`sleepAsksBothWays`: a return and a launch after the same sleep both ask)
+in BrowserCore; UI test `ProfileTests.testReturnAfterASleepAsks`, with the
+new test flag `-WBTestSleepSeconds`, since a simulator never sleeps.
+
+Not verified: a real sleep on the Apple TV; item 66 of
+[`device-checklist.md`](../../device-checklist.md) now has the return.

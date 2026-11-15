@@ -78,6 +78,19 @@ import Testing
         #expect(reason(UnlockStamp(wall: unlocked.wall + 60, running: 660, awake: 10)) == .restarted)
     }
 
+    @Test("A return from the background and a cold launch after the same sleep both ask, for every Lock After")
+    func sleepAsksBothWays() {
+        // tvOS may end the app while the TV sleeps or keep it: which one happens must not decide
+        // whether the PIN is asked (owner, 2026-11-15).
+        for after in LockAfter.allCases {
+            let slept = later(10, asleep: 5)
+            #expect(reason(slept, after) == .slept, "\(after): the launch")
+            #expect(
+                ProfileLock.locksOnReturn(hasPIN: true, lockAfter: after, left: unlocked, now: slept),
+                "\(after): the return")
+        }
+    }
+
     @Test("A test launch's time scale and -WBProfileLockSeconds shorten Lock After, never the sleep gap")
     func testLaunches() {
         #expect(reason(later(7.4), scale: 0.25) == nil && reason(later(7.5), scale: 0.25) == .lockAfter)

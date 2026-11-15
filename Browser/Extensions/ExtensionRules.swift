@@ -87,6 +87,15 @@ enum ExtensionRules {
         }
     }
 
+    /// The name of the extension whose compiled list `identifier` is, for the blocked page's
+    /// screen (C25); nil for any other list.
+    static func extensionName(forRuleList identifier: String) -> String? {
+        guard identifier.hasPrefix(identifierPrefix),
+            let id = compiled.first(where: { $0.value.identifier == identifier })?.key
+        else { return nil }
+        return ExtensionLibrary.shared.record(id)?.name
+    }
+
     /// Brings the lists up to date after an install, a switch or a removal.
     static func refreshSoon() {
         Task { await refresh() }
