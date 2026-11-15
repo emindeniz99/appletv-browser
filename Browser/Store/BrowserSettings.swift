@@ -129,6 +129,11 @@ final class BrowserSettings {
     var fullScreenPlayer: FullScreenPlayer {
         didSet { defaults.set(fullScreenPlayer.rawValue, forKey: Keys.fullScreenPlayer) }
     }
+    /// Whether a video the viewer starts opens in the native player (`VideoStart`); a site may
+    /// choose its own.
+    var videoStart: VideoStart {
+        didSet { defaults.set(videoStart.rawValue, forKey: Keys.videoStart) }
+    }
     /// Let Clicks Through: invisible layers over the whole page that catch clicks get
     /// `pointer-events: none` (`ClickCatchers`). Off by default; a site may choose its own.
     var clickThroughLayers: Bool {
@@ -224,6 +229,7 @@ final class BrowserSettings {
         static let pageMargins = "settings.pageMargins"
         static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let fullScreenPlayer = "settings.fullScreenPlayer"
+        static let videoStart = "settings.videoStart"
         static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockAllCookies = "settings.blockAllCookies"
         static let hideNowPlaying = "settings.hideNowPlaying"
@@ -278,6 +284,7 @@ final class BrowserSettings {
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
             Keys.fullScreenPlayer: FullScreenPlayer.native.rawValue,
+            Keys.videoStart: VideoStart.page.rawValue,
             Keys.clickThroughLayers: false,
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
@@ -331,6 +338,7 @@ final class BrowserSettings {
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =
             FullScreenPlayer(rawValue: defaults.string(forKey: Keys.fullScreenPlayer) ?? "") ?? .native
+        videoStart = VideoStart(rawValue: defaults.string(forKey: Keys.videoStart) ?? "") ?? .page
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         // A list this build cannot read stays as it is, read-only for the run (`storedList`).
@@ -411,6 +419,7 @@ final class BrowserSettings {
         take(\.pageMargins)
         take(\.tabSwitchMedia)
         take(\.fullScreenPlayer)
+        take(\.videoStart)
         take(\.clickThroughLayers)
         take(\.answerCookieBanners)
         take(\.blockAllCookies)
@@ -476,6 +485,12 @@ final class BrowserSettings {
     /// What the page's own full-screen request opens: the site's choice, else Settings'.
     func fullScreenPlayer(for url: URL?, isPrivate: Bool) -> FullScreenPlayer {
         sitePreferences(for: url, isPrivate: isPrivate).fullScreen(settings: fullScreenPlayer)
+    }
+
+    /// What a video the viewer starts on the page at `url` does; a private tab's site choice
+    /// lives in memory (`PrivateSession`).
+    func videoStart(for url: URL?, isPrivate: Bool) -> VideoStart {
+        sitePreferences(for: url, isPrivate: isPrivate).videoStart(settings: videoStart)
     }
 
     /// Whether invisible click-catching layers on the page let clicks through: the site's
@@ -618,6 +633,15 @@ extension FullScreenPlayer {
         switch self {
         case .native: String(localized: "Native Player", comment: "Full-screen player setting")
         case .site: String(localized: "Site's Player", comment: "Full-screen player setting")
+        }
+    }
+}
+
+extension VideoStart {
+    var localizedName: String {
+        switch self {
+        case .page: String(localized: "Play in the Page", comment: "When You Start a Video setting")
+        case .native: String(localized: "Open the Native Player", comment: "When You Start a Video setting")
         }
     }
 }

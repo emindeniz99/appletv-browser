@@ -448,6 +448,11 @@ Apple TV and pushed before the next starts. Open bugs
       8. Profiles on the phone: create, rename, delete, and copy one
          profile into another (branch `feat/phone-profiles`,
          [done entry](roadmap/done/2026-11-10-phone-profiles.md)).
+12. **When You Start a Video** (owner, 2026-11-15): on a site set to Open
+    the Native Player, a video the viewer starts opens straight in the
+    native player. Done (branch `feat/native-player-on-play`,
+    [done entry](roadmap/done/2026-11-15-native-player-on-play.md)); left:
+    a try on the owner's film sites on the TV.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow

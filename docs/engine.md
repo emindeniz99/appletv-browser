@@ -3414,6 +3414,57 @@ own AVPlayerViewController
   `testPageFullScreenOpensTheNativePlayer` and
   `testSitesPlayerKeepsThePageFullScreen` check both modes
   (`/fullscreen?anyclick=1`).
+- **When You Start a Video** (owner, 2026-11-15, for film sites):
+  Settings > General, after Full-Screen Player, and per site in This Site
+  and Website Settings: Play in the Page (the default) or Open the Native
+  Player. With the native player, a video the viewer starts opens in it as
+  it starts, without Play Video or a held Play/Pause. The video script
+  reports each video's `play` and again its `playing`, in every frame
+  (`PageFunctions.startedVideos`), with only its size in CSS pixels,
+  whether it is muted (or at volume 0) and loops, and an ad mark; the tab
+  decides from the page's site (`VideoStart`, `NativeOnPlay`,
+  `BrowserSettings.videoStart(for:isPrivate:)`), so a change applies at
+  once. It opens when the start comes within 5 s of the browser's click
+  (`NativePlayback.pageRequestWindow`, as a full-screen request), and the
+  video is at least 200 by 112 CSS pixels, not a muted loop, and not named
+  like an ad. The ad test is names only (`PageFunctions.looksLikeAdVideo`):
+  an id or class word of the video or its five nearest ancestors below the
+  body that is `ad`, `ads`, `advert`, `preroll`, `midroll`, `postroll`,
+  `vast` or `ima`, alone or between dashes and underscores
+  (`vjs-ad-playing`, `jw-flag-ads`, `ima-ad-container`). Then the tab asks
+  for the video (`describe`: source, time, tracks, what a full-screen
+  request sends) and hands it to the same player path with the trigger
+  `pagePlay`, which plays. A `blob:` video plays the captured stream when
+  there is one (`StreamCapture.source`, as Play Video does); with no
+  source the player can open, the video stays in the page with no toast,
+  and the click is kept for the `playing` that follows, by when the
+  player's stream may have been captured. The click is used up once the
+  player opens, so a page that starts the video again after the hand-back
+  (its own resume, the live stream's ladder) does not open the player
+  again; Play Video and a held Play/Pause use it up too, so the play that
+  `VideoActivation` gives a `preload=none` video does not open a second
+  one. Closing hands back as Play Video does: the page's video paused at
+  the player's time. In smart focus Select clicks the ring's element, so
+  on such a site a film goes ring, Select, native player. Nebula has the
+  idea as one switch for every site, "Full Screen Player: On" (off by
+  default; `BrowserVideoPlaybackCoordinator`'s
+  `handleSelectPressForVideoAtDOMPoint`): a Select press on a video, or on
+  what looks like its play control, opens the native player instead of
+  reaching the page. We took the idea and its default (off), and the
+  preview rule its media bridge uses (200 by 112, muted loops). This
+  browser lets the page have its click and follows the video's start
+  instead, so a player that sets its source on the click, plays an
+  overlay first or loads lazily is followed without guessing which
+  element is a play control. Not seen: an ad in a player whose names say
+  nothing, a film that starts more than 5 s after the click (a long
+  buffer, or the film after a preroll ad), and a start from a Play/Pause
+  press (only a click counts). A private tab's choice is kept in memory
+  for private tabs only, like every This Site choice. In the simulator
+  (tvOS 27.2, `/play-native`): `PlaybackHardening`
+  `testStartedVideoOpensTheNativePlayerOnItsSite`,
+  `testStartedVideoPlaysInThePageByDefault`,
+  `testMutedPreviewNeverOpensTheNativePlayer` and
+  `testSelectOnThePlayerInSmartFocusOpensTheNativePlayer`.
 - Three ways in: the page's full-screen button (either kind of request), Play Video in the
   menu's context slot (shown when the page has a video or a captured stream), and
   holding Play/Pause (the video under the pointer, else the one the user
