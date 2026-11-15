@@ -107,6 +107,7 @@ enum PageScripts {
           var route = \#(PageFunctions.videoRoute), makeID = \#(PageFunctions.videoID);
           var chooseVideo = \#(PageFunctions.chooseVideo), looksLikePlay = \#(PageFunctions.looksLikePlayControl);
           var mouseClick = \#(PageFunctions.mouseClick), deepElement = \#(PageFunctions.deepElement);
+          var selectedVideo = \#(PageFunctions.selectedVideo), isAd = \#(PageFunctions.looksLikeAdVideo);
           // The play control drawn over or next to video `v`: within its nearest ancestors, the
           // element that looks like one (`looksLikePlay`), is drawn, and sits nearest the video's
           // middle. Null for none.
@@ -188,6 +189,24 @@ enum PageScripts {
               var out = found.bridge.info(found.v);
               out.id = makeID(found.path, out.id);
               return JSON.stringify(out);
+            },
+            // What a Select at page point (x, y) means (`PageFunctions.selectedVideo`), for opening
+            // it at once (`NativeOnPlay.opensAtSelect`): JSON {how, video, width, height, muted,
+            // loop, ad} or ''. A video under the point counts in same-origin frames too; a play
+            // control only in this document.
+            at: function(x, y) {
+              var cx = x - window.scrollX, cy = y - window.scrollY;
+              var found = hit(window, [], cx, cy, 0), how = 'video';
+              if (!found) {
+                var d = deepElement(document, cx, cy), picked = d && selectedVideo(d.el, looksLikePlay);
+                if (!picked || picked.v.ownerDocument !== document) { return ''; }
+                found = {v: picked.v, bridge: window.__wbVideo, path: []};
+                how = picked.how;
+              }
+              var v = found.v, r = v.getBoundingClientRect(), out = found.bridge.info(v);
+              out.id = makeID(found.path, out.id);
+              return JSON.stringify({how: how, video: out, width: r.width, height: r.height,
+                                     muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v)});
             },
             pause: function(id) {
               var r = route(window, id);
@@ -319,7 +338,7 @@ enum PageScripts {
           // Each video that starts playing, for When You Start a Video: the browser decides from
           // the site's choice and its last click whether it opens in the native player
           // (`NativeOnPlay`), and only then asks for the video (`describe`).
-          (\#(PageFunctions.startedVideos))(document, idOf, \#(PageFunctions.looksLikeAdVideo), function(message) {
+          (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(message) {
             try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(message)); } catch (err) {}
           });
         })();
@@ -485,6 +504,11 @@ enum PageScripts {
     static func pickVideo(x: Double?, y: Double?) -> String {
         let point = x.flatMap { x in y.map { "\(x), \($0)" } } ?? "null, null"
         return "(function(){ return window.__wbVideo ? window.__wbVideo.pick(\(point)) : ''; })();"
+    }
+
+    /// What a Select at page point (x, y) in CSS pixels means: `SelectedVideo` JSON, or empty.
+    static func selectedVideo(x: Double, y: Double) -> String {
+        "(function(){ return window.__wbVideo && window.__wbVideo.at ? window.__wbVideo.at(\(x), \(y)) : ''; })();"
     }
 
     /// The video `id` (`PageVideo` JSON), or empty once it is gone.

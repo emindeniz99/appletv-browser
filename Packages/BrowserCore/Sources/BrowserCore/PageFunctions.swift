@@ -223,8 +223,9 @@ public enum PageFunctions {
     /// playing, for When You Start a Video (`StartedVideo`, `NativeOnPlay`). On `play` (as soon
     /// as the page asks) and again on `playing` (once data came, when a player that set a `blob:`
     /// source may have loaded a stream the browser could capture by then), `send` gets
-    /// `{via: 'play', id, event, width, height, muted, loop, ad}`: the size is the video's box in
-    /// CSS pixels, `ad` is `isAd(video)`. Only that much: the source and tracks are asked for
+    /// `{via: 'play', id, event, width, height, muted, loop, ad, duration, live}`: the size is the
+    /// video's box in CSS pixels, `ad` is `isAd(video)`, `duration` the length in seconds or null
+    /// while it is unknown, `live` true for a live stream (an infinite length). Only that much: the source and tracks are asked for
     /// only when the browser opens the video. A video the native player shows (`__wbNative`) is
     /// not reported; audio is not either.
     public static let startedVideos = """
@@ -234,10 +235,34 @@ public enum PageFunctions {
               var v = e.target;
               if (!v || v.tagName !== 'VIDEO' || v.__wbNative) { return; }
               var r = v.getBoundingClientRect();
+              var d = v.duration;
               send({via: 'play', id: idOf(v), event: type, width: r.width, height: r.height,
-                    muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v)});
+                    muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v),
+                    duration: d > 0 && isFinite(d) ? d : null, live: d === Infinity});
             }, true);
           });
+        }
+        """
+
+    /// `function(element, looksLikePlay) -> {v, how} | null`: the video a Select on `element`
+    /// means, for opening it at once (`SelectedVideo`, `NativeOnPlay.opensAtSelect`). The
+    /// element or one of its three nearest ancestors is the video (`how` 'video'), or is a play
+    /// control (`looksLikePlay`, `looksLikePlayControl`) whose nearest container with a video
+    /// holds exactly one, within four levels (`how` 'control'). Anything else, a bare overlay
+    /// over the video included, is not clear enough: null, and the page gets the click.
+    public static let selectedVideo = """
+        function(el, looksLikePlay) {
+          for (var n = el, depth = 0; n && n.nodeType === 1 && depth < 4; n = n.parentElement, depth++) {
+            if (n.tagName === 'VIDEO') { return {v: n, how: 'video'}; }
+            if (!looksLikePlay(n)) { continue; }
+            for (var up = n.parentElement, level = 0; up && level < 4; up = up.parentElement, level++) {
+              var videos = up.querySelectorAll ? up.querySelectorAll('video') : [];
+              if (videos.length === 1) { return {v: videos[0], how: 'control'}; }
+              if (videos.length > 1) { return null; }
+            }
+            return null;
+          }
+          return null;
         }
         """
 

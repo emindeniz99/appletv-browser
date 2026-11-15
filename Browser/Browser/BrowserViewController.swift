@@ -2665,6 +2665,13 @@ final class BrowserViewController: UIViewController {
             ? convert(cursor.hotspot, from: view, to: webView) : nil
         isClickInFlight = true
         Task {
+            // When You Start a Video, at once: a Select on a ready video opens the native player
+            // and the page gets no click.
+            if tab.opensStartedVideosNatively, await openSelectedVideo(in: tab, at: point) {
+                isClickInFlight = false
+                pointerFreeze.release()
+                return
+            }
             await hoverBeforeClick(in: webView)
             let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail, asUserAt: asUserAt)
             isClickInFlight = false
@@ -3686,6 +3693,29 @@ final class BrowserViewController: UIViewController {
             }
             await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
         }
+    }
+
+    /// When You Start a Video, at once (owner, 2026-11-15, after Nebula's "Full Screen Player:
+    /// On"): on a site set to Open the Native Player, a Select on a paused video, or on its play
+    /// control, whose address the player can open now (`NativeOnPlay.opensAtSelect`) opens the
+    /// native player without waiting for the page to start the video. The page then gets no
+    /// click: it would start its own copy under the player (sound twice until the browser pauses
+    /// it) and run whatever a play overlay does on a click, an ad's pop-up included. False when
+    /// the Select is left to the page, which then starts the video as before (`videoStarted`).
+    private func openSelectedVideo(in tab: BrowserTab, at point: CGPoint) async -> Bool {
+        let start = CACurrentMediaTime()
+        guard let selected = await tab.selectedVideo(at: point), tab === currentTab, presentedViewController == nil
+        else { return false }
+        let source = StreamCapture.source(for: selected.video, captured: tab.streams.preferred)
+        guard NativeOnPlay.opensAtSelect(selected, choice: .native, source: source) else { return false }
+        tab.forgetPageClick()
+        let found = Int((CACurrentMediaTime() - start) * 1000)
+        await startNativePlayback(of: selected.video, in: tab, frame: nil, trigger: .pagePlay)
+        Diagnostics.log(
+            .video,
+            "Select opened the native player at once (\(selected.how)): found in \(found) ms, "
+                + "presented after \(Int((CACurrentMediaTime() - start) * 1000)) ms")
+        return true
     }
 
     /// A video that has no source yet, after what a person would do to get one
