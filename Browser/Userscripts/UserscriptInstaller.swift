@@ -40,8 +40,8 @@ struct PreparedUserscript {
     /// The installed script this one would replace, for an update.
     let replaces: InstalledUserscript?
     /// It replaces a script only by name and namespace, and comes from somewhere else
-    /// (`InstalledUserscript.isFromAnotherSource`): the sheet says so, and the install forgets the
-    /// hosts the old one was let reach and its private-tab switch.
+    /// (`InstalledUserscript.carryOver`): the sheet says so, and the install forgets the old one's
+    /// stored values, the hosts it was let reach and its private-tab switch.
     let changesSource: Bool
     /// The script's own SHA-256.
     var sha256: String { RuleListIdentifier.sha256(Data(source.utf8)) }
@@ -191,7 +191,8 @@ enum UserscriptInstaller {
         return PreparedUserscript(
             origin: origin, sourceURL: base, source: source, metadata: metadata, requires: requires,
             resources: resources, missingResources: missing, replaces: replacing ?? sameName,
-            changesSource: replacing == nil && sameName?.isFromAnotherSource(origin) == true)
+            changesSource: InstalledUserscript.carryOver(from: sameName, to: origin, isItsUpdate: replacing != nil)
+                == .nothing)
     }
 
     enum UpdateCheck {

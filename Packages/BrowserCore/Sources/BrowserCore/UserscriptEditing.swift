@@ -158,4 +158,31 @@ extension InstalledUserscript {
         let new = Self.provenance(of: origin, replacing: self)
         return new.sourceURL != sourceURL || new.fileName != fileName
     }
+
+    /// What a script from `origin` keeps of `existing`, the script it takes the place of.
+    /// `isItsUpdate`: it was installed as `existing`'s update or edit (Check for Updates, the
+    /// phone's editor), not matched to it by name and namespace. An update, an edit or code from
+    /// the same source keeps everything; a look-alike from another source starts afresh, its stored
+    /// values included: anyone can give a script a popular one's name, and what the old one saved
+    /// (a sign-in, a token) must not pass to it (owner, 2026-11-15).
+    public static func carryOver(
+        from existing: InstalledUserscript?, to origin: UserscriptOrigin, isItsUpdate: Bool
+    ) -> UserscriptCarryOver {
+        guard let existing, !isItsUpdate, existing.isFromAnotherSource(origin) else { return .everything }
+        return .nothing
+    }
+}
+
+/// What a script installed in an installed one's place keeps of it
+/// (`InstalledUserscript.carryOver`).
+public struct UserscriptCarryOver: Equatable, Sendable {
+    /// Its stored values (`GM_setValue` and the rest).
+    public let values: Bool
+    /// The hosts the user let it reach, or not (`@connect`, `ConnectPolicy`).
+    public let connectAnswers: Bool
+    /// Its switch for private tabs.
+    public let privateTabs: Bool
+
+    public static let everything = UserscriptCarryOver(values: true, connectAnswers: true, privateTabs: true)
+    public static let nothing = UserscriptCarryOver(values: false, connectAnswers: false, privateTabs: false)
 }

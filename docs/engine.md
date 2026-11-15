@@ -3580,10 +3580,14 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   without a tab. Focus lands on Cancel, since a page can open the sheet
   by loading the address (the extension sheet too). A script that takes an
   installed one's place by name and namespace alone, from another address,
-  a file or the phone's editor, is flagged in the sheet; it keeps the old
-  one's stored values, but not the hosts the user let it reach or its
-  private-tab switch (`InstalledUserscript.isFromAnotherSource`;
-  docs/bugs/2026-11-15-install-sheet-focus.md). The sheet's rows all take focus, so the remote can scroll
+  a file or the phone's editor, is flagged in the sheet and starts afresh:
+  it keeps none of the old one's stored values (`GM_setValue`, in normal
+  and private tabs), the hosts the user let it reach, or its private-tab
+  switch, since anyone can give a script a popular one's name and what the
+  old one saved (a sign-in, a token) must not pass to it (owner,
+  2026-11-15; `InstalledUserscript.carryOver`,
+  docs/bugs/2026-11-15-install-sheet-focus.md). Its own update, an edit
+  on the phone, or the same address again keep all of it. The sheet's rows all take focus, so the remote can scroll
   to every one; a pattern list shows its first eight. The sheet fetches the
   script, its `@require` files and its `@resource` files (https, or http on
   the script's own host) and shows the patterns, timing, frames, world,
