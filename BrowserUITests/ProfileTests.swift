@@ -167,11 +167,17 @@ nonisolated final class ProfileTests: XCTestCase {
 
     /// A PIN set in Edit Profile locks the profile: after the app was away (`-WBProfileLockSeconds`)
     /// the picker covers its pages; a wrong PIN says so and keeps them hidden, the right one
-    /// brings the page back. The PIN is removed again at the end.
+    /// brings the page back. The PIN is removed again at the end, and by the teardown however the
+    /// test ends: a run that stopped halfway left the profile locked, and every later class that
+    /// opened it failed at the picker (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
     @MainActor
     func testPINLocksAndUnlocks() {
+        addTeardownBlock { @MainActor in
+            self.launch(profile: Self.beta, arguments: ["-WBProfilePIN", "none"]).terminate()
+        }
         let lock = ["-WBProfileLockSeconds", "2"]
-        let app = launch(profile: Self.beta, page: "/find", arguments: lock)
+        // `none`: a PIN an earlier run left would make Set PIN read Change PIN.
+        let app = launch(profile: Self.beta, page: "/find", arguments: lock + ["-WBProfilePIN", "none"])
         ToolbarPath.openSettings(app)
         openSettingsPage(app, "Profiles")
         let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.beta)'")
