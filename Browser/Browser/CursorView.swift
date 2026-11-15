@@ -22,14 +22,14 @@ final class CursorView: UIView {
             withConfiguration: UIImage.SymbolConfiguration(
                 pointSize: CGFloat(PointerToken.grabIconSize.value), weight: .bold)))
 
-    /// The grab icon on the accent-filled disc: black on a light accent (`AccentTheme.labelIsDark`).
-    var grabIconColor: UIColor = .white
+    /// The grab icon on the accent-filled disc: black on a light accent (`AccentTheme.labelUIColor`).
+    var grabIconColor: UIColor = AccentTheme.ocean.labelUIColor
 
-    /// The theme's accent, used for the hover ring and tint.
-    var accentColor: UIColor = .systemBlue {
+    /// The theme's accent, used for the hover ring and tint. A dynamic colour: the ring's layer takes
+    /// it resolved, again on each change of appearance or contrast (`applyColors`).
+    var accentColor: UIColor = Theme.uiColor(.tertiary) {
         didSet {
-            ring.layer.borderColor = accentColor.cgColor
-            grabIcon.tintColor = grabIconColor
+            applyColors()
             applyState()
         }
     }
@@ -61,7 +61,6 @@ final class CursorView: UIView {
         ring.frame = bounds
         ring.layer.cornerRadius = bounds.width / 2
         ring.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
-        ring.layer.borderColor = accentColor.cgColor
         ring.alpha = 0
         addSubview(ring)
 
@@ -69,18 +68,26 @@ final class CursorView: UIView {
         disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
         disc.layer.cornerRadius = Self.size / 2
         disc.backgroundColor = Theme.uiColor(.pointerDisc)
-        disc.layer.borderColor = Theme.uiColor(.pointerEdge).cgColor
         disc.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
         disc.layer.shadowColor = UIColor.black.cgColor
         disc.layer.shadowOpacity = 0.45
         disc.layer.shadowRadius = 8
         disc.layer.shadowOffset = CGSize(width: 0, height: 3)
         addSubview(disc)
-        grabIcon.tintColor = .white
         grabIcon.center = CGPoint(x: disc.bounds.midX, y: disc.bounds.midY)
         grabIcon.alpha = 0
         disc.addSubview(grabIcon)
+        applyColors()
         applyState()
+        // Layers take a `CGColor` once; they are set again when the appearance or contrast changes
+        // (stage 7 audit, L1: the chrome's UIKit views read their colours once, at init).
+        registerForTraitChanges(Theme.colorTraits) { (view: CursorView, _) in view.applyColors() }
+    }
+
+    private func applyColors() {
+        ring.layer.borderColor = accentColor.resolvedColor(with: traitCollection).cgColor
+        disc.layer.borderColor = Theme.cgColor(.pointerEdge, for: traitCollection)
+        grabIcon.tintColor = grabIconColor
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -146,8 +153,8 @@ final class LinkRingView: UIView {
     /// button (stage 6c review).
     private let inner = UIView()
 
-    var accentColor: UIColor = .systemBlue {
-        didSet { layer.borderColor = accentColor.cgColor }
+    var accentColor: UIColor = Theme.uiColor(.tertiary) {
+        didSet { applyColors() }
     }
 
     override init(frame: CGRect) {
@@ -156,7 +163,6 @@ final class LinkRingView: UIView {
         backgroundColor = .clear
         layer.borderWidth = CGFloat(PointerToken.linkRingWidth.value)
         layer.cornerRadius = CGFloat(PointerToken.linkRingRadius.value)
-        layer.borderColor = accentColor.cgColor
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.7
         layer.shadowRadius = 6
@@ -165,18 +171,25 @@ final class LinkRingView: UIView {
         outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         outline.layer.borderWidth = CGFloat(PointerToken.linkRingOutlineWidth.value)
         outline.layer.cornerRadius = CGFloat(PointerToken.linkRingRadius.value)
-        outline.layer.borderColor = Theme.uiColor(.linkRingOutline).cgColor
         outline.isUserInteractionEnabled = false
         addSubview(outline)
         inner.frame = bounds.insetBy(dx: Self.innerInset, dy: Self.innerInset)
         inner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         inner.layer.borderWidth = CGFloat(PointerToken.linkRingInnerWidth.value)
-        inner.layer.borderColor = Theme.uiColor(.linkRingInner).cgColor
         inner.isUserInteractionEnabled = false
         addSubview(inner)
         isAccessibilityElement = true
         accessibilityIdentifier = "browser.linkRing"
         alpha = 0
+        applyColors()
+        registerForTraitChanges(Theme.colorTraits) { (view: LinkRingView, _) in view.applyColors() }
+    }
+
+    /// The layers' colours, resolved for the view's appearance and contrast.
+    private func applyColors() {
+        layer.borderColor = accentColor.resolvedColor(with: traitCollection).cgColor
+        outline.layer.borderColor = Theme.cgColor(.linkRingOutline, for: traitCollection)
+        inner.layer.borderColor = Theme.cgColor(.linkRingInner, for: traitCollection)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -246,7 +259,9 @@ final class LinkRingView: UIView {
 /// top centre on the safe area, with the lock or the warning, "Private" in a private tab, and the
 /// host, and a thin accent line inside it while the page loads. It is not focusable: it tells you
 /// where you are, and the page's focus passes under it. A normal tab's pill takes the site's colour
-/// where its text reads on it; a private one is grey, never purple. When it shows is
+/// where its text reads on it, and its text is then white or black by that colour (`PillInk`), not by
+/// the appearance (stage 7 audit, L4); a private one is grey, never purple. Its glass is the chrome's
+/// (`ChromeGlass.style`): the one tint, an edge, opaque under Reduce Transparency. When it shows is
 /// `ToolbarMachine`; this view only draws it.
 final class ReadingPillView: UIView {
 
@@ -260,6 +275,9 @@ final class ReadingPillView: UIView {
     private let progressLine = UIView()
     private var progressWidth: NSLayoutConstraint?
     private var progress: Double = 0
+    private var isPrivate = false
+    private var isSecure = false
+    private var siteColor: SiteColor?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -279,12 +297,9 @@ final class ReadingPillView: UIView {
         let symbol = UIImage.SymbolConfiguration(textStyle: .caption1)
         privateIcon.preferredSymbolConfiguration = symbol
         privateIcon.image = UIImage(systemName: "hand.raised.fill")
-        privateIcon.tintColor = Theme.uiColor(.primary)
         privateLabel.text = String(localized: "Private")
-        privateLabel.textColor = Theme.uiColor(.primary)
         privateLabel.font = .preferredFont(forTextStyle: .caption1)
         lockIcon.preferredSymbolConfiguration = symbol
-        hostLabel.textColor = Theme.uiColor(.primary)
         hostLabel.font = .preferredFont(forTextStyle: .caption1)
         hostLabel.lineBreakMode = .byTruncatingMiddle
 
@@ -323,9 +338,39 @@ final class ReadingPillView: UIView {
             progressLine.heightAnchor.constraint(equalToConstant: line),
             width,
         ])
+        restyle()
+        registerForTraitChanges(Theme.colorTraits) { (view: ReadingPillView, _) in view.restyle() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(restyle), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// The glass, the site's colour and the label's colour, for the appearance, the contrast, Reduce
+    /// Transparency and the glass the Design Options chose; called again when any of them changes.
+    @objc func restyle() {
+        ChromeGlass.style(blur, in: self, isPrivate: isPrivate)
+        let glass = Theme.chromeTint(isPrivate: isPrivate)
+        let site = isPrivate ? nil : siteColor
+        let ink = site.flatMap { PillInk.label(on: $0, glass: glass, appearance: traitCollection.designAppearance) }
+        if let site, ink != nil {
+            siteTint.backgroundColor = UIColor(
+                red: site.red, green: site.green, blue: site.blue, alpha: PillInk.siteTintAlpha)
+            siteTint.isHidden = false
+        } else {
+            siteTint.isHidden = true
+        }
+        let label = ink.map { PillInk.color($0).uiColor } ?? Theme.uiColor(.primary)
+        for view in [privateIcon, lockIcon] { view.tintColor = label }
+        privateLabel.textColor = label
+        hostLabel.textColor = label
+        // The warning in `secondary` on the plain glass; on a site's colour only white or black reads.
+        if !isSecure, ink == nil { lockIcon.tintColor = Theme.uiColor(.secondary) }
+        // The progress line in the label's colour: the accent on the glass over a white page measured
+        // 1.25:1 (design check of stage 6a), and the accent marks on and current only.
+        progressLine.backgroundColor = label
+    }
 
     /// A capsule: half its height (DESIGN.md, Shapes, `full`).
     override func layoutSubviews() {
@@ -335,30 +380,21 @@ final class ReadingPillView: UIView {
         progressWidth?.constant = max(0, bounds.width - 2 * CGFloat(SpacingToken.lg.value)) * progress
     }
 
-    var accentColor: UIColor = .systemBlue {
-        didSet { progressLine.backgroundColor = accentColor }
-    }
-
-    /// `siteColor`: the page's colour (`SiteColor.tint`), taken only where white text reads on it; a
-    /// private tab never gets one. `progress` is the load's share done, or nil when it is not loading.
-    /// `spokenMode` is the page's mode for VoiceOver only, empty for smart focus; the pill shows none.
+    /// `siteColor`: the page's colour (`SiteColor.tint`), worn only where a label reads on it
+    /// (`PillInk`); a private tab never gets one. `progress` is the load's share done, or nil when it
+    /// is not loading. `spokenMode` is the page's mode for VoiceOver only, empty for smart focus; the
+    /// pill shows none.
     func update(url: URL?, isPrivate: Bool, progress: Double?, siteColor: SiteColor?, spokenMode: String) {
         privateIcon.isHidden = !isPrivate
         privateLabel.isHidden = !isPrivate
-        blur.effect = ChromeGlass.effect(isPrivate: isPrivate)
-        if !isPrivate, let siteColor, siteColor.foreground == .light {
-            siteTint.backgroundColor = UIColor(
-                red: siteColor.red, green: siteColor.green, blue: siteColor.blue, alpha: Self.siteTintAlpha)
-            siteTint.isHidden = false
-        } else {
-            siteTint.isHidden = true
-        }
+        self.isPrivate = isPrivate
+        self.siteColor = siteColor
         let secure = url?.scheme == "https"
+        isSecure = secure
         lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill")
-        lockIcon.tintColor = Theme.uiColor(secure ? .primary : .secondary)
         lockIcon.isHidden = url == nil
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
-        progressLine.backgroundColor = accentColor
+        restyle()
         progressLine.isHidden = progress == nil
         self.progress = min(1, max(0.05, progress ?? 0))
         setNeedsLayout()
@@ -372,16 +408,14 @@ final class ReadingPillView: UIView {
         accessibilityLabel = parts.joined(separator: ", ")
     }
 
-    /// Strong enough to name the site's colour, light enough that the glass still shows.
-    private static let siteTintAlpha: CGFloat = 0.6
-
     /// Fades in or out; the state machine says which.
     func setShown(_ shown: Bool) {
         UIView.animate(withDuration: shown ? 0.25 : 0.4) { self.alpha = shown ? 1 : 0 }
     }
 }
 
-/// Transient centered message ("Scroll mode", "Bookmarked", …).
+/// Transient centered message ("Scroll mode", "Bookmarked", …), on the chrome's glass with its edge
+/// (`ChromeGlass.style`): over a white page in Light it had lost its capsule (stage 7 audit, L5).
 final class ToastView: UIView {
     private let label = UILabel()
     private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
@@ -412,7 +446,15 @@ final class ToastView: UIView {
             label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -22),
             widthAnchor.constraint(lessThanOrEqualToConstant: 1100),
         ])
+        restyle()
+        registerForTraitChanges(Theme.colorTraits) { (view: ToastView, _) in view.restyle() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(restyle), name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil)
     }
+
+    /// The glass for the appearance, the contrast, Reduce Transparency and the Design Options' glass.
+    @objc func restyle() { ChromeGlass.style(blur, in: self, isPrivate: false) }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
@@ -430,10 +472,16 @@ final class ToastView: UIView {
             UIAccessibility.post(notification: .announcement, argument: text)
         }
         hideWorkItem?.cancel()
-        transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
-        UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.5) {
-            self.alpha = 1
-            self.transform = .identity
+        if UIAccessibility.isReduceMotionEnabled {
+            // A fade only, as DESIGN.md asks under Reduce Motion (stage 7 audit, M2).
+            transform = .identity
+            UIView.animate(withDuration: 0.25) { self.alpha = 1 }
+        } else {
+            transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+            UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.5) {
+                self.alpha = 1
+                self.transform = .identity
+            }
         }
         let item = DispatchWorkItem { [weak self] in
             UIView.animate(withDuration: 0.4) { self?.alpha = 0 }
@@ -443,14 +491,30 @@ final class ToastView: UIView {
     }
 }
 
-/// The system's Liquid Glass for chrome that floats over the page (the status capsule and
-/// toasts). Tinted dark, so their white text stays readable over a bright page; with Reduce
-/// Transparency on, the system draws it opaque.
+/// The system's Liquid Glass for the UIKit chrome that floats over the page (the reading pill and
+/// toasts): the UIKit side of `chromeSurface`, so it draws the same grey as the SwiftUI chrome.
 enum ChromeGlass {
-    /// A private tab's chrome takes the private grey (DESIGN.md, Private browsing).
+    /// The chrome's one tint (`Theme.chromeTint`); a private tab's chrome takes the private grey
+    /// (DESIGN.md, Private browsing).
     static func effect(isPrivate: Bool = false) -> UIVisualEffect {
         let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = Theme.uiColor(isPrivate ? .chromeTintPrivate : .chromeTint)
+        glass.tintColor = Theme.uiColor(Theme.chromeTint(isPrivate: isPrivate))
         return glass
+    }
+
+    /// Gives `view`, whose `blur` fills it, the chrome's surface: the glass, or under Reduce
+    /// Transparency `chrome-opaque` (`surface-private` in a private tab) in place of the system's own
+    /// opaque glass; and a `hairline` edge, `hairline-contrast` and 2 pt under Increase Contrast
+    /// (stage 7 audit, L5, I1 and R1). Called again on each change of those.
+    static func style(_ blur: UIVisualEffectView, in view: UIView, isPrivate: Bool) {
+        if UIAccessibility.isReduceTransparencyEnabled {
+            blur.effect = nil
+            view.backgroundColor = Theme.uiColor(isPrivate ? .surfacePrivate : .chromeOpaque)
+        } else {
+            blur.effect = effect(isPrivate: isPrivate)
+            view.backgroundColor = .clear
+        }
+        view.layer.borderColor = Theme.cgColor(.hairline, for: view.traitCollection)
+        view.layer.borderWidth = view.traitCollection.increasedContrast ? 2 : 1
     }
 }

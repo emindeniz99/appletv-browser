@@ -41,6 +41,9 @@ struct SidebarView: View {
 
     @State private var side: TabSide
     @FocusState private var focus: SidebarRow?
+    /// VoiceOver starts on the current tab, as focus does (`accessibilityDefaultFocus`).
+    @AccessibilityFocusState private var spokenFocus: SidebarRow?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The row Move lifted, while it is carried.
     @State private var moving: TabMove?
     @State private var hintShown = false
@@ -67,6 +70,8 @@ struct SidebarView: View {
     }
 
     private var isPrivateSide: Bool { side == .private }
+    /// Rows slide to their places, or are put there at once under Reduce Motion (stage 7 audit, M3).
+    private var motion: MotionPolicy { MotionPolicy(reduceMotion: reduceMotion) }
     private var shown: [BrowserTab] { tabManager.tabs(on: side) }
 
     var body: some View {
@@ -79,7 +84,7 @@ struct SidebarView: View {
                 .padding(.top, SidebarWidth.panelTop)
             HintToast(
                 text: "Hold Select to close a tab", spoken: String(localized: "Hold Select to close a tab"),
-                isShown: $hintShown
+                isShown: $hintShown, overPage: true
             )
             // At the foot of the dimmed area, under the picture's middle.
             .frame(
@@ -103,7 +108,7 @@ struct SidebarView: View {
     /// Back puts a carried row back where it was lifted; otherwise it closes the sidebar.
     private func back() {
         if let move = moving, let tab = shown.first(where: { $0.id == move.id }) {
-            withAnimation(.easeInOut(duration: 0.2)) { tabManager.move(tab, toPosition: move.origin) }
+            withAnimation(motion.animation(.easeInOut(duration: 0.2))) { tabManager.move(tab, toPosition: move.origin) }
             moving = nil
             focus = .tab(move.id)
         } else {
@@ -143,15 +148,13 @@ struct SidebarView: View {
         .frame(
             width: width.panel, height: SpacingToken.canvasHeight.value - 2 * SidebarWidth.panelTop, alignment: .top
         )
-        // The system's glass with chrome over a page's tint (DESIGN.md, Colors), the private one
-        // on the Private side. It is a layer
+        // The chrome's glass over a page (`chromeSurface`: the one tint, its edge, opaque under
+        // Reduce Transparency), the private one on the Private side. It is a layer
         // behind the rows, not an effect on them: with the rows inside the glass, the held menu
         // lifted the system's copy of a row and left the row itself drawn too, so its title showed
         // twice (simulator, 2026-11-14).
         .background {
-            Color.clear.glassEffect(
-                .regular.tint(Theme.color(isPrivateSide ? .chromeTintPrivate : .chromeTint)), in: RadiusToken.xl.shape
-            )
+            Color.clear.chromeSurface(RadiusToken.xl.shape, isPrivate: isPrivateSide)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isPrivateSide ? Text("Sidebar, Private") : Text("Sidebar"))
@@ -248,10 +251,8 @@ struct SidebarView: View {
     }
 
     /// The current tab's wash: the accent at 18%, in the shape of the system's focus platter, a
-    /// capsule.
-    private static var wash: some View {
-        Capsule().fill(Theme.accent.opacity(FocusToken.selectedWash.value))
-    }
+    /// capsule (`SelectedWash`, with its outline under Increase Contrast).
+    private static var wash: some View { SelectedWash(shape: Capsule()) }
 
     /// The space between a row's icon and its title.
     private static var labelGap: CGFloat { CGFloat(SpacingToken.md.value + SpacingToken.xs.value) }
@@ -263,10 +264,12 @@ struct SidebarView: View {
             ForEach(shown) { tab in
                 tabRow(tab)
                     .focused($focus, equals: .tab(tab.id))
-                    // The current tab's accent wash, behind the row; focus draws the system's
-                    // platter over it.
+                    .accessibilityFocused($spokenFocus, equals: .tab(tab.id))
+                    // The current tab's accent wash, behind the row, while focus is elsewhere: under
+                    // the system's platter it tinted the focused row pale blue, where the focus look
+                    // is the light platter (design check of stage 6b; DESIGN.md, Focus).
                     .listRowBackground(
-                        tab.id == tabManager.selectedTab?.id
+                        tab.id == tabManager.selectedTab?.id && focus != .tab(tab.id)
                             ? Self.wash : nil)
             }
         }
@@ -275,6 +278,7 @@ struct SidebarView: View {
         .padding(.top, SystemRows.rowGap)
         .focusSection()
         .defaultFocus($focus, openingFocus)
+        .accessibilityDefaultFocus($spokenFocus, openingFocus)
         .frame(maxHeight: .infinity)
     }
 
@@ -353,7 +357,7 @@ struct SidebarView: View {
         } else if tab.isLoading {
             Image(systemName: "arrow.trianglehead.2.clockwise")
                 .font(.callout).opacity(0.6)
-                .symbolEffect(.rotate, isActive: true)
+                .symbolEffect(.rotate, isActive: !reduceMotion)
                 .accessibilityLabel("Loading")
         } else if tab.playsAudio {
             Image(systemName: "speaker.wave.2.fill").font(.callout).opacity(0.6)
@@ -366,12 +370,12 @@ struct SidebarView: View {
     /// Closes `tab`; focus goes to the row that takes its place, and the sidebar stays open.
     private func close(_ tab: BrowserTab) {
         guard let index = shown.firstIndex(where: { $0 === tab }) else { return }
-        withAnimation(.easeInOut(duration: 0.25)) { tabManager.close(tab) }
+        withAnimation(motion.animation(.easeInOut(duration: 0.25))) { tabManager.close(tab) }
         focus = SidebarRows.focusAfterClose(at: index, remaining: shown.map(\.id))
     }
 
     private func closeOthers(than tab: BrowserTab) {
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(motion.animation(.easeInOut(duration: 0.25))) {
             for other in shown where other !== tab { tabManager.close(other) }
         }
         focus = .tab(tab.id)
@@ -388,7 +392,7 @@ struct SidebarView: View {
             }
         guard delta != 0, move.carry(delta, count: shown.count) else { return }
         moving = move
-        withAnimation(.easeInOut(duration: 0.2)) { tabManager.move(tab, toPosition: move.position) }
+        withAnimation(motion.animation(.easeInOut(duration: 0.2))) { tabManager.move(tab, toPosition: move.position) }
         focus = .tab(tab.id)
     }
 
@@ -397,7 +401,7 @@ struct SidebarView: View {
         guard let index = shown.firstIndex(where: { $0 === tab }) else { return }
         var move = TabMove(id: tab.id, origin: index)
         guard move.carry(delta, count: shown.count) else { return }
-        withAnimation(.easeInOut(duration: 0.2)) { tabManager.move(tab, toPosition: move.position) }
+        withAnimation(motion.animation(.easeInOut(duration: 0.2))) { tabManager.move(tab, toPosition: move.position) }
     }
 
     /// A page the person can keep: a normal tab with a page that is not a bookmark yet (as in All Tabs).
@@ -497,6 +501,10 @@ private struct SystemRows: ViewModifier {
 private struct RowGroup<Content: View>: View {
     let rows: Int
     let inset: CGFloat
+    /// Body's line, grown with Larger Text: a row is 66 points at the default size and grows by what
+    /// its line grows, so the fixed group no longer cuts off its rows at the accessibility sizes
+    /// (stage 7 audit, T4).
+    @ScaledMetric(relativeTo: .body) private var line = TextStyleToken.body.lineHeight
     /// Room the list reaches past its rows, above and below, for the focused platter's lift, which
     /// the list would otherwise cut off. It overlaps what is around the group, so the rows stay where
     /// they are. The pinned block's list reaches out over the bottom safe area: stopping near it,
@@ -512,11 +520,12 @@ private struct RowGroup<Content: View>: View {
             .scrollDisabled(true)
             .contentMargins(.top, above, for: .scrollContent)
             .contentMargins(.bottom, below, for: .scrollContent)
-            .frame(
-                height: CGFloat(SpacingToken.rowHeight.value) * CGFloat(rows) + SystemRows.rowGap * CGFloat(rows - 1)
-                    + above + below
-            )
+            .frame(height: rowHeight * CGFloat(rows) + SystemRows.rowGap * CGFloat(rows - 1) + above + below)
             .padding(.top, -above)
             .padding(.bottom, -below)
+    }
+
+    private var rowHeight: CGFloat {
+        CGFloat(SpacingToken.rowHeight.value) + max(0, line - CGFloat(TextStyleToken.body.lineHeight))
     }
 }

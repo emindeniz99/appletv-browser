@@ -64,6 +64,11 @@ struct PageMenuView: View {
     var toolbarLeading = (SpacingToken.canvasWidth.value - SpacingToken.toolbarWidth.value) / 2
 
     @FocusState private var focus: PageMenuFocus?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The checkmark's and the symbol's columns grow with the text, so a glyph at the accessibility
+    /// sizes no longer runs into its neighbour (stage 7 audit, T3).
+    @ScaledMetric(relativeTo: .callout) private var checkColumn = 28.0
+    @ScaledMetric(relativeTo: .body) private var symbolColumn = 40.0
     /// Pointer Mode's three choices are open beside the menu, as a system submenu opens.
     @State private var showsPointerChoices = false
     /// Where Pointer Mode's row is on screen (the menu's offset included), for its choices to
@@ -76,25 +81,52 @@ struct PageMenuView: View {
 
     private var state: PageMenuState { model.state }
 
-    /// Under the leading end of the toolbar's address field (DESIGN.md, The toolbar): the field comes
-    /// after the toolbar's padding and the navigation group.
+    /// Under its button, at the leading end of the toolbar's address field (DESIGN.md, The toolbar): a
+    /// menu hangs from its own button, as Share does (`ToolbarLayout.pageMenuLeading`).
     private var origin: CGPoint {
         CGPoint(
-            x: toolbarLeading + SpacingToken.md.value + 3 * SpacingToken.control.value + 2 * SpacingToken.md.value
-                + SpacingToken.groupGap.value,
+            x: ToolbarLayout.pageMenuLeading(toolbarLeading: toolbarLeading),
             y: SpacingToken.safeTop.value + SpacingToken.toolbarHeight.value + SpacingToken.sm.value)
+    }
+
+    /// 560 points, and at the accessibility sizes the two-column width (860), where the rows' names fit
+    /// on one or two lines (stage 7 audit, T3). Beside the wide sidebar it still ends inside the safe area.
+    private var width: Double { PageMenu.width(accessibilitySize: typeSize.isAccessibilitySize) }
+
+    /// A row's name takes a second line at the accessibility sizes rather than shrinking out of reach.
+    private var titleLines: Int { typeSize.isAccessibilitySize ? 2 : 1 }
+
+    /// Room above and below a row's content: at the accessibility sizes the text filled the 66 points
+    /// and the rows touched (T3).
+    private var rowPadding: Double { typeSize.isAccessibilitySize ? SpacingToken.sm.value : 0 }
+
+    /// The rows; at the accessibility sizes in a scroll view that ends at the safe area, where the
+    /// grown rows ran past the screen's foot (focus scrolls it).
+    @ViewBuilder private var menuRows: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { rows }
+            }
+            .frame(
+                maxHeight: SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - origin.y
+                    - 2 * SpacingToken.md.value
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 0) { rows }
+        }
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             // The page stays in view; nothing dims it, as under a system menu.
             Color.clear
-            VStack(alignment: .leading, spacing: 0) { rows }
+            menuRows
                 // Behind its open choices the menu stays as it is but takes no focus, as a
                 // system menu behind its submenu does.
                 .disabled(showsPointerChoices)
                 .environment(\.pageMenuBehindSubmenu, showsPointerChoices)
-                .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.menuWidth.value))
+                .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: width))
                 .offset(x: origin.x, y: origin.y)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.isPrivate ? Text("Page Menu, Private") : Text("Page Menu"))
@@ -102,10 +134,12 @@ struct PageMenuView: View {
                 VStack(alignment: .leading, spacing: 0) { pointerChoices }
                     .focusSection()
                     .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.col4.value))
-                    // Beside the menu, 8 points from its trailing edge, level with the row that
-                    // opened it, as a system submenu opens (it overlapped the menu by 24 points).
+                    // Beside the menu, 8 points from its trailing edge (its leading one where the
+                    // safe area ends first), level with the row that opened it, as a system submenu
+                    // opens (it overlapped the menu by 24 points).
                     .offset(
-                        x: origin.x + SpacingToken.menuWidth.value + SpacingToken.sm.value,
+                        x: PageMenu.submenuLeading(
+                            menuLeading: origin.x, menuWidth: width, submenuWidth: SpacingToken.col4.value),
                         y: min(
                             pointerRowFrame.minY - SpacingToken.md.value,
                             SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)
@@ -215,7 +249,7 @@ struct PageMenuView: View {
     private var zoomLevel: some View {
         VStack(spacing: 0) {
             Text(percent).font(.body).monospacedDigit()
-            Text(zoomKind).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(zoomKind).font(.caption2).foregroundStyle(Theme.color(.secondary)).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
     }
@@ -237,7 +271,8 @@ struct PageMenuView: View {
         } label: {
             Image(systemName: systemImage)
                 .font(.title3)
-                .frame(width: 120, height: SpacingToken.rowHeight.value)
+                .frame(width: 120)
+                .frame(minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle())
         .disabled(ZoomSteps.step(from: state.zoom.zoom, direction: step) == nil)
@@ -261,15 +296,16 @@ struct PageMenuView: View {
             onAction(action)
         } label: {
             HStack(spacing: SpacingToken.md.value) {
-                Color.clear.frame(width: 28, height: 1).accessibilityHidden(true)
+                Color.clear.frame(width: checkColumn, height: 1).accessibilityHidden(true)
                 Image(systemName: systemImage)
                     .font(.body)
-                    .frame(width: 40)
+                    .frame(width: symbolColumn)
                     .accessibilityHidden(true)
-                Text(title).font(.body).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.body).lineLimit(titleLines).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, SpacingToken.md.value)
+            .padding(.vertical, rowPadding)
             .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle())
@@ -306,7 +342,7 @@ struct PageMenuView: View {
                 ? "For this site, in private tabs until they are closed." : "For this site. Hold Select for one page."
         )
         .font(.caption2)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.color(.secondary))
         .padding(.horizontal, SpacingToken.md.value)
         .padding(.top, SpacingToken.sm.value)
         .fixedSize(horizontal: false, vertical: true)
@@ -341,22 +377,25 @@ struct PageMenuView: View {
             Image(systemName: "checkmark")
                 .font(.callout.weight(.semibold))
                 .opacity(isOn == true ? 1 : 0)
-                .frame(width: 28)
+                .frame(width: checkColumn)
                 .accessibilityHidden(true)
             Image(systemName: systemImage)
                 .font(.body)
-                .frame(width: 40)
+                .frame(width: symbolColumn)
                 .accessibilityHidden(true)
             // A count goes under the name, as a system menu's subtitle: beside it, a long name
-            // (Turkish) was cut short.
+            // (Turkish) was cut short. At the accessibility sizes a value goes there too.
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.body).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.body).lineLimit(titleLines).minimumScaleFactor(0.8)
                 if let subtitle {
                     Text(verbatim: subtitle).font(.caption2).opacity(0.6).lineLimit(1)
                 }
+                if let value, typeSize.isAccessibilitySize {
+                    Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
+                }
             }
             Spacer(minLength: SpacingToken.sm.value)
-            if let value {
+            if let value, !typeSize.isAccessibilitySize {
                 Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
             }
             if disclosure {
@@ -364,6 +403,7 @@ struct PageMenuView: View {
             }
         }
         .padding(.horizontal, SpacingToken.md.value)
+        .padding(.vertical, rowPadding)
         .frame(minHeight: SpacingToken.rowHeight.value)
     }
 
@@ -378,7 +418,8 @@ struct PageMenuView: View {
 }
 
 /// A row of the page menu, drawn as tvOS 27's menus draw theirs (probe, docs/engine.md): nothing
-/// behind it until it has focus, then a white capsule with dark content, and the system's press;
+/// behind it until it has focus, then the light platter with dark content (`FocusPlatter`, with an
+/// edge in Light, where the bare white platter on the white glass measured 1.02:1), and the system's press;
 /// the row whose choices are open beside the menu keeps a grey capsule. Rows sit on the menu's
 /// glass and draw none of their own (DESIGN.md: no glass on glass).
 struct PageMenuRowStyle: ButtonStyle {
@@ -401,7 +442,7 @@ struct PageMenuRowStyle: ButtonStyle {
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background {
-                    Capsule().fill(Color.white).opacity(isFocused ? 1 : 0)
+                    FocusPlatter(shape: Capsule()).opacity(isFocused ? 1 : 0)
                     Capsule().fill(Theme.color(.hairlineContrast)).opacity(isOpen && !isFocused ? 0.4 : 0)
                 }
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -413,7 +454,8 @@ struct PageMenuRowStyle: ButtonStyle {
     }
 }
 
-/// The menu's platter: the system's glass, tinted as the toolbar is (grey in a private tab).
+/// The menu's platter: the chrome's glass, tinted as the toolbar is (grey in a private tab), with its
+/// edge (`chromeSurface`; stage 7 audit, L3).
 struct PageMenuPlatter: ViewModifier {
     let isPrivate: Bool
     let width: Double
@@ -422,8 +464,7 @@ struct PageMenuPlatter: ViewModifier {
         content
             .padding(SpacingToken.md.value)
             .frame(width: width, alignment: .leading)
-            .glassEffect(
-                .regular.tint(Theme.color(isPrivate ? .chromeTintPrivate : .chromeTint)), in: RadiusToken.xl.shape)
+            .chromeSurface(RadiusToken.xl.shape, isPrivate: isPrivate)
     }
 }
 

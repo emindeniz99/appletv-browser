@@ -90,6 +90,22 @@ public enum PageMenu {
     /// zoom change asked for most on a TV. The level would reset the zoom on a stray Select.
     public static let initialFocus: BrowserAction = .zoomIn
 
+    /// The menu's width: 560 points, and the two-column width (860) at the accessibility text sizes,
+    /// where the rows' names did not fit in 560 (stage 7 audit, T3).
+    public static func width(accessibilitySize: Bool) -> Double {
+        accessibilitySize ? SpacingToken.col2.value : SpacingToken.menuWidth.value
+    }
+
+    /// Where Pointer Mode's choices open: beside the menu's trailing edge, 8 points off, as a system
+    /// submenu opens; where that would run past the safe area (the wide menu beside the sidebar), beside
+    /// its leading edge instead.
+    public static func submenuLeading(menuLeading: Double, menuWidth: Double, submenuWidth: Double) -> Double {
+        let gap = SpacingToken.sm.value
+        let trailing = menuLeading + menuWidth + gap
+        let limit = SpacingToken.canvasWidth.value - SpacingToken.safeSide.value
+        return trailing + submenuWidth <= limit ? trailing : menuLeading - gap - submenuWidth
+    }
+
     /// The row a page menu button is on; nil for an action the page menu does not have.
     public static func row(of action: BrowserAction) -> PageMenuRow? {
         PageMenuRow.allCases.first { row in
@@ -218,5 +234,33 @@ public enum ToolbarLayout {
     /// The controls focus stops on, leading to trailing.
     public static func stops(in context: ToolbarContext) -> [ToolbarControl] {
         ToolbarControl.allCases.filter { isEnabled($0, in: context) }
+    }
+
+    /// One end group: three buttons with the toolbar's padding round them (246 points).
+    private static var endGroup: Double { 3 * SpacingToken.control.value + 4 * SpacingToken.md.value }
+
+    /// TEMPORARY (Design Options, `ToolbarDrawing.threeGroups`): where the three glass groups lie
+    /// along a toolbar `width` wide with an `addressWidth` field, from its leading edge. Each group
+    /// wraps its controls in the toolbar's padding, so every control keeps the place it has in the one
+    /// capsule, and the groups stand 4 points apart: the 28-point group gap less both paddings, as the
+    /// design concept draws them (docs/design/2026-11-12-safari-for-tvos-concept).
+    public static func groups(width: Double, addressWidth: Double) -> [(start: Double, width: Double)] {
+        let field = addressWidth + 2 * SpacingToken.md.value
+        let gap = SpacingToken.groupGap.value - 2 * SpacingToken.md.value
+        return [(0, endGroup), (endGroup + gap, field), (width - endGroup, endGroup)]
+    }
+
+    /// Where the page menu's leading edge hangs, under its button's (DESIGN.md, The toolbar): the
+    /// button sits at the address field's leading end, inside the field's inset.
+    public static func pageMenuLeading(toolbarLeading: Double) -> Double {
+        toolbarLeading + endGroup + SpacingToken.groupGap.value - SpacingToken.md.value
+            + (SpacingToken.control.value - SpacingToken.controlInset.value) / 2
+    }
+
+    /// Where Share's trailing edge hangs, under its button's: a menu hangs from its own button, on the
+    /// side away from the toolbar's middle, so neither runs past the toolbar's end. Share used to hang
+    /// from the toolbar's trailing end, 156 points past its button (design check of stage 6b).
+    public static func shareTrailing(toolbarLeading: Double, width: Double) -> Double {
+        toolbarLeading + width - 2 * SpacingToken.control.value - 3 * SpacingToken.md.value
     }
 }

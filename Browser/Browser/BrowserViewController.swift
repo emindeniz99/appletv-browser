@@ -312,11 +312,13 @@ final class BrowserViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        // The backdrop under the page until it paints: `neutral`, near black in Dark as before, and in
+        // Light a pale grey rather than a black flash before a white page.
+        view.backgroundColor = Theme.uiColor(.neutral)
 
         webContainer.frame = view.bounds
         webContainer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        webContainer.backgroundColor = .black
+        webContainer.backgroundColor = Theme.uiColor(.neutral)
         view.addSubview(webContainer)
 
         surface.frame = view.bounds
@@ -436,10 +438,16 @@ final class BrowserViewController: UIViewController {
         observe(
             { [settings] in settings.accentTheme },
             onChange: { [weak self] theme in
-                self?.pill.accentColor = theme.uiColor
-                self?.cursor.grabIconColor = theme.labelIsDark ? .black : .white
+                self?.cursor.grabIconColor = theme.labelUIColor
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
+            })
+        // TEMPORARY (Design Options): the UIKit chrome takes the glass the owner picked.
+        observe(
+            { [settings] in settings.designOptions.glass }, skipFirst: true,
+            onChange: { [weak self] _ in
+                self?.pill.restyle()
+                self?.toast.restyle()
             })
         observe(
             { [settings] in settings.touchSurface }, skipFirst: true,
@@ -776,7 +784,7 @@ final class BrowserViewController: UIViewController {
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = UIWindow.Level((levels.max() ?? UIWindow.Level.normal.rawValue) + 1)
         let content = UIViewController()
-        content.view.backgroundColor = .black
+        content.view.backgroundColor = Theme.uiColor(.neutral)
         content.view.isAccessibilityElement = true
         content.view.accessibilityIdentifier = "privacy.cover"
         cover.rootViewController = content
@@ -4247,7 +4255,7 @@ extension BrowserViewController: BrowserTabDelegate {
         } else if state == 0, isOverPageFullscreen {
             isOverPageFullscreen = false
             window.windowLevel = .normal
-            view.backgroundColor = .black
+            view.backgroundColor = Theme.uiColor(.neutral)
             webContainer.isHidden = false
             window.makeKeyAndVisible()
             takeFocusBack()

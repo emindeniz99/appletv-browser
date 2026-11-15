@@ -116,7 +116,7 @@ func designName(_ caseName: String) -> String {
 
 /// The `colors` group. The plain name is the Light value, `-dark` the Dark one.
 public enum ColorToken: String, CaseIterable, Sendable {
-    case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus
+    case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus, platterFocus
     case surfaceRaised, surfaceRaised2, surfacePrivate
     case chromeTint, chromeTintPrivate, chromeOpaque, fieldWell
     /// TEMPORARY (Design Options, design stage 7 part B): the lighter glass the owner compares on the
@@ -149,6 +149,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .neutral: Self.pair(Self.rgb(0xF2F2F7), Self.rgb(0x0B0B0D))
         case .labelDisabled: Self.pair(Self.rgba(60, 60, 67, 0.30), Self.rgba(235, 235, 245, 0.30))
         case .labelOnFocus: Self.same(Self.rgb(0x000000))
+        case .platterFocus: Self.same(Self.rgb(0xFFFFFF))
         case .surfaceRaised: Self.pair(Self.rgb(0xFFFFFF), Self.rgb(0x1C1C1E))
         case .surfaceRaised2: Self.pair(Self.rgb(0xE5E5EA), Self.rgb(0x2C2C2E))
         case .surfacePrivate: Self.pair(Self.rgb(0xDCDCE0), Self.rgb(0x242426))

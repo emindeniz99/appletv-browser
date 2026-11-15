@@ -3,7 +3,8 @@
 //  Browser
 //
 //  The toolbar's Share menu (DESIGN.md, The toolbar: slot 8; design stage 6b): Add Bookmark, Add to
-//  Favorites, Send to Phone and QR Code, in one glass menu that hangs from the toolbar's trailing end.
+//  Favorites, Send to Phone and QR Code, in one glass menu that hangs from the Share button, its
+//  trailing edge under the button's (`ToolbarLayout.shareTrailing`), as the page menu hangs from its own.
 //  It is drawn as the page menu is, for the page menu's reasons (docs/engine.md, The page menu): the
 //  phone's screen list cannot open or read a system `Menu`. A row that does not apply is dimmed,
 //  never removed. Every row closes the menu.
@@ -30,12 +31,13 @@ enum ShareAction: String, CaseIterable {
 
 struct ShareMenuView: View {
     let state: ShareMenuState
-    /// Where the menu hangs: its trailing edge under the toolbar's.
+    /// Where the menu hangs: its trailing edge under the Share button's.
     let trailing: Double
     let onAction: (ShareAction) -> Void
     let onDismiss: () -> Void
 
     @FocusState private var focus: ShareAction?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dismissalID = UUID()
 
     var body: some View {
@@ -47,8 +49,8 @@ struct ShareMenuView: View {
                 row(.sendToPhone, "Send to Phone", "iphone", isEnabled: state.hasAddress)
                 row(.qrCode, "QR Code", "qrcode", isEnabled: state.hasAddress)
             }
-            .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.menuWidth.value))
-            .offset(x: trailing - SpacingToken.menuWidth.value, y: Self.top)
+            .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: width))
+            .offset(x: trailing - width, y: Self.top)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Share"))
         }
@@ -61,6 +63,9 @@ struct ShareMenuView: View {
         }
         .onDisappear { PanelDismissals.remove(dismissalID) }
     }
+
+    /// The page menu's width, wider at the accessibility text sizes (`PageMenu.width`).
+    private var width: Double { PageMenu.width(accessibilitySize: typeSize.isAccessibilitySize) }
 
     /// A little under the toolbar, as the page menu hangs from the address field.
     private static var top: Double {
@@ -86,10 +91,12 @@ struct ShareMenuView: View {
                     .font(.body)
                     .frame(width: SpacingToken.faviconRow.value)
                     .accessibilityHidden(true)
-                Text(title).font(.body).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.body).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                 Spacer(minLength: SpacingToken.sm.value)
             }
             .padding(.horizontal, SpacingToken.md.value)
+            // Room between the grown rows at the accessibility sizes, as in the page menu.
+            .padding(.vertical, typeSize.isAccessibilitySize ? SpacingToken.sm.value : 0)
             .frame(minHeight: SpacingToken.rowHeight.value)
         }
         .buttonStyle(PageMenuRowStyle())

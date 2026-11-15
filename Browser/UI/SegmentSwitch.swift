@@ -38,9 +38,18 @@ struct SegmentSwitch<ID: Hashable>: View {
     /// The segments share the whole width they are given (the sidebar); otherwise each is as wide
     /// as its title (All Tabs' header).
     var fillsWidth = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the accessibility sizes a switch that shares a narrow width stacks its segments: side by
+    /// side in the sidebar's 560 points, "Private 2" was cut to "Priv…" (stage 7 audit, T4).
+    private var stacks: Bool { fillsWidth && typeSize.isAccessibilitySize }
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = stacks ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let track = RoundedRectangle(
+            cornerRadius: stacks ? RadiusToken.lg.radius : RadiusToken.full.radius,
+            style: .continuous)
+        return layout {
             ForEach(segments) { segment in
                 let isSelected = segment.id == selection
                 Button {
@@ -52,14 +61,16 @@ struct SegmentSwitch<ID: Hashable>: View {
                         Text(segment.title)
                     }
                 }
-                .buttonStyle(SegmentButtonStyle(isSelected: isSelected, fillsWidth: fillsWidth))
+                .buttonStyle(SegmentButtonStyle(isSelected: isSelected, fillsWidth: fillsWidth || stacks))
                 .accessibilityLabel(Text(segment.title))
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(Self.trackInset)
-        .background(Theme.color(.surfaceRaised), in: RadiusToken.full.shape)
+        .background(Theme.color(.surfaceRaised), in: track)
+        // The track's edge in Light and under Increase Contrast, as a card's (`surfaceEdge`).
+        .surfaceEdge(track)
         .focusSection()
     }
 
@@ -71,10 +82,12 @@ struct SegmentSwitch<ID: Hashable>: View {
 
 /// A segment's look, drawn here because the system's plain and borderless styles give a platter taller
 /// than the 66 pt controls beside the switch (93 pt, measured). The segment is 54 pt, inset in the
-/// 66 pt track. Selected and not focused: the accent
-/// on its 18% wash. Focused: a light platter that is the segment's own capsule, `label-on-focus` and no
-/// wash (the accent on its wash inside the platter was 2.44:1, and a capsule inside a capsule). The
-/// lift is small and follows Reduce Motion.
+/// 66 pt track. Selected and not focused: a `primary` label on the accent's 18% wash
+/// (`SelectedWash`). Focused: the light platter (`platter-focus`, `FocusPlatter`) that is the segment's
+/// own capsule, `label-on-focus` and no wash (the accent on its wash inside the platter was 2.44:1, and
+/// a capsule inside a capsule). It filled with `primary`, which in Light is black: black on black
+/// (stage 7 audit, L6). The lift is small and follows Reduce Motion. At the accessibility sizes the
+/// label may take two lines and the segment grows with it.
 private struct SegmentButtonStyle: ButtonStyle {
     let isSelected: Bool
     let fillsWidth: Bool
@@ -89,25 +102,28 @@ private struct SegmentButtonStyle: ButtonStyle {
         let fillsWidth: Bool
         @Environment(\.isFocused) private var isFocused
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.dynamicTypeSize) private var typeSize
 
         var body: some View {
             configuration.label
                 .font(.callout)
-                .foregroundStyle(
-                    isFocused ? Theme.color(.labelOnFocus) : isSelected ? Theme.accent : Theme.color(.primary)
-                )
-                .lineLimit(1)
+                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .padding(.horizontal, 30)
+                .padding(.vertical, typeSize.isAccessibilitySize ? SpacingToken.sm.value : 0)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
-                .frame(height: CGFloat(SpacingToken.controlInset.value))
-                .background(
-                    isFocused
-                        ? Theme.color(.primary)
-                        : isSelected ? Theme.accent.opacity(FocusToken.selectedWash.value) : Color.clear,
-                    in: RadiusToken.full.shape
+                .frame(minHeight: CGFloat(SpacingToken.controlInset.value))
+                .background {
+                    if isFocused {
+                        FocusPlatter(shape: RadiusToken.full.shape)
+                    } else if isSelected {
+                        SelectedWash(shape: RadiusToken.full.shape)
+                    }
+                }
+                .scaleEffect(
+                    configuration.isPressed
+                        ? 0.97 : MotionPolicy(reduceMotion: reduceMotion).focusScale(1.06, isFocused: isFocused)
                 )
-                .shadow(color: isFocused ? Theme.color(.scrimModal) : .clear, radius: 12, y: 8)
-                .scaleEffect(configuration.isPressed ? 0.97 : isFocused && !reduceMotion ? 1.06 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFocused)
         }
     }

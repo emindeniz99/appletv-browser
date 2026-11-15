@@ -15,6 +15,8 @@ colors:
   label-disabled-dark: "rgba(235, 235, 245, 0.30)"
   label-on-focus: "#000000"
   label-on-focus-dark: "#000000"
+  platter-focus: "#FFFFFF"
+  platter-focus-dark: "#FFFFFF"
   surface-raised: "#FFFFFF"
   surface-raised-dark: "#1C1C1E"
   surface-raised-2: "#E5E5EA"

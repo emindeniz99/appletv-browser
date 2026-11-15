@@ -94,10 +94,25 @@ class DesignTokensLintTests(unittest.TestCase):
         ):
             self.assertEqual(check(line + "\n"), [], line)
 
-    def test_part_b_chrome_is_exempt_from_the_system_colour_rule_only(self):
-        # The stage 6 chrome is restyled in part B; until then only its system colours are let through.
-        self.assertEqual(check(".foregroundStyle(.white)\n", path="Browser/UI/ToolbarView.swift"), [])
-        self.assertEqual(len(check("Color(white: 0.1)\n", path="Browser/UI/ToolbarView.swift")), 1)
+    def test_the_old_menu_is_exempt_from_the_system_colour_rule_only(self):
+        # Stage 6's last branch deletes the old menu; until then only its system colours are let through.
+        self.assertEqual(check(".foregroundStyle(.white)\n", path="Browser/UI/BrowserMenuView.swift"), [])
+        self.assertEqual(len(check("Color(white: 0.1)\n", path="Browser/UI/BrowserMenuView.swift")), 1)
+
+    def test_the_restyled_chrome_is_checked(self):
+        # Design stage 7 part B restyled the chrome for Light: a system colour there is a finding again,
+        # as the white platter on the white glass (1.02:1) and the black-on-black switch were.
+        for path in (
+            "Browser/UI/ToolbarView.swift",
+            "Browser/UI/PageMenuView.swift",
+            "Browser/UI/ShareMenuView.swift",
+            "Browser/UI/SidebarView.swift",
+            "Browser/UI/SegmentSwitch.swift",
+            "Browser/UI/HintToast.swift",
+            "Browser/Browser/CursorView.swift",
+            "Browser/Browser/BrowserViewController.swift",
+        ):
+            self.assertEqual(len(check("Capsule().fill(Color.white)\n", path=path)), 1, path)
 
     def test_form_headers_and_footers_need_form_note(self):
         # The system's grey section text is 2.6:1 in Dark (design stage 7 review).

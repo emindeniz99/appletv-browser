@@ -39,21 +39,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ALLOW = pathlib.Path(__file__).with_name("design-tokens.allow")
 SCANNED = ("Browser", "TopShelf")
 EXEMPT_FILES = {"Browser/UI/TVDialog.swift"}
-# Design stage 7 part B: the stage 6 chrome, still being built Dark only, and the old menu that
-# stage 6's last branch deletes. A name may not exist yet (ShareMenuView arrives with stage 6b).
+# Design stage 7 part B: the old menu, which stage 6's last branch deletes; the chrome left this list
+# as part B restyled it.
 PART_B_FILES = {
-    "Browser/Browser/CursorView.swift",
-    "Browser/Browser/BrowserViewController.swift",
-    "Browser/Browser/BrowserViewController+Keyboard.swift",
-    "Browser/Browser/BrowserViewController+Sidebar.swift",
-    "Browser/Browser/BrowserViewController+SignIn.swift",
-    "Browser/UI/ToolbarView.swift",
-    "Browser/UI/SidebarView.swift",
-    "Browser/UI/SegmentSwitch.swift",
-    "Browser/UI/PageMenuView.swift",
-    "Browser/UI/ShareMenuView.swift",
     "Browser/UI/BrowserMenuView.swift",
-    "Browser/UI/HintToast.swift",
 }
 
 COLOR_LITERAL = re.compile(

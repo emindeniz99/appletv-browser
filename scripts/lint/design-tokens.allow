@@ -32,6 +32,12 @@ Browser/Engine/BrowserWebView.swift | backgroundColor = .black
 Browser/Engine/BrowserWebView.swift | engineView.backgroundColor = .white
 Browser/Extensions/ExtensionPageController.swift | engineView.backgroundColor = .white
 
+# Shadows under the pointer, the link ring and the scroll anchor: a shadow is black in both
+# appearances, its strength set by the layer's shadow opacity.
+Browser/Browser/CursorView.swift | disc.layer.shadowColor = UIColor.black.cgColor
+Browser/Browser/CursorView.swift | layer.shadowColor = UIColor.black.cgColor
+Browser/Browser/BrowserViewController.swift | scrollAnchorMarker.layer.shadowColor = UIColor.black.cgColor
+
 # Subtitles over a video: a black shadow and outline under white text, as AVKit draws them.
 Browser/Video/NativeVideoPlayer.swift | shadow.shadowColor = UIColor.black.withAlphaComponent(0.9)
 Browser/Video/NativeVideoPlayer.swift | attributes[.strokeColor] = UIColor.black
@@ -41,9 +47,7 @@ Browser/Video/NativeVideoPlayer.swift | attributes[.strokeColor] = UIColor.black
 Browser/UI/SettingsView.swift | Circle().fill(color).overlay(Circle().strokeBorder(.gray.opacity(0.6), lineWidth: 2))
 
 # Design stage 7 part B. The old menu's buttons (`ChromeButton`, used only by BrowserMenuView, which
-# stage 6's last branch deletes) and the purple private pill (L5: Private is grey, with the word).
+# stage 6's last branch deletes).
 Browser/UI/Components.swift | var tint: Color = .white
 Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
 Browser/UI/Components.swift | .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
-Browser/UI/Components.swift | .foregroundStyle(.white)
-Browser/UI/Components.swift | .background(Color.purple, in: Capsule())

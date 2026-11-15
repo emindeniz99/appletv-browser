@@ -107,8 +107,12 @@ struct ToolbarView: View {
 
     // MARK: The capsule
 
+    /// One capsule, or three glass groups (TEMPORARY: Settings > Advanced > Design Options, the
+    /// owner's pick on the TV). The controls keep their places either way (`ToolbarLayout.groups`).
     private var capsule: some View {
-        HStack(spacing: SpacingToken.groupGap.value) {
+        let groups = ToolbarLayout.groups(width: model.frame.width, addressWidth: model.frame.addressWidth)
+        let threeGroups = Theme.designOptions.toolbar == .threeGroups
+        return HStack(spacing: SpacingToken.groupGap.value) {
             HStack(spacing: ToolbarGeometry.padding) {
                 button(.sidebar, "sidebar.leading")
                 navigationButton(.back, "chevron.backward")
@@ -123,18 +127,33 @@ struct ToolbarView: View {
         }
         .padding(.horizontal, ToolbarGeometry.padding)
         .frame(width: model.frame.width, height: ToolbarGeometry.height)
-        .glassEffect(glass, in: .capsule)
+        .background(alignment: .leading) {
+            if threeGroups {
+                ZStack(alignment: .topLeading) {
+                    ForEach(groups.indices, id: \.self) { index in
+                        Color.clear
+                            .frame(width: groups[index].width, height: ToolbarGeometry.height)
+                            .chromeSurface(Capsule(), isPrivate: model.isPrivate, overPage: overPage)
+                            .offset(x: groups[index].start)
+                    }
+                }
+            } else {
+                Color.clear.chromeSurface(Capsule(), isPrivate: model.isPrivate, overPage: overPage)
+            }
+        }
         .focusSection()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(model.isPrivate ? Text("Toolbar, Private") : Text("Toolbar"))
     }
 
-    /// The system's glass: over a page tinted as the page menu hanging from it is, grey in a private
-    /// tab; over the start page untinted, as over every screen of the app's own (DESIGN.md,
-    /// Elevation & Depth): the dark tint on the dark backdrop left the toolbar no visible body.
+    /// Over a page the chrome's tint; over the start page untinted, as over every screen of the app's
+    /// own (DESIGN.md, Elevation & Depth): the dark tint on the dark backdrop left the toolbar no
+    /// visible body. Either way with the chrome's edge (`chromeSurface`).
+    private var overPage: Bool { !model.context.isStartPage }
+
+    /// The old menu's More, until stage 6d removes it.
     private var glass: Glass {
-        model.context.isStartPage
-            ? .regular : .regular.tint(Theme.color(model.isPrivate ? .chromeTintPrivate : .chromeTint))
+        overPage ? .regular.tint(Theme.color(Theme.chromeTint(isPrivate: model.isPrivate))) : .regular
     }
 
     /// The address field: a darker well, not a second sheet of glass (DESIGN.md: no glass on glass).
@@ -151,12 +170,14 @@ struct ToolbarView: View {
         .overlay(alignment: .bottom) { loadingLine }
     }
 
-    /// The thin accent line along the field's foot while the page loads.
+    /// The thin line along the field's foot while the page loads, in the label's colour: the accent
+    /// on the glass over a white page measured about 1.5:1 in Dark (design check; DESIGN.md, Colors:
+    /// the accent marks on and current only).
     @ViewBuilder private var loadingLine: some View {
         if model.isLoading {
             GeometryReader { proxy in
                 Capsule()
-                    .fill(Theme.accent)
+                    .fill(Theme.color(.primary))
                     .frame(width: max(proxy.size.width * model.progress, SpacingToken.lg.value))
             }
             .frame(height: SpacingToken.readingPillProgress.value)
@@ -173,7 +194,7 @@ struct ToolbarView: View {
             HStack(spacing: SpacingToken.sm.value) {
                 if model.isPrivate {
                     Image(systemName: "hand.raised.fill").accessibilityHidden(true)
-                    Text("Private").foregroundStyle(.secondary)
+                    Text("Private").foregroundStyle(Theme.color(.secondary))
                 }
                 if let host = model.host {
                     Image(systemName: model.isSecure ? "lock.fill" : "exclamationmark.triangle.fill")
@@ -330,7 +351,7 @@ struct ToolbarView: View {
                 .fixedSize()
                 .padding(.horizontal, SpacingToken.md.value)
                 .padding(.vertical, SpacingToken.xs.value)
-                .glassEffect(glass, in: .capsule)
+                .chromeSurface(Capsule(), isPrivate: model.isPrivate, overPage: overPage)
                 .position(x: frame.midX, y: ToolbarGeometry.top + ToolbarGeometry.height + SpacingToken.lg.value + 6)
                 .accessibilityHidden(true)
                 .transition(.opacity)
@@ -370,7 +391,7 @@ private struct Reports: ViewModifier {
 
 /// A toolbar control: no fill of its own on the glass (DESIGN.md: plain buttons, no glass on glass),
 /// and the light platter with dark content while it has focus, as tvOS draws a focused control on
-/// glass. A dimmed control keeps its place at 35%.
+/// glass (`FocusPlatter`, with its edge in Light). A dimmed control keeps its place at 35%.
 struct ToolbarButtonStyle: ButtonStyle {
     /// A round control grows a little with focus, as a focused square does (`FocusToken`).
     var grows = true
@@ -387,6 +408,7 @@ struct ToolbarButtonStyle: ButtonStyle {
         let isOpen: Bool
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             configuration.label
@@ -394,11 +416,16 @@ struct ToolbarButtonStyle: ButtonStyle {
                     isFocused ? Theme.color(.labelOnFocus) : isOpen ? Theme.accent : Theme.color(.primary)
                 )
                 .background {
-                    Capsule().fill(Color.white).opacity(isFocused ? 1 : 0)
-                    Capsule().fill(Theme.accent.opacity(FocusToken.selectedWash.value)).opacity(
-                        isOpen && !isFocused ? 1 : 0)
+                    FocusPlatter(shape: Capsule()).opacity(isFocused ? 1 : 0)
+                    SelectedWash(shape: Capsule()).opacity(isOpen && !isFocused ? 1 : 0)
                 }
-                .scaleEffect(configuration.isPressed ? 0.97 : (isFocused && grows ? FocusToken.scaleSquare.value : 1))
+                // No growth under Reduce Motion: the platter cross-fades (DESIGN.md, Accessibility).
+                .scaleEffect(
+                    configuration.isPressed
+                        ? 0.97
+                        : MotionPolicy(reduceMotion: reduceMotion).focusScale(
+                            grows ? FocusToken.scaleSquare.value : 1, isFocused: isFocused)
+                )
                 .opacity(isEnabled ? 1 : FocusToken.disabledOpacity.value)
                 .animation(.easeOut(duration: 0.12), value: isFocused)
                 .contentShape(Capsule())
