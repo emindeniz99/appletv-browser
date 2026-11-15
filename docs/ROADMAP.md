@@ -510,7 +510,17 @@ Apple TV and pushed before the next starts. Open bugs
       tvOS 27.2) (owner's idea; `feat/share-open-in`).
     - The TV checks of today's merges, on the owner's TV while it is
       idle (device checklist 22b, 66 to 70, Infuse and YouTube if
-      installed). The stage 7 picks on the TV wait for the
+      installed).
+    Queued, each starting when a running one finishes (the Mac's memory
+    is the limit, not the simulators): seeking with Left and Right in a
+    page's own full screen and visible ±10 s buttons in the native player
+    (C19, C12); actions for the link under the highlight on a held Select,
+    such as Open in New Tab, Open in Private Tab, Add to Favourites (C5);
+    the phone's keyboard opening by itself when the TV asks for text
+    (C40, check first whether it already does); Vision text recognition
+    for smart focus (API #3); our own generated subtitles in Turkish (API
+    #4). Waiting for the owner: Reader view and Read Aloud (postponed on
+    2026-11-07), and only allowed websites for a profile (C36). The stage 7 picks on the TV wait for the
     owner, with Design Options kept until then.
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
