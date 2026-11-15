@@ -315,10 +315,10 @@ Apple TV and pushed before the next starts. Open bugs
 6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
    (`dd7f578`, review fixes `c6f2c1c`): every screen outside the chrome
    reads its colours for Light and Dark and follows Larger Text, Increase
-   Contrast, Reduce Transparency and Reduce Motion. Part B, on
-   `feat/design-stage7b`: the chrome's findings, the carried design-check
-   items, the temporary Design Options, and Light turns on: the app
-   follows the system's appearance. See
+   Contrast, Reduce Transparency and Reduce Motion. Part B merged
+   (`ffcf35f`): the chrome's findings, the carried design-check items, the
+   temporary Design Options, and Light turns on: the app follows the
+   system's appearance. See
    [`roadmap/done/2026-11-15-design-stage-7.md`](roadmap/done/2026-11-15-design-stage-7.md).
    The pointer keeps its glide under Reduce Motion (owner, 2026-11-15).
    What is left is the owner's, on the TV: how light the tint over a page
