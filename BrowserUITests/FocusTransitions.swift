@@ -81,8 +81,9 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Over the Remote Controls Guide Play/Pause did nothing, so the first press a new user tried was
-    /// lost (owner, 2026-11-12): it closes the guide and does what it does on the page, the toolbar
-    /// on the address. Since stage 6d the guide opens from Settings > Siri Remote only.
+    /// lost (owner, 2026-11-12): it closes the guide and takes the Play/Pause cycle's next step, as
+    /// if the guide were not there. Since stage 6d the guide opens from Settings > Siri Remote,
+    /// which the sidebar opened, so that step is the page.
     @MainActor
     func testPlayPauseOnTheControlsGuideRaisesTheToolbar() {
         let app = launch(page: "/find")
@@ -97,8 +98,8 @@ nonisolated final class FocusTransitions: XCTestCase {
             app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Show the toolbar'")).firstMatch.exists,
             "the guide does not say what Play/Pause does today")
         XCUIRemote.shared.press(.playPause)
-        expectFocus(app, on: "toolbar.address", "the toolbar, after Play/Pause on the guide")
-        XCTAssertFalse(done.exists, "the guide closed under the toolbar")
+        expectFocus(app, on: Self.surface, "the page, the step after the sidebar, after Play/Pause on the guide")
+        XCTAssertFalse(done.exists, "the guide stayed")
     }
 
     /// A new profile no longer opens on the Remote Controls Guide (stage 6d): the first page that
@@ -108,7 +109,8 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testFirstPageLoadTeachesPlayPauseOnce() {
         let hint = "Press Play/Pause for the toolbar"
         let app = launch(page: "/find", hints: true, arguments: ["-hints.seen", ""])
-        XCTAssertTrue(app.staticTexts[hint].waitForExistence(timeout: 10), "the first page load did not teach Play/Pause")
+        XCTAssertTrue(
+            app.staticTexts[hint].waitForExistence(timeout: 10), "the first page load did not teach Play/Pause")
         XCTAssertFalse(app.buttons["controlsGuide.done"].exists, "a fresh profile opened on the Remote Controls Guide")
         let again = launch(page: "/find", hints: true)
         Thread.sleep(forTimeInterval: 4)
@@ -627,7 +629,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         expectFocus(app, on: Self.surface, "the full-screen page with the site's player, not the native player")
         let during = ToolbarPath.pageTitle(app)
-        XCTAssertTrue(during.contains("Full screen: p1"), "the page did not go full screen with its own player: \(during)")
+        XCTAssertTrue(
+            during.contains("Full screen: p1"), "the page did not go full screen with its own player: \(during)")
         expectFocus(app, on: Self.surface, "the full-screen page after the sidebar")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after Back left full screen")
@@ -840,7 +843,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         ToolbarPath.raise(app)
         let safe = CGRect(x: 80, y: 60, width: 1760, height: 960)
         let controls = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'toolbar.'"))
-        XCTAssertGreaterThanOrEqual(controls.count, 10, "the toolbar lost a control")
+        // Nine on `/find`: the page's offer shows only with a video or an active field, and the old
+        // menu's More, the tenth until stage 6d, is gone.
+        XCTAssertGreaterThanOrEqual(controls.count, 9, "the toolbar lost a control")
+        XCTAssertFalse(app.buttons["toolbar.more"].exists, "the old menu's More is back")
         for control in controls.allElementsBoundByIndex {
             XCTAssertTrue(
                 safe.contains(control.frame), "\(control.identifier) is outside the safe area: \(control.frame)")

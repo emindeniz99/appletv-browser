@@ -1061,7 +1061,8 @@ private struct ColorDot: View {
 
 struct ControlsGuideView: View {
     let dismiss: () -> Void
-    /// Play/Pause over the guide: it closes and the toolbar comes up, as if the guide were not there.
+    /// Play/Pause over the guide: it closes and the Play/Pause cycle takes its next step, as if the
+    /// guide were not there.
     let onPlayPause: () -> Void
 
     /// The rows, in `ControlsGuide.Row`'s order. The held Select's, the Play/Pause cycle's and the

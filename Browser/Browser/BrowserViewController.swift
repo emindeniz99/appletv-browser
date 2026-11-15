@@ -1173,8 +1173,8 @@ final class BrowserViewController: UIViewController {
     /// Also what agent access's `key playpause` and the phone's Menu call (`AgentInspector`,
     /// `PhoneRemote`): the next step of the Play/Pause cycle (`ToolbarMachine`), the toolbar with
     /// focus on the address, the sidebar beside it, then the page again. Over the Remote Controls
-    /// Guide it closes the guide and raises the toolbar, as if the guide were not there (owner,
-    /// 2026-11-12): before this Play/Pause did nothing until the guide was closed.
+    /// Guide it closes the guide and takes the cycle's next step, as if the guide were not there
+    /// (owner, 2026-11-12): before this Play/Pause did nothing until the guide was closed.
     @objc func handlePlayPause() {
         if isShowingControlsGuide {
             PressLog.note("Play/Pause tap: closes the controls guide, then the toolbar")

@@ -82,14 +82,15 @@ enum ToolbarPath {
     @MainActor
     static func pageTitle(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> String {
         openSidebar(app, file: file, line: line)
-        let current = app.buttons.matching(identifier: "sidebar.tab").matching(NSPredicate(format: "isSelected == true"))
-            .firstMatch
+        let rows = app.buttons.matching(identifier: "sidebar.tab")
+        let current = rows.matching(NSPredicate(format: "isSelected == true")).firstMatch
         let title = current.waitForExistence(timeout: 3) ? current.label : ""
         // The cycle's last step: back to the page.
         XCUIRemote.shared.press(.playPause)
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the sidebar stayed", file: file, line: line)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the sidebar stayed", file: file, line: line)
         Thread.sleep(forTimeInterval: 0.5)
         return title
     }
