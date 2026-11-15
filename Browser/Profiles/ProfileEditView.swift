@@ -3,8 +3,9 @@
 //  Browser
 //
 //  Add Profile and Edit Profile (docs/design/profiles.md): the name (20 characters at most,
-//  unique ignoring case), the picture, the PIN (set by typing it twice; changing or removing it
-//  asks for the old one) and Delete, which names what goes. Opened from the picker's long press
+//  unique ignoring case), the picture, the lock (a PIN or a pattern of 4 to 6 steps, set by
+//  entering it twice; changing, swapping or removing it asks for the old one) and Delete, which
+//  names what goes. Opened from the picker's long press
 //  and from Settings > Profiles.
 //
 
@@ -22,6 +23,10 @@ struct ProfileEditView: View {
     @State private var avatar = ProfileAvatar(symbol: 0, color: 0)
     @State private var problem: String?
     @State private var pinPurpose: PinPadModel.Purpose?
+    /// What a new entry makes: a PIN, or a pattern of the length chosen.
+    @State private var newLock = ProfilePIN.Lock.pin
+    /// Set Pattern, Change Pattern or Use a Pattern Instead: the length is asked first.
+    @State private var patternPurpose: PinPadModel.Purpose?
     @State private var confirmDelete = false
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
@@ -101,28 +106,14 @@ struct ProfileEditView: View {
 
             if let profile {
                 Section {
-                    if profile.hasPIN {
-                        Button(String(localized: "profiles.pin.change", defaultValue: "Change PIN")) {
-                            pinPurpose = .change
-                        }
-                        .accessibilityIdentifier("profiles.edit.changePIN")
-                        Button(String(localized: "profiles.pin.remove", defaultValue: "Remove PIN")) {
-                            pinPurpose = .remove
-                        }
-                        .accessibilityIdentifier("profiles.edit.removePIN")
-                    } else {
-                        Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) {
-                            pinPurpose = .set
-                        }
-                        .accessibilityIdentifier("profiles.edit.setPIN")
-                    }
+                    lockButtons(for: profile)
                 } footer: {
                     FormNote {
                         Text(
                             String(
-                                localized: "profiles.pin.footer",
+                                localized: "profiles.lock.footer",
                                 defaultValue:
-                                    "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+                                    "A PIN or a pattern keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
                             ))
                     }
                 }
@@ -172,13 +163,45 @@ struct ProfileEditView: View {
         .onDisappear(perform: saveName)
         // Pushed, like Edit Profile itself: Menu on the pad cancels and comes back here.
         .navigationDestination(
-            item: Binding(get: { pinPurpose.map(PinPurposeItem.init) }, set: { pinPurpose = $0?.purpose })
+            item: Binding(
+                get: { pinPurpose.map { PinPurposeItem(purpose: $0, newLock: newLock) } },
+                set: { pinPurpose = $0?.purpose })
         ) { item in
             if let profile {
-                PinPadView(purpose: item.purpose, profileID: profile.id, profileName: profile.name) { _ in
+                PinPadView(
+                    purpose: item.purpose, profileID: profile.id, profileName: profile.name, newLock: item.newLock
+                ) { _ in
                     pinPurpose = nil
                 }
             }
+        }
+        // The pattern's length before its pad: 4 steps first, the owner's pick.
+        .confirmationDialog(
+            Text(
+                String(
+                    localized: "profiles.pattern.length", defaultValue: "Pattern Length",
+                    comment: "Edit Profile: the question before a new pattern, how many steps it has")),
+            isPresented: Binding(get: { patternPurpose != nil }, set: { if !$0 { patternPurpose = nil } })
+        ) {
+            ForEach(Array(PatternLock.lengths), id: \.self) { length in
+                Button(
+                    String(
+                        localized: "profiles.pattern.steps", defaultValue: "\(length) Steps",
+                        comment: "Edit Profile: a choice of how many steps a new pattern has; the argument is 4, 5 or 6"
+                    )
+                ) {
+                    newLock = .pattern(length)
+                    pinPurpose = patternPurpose
+                    patternPurpose = nil
+                }
+                .accessibilityIdentifier("profiles.pattern.length.\(length)")
+            }
+            Button("Cancel", role: .cancel) { patternPurpose = nil }
+        } message: {
+            Text(
+                String(
+                    localized: "profiles.pattern.length.note", defaultValue: "A shorter pattern is easier to guess.",
+                    comment: "Edit Profile: under the choice of a new pattern's length"))
         }
         .alert(
             Text(String(localized: "profiles.delete.title", defaultValue: "Delete \(profile?.name ?? "")?")),
@@ -210,6 +233,47 @@ struct ProfileEditView: View {
         let everywhere = String(
             localized: "profiles.delete.everywhere", defaultValue: "This deletes the profile on all your Apple TVs.")
         return everywhere + " " + kept
+    }
+
+    /// Lock With: a PIN or a pattern (owner, 2026-11-15). Set, change or swap it for the other
+    /// kind, or remove it; every way but Set asks for the one the profile has first.
+    @ViewBuilder
+    private func lockButtons(for profile: Profile) -> some View {
+        let lock = profile.hasPIN ? ProfilePIN.lock(of: profile.id) : nil
+        switch lock?.kind {
+        case nil:
+            Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) { open(.set, .pin) }
+                .accessibilityIdentifier("profiles.edit.setPIN")
+            Button(String(localized: "profiles.pattern.set", defaultValue: "Set Pattern")) { patternPurpose = .set }
+                .accessibilityIdentifier("profiles.edit.setPattern")
+        case .pin:
+            Button(String(localized: "profiles.pin.change", defaultValue: "Change PIN")) { open(.change, .pin) }
+                .accessibilityIdentifier("profiles.edit.changePIN")
+            Button(String(localized: "profiles.pattern.instead", defaultValue: "Use a Pattern Instead")) {
+                patternPurpose = .change
+            }
+            .accessibilityIdentifier("profiles.edit.usePattern")
+            Button(String(localized: "profiles.pin.remove", defaultValue: "Remove PIN")) { open(.remove, .pin) }
+                .accessibilityIdentifier("profiles.edit.removePIN")
+        case .pattern:
+            Button(String(localized: "profiles.pattern.change", defaultValue: "Change Pattern")) {
+                patternPurpose = .change
+            }
+            .accessibilityIdentifier("profiles.edit.changePIN")
+            Button(String(localized: "profiles.pin.instead", defaultValue: "Use a PIN Instead")) {
+                open(.change, .pin)
+            }
+            .accessibilityIdentifier("profiles.edit.usePIN")
+            Button(String(localized: "profiles.pattern.remove", defaultValue: "Remove Pattern")) {
+                open(.remove, .pin)
+            }
+            .accessibilityIdentifier("profiles.edit.removePIN")
+        }
+    }
+
+    private func open(_ purpose: PinPadModel.Purpose, _ lock: ProfilePIN.Lock) {
+        newLock = lock
+        pinPurpose = purpose
     }
 
     private func setAvatar(_ new: ProfileAvatar) {
@@ -250,8 +314,9 @@ struct ProfileEditView: View {
     }
 }
 
-/// `PinPadModel.Purpose` as a presentation item.
+/// `PinPadModel.Purpose` and the lock a new entry makes, as a presentation item.
 private struct PinPurposeItem: Identifiable, Hashable {
     let purpose: PinPadModel.Purpose
-    var id: String { "\(purpose)" }
+    let newLock: ProfilePIN.Lock
+    var id: String { "\(purpose)-\(newLock.kind)-\(newLock.length)" }
 }

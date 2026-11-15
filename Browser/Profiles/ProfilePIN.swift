@@ -2,11 +2,14 @@
 //  ProfilePIN.swift
 //  Browser
 //
-//  A profile's PIN in the Keychain (docs/design/profiles.md, The PIN): one generic password per
-//  profile, service `<bundle id>.profile-pin`, account the profile's id ("default" for the
-//  default profile), after first unlock and this device only. The item holds the verifier and
-//  the count of wrong PINs (`PINRecord` in BrowserCore), never the PIN, and the count is written
-//  at every wrong PIN, so killing the app does not reset the wait. Guest never has a PIN.
+//  A profile's PIN or pattern in the Keychain (docs/design/profiles.md, The PIN, The pattern):
+//  one generic password per profile, service `<bundle id>.profile-pin`, account the profile's id
+//  ("default" for the default profile), after first unlock and this device only. The item holds
+//  the verifier, whether it is a PIN or a pattern and its length, and the count of wrong tries
+//  (`PINRecord` in BrowserCore), never the PIN or the steps, and the count is written
+//  at every wrong PIN, so killing the app does not reset the wait. It also holds the last moment
+//  the profile was open and unlocked, so a launch within Lock After opens it without the PIN
+//  (`ProfileRelaunch`). Guest never has a PIN.
 //
 //  Nothing here logs: not the digits, not whether a check was right.
 //
@@ -30,10 +33,31 @@ enum ProfilePIN {
         return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
     }
 
+    /// What locks a profile: a PIN, or a pattern of 4 to 6 steps.
+    struct Lock: Hashable {
+        var kind: LockKind
+        var length: Int
+
+        static let pin = Lock(kind: .pin, length: PINVerifier.length)
+        static func pattern(_ length: Int) -> Lock { Lock(kind: .pattern, length: length) }
+    }
+
+    /// The lock of profile `id`, nil when it has none that reads.
+    static func lock(of id: String) -> Lock? {
+        guard id != Profile.guestID, let record = read(id) else { return nil }
+        return Lock(kind: record.kind, length: record.length)
+    }
+
     /// Sets (or replaces) the PIN of profile `id` and marks the profile as locked. False when the
     /// PIN is not four digits, `id` is Guest, or the Keychain refused.
-    static func set(_ pin: String, for id: String) -> Bool {
-        guard id != Profile.guestID, let record = PINRecord.make(pin: pin), write(record, for: id) else { return false }
+    static func set(_ pin: String, for id: String) -> Bool { set(pin, kind: .pin, for: id) }
+
+    /// Sets (or replaces) the lock of profile `id`, a PIN or a pattern (`UDLR` letters), and marks
+    /// the profile as locked. False when `secret` is not one `kind` can be, `id` is Guest, or the
+    /// Keychain refused.
+    static func set(_ secret: String, kind: LockKind, for id: String) -> Bool {
+        guard id != Profile.guestID, let record = PINRecord.make(secret: secret, kind: kind), write(record, for: id)
+        else { return false }
         Profiles.shared.setHasPIN(true, for: id)
         return true
     }
@@ -61,6 +85,31 @@ enum ProfilePIN {
         if record.clampFuture(now: now) { _ = write(record, for: id) }
         let remaining = record.remaining(now: now, scale: TestMode.timeScale)
         return remaining > 0 ? remaining : nil
+    }
+
+    // MARK: Unlocked within Lock After
+
+    /// Notes that profile `id` is open and unlocked now: its PIN was right, or the app leaves the
+    /// front with it unlocked. A launch within Lock After opens it without the PIN
+    /// (`ProfileRelaunch`). Nothing for a profile without a PIN item.
+    static func markUnlocked(_ id: String) {
+        guard id != Profile.guestID, var record = read(id) else { return }
+        record.unlocked = UnlockStamp.now()
+        _ = write(record, for: id)
+    }
+
+    /// Forgets the last unlock: the profile locked, or it was left for another one.
+    static func clearUnlocked(_ id: String) {
+        guard id != Profile.guestID, var record = read(id), record.unlocked != nil else { return }
+        record.unlocked = nil
+        _ = write(record, for: id)
+    }
+
+    /// Why a launch now asks for profile `id`'s PIN, nil when its last unlock still holds.
+    static func relaunchReason(_ id: String, lockAfter: LockAfter) -> ProfileRelaunch.Reason? {
+        ProfileRelaunch.reason(
+            stamp: id == Profile.guestID ? nil : read(id)?.unlocked, now: UnlockStamp.now(), lockAfter: lockAfter,
+            scale: TestMode.timeScale, testLimit: TestMode.profileLockSeconds)
     }
 
     // MARK: Keychain

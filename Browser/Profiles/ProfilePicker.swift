@@ -3,9 +3,9 @@
 //  Browser
 //
 //  Who's browsing? (docs/design/profiles.md, The picker): at launch with Ask at Launch on (or
-//  when the profile used last has a PIN), from the avatar in the menu's header, and over a
-//  profile's pages when it locked again (Lock After). A card opens its profile, after the PIN
-//  pad for a profile with a PIN; Guest and Add Profile follow the profiles.
+//  when the profile used last has a PIN not unlocked within Lock After), from the avatar in the
+//  menu's header, and over a profile's pages when it locked again (Lock After). A card opens its
+//  profile, after the PIN pad for a profile with a PIN; Guest and Add Profile follow the profiles.
 //
 
 import BrowserCore
@@ -186,7 +186,11 @@ struct ProfilePickerView: View {
             Text(
                 verbatim: profile.hasPIN
                     ? profile.name + ", "
-                        + String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN")
+                        + (ProfilePIN.lock(of: profile.id)?.kind == .pattern
+                            ? String(
+                                localized: "profiles.locked.pattern", defaultValue: "Locked with a pattern",
+                                comment: "Profile picker, VoiceOver: a card whose profile has a direction pattern")
+                            : String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN"))
                     : profile.name))
     }
 
@@ -324,6 +328,7 @@ enum ProfileActions {
     /// The right PIN over a locked profile: the picker goes and its pages are there again.
     static func unlock() {
         ProfileLockState.isLocked = false
+        ProfilePIN.markUnlocked(ProfileContext.current.id)
         guard let browser = window?.rootViewController as? BrowserViewController else { return }
         browser.dismiss(animated: true) {
             browser.removePrivacyCover()

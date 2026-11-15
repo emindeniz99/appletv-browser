@@ -1428,6 +1428,9 @@ gets.
   the white platter when focused. Glass keys were white on white in Light.
   At the accessibility text sizes the keys' faces are 104 pt, not 120, and
   the gaps tighter, so the bottom row stays inside the safe area.
+- The pattern pad has no keys: the name, the prompt, 4 to 6 dots and one
+  line on how to enter it. An arrow or a swipe fills a dot; nothing on
+  screen shows which direction it was.
 - A new profile's name field has a placeholder; an empty white field is a
   bug.
 

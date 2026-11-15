@@ -8,6 +8,10 @@
 //  deletes the last digit and Menu cancels. The fourth digit checks at once. The digits are
 //  never shown, logged or read aloud: VoiceOver hears "2 of 4 digits entered".
 //
+//  A profile locked with a pattern (docs/design/profiles.md, The pattern) gets the same pad
+//  without keys: 4 to 6 dots, filled by arrow clicks and swipes (`PatternInput`), never showing a
+//  direction. Back takes a step off and leaves only with none entered.
+//
 //  The entry state is `PinPadModel`, so the phone remote drives the same pad digit by digit
 //  through `PinPadModel.active` while it is on screen, and hears of each change through
 //  `PinPadModel.onChange` (the digit count, never the digits).
@@ -15,6 +19,7 @@
 
 import BrowserCore
 import SwiftUI
+import UIKit
 
 @Observable @MainActor
 final class PinPadModel {
@@ -60,61 +65,95 @@ final class PinPadModel {
     var profileName: String
     let purpose: Purpose
     private(set) var step: Step
-    /// How many digits are typed: all the dots, VoiceOver and the phone ever learn.
+    /// How many digits or steps are entered: all the dots, VoiceOver and the phone ever learn.
     private(set) var digitCount = 0
     private(set) var message: Message?
     /// Counts wrong entries; each change shakes the dots once.
     private(set) var rejections = 0
     private(set) var isFinished = false
+    /// The profile's lock now, which the current step asks for.
+    let currentLock: ProfilePIN.Lock
+    /// The lock a new entry makes (Set, Change): a PIN, or a pattern of its length.
+    let newLock: ProfilePIN.Lock
 
-    @ObservationIgnored private var digits: [UInt8] = []
-    /// The first entry of a new PIN until it is typed again.
+    /// The digits as `0`–`9`, or the pattern's steps as `U`, `D`, `L` and `R`.
+    @ObservationIgnored private var entry = ""
+    /// The first entry of a new PIN or pattern until it is entered again.
     @ObservationIgnored private var newPIN: String?
     /// Dropped once called, so a host it captures is not kept alive by the pad.
     @ObservationIgnored private var onFinish: ((Bool) -> Void)?
 
-    init(purpose: Purpose, profileID: String, profileName: String, onFinish: @escaping (Bool) -> Void) {
+    /// `newLock`: what Set PIN, Set Pattern or a change makes; a PIN unless said otherwise.
+    init(
+        purpose: Purpose, profileID: String, profileName: String, newLock: ProfilePIN.Lock = .pin,
+        onFinish: @escaping (Bool) -> Void
+    ) {
         self.purpose = purpose
         self.profileID = profileID
         self.profileName = profileName
         self.onFinish = onFinish
+        self.newLock = newLock
+        currentLock = ProfilePIN.lock(of: profileID) ?? .pin
         step = purpose == .set ? .new : .current
         if step == .current, let wait = ProfilePIN.waitRemaining(for: profileID) {
             message = .wait(until: Date().addingTimeInterval(wait))
         }
     }
 
-    /// Whether digits are ignored now, after too many wrong PINs.
+    /// The lock this step enters: the profile's own, or the new one.
+    var lock: ProfilePIN.Lock { step == .current ? currentLock : newLock }
+
+    /// Whether entries are ignored now, after too many wrong ones.
     func isWaiting(at now: Date = Date()) -> Bool {
         if case .wait(let until) = message { return now < until }
         return false
     }
 
+    /// A digit, on a step that asks for a PIN.
     func type(_ digit: Int) {
-        guard !isFinished, (0...9).contains(digit), digits.count < PINVerifier.length, !isWaiting() else { return }
+        guard lock.kind == .pin, (0...9).contains(digit) else { return }
+        add(String(digit))
+    }
+
+    /// A pattern step, on a step that asks for a pattern.
+    func type(_ patternStep: PatternStep) {
+        guard lock.kind == .pattern else { return }
+        add(patternStep.rawValue)
+    }
+
+    private func add(_ symbol: String) {
+        guard !isFinished, entry.count < lock.length, !isWaiting() else { return }
         message = nil
-        digits.append(UInt8(digit))
-        digitCount = digits.count
-        if digits.count == PINVerifier.length { submit() }
+        entry += symbol
+        digitCount = entry.count
+        if entry.count == lock.length { submit() }
         Self.onChange?()
     }
 
     func deleteLast() {
-        guard !isFinished, !digits.isEmpty else { return }
-        digits.removeLast()
-        digitCount = digits.count
+        guard !isFinished, !entry.isEmpty else { return }
+        entry.removeLast()
+        digitCount = entry.count
         Self.onChange?()
     }
 
     func cancel() { finish(false) }
 
+    /// Profile `id`'s PIN was right on a paired phone's own lock screen: a pad here that waits to
+    /// unlock `id` finishes as if it had been typed on it. False for any other pad, which stays.
+    func unlockedElsewhere(_ id: String) -> Bool {
+        guard !isFinished, purpose == .unlock, step == .current, profileID == id else { return false }
+        finish(true)
+        return true
+    }
+
     private func submit() {
-        let pin = String(digits.map { Character(String($0)) })
-        digits.removeAll()
+        let secret = entry
+        entry = ""
         digitCount = 0
         switch step {
         case .current:
-            switch ProfilePIN.check(pin, for: profileID) {
+            switch ProfilePIN.check(secret, for: profileID) {
             case .right:
                 switch purpose {
                 case .unlock, .restore: finish(true)
@@ -129,13 +168,13 @@ final class PinPadModel {
                 message = .wait(until: Date().addingTimeInterval(wait))
             }
         case .new:
-            newPIN = pin
+            newPIN = secret
             step = .confirm
         case .confirm:
             let first = newPIN
             newPIN = nil
-            if pin == first {
-                finish(ProfilePIN.set(pin, for: profileID))
+            if secret == first {
+                finish(ProfilePIN.set(secret, kind: newLock.kind, for: profileID))
             } else {
                 step = .new
                 reject(.mismatch)
@@ -151,7 +190,7 @@ final class PinPadModel {
     private func finish(_ done: Bool) {
         guard !isFinished else { return }
         isFinished = true
-        digits.removeAll()
+        entry = ""
         newPIN = nil
         digitCount = 0
         if Self.active === self { Self.active = nil } else { Self.onChange?() }
@@ -172,15 +211,23 @@ struct PinPadView: View {
         case delete
     }
 
-    /// `onFinish(true)`: unlocked, set or removed; `false`: cancelled.
+    /// Arrow clicks and swipes as pattern steps, with the guard against one thumb counting twice.
+    @State private var patternInput = PatternInput()
+
+    /// `onFinish(true)`: unlocked, set or removed; `false`: cancelled. `newLock`: what a new entry
+    /// makes (Set, Change), a PIN unless said otherwise.
     init(
-        purpose: PinPadModel.Purpose, profileID: String, profileName: String, onFinish: @escaping (Bool) -> Void
+        purpose: PinPadModel.Purpose, profileID: String, profileName: String, newLock: ProfilePIN.Lock = .pin,
+        onFinish: @escaping (Bool) -> Void
     ) {
         _model = State(
             initialValue: PinPadModel(
-                purpose: purpose, profileID: profileID, profileName: profileName, onFinish: onFinish)
+                purpose: purpose, profileID: profileID, profileName: profileName, newLock: newLock,
+                onFinish: onFinish)
         )
     }
+
+    private var isPattern: Bool { model.lock.kind == .pattern }
 
     var body: some View {
         ZStack {
@@ -191,7 +238,7 @@ struct PinPadView: View {
                 header
                 dots
                 messageLine
-                keys
+                if isPattern { patternArea } else { keys }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pin.pad")
@@ -213,9 +260,11 @@ struct PinPadView: View {
             return .handled
         }
         .onPlayPauseCommand { model.deleteLast() }
-        .onExitCommand { model.cancel() }
+        // Back on a pattern takes a step off, and leaves only with none entered (Back and Menu are
+        // one button on the Siri Remote); on the PIN pad it cancels.
+        .onExitCommand { isPattern ? pattern(.back) : model.cancel() }
         .onChange(of: model.digitCount) { _, count in
-            AccessibilityNotification.Announcement(Self.progress(count)).post()
+            AccessibilityNotification.Announcement(Self.progress(count, of: model.lock)).post()
         }
     }
 
@@ -241,7 +290,7 @@ struct PinPadView: View {
 
     private var dots: some View {
         HStack(spacing: 34) {
-            ForEach(0..<PINVerifier.length, id: \.self) { index in
+            ForEach(0..<model.lock.length, id: \.self) { index in
                 // `primary`: white dots on the Light backdrop were 1.1:1 (stage 7 audit, L11).
                 Circle()
                     .strokeBorder(Theme.color(.primary), lineWidth: 3)
@@ -273,7 +322,7 @@ struct PinPadView: View {
                     localized: "profiles.pin.dots", defaultValue: "PIN",
                     comment: "PIN pad: the four dots that fill as digits are typed (VoiceOver label)"))
         )
-        .accessibilityValue(Text(Self.progress(model.digitCount)))
+        .accessibilityValue(Text(Self.progress(model.digitCount, of: model.lock)))
         .accessibilityIdentifier("pin.dots")
     }
 
@@ -351,51 +400,93 @@ struct PinPadView: View {
     // MARK: Text
 
     private var title: String? {
+        let pattern = model.newLock.kind == .pattern
         switch model.purpose {
-        case .unlock: nil
+        case .unlock: return nil
         case .restore:
-            String(
+            return String(
                 localized: "profiles.restore.title", defaultValue: "Restore Profile",
                 comment: "PIN pad's title: the PIN of a deleted profile, before it is restored")
+        case .set where pattern:
+            return String(
+                localized: "profiles.pattern.set", defaultValue: "Set Pattern",
+                comment: "Profile's Edit sheet and the pattern pad's title: give the profile a direction pattern")
         case .set:
-            String(
+            return String(
                 localized: "profiles.pin.set", defaultValue: "Set PIN",
                 comment: "Profile's Edit sheet and the PIN pad's title: give the profile a PIN")
+        case .change where model.currentLock.kind != model.newLock.kind:
+            return pattern
+                ? String(
+                    localized: "profiles.pattern.instead", defaultValue: "Use a Pattern Instead",
+                    comment: "Profile's Edit sheet and the pad's title: replace the profile's PIN with a pattern")
+                : String(
+                    localized: "profiles.pin.instead", defaultValue: "Use a PIN Instead",
+                    comment: "Profile's Edit sheet and the pad's title: replace the profile's pattern with a PIN")
+        case .change where pattern:
+            return String(
+                localized: "profiles.pattern.change", defaultValue: "Change Pattern",
+                comment: "Profile's Edit sheet and the pattern pad's title: replace the profile's pattern")
         case .change:
-            String(
+            return String(
                 localized: "profiles.pin.change", defaultValue: "Change PIN",
                 comment: "Profile's Edit sheet and the PIN pad's title: replace the profile's PIN")
+        case .remove where model.currentLock.kind == .pattern:
+            return String(
+                localized: "profiles.pattern.remove", defaultValue: "Remove Pattern",
+                comment: "Profile's Edit sheet and the pattern pad's title: take the pattern off the profile")
         case .remove:
-            String(
+            return String(
                 localized: "profiles.pin.remove", defaultValue: "Remove PIN",
                 comment: "Profile's Edit sheet and the PIN pad's title: take the PIN off the profile")
         }
     }
 
     private var prompt: String {
-        switch model.step {
-        case .current:
+        switch (model.step, isPattern) {
+        case (.current, false):
             String(
                 localized: "profiles.pin.enter", defaultValue: "Enter the PIN for \(model.profileName)",
                 comment: "PIN pad: asks for the PIN of the profile named by the argument")
-        case .new:
+        case (.current, true):
+            String(
+                localized: "profiles.pattern.enter", defaultValue: "Enter the pattern for \(model.profileName)",
+                comment: "Pattern pad: asks for the direction pattern of the profile named by the argument")
+        case (.new, false):
             String(
                 localized: "profiles.pin.new", defaultValue: "Enter a new PIN",
                 comment: "PIN pad: the first entry of a new four-digit PIN")
-        case .confirm:
+        case (.new, true):
+            String(
+                localized: "profiles.pattern.new", defaultValue: "Enter a new pattern",
+                comment: "Pattern pad: the first entry of a new direction pattern")
+        case (.confirm, false):
             String(
                 localized: "profiles.pin.again", defaultValue: "Enter the PIN again",
                 comment: "PIN pad: the second entry of a new PIN, to confirm it")
+        case (.confirm, true):
+            String(
+                localized: "profiles.pattern.again", defaultValue: "Enter the pattern again",
+                comment: "Pattern pad: the second entry of a new pattern, to confirm it")
         }
     }
 
     private func messageText(at now: Date) -> String? {
         switch model.message {
         case nil: return nil
+        case .wrong where isPattern:
+            return String(
+                localized: "profiles.pattern.wrong", defaultValue: "Wrong pattern",
+                comment: "Pattern pad: the pattern entered was not the profile's; the dots clear")
         case .wrong:
             return String(
                 localized: "profiles.pin.wrong", defaultValue: "Wrong PIN",
                 comment: "PIN pad: the PIN typed was not the profile's; the dots clear")
+        case .mismatch where isPattern:
+            return String(
+                localized: "profiles.pattern.mismatch",
+                defaultValue: "The patterns didn't match. Enter a new pattern.",
+                comment: "Pattern pad: the two entries of a new pattern differed; the pad asks for it again")
         case .mismatch:
             return String(
                 localized: "profiles.pin.mismatch", defaultValue: "The PINs didn't match. Enter a new PIN.",
@@ -410,11 +501,138 @@ struct PinPadView: View {
         }
     }
 
-    /// "2 of 4 digits entered": the count, never the digits.
-    static func progress(_ count: Int) -> String {
-        String(
-            localized: "profiles.pin.progress", defaultValue: "\(count) of \(PINVerifier.length) digits entered",
-            comment: "PIN pad, VoiceOver: how many of the PIN's digits are typed; never the digits themselves")
+    /// "2 of 4 digits entered" or "2 of 5 steps entered": the count, never the digits or steps.
+    static func progress(_ count: Int, of lock: ProfilePIN.Lock = .pin) -> String {
+        switch lock.kind {
+        case .pin:
+            String(
+                localized: "profiles.pin.progress", defaultValue: "\(count) of \(lock.length) digits entered",
+                comment: "PIN pad, VoiceOver: how many of the PIN's digits are typed; never the digits themselves")
+        case .pattern:
+            String(
+                localized: "profiles.pattern.progress", defaultValue: "\(count) of \(lock.length) steps entered",
+                comment: "Pattern pad, VoiceOver: how many of the pattern's steps are entered; never which")
+        }
+    }
+
+    // MARK: The pattern
+
+    /// The pattern's area: one focusable surface that takes the ring's clicks and the touch
+    /// surface's swipes, and a line that says how. Nothing on it shows a direction.
+    private var patternArea: some View {
+        VStack(spacing: 24) {
+            PatternCapture { event in pattern(event) }
+                .frame(width: 560, height: 120)
+                .accessibilityElement()
+                .accessibilityLabel(
+                    Text(
+                        String(
+                            localized: "profiles.pattern.area", defaultValue: "Pattern",
+                            comment: "Pattern pad, VoiceOver: the area that takes the directions"))
+                )
+                .accessibilityIdentifier("pattern.area")
+            Text(
+                String(
+                    localized: "profiles.pattern.hint",
+                    defaultValue: "Click or swipe up, down, left or right. Back removes a step.",
+                    comment: "Pattern pad: how to enter a pattern with the Siri Remote")
+            )
+            .font(.callout)
+            .foregroundStyle(Theme.color(.secondary))
+            .multilineTextAlignment(.center)
+        }
+        .disabled(model.isFinished)
+    }
+
+    private func pattern(_ event: PatternInput.Event) {
+        switch patternInput.handle(event, at: ProcessInfo.processInfo.systemUptime, entered: model.digitCount) {
+        case .step(let step): model.type(step)
+        case .removeLast: model.deleteLast()
+        case .cancel: model.cancel()
+        case .none: break
+        }
+    }
+}
+
+/// The pattern pad's surface (`PatternInput`): a UIKit view that can take focus, so the Siri
+/// Remote's arrow clicks and touch-surface swipes reach it as presses and a pan, with nothing else
+/// on screen to move focus to. Each arrow press type has its own tap recognizer; a pan reports its
+/// whole travel once, when it ends, so one swipe is one step.
+private struct PatternCapture: UIViewRepresentable {
+    let onEvent: (PatternInput.Event) -> Void
+
+    func makeUIView(context: Context) -> CaptureView {
+        let view = CaptureView()
+        view.onEvent = onEvent
+        return view
+    }
+
+    func updateUIView(_ view: CaptureView, context: Context) {
+        view.onEvent = onEvent
+    }
+
+    final class CaptureView: UIView {
+        var onEvent: ((PatternInput.Event) -> Void)?
+
+        override var canBecomeFocused: Bool { true }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let arrows: [(UIPress.PressType, PatternStep)] = [
+                (.upArrow, .up), (.downArrow, .down), (.leftArrow, .left), (.rightArrow, .right),
+            ]
+            for (type, step) in arrows {
+                let tap = ArrowTap(target: self, action: #selector(arrow(_:)))
+                tap.step = step
+                tap.allowedPressTypes = [NSNumber(value: type.rawValue)]
+                tap.allowedTouchTypes = []
+                addGestureRecognizer(tap)
+            }
+
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(swipe(_:)))
+            pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirect.rawValue)]
+            addGestureRecognizer(pan)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        @objc private func arrow(_ tap: ArrowTap) {
+            guard tap.state == .ended, let step = tap.step else { return }
+            onEvent?(.click(step))
+        }
+
+        // Back and Play/Pause stop here, not further up the responder chain: there Back closed the
+        // full-screen cover the pad sits in, steps and all, instead of taking a step off (seen in
+        // the simulator, with a tap recognizer for Back as well).
+        private static func own(_ presses: Set<UIPress>) -> Bool {
+            presses.contains { $0.type == .menu || $0.type == .playPause }
+        }
+
+        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            if !Self.own(presses) { super.pressesBegan(presses, with: event) }
+        }
+
+        override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            guard Self.own(presses) else { return super.pressesEnded(presses, with: event) }
+            for press in presses {
+                if press.type == .menu { onEvent?(.back) }
+                if press.type == .playPause { onEvent?(.playPause) }
+            }
+        }
+
+        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            if !Self.own(presses) { super.pressesCancelled(presses, with: event) }
+        }
+
+        @objc private func swipe(_ pan: UIPanGestureRecognizer) {
+            guard pan.state == .ended else { return }
+            let travel = pan.translation(in: self)
+            onEvent?(.swipe(dx: Double(travel.x), dy: Double(travel.y)))
+        }
+    }
+
+    final class ArrowTap: UITapGestureRecognizer {
+        var step: PatternStep?
     }
 }
 

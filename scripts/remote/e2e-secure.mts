@@ -1240,6 +1240,42 @@ timing.section('PIN lock');
   await checkManagePIN({ page, watcher: phone, check, id: 'e2e5ec00', pin: '1234' });
   page.close();
   phone.close();
+
+  // The same lock as a pattern (owner, 2026-11-15): 5 steps, U L D R U. The locked session's pad
+  // says pattern and how many dots, never which steps; digits do nothing on it; the panel's lock
+  // screen shows four arrows, and the steps entered there unlock that session.
+  launchIn('-WBProfile', 'e2e5ec00', '-WBProfilePIN', 'ULDRU');
+  const patternPort = await findPort('127.0.0.1', 20000, token);
+  const patternPhone = new Watcher(patternPort ?? webPort);
+  await patternPhone.open();
+  const patternLocked = await patternPhone.until((s) => s.phoneLocked === true && s.pin?.kind === 'pattern', 15000);
+  check('a session to a profile with a pattern starts locked; its pad says pattern and 5 dots, never which steps',
+    !!patternLocked && patternLocked.pin?.of === 5 && patternLocked.pin.digits === 0
+      && Object.keys(patternLocked.pin).every((key) => ['profile', 'digits', 'step', 'kind', 'of', 'msg'].includes(key)),
+    JSON.stringify(patternLocked?.pin));
+  for (const digit of [1, 2, 3, 4]) patternPhone.send({ t: 'pin', digit });
+  patternPhone.send({ t: 'pin', dir: 'U' });
+  const oneStep = await patternPhone.until((s) => s.pin?.digits === 1, 5000);
+  check('digits do nothing on a pattern\'s pad; one arrow fills one dot', !!oneStep, JSON.stringify(patternPhone.state?.pin));
+  for (const dir of ['D', 'D', 'D', 'D']) patternPhone.send({ t: 'pin', dir });
+  const wrongPattern = await patternPhone.until((s) => s.phoneLocked === true && s.pin?.msg === 'wrong', 5000);
+  check('a wrong pattern says so and the session stays locked', !!wrongPattern, JSON.stringify(patternPhone.state?.pin));
+  const patternHello = patternPhone.hello?.secure as { port: number; certs: string[] } | undefined;
+  const patternPage = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: patternPort ?? webPort,
+    p: patternHello?.port ?? secure.port, c: (patternHello?.certs ?? secure.certs).join(',') })}`);
+  const arrows = await patternPage.until(`${isOpen} && document.querySelectorAll('#lockScreen #patternKeys [data-dir]').length === 4 && document.querySelectorAll('#lockScreen .pin-dot').length === 5`, 20000);
+  check('the panel\'s lock screen shows four arrows and five dots for a pattern', arrows !== null,
+    arrows === null ? await patternPage.run(bootText).catch(String) : '');
+  if (arrows !== null) {
+    await patternPage.run(`for (const d of ['U', 'L', 'D', 'R', 'U']) {
+        document.querySelector('#patternKeys [data-dir="' + d + '"]').click();
+        await new Promise((done) => setTimeout(done, 150));
+      } return true;`);
+  }
+  const patternOpen = await patternPage.until("!document.getElementById('lockScreen') && document.getElementById('status')", 10000);
+  check('the pattern entered with the panel\'s arrows unlocks its session: the panel runs', patternOpen !== null);
+  patternPage.close();
+  patternPhone.close();
   launchIn('-WBProfile', 'default');
   // Until the default profile runs (its server answers): a fixed 3 s before.
   await findPort('127.0.0.1', 20000, token);

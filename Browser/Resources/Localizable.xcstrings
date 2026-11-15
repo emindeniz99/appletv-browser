@@ -9886,6 +9886,24 @@
         }
       }
     },
+    "profiles.lock.footer" : {
+      "comment" : "Edit Profile: footer under the PIN and pattern buttons",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A PIN or a pattern keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN veya desen, başkalarını bu profilin dışında tutar. Bu bir kilittir, şifreleme değildir. Unutulursa geri dönmenin tek yolu profili silmektir."
+          }
+        }
+      }
+    },
     "profiles.lockAfter" : {
       "comment" : "Settings > Profiles: how long the app may be away before a profile with a PIN asks for it again",
       "extractionState" : "manual",
@@ -9994,6 +10012,24 @@
         }
       }
     },
+    "profiles.locked.pattern" : {
+      "comment" : "Profile picker, VoiceOver: a card whose profile has a direction pattern",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked with a pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenle kilitli"
+          }
+        }
+      }
+    },
     "profiles.menu.label" : {
       "comment" : "VoiceOver label of the avatar button in the menu's header; %@ is the profile's name",
       "extractionState" : "manual",
@@ -10080,6 +10116,276 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu ad başka bir profilde kullanılıyor."
+          }
+        }
+      }
+    },
+    "profiles.pattern.again" : {
+      "comment" : "Pattern pad: the second entry of a new pattern, to confirm it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the pattern again"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deseni yeniden girin"
+          }
+        }
+      }
+    },
+    "profiles.pattern.area" : {
+      "comment" : "Pattern pad, VoiceOver: the area that takes the directions",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desen"
+          }
+        }
+      }
+    },
+    "profiles.pattern.change" : {
+      "comment" : "Profile's Edit sheet and the pattern pad's title: replace the profile's pattern",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deseni Değiştir"
+          }
+        }
+      }
+    },
+    "profiles.pattern.enter" : {
+      "comment" : "Pattern pad: asks for the direction pattern of the profile named by the argument",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the pattern for %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için deseni girin"
+          }
+        }
+      }
+    },
+    "profiles.pattern.hint" : {
+      "comment" : "Pattern pad: how to enter a pattern with the Siri Remote",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click or swipe up, down, left or right. Back removes a step."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yukarı, aşağı, sola veya sağa tıklayın ya da kaydırın. Geri bir adımı siler."
+          }
+        }
+      }
+    },
+    "profiles.pattern.instead" : {
+      "comment" : "Profile's Edit sheet and the pad's title: replace the profile's PIN with a pattern",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a Pattern Instead"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunun Yerine Desen Kullan"
+          }
+        }
+      }
+    },
+    "profiles.pattern.length" : {
+      "comment" : "Edit Profile: the question before a new pattern, how many steps it has",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pattern Length"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desen Uzunluğu"
+          }
+        }
+      }
+    },
+    "profiles.pattern.length.note" : {
+      "comment" : "Edit Profile: under the choice of a new pattern's length",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A shorter pattern is easier to guess."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kısa bir desen daha kolay tahmin edilir."
+          }
+        }
+      }
+    },
+    "profiles.pattern.mismatch" : {
+      "comment" : "Pattern pad: the two entries of a new pattern differed; the pad asks for it again",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The patterns didn't match. Enter a new pattern."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenler eşleşmedi. Yeni bir desen girin."
+          }
+        }
+      }
+    },
+    "profiles.pattern.new" : {
+      "comment" : "Pattern pad: the first entry of a new direction pattern",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a new pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni bir desen girin"
+          }
+        }
+      }
+    },
+    "profiles.pattern.progress" : {
+      "comment" : "Pattern pad, VoiceOver: how many of the pattern's steps are entered; never which",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld steps entered"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld adımdan %1$lld tanesi girildi"
+          }
+        }
+      }
+    },
+    "profiles.pattern.remove" : {
+      "comment" : "Profile's Edit sheet and the pattern pad's title: take the pattern off the profile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deseni Kaldır"
+          }
+        }
+      }
+    },
+    "profiles.pattern.set" : {
+      "comment" : "Profile's Edit sheet and the pattern pad's title: give the profile a direction pattern",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desen Belirle"
+          }
+        }
+      }
+    },
+    "profiles.pattern.steps" : {
+      "comment" : "Edit Profile: a choice of how many steps a new pattern has; the argument is 4, 5 or 6",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Steps"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Adım"
+          }
+        }
+      }
+    },
+    "profiles.pattern.wrong" : {
+      "comment" : "Pattern pad: the pattern entered was not the profile's; the dots clear",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong pattern"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanlış desen"
           }
         }
       }
@@ -10192,20 +10498,20 @@
         }
       }
     },
-    "profiles.pin.footer" : {
-      "comment" : "Edit Profile: footer under the PIN buttons",
+    "profiles.pin.instead" : {
+      "comment" : "Profile's Edit sheet and the pad's title: replace the profile's pattern with a PIN",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+            "value" : "Use a PIN Instead"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PIN, başkalarının bu profile girmesini önler. Bir kilittir, şifreleme değildir. Unutulursa tek çıkış yolu profili silmektir."
+            "value" : "Bunun Yerine PIN Kullan"
           }
         }
       }

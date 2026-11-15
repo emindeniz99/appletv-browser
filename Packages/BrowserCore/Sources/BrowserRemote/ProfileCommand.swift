@@ -69,13 +69,19 @@ public enum ProfileCommand: Sendable, Equatable {
             default: return nil
             }
         case "unlock":
-            guard let id, let pin = message["pin"] as? String, pin.count == 4,
-                pin.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) })
-            else { return nil }
+            // Four digits, or a pattern of 4 to 6 steps written as U, D, L and R.
+            guard let id, let pin = message["pin"] as? String, Self.isLockSecret(pin) else { return nil }
             self = .unlock(id: id, pin: pin)
         default:
             return nil
         }
+    }
+
+    /// Four ASCII digits, or 4 to 6 of the letters U, D, L and R.
+    private static func isLockSecret(_ text: String) -> Bool {
+        let scalars = text.unicodeScalars
+        if scalars.count == 4, scalars.allSatisfy({ ("0"..."9").contains($0) }) { return true }
+        return (4...6).contains(scalars.count) && scalars.allSatisfy { "UDLR".unicodeScalars.contains($0) }
     }
 
     /// "default", "guest" or 8 hex digits on the TV: ASCII letters and digits here.

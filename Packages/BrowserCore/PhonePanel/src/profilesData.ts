@@ -21,7 +21,7 @@ export interface CopySection {
 
 export interface ManageSnapshot {
   /** The phone's pad, for the profile whose PIN the TV asked for: how many digits are typed here. */
-  pad: { id: string; digits: number; msg: 'wrong' | 'wait' | null } | null;
+  pad: { id: string; digits: number; msg: 'wrong' | 'wait' | null; of?: number } | null;
   /** The action that waits for a PIN, or for the TV's answer. */
   waiting: Message | null;
   /** The last notice the TV gave this phone about a profile, and a count that changes with each. */
@@ -36,7 +36,8 @@ const CODES = new Set([...DONE, 'guest-profiles', 'profile-gone', 'profile-defau
   'profile-name-empty', 'profile-name-taken', 'profile-invalid', 'copy-sections', 'locked', 'busy']);
 
 let snapshot: ManageSnapshot = { pad: null, waiting: null, result: null, preview: null, copied: null };
-let digits: number[] = [];
+/** The digits, or a pattern's steps as `U`, `D`, `L` and `R`, until the last one. */
+let digits: string[] = [];
 let results = 0;
 const listeners = new Set<() => void>();
 
@@ -67,14 +68,25 @@ export function resetManage(): void {
 
 // ---- The phone's pad ---------------------------------------------------------------------------
 
-export function padDigit(digit: number): void {
+/** One digit of a PIN, or one step of a pattern (`of` is its length): the last one sends them. */
+function padKey(key: string, pattern: boolean): void {
   const pad = snapshot.pad;
-  if (!pad || pad.msg === 'wait' || digits.length >= 4) return;
-  digits.push(digit);
-  if (digits.length < 4) return update({ pad: { ...pad, digits: digits.length, msg: null } });
+  if (!pad || pad.msg === 'wait' || pattern !== !!pad.of) return;
+  const length = pad.of ?? 4;
+  if (digits.length >= length) return;
+  digits.push(key);
+  if (digits.length < length) return update({ pad: { ...pad, digits: digits.length, msg: null } });
   send({ t: 'prof', op: 'unlock', id: pad.id, pin: digits.join('') });
   digits = [];
   update({ pad: { ...pad, digits: 0, msg: null } });
+}
+
+export function padDigit(digit: number): void {
+  padKey(String(digit), false);
+}
+
+export function padStep(direction: 'U' | 'D' | 'L' | 'R'): void {
+  padKey(direction, true);
 }
 
 export function padDelete(): void {
@@ -102,7 +114,8 @@ listen((message) => {
     if (message.op === 'pin' && snapshot.waiting) {
       if (snapshot.pad?.id !== id) digits = [];
       const msg = message.msg === 'wrong' || message.msg === 'wait' ? message.msg : null;
-      update({ pad: { id, digits: digits.length, msg } });
+      const of = message.kind === 'pattern' && typeof message.of === 'number' ? Math.min(Math.max(message.of, 4), 6) : undefined;
+      update({ pad: { id, digits: digits.length, msg, ...(of ? { of } : {}) } });
     } else if (message.op === 'unlocked') {
       digits = [];
       update({ pad: null });

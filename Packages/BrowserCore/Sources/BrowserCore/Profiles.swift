@@ -371,15 +371,18 @@ public enum ProfileLaunch: Equatable, Sendable {
     case open(String)
     case picker(focus: String)
 
-    /// `forced` is `-WBProfile <id>` (tests); `last` the profile used last.
-    public static func choice(list: ProfileList, last: String?, askAtLaunch: Bool, forced: String? = nil)
-        -> ProfileLaunch
-    {
+    /// `forced` is `-WBProfile <id>` (tests); `last` the profile used last. `stillUnlocked` says
+    /// whether a profile's last unlock still holds (`ProfileRelaunch`).
+    public static func choice(
+        list: ProfileList, last: String?, askAtLaunch: Bool, forced: String? = nil,
+        stillUnlocked: (String) -> Bool = { _ in false }
+    ) -> ProfileLaunch {
         if let forced, forced == Profile.guestID || list.profile(forced) != nil { return .open(forced) }
         let profile = list.profile(last) ?? list.defaultProfile
         if askAtLaunch && !list.others.isEmpty { return .picker(focus: profile.id) }
-        // A PIN always asks, whatever Ask at Launch says.
-        if profile.hasPIN { return .picker(focus: profile.id) }
+        // A PIN asks, whatever Ask at Launch says, unless it was typed within Lock After and the
+        // TV has neither restarted nor slept since.
+        if profile.hasPIN && !stillUnlocked(profile.id) { return .picker(focus: profile.id) }
         return .open(profile.id)
     }
 }

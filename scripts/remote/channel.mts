@@ -37,7 +37,11 @@ export interface State extends Message {
   screen?: Screen;
   profile?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean };
   profiles?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean }[];
-  pin?: { profile: string; digits: number; step: 'current' | 'new' | 'confirm'; msg?: 'wrong' | 'mismatch' | 'wait' };
+  pin?: {
+    profile: string; digits: number; step: 'current' | 'new' | 'confirm'; msg?: 'wrong' | 'mismatch' | 'wait';
+    /** A direction pattern's pad, and its length; absent for a PIN. */
+    kind?: 'pattern'; of?: number;
+  };
   /** This session waits for the active profile's PIN (`SessionLocks`). */
   phoneLocked?: boolean;
 }

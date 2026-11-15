@@ -80,10 +80,22 @@ final class Profiles {
                 ProfilePIN.remove(for: forced)
             } else if PINVerifier.isValid(pin) {
                 _ = ProfilePIN.set(pin, for: forced)
+            } else if PatternLock.isValid(pin) {
+                // `UDLR` letters: a pattern of that length.
+                _ = ProfilePIN.set(pin, kind: .pattern, for: forced)
             }
         }
         return ProfileLaunch.choice(
-            list: list, last: device.string(forKey: Keys.last), askAtLaunch: askAtLaunch, forced: TestMode.profile)
+            list: list, last: device.string(forKey: Keys.last), askAtLaunch: askAtLaunch, forced: TestMode.profile
+        ) { id in
+            guard let reason = ProfilePIN.relaunchReason(id, lockAfter: lockAfter) else {
+                Diagnostics.log(
+                    .storage, "Profile \(number(of: id)) opened without its PIN: unlocked within Lock After")
+                return true
+            }
+            Diagnostics.log(.storage, "Profile \(number(of: id)) asks for its PIN at launch (\(reason))")
+            return false
+        }
     }
 
     /// Deletes the folders of profiles whose store was still open when they were deleted, and the
