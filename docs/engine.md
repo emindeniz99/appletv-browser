@@ -1491,7 +1491,9 @@ The rules are `UpdateCheck` in BrowserCore; `UpdateChecker` in
   answers 404 for a private one. Debug builds ask the test server's mock
   on the Mac ([`testing.md`](testing.md#the-github-mock)).
   `-WBUpdateFeedURL <address>` replaces it for one launch.
-- **When:** at launch and at every return to the front, while Settings >
+- **When:** at launch and at every return to the front (from
+  `sceneWillEnterForeground`, after the profile lock has decided, so a
+  profile that just locked shows the picker and no notice), while Settings >
   About > Check for Updates is on (on by default, `updates.check` in the
   device's suite). At most one request every 5 minutes: the
   unauthenticated limit is 60 an hour for the IP address, which every
