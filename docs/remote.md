@@ -689,7 +689,7 @@ Phone to TV (`t`), over either transport:
 | `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
 | `profile` | `id` (`default`, `guest` or 8 hex digits) | switches profile ([Profiles](#profiles)) |
 | `pin` | `digit` (0–9), or `delete: true`, or `cancel: true`; exactly one | one key of the PIN pad on the TV, only while one is up |
-| `prof` | `op`: `add` with `name`, `symbol` and `color`; `edit` with `id` and one or more of `name`, `symbol`, `color`; `delete` with `id`; `preview` with `from` and `to`; `copy` with `from`, `to`, `sections` (1 to 16 names) and `mode` (`merge` or `replace`); `unlock` with `id` and `pin` (four ASCII digits) | manages profiles ([Profiles on the phone](#profiles-on-the-phone)) |
+| `prof` | `op`: `add` with `name`, `symbol` and `color`; `edit` with `id` and one or more of `name`, `symbol`, `color`; `delete` with `id`; `preview` with `from` and `to`; `copy` with `from`, `to`, `sections` (1 to 16 names) and `mode` (`merge` or `replace`); `unlock` with `id` and `pin` (four ASCII digits, or a pattern of 4 to 6 of `U`, `D`, `L` and `R`) | manages profiles ([Profiles on the phone](#profiles-on-the-phone)) |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
@@ -789,9 +789,12 @@ runs or a pad is already up) or do not depend on it (`profile-gone` for
 an id the TV does not have). The active profile asks for nothing unless
 it is locked.
 
-`{"t":"pin","digit":7}`, `{"t":"pin","delete":true}` and
+`{"t":"pin","digit":7}`, `{"t":"pin","dir":"U"}` (a pattern's step: `U`,
+`D`, `L` or `R`), `{"t":"pin","delete":true}` and
 `{"t":"pin","cancel":true}` act on the pad on screen and do nothing
-without one. The phone's Back over a pad cancels it, as Menu does on the
+without one. A pad for a direction pattern carries `"kind":"pattern"` and
+`"of"` (its length, 4 to 6) in `pin`; digits do nothing on it, and steps
+nothing on a PIN's pad ([`design/profiles.md`](design/profiles.md#the-pattern)). The phone's Back over a pad cancels it, as Menu does on the
 TV.
 
 A switch replaces the browser; the phones stay connected, the screen list
@@ -879,7 +882,10 @@ in BrowserCore, and a copy is `ProfileCopy`.
   profile's PIN, even when it is the active profile and the session is
   unlocked to use it: unlocked to use is not unlocked to change. The panel
   then opens its own pad for that profile, keeps the four digits until the
-  fourth and sends `{"t":"prof","op":"unlock","id","pin"}` once. The TV
+  fourth and sends `{"t":"prof","op":"unlock","id","pin"}` once. For a
+  profile locked with a pattern the `pin` answer adds `"kind":"pattern"`
+  and `"of"` (the length); the pad then shows four arrows and sends the
+  steps as letters, `"pin":"ULDR"`, once the last one is entered. The TV
   checks it with `ProfilePIN`, the same attempt count and waits as its own
   pad; a wrong PIN answers `pin` with `msg: "wrong"`, a wait `msg: "wait"`,
   and the right one `{"t":"prof","op":"unlocked","id"}`, after which the

@@ -10,7 +10,7 @@ import { Copy } from 'lucide-react';
 import { effectLines, partsLine, SECTION_NAMES } from './Backup';
 import { SECTIONS, type SectionId } from './backupStore';
 import { Avatar, COLORS, PinPadBody, SYMBOLS } from './Profiles';
-import { act, DONE, padCancel, padDelete, padDigit, resetManage, useManage } from './profilesData';
+import { act, DONE, padCancel, padDelete, padDigit, padStep, resetManage, useManage } from './profilesData';
 import { useStore } from './store';
 import { known, t } from './strings';
 import type { Profile } from './types';
@@ -212,8 +212,9 @@ export function ManagePinSheet() {
   return (
     <Sheet title={t('profilePinTitle', name)} isOpen={!!pad} onClose={padCancel} id="managePinSheet">
       {pad && (
-        <PinPadBody pin={{ profile: name, digits: pad.digits, step: 'current', msg: pad.msg }} cancel={t('cancel')}
-          hint={t('profilePinHint')} keys={{ digit: padDigit, remove: padDelete, cancel: padCancel }} />
+        <PinPadBody pin={{ profile: name, digits: pad.digits, step: 'current', msg: pad.msg,
+          ...(pad.of ? { kind: 'pattern', of: pad.of } : {}) }} cancel={t('cancel')}
+          hint={t('profilePinHint')} keys={{ digit: padDigit, step: padStep, remove: padDelete, cancel: padCancel }} />
       )}
     </Sheet>
   );

@@ -80,6 +80,9 @@ final class Profiles {
                 ProfilePIN.remove(for: forced)
             } else if PINVerifier.isValid(pin) {
                 _ = ProfilePIN.set(pin, for: forced)
+            } else if PatternLock.isValid(pin) {
+                // `UDLR` letters: a pattern of that length.
+                _ = ProfilePIN.set(pin, kind: .pattern, for: forced)
             }
         }
         return ProfileLaunch.choice(

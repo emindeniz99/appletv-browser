@@ -186,7 +186,11 @@ struct ProfilePickerView: View {
             Text(
                 verbatim: profile.hasPIN
                     ? profile.name + ", "
-                        + String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN")
+                        + (ProfilePIN.lock(of: profile.id)?.kind == .pattern
+                            ? String(
+                                localized: "profiles.locked.pattern", defaultValue: "Locked with a pattern",
+                                comment: "Profile picker, VoiceOver: a card whose profile has a direction pattern")
+                            : String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN"))
                     : profile.name))
     }
 

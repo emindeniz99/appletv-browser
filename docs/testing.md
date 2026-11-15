@@ -1059,7 +1059,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
-| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>` (`default` too): that profile gets this PIN at launch (e2e-secure's per-session lock, and the default profile's PIN for deleting the open profile); `none` removes it (e2e.mts, so an interrupted run starts clean) |
+| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>` (`default` too): that profile gets this PIN at launch (e2e-secure's per-session lock, and the default profile's PIN for deleting the open profile); 4 to 6 of the letters `U`, `D`, `L` and `R` give it that pattern instead (e2e-secure's pattern lock); `none` removes it (e2e.mts, so an interrupted run starts clean) |
 | `-WBPhoneRemoteSessionUnlocked YES` | with `-WBPhoneRemoteSecret`: the test phone's sessions skip the per-session PIN lock ([`remote.md`](remote.md#profiles)); other phones keep it |
 | `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
 | `-WBStorageProbe YES` | measures UserDefaults and the Keychain for the compact storage: grows two throwaway suites to 400 KB each, then one to 640 KB, and logs where the size warning came; adds Keychain items of 64 KB, 256 KB and 1 MB up to 4 MB each and times them; times a 16 to 400 KB blob's write, read and delete in both stores, 5 runs each; holds off the fallback-tab cut meanwhile, deletes everything it wrote, and logs `storage` lines starting `STORAGE PROBE` ([`storage.md`](storage.md#userdefaults-and-keychain-limits)); it replaced `-WBDefaultsLimitProbe` |
@@ -1948,7 +1948,10 @@ colour, renames it, copies the default profile's bookmarks into it with
 Merge (read back from a preview the TV makes from it) and deletes it, and
 in the PIN profile `checkManagePIN` finds an edit asking for the PIN on the
 phone's pad, a wrong PIN changing nothing, the right one saving and a
-second edit within the grant asking nothing; a sheet opened again in a
+second edit within the grant asking nothing; the same profile relaunched
+with a 5-step pattern (`-WBProfilePIN ULDRU`) has a locked session whose
+pad says `pattern` and 5 dots, ignores digits, says a wrong pattern, and
+is unlocked by the lock screen's arrows; a sheet opened again in a
 window nobody sees can keep its `data-exiting` mark, so these checks press
 inside it anyway (`$open`) and wait for the edit sheet's `data-editing`
 before typing; outside the quick tier,

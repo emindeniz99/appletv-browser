@@ -348,6 +348,9 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 - A clock set back puts the last failure in the future. The check then
   moves it to now and writes it back, so the wait runs its normal length
   from that moment instead of until the clock catches up.
+- A pattern (`k` is `pattern`, 2026-11-15) keeps its steps as the
+  letters U, D, L and R, hashed the same way, and its length in `n` (4 to
+  6). A PIN's item has neither key. The count and the waits are the same.
 - The last unlock (`u`, 2026-11-15): the last moment the profile was open
   and unlocked on this TV, on three clocks (wall, `mach_continuous_time`
   and the uptime). It is written when the right PIN opens or unlocks the

@@ -138,9 +138,14 @@ export interface Profile {
 /** The TV's PIN pad while it is up: whose PIN and how many digits are typed, never which. */
 export interface PinPad {
   profile: string;
+  /** Digits or pattern steps entered, never which. */
   digits: number;
   step: 'current' | 'new' | 'confirm';
   msg?: 'wrong' | 'mismatch' | 'wait' | null;
+  /** `pattern` for a direction pattern, whose pad has arrows; absent for a PIN. */
+  kind?: 'pattern';
+  /** A pattern's length, its dots (4 to 6); absent for a PIN, which has 4. */
+  of?: number;
 }
 
 export interface State {

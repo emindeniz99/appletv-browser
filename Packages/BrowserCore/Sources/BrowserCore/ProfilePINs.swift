@@ -95,10 +95,16 @@ public enum PINOutcome: Equatable, Sendable {
     case waiting(TimeInterval)
 }
 
-/// The Keychain item of one profile's PIN, JSON with one-letter keys.
+/// The Keychain item of one profile's lock, a PIN or a pattern (`LockKind`), JSON with one-letter
+/// keys.
 public struct PINRecord: Codable, Equatable, Sendable {
     public var salt: Data
     public var hash: Data
+    /// A PIN or a pattern. A PIN's record has no kind key.
+    public var kind: LockKind
+    /// How many digits or steps the lock has: 4 for a PIN, 4 to 6 for a pattern. The pad shows
+    /// that many dots, so it is no secret.
+    public var length: Int
     /// Wrong PINs in a row.
     public var failures: Int
     public var lastFailure: Date?
@@ -107,34 +113,48 @@ public struct PINRecord: Codable, Equatable, Sendable {
     /// profile, and a new PIN starts without one.
     public var unlocked: UnlockStamp?
 
-    public init(salt: Data, hash: Data, failures: Int = 0, lastFailure: Date? = nil, unlocked: UnlockStamp? = nil) {
+    public init(
+        salt: Data, hash: Data, kind: LockKind = .pin, length: Int = PINVerifier.length, failures: Int = 0,
+        lastFailure: Date? = nil, unlocked: UnlockStamp? = nil
+    ) {
         self.salt = salt
         self.hash = hash
+        self.kind = kind
+        self.length = length
         self.failures = failures
         self.lastFailure = lastFailure
         self.unlocked = unlocked
     }
 
-    /// The verifier of a new PIN with a fresh random salt; nil unless the PIN is four ASCII
-    /// digits.
-    public static func make<G: RandomNumberGenerator>(pin: String, using generator: inout G) -> PINRecord? {
-        guard PINVerifier.isValid(pin) else { return nil }
+    /// The verifier of a new lock with a fresh random salt; nil unless `secret` is one `kind` can
+    /// be (four ASCII digits, or 4 to 6 pattern steps).
+    public static func make<G: RandomNumberGenerator>(secret: String, kind: LockKind, using generator: inout G)
+        -> PINRecord?
+    {
+        guard kind.isValid(secret) else { return nil }
         let salt = Data((0..<PINVerifier.saltBytes).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
-        guard let hash = PINVerifier.derive(pin, salt: salt) else { return nil }
-        return PINRecord(salt: salt, hash: hash)
+        guard let hash = PINVerifier.derive(secret, salt: salt) else { return nil }
+        return PINRecord(salt: salt, hash: hash, kind: kind, length: secret.utf8.count)
     }
 
     /// With the system's generator, which is cryptographically secure on Apple platforms.
-    public static func make(pin: String) -> PINRecord? {
+    public static func make(secret: String, kind: LockKind) -> PINRecord? {
         var generator = SystemRandomNumberGenerator()
-        return make(pin: pin, using: &generator)
+        return make(secret: secret, kind: kind, using: &generator)
     }
 
-    /// Whether `pin` is the PIN this record was made from. A record that is not whole (a short
-    /// salt or hash) matches nothing.
-    public func matches(_ pin: String) -> Bool {
-        guard PINVerifier.isValid(pin), salt.count == PINVerifier.saltBytes, hash.count == PINVerifier.hashBytes,
-            let derived = PINVerifier.derive(pin, salt: salt)
+    public static func make<G: RandomNumberGenerator>(pin: String, using generator: inout G) -> PINRecord? {
+        make(secret: pin, kind: .pin, using: &generator)
+    }
+
+    public static func make(pin: String) -> PINRecord? { make(secret: pin, kind: .pin) }
+
+    /// Whether `secret` is the PIN or pattern this record was made from. A record that is not whole
+    /// (a short salt or hash) matches nothing, and neither does a secret of the other kind or of
+    /// another length.
+    public func matches(_ secret: String) -> Bool {
+        guard kind.isValid(secret), secret.utf8.count == length, salt.count == PINVerifier.saltBytes,
+            hash.count == PINVerifier.hashBytes, let derived = PINVerifier.derive(secret, salt: salt)
         else { return false }
         return PINVerifier.constantTimeEqual(derived, hash)
     }
@@ -176,12 +196,19 @@ public struct PINRecord: Codable, Equatable, Sendable {
         case failures = "f"
         case lastFailure = "t"
         case unlocked = "u"
+        case kind = "k"
+        case length = "n"
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         salt = try container.decode(Data.self, forKey: .salt)
         hash = try container.decode(Data.self, forKey: .hash)
+        kind = try container.decodeIfPresent(LockKind.self, forKey: .kind) ?? .pin
+        length = kind == .pin ? PINVerifier.length : try container.decode(Int.self, forKey: .length)
+        guard kind == .pin || PatternLock.lengths.contains(length) else {
+            throw DecodingError.dataCorruptedError(forKey: .length, in: container, debugDescription: "pattern length")
+        }
         failures = max(0, try container.decodeIfPresent(Int.self, forKey: .failures) ?? 0)
         lastFailure = try container.decodeIfPresent(Date.self, forKey: .lastFailure)
         // A damaged stamp is no stamp: the PIN asks, and the verifier still reads.
@@ -192,6 +219,10 @@ public struct PINRecord: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(salt, forKey: .salt)
         try container.encode(hash, forKey: .hash)
+        if kind != .pin {
+            try container.encode(kind, forKey: .kind)
+            try container.encode(length, forKey: .length)
+        }
         if failures > 0 { try container.encode(failures, forKey: .failures) }
         try container.encodeIfPresent(lastFailure, forKey: .lastFailure)
         try container.encodeIfPresent(unlocked, forKey: .unlocked)

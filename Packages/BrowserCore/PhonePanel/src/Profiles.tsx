@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import {
-  Archive, ArchiveRestore, Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Plus, Star, Sun, User, Zap,
+  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Plus, Star, Sun, User, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { RowMenu } from './LibraryParts';
@@ -131,26 +131,37 @@ export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore, onEdit, on
 const LENGTH = 4;
 
 function prompt(pin: PinPad): string {
+  const pattern = pin.kind === 'pattern';
   switch (pin.step) {
-    case 'new': return t('pinNew');
-    case 'confirm': return t('pinAgain');
-    default: return t('pinEnter', pin.profile);
+    case 'new': return t(pattern ? 'patternNew' : 'pinNew');
+    case 'confirm': return t(pattern ? 'patternAgain' : 'pinAgain');
+    default: return t(pattern ? 'patternEnter' : 'pinEnter', pin.profile);
   }
 }
 
 function message(pin: PinPad): string {
+  const pattern = pin.kind === 'pattern';
   switch (pin.msg) {
-    case 'wrong': return t('pinWrong');
-    case 'mismatch': return t('pinMismatch');
+    case 'wrong': return t(pattern ? 'patternWrong' : 'pinWrong');
+    case 'mismatch': return t(pattern ? 'patternMismatch' : 'pinMismatch');
     case 'wait': return t('pinWait');
     default: return '';
   }
 }
 
+/** A pattern's step, as the TV writes it. */
+export type Direction = 'U' | 'D' | 'L' | 'R';
+
 /** What the pad's keys do: by default each sends one `pin` message to the TV's pad. */
-export interface PadKeys { digit: (digit: number) => void; remove: () => void; cancel: () => void }
+export interface PadKeys {
+  digit: (digit: number) => void;
+  step: (direction: Direction) => void;
+  remove: () => void;
+  cancel: () => void;
+}
 const tvPad: PadKeys = {
   digit: (digit) => send({ t: 'pin', digit }),
+  step: (dir) => send({ t: 'pin', dir }),
   remove: () => send({ t: 'pin', delete: true }),
   cancel: () => send({ t: 'pin', cancel: true }),
 };
@@ -162,23 +173,41 @@ export function PinPadBody({ pin, cancel, hint, keys = tvPad }: { pin: PinPad; c
     <Button key={digit} className="btn round key pin-key" aria-label={String(digit)} isDisabled={waiting}
       onPress={() => keys.digit(digit)}>{digit}</Button>
   );
-  const progress = t('pinProgress', String(pin.digits));
+  const pattern = pin.kind === 'pattern';
+  const length = pattern ? Math.min(Math.max(pin.of ?? 4, 4), 6) : LENGTH;
+  const progress = t(pattern ? 'patternProgress' : 'pinProgress', String(pin.digits));
+  // A pattern's arrows in a cross, Up on top; nothing on screen says which were pressed.
+  const arrow = (dir: Direction, label: string, Icon: LucideIcon, area: string) => (
+    <Button key={dir} className="btn round key pin-key" style={{ gridArea: area }} aria-label={label} data-dir={dir}
+      isDisabled={waiting} onPress={() => keys.step(dir)}><Icon aria-hidden /></Button>
+  );
   return (
     <div className="pin">
       <p className="centered">{prompt(pin)}</p>
       <div className="pin-dots" role="img" aria-label={progress} aria-live="polite">
-        {Array.from({ length: LENGTH }, (_, index) => (
+        {Array.from({ length }, (_, index) => (
           <span key={index} className={`pin-dot${index < pin.digits ? ' on' : ''}`} />
         ))}
       </div>
       <p className="pin-message small" role="status">{message(pin)}</p>
-      <div className="pin-keys">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key)}
-        <span aria-hidden="true" />
-        {key(0)}
-        <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
-          onPress={keys.remove}><Delete aria-hidden /></Button>
-      </div>
+      {pattern ? (
+        <div className="pattern-keys" id="patternKeys">
+          {arrow('U', t('patternUp'), ArrowUp, 'up')}
+          {arrow('L', t('patternLeft'), ArrowLeft, 'left')}
+          {arrow('R', t('patternRight'), ArrowRight, 'right')}
+          {arrow('D', t('patternDown'), ArrowDown, 'down')}
+          <Button className="btn round key pin-key" style={{ gridArea: 'del' }} aria-label={t('patternDelete')}
+            isDisabled={!pin.digits} onPress={keys.remove}><Delete aria-hidden /></Button>
+        </div>
+      ) : (
+        <div className="pin-keys">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key)}
+          <span aria-hidden="true" />
+          {key(0)}
+          <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
+            onPress={keys.remove}><Delete aria-hidden /></Button>
+        </div>
+      )}
       <Button className="btn wide" onPress={keys.cancel}>{cancel}</Button>
       <p className="tiny muted centered">{hint}</p>
     </div>

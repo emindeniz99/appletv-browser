@@ -364,6 +364,66 @@ A test launch takes `-WBProfile <id>` to open a profile without the
 picker; like the other flags it comes only from a Mac that can launch the
 app (testing.md, Launch flags).
 
+### The pattern
+
+Owner, 2026-11-15, from option 4 of
+[`research/2026-11-15-pin-entry-and-clickpad-touch.md`](../research/2026-11-15-pin-entry-and-clickpad-touch.md).
+A profile's lock can be a direction pattern instead of the PIN. Edit
+Profile offers Set PIN and Set Pattern; a locked profile offers Change,
+Use a Pattern Instead (or Use a PIN Instead) and Remove. Each asks for the
+lock the profile has first. Setting a lock stays on the TV: the phone
+never sets one and never learns which kind a profile has until it is
+asked for it.
+
+- **Length:** 4, 5 or 6 steps, chosen before the pattern is entered; 4
+  is first (the owner's pick). The choice says that a shorter pattern is
+  easier to guess. The pattern is entered twice.
+- **Entering it on the TV:** a click on the ring's edge (an arrow press)
+  and a swipe on the touch surface are one step each; one swipe is one
+  step however long it is. A swipe shorter than 150 points, or one at
+  about 45 degrees, is no step. A swipe that ends within 0.3 seconds of an
+  arrow click is the same thumb and adds nothing, so one ring press never
+  counts twice (`PatternInput`). A keyboard's arrow keys work as clicks.
+- **The screen** shows the dots filling, never a direction. The last step
+  checks at once. Back takes the last step off; with no step entered it
+  leaves the pad. Back and Menu are one button on the Siri Remote, so this
+  replaces "Menu cancels" on the pattern pad. Play/Pause also takes a step
+  off. VoiceOver hears "2 of 4 steps entered".
+- **Wrong patterns** count and wait exactly as wrong PINs do: five free,
+  then 30 seconds, doubling to 15 minutes, in the Keychain item.
+- **Stored** as the PIN is (`PINRecord`): the steps as the letters U, D,
+  L and R, salted and hashed with PBKDF2, with the kind (`k`) and the
+  length (`n`) beside them. This device only; profiles with a lock never
+  sync. Lock After at launch, and the phone's lock screen opening the TV,
+  work for a pattern as for a PIN.
+- **The phone:** wherever a pattern is asked (the lock screen, the TV's
+  pad mirrored in the PIN sheet, and the pad before an edit, delete or
+  copy), the panel shows four arrows and the pattern's dots. Its state
+  carries `kind: "pattern"` and `of` (the length) only while such a pad
+  is up.
+- **Forgotten:** as a forgotten PIN, deleting the profile is the way out.
+
+How long guessing takes, with the PIN's waits and nothing else in the way
+(computed by `PatternLock.guessingTime`, typing time left out; even odds
+means trying half of them):
+
+| Lock | Possible | Even odds after |
+| --- | --- | --- |
+| Pattern, 4 steps | 256 | 1.2 days |
+| Pattern, 5 steps | 1,024 | 5.2 days |
+| Pattern, 6 steps | 4,096 | 21 days |
+| PIN, 4 digits | 10,000 | 52 days |
+
+The first ten tries cost 930 seconds of waits together, and each try after
+that 15 minutes. The waits stay the PIN's: the lock is against the
+household, someone watching the screen learns nothing from the dots, and
+a 4-step pattern is the owner's informed choice. A longer wait for short
+patterns would also lock out the person who mistyped it.
+
+Not checked here: swipes on the real remote. XCUIRemote has no touch
+surface and the simulator gives the app no touches, so the swipe rules are
+unit-tested only, until the TV run.
+
 ### Forgotten PIN
 
 A PIN is a lock, so the way out is the one a lock has: anyone can delete
