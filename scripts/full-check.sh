@@ -21,6 +21,9 @@ derived="$work/DerivedData/$(basename "$root")"
 : "${DEVLOCK_TOKEN:?Set DEVLOCK_TOKEN to a name for your task (the simulator pool needs it)}"
 mkdir -p "$logs"
 cd "$root" || exit 1
+# A new worktree lacks the block lists and PDF.js, which git ignores; without them every build
+# step fails after lint and the package tests have run (2026-11-15).
+scripts/worktree-inputs.sh "$root" || { echo "full-check: this checkout cannot build (above)" >&2; exit 1; }
 
 summary=()
 failed=0
