@@ -1110,6 +1110,17 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   were too strong from the couch (owner, 2026-11-15), so the jiggle is half
   of each at half the speed: ±0.0176 rad (about 1°), a 0.5 pt shake, a
   0.5 s cycle.
+- **A tile keeps its identity as it moves.** Its Move Left and Move Right
+  (`OptionalAction`) come and go with its place, and were once applied
+  under an `if` with the bare tile in the `else`: SwiftUI took the two
+  branches for two views, so a tile whose Move Left changed (places 1 and
+  2) or whose Move Right did (the last two) was removed and inserted
+  instead of moved, and cross-faded where the others slid (owner, on the
+  TV, 2026-11-15;
+  [`2026-11-15-edge-swaps-no-slide.md`](bugs/2026-11-15-edge-swaps-no-slide.md)).
+  The condition now sits inside `accessibilityActions`, and
+  `mise run lint:conditional-modifier` refuses the old shape anywhere in
+  the app.
 - **Move to Front is gone** from both held menus: Move covers it.
 - **The host is a subclass, and the names see through it.** The phone and
   agent access name a screen by its controller's type, and the phone's Back
