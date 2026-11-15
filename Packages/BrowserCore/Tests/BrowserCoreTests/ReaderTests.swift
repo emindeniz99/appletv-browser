@@ -194,7 +194,7 @@ import Testing
         #expect(ReadAloudVoice.language(declared: "", detected: nil, confidence: 0, fallback: "en_US") == "en-US")
     }
 
-    @Test("A voice of the article's language, its region first, the better one first; none of another language")
+    @Test("A voice of the article's language, the better one first, then its region; none of another language")
     func voice() {
         let voices = [
             ReadAloudVoice.Voice(identifier: "en-us-compact", language: "en-US", quality: 1),
@@ -205,9 +205,13 @@ import Testing
         #expect(ReadAloudVoice.choose(for: "tr", from: voices)?.identifier == "tr")
         #expect(ReadAloudVoice.choose(for: "tr-TR", from: voices)?.identifier == "tr")
         #expect(ReadAloudVoice.choose(for: "en-US", from: voices)?.identifier == "en-us-enhanced")
-        #expect(ReadAloudVoice.choose(for: "en-GB", from: voices)?.identifier == "en-gb")
-        // English with no region: the viewer's own region first.
-        #expect(ReadAloudVoice.choose(for: "en", from: voices, preferredRegion: "GB")?.identifier == "en-gb")
+        // The owner found the default voices poor: a British page gets the enhanced American voice
+        // over a compact British one, since quality is what is heard first.
+        #expect(ReadAloudVoice.choose(for: "en-GB", from: voices)?.identifier == "en-us-enhanced")
+        let compact = voices.filter { $0.quality == 1 }
+        #expect(ReadAloudVoice.choose(for: "en-GB", from: compact)?.identifier == "en-gb")
+        // English with no region: the viewer's own region first, among equals.
+        #expect(ReadAloudVoice.choose(for: "en", from: compact, preferredRegion: "GB")?.identifier == "en-gb")
         // A German article on a TV with no German voice: nothing, rather than English sounds over German words.
         #expect(ReadAloudVoice.choose(for: "de", from: voices) == nil)
         #expect(ReadAloudVoice.choose(for: "tr", from: voices.filter { $0.language != "tr-TR" }) == nil)

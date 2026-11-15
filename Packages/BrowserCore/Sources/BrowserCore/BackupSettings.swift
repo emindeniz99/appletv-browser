@@ -113,6 +113,9 @@ public enum BackupSettings {
         "settings.pageHover": .flag,
         "settings.readerTheme": .choice(ReaderTheme.allCases.map(\.rawValue)),
         "settings.readerTextSize": .integer(ReaderTextSize.levels),
+        // Read Aloud's voices (`settings.readAloudVoices`) are not carried: they name voices
+        // installed on this Apple TV, and another one may have none of them.
+        "settings.readAloudSpeed": .integer(ReadAloudSpeed.levels),
     ]
 
     /// The raw values of the app target's setting enums, which this library cannot see.
