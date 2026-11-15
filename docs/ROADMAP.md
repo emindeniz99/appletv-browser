@@ -450,6 +450,21 @@ Apple TV and pushed before the next starts. Open bugs
     `feat/dark-pages-automatic`,
     [done entry](roadmap/done/2026-11-15-dark-pages-automatic.md)). Left:
     an evening on the TV with Appearance set to Automatic.
+14. **Useful before the API list** (owner, 2026-11-15: things you use
+    every day come before the tvOS API items, which now start with the
+    PDF probe and end with AVMetrics). Running, each on its own branch:
+    - The two PIN fixes from the research: a recent unlock survives a
+      relaunch, and a PIN typed on the phone unlocks the TV too
+      (`fix/pin-quick-wins`).
+    - Video sites: block automatic redirects per site (C55), remember
+      subtitle language, audio language and speed (C15), press a site's
+      own Skip Intro or Next Episode (C23), Open in Infuse (C21; VLC for
+      Apple TV takes no links), and Open in YouTube, from the page menu
+      and from YouTube's own Open App buttons (`feat/video-site-pack`).
+    - Tap to Click for the pointer, off by default in Settings > Siri
+      Remote (`feat/tap-to-click`); checked on the TV after the merge.
+    Next after these: free idle tabs (C29) and two crash reloads instead
+    of one (C28); then a blocked page says so (C25).
 
 An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
