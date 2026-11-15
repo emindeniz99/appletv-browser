@@ -537,10 +537,12 @@ if (!quick) {
   phone.send({ t: 'btn', b: 'menu' });
   // Focus reaches the address a moment after the toolbar appears; the list follows it. Its
   // controls: Sidebar, Back, Forward, the page menu, the address, Reload, Share, New Tab and All
-  // Tabs, the dimmed ones listed as dimmed.
+  // Tabs, the dimmed ones listed as dimmed: Forward, on a tab's first page. (Sidebar was the dimmed
+  // one until the sidebar came in design stage 6b.)
   state = await phone.until((s) => s.screen && controls().length >= 9 && controls().some((c) => c.f), focusWait);
   check('Menu raises the toolbar, and the phone lists its controls with the address focused',
-    !!state && controls().some((c) => c.l === 'All Tabs') && controls().some((c) => c.l === 'Sidebar' && c.d)
+    !!state && controls().some((c) => c.l === 'All Tabs') && controls().some((c) => c.l === 'Sidebar' && !c.d)
+      && controls().some((c) => c.l === 'Forward' && c.d)
       && /, (Not )?Secure$/.test(controls().find((c) => c.f)?.l || ''),
     screenSeen(since));
   const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
