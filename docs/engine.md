@@ -57,7 +57,7 @@ Only a class that passes adopts its protocol.
   `WKPreferences` and the configuration's `preferences` (the reading
   script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
-  extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
+  extensions and no PDF reader), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
   (the menu's header keeps its default look), `WKWebpagePreferences`'
   `securityRestrictionMode` (Strict Security dimmed) and `overrideReferrer`
   (Referrer dimmed), `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
@@ -73,8 +73,9 @@ Only a class that passes adopts its protocol.
   `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
   asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
   Global Privacy Control, and its Settings row is hidden),
-  `WKNavigationResponse` and `WKDownload` (no PDF reader: a PDF link shows
-  WebKit's blank page, [PDFs](#pdfs)).
+  `WKNavigationResponse` and `WKDownload`, and the URL scheme handlers or a
+  non-persistent store (no PDF reader: a PDF link shows WebKit's blank page,
+  [PDFs](#pdfs)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -5831,12 +5832,16 @@ for (it hears only that the sheet closed), as for any other install failure.
 ## PDFs
 
 Candidate C47, built on 2026-11-15
-([`roadmap/done/2026-11-15-pdf-reader.md`](roadmap/done/2026-11-15-pdf-reader.md)).
+([`roadmap/done/2026-11-15-pdf-reader.md`](roadmap/done/2026-11-15-pdf-reader.md)),
+and drawn by PDF.js since the same day
+([`roadmap/done/2026-11-15-pdfjs-reader.md`](roadmap/done/2026-11-15-pdfjs-reader.md)).
 
 **What WebKit shows.** On tvOS 27.2 a main-frame PDF loads and commits, and
 the page stays blank white. The toolbar shows the address and the load ends.
 A PDF served as `application/octet-stream` does the same. Seen in the
-simulator with the test server's `/pdf` page, on main before this change.
+simulator with the test server's `/pdf` page, on main before the reader.
+WebKit's own PDF.js viewer, which other WebKit ports use, is not in the
+tvOS runtime.
 
 **Which responses the browser takes.** The navigation delegate's
 `decidePolicyForNavigationResponse:` hands each response to `PDFResponse`
@@ -5854,78 +5859,15 @@ in BrowserCore (tested there):
 
 Every downloaded file is read the same way before the reader opens, so a
 `.pdf` address that answers with HTML gets a toast, not a broken reader.
-
-**CoreGraphics runs in the app's own process.** In the tvOS 27.2 simulator
-it stopped the app, inside `CGPDFDocumentCreateWithProvider`, for every
-file it could not make a document of (a `%PDF-` header and nothing usable,
-one of zeros, one with a trailer and no root), where macOS answers nil. The
-crash report says `EXC_BAD_ACCESS`, `objc_msgSend` inside CoreGraphics,
-"possible pointer authentication failure": memory used wrongly, not a clean
-refusal. Until 2026-11-15 any main-frame navigation to a PDF reached that
-call with no click, and the only guard (a search of the whole file for
-`/Root` or `/Catalog`) passed a file with `%/Root` in a comment
+Nothing else is checked in the app's process: whether the file is a usable
+PDF is PDF.js's question, asked in the web content process. The reader
+opens at once, with no screen before it: from 2026-11-15 until PDF.js came
+the same day, a PDF first showed an Open PDF screen, a crash marker
+remembered a document that stopped the app, and a structure check refused
+broken files, all because CoreGraphics parsed the file in the app's process
 ([`bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md`](bugs/2026-11-15-pdf-reaches-coregraphics-unasked.md)).
-Four things now stand between a page and that call:
-
-1. **The Open PDF screen.** A downloaded PDF covers the page as a screen
-   (`PDFPromptView`) that names the file, the host it came from and its
-   size, with Open PDF and Back. CoreGraphics reads nothing until the user
-   chooses Open PDF. When the navigation was the user's (a click into the
-   page, or the browser's own load, within the 5 s of
-   `RedirectGuard.loadIsUserStarted`, and that load's server redirects),
-   Open PDF has the focus; when the page sent itself to the PDF (a timer, a
-   script), Back has it and the screen says "The page opened this PDF by
-   itself." Back, the remote's Back and the toolbar's leave the page as it
-   was. Reload over the reader fetches the document again and shows the
-   screen again, with Open PDF focused.
-2. **The crash marker** (`PDFOpening`, `PDFOpeningMarker`). Just before
-   CoreGraphics parses a file the reader writes
-   `Library/Caches/PDFReader/opening.json` (the tab's id and the document's
-   address without its fragment), and removes it once the first page has
-   drawn or CoreGraphics has refused the file. A marker found at launch
-   means the last run ended inside CoreGraphics: the launch log says so,
-   the tab that opened the file says "The last PDF opened in this tab
-   stopped the app. This tab will not open it again." after its first load,
-   and for the rest of the run that tab answers that document with "This
-   PDF stopped the app the last time it opened, so this tab does not open
-   it again." instead of the screen. So a page that sends itself to a
-   crashing PDF, restored at launch, cannot hold the app in a crash loop. A
-   private tab's marker names neither the tab nor the document; private
-   tabs do not come back after a launch. A marker covers the first page
-   only: a crash while drawing a later page is not recorded.
-3. **The caps**, below: 30 MB and 1,000 pages.
-4. **The structure check** (`PDFStructure.check`), a filter for broken
-   files and nothing more. It reads the file as PDF's lexer does, skipping
-   comments, literal strings and stream data, and wants `startxref` with an
-   offset, a trailer (the `trailer` keyword or a cross-reference stream), a
-   `/Root N G R` reference and an object `N G obj` that is a
-   `/Type /Catalog`. A file with object streams (`/Type /ObjStm`) passes on
-   its root reference alone, since its catalog may be compressed. The
-   offset is not checked, since CoreGraphics rebuilds a wrong one. Refused
-   files get "This PDF could not be opened." The files seen to crash, the
-   scan's two crafted samples (`/Root` only in a comment, a `/Size 1`
-   trailer with `%/Catalog`) and a file cut before its cross-reference
-   table (which CoreGraphics would rebuild, and which opened before
-   2026-11-15) are refused. **It does not stop an attacker:** anyone who
-   writes a file to crash the app can give it a real trailer and catalog.
-   The screen and the marker are the protection.
-
-The crash, with the crafted sample let past the check by the Debug-only
-launch flag `-WBPDFNoPreCheck YES`, is `PDFReaderTests`'
-`testAPDFThatStoppedTheAppIsNotOpenedAgain`. It was not reported to Apple
-(owner, 2026-11-15).
-
-**pdf.js instead of CoreGraphics (not done; the owner decides).** Mozilla's
-pdf.js in a WKWebView would move the parsing out of the app: WebKit runs
-page JavaScript in its sandboxed WebContent process, so a crafted file
-would at worst crash that process, which the browser already survives
-(`webViewWebContentProcessDidTerminate`, the "This Page Stopped Working"
-screen). The costs: about 3 MB of vendored code (the viewer and its worker)
-to read and keep up to date, a page-turn and zoom layer to write again for
-the remote over a web page, drawing speed on the TV's A12 to measure, and a
-JavaScript engine's own bugs in place of CoreGraphics'. The file would be
-handed to the web view (a custom scheme or a `blob:`) rather than parsed in
-the app.
+With the parsing in WebKit's sandboxed process, a crash ends only the
+reader, so those went.
 
 **The download.** The policy turns the navigation into a `WKDownload`
 (`PDFDownload`). WebKit fetches it in the web view's own network session,
@@ -5933,8 +5875,8 @@ so the site's cookies, its sign-in and the private store of a private tab
 apply, and nothing is requested twice. The navigation then fails quietly
 (WebKit's 102), and the page the link was on stays. The toolbar's bar shows
 the download's progress. The file goes to `tmp/PDFs/` under a new name.
-The download itself needs no click: it is WebKit's own fetch, and nothing
-parses the file but the structure check.
+The download needs no click: it is WebKit's own fetch, and nothing in the
+app parses the file.
 
 **The caps: 30 MB and 1,000 pages** (`PDFResponse.maximumBytes`,
 `maximumPages`; 100 MB and no page cap until 2026-11-15). What a person
@@ -5945,43 +5887,122 @@ files under storage pressure. A declared length over the cap is refused
 before a byte comes. Without one, the download stops once it passes the
 cap. Both say "This PDF is larger than 30 MB, too large to open on the
 TV." The remote turns one page per press, so a document over 1,000 pages
-is not read on a TV, and a page count far past that (CoreGraphics reads it
-from the file's own page tree) is more often a broken or crafted file than
-a document: "This PDF has more than 1,000 pages, too many to open on the
-TV." Neither cap makes a crafted file safe (a crashing file is a few
-hundred bytes); they bound the memory and the time CoreGraphics spends.
+is not read on a TV, and a page count far past that (PDF.js reads it from
+the file's own page tree as it opens the file, before a page is drawn) is
+more often a broken or crafted file than a document: "This PDF has more
+than 1,000 pages, too many to open on the TV." The whole file goes to the
+reader's web content process, so the byte cap also bounds what PDF.js holds
+in memory there on the TV.
+
+**Why PDF.js, and why in a web view.** The first reader drew pages with
+CoreGraphics in the app's own process. In the tvOS 27.2 simulator
+`CGPDFDocumentCreateWithProvider` stopped the app with a pointer
+authentication failure for every file it could not make a document of,
+and the scan before the repository goes public found a crafted file that
+got past the `/Root` check put in front of it (finding S4,
+[`bugs/2026-11-15-pdf-parsed-in-app-process.md`](bugs/2026-11-15-pdf-parsed-in-app-process.md)).
+The app's process holds every profile's cookies and the phone remote's
+keys. PDF.js (Mozilla's PDF viewer in Firefox, Apache-2.0) parses the
+file inside WebKit's web content process, which is sandboxed and holds none
+of that; a bug in it is script in a page that can reach nothing, or that
+process ending. The comparison with EmbedPDF (PDFium) and mupdf.js, measured
+in this app's web view, is
+[`research/2026-11-15-pdf-engines.md`](research/2026-11-15-pdf-engines.md).
+PDFKit is not an option: its `PDFView` stops the app as it is made (it
+sends `-[UIEditMenuInteraction initWithDelegate:]`, which tvOS's UIKit
+lacks), and it would parse in the app's process too.
+
+**How PDF.js gets into the app.** It is built in, never fetched at run
+time. `Vendor/pdfjs/package.json` names `pdfjs-dist` at an exact version and
+`Vendor/pdfjs/bun.lock` pins it with npm's integrity hash
+([`Vendor/pdfjs/README.md`](../Vendor/pdfjs/README.md)). `mise run pdfjs`
+installs it (`bun install --frozen-lockfile`, optional packages off, so
+`@napi-rs/canvas`'s native builds never come in) and
+`scripts/pdfjs/bundle.mts` copies what the viewer loads into
+`Browser/Resources/PDFjs.bundle`, which git ignores and Xcode copies into
+the app as one folder: the display layer and its worker
+(`build/pdf.min.mjs`, `build/pdf.worker.min.mjs`), `cmaps/` and
+`standard_fonts/` for fonts a file does not embed, the WebAssembly
+decoders for JPEG 2000, JBIG2 and colour profiles (`wasm/`), the CMYK
+profile (`iccs/`) and the licences, 4.6 MB in all. Not the scripting
+sandbox (`pdf.sandbox.mjs`, QuickJS), not the JavaScript fallbacks for a
+WebKit without WebAssembly, not Mozilla's viewer UI. `scripts/xcodebuild.sh`
+runs `mise run pdfjs` before every build it makes (the merge gate's Release
+build, `build:sim`, `ui:only`, `install.sh`), and the app target's "Check
+PDF.js" build phase stops a build whose folder is missing or holds another
+version than `package.json` names. A new release comes as a Dependabot pull
+request seven days after it is published (`.github/dependabot.yml`,
+`cooldown`), and merges through `mise run gate` like any branch.
 
 **The reader** (`PDFReaderViewController`) covers the page as the error
 screen does (`BrowserViewController.setCover`), so the pointer and the
-page's presses rest. It shows one page at a time, fitted to the screen,
-white on the backdrop. CoreGraphics draws it (`CGPDFDocument`), turned by
-the page's `/Rotate`; `PDFPageLayout` in BrowserCore does the sums. The
-title (the document's own, else the file's name, else the address's last
-part) and "Page N of M" show in a capsule at the bottom on opening and
-after each turn, then fade after 6 s.
+page's presses rest. Its web view (`PDFViewerEngine.swift`) is its own, not
+the tab's:
 
-Why not PDFKit: the tvOS 27.2 SDK and the simulator's runtime have it,
-and `PDFDocument` read the test file there (pages, title, first page's
-text and a thumbnail). But `PDFView` stops the app as it is made: its
-`PDFViewController` sends `-[UIEditMenuInteraction initWithDelegate:]`,
-which tvOS's UIKit lacks (`NSInvalidArgumentException`). Apple's
-documentation lists no tvOS for PDFKit, and CoreGraphics' PDF drawing is
-documented on tvOS, so the reader uses only CoreGraphics and the app does
-not link PDFKit.
+- **Its own scheme.** `wbpdf://viewer/` serves the reader's page
+  (`Browser/Resources/PDFViewer`: `pdf-viewer.html`, `pdf-viewer.js`,
+  `pdf-viewer.css`, `pdf-layout.js`), PDF.js from `PDFjs.bundle`, and the
+  document's bytes as `document.pdf` (`PDFViewerSchemeHandler`). The bytes
+  come from the downloaded file; the page never fetches the site.
+  `PDFViewer.resource(for:)` in BrowserCore decides what an address may
+  have and refuses any path with `..`, an empty part, a backslash or a
+  control character, escaped or not.
+- **No network.** Every answer carries a Content-Security-Policy
+  (`PDFViewer.contentSecurityPolicy`): `default-src 'none'`, scripts,
+  workers and fetches from `'self'` only, WebAssembly allowed
+  (`'wasm-unsafe-eval'`), no `eval`, no inline script, no frames, no forms.
+  It goes with the worker's own answer too, since a worker takes its policy
+  from its script's response. A content rule list of its own
+  (`PDFViewer.ruleList`, compiled once per run into `Caches/PDFViewerRules`)
+  blocks every `http`, `https`, `ws`, `wss` and `ftp` address under that.
+  The navigation delegate lets the page go nowhere else.
+- **No scripting.** `getDocument` runs no PDF JavaScript, and the app
+  bundles neither the scripting sandbox nor QuickJS, so a document's
+  scripts never run (CVE-2026-16633 needed scripting on). XFA forms are off.
+  `isEvalSupported: false` is passed although 6.5 no longer has the option:
+  since 4.2.67 PDF.js has no `eval` left to turn off.
+- **Nothing kept.** Each reader gets a store of its own in memory
+  (`nonPersistentDataStore`); nothing the page does is written to disk, in
+  a private tab or a normal one. Without such a store WebKit would use its
+  default one, so a WebKit without it opens no reader
+  (`WebKitRuntime.canOpenPDFs`).
 
-**The remote** ([`remote-controls.md`](remote-controls.md)): Right and Down
-the next page, Left and Up the previous one (`PDFPageTurn`). Up at the first
-page raises the toolbar and Left there opens the sidebar, as at a page's top
-and leading edge. Select zooms the page to twice its fitted size, top first,
-and back; while zoomed, a swipe moves around the page. A zoomed picture
-keeps the fitted one's pixels (at most 4,096 on its longest side, about 37
-MB), so zoom costs no more memory than a fitted page. Back closes the reader
-onto the page the link was on, with the highlight back on the link.
-Play/Pause raises the toolbar, which shows the document's address; Back
-from the toolbar returns to the reader. The toolbar's Back closes the
-reader, Reload fetches the document again, and the page menu says "The
-page menu is for web pages. Back closes the PDF." There is no text
-selection and no find.
+The page draws one page at a time, fitted to the screen, white on the
+reader's backdrop, turned by its `/Rotate` (PDF.js's viewport does that).
+A page's picture keeps the screen's detail up to 4,096 pixels on its
+longest side (`pdf-layout.js`, tested by `scripts/pdfjs/layout.test.mts`).
+The next page is drawn on a new canvas and swapped in when it is done, so a
+turn shows no blank. The title (the document's own, else the file's name,
+else the address's last part) and "Page N of M" show in a native capsule at
+the bottom on opening and after each turn, then fade after 6 s.
+
+**What the app and the page say to each other.** The app calls
+`viewer.show(page, zoomed)`, `viewer.scrollBy(dx, dy)`,
+`viewer.find(id, query)` and `viewer.findStep(id, delta)`. The page posts
+`opened` (pages and title), `failed` (locked or not, and PDF.js's error),
+`shown`, `moved` and `reply` to the `pdf` handler, which takes messages only
+from the reader's own page's main frame (`PDFViewer.Message` reads them,
+field by field). A page silent for 30 s after it loads is taken as stuck
+(`PDFViewer.openTimeout`).
+
+**The remote** ([`remote-controls.md`](remote-controls.md)) stays native:
+the reader's own view keeps focus, and the web view takes no input. Right
+and Down the next page, Left and Up the previous one (`PDFPageTurn`). Up at
+the first page raises the toolbar and Left there opens the sidebar, as at a
+page's top and leading edge. Select zooms the page to twice its fitted
+size, top first, and back; while zoomed, a swipe scrolls the page, which
+follows the finger. Back closes the reader onto the page the link was on,
+with the highlight back on the link. Play/Pause raises the toolbar, which
+shows the document's address; Back from the toolbar returns to the reader.
+The toolbar's Back closes the reader and Reload fetches the document again.
+
+**Find on Page.** Over the reader the page menu has one row, Find on Page.
+The find bar searches the text of every page (PDF.js's `getTextContent`,
+lines joined with a space, case folded with İ and I as i), counts the
+matches, goes to the first one at or after the page shown, and marks the
+matches on the page in yellow, the current one stronger; Next and Previous
+go round the document, turning to the match's page. A scanned page without
+a text layer has nothing to find.
 
 **The place.** Each document opens at the page the reader last showed
 (`PDFPlaces`, keyed by the address without its fragment, 100 documents at
@@ -5989,24 +6010,32 @@ most). Normal tabs keep it in memory for the app's run, emptied when
 another profile opens; private tabs keep it in `PrivateSession`, which ends
 with the last private tab. Nothing is written to disk.
 
-**Files and private tabs.** The tab's document and the reader on screen
-share the file (`DocumentFile`), which removes itself when both let go:
-when the reader closes, the tab goes elsewhere or closes. A private tab's
-file is read into memory and removed as soon as the structure check has
-read it, before the Open PDF screen shows, so it is on disk only while it
-downloads (at most 30 MB in memory while its screen or reader is up).
+**Files and private tabs.** The tab's document, the reader on screen and
+its scheme handler share the file (`DocumentFile`), which removes itself
+when all let go: when the reader closes, the tab goes elsewhere or closes.
+A private tab's file is read into memory and removed as soon as the
+download is checked, so it is on disk only while it downloads (at most
+30 MB in memory while its reader is up); the scheme handler serves those
+bytes.
 Every launch empties `tmp/PDFs/` first, so a crash leaves nothing for long.
 The diagnostics log names the address through `DiagnosticsLog.page`, so a
 private tab's never appears.
 
 **What it says when it cannot.** "This file is not a PDF, and the TV cannot
 show it.", "The PDF could not be downloaded.", "This PDF is locked with a
-password, which the TV cannot open." (a file encrypted only against changes
-opens with the empty password), "This PDF could not be opened." (the
-structure check refused it, or CoreGraphics found no pages) and the caps'
-two sentences. The tab
-then shows the page the link was on, or the start page for an address
-typed into an empty tab.
+password, which the TV cannot open." (PDF.js opens a file encrypted only
+against changes with the empty password), "This PDF has more than 1,000
+pages, too many to open on the TV." (PDF.js counts the pages as it opens
+the file, before one is drawn) and "Can't Open This PDF" (PDF.js found no
+document, the reader's web content process ended, or the page was silent
+for 30 s). The diagnostics log has PDF.js's error. The tab then shows the
+page the link was on, or the start page for an address typed into an empty
+tab. The files that stopped the app in CoreGraphics (a `%PDF-` header and a
+line of text, a header and zeros, a trailer with no root, and the scan's
+two crafted files, `/Root` only in a comment and a `/Size 1` trailer with
+`%/Catalog`) each end in `InvalidPDFException: Invalid PDF structure.` and
+that message, with the app up (`PDFReaderTests`). A file cut before its
+cross-reference table opens: PDF.js rebuilds it.
 
 **The phone remote.** Its Back closes the reader and its Menu raises the
 toolbar, as the Siri Remote's do; Home leaves for the home page. Its
@@ -6015,13 +6044,11 @@ screen, and it has no page buttons yet.
 
 **Checked** in the tvOS 27.2 simulator: `PDFReaderTests` (the reader, the
 page turns, Back and the place, Up to the toolbar, the cookie, the toasts
-for HTML, 31 MB, the crafted file and 1,001 pages, the Open PDF screen's
-focus after a click and after the page's own navigation, and the crash
-marker across a relaunch) and by hand every link of the `/pdf` page, the
-toolbar's Back and Reload over the reader, the page menu's toast, and a
-private tab's file gone once the reader closed. Not checked: the Apple TV,
-tvOS 26 (no runtime on this Mac), a locked PDF, a large scanned document's
-drawing time, VoiceOver.
+for HTML, 31 MB and 1,001 pages, the five malformed files, Find on Page, a
+private tab's place) and by hand the malformed files' log lines. Not
+checked: the Apple TV (device checklist 71), tvOS 26 (no runtime on this
+Mac), a locked PDF, a large scanned document's drawing time and the web
+content process's memory on the TV, VoiceOver.
 
 ## The scroll edge effect under the toolbar
 

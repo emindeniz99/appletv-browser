@@ -3,13 +3,12 @@
 //  BrowserUITests
 //
 //  The PDF reader (docs/engine.md, PDFs). WebKit on tvOS shows a PDF as a blank white page, so a
-//  PDF link opens in the app's own reader: page by page with the remote, Back to the page the link
-//  was on, the place kept for the session, the site's cookies on the download, and a toast for a
-//  file the reader cannot show. A PDF first arrives as the Open PDF screen, since CoreGraphics
-//  parses it in the app's own process: Open PDF focused after the user's click, Back after a page
-//  sent it by itself. A document that stopped the app is not opened again in its tab. The
-//  documents come from the test server (`/pdf`, made there), and each test opens one from
-//  `/pdf?only=<file>`, a link over the whole page, with Select.
+//  PDF link opens in the app's own reader, where PDF.js draws it in a web view of its own: page by
+//  page with the remote, Back to the page the link was on, the place kept for the session (a
+//  private tab's not past the app's run), the site's cookies on the download, Find on Page in the
+//  document's text, and a message for a file the reader cannot show, the files that stopped the
+//  app when CoreGraphics read them included. The documents come from the test server (`/pdf`, made
+//  there), and each test opens one from `/pdf?only=<file>`, a link over the whole page, with Select.
 //
 //  Needs the test server, as FocusTransitions does (`mise run ui:only` starts one). Simulator only.
 //
@@ -40,8 +39,7 @@ nonisolated final class PDFReaderTests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["browser.surface"].firstMatch.exists, "Back did not return to the page")
         let again = openLink(app)
-        expectLabel(
-            again, "Sample Test Document, Page 2 of 5", "the document did not open where the reader left it")
+        expectLabel(again, "Sample Test Document, Page 2 of 5", "the document did not open where the reader left it")
     }
 
     /// Up at the first page raises the toolbar, as Up at a page's top does, so the reader never traps
@@ -68,99 +66,105 @@ nonisolated final class PDFReaderTests: XCTestCase {
     }
 
     /// A file the reader cannot show says why and leaves the page: bytes that are not a PDF behind a
-    /// .pdf name, a document over the 30 MB cap, refused before its bytes come, and the scan's
-    /// crafted file with `/Root` only in a comment, refused before CoreGraphics sees it. None of
-    /// them reaches the Open PDF screen.
+    /// .pdf name, and a document over the 30 MB cap, refused before its bytes come.
     @MainActor
     func testFilesTheReaderCannotShowSayWhy() {
         let app = launch(page: "/pdf?only=not-a-pdf.pdf")
         selectUntil(app.staticTexts["This file is not a PDF, and the TV cannot show it."])
-        XCTAssertFalse(app.descendants(matching: .any)["pdf.open"].firstMatch.exists, "Open PDF offered for HTML")
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "a reader opened for HTML")
         app.terminate()
 
         let large = launch(page: "/pdf?only=too-large.pdf")
         selectUntil(large.staticTexts["This PDF is larger than 30 MB, too large to open on the TV."])
-        XCTAssertFalse(large.descendants(matching: .any)["pdf.open"].firstMatch.exists, "Open PDF offered for 31 MB")
-        large.terminate()
-
-        let crafted = launch(page: "/pdf?only=comment-root.pdf")
-        selectUntil(crafted.staticTexts["This PDF could not be opened."])
-        XCTAssertFalse(
-            crafted.descendants(matching: .any)["pdf.open"].firstMatch.exists, "Open PDF offered for a crafted file")
+        XCTAssertFalse(large.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "a reader opened for 31 MB")
     }
 
-    /// A PDF arrives as a screen naming the file and its host, and the reader (CoreGraphics) opens
-    /// only on Open PDF. After the user's click Open PDF has the focus; Back leaves the page as it was.
+    /// The files that stopped the app inside CoreGraphics, the scan's two crafted ones (finding S4)
+    /// included: PDF.js refuses each in the web content process, the reader says so, and the app
+    /// and its page are still there (docs/bugs/2026-11-15-pdf-parsed-in-app-process.md).
     @MainActor
-    func testAPDFAsksBeforeTheReaderOpens() {
-        let app = launch(page: "/pdf?only=sample.pdf")
-        let open = app.descendants(matching: .any)["pdf.open"].firstMatch
-        selectUntil(open)
-        XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "the reader opened unasked")
-        XCTAssertEqual(app.staticTexts["pdf.prompt.name"].label, "sample.pdf")
-        XCTAssertTrue(
-            app.staticTexts["pdf.prompt.origin"].label.contains("127.0.0.1"), "the screen does not name the host")
-        XCTAssertFalse(app.staticTexts["pdf.prompt.unasked"].exists, "a clicked link was called the page's own")
-        expectFocus(on: open, "Open PDF was not focused after the user's click")
-        XCUIRemote.shared.press(.menu)
-        XCTAssertTrue(open.waitForNonExistence(timeout: 5), "Back did not close the Open PDF screen")
-        XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "Back opened the reader")
+    func testFilesThatStoppedTheAppEndInCantOpen() {
+        for file in ["broken.pdf", "zeros.pdf", "no-root.pdf", "comment-root.pdf", "comment-catalog.pdf"] {
+            let app = launch(page: "/pdf?only=\(file)")
+            selectUntil(app.staticTexts["Can't Open This PDF"])
+            XCTAssertEqual(app.state, .runningForeground, "\(file) stopped the app")
+            XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "\(file) left a reader")
+            XCTAssertTrue(
+                app.descendants(matching: .any)["browser.surface"].firstMatch.exists,
+                "\(file) did not return to the page")
+            app.terminate()
+        }
     }
 
-    /// A page that sends itself to a PDF with no click gets the screen with Back focused, and says
-    /// the page opened it: a Select from a user who did not expect a document leaves it unopened.
-    @MainActor
-    func testAPDFThePageOpenedByItselfFocusesBack() {
-        let app = launch(page: "/pdf?auto=sample.pdf")
-        let back = app.descendants(matching: .any)["pdf.back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 10), "the page's own PDF did not arrive as the Open PDF screen")
-        XCTAssertTrue(app.staticTexts["pdf.prompt.unasked"].exists, "the screen did not say the page opened it")
-        expectFocus(on: back, "Back was not focused for a PDF the page opened by itself")
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Select on Back did not close the screen")
-        XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "the reader opened")
-    }
-
-    /// A document over 1,000 pages is refused once CoreGraphics has counted them, with a toast.
+    /// A document over 1,000 pages is refused as soon as PDF.js has counted them, before a page is
+    /// drawn: the remote turns one page a press, and a count that high is more often a broken file.
     @MainActor
     func testADocumentOverThePageCapSaysWhy() {
         let app = launch(page: "/pdf?only=many-pages.pdf")
-        openLink(app, expectingReader: false)
-        XCTAssertTrue(
-            app.staticTexts["This PDF has more than 1,000 pages, too many to open on the TV."].waitForExistence(
-                timeout: 10), "no toast for 1,001 pages")
+        selectUntil(app.staticTexts["This PDF has more than 1,000 pages, too many to open on the TV."])
         XCTAssertFalse(app.descendants(matching: .any)["pdf.reader"].firstMatch.exists, "the reader stayed open")
+        XCTAssertEqual(app.state, .runningForeground, "1,001 pages stopped the app")
     }
 
-    /// The crash marker: a file that stops the app inside CoreGraphics (the scan's crafted sample,
-    /// let past the structure check by a Debug launch flag) is not opened again by its tab after
-    /// the relaunch, and the tab says so, so a page cannot keep the app in a crash loop.
+    /// Find on Page searches the document over the reader: the page menu has it as its one row, the
+    /// first match is on the page shown, and Next goes to the next page that has the words.
     @MainActor
-    func testAPDFThatStoppedTheAppIsNotOpenedAgain() throws {
-        // The crash is the point of the first launch; XCTest reports every crash of the app.
-        let crash = XCTExpectedFailure.Options()
-        crash.issueMatcher = { $0.compactDescription.contains("crashed") }
-        crash.isStrict = false
-        XCTExpectFailure("CoreGraphics stops the app on the crafted file", options: crash)
-        let app = launch(page: "/pdf?only=comment-root.pdf", extra: ["-WBPDFNoPreCheck", "YES"], restoresTabs: true)
-        openLink(app, expectingReader: false)
-        guard app.wait(for: .notRunning, timeout: 10) else {
-            throw XCTSkip("CoreGraphics did not stop the app on the crafted file in this runtime")
+    func testFindOnPageSearchesTheDocument() {
+        let app = launch(page: "/pdf?only=sample.pdf")
+        let reader = openLink(app)
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the reader did not open")
+        ToolbarPath.raise(app)
+        let menuButton = app.descendants(matching: .any)["toolbar.pageMenu"].firstMatch
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 3), "the toolbar has no page menu")
+        moveFocus(app, to: menuButton)
+        XCUIRemote.shared.press(.select)
+        let find = app.descendants(matching: .any)["page.find"].firstMatch
+        expectFocus(on: find, "the page menu over the PDF did not open on Find on Page")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["page.zoomIn"].firstMatch.exists, "the menu over the PDF has page rows")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Find on Page has no field")
+        expectFocus(on: field, "the find bar did not focus its field")
+        // Select opens the keyboard; a Select that came while the bar was still settling is lost.
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.select)
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
         }
-        let again = XCUIApplication()
-        again.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "YES", "-WBPDFNoPreCheck", "YES"]
-            + PhoneClient.portArguments
-        again.launchEnvironment = Monkey.appEnvironment()
-        again.launch()
-        XCTAssertTrue(
-            again.staticTexts["The last PDF opened in this tab stopped the app. This tab will not open it again."]
-                .waitForExistence(timeout: 15), "the restored tab did not say its PDF stopped the app")
-        Thread.sleep(forTimeInterval: 4)
-        selectUntil(
-            again.staticTexts[
-                "This PDF stopped the app the last time it opened, so this tab does not open it again."])
-        XCTAssertFalse(again.descendants(matching: .any)["pdf.open"].firstMatch.exists, "it was offered again")
+        app.typeText("local test document\n")
+        XCTAssertTrue(app.staticTexts["1 of 5"].waitForExistence(timeout: 10), "the words were not found on 5 pages")
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the first match is not on the page shown")
+        // The keyboard can stay after the search: Menu closes it and keeps the bar.
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let next = app.buttons["Next Match"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3), "the find bar has no Next Match")
+        moveFocus(app, to: next)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["2 of 5"].waitForExistence(timeout: 5), "Next did not go to the second match")
+        expectLabel(reader, "Sample Test Document, Page 2 of 5", "Next did not turn to the match's page")
+    }
+
+    /// A private tab's reader keeps its place for the private session only: the link opens again
+    /// where the reader left it, and after a relaunch the document starts at page 1, since nothing
+    /// was written down.
+    @MainActor
+    func testAPrivateTabKeepsItsPlaceOnlyForTheRun() {
+        let app = launch(page: "/pdf?only=sample.pdf", arguments: ["-WBTestPrivate", "YES"])
+        let reader = openLink(app)
+        expectLabel(reader, "Sample Test Document, Page 1 of 5", "the reader did not open in the private tab")
+        XCUIRemote.shared.press(.right)
+        XCUIRemote.shared.press(.right)
+        expectLabel(reader, "Sample Test Document, Page 3 of 5", "the arrows did not turn the private tab's pages")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(reader.waitForNonExistence(timeout: 5), "Back did not close the reader")
+        expectLabel(openLink(app), "Sample Test Document, Page 3 of 5", "the private tab lost its place")
+        app.terminate()
+
+        let again = launch(page: "/pdf?only=sample.pdf", arguments: ["-WBTestPrivate", "YES"])
+        expectLabel(openLink(again), "Sample Test Document, Page 1 of 5", "a private tab's place outlived the app")
     }
 
     // MARK: Helpers
@@ -170,11 +174,12 @@ nonisolated final class PDFReaderTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(page: String, extra: [String] = [], restoresTabs: Bool = false) -> XCUIApplication {
+    private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", restoresTabs ? "YES" : "NO"]
-            + PhoneClient.portArguments + extra + ["-WBOpenURL", server + page]
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments + [
+                "-WBOpenURL", server + page,
+            ]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         XCTAssertTrue(
@@ -184,18 +189,12 @@ nonisolated final class PDFReaderTests: XCTestCase {
         return app
     }
 
-    /// Selects the link over the whole page until the Open PDF screen shows, then Open PDF (focused
-    /// after a click) until the reader shows. The first Select after a launch or a screen can show
-    /// the highlight rather than click (as in IdleTabsTests).
+    /// Selects the link over the whole page until the reader shows. The first Select after a launch
+    /// or a screen can show the highlight rather than click (as in IdleTabsTests).
     @MainActor
-    @discardableResult
-    private func openLink(_ app: XCUIApplication, expectingReader: Bool = true) -> XCUIElement {
-        let open = app.descendants(matching: .any)["pdf.open"].firstMatch
-        selectUntil(open)
-        expectFocus(on: open, "Open PDF was not focused after the user's click")
-        XCUIRemote.shared.press(.select)
+    private func openLink(_ app: XCUIApplication) -> XCUIElement {
         let reader = app.descendants(matching: .any)["pdf.reader"].firstMatch
-        if expectingReader { XCTAssertTrue(reader.waitForExistence(timeout: 5), "Open PDF did not open the reader") }
+        selectUntil(reader)
         return reader
     }
 
@@ -216,6 +215,23 @@ nonisolated final class PDFReaderTests: XCTestCase {
         if XCTWaiter().wait(for: [matched], timeout: 5) != .completed {
             XCTFail("\(message): \(element.exists ? element.label : "no reader")", file: file, line: line)
         }
+    }
+
+    /// Presses arrows toward `target` until it has focus.
+    @MainActor
+    private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<16 {
+            if target.hasFocus { return }
+            let from = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
     }
 
     @MainActor

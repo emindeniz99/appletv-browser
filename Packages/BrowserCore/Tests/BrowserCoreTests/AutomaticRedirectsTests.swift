@@ -57,26 +57,6 @@ import Testing
                 == .block(target: ad))
     }
 
-    @Test("A load the user started is marked so, through its server redirects; a page's own load is not")
-    func userStartedLoad() {
-        // A PDF a page opens by itself arrives with Back focused, one from a click with Open PDF.
-        var guardian = onFilmPage()
-        _ = guardian.decide(to: ad, from: film, kind: .other, method: "GET", blocking: false, now: at(3))
-        #expect(!guardian.loadIsUserStarted)
-        guardian.userActed(at: at(10), on: film)
-        _ = guardian.decide(to: ad, from: film, kind: .linkActivated, method: "GET", blocking: false, now: at(11))
-        #expect(guardian.loadIsUserStarted)
-        // The server's redirect, past the activation window, is still that load.
-        _ = guardian.decide(
-            to: URL(string: "https://cdn.example/a.pdf")!, from: film, kind: .other, method: "GET", blocking: false,
-            now: at(10 + RedirectGuard.activationWindow + 2))
-        #expect(guardian.loadIsUserStarted)
-        // A script's history.back() on a committed page is not the remote's Back.
-        guardian.committed(ad)
-        _ = guardian.decide(to: film, from: ad, kind: .backForward, method: "GET", blocking: false, now: at(40))
-        #expect(!guardian.loadIsUserStarted)
-    }
-
     @Test("A click's activation ends with the page it was given to: the next page's own redirect is stopped")
     func activationEndsWithTheDocument() {
         var guardian = onFilmPage()

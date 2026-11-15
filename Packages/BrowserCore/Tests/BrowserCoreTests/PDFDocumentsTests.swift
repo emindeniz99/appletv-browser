@@ -56,8 +56,8 @@ import Testing
 
     @Test("The cap: a declared length over 30 MB is refused before a byte comes; unknown waits for the bytes")
     func cap() {
-        // Lowered from 100 MB with the crash marker (S4): less of a stranger's file for CoreGraphics
-        // to walk in the app's process. The toast names the number, so a change must change both.
+        // Lowered from 100 MB on 2026-11-15: the whole file goes to the reader's web content process
+        // on the TV. The toasts name both numbers, so a change must change them too.
         #expect(PDFResponse.maximumBytes == 30 * 1024 * 1024)
         #expect(PDFResponse.maximumPages == 1000)
         #expect(!PDFResponse.isTooLarge(expectedLength: -1))
@@ -76,114 +76,6 @@ import Testing
         #expect(!PDFResponse.looksLikePDF(Data("PK\u{3}\u{4}".utf8)))
         #expect(!PDFResponse.looksLikePDF(Data("%PDF".utf8)))
         #expect(!PDFResponse.looksLikePDF(Data()))
-    }
-}
-
-/// CoreGraphics stops the app on tvOS 27.2 for a file it cannot make a document of, so the broken
-/// files seen to do that are refused before it parses them. The check reads the file as PDF's lexer
-/// does: a word in a comment, a string or a stream counts for nothing, which the first check (a
-/// search of the whole file for `/Root` or `/Catalog`) got wrong.
-@Suite struct PDFStructureTests {
-    private func check(_ text: String) -> PDFStructure.Verdict { PDFStructure.check(Data(text.utf8)) }
-
-    private let catalog = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
-    private let pages = "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
-
-    @Test("A whole file passes: a trailer naming the root, the catalog, startxref")
-    func whole() {
-        #expect(
-            check("%PDF-1.4\n\(catalog)\(pages)xref\n0 3\ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n9\n%%EOF\n")
-                == .ok)
-        // No spaces between the names, as many writers do.
-        #expect(
-            check("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\ntrailer<</Root 1 0 R>>startxref 9 %%EOF")
-                == .ok)
-    }
-
-    @Test("A cross-reference stream is a trailer, and an object stream may hold the catalog unseen")
-    func compressed() {
-        let file =
-            "%PDF-1.5\n4 0 obj\n<< /Type /ObjStm /N 2 /First 9 /Length 5 >>\nstream\nxxxxx\nendstream\nendobj\n"
-            + "5 0 obj\n<< /Type /XRef /Size 6 /Root 1 0 R /Length 3 >>\nstream\nabc\nendstream\nendobj\n"
-            + "startxref\n120\n%%EOF\n"
-        #expect(check(file) == .ok)
-    }
-
-    @Test("The crafted samples of the scan are refused: /Root and /Catalog only in comments")
-    func comments() {
-        #expect(check("%PDF-1.4\n%/Root\nthis is not a usable PDF\n%%EOF\n") == .noStartXref)
-        #expect(check("%PDF-1.4\ntrailer\n<< /Size 1 >>\n%/Catalog\nstartxref\n0\n%%EOF\n") == .noRoot)
-        #expect(
-            check("%PDF-1.4\n%1 0 obj << /Type /Catalog >>\ntrailer\n<< /Size 1 /Root 1 0 R >>\nstartxref\n0\n%%EOF\n")
-                == .noCatalog)
-    }
-
-    @Test("A word inside a string or a stream's data is not structure")
-    func stringsAndStreams() {
-        #expect(
-            check("%PDF-1.4\n1 0 obj\n(trailer /Root 1 0 R \\) /Type /Catalog)\nendobj\nstartxref\n0\n") == .noTrailer)
-        let streamed =
-            "%PDF-1.4\n3 0 obj\n<< /Length 40 >>\nstream\n1 0 obj << /Type /Catalog >> endobj trailer << /Root 1 0 R >>\nendstream\nendobj\n"
-            + "startxref\n0\n%%EOF\n"
-        #expect(check(streamed) == .noTrailer)
-    }
-
-    @Test("The root must name the catalog object, not some other object")
-    func rootNamesCatalog() {
-        #expect(check("%PDF-1.4\n\(catalog)\(pages)trailer\n<< /Root 2 0 R >>\nstartxref\n9\n%%EOF\n") == .noCatalog)
-    }
-
-    @Test("The files that stopped the app in CoreGraphics are refused")
-    func brokenFiles() {
-        #expect(check("%PDF-1.4\nthis is not a usable PDF\n%%EOF\n") == .noStartXref)
-        #expect(PDFStructure.check(Data("%PDF-1.4\n".utf8) + Data(repeating: 0x30, count: 2000)) == .noStartXref)
-        #expect(
-            check("%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nendobj\ntrailer\n<< /Size 2 >>\nstartxref\n9\n") == .noRoot)
-    }
-
-    @Test("A file cut before its cross-reference table is refused now: it is broken, and a filter for broken files")
-    func truncated() {
-        #expect(check("%PDF-1.4\n\(catalog)\(pages)") == .noStartXref)
-    }
-
-    @Test("A string never closed, a hex string and stray bytes end the scan without a crash")
-    func malformed() {
-        #expect(check("%PDF-1.4\n(never closed") == .noStartXref)
-        #expect(check("%PDF-1.4\n<41 42> stream") == .noStartXref)
-        #expect(PDFStructure.check(Data([0x25, 0x50, 0x44, 0x46, 0x2D, 0xFF, 0x00, 0x28, 0x5C])) == .noStartXref)
-        #expect(PDFStructure.check(Data()) == .noStartXref)
-    }
-}
-
-/// The crash marker: what the launch after a crash inside CoreGraphics reads to keep the tab from
-/// opening the same document again. A private tab's must name nothing.
-@Suite struct PDFOpeningTests {
-    private let tab = UUID()
-    private let document = URL(string: "https://docs.example/a.pdf#page=3")!
-
-    @Test("A normal tab's marker names the tab and the document, without its fragment")
-    func normal() {
-        let marker = PDFOpening(tab: tab, url: document, isPrivate: false)
-        #expect(marker.names(tab: tab, url: URL(string: "https://docs.example/a.pdf")!))
-        #expect(!marker.names(tab: UUID(), url: document))
-        #expect(!marker.names(tab: tab, url: URL(string: "https://docs.example/b.pdf")!))
-        #expect(PDFOpening.decoded(marker.encoded()) == marker)
-    }
-
-    @Test("A private tab's marker names neither tab nor site, on disk or after reading")
-    func privateTab() {
-        let marker = PDFOpening(tab: tab, url: document, isPrivate: true)
-        #expect(marker.isPrivate)
-        #expect(!marker.names(tab: tab, url: document))
-        let text = String(decoding: marker.encoded(), as: UTF8.self)
-        #expect(!text.contains("docs.example"))
-        #expect(!text.contains(tab.uuidString))
-    }
-
-    @Test("No file, or a damaged one, is no marker")
-    func unreadable() {
-        #expect(PDFOpening.decoded(nil) == nil)
-        #expect(PDFOpening.decoded(Data("{".utf8)) == nil)
     }
 }
 
@@ -228,52 +120,132 @@ import Testing
     }
 }
 
-/// The reader draws each page itself (PDFKit's view stops the app on tvOS 27.2): a page must fill
-/// the screen without cropping, turned pages must stand the right way, and zoom must stay cheap
-/// enough for the TV's memory.
-@Suite struct PDFPageLayoutTests {
-    let screen = CGSize(width: 1920, height: 1080)
-
-    @Test("A page fills the screen along its tighter side, and zoom doubles it")
-    func fits() {
-        let landscape = PDFPageLayout.fitted(CGSize(width: 792, height: 612), in: screen)
-        #expect(landscape.height == 1080)
-        #expect(abs(landscape.width - 1397.65) < 0.01)
-        #expect(PDFPageLayout.fitted(CGSize(width: 612, height: 792), in: screen).height == 1080)
-        #expect(PDFPageLayout.fitted(CGSize(width: 1600, height: 400), in: screen) == CGSize(width: 1920, height: 480))
-        #expect(PDFPageLayout.fitted(CGSize(width: 612, height: 792), in: screen, zoom: 2).height == 2160)
-        #expect(PDFPageLayout.fitted(.zero, in: screen) == .zero)
+/// The reader's page runs PDF.js on whatever file a site sends, so its scheme must hand out only
+/// the reader's own files and the one document, and the page and its worker must reach no network.
+@Suite struct PDFViewerTests {
+    private func resource(_ address: String) -> PDFViewer.Resource? {
+        URL(string: address).flatMap(PDFViewer.resource(for:))
     }
 
-    @Test("A page turned by /Rotate shows on its side; odd angles round to a quarter turn")
-    func rotation() {
-        let letter = CGSize(width: 612, height: 792)
-        #expect(PDFPageLayout.displaySize(box: letter, rotation: 90) == CGSize(width: 792, height: 612))
-        #expect(PDFPageLayout.displaySize(box: letter, rotation: -90) == CGSize(width: 792, height: 612))
-        #expect(PDFPageLayout.displaySize(box: letter, rotation: 180) == letter)
-        #expect(PDFPageLayout.rotation(450) == 90)
-        #expect(PDFPageLayout.rotation(-180) == 180)
-        #expect(PDFPageLayout.rotation(359) == 0)
+    @Test("The page, PDF.js's files and the document are served, each by its own route")
+    func routes() {
+        #expect(resource("wbpdf://viewer/pdf-viewer.html") == .page("pdf-viewer.html"))
+        #expect(resource("wbpdf://viewer/pdf-layout.js") == .page("pdf-layout.js"))
+        #expect(resource("WBPDF://Viewer/pdf-viewer.css") == .page("pdf-viewer.css"))
+        #expect(resource("wbpdf://viewer/pdfjs/build/pdf.worker.min.mjs") == .library("build/pdf.worker.min.mjs"))
+        #expect(resource("wbpdf://viewer/pdfjs/cmaps/UniJIS-UTF16-H.bcmap") == .library("cmaps/UniJIS-UTF16-H.bcmap"))
+        #expect(resource("wbpdf://viewer/pdfjs/wasm/openjpeg.wasm?x=1") == .library("wasm/openjpeg.wasm"))
+        #expect(resource("wbpdf://viewer/document.pdf") == .document)
+        #expect(PDFViewer.resource(for: PDFViewer.pageURL) == .page("pdf-viewer.html"))
     }
 
-    @Test("A picture keeps the screen's detail up to 4,096 pixels, so a zoomed page costs what a fitted one does")
-    func pictureCost() {
-        #expect(PDFPageLayout.pictureScale(for: CGSize(width: 1920, height: 1080), screenScale: 2) == 2)
-        #expect(PDFPageLayout.pictureScale(for: CGSize(width: 3840, height: 2160), screenScale: 2) == 4096.0 / 3840)
-        #expect(PDFPageLayout.pictureScale(for: CGSize(width: 3840, height: 2160), screenScale: 1) == 1)
+    @Test(
+        "Nothing outside the reader's files and PDF.js's folders: no climbing out, escaped or not, and no other host",
+        arguments: [
+            "wbpdf://viewer/pdfjs/../../Info.plist", "wbpdf://viewer/pdfjs/build/%2e%2e/%2e%2e/Info.plist",
+            "wbpdf://viewer/pdfjs/build/..%2F..%2FInfo.plist", "wbpdf://viewer/pdfjs/build//pdf.min.mjs",
+            "wbpdf://viewer/pdfjs/build/a%5Cb", "wbpdf://viewer/pdfjs/build/a%00b", "wbpdf://viewer/pdfjs/build",
+            "wbpdf://viewer/pdfjs/LICENSE", "wbpdf://viewer/pdfjs/web/viewer.mjs",
+            "wbpdf://viewer/pdfjs/build/./pdf.min.mjs", "wbpdf://viewer/Info.plist", "wbpdf://viewer/",
+            "wbpdf://viewer", "wbpdf://other/pdf-viewer.html", "wbpdf://viewer:8080/pdf-viewer.html",
+            "wbpdf://user@viewer/pdf-viewer.html", "https://viewer/pdf-viewer.html", "wbext://viewer/pdf-viewer.html",
+        ])
+    func refuses(address: String) {
+        #expect(resource(address) == nil)
     }
 
-    @Test("A swipe moves a zoomed page no further than its edges; a side that fits stays centred")
-    func panning() {
-        let page = CGSize(width: 2795, height: 2160)
-        #expect(PDFPageLayout.clampedOrigin(CGPoint(x: 50, y: 50), content: page, bounds: screen) == .zero)
+    @Test("Scripts and workers get a script type, and WebAssembly its own, or WebKit refuses to run them")
+    func types() {
+        #expect(PDFViewer.contentType(for: "build/pdf.worker.min.mjs") == "text/javascript; charset=utf-8")
+        #expect(PDFViewer.contentType(for: "pdf-layout.js") == "text/javascript; charset=utf-8")
+        #expect(PDFViewer.contentType(for: "wasm/qcms_bg.wasm") == "application/wasm")
+        #expect(PDFViewer.contentType(for: "pdf-viewer.html") == "text/html; charset=utf-8")
+        #expect(PDFViewer.contentType(for: "pdf-viewer.css") == "text/css; charset=utf-8")
+        #expect(PDFViewer.contentType(for: "document.pdf") == "application/pdf")
+        #expect(PDFViewer.contentType(for: "cmaps/78-H.bcmap") == "application/octet-stream")
+    }
+
+    @Test("The policy loads only from the reader's own origin and allows no eval, inline script or frame")
+    func policy() {
+        let directives = Dictionary(
+            uniqueKeysWithValues: PDFViewer.contentSecurityPolicy.split(separator: ";").map {
+                let words = $0.split(separator: " ").map(String.init)
+                return (words[0], Set(words.dropFirst()))
+            })
+        #expect(directives["default-src"] == ["'none'"])
+        #expect(directives["connect-src"] == ["'self'"])
+        #expect(directives["worker-src"] == ["'self'"])
+        #expect(directives["script-src"] == ["'self'", "'wasm-unsafe-eval'"])
+        #expect(directives["frame-src"] == ["'none'"])
+        #expect(directives["form-action"] == ["'none'"])
+        for (name, sources) in directives {
+            #expect(!sources.contains("'unsafe-eval'"), "\(name) allows eval")
+            #expect(!sources.contains("'unsafe-inline'"), "\(name) allows inline code")
+            #expect(
+                !sources.contains { $0.contains("http") || $0.contains("ws") || $0 == "*" },
+                "\(name) allows the network")
+        }
+    }
+
+    @Test("The rule list blocks every network scheme, whatever the page or its worker asks for")
+    func ruleList() throws {
+        let rules = try #require(
+            try JSONSerialization.jsonObject(with: Data(PDFViewer.ruleList.utf8)) as? [[String: [String: String]]])
+        #expect(rules.allSatisfy { $0["action"]?["type"] == "block" })
+        let filters = try rules.map { try Regex(try #require($0["trigger"]?["url-filter"])) }
+        // WebKit compiles no `|` in a url-filter: the whole list failed with one.
+        #expect(rules.allSatisfy { $0["trigger"]?["url-filter"]?.contains("|") == false })
+        for address in [
+            "http://127.0.0.1:8200/", "https://docs.example/a.pdf", "ws://a.example", "wss://a.example/s",
+            "ftp://files.example/a",
+        ] {
+            #expect(filters.contains { address.contains($0) }, "\(address) is not blocked")
+        }
+        #expect(!filters.contains { "wbpdf://viewer/document.pdf".contains($0) })
+        #expect(!filters.contains { "wbpdf://viewer/pdfjs/build/https://a.example".contains($0) })
+    }
+
+    @Test("The page's messages are read field by field; anything malformed is dropped")
+    func messages() {
         #expect(
-            PDFPageLayout.clampedOrigin(CGPoint(x: -5000, y: -5000), content: page, bounds: screen)
-                == CGPoint(x: -875, y: -1080))
+            PDFViewer.Message(body: ["type": "opened", "pages": NSNumber(value: 5), "title": "Report"])
+                == .opened(pageCount: 5, title: "Report"))
         #expect(
-            PDFPageLayout.clampedOrigin(
-                CGPoint(x: -300, y: -10), content: CGSize(width: 1000, height: 2160), bounds: screen)
-                == CGPoint(x: 460, y: -10))
+            PDFViewer.Message(body: ["type": "opened", "pages": NSNumber(value: 3), "title": NSNull()])
+                == .opened(pageCount: 3, title: nil))
+        #expect(
+            PDFViewer.Message(body: ["type": "failed", "reason": "locked", "detail": "password"])
+                == .failed(locked: true, detail: "password"))
+        #expect(
+            PDFViewer.Message(body: ["type": "failed", "reason": "invalid", "detail": "InvalidPDFException"])
+                == .failed(locked: false, detail: "InvalidPDFException"))
+        #expect(
+            PDFViewer.Message(body: ["type": "shown", "page": NSNumber(value: 2)]) == .shown(page: 2, failure: nil))
+        #expect(PDFViewer.Message(body: ["type": "moved", "page": NSNumber(value: 7)]) == .moved(page: 7))
+        #expect(
+            PDFViewer.Message(body: ["type": "reply", "id": NSNumber(value: 4), "value": "2/9"])
+                == .reply(id: 4, value: "2/9"))
+        #expect(PDFViewer.Message(body: ["type": "opened", "pages": NSNumber(value: 0)]) == nil)
+        #expect(PDFViewer.Message(body: ["type": "opened", "pages": NSNumber(value: 2.5)]) == nil)
+        #expect(PDFViewer.Message(body: ["type": "opened", "pages": NSNumber(value: true)]) == nil)
+        #expect(PDFViewer.Message(body: ["type": "opened", "pages": "5"]) == nil)
+        #expect(PDFViewer.Message(body: ["type": "moved", "page": NSNumber(value: -1)]) == nil)
+        #expect(PDFViewer.Message(body: ["type": "navigate", "url": "https://a.example"]) == nil)
+        #expect(PDFViewer.Message(body: "opened") == nil)
+    }
+
+    @Test("A search's words reach the page as one string literal, whatever they hold")
+    func calls() {
+        #expect(PDFViewer.show(page: 3, zoomed: true) == "viewer.show(3, true)")
+        #expect(PDFViewer.findStep(id: 2, delta: -1) == "viewer.findStep(2, -1)")
+        #expect(PDFViewer.scroll(byX: 10, y: -4) == "viewer.scrollBy(-10.0, 4.0)")
+        let call = PDFViewer.find(id: 1, query: "a\"); alert(1); (\"\u{2028}")
+        #expect(call == #"viewer.find(1, "a\"); alert(1); (\"\u2028")"#)
+    }
+
+    @Test("A page that stays silent gives up in half a minute, long after a 30 MB file would open")
+    func timeout() {
+        #expect(PDFViewer.openTimeout == .seconds(30))
     }
 }
 

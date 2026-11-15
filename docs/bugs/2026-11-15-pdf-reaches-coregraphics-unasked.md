@@ -38,6 +38,12 @@ Fix (docs/engine.md, PDFs):
 - A private tab's file is read into memory and removed from `tmp/PDFs/`
   before the screen shows.
 
-Not reported to Apple (owner, 2026-11-15). Moving the parsing into
-WebKit's sandboxed process with pdf.js is the owner's decision; the
-trade-offs are in docs/engine.md, PDFs.
+Not reported to Apple (owner, 2026-11-15).
+
+Later the same day the reader moved to PDF.js, which parses the file in
+WebKit's sandboxed web content process
+([`2026-11-15-pdf-parsed-in-app-process.md`](2026-11-15-pdf-parsed-in-app-process.md)).
+A crash there ends only the reader, so the Open PDF screen, the crash
+marker and `PDFStructure` went with the merge of this fix into
+`feat/pdfjs-reader` (owner's decision). The 30 MB and 1,000-page caps and
+a private tab's file kept in memory stayed.

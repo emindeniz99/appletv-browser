@@ -62,7 +62,8 @@ File names in the cells are short:
   address, if the tab has one; else it does what it does on a first page.
   Play/Pause raises the toolbar, as on a page.
 - **PDF reader**: a PDF link's document over the page the link was on
-  (`PDFReaderViewController`, a cover like the error screen;
+  (`PDFReaderViewController`, a cover like the error screen, with PDF.js
+  drawing in a web view of its own;
   [`engine.md`](engine.md#pdfs)). Its own table is
   [In the PDF reader](#in-the-pdf-reader).
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
@@ -169,17 +170,19 @@ switch, and when its private tab closes.
 ### In the PDF reader
 
 The reader takes the arrows and Select itself; Back and Play/Pause reach
-the browser, as on a page. Checked in the tvOS 27.2 simulator
-(`PDFReaderTests` and by hand), not on the Apple TV.
+the browser, as on a page. PDF.js draws the pages in a web view of the
+reader's own that takes no input: the reader's view keeps focus and sends
+it each turn ([`engine.md`](engine.md#pdfs)). Checked in the tvOS 27.2
+simulator (`PDFReaderTests` and by hand), not on the Apple TV.
 
 | Input | What happens |
 | --- | --- |
 | **Right, Down** (press or keyboard arrow; Page Down) | The next page. At the last page, nothing |
 | **Left, Up** (Page Up) | The previous page. At the first page Up raises the toolbar and Left opens the sidebar, as at a page's top and leading edge (`PDFPageTurn`) |
 | **Select** | Zooms the page to twice its fitted size, top first; again, back to fitted. A page turn also fits it again |
-| **Touch swipe** | While zoomed: moves around the page, which follows the finger. Fitted: nothing |
+| **Touch swipe** | While zoomed: scrolls the page, which follows the finger. Fitted: nothing |
 | **Back** | Closes the reader onto the page the link was on, with the highlight back on the link; a toolbar raised over the reader collapses first |
-| **Play/Pause** | The toolbar, showing the document's address; the cycle goes on as on a page. Back from the toolbar returns to the reader |
+| **Play/Pause** | The toolbar, showing the document's address; the cycle goes on as on a page. Back from the toolbar returns to the reader. The toolbar's page menu has one row over the reader, Find on Page, which searches the document's text; the find bar's Next and Previous turn to the match's page |
 | **Select hold, Play/Pause hold** | Nothing of the reader's; the held Play/Pause raises the toolbar while page media plays, as elsewhere |
 | **Phone** | Back closes the reader, Menu raises the toolbar, Home leaves for the home page. The touchpad, clicks and the Page tab rest; there are no page buttons |
 

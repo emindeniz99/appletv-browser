@@ -133,6 +133,13 @@ run = [
   "bun scripts/remote/loader.mts",
 ]
 
+[tasks.pdfjs]
+description = "Install PDF.js from Vendor/pdfjs/bun.lock and copy what the PDF reader loads into Browser/Resources/PDFjs.bundle (scripts/pdfjs/bundle.mts; ignored by git, every build needs it)"
+run = [
+  "bun install --cwd Vendor/pdfjs --frozen-lockfile --silent",
+  "bun scripts/pdfjs/bundle.mts",
+]
+
 [tasks.test-server]
 description = "The local test pages (docs/test-pages.md), on the system Python"
 run = "/usr/bin/python3 scripts/test-server.py"
@@ -197,9 +204,9 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare, the simulator pool, the e2e cleanup (the PIN, the profiles and the tabs a run left) and the gate's wait for a quiet Mac (bun test), the owner-hold rule, atv.py's sleep and wake steps, the String Catalog merge driver, the docs lint, the project file order, the bundle id lint, the version lint, the Turkish strings lint, the design tokens lint, the Form rows lint and the system alerts lint (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare, the PDF reader's sums and Find on Page (pdf-layout.js), the simulator pool, the e2e cleanup (the PIN, the profiles and the tabs a run left) and the gate's wait for a quiet Mac (bun test), the owner-hold rule, atv.py's sleep and wake steps, the String Catalog merge driver, the docs lint, the project file order, the bundle id lint, the version lint, the Turkish strings lint, the design tokens lint, the Form rows lint and the system alerts lint (unittest)"
 run = [
-  "bun test scripts/blocklists scripts/sim scripts/remote scripts/gate",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

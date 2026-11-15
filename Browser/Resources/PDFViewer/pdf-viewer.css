@@ -1,0 +1,33 @@
+/* The PDF reader's page (pdf-viewer.js): one sheet centred on the app's backdrop, which shows
+   through the transparent page. A zoomed sheet larger than the screen scrolls. */
+html, body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+#sheet {
+  display: flex;
+  min-width: 100vw;
+  min-height: 100vh;
+}
+/* margin: auto centres a page that fits and keeps a larger one's edges reachable. */
+.page {
+  position: relative;
+  flex: none;
+  margin: auto;
+  background: white;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.page canvas {
+  display: block;
+}
+.match {
+  position: absolute;
+  background: rgba(255, 214, 0, 0.35);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.match.current {
+  background: rgba(255, 150, 0, 0.55);
+  outline: 2px solid rgba(255, 120, 0, 0.9);
+}

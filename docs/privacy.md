@@ -247,12 +247,12 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > General > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
+| The PDF reader's compiled rule list (it blocks the network for the reader's page; it names no site) | `Caches/PDFViewerRules` | tvOS may empty Caches; the next reader compiles it again |
 | A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data (the active profile's copy); deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
-| A PDF link's file, while its Open PDF screen or reader is up | a normal tab's in `tmp/PDFs/`; a private tab's in memory only, its file removed once the structure check has read it ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
-| The PDF crash marker: the tab's id and the document's address (without its fragment) while CoreGraphics opens a normal tab's PDF; for a private tab's, only that one is open, with no tab or address | `Caches/PDFReader/opening.json` | the first page drawn or the file refused; the next launch reads and removes one a crash left |
+| A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
@@ -515,6 +515,32 @@ without WebAssembly, WebGL, web audio, gamepads, speech or `FileReader`.
 Private tabs follow both choices and can change them for private tabs only
 (see Private tabs).
 
+## The PDF reader
+
+A PDF link's file is downloaded by WebKit in the tab's own session (the
+site's cookies, and a private tab's private store) into `tmp/PDFs/`, which
+every launch empties; the file goes when the reader closes or the tab moves
+on, and a private tab's is read into memory and removed as soon as the
+download is checked. PDF.js draws it in a web view of the reader's own
+([`engine.md`](engine.md#pdfs)):
+
+- PDF.js is part of the app, from `Vendor/pdfjs/bun.lock`: no request
+  fetches it, at run time or on first use.
+- The reader's page loads only from the app's `wbpdf:` scheme: its own
+  files, PDF.js and the downloaded file. Its Content-Security-Policy and a
+  content rule list block every `http`, `https`, `ws`, `wss` and `ftp`
+  address, from the page and from PDF.js's worker, so a document cannot
+  make the TV request anything. The site is never asked for the file a
+  second time.
+- Each reader's web view has a store of its own in memory, in normal and
+  private tabs alike: nothing the page does is written to disk, and it
+  shares nothing with the tabs.
+- Where the reader stood in each document is in memory only
+  (`PDFPlaces`): normal tabs' for the app's run, private tabs' until the
+  last private tab closes.
+- The diagnostics log gets PDF.js's error for a file it could not open,
+  never a private tab's address.
+
 ## Private tabs
 
 Tab History's tree (`NavigationTree`) of a private tab lives in memory only:
@@ -543,9 +569,8 @@ card out, its action rows with it. The search screen of a private tab is on the 
 private tab with the hand symbol and "Private · not saved", not a purple pill.
 
 - A PDF a private tab opens is on disk only while it downloads: once the
-  structure check has read it, it lives in memory and its file in
-  `tmp/PDFs/` is gone, before the Open PDF screen shows. Its crash marker
-  names no site and no tab ([`engine.md`](engine.md#pdfs)).
+  download is checked, it lives in memory and its file in `tmp/PDFs/` is
+  gone, before the reader opens ([`engine.md`](engine.md#pdfs)).
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a

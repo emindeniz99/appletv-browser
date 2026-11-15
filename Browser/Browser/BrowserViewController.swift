@@ -146,8 +146,6 @@ final class BrowserViewController: UIViewController {
         case loadFailure(PageFailure, isPrivate: Bool)
         /// The PDF reader over the page its link was on (`BrowserTab.document`).
         case document(UUID)
-        /// The Open PDF screen, before the reader: the document's name and host, Open PDF and Back.
-        case documentPrompt(UUID)
     }
     private var coverHost: UIViewController?
     private var cover: Cover?
@@ -947,7 +945,7 @@ final class BrowserViewController: UIViewController {
                 applyScrollEdgeEffect(to: webView.scrollView)
             }
             if let document = tab.document {
-                setCover(tab.isDocumentOpen ? .document(document.id) : .documentPrompt(document.id))
+                setCover(.document(document.id))
             } else {
                 setCover(tab.failure.map { .loadFailure($0, isPrivate: tab.isPrivate) })
             }
@@ -1040,7 +1038,7 @@ final class BrowserViewController: UIViewController {
     private func makeReader(for tab: BrowserTab?) -> UIViewController {
         guard let tab, let document = tab.document else { return UIViewController() }
         return PDFReaderViewController(
-            document: document, tabID: tab.id, isPrivate: tab.isPrivate,
+            document: document, isPrivate: tab.isPrivate,
             startPage: { [weak tab] count in tab?.documentPlaces.page(for: document.address, pageCount: count) ?? 0 },
             actions: .init(
                 pageChanged: { [weak tab] page in tab?.documentPlaces.set(page: page, for: document.address) },
@@ -1054,18 +1052,7 @@ final class BrowserViewController: UIViewController {
                     PressLog.note("Left at the PDF's first page: the sidebar")
                     self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
                 },
-                failed: { [weak tab] failure in tab?.documentFailedToOpen(failure) }))
-    }
-
-    /// The screen a PDF arrives as (`PDFPromptView`): CoreGraphics parses a file in the app's own
-    /// process, so it reads one only after the user chooses Open PDF. Back is the remote's Back.
-    private func makeDocumentPrompt(for tab: BrowserTab?) -> UIViewController {
-        guard let tab, let document = tab.document else { return UIViewController() }
-        return UIHostingController(
-            rootView: PDFPromptView(
-                document: document, isPrivate: tab.isPrivate,
-                onOpen: { [weak tab] in tab?.openDocument() },
-                onBack: { [weak tab] in tab?.closeDocument(showingPage: true) }))
+                failed: { [weak tab] failure, detail in tab?.documentFailedToOpen(failure, detail: detail) }))
     }
 
     /// Allow This Website, from the blocked page or its row in the page menu (C25): blocking goes
@@ -1084,11 +1071,7 @@ final class BrowserViewController: UIViewController {
     private func setCover(_ new: Cover?) {
         guard new != cover else { return }
         let previous = coverHost
-        let leavesDocument =
-            switch cover {
-            case .document, .documentPrompt: true
-            default: false
-            }
+        let leavesDocument = if case .document = cover { true } else { false }
         coverHost = nil
         cover = new
         switch new {
@@ -1098,7 +1081,6 @@ final class BrowserViewController: UIViewController {
             case .startPage: host = TileCarryHost(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
             case .document: host = makeReader(for: currentTab)
-            case .documentPrompt: host = makeDocumentPrompt(for: currentTab)
             }
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
@@ -3185,14 +3167,12 @@ final class BrowserViewController: UIViewController {
     /// adjusted on this page (`MenuFocusMemory`), from the toolbar's address field.
     private func presentPageMenu() {
         guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return }
-        // Its rows act on the web page, which the PDF reader covers.
-        if tab.document != nil {
-            toast.show(String(localized: "The page menu is for web pages. Back closes the PDF."))
-            return
-        }
+        // Over the PDF reader the menu has Find on Page alone: its other rows act on the web page,
+        // which the reader covers.
+        let isDocument = tab.document != nil
         let model = PageMenuModel(
             state: pageMenuState(for: tab),
-            initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+            initialFocus: isDocument ? .find : menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
         let menu = PageMenuView(
             model: model,
             onAction: { [weak self] action in self?.pageMenuPressed(action) },
@@ -3201,6 +3181,8 @@ final class BrowserViewController: UIViewController {
         pageMenuModel = model
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
+        // Over the PDF reader the web page's offers and its article do not apply.
+        guard !isDocument else { return }
         scanPageOffers(for: tab)
         // A page that built its article since it loaded gets Show Reader now.
         if !tab.isReaderActive {
@@ -3354,7 +3336,8 @@ final class BrowserViewController: UIViewController {
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
             pointer: model?.pointer ?? settings.touchSurface.pointerMode,
-            offers: pageOfferRows(for: tab))
+            offers: tab.document == nil ? pageOfferRows(for: tab) : [],
+            isDocument: tab.document != nil)
     }
 
     /// A page menu button was pressed: an adjustment runs with the menu kept open, which then
@@ -3948,6 +3931,19 @@ final class BrowserViewController: UIViewController {
 
     /// `words` fill the field and are searched for at once (Find on This Page, from the search screen).
     private func presentFind(starting words: String = "") {
+        // Over the PDF reader the document's text is searched, page by page.
+        if let reader = coverHost as? PDFReaderViewController {
+            presentPanel(
+                FindBarView(
+                    initialText: words,
+                    onFind: { [weak reader] query in await reader?.find(query) ?? 0 },
+                    onStep: { [weak reader] delta in await reader?.findStep(delta) ?? "0/0" },
+                    dismiss: { [weak self, weak reader] in
+                        reader?.endFind()
+                        self?.dismiss(animated: true)
+                    }))
+            return
+        }
         presentPanel(
             FindBarView(
                 initialText: words,

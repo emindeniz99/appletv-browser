@@ -28,8 +28,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         StorageProbe.cleanUpKillProbe()
         // The PDF reader's files of the last run (a private tab's included) go before any tab opens.
         PDFDownload.removeLeftovers()
-        // A PDF that stopped the app in CoreGraphics last run: its tab does not open it again.
-        PDFReaderSession.crashed = PDFOpeningMarker.takeLeftover()
 
         // Before any store or suite is opened, the device's included: the stored data reaches this
         // build's format (docs/storage.md, Migrations).

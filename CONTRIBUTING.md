@@ -42,6 +42,24 @@ Merge with a real merge commit (`git merge --no-ff`, or GitHub's "Create a
 merge commit"). Do not squash or rebase-merge: the commit history records how
 the work was built.
 
+## Dependencies
+
+PDF.js, the PDF reader's engine, is an npm package the build installs from
+`Vendor/pdfjs/bun.lock` ([`Vendor/pdfjs/README.md`](Vendor/pdfjs/README.md)).
+Dependabot (`.github/dependabot.yml`) checks it daily and opens a pull
+request for a new release once the release is seven days old (`cooldown`).
+
+- **A dependency PR merges through the gate like any branch:**
+  `mise run gate -- origin/<the PR's branch>` (the gate fetches first). The
+  gate's Release build installs the new lockfile and copies PDF.js into
+  the app, and the package tests run; for a PDF.js update, also run
+  `PDFReaderTests` in a simulator
+  (`mise run ui:only -- --sim <udid> --build PDFReaderTests`) and read the
+  release notes, since the reader's page uses PDF.js's API directly.
+- **Never GitHub's merge button**, and never a squash.
+- Other packages (the scripts' types, the phone panel) are updated by hand,
+  each to a release at least seven days old.
+
 ## Releases
 
 The version is `MARKETING_VERSION` in `Config/Version.xcconfig`. It started

@@ -98,10 +98,10 @@ enum WebKitRuntime {
             feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
         .init(
             className: "WKWebViewConfiguration", proto: WebKitURLSchemeHandlers.self, isRequired: false,
-            feature: "extensions (their files, background pages and web-accessible resources)"),
+            feature: "extensions (their files, background pages and web-accessible resources) and the PDF reader"),
         .init(
             className: "WKURLSchemeTaskImpl", proto: WebKitURLSchemeTask.self, isRequired: false,
-            feature: "extensions (their files, background pages and web-accessible resources)"),
+            feature: "extensions (their files, background pages and web-accessible resources) and the PDF reader"),
         .init(
             className: "WKWebpagePreferences", proto: WebKitWebpagePreferences.self, isRequired: false,
             feature: "turning JavaScript off for a site"),
@@ -322,8 +322,7 @@ enum WebKitRuntime {
     /// Whether a configuration can serve the extensions' `wbext:` files, and extensions can have
     /// their own content worlds.
     static var canHostExtensions: Bool {
-        passes("WKWebViewConfiguration", WebKitURLSchemeHandlers.self)
-            && passes("WKURLSchemeTaskImpl", WebKitURLSchemeTask.self) && contentWorld?.world(name:) != nil
+        canServeSchemes && contentWorld?.world(name:) != nil
     }
 
     /// Whether the cookie store of a data store answers what the app calls on it.
@@ -331,10 +330,18 @@ enum WebKitRuntime {
         websiteDataStore != nil && passes("WKHTTPCookieStore", WebKitHTTPCookieStore.self)
     }
 
+    /// Whether a configuration can serve a scheme of the app's own (`wbext:` for extensions,
+    /// `wbpdf:` for the PDF reader).
+    static var canServeSchemes: Bool {
+        passes("WKWebViewConfiguration", WebKitURLSchemeHandlers.self)
+            && passes("WKURLSchemeTaskImpl", WebKitURLSchemeTask.self)
+    }
+
     /// Whether a PDF link can open in the reader: WebKit hands over the response and turns it into
-    /// a download.
+    /// a download, and the reader's own web view can have its `wbpdf:` scheme and a store in memory.
     static var canOpenPDFs: Bool {
         passes("WKNavigationResponse", WebKitNavigationResponse.self) && passes("WKDownload", WebKitDownload.self)
+            && canServeSchemes && websiteDataStore?.nonPersistentDataStore != nil
     }
 
     /// Whether the content blocker's callback object can be read (the blocked counter).

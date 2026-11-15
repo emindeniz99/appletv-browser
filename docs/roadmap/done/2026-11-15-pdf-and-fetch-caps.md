@@ -9,6 +9,12 @@ requests); the bugs are
 and
 [`bugs/2026-11-15-app-fetches-read-whole-bodies.md`](../../bugs/2026-11-15-app-fetches-read-whole-bodies.md).
 
+Superseded in part the same day by
+[the PDF.js reader](2026-11-15-pdfjs-reader.md): the Open PDF screen, the
+crash marker and the structure check were removed once PDF.js parsed the
+file in WebKit's sandboxed process; the caps, `CappedFetch` and a private
+tab's file in memory stayed.
+
 ## S4: a page could feed a crafted PDF to CoreGraphics
 
 - **The Open PDF screen** (`PDFPromptView`): a downloaded PDF names its
