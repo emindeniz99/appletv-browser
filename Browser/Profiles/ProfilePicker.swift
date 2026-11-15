@@ -330,6 +330,8 @@ enum ProfileActions {
         ProfileLockState.isLocked = false
         ProfilePIN.markUnlocked(ProfileContext.current.id)
         guard let browser = window?.rootViewController as? BrowserViewController else { return }
+        // The tabs' pictures a locked launch left in Caches (`TabManager.restoreSession`).
+        browser.tabManager.showSavedPreviews()
         browser.dismiss(animated: true) {
             browser.removePrivacyCover()
             if let target = ProfileSwitch.pendingTarget {

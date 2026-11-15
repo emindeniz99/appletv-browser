@@ -111,7 +111,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// while it does; its progress is the toolbar's bar.
     @ObservationIgnored private var documentDownload: PDFDownload?
     private var documentProgress: Double?
+    /// The tab's latest picture, for All Tabs and the sidebar. A normal tab's is also kept in the
+    /// profile's Caches (`PageSnapshots.storePreview`) and read back at launch
+    /// (`TabManager.showSavedPreviews`); a private tab's lives here only.
     var snapshot: UIImage?
+    /// Set as the tab closes, so a picture WebKit or the encoder finishes afterwards writes no file
+    /// the close already removed.
+    @ObservationIgnored var isClosed = false
 
     /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
     /// reflows), else CSS zoom on the root after every load (`ZoomStyle`).
@@ -1107,18 +1113,42 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         else { return }
         let node = isReaderActive ? nil : navigationTree.current?.id
         let page = webView.url
+        // The profile's, taken now: a switch while WebKit draws leaves this tab's files in its own.
+        let snapshots = ProfileStorage.current.pageSnapshots
         Task {
-            guard let image = await webView.snapshot(maxWidth: 640), webView === self.webView else { return }
+            guard let image = await webView.snapshot(maxWidth: 640), webView === self.webView, !isClosed else { return }
             snapshot = image
+            if !isPrivate { savePreview(image, in: snapshots) }
             // The page may have changed while WebKit drew it (Back pressed right after).
             guard let node, webView.url == page, navigationTree.current?.id == node,
                 let data = PageThumbnail.jpeg(from: image)
             else { return }
-            let snapshots = ProfileStorage.current.pageSnapshots
             snapshots.store(data, tab: id, node: node, isPrivate: isPrivate)
             snapshots.retain(nodes: Set(navigationTree.nodes.map(\.id)), of: id)
             PageThumbnail.shared.didStore()
         }
+    }
+
+    /// Writes a normal tab's latest picture to the profile's Caches, so All Tabs and the sidebar
+    /// show it after a relaunch. Encoded away from the main actor: at 1,280 pixels on a 4K TV it
+    /// is the largest picture the app makes.
+    private func savePreview(_ image: UIImage, in snapshots: PageSnapshots) {
+        Task {
+            guard let data = await Self.previewJPEG(image), !isClosed, snapshot === image else { return }
+            snapshots.storePreview(data, tab: id, isPrivate: isPrivate)
+        }
+    }
+
+    /// The picture as it is, as JPEG at Tab History's quality (`PageThumbnail.jpeg`).
+    @concurrent nonisolated private static func previewJPEG(_ image: UIImage) async -> Data? {
+        image.jpegData(compressionQuality: 0.6)
+    }
+
+    /// The picture a relaunch found for this tab in the profile's Caches, unless one was taken
+    /// since. Decoded only when a card or the sidebar draws it.
+    func showSavedPreview(_ data: Data) {
+        guard snapshot == nil, url != nil, let image = UIImage(data: data) else { return }
+        snapshot = image
     }
 
     // MARK: Features
