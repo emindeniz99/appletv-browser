@@ -6964,6 +6964,16 @@
         }
       }
     },
+    "Replaces version %@, which came from somewhere else: %@. Its stored data stays; the sites you let it reach and its private-tab switch do not." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir yerden gelmiş %1$@ sürümünün yerini alır: %2$@. Sakladığı veriler kalır; erişmesine izin verdiğiniz siteler ve gizli sekme anahtarı kalmaz."
+          }
+        }
+      }
+    },
     "Replaces version %@. Its settings and stored data stay." : {
       "localizations" : {
         "tr" : {

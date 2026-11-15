@@ -125,6 +125,12 @@ enum UserscriptHost {
         asking = [:]
     }
 
+    /// The hosts answered for a script in private tabs this run, for a script that another from
+    /// somewhere else replaced (`UserscriptLibrary.install`).
+    static func forgetAnswers(_ id: String) {
+        privateAnswers[id] = nil
+    }
+
     /// Everything kept in memory for a script that was deleted.
     static func forget(_ id: String) {
         privateValues[UserscriptLibrary.owner(id)] = nil
