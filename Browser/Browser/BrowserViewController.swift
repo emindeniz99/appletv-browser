@@ -1396,7 +1396,7 @@ final class BrowserViewController: UIViewController {
     private func presentLinkMenu(_ link: LinkActions.Link, hold: HeldSelect, in tab: BrowserTab) {
         let rows = LinkActions.rows(
             isPrivate: tab.isPrivate, isGuest: ProfileContext.current.isGuest,
-            isBookmarked: library.isBookmarked(link.url), hold: hold)
+            isBookmarked: library.isBookmarked(link.url), isSaved: library.isSaved(link.url), hold: hold)
         let sheet = UIAlertController(
             title: link.name.isEmpty ? URLResolver.displayHost(link.url) : link.name,
             message: link.url.absoluteString, preferredStyle: .actionSheet)
@@ -1417,6 +1417,8 @@ final class BrowserViewController: UIViewController {
         case .openInNewTab: String(localized: "Open in New Tab")
         case .openInNewPrivateTab: String(localized: "Open in New Private Tab")
         case .addBookmark: String(localized: "Add Bookmark")
+        case .saveForLater: String(localized: "Save for Later")
+        case .removeFromSaveForLater: String(localized: "Remove from Save for Later")
         case .sendToPhone: String(localized: "Send to Phone")
         case .qrCode: String(localized: "QR Code")
         case .usePointerMode(.smartFocus):
@@ -1446,6 +1448,11 @@ final class BrowserViewController: UIViewController {
             case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
             case .removed?, nil: break
             }
+        case .saveForLater:
+            saveForLater(title: link.name, url: link.url)
+        case .removeFromSaveForLater:
+            library.removeFromSaved(link.url)
+            toast.show(String(localized: "Removed from Save for Later"))
         case .sendToPhone:
             SendToPhone.send(link, from: tab, in: self)
         case .qrCode:

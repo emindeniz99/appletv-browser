@@ -18,7 +18,8 @@ The inputs are in [`remote-controls.md`](../../remote-controls.md#link-actions).
   a frame's client world, never the page's.
 - **The menu** is tvOS's action sheet: the link's name as its title, its
   address under it. Rows (`LinkActions.rows`): Open in New Tab, Open in New
-  Private Tab, Add Bookmark, Send to Phone, QR Code, then Use Pointer (Use
+  Private Tab, Add Bookmark, Save for Later (Remove from Save for Later on a
+  saved link), Send to Phone, QR Code, then Use Pointer (Use
   Click Only) in smart focus or Use Smart Focus with the pointer. A private
   tab and Guest offer only Open in New Private Tab, so a private tab's link
   never reaches History; Guest and a saved link get no Add Bookmark. A new
@@ -40,7 +41,7 @@ The inputs are in [`remote-controls.md`](../../remote-controls.md#link-actions).
   another origin was never found, and with the highlight in such a frame
   the main frame's last highlighted link could be sent.
 
-Tests: `LinkActionsTests`, 14 cases (the walk through wrappers, named
+Tests: `LinkActionsTests`, 15 cases (the walk through wrappers, named
 anchors, shadow roots, `<area>` and SVG links; WebKit's resolved address;
 the scheme rule; the name; the rows for normal, private and Guest tabs,
 Add Bookmark, the switch row, the holds that open no menu, and the
@@ -53,8 +54,13 @@ while Select is held). UI tests:
 which now switches through the menu's row. The TV check is item 22f of
 [`device-checklist.md`](../../device-checklist.md).
 
+Save for Later came with `fix/held-select-round`, after Add Bookmark, by
+Share's rule: offered in a private tab, never for Guest (an action sheet
+cannot dim a row, so it is left out), Remove from Save for Later when the
+link is saved.
+
 Not built: Add to Favourites and Play in Native Player from the
-comparison's row, and Save for Later, which comes with `feat/save-for-later`.
+comparison's row.
 
 The owner's answers, made through the coordinator on 2026-11-16:
 

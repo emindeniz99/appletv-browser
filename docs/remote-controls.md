@@ -345,14 +345,17 @@ Back or Cancel closes it.
 - **Read in an isolated world:** the main frame's pointer world, a frame's
   client world, never the page's own, so the page cannot change the answer.
 - **The rows** (`LinkActions.rows`): Open in New Tab, Open in New Private
-  Tab, Add Bookmark, Send to Phone, QR Code, then the hold's own switch:
+  Tab, Add Bookmark, Save for Later (Remove from Save for Later when the
+  link is saved), Send to Phone, QR Code, then the hold's own switch:
   Use Pointer (or Use Click Only) in smart focus, Use Smart Focus with the
   pointer. Both new tabs open after this tab and are shown; Back on their
   first page closes them and returns here, as for a link the page opens in
   a new tab.
 - **A private tab** offers only Open in New Private Tab: a normal tab would
   put the link in History. Guest, whose tabs are all private, gets the same
-  and no Add Bookmark. A link saved already has no Add Bookmark.
+  and no Add Bookmark. A link saved already has no Add Bookmark. Save for
+  Later follows Share's row: a private tab has it, Guest does not (Share
+  dims it; the sheet leaves it out).
 - **What changed:** on a link, smart focus's hold used to switch the page
   to the pointer, and the pointer's hold to grab or switch back. Both are
   now the menu's last row, so the pointer is one hold and one press away

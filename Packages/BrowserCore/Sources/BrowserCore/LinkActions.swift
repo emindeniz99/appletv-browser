@@ -89,6 +89,11 @@ public enum LinkActions {
         /// The link as a bookmark (not a favourite), named by its text. Not for Guest, which keeps
         /// none, nor for an address already saved.
         case addBookmark
+        /// The link in Save for Later, named by its text, or out of it when it is there already:
+        /// Share's rule for a page (`ShareMenu`). From a private tab too, as Add Bookmark there;
+        /// never for Guest, which keeps no pages.
+        case saveForLater
+        case removeFromSaveForLater
         /// To every connected phone (`SendToPhone`); with none, the Phone Remote screen.
         case sendToPhone
         /// The address as a QR code on screen.
@@ -136,9 +141,13 @@ public enum LinkActions {
     /// The rows, in order. A private tab's link opens only in a private tab: a normal tab would put
     /// it in History, which a private tab never does (docs/privacy.md, Private tabs). Every Guest
     /// tab is private, so Guest gets the same.
-    public static func rows(isPrivate: Bool, isGuest: Bool, isBookmarked: Bool, hold: HeldSelect) -> [Row] {
+    public static func rows(
+        isPrivate: Bool, isGuest: Bool, isBookmarked: Bool, isSaved: Bool, hold: HeldSelect
+    ) -> [Row] {
         var rows: [Row] = isPrivate || isGuest ? [.openInNewPrivateTab] : [.openInNewTab, .openInNewPrivateTab]
         if !isGuest, !isBookmarked { rows.append(.addBookmark) }
+        // Share dims its row for Guest; an action sheet cannot dim a row, so it is left out.
+        if !isGuest { rows.append(isSaved ? .removeFromSaveForLater : .saveForLater) }
         rows += [.sendToPhone, .qrCode]
         if let target = switchTarget(of: hold) { rows.append(.usePointerMode(target)) }
         return rows

@@ -1494,7 +1494,8 @@ gets.
 - **Hold Select on a link for its menu** (C5, 2026-11-16). Over an http
   or https link, highlighted or under the pointer, the hold opens tvOS's
   action sheet with the link's name and address: Open in New Tab, Open in
-  New Private Tab, Add Bookmark, Send to Phone, QR Code, and last the
+  New Private Tab, Add Bookmark, Save for Later, Send to Phone, QR Code,
+  and last the
   switch the hold makes elsewhere (Use Pointer, Use Smart Focus). A
   private tab offers only the private tab. The switch stays one hold and
   one press away on a link, one hold anywhere else
