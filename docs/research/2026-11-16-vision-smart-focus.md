@@ -87,7 +87,10 @@ Memory: the footprint rose by 65 to 130 MB while accurate recognition ran
 and fell back to within 6 MB of where it started. The rise depends on the
 page, not the snapshot size (in the last run: canvas +75 to +79 MB, image
 +118 to +123 MB, webgl +65 to +70 MB, small +70 to +75 MB). Fast
-recognition rose 5 to 16 MB. Over 20 accurate runs in a row on the image
+recognition rose 5 to 16 MB. One first reading after a fresh install, on a second
+simulator, rose 211 MB (175 to 386 MB) and left 287 MB until the next
+reading, which fell back to 88 MB; the TV run should note the first
+reading's peak separately. Over 20 accurate runs in a row on the image
 page the footprint after each run crept from 89 to 99 MB, flattening out;
 no leak large enough to matter, but worth one look on the TV.
 
