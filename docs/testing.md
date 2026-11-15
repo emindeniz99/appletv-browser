@@ -41,7 +41,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under `devlock run remote-e2e` |
 | `mise run e2e:quick -- --sim <udid>` | the core paths of both phone remote suites, about a minute ([Two tiers](#two-tiers-and-how-long-the-checks-take)) |
 | `mise run atv -- …` | the pyatv helper, through uv |
-| `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
+| `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
 | `mise run test:scripts` | the scripts' own tests: the owner-hold rule, the String Catalog merge driver and the docs lint (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
@@ -1121,8 +1121,8 @@ mise run wb -- launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # w
 
 mise run wb -- ui            # what is on screen
 mise run wb -- ui --all      # also plain text and images
-mise run wb -- key playpause # the menu
-mise run wb -- press menu.settings   # by identifier
+mise run wb -- key playpause # the toolbar; again, the sidebar beside it
+mise run wb -- press sidebar.settings   # by identifier
 mise run wb -- press "All Tabs"      # or by label
 mise run wb -- press tabs.card --nth 1
 mise run wb -- key menu      # closes the panel on top
@@ -1131,18 +1131,19 @@ mise run wb -- key menu      # closes the panel on top
 `ui` prints, for example:
 
 ```text
-screen: BrowserViewController > BrowserMenuView
-page: "Start Page" (start page)
-focus: [menu.address] button "Search or enter website" @62,208 1796x70
-elements (28):
-  [menu.pageMenu] button,disabled "This Site" @1358,109 187x66
-* [menu.address] button "Search or enter website" @62,208 1796x70
-  [menu.tabs] button "All Tabs" @1406,320 184x130
+screen: BrowserViewController
+page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode cursor
+focus: [toolbar.address] button "127.0.0.1, Not Secure" @660,78 546x54
+elements (9):
+  [toolbar.sidebar] button "Sidebar" @350,72 66x66
+  [toolbar.forward] button "Forward" @506,72 66x66 actions "Tab History"
+* [toolbar.address] button "127.0.0.1, Not Secure" @660,78 546x54
 ```
 
 `press` and `key` answer with `result:` or `error:` and the screen 1.5 s
-later; they exit 1 on an error. Menu buttons are `menu.<action>`, the
-start page's first item `start.first` (where focus starts; with no shelf the
+later; they exit 1 on an error. The toolbar's controls are
+`toolbar.<name>`, the sidebar's rows `sidebar.*`, the page menu's
+`page.<action>`, Share's `share.*`, the start page's first item `start.first` (where focus starts; with no shelf the
 search field `start.search`), All Tabs' buttons `tabs.*`,
 Settings' rows `settings.*`. `press` first tries the text as an identifier,
 then as a label; labels follow the TV's language, identifiers do not. A
@@ -1192,8 +1193,8 @@ Steps are `up`, `down`, `left`, `right`, `select`, `menu`, `play`, `home`,
 `hold:<button>:<seconds>`, `double:<button>` (`double:home` opens the app
 switcher), `type:<text>` (into the focused text field), `tree` (prints the
 accessibility tree between `WB-TREE-BEGIN` and `WB-TREE-END`) and
-`wait:<seconds>`, separated by commas. In the app, Play/Pause opens the
-menu, holding it plays the page's video, and Menu goes back (or closes a tab
+`wait:<seconds>`, separated by commas. In the app, Play/Pause raises the
+toolbar (again, the sidebar beside it), holding it plays the page's video, and Menu goes back (or closes a tab
 with no history). The scheme runs tests against the Release build. The
 test run does not install the app it built: on 2026-11-07, after
 `build-for-testing`, two test runs kept the TV on the older build until
@@ -1230,33 +1231,37 @@ and checks where focus is afterwards: on the page's surface
 (`browser.surface`) while a page shows, on the start page's search field or
 another of its buttons there, and inside whatever screen is on top
 otherwise. Checking only that something has focus is not enough: when focus
-was lost after Home in the menu, the covered surface still held it
+was lost after Home in the old Play/Pause menu, the covered surface still held it
 ([`engine.md`](engine.md#focus)).
 
-The transitions: menu to Home; the search screen and back; a new tab;
-Close Tab in the menu; the tab overview and Close All; Play/Pause closing
-a tab card (focus stays on a card); This Site's Go to (the site's root
-loads) and Fit to Width (`/narrow` leaves 100%); Settings, a list and
-back twice; the native player opening and closing; Reader on and off; Find;
-a page's `alert`; the app going to the background and back, on a page and
-on the start page; the app switcher over a private page and a private
-tab's native player (the black cover, `privacy.cover`, is there, and gone
-with focus back once the app is) and over a normal tab's (no cover); a tab switch from the menu's thumbnails; This Site's Dark Pages row
-stepped with Right, the menu's Dark button following it, and Reset This
-Site's alert; Down and Up
-through the start page's rows; a held Select on a page stepping pointer,
-Clicks Only and Scroll mode. For the menu: Down through its rows (LIBRARY
-on two, THIS SITE last) and back Up to the address bar and the header;
-every row inside the screen once scrolled to; Zoom In three times with the
-menu kept open and reopened on it; Home not remembered; THIS SITE's
-switches in a private tab not reaching a normal one; Tab History's branch
-on `/branch?step=a` and Select held on the menu's Back; a held Play/Pause
-over playing `/audio?autoplay=1` opening the menu; and the context slot showing
-Play Video on `/video` (which then opens the player), Send Enter with a
-field active (`/forms?focus=B`), and nothing on `/find`; a page's own
-full-screen request (`/fullscreen?anyclick=1`) opening the native player,
-and with Site's Player leaving the page full screen, with the menu opening
-focused over it and after Menu left it. For the phone
+The transitions: the toolbar's address to the search screen and back; a
+new tab; the tab overview and Close All; Play/Pause closing a tab card
+(focus stays on a card); Website Settings' Go to (the site's root loads)
+and Fit to Width (`/narrow` leaves 100%); Settings from the sidebar, a list
+and back twice, back to the sidebar; the native player opening and
+closing; the page menu's Reader on and off and Find; a page's `alert`; the
+app going to the background and back, on a page and on the start page;
+the app switcher over a private page and a private tab's native player
+(the black cover, `privacy.cover`, is there, and gone with focus back once
+the app is) and over a normal tab's (no cover); a tab switch from the
+sidebar's rows; Website Settings' Dark Pages row stepped with Right, the
+page menu's Dark following it, and Reset This Site's alert; Down and Up
+through the start page's rows; a held Select switching a page between
+smart focus and the pointer; Scroll mode from a double click. The toolbar
+and the page menu: at most ten stops inside the safe area; Back, Down and
+Up at the top; the page menu's zoom memory, Block Ads and Dark in a private
+tab not reaching a normal one; Tab History from Select held on the
+toolbar's Back on `/branch?step=a`; a held Play/Pause over playing
+`/audio?autoplay=1` raising the toolbar; and the address field's offer
+showing Play Video on `/video` (which then opens the player), Send Enter
+with a field active (`/forms?focus=B`), and nothing on `/find`; a page's
+own full-screen request (`/fullscreen?anyclick=1`) opening the native
+player, and with Site's Player leaving the page full screen, with the
+toolbar and the sidebar taking focus over it and after Back left it. The
+first page load's "Press Play/Pause for the toolbar" shows once, and the
+Remote Controls Guide (from Settings) closes on Play/Pause, the cycle's
+next step. Pages that report into their titles are read from the current
+tab's row in the sidebar (`ToolbarPath.pageTitle`). For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
 BrowserRemote's own sealing), each with the code it reads off the Phone
@@ -1268,7 +1273,8 @@ pairing at once and nothing after its 15 s of grace. The test launches with
 `-WBTestTimeScale 0.5`, so these are 30 s and 7.5 s: still long enough for
 a screenshot to find the new code inside the grace. Then it removes one in Settings > Phone Remote and
 checks that the other stays listed and accepted while the removed one's
-credential and the old code open nothing. `testTypedCodeAsksTheTV`
+credential and the old code open nothing. The code comes from Settings >
+Phone Remote > Pair a Phone (`testPairAPhoneOpensTheCode`). `testTypedCodeAsksTheTV`
 checks the short code under the QR code is the QR code's, types it from a
 phone, sees "Allow a new phone?" name the phone with focus on Deny, moves
 to Allow and presses Select, and checks the phone paired with the number
@@ -1296,8 +1302,8 @@ test prints the accessibility tree between `WB-TREE-BEGIN` and
 `WB-TREE-END`. A test that opens a page first asks the server for `/`, and
 stops with "No test server answers at …" when nothing answers. Without the
 server every page loads empty, and five tests (the native player, both
-context slot checks, Fit to Width and the page's alert) used to fail as if
-focus or the menu were wrong.
+of the old menu's context slot checks, Fit to Width and the page's alert)
+used to fail as if focus or the menu were wrong.
 
 Never run them on the Apple TV: a UI test puts it in Automation Mode and
 the physical remote stops working.
@@ -1305,12 +1311,14 @@ the physical remote stops working.
 What the harness cannot do (simulator, 2026-11-07):
 
 - `XCUIRemote`'s long Select does not open a SwiftUI context menu, so a tab
-  card's own Close Tab is not tested; Close All and the menu's Close Tab are.
+  card's or a sidebar row's own Close Tab is not tested here; Close All is,
+  and the phone's e2e presses Close This Tab as a held item's row.
 - XCUITest reports no focused element inside AVKit's player, so the player
   test waits for focus to leave the surface, and presses Menu (up to six
   times, each after the last one's result) until the surface has it again.
 - A Play/Pause right after a screen change was dropped now and then; the
-  tests press once more only when the menu is not on screen at all.
+  tests press once more only when the toolbar does not have focus
+  (`ToolbarPath.raise`).
 
 ## Native player, sign-in and certificates
 
@@ -1332,9 +1340,9 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
   -only-testing:BrowserUITests/PlayerAndSignIn
 ```
 
-The watchdog test opens the player from the menu's Play Video: a held
-Play/Pause over a playing page opens the menu instead
-(`testHoldPlayPauseOpensMenuWhileMediaPlays`).
+The watchdog test opens the player from the toolbar's Play Video: a held
+Play/Pause over a playing page raises the toolbar instead
+(`testHoldPlayPauseRaisesTheToolbarWhileMediaPlays`).
 
 ## Now Playing
 
@@ -1405,24 +1413,25 @@ for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
 
 A glitch that lasts a frame or two never shows in a screenshot or the
 accessibility tree, so `scripts/ui/menu-flash.py` films it. It launches the
-installed app in your simulator on a test page, opens the menu, starts
-`simctl io recordVideo`, sends the presses that showed the glitch (quick
-sweeps along PAGE and LIBRARY after a pause, and Up through the rows while
-the menu scrolls) and reads every frame with ffmpeg. It fails on a frame
-with more than two light buttons (only the button losing focus and the one
-gaining it may be light) and on a white button with no label on it. Neither
-check needs the buttons' positions, so the menu may scroll. About a minute:
+installed app in your simulator on the start page, whose dark backdrop
+shows any white, raises the toolbar, starts `simctl io recordVideo`, sweeps
+focus along the toolbar both ways after pauses and reads every frame of the
+toolbar's band with ffmpeg. It fails on a frame with more than two light
+buttons (only the button losing focus and the one gaining it may be light)
+and on a white button with no label on it. The glitch was found on the old
+Play/Pause menu, which design stage 6d removed; the script watches the
+toolbar since. About a minute:
 
 ```bash
-mise run test-server -- --port 8200
 mise run menu-flash -- <sim-udid>
 ```
 
-`--page` opens another address, `--out` moves the video
+`--page` opens a page under the toolbar (it needs the test server then),
+`--out` moves the video
 (`$WB_WORK_ROOT/menu-flash` by default) and `--keep` keeps it when nothing
 is found; after a failure it is always kept, and the findings name its
-frames. Run it after any change to the menu's or This Site's buttons, their
-style, or what wraps them. On 2026-11-08, before the fix in
+frames. Run it after any change to the toolbar's buttons, their style, or
+what wraps them. On 2026-11-08, before the fix in
 [`2026-11-08-menu-flash.md`](bugs/2026-11-08-menu-flash.md), it found 43 frames with a row lit up and 115 blank
 white buttons; after it, none.
 

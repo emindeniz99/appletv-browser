@@ -295,46 +295,23 @@ Apple TV and pushed before the next starts. Open bugs
    the rest of This Site as a panel in the stage 2 style (part B, after
    stage 2). No Translate: the Translation framework is unavailable to
    tvOS apps (DESIGN.md, The page menu).
-6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
-   started. Four branches. The toolbar: raised by Play/Pause, and by a
-   fresh swipe up once the page is already at its top; the reading pill
-   on a site change and while loading, Back on a tab's first page as Safari does it (a tab records
-   which tab opened it, in memory). The sidebar: the tab list with the
-   switch, New Tab, the pinned Bookmarks, History and Settings, the
-   focused tab's picture behind it, the same one-time hint, and the
-   Play/Pause cycle page, toolbar, sidebar, page. Smart focus: the
-   default from this stage; held Select switches a page to the pointer
-   and back, and Pointer Mode keeps a site's choice. Then a trial on the
-   TV over the owner's seven most-used sites and five public ones, which
-   blocks nothing: a failure gets a fix or a site's Pointer Mode, and the
-   owner then decides once whether smart focus stays the default (decided
-   2026-11-15: it stays; Pointer and Click Only stay as choices). Then the
-   menu's removal, the guide moved to Settings and a one-time hint,
-   "Press Play/Pause for the toolbar".
-   `engine.md`'s "The menu" and `remote-controls.md` change here.
-   *Where it stands (2026-11-15):* smart focus is merged (`43e2159`); the
-   toolbar is merged (`fa9d7bd`, see
-   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md));
-   the sidebar beside it, the Play/Pause cycle, Left at the edge and Share
-   are merged (`48b9c2c`, see
-   [`roadmap/done/2026-11-15-design-stage-6b-sidebar.md`](roadmap/done/2026-11-15-design-stage-6b-sidebar.md)).
-   The last branch, removing the menu, is being built on
-   `feat/design-stage6d`.
-   The owner's site trial ran on `2648f83` and found five smart focus
-   bugs. Four are fixed (`0b3d4d4`, see
-   [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md));
-   the hover menu waits for the owner's pick between the two rules its
-   file proposes:
-   [`bugs/2026-11-14-smart-focus-budget-hidden-menu.md`](bugs/2026-11-14-smart-focus-budget-hidden-menu.md),
-   [`bugs/2026-11-14-smart-focus-skips-players.md`](bugs/2026-11-14-smart-focus-skips-players.md),
-   [`bugs/2026-11-14-select-clicks-hidden-ring.md`](bugs/2026-11-14-select-clicks-hidden-ring.md),
-   [`bugs/2026-11-14-smart-focus-behind-modal.md`](bugs/2026-11-14-smart-focus-behind-modal.md),
-   [`bugs/2026-11-14-hover-menu-traps-down.md`](bugs/2026-11-14-hover-menu-traps-down.md).
-   Two of the owner's sites stop at an entry gate the trial has not
-   pressed yet. Left for the last branch: remove `BrowserMenuView`,
-   `MenuRows` and `RecentTabs`, and the temporary More button;
-   the guide and the hint; the add-ons e2e path that opens
-   `menu.pageMenu`; the Settings copy that names the menu.
+6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Done
+   (2026-11-15); see
+   [`roadmap/done/2026-11-14-design-stage-6a-toolbar.md`](roadmap/done/2026-11-14-design-stage-6a-toolbar.md),
+   [`roadmap/done/2026-11-15-design-stage-6b-sidebar.md`](roadmap/done/2026-11-15-design-stage-6b-sidebar.md),
+   [`roadmap/done/2026-11-14-smart-focus-trial-fixes.md`](roadmap/done/2026-11-14-smart-focus-trial-fixes.md)
+   and [`roadmap/done/2026-11-15-design-stage-6d-remove-the-menu.md`](roadmap/done/2026-11-15-design-stage-6d-remove-the-menu.md).
+   The toolbar, raised by Play/Pause, a fresh Up at the top and Back on a
+   tab's first page; the reading pill; the sidebar beside it with the
+   Play/Pause cycle page, toolbar, sidebar, page, and Left at the edge;
+   Share; smart focus as the default, with held Select for the pointer and
+   Pointer Mode per site. The old Play/Pause menu is gone, every button
+   with a home ([`engine.md`](engine.md#the-old-menu-and-where-its-buttons-went));
+   the Remote Controls Guide is in Settings only, and a profile's first
+   page says "Press Play/Pause for the toolbar" once. Hover menus open on
+   Select (`2cb3785`). Smart focus stays the default, with Pointer and
+   Click Only as choices (owner, 2026-11-15). Left open: the two sites
+   behind an entry gate the trial has not pressed.
 6g. **Design stage 7: Light, accessibility and the TV.** Part A merged
    (`dd7f578`): every screen outside the toolbar, pill, sidebar and page
    menu reads its colours for Light and Dark and follows Larger Text,

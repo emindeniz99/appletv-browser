@@ -1,6 +1,6 @@
 # The toolbar's Back or Forward did nothing after Tab History
 
-Status: open
+Status: fixed (48903eb)
 
 Found on 2026-11-15 by `TabHistoryTests.testBackAfterBranchGoesToTreeParent`,
 once design stage 6d moved it from the old Play/Pause menu to the toolbar:

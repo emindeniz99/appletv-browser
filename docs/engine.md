@@ -91,7 +91,7 @@ with the selector spelled out:
 | Protocol | WebKit type | Used for |
 | --- | --- | --- |
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
-| `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
+| `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the status capsule |
 | `WebKitWebpageSecurityRestriction`, `WebKitWebpageReferrer` | `WKWebpagePreferences`' `securityRestrictionMode` (iOS 26.4), `overrideReferrer` (iOS 27) | This Site's Strict Security and Referrer, per navigation |
 | `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Privacy > Block All Cookies |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
@@ -287,8 +287,8 @@ scrolls inside the page could not be scrolled at all (owner, on the TV,
 scroll goes to what scrolls under its anchor, as a desktop wheel does
 (`PageScroll.swift` in BrowserCore):
 
-- **The anchor.** Entering Scroll mode (a held Select, the menu's Scroll
-  Mode, a double click) takes the pointer's position as the anchor, and a
+- **The anchor.** Entering Scroll mode (a double click with Switch Modes
+  With set to it; the old menu's Scroll Mode until stage 6d) takes the pointer's position as the anchor, and a
   hollow ring marks it while the mode lasts; the next Scroll mode takes
   the pointer's position again. Outside Scroll mode (the phone scrolling
   while the pointer shows) the anchor is the pointer itself.
@@ -448,9 +448,9 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   Touch Surface, or into the page while its site had a Pointer Mode until
   the tab opened another site.
 - **Scroll mode folds into smart focus.** A move with nothing that way
-  jumps the page as Scroll mode's arrows do. Scroll mode itself stays in
-  the code until the owner's decision after the trial, reached only from
-  the menu's Scroll Mode and Settings > Switch Modes With > Double Click. A
+  jumps the page as Scroll mode's arrows do. Scroll mode itself is
+  reached only from Settings > Switch Modes With > Double Click (the old
+  menu's Scroll Mode went in stage 6d). A
   new page ends it.
 - **Where the highlight starts.** When a page has finished loading, or
   another tab comes up, the highlight goes to the element on screen nearest
@@ -992,9 +992,6 @@ BrowserCore, tested there; `ToolbarView` draws them, every control named
   Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
   Private Tab. Each is also an accessibility action, so VoiceOver lists it and
   the phone presses it.
-- **More,** a separate glass circle after the capsule, opens the old
-  Play/Pause menu until stage 6d removes it. The toolbar collapses first, so
-  closing the menu comes back to the page as before.
 - **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
   private grey in a private tab) over a page; untinted over the start page,
   where the dark tint on the dark backdrop left it no visible body.
@@ -1014,147 +1011,96 @@ over a playing video (`PageMediaSession.isPlayingVideo`, a muted loop does not
 count) or page full screen, and never over the start page or the error
 screen. It takes the site's colour as the capsule did.
 
-### The menu
+### The old menu and where its buttons went
 
-Until stage 6d removes it, the toolbar's More opens the menu; before stage
-6a Play/Pause did. The menu opens over the page, on the system's glass tinted dark,
-so the page stays visible. Layout (owner, 2026-11-07, 2026-11-08): no
-row scrolls sideways, no row has more than eight stops, every button has
-a text label, switches are drawn in the accent colour while on, and
-buttons keep their places: a button that does not apply is dimmed, never
-removed. A section with more than eight buttons wraps onto as few rows as
-hold them, as even as they can be (`MenuRows`: nine are five and four).
-The menu scrolls up and down with focus instead (this replaced "the menu
-never scrolls", 2026-11-08); the rows never scroll sideways.
+Until design stage 6d (2026-11-15) a full-screen Play/Pause menu held the
+browser's controls in rows (TABS, GO, PAGE, LIBRARY, THIS SITE); the
+toolbar's temporary More opened it during stage 6. Stage 6d removed it,
+with `BrowserMenuView`, `MenuRows` (its eight-a-row wrapping), `RecentTabs`
+(its four tab thumbnails) and its THIS SITE switches. Every button has a
+home (the plan's table, [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-12-safari-for-tvos.md#what-each-of-todays-46-menu-buttons-becomes)):
 
-Each button has a behaviour of its own (owner, 2026-11-08), set in one
-table in BrowserCore (`BrowserAction.menuBehavior`, tested):
+| The old menu | Now |
+| --- | --- |
+| Address bar; Back, Forward, Reload and Stop; New Tab, All Tabs | The toolbar |
+| The page's offer (Play Video, Send Enter) | The toolbar's address field (`MenuContext`) |
+| The four tab thumbnails | The sidebar's tab rows |
+| Close Tab | Held Select on a sidebar row, an All Tabs card or the toolbar's All Tabs; ⌘W |
+| Private Tab | New Tab held; the Private side of the sidebar and All Tabs |
+| Tab History | Back or Forward held in the toolbar; the phone's held Back |
+| Find, Reader, Zoom, Top, Bottom, Clear Overlays, Dark, Block Ads and the blocked count | The page menu |
+| Request As, Pop-ups, Autoplay, JavaScript, Site's Player | Website Settings (the page menu's last row); Request Desktop Website in the page menu |
+| Favorite | Share: Add to Favorites (removing one: Bookmarks) |
+| QR Code, Send to Phone | Share |
+| Bookmarks, History, Settings; the profile picture | The sidebar (the profile row from the second profile on, and in Guest) |
+| Mobile (every site) | Settings > General > Request Websites As |
+| Phone Remote | Settings > Phone Remote > Pair a Phone; Send to Phone with no phone connected |
+| Help | Settings > Siri Remote > Remote Controls Guide |
+| Home | Gone (owner, 2026-11-13): New Tab opens the start page, and the search screen shows Favorites. Siri's start page and the phone's Home still run it |
+| Scroll Mode | Gone: smart focus scrolls where no link lies that way. Settings > Siri Remote > Switch Modes With > Double Click still reaches it |
 
-- Adjustments keep the menu open with focus on the button, so it can be
-  pressed again, and show their result at once: Zoom Out, the zoom level,
-  Zoom In, Dark, Reader, Mobile, Scroll Mode, the site's blocking and the
-  THIS SITE switches. A change that needs the page reloaded (the site's
-  blocking) reloads it when the menu closes, as This Site does.
-- Everything that goes somewhere closes the menu: Back, Forward, Home,
-  the tabs, Bookmarks, History, Tab History, Settings, Help and the rest.
-- The menu opens on the address bar. Until 2026-11-14 it reopened on the
-  last adjustment pressed; that memory (`MenuFocusMemory`) now belongs to
-  the page menu alone ([The page menu](#the-page-menu)), as DESIGN.md
-  narrows it.
+`BrowserAction` keeps the actions something still sends; the menu-only ones
+(Scroll Mode, Mobile, Help, next and previous tab, the THIS SITE steps) went
+with it. `MenuFocusMemory` is the page menu's alone.
 
-A switch is one button whose tint changes (`ChromeButton`): with two
-buttons swapped on Select, focus left the one pressed, as it once did in
-This Site's quick row.
+The site's colour (`SiteColor`) tinted the menu's header; the status capsule
+and the pill still take it.
 
-Holding Select on a page switches that page between smart focus and the
-pointer (`HeldSelect`; [Smart focus](#smart-focus)). Why this gesture:
-[`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
+A new profile no longer opens on the Remote Controls Guide: the first web
+page that finishes loading shows "Press Play/Pause for the toolbar" once,
+as a 6 s toast (`TeachingHint.playPauseForToolbar`, `FirstPageHint` in
+BrowserCore; not in Guest, not behind the profile lock, not under a screen,
+and not with `settings.showHints` off, which the UI tests set). The guide
+is in Settings > Siri Remote, and its rows follow the code
+(`ControlsGuide`: the held Select's modes, the Play/Pause cycle from
+`ToolbarMachine`, the held Play/Pause's two cases).
 
-- Header: the page's title, its site, a lock for https, the blocked count
-  (the switch for blocking on this site, where that applies), This Site
-  (the page menu since stage 5, see [The page menu](#the-page-menu);
-  `menu.pageMenu`) and
-  the context slot at the right. The slot shows Send Enter when a text field is
-  active in the page (the field Send Enter would use), else Play Video when
-  the page has a video or a captured stream, else nothing; it keeps its size
-  when empty and fills in when the page answers (`MenuContext`).
-  The title and site sit on the site's own colour, with white or black
-  text, whichever contrasts more (`SiteColor` in BrowserCore): the page's
-  `<meta name="theme-color">`, else the colour WebKit draws behind the
-  page (`underPageBackgroundColor`, blended from the page's background).
-  A colour near white (relative luminance above 0.8, most pages) or near
-  black (below 0.015) leaves the default look; between the two the better
-  text colour has at least 4.58:1 contrast (a test sweeps the colour
-  cube). A private tab keeps its purple and never gets one. WebKit reports
-  `themeColor` about a second after the load finishes, so both colours are
-  observed with KVO and the header and capsule follow when it arrives
-  (`/theme-color?late=1` sets it two seconds after the load). The status
-  capsule takes the colour at 60% too, only where white text reads on it
-  (`SiteColor.foreground` light). In the simulator `/theme-color` tinted
-  the header red (`#cc0000`, white text), yellow (`#ffcc00`, black text,
-  set late) and the capsule navy (`#123456`). On the Apple TV the header
-  turned red for `#cc0000` too.
-- The address bar, where focus starts.
-- TABS: the four most recent tabs as thumbnails, current first, then by
-  last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
-  Close Tab. Reopen Closed Tab is in All Tabs.
-  In All Tabs (`TabSwitcherView`, design stage 4) a tab closes through the
-  card's held menu: holding Select offers Close Tab first, then Close Other
-  Tabs and Add Bookmark (the last for a normal tab with a page that is not a
-  bookmark yet). Play/Pause no longer closes a card, it returns to the page,
-  and no swipe closes one: Up reaches the header (owner, 2026-11-12 and
-  2026-11-13). Before, Play/Pause or a swipe up closed the card; on the Apple
-  TV (2026-11-07) Play/Pause closed two cards in a row, which is why a slip
-  there must not cost a tab. The first time All Tabs opens, a 6 s hint says
-  "Hold Select to close a tab" (`HintToast`; `TeachingHintStore` keeps the
-  shown names per profile, `SeenHints` in BrowserCore decides). A closed card
-  fades out and focus moves to the card that takes its place. The same actions
-  are accessibility custom actions on the card, in the menu's order, so
-  VoiceOver lists them and a paired phone, which cannot hold Select, presses
-  them as rows under the card ([`remote.md`](remote.md#the-screen-list)).
-  All Tabs draws its header through `PanelLayout`, stage 2's one panel style (the
-  title on the safe area's top leading corner, the controls trailing on its line,
-  the grid on the full 1760 pt), on its own background so the private side can
-  take `surface-private`; Tab History, Bookmarks and History use `PanelContainer`,
-  so every panel has one header position and one inset. Bookmarks is the start
-  page's site tile on the shared cell (six 260 pt columns, host under the title),
-  and the star on a favourite sits on `badge-disc`, a token (black 60%) in place
-  of a typed literal. History is a list in the 1160 pt column, its group headers in Settings' look
-  (uppercase, secondary, 29 pt, room above the first row); with nothing to
-  list, its message is drawn over the whole panel and centres on the screen.
-  The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
-  list of segments, so the sidebar of stage 6 uses the same control and a tab
-  group can join it), New Tab (a private one on the Private side) and a More
-  menu: Reopen Closed Tab, and Close All 2 Tabs ("Close All Private Tabs" on the private
-  side), which names what it closes, asks first and closes only
-  the side on screen. The switch is not the system's segmented picker: on tvOS
-  that selects as focus moves over a segment (simulator, 2026-11-14), so Right
-  from the switch to New Tab flipped the side on the way and New Tab opened a
-  private tab. Here Select chooses and the selected segment is the accent wash. A
-  focused segment takes the system's light platter on its own 66 pt capsule with
-  `label-on-focus` and no wash (the accent on its wash inside the platter was
-  2.44:1).
-  The system's More menu cannot be pressed by the phone (activating it does
-  nothing), so its two items are accessibility actions on More as well. Private
-  shows no count while no private tab is open. The grid shows one side at a
-  time, four 410 × 231 cards to a row, and opens on the side and the card of the
-  current tab. The order is the tab manager's one array (`TabOrder` in
-  BrowserCore, tested): a side is a view of it, the normal side is what the
-  saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
-  side. Nothing in the UI calls Move yet; the sidebar will.
-- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
-  Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
-- PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
-  every site: Settings' Request Websites As), Zoom Out, the zoom level
-  (sets the site back to Default), Zoom In.
-- LIBRARY, on two rows: Favorite, Bookmarks, History, Tab History
-  ([Tab History](#tab-history)), Private Tab; QR Code, Phone Remote,
-  Settings, Help (the remote's controls).
-- THIS SITE, at the bottom: the site's switches used most, in This Site's
-  own model (`SiteSettingsModel`), so in a private tab they change private
-  tabs only, in memory: Block Ads (the site's blocking, on while lit), Dark,
-  Request As (shows the agent the site gets; each press steps to the next
-  of Apple TV, iPhone, iPad, Desktop and Default, skipping the one Default
-  already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
-  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off),
-  Site's Player (lit while the site's own full-screen request keeps the
-  site's player; [Video](#video)) and More…, which opens Website Settings
-  (`menu.siteMore`; This Site's full panel). All are dimmed on a page without a
-  site. A change that needs a reload (blocking, the agent, JavaScript)
-  reloads the page when the menu closes. The zoom buttons stay in PAGE, so
-  they are not repeated here.
-  Dark and Pause Blocking left the PAGE row for this section (2026-11-08):
-  both were already the site's choice, and the same switch twice on one
-  screen, once called Pause Blocking and once Block Ads, would read as two
-  different things. Mobile stays in PAGE: it is Settings' agent for every
-  site, while Request As is this site's own; the two answer different
-  questions.
-  A UI test (`testMenuRowsFitTheScreen`) holds every row to eight buttons
-  inside the screen once the menu has scrolled to it.
+### All Tabs
 
-Every row and the header are focus sections, so Up and Down move between
-them from any button.
-
+In All Tabs (`TabSwitcherView`, design stage 4) a tab closes through the
+card's held menu: holding Select offers Close Tab first, then Close Other
+Tabs and Add Bookmark (the last for a normal tab with a page that is not a
+bookmark yet). Play/Pause no longer closes a card, it returns to the page,
+and no swipe closes one: Up reaches the header (owner, 2026-11-12 and
+2026-11-13). Before, Play/Pause or a swipe up closed the card; on the Apple
+TV (2026-11-07) Play/Pause closed two cards in a row, which is why a slip
+there must not cost a tab. The first time All Tabs opens, a 6 s hint says
+"Hold Select to close a tab" (`HintToast`; `TeachingHintStore` keeps the
+shown names per profile, `SeenHints` in BrowserCore decides). A closed card
+fades out and focus moves to the card that takes its place. The same actions
+are accessibility custom actions on the card, in the held menu's order, so
+VoiceOver lists them and a paired phone, which cannot hold Select, presses
+them as rows under the card ([`remote.md`](remote.md#the-screen-list)).
+All Tabs draws its header through `PanelLayout`, stage 2's one panel style (the
+title on the safe area's top leading corner, the controls trailing on its line,
+the grid on the full 1760 pt), on its own background so the private side can
+take `surface-private`; Tab History, Bookmarks and History use `PanelContainer`,
+so every panel has one header position and one inset. Bookmarks is the start
+page's site tile on the shared cell (six 260 pt columns, host under the title),
+and the star on a favourite sits on `badge-disc`, a token (black 60%) in place
+of a typed literal. History is a list in the 1160 pt column, its group headers in Settings' look
+(uppercase, secondary, 29 pt, room above the first row); with nothing to
+list, its message is drawn over the whole panel and centres on the screen.
+The header has the "N Tabs | Private N" switch (`SegmentSwitch`: buttons over a
+list of segments, so the sidebar of stage 6 uses the same control and a tab
+group can join it), New Tab (a private one on the Private side) and a More
+menu: Reopen Closed Tab, and Close All 2 Tabs ("Close All Private Tabs" on the private
+side), which names what it closes, asks first and closes only
+the side on screen. The switch is not the system's segmented picker: on tvOS
+that selects as focus moves over a segment (simulator, 2026-11-14), so Right
+from the switch to New Tab flipped the side on the way and New Tab opened a
+private tab. Here Select chooses and the selected segment is the accent wash. A
+focused segment takes the system's light platter on its own 66 pt capsule with
+`label-on-focus` and no wash (the accent on its wash inside the platter was
+2.44:1).
+The system's More menu cannot be pressed by the phone (activating it does
+nothing), so its two items are accessibility actions on More as well. Private
+shows no count while no private tab is open. The grid shows one side at a
+time, four 410 × 231 cards to a row, and opens on the side and the card of the
+current tab. The order is the tab manager's one array (`TabOrder` in
+BrowserCore, tested): a side is a view of it, the normal side is what the
+saved session writes, and `TabManager.move(_:toPosition:)` reorders within a
+side. Nothing in the UI calls Move yet; the sidebar will.
 ### Tab History
 
 Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from
@@ -1175,8 +1121,9 @@ follows WebKit's list, and Back and Forward follow the tree (owner,
 - Each node keeps its address, title, when it was first opened and the
   last ten times it was opened again (Back, Forward, a choice in Tab
   History).
-- Tab History opens from LIBRARY, from Select held on the menu's Back or
-  Forward, and from the phone's held Back (`BrowserAction.tabHistory`). It
+- Tab History opens from Select held on the toolbar's Back or Forward, and
+  from the phone's held Back (`BrowserAction.tabHistory`); a page chosen
+  there goes to the page, as from Bookmarks or History. It
   is a tree map, direction B of the 2026-11-08 mockup with C's search
   (owner, 2026-11-09; [`design/README.md`](design/README.md#tab-history-on-the-tv-2026-11-08)),
   laid out by `TabHistoryMap` in BrowserCore (tested):
@@ -1246,7 +1193,7 @@ Owner's decision, 2026-11-09: Back and Forward work like git's `HEAD~1`.
 Back goes to the current page's parent in the tree (the page it was first
 opened from, `NavigationTree.backTarget`); Forward goes to the current
 page's child visited most recently (`forwardTarget`). The remote's Back on
-a page, the menu's Back and Forward, and the phone's Back (the phone has
+a page, the toolbar's Back and Forward, and the phone's Back (the phone has
 no Forward) all call `BrowserTab.goBack` and `goForward`, so they follow
 the same rule.
 
@@ -1470,8 +1417,7 @@ count), Request Desktop Website, Pointer Mode and Website Settings
 in BrowserCore; `PageMenuView` draws them. It hangs from the toolbar: the
 page menu control at the address field's leading end opens it
 (`toolbar.pageMenu`), under that end, and Back or a row that closes it returns
-focus there (stage 6a). The old menu's This Site (`menu.pageMenu`) opens it too
-until stage 6d. Every button
+focus there (stage 6a). Every button
 has an identifier, `page.<action>` (`page.zoomIn`,
 `page.sitePointerMode.smartFocus`, `page.pointerMode` for the row that
 opens the three).
@@ -1559,8 +1505,8 @@ History and Settings pinned at the bottom.
   smart focus's Left that finds nothing that way, when the press or swipe
   began with the page at its leading edge, as Up at the top; or a Left
   arrow that would jump the page). The toolbar moves beside it
-  (`SidebarWidth.toolbarBeside`: 1140 pt from x 700, a 616 pt field), and
-  the old menu's More waits until it closes. Focus goes to the current
+  (`SidebarWidth.toolbarBeside`: 1140 pt from x 700, a 616 pt field).
+  Focus goes to the current
   tab's row once SwiftUI has laid the new view out; an update made before
   then put focus on the toolbar. The focus guard knows the sidebar as a
   layer (`FocusLayer.sidebar`). Back goes to the toolbar; Play/Pause, the
