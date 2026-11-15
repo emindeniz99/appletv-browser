@@ -221,10 +221,13 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     await load();
     check('Off from the phone turns it off on the TV, and the page runs it no more',
       ours(off)?.on === false && await shows('script=none'), title());
+    // The switch shows the TV's list: a click before the panel has the new list would send the
+    // value the TV already has.
+    const panelOff = await page.until("!$live('[data-toggle=addOnOn] input').checked", 8000);
     await click('[data-toggle=addOnOn] input');
-    await until(list, (l) => ours(l)?.on === true);
-    await load();
-    check('On turns it back on', await shows('script=v1'), title());
+    const on = await until(list, (l) => ours(l)?.on === true);
+    check('On turns it back on', ours(on)?.on === true && await loadUntil('script=v1'),
+      `${JSON.stringify(ours(on))}; the panel showed it off ${panelOff !== null}; ${title()}`);
 
     // An edit that changes only the code opens the TV's sheet too: no new code runs before the TV
     // says Save Changes. Then it is marked edited.
