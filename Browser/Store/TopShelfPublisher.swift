@@ -229,7 +229,7 @@ final class TopShelfPublisher {
             // Drawn once and kept, so in one appearance: the tokens' colours are dynamic, and the
             // renderer would otherwise take whatever its environment says.
             let view = ShelfPicture(kind: kind, host: host, caption: caption, icon: icon, snapshot: snapshot?.1)
-                .environment(\.colorScheme, Theme.appearance == .light ? .light : .dark)
+                .environment(\.colorScheme, Theme.topShelfAppearance == .light ? .light : .dark)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1
             let data = jpeg ? renderer.uiImage?.jpegData(compressionQuality: 0.7) : renderer.uiImage?.pngData()
@@ -302,7 +302,7 @@ private struct ShelfPicture: View {
     /// The caption's ink on the tile: white over a snapshot's scrim, else black or white by contrast.
     private var ink: Color {
         if snapshot != nil || icon?.color != nil { return Theme.ink(isDark: false).color }
-        return Theme.ink(isDark: monogram.labelIsDark(in: Theme.appearance)).color
+        return Theme.ink(isDark: monogram.labelIsDark(in: Theme.topShelfAppearance)).color
     }
 
     /// The icon's room on a tile: the share of the tile a 132-point icon takes in a 260-point cell

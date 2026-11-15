@@ -14,9 +14,9 @@ import BrowserCore
 import SwiftUI
 
 extension BrowserViewController {
-    /// The width the sidebar opens at: the wide one, or the narrow one to compare on the TV
-    /// (`-WBTestSidebar narrow`).
-    private var sidebarWidth: SidebarWidth { TestMode.sidebar ?? .wide }
+    /// The width the sidebar opens at: Settings > Advanced > Design Options (TEMPORARY; wide by
+    /// default, the owner's lean), or the one `-WBTestSidebar` asks for.
+    private var sidebarWidth: SidebarWidth { TestMode.sidebar ?? BrowserSettings.shared.designOptions.sidebar }
 
     /// Adds or removes the sidebar as the toolbar's state says, and moves the toolbar beside it.
     func syncSidebar() {
@@ -84,7 +84,7 @@ extension BrowserViewController {
 
     // MARK: Share
 
-    /// The toolbar's Share menu, hanging from its trailing end; the Share button shows it open.
+    /// The toolbar's Share menu, hanging from the Share button; the button shows it open.
     func presentShareMenu() {
         guard let tab = currentTab, tab.url != nil else { return }
         let library = LibraryStore.shared
@@ -94,7 +94,7 @@ extension BrowserViewController {
             canSave: !ProfileContext.current.isGuest, hasAddress: PageQRCode.payload(for: tab.url) != nil)
         let frame = toolbarModel.frame
         let menu = ShareMenuView(
-            state: state, trailing: frame.leading + frame.width,
+            state: state, trailing: ToolbarLayout.shareTrailing(toolbarLeading: frame.leading, width: frame.width),
             onAction: { [weak self] action in self?.dismiss(animated: true) { self?.share(action) } },
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu)

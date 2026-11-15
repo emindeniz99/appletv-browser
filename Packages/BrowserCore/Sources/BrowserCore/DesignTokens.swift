@@ -23,9 +23,9 @@ public enum DesignAppearance: Sendable {
     case light, dark
 }
 
-/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the app's forced
-/// appearance (docs/testing.md). The app stays Dark for its users until design stage 7 part B; the
-/// flag lets the tests and the design checks see Light before then.
+/// What `-WBAppearance light|dark|system` asks the windows to draw instead of the system's
+/// appearance, which the app follows since design stage 7 part B (docs/testing.md): the tests and the
+/// design checks pick one.
 public enum AppearanceChoice: String, Sendable {
     case light, dark, system
 
@@ -116,10 +116,13 @@ func designName(_ caseName: String) -> String {
 
 /// The `colors` group. The plain name is the Light value, `-dark` the Dark one.
 public enum ColorToken: String, CaseIterable, Sendable {
-    case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus
+    case primary, secondary, tertiary, neutral, labelDisabled, labelOnFocus, platterFocus
     case surfaceRaised, surfaceRaised2, surfacePrivate
     case chromeTint, chromeTintPrivate, chromeOpaque, fieldWell
-    case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc
+    /// TEMPORARY (Design Options, design stage 7 part B): the lighter glass the owner compares on the
+    /// TV. Leaves with `DesignOptions`.
+    case chromeTintLighter, chromeTintPrivateLighter
+    case hairline, hairlineContrast, scrimMedia, scrimModal, badgeDisc, shadowChrome, progressTrack
     case destructive, warning, favorite, positive
     case accentOcean, accentNebula, accentEmerald, accentSunset, accentRose
     case accentLavender, accentClassic, accentCrimson, accentSky, accentGold
@@ -146,18 +149,23 @@ public enum ColorToken: String, CaseIterable, Sendable {
         case .neutral: Self.pair(Self.rgb(0xF2F2F7), Self.rgb(0x0B0B0D))
         case .labelDisabled: Self.pair(Self.rgba(60, 60, 67, 0.30), Self.rgba(235, 235, 245, 0.30))
         case .labelOnFocus: Self.same(Self.rgb(0x000000))
+        case .platterFocus: Self.same(Self.rgb(0xFFFFFF))
         case .surfaceRaised: Self.pair(Self.rgb(0xFFFFFF), Self.rgb(0x1C1C1E))
         case .surfaceRaised2: Self.pair(Self.rgb(0xE5E5EA), Self.rgb(0x2C2C2E))
         case .surfacePrivate: Self.pair(Self.rgb(0xDCDCE0), Self.rgb(0x242426))
         case .chromeTint: Self.pair(Self.rgba(255, 255, 255, 0.60), Self.rgba(0, 0, 0, 0.60))
         case .chromeTintPrivate: Self.pair(Self.rgba(209, 209, 214, 0.72), Self.rgba(44, 44, 46, 0.72))
         case .chromeOpaque: Self.pair(Self.rgb(0xFFFFFF), Self.rgb(0x1C1C1E))
+        case .chromeTintLighter: Self.pair(Self.rgba(255, 255, 255, 0.45), Self.rgba(0, 0, 0, 0.45))
+        case .chromeTintPrivateLighter: Self.pair(Self.rgba(209, 209, 214, 0.55), Self.rgba(44, 44, 46, 0.55))
         case .fieldWell: Self.pair(Self.rgba(0, 0, 0, 0.06), Self.rgba(0, 0, 0, 0.28))
         case .hairline: Self.pair(Self.rgba(0, 0, 0, 0.12), Self.rgba(255, 255, 255, 0.16))
         case .hairlineContrast: Self.pair(Self.rgba(0, 0, 0, 0.60), Self.rgba(255, 255, 255, 0.60))
         case .scrimMedia: Self.same(Self.rgba(0, 0, 0, 0.35))
         case .scrimModal: Self.same(Self.rgba(0, 0, 0, 0.45))
         case .badgeDisc: Self.same(Self.rgba(0, 0, 0, 0.60))
+        case .shadowChrome: Self.same(Self.rgba(0, 0, 0, 0.16))
+        case .progressTrack: Self.pair(Self.rgba(255, 255, 255, 0.85), Self.rgba(0, 0, 0, 0.70))
         case .destructive: Self.pair(Self.rgb(0xC40012), Self.rgb(0xFF453A))
         case .warning: Self.pair(Self.rgb(0xC93400), Self.rgb(0xFF9F0A))
         case .favorite: Self.pair(Self.rgb(0xB25000), Self.rgb(0xFFD60A))
@@ -330,7 +338,7 @@ public enum SpacingToken: String, CaseIterable, Sendable {
         case .toolbarWidthBesideSidebar: 1140
         case .addressWidthMin: 560
         case .faviconRow: 40
-        case .readingPillProgress: 3
+        case .readingPillProgress: 4
         case .listColumn: 1160
         case .menuWidth: 560
         case .rowHeight: 66

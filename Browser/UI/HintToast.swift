@@ -27,13 +27,19 @@ enum TeachingHintStore {
     }
 }
 
-/// A hint over the foot of a screen: the system's glass in a capsule, for `MotionToken.hintVisible`
-/// seconds, then gone. It takes no focus; VoiceOver hears it as an announcement.
+/// A hint over the foot of a screen: the chrome's glass in a capsule, for `MotionToken.hintVisible`
+/// seconds, then gone. It takes no focus; VoiceOver hears it as an announcement. It fades in and out;
+/// it grew in too, except under Reduce Motion, where the spec has it fade only (stage 7 audit, M2).
 struct HintToast: View {
     let text: LocalizedStringKey
     /// The words VoiceOver announces.
     let spoken: String
     @Binding var isShown: Bool
+    /// Over a page (the sidebar's, over the dimmed page) the glass takes the chrome's tint, as the
+    /// toast does; over the app's own screens (All Tabs) it is untinted, where the tint on the solid
+    /// backdrop gave it no visible body (DESIGN.md, Elevation & Depth). It has the edge either way.
+    var overPage = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if isShown {
@@ -42,12 +48,8 @@ struct HintToast: View {
                 .foregroundStyle(Theme.color(.primary))
                 .padding(.horizontal, 40)
                 .padding(.vertical, 22)
-                // Untinted, with an edge: the hint shows over the app's own screens, and the tint
-                // (black 60% in Dark) on their solid backdrop gave it no visible body. The app's
-                // screens never need the tint (DESIGN.md, Elevation & Depth).
-                .glassEffect(.regular, in: .capsule)
-                .overlay(Capsule().strokeBorder(Theme.color(.hairline), lineWidth: 1))
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                .chromeSurface(Capsule(), overPage: overPage, followsGlassOption: false)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
                 .accessibilityIdentifier("hint.toast")
                 .task {
                     UIAccessibility.post(notification: .announcement, argument: spoken)

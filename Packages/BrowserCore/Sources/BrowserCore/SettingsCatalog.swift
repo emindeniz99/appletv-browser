@@ -109,6 +109,9 @@ public enum SettingsCatalog {
         "settings.phoneRemote": "The phone remote's own switch: a phone may not turn the remote off. TV only.",
         "settings.phoneRemoteNetwork": "This Network decides how phones reach the TV. TV only.",
         "settings.askBeforeSharedLinks": "It guards the TV against links a phone sends. TV only.",
+        "settings.designToolbar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
+        "settings.designSidebar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
+        "settings.designGlass": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.showHints": "Not on the Settings screen: the first page's Play/Pause hint (UI tests turn it off).",
         "settings.privateBrowsing": "Webby's old switch, read once at launch and removed.",
         "settings.iCloudSync": "A removed switch, deleted at launch.",
@@ -150,6 +153,7 @@ public enum SettingsCatalog {
         "iCloudSync": "The device's iCloud copy of every profile: TV only.",
         "iCloudApply": "Opens the profile again on the TV: TV only.",
         "iCloudRemove": "Destructive, and for every profile: TV only.",
+        "design": "TEMPORARY Design Options: drawings of the chrome the owner compares on the TV; TV only.",
     ]
 
     /// The ids of the settings in `section`, in the Settings screen's order.
