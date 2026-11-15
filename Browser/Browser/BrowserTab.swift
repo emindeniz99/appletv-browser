@@ -851,6 +851,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var isHidden: Bool
         /// Whether its frame says the ring is on it.
         var isCurrent: Bool
+        /// Select's hover marks in its frame (`PageFunctions.linkHoverMarks`): it was the hover's
+        /// trigger, or it was not there before the hover.
+        var isTrigger = false
+        var appeared = false
         /// A frame's content box in page coordinates (CSS pixels from the page's top left) and
         /// the frame's own viewport width, to map the frame's answers into the page.
         var frameBox: CGRect?
@@ -863,23 +867,28 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Every element the link ring can reach in the main frame and, through `runInFrame`, in up to
     /// `linkFramesAsked` frames from other origins that are near the screen, nested ones
     /// included. Boxes come back in the main viewport's CSS pixels; also the main viewport's size
-    /// and scroll position. Nil when the page did not answer.
-    func scanLinks() async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
-        guard let top = LinkTargets(json: await evaluatePointer(PageScripts.linkTargets, fallback: .client)) else {
-            return nil
-        }
+    /// and scroll position. Nil when the page did not answer. `hoverBase` is the scan just before
+    /// Select's hover: each frame asked keeps what it lists as what was there before
+    /// (`PageFunctions.linkHoverMarks`).
+    func scanLinks(hoverBase: Bool = false) async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
+        guard
+            let top = LinkTargets(
+                json: await evaluatePointer(PageScripts.linkTargets(hoverBase: hoverBase), fallback: .client))
+        else { return nil }
         let viewport = CGRect(origin: .zero, size: top.viewport)
         var candidates = top.items.enumerated().map { index, item in
             LinkCandidate(
                 owner: .main, index: index, rect: item.rect, isHidden: item.isHidden, isCurrent: index == top.current,
-                frameBox: nil, frameWidth: 0)
+                isTrigger: index == top.trigger, appeared: item.appeared, frameBox: nil, frameWidth: 0)
         }
         var queue = top.frames.map { (path: $0.path, box: $0.box) }
         var asked = 0
         while !queue.isEmpty, asked < Self.linkFramesAsked {
             let (path, box) = queue.removeFirst()
             asked += 1
-            guard let (frame, answer) = await runInFrame(path: path, PageScripts.frameLinkTargets(path: path)),
+            guard
+                let (frame, answer) = await runInFrame(
+                    path: path, PageScripts.frameLinkTargets(path: path, hoverBase: hoverBase)),
                 let targets = LinkTargets(json: answer)
             else { continue }
             let width = targets.viewport.width
@@ -890,7 +899,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     LinkCandidate(
                         owner: .frame(frame, path: path), index: index, rect: rect,
                         isHidden: item.isHidden || !viewport.intersects(rect), isCurrent: index == targets.current,
-                        frameBox: pageBox, frameWidth: width))
+                        isTrigger: index == targets.trigger, appeared: item.appeared, frameBox: pageBox,
+                        frameWidth: width))
             }
             queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }
         }

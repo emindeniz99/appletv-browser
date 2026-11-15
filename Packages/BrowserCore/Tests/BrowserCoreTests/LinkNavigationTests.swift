@@ -215,6 +215,20 @@ import Testing
         #expect(LinkTargets(json: nil) == nil)
     }
 
+    @Test("Select's hover marks are read: the targets that appeared, and the trigger kept on its element")
+    func hoverMarks() throws {
+        let json = """
+            {"vw":980,"vh":551,"cur":0,"trig":2,
+             "items":[{"l":5,"t":5,"r":5,"b":9},{"l":10,"t":20,"r":110,"b":60},
+                      {"l":10,"t":60,"r":110,"b":100},{"l":10,"t":100,"r":110,"b":140,"a":1}]}
+            """
+        let targets = try #require(LinkTargets(json: json))
+        #expect(targets.items.map(\.appeared) == [false, false, true])
+        // Item 2 of the answer is item 1 here, since the empty one went; -1 or none is no trigger.
+        #expect(targets.trigger == 1)
+        #expect(LinkTargets(json: #"{"vw":980,"vh":551,"trig":-1,"items":[]}"#)?.trigger == nil)
+    }
+
     @Test("A frame's boxes map into the page through the frame's box and its scale")
     func mapThroughFrame() {
         // A frame 400 CSS pixels wide shown 600 wide (page zoom 150%) at (300, 100).

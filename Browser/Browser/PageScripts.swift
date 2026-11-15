@@ -564,36 +564,43 @@ enum PageScripts {
     // MARK: Link mode
 
     /// Every element the link ring can reach in this frame (`PageFunctions.linkTargets`), as
-    /// `LinkTargets` JSON with the frame's scroll position and the ring's element's index (`cur`).
-    /// The elements are kept on this world's `window` for `linkReveal`. Run in the pointer world
-    /// (the main frame and its same-origin frames) like the click.
-    static let linkTargets = """
+    /// `LinkTargets` JSON with the frame's scroll position, the ring's element's index (`cur`),
+    /// and Select's hover marks (`PageFunctions.linkHoverMarks`: `trig`, and `a` on the targets
+    /// that appeared since `hoverBase`). The elements are kept on this world's `window` for
+    /// `linkReveal`. Run in the pointer world (the main frame and its same-origin frames) like
+    /// the click.
+    static func linkTargets(hoverBase: Bool = false) -> String {
+        """
         (function(){
-          \(linkTargetsBody)
+          \(linkTargetsBody(hoverBase: hoverBase))
         })();
         """
+    }
 
     /// `linkTargets` in the frame from another origin at `path`, in its client world; another
     /// frame answers `{kind: 'wrongFrame'}` (`BrowserTab.runInFrame`).
-    static func frameLinkTargets(path: String) -> String {
+    static func frameLinkTargets(path: String, hoverBase: Bool = false) -> String {
         """
         (function(path){
           if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
-          \(linkTargetsBody)
+          \(linkTargetsBody(hoverBase: hoverBase))
         })(\(JavaScript.stringLiteral(path)));
         """
     }
 
-    private static let linkTargetsBody = """
+    private static func linkTargetsBody(hoverBase: Bool) -> String {
+        """
         var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
           \(PageFunctions.framePath));
           window.__wbLinks = res.els;
           res.cur = window.__wbLinkFocus ? res.els.indexOf(window.__wbLinkFocus) : -1;
+          res.trig = (\(PageFunctions.linkHoverMarks))(window, res.items, res.els, window.__wbLinkFocus || null, \(hoverBase));
           delete res.els;
           res.sx = window.scrollX;
           res.sy = window.scrollY;
           return JSON.stringify(res);
         """
+    }
 
     /// Puts the ring on element `index` of the last `linkTargets`: keeps it as the ring's
     /// element, scrolls the page's own scrolling boxes around it (`PageFunctions.revealInside`;

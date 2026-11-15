@@ -619,3 +619,67 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(native("El('a', {rect: [0, 0, 80, 30], style: {borderTopLeftRadius: '0px', appearance: 'auto'}})") == 0)
     }
 }
+
+/// Select's hover (rule A of docs/bugs/2026-11-14-hover-menu-traps-down.md) opens a `:hover`
+/// menu and stops only when targets appeared. These marks are how the browser tells: if they
+/// marked targets that were already there, every Select would stop and never click; if they
+/// missed a menu's items, Select would click the trigger and the menu would stay out of reach.
+@Suite struct LinkHoverMarksTests {
+    /// A bar with a trigger whose menu (display: none until hovered) holds two links, over a
+    /// cell. `scan(base)` runs `linkTargets` and then `linkHoverMarks` with the trigger as the
+    /// ring's element; `openMenu()` and `closeMenu()` stand for the hover's effect.
+    private static let page = """
+        var items = [El('a', {attrs: {href: '/1', id: 'item-1'}}), El('a', {attrs: {href: '/2', id: 'item-2'}})];
+        var list = El('ul', {style: {display: 'none'}}, items);
+        var trigger = El('a', {rect: [100, 10, 120, 40], attrs: {href: '/products', id: 'trigger'}});
+        var win = Win(1000, 600, [
+          El('nav', {rect: [0, 0, 1000, 60]}, [El('div', {rect: [100, 10, 120, 40]}, [trigger, list])]),
+          El('a', {rect: [100, 300, 200, 80], attrs: {href: '/cell', id: 'cell'}}),
+        ]);
+        function openMenu() {
+          list.style.display = 'block'; list.box = [100, 50, 200, 100];
+          items[0].box = [100, 50, 200, 50]; items[1].box = [100, 100, 200, 50];
+        }
+        function closeMenu() { list.style.display = 'none'; list.box = null; items[0].box = null; items[1].box = null; }
+        function scan(base) {
+          var res = (\(PageFunctions.linkTargets))(win, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
+            \(PageFunctions.framePath));
+          var trig = (\(PageFunctions.linkHoverMarks))(win, res.items, res.els, trigger, base);
+          return res.els.map(function(e, i) { return e.getAttribute('id') + (res.items[i].a ? '+' : ''); })
+            .concat(['trig=' + trig]).join(' ');
+        }
+        """
+
+    private func run(_ steps: String) throws -> [String] {
+        let context = try context()
+        let value = try #require(context.evaluateScript("(function(){ \(Self.page) return [\(steps)]; })()"))
+        return value.toArray() as? [String] ?? []
+    }
+
+    @Test("Before any hover nothing is marked, and no element is the trigger")
+    func nothingBeforeTheHover() throws {
+        #expect(
+            try run("scan(false), (openMenu(), scan(false))") == [
+                "trigger cell trig=-1", "trigger item-1 item-2 cell trig=-1",
+            ])
+    }
+
+    @Test("The menu's items the hover brought out are marked; what was there before is not; the trigger is found")
+    func menuItemsAppear() throws {
+        let steps = try run("scan(true), (openMenu(), scan(false)), scan(false)")
+        #expect(steps[0] == "trigger cell trig=0", "the scan before the hover marks nothing")
+        #expect(steps[1] == "trigger item-1+ item-2+ cell trig=0", "the menu's two items appeared")
+        #expect(steps[2] == steps[1], "the marks hold while the arrows walk the open menu")
+    }
+
+    @Test("Once the menu closed, the next Select's hover starts again from what is there then")
+    func nextHoverStartsAgain() throws {
+        let steps = try run(
+            "scan(true), (openMenu(), scan(false)), (closeMenu(), scan(true)), scan(false), (openMenu(), scan(true)), scan(false)"
+        )
+        #expect(steps[2] == "trigger cell trig=0")
+        #expect(steps[3] == "trigger cell trig=0", "a closed menu leaves no marks")
+        // A hover made with the menu already open finds nothing new: Select clicks.
+        #expect(steps[5] == "trigger item-1 item-2 cell trig=0")
+    }
+}
