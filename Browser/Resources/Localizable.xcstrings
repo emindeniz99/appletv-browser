@@ -1808,6 +1808,16 @@
         }
       }
     },
+    "Automatic (%@)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik (%@)"
+          }
+        }
+      }
+    },
     "Automatic Redirects" : {
       "localizations" : {
         "tr" : {
@@ -3675,6 +3685,26 @@
         }
       }
     },
+    "For Reader in private tabs, until they are closed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel sekmelerdeki Okuyucu için, sekmeler kapanana kadar."
+          }
+        }
+      }
+    },
+    "For Reader on every site. Automatic is Dark with Dark Pages or when the Apple TV is in Dark." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her sitedeki Okuyucu için. Otomatik, Koyu Sayfalar açıkken ya da Apple TV Koyu görünümdeyken Koyu olur."
+          }
+        }
+      }
+    },
     "For example https://www.example.com/search?q=%@" : {
       "localizations" : {
         "tr" : {
@@ -4007,6 +4037,16 @@
         }
       }
     },
+    "Goes back to 100%" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%100'e döner"
+          }
+        }
+      }
+    },
     "Goes back to Default Page Zoom" : {
       "localizations" : {
         "tr" : {
@@ -4024,6 +4064,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altın"
+          }
+        }
+      }
+    },
+    "Grey" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gri"
           }
         }
       }
@@ -4514,6 +4564,16 @@
         }
       }
     },
+    "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın betikleri arasında çalışmak istiyor, ama istek de gönderebilir, çerezleri okuyabilir veya sekme açabilir; bu yüzden kendi alanında çalışır: sayfanın öğelerini görür, sayfanın kendi değişkenlerini görmez."
+          }
+        }
+      }
+    },
     "It contains a file outside its folder (%@)." : {
       "localizations" : {
         "tr" : {
@@ -4765,6 +4825,16 @@
         }
       }
     },
+    "Light" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık"
+          }
+        }
+      }
+    },
     "Lighter" : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
@@ -4990,6 +5060,16 @@
         }
       }
     },
+    "Move Left" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sola Taşı"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting",
       "localizations" : {
@@ -4997,6 +5077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move Right" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağa Taşı"
           }
         }
       }
@@ -5018,16 +5108,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurguyu o yöndeki sonraki bağlantıya, düğmeye veya alana taşır; yoksa sayfayı kaydırır. İmleçle, kaydırma imleci taşır, kenarlar sayfayı kaydırır."
-          }
-        }
-      }
-    },
-    "Move to Front" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Başa Taşı"
           }
         }
       }
@@ -5922,6 +6002,16 @@
         }
       }
     },
+    "Opens the site's articles in Reader as they load. Hide Reader shows the page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin yazılarını yüklenirken Okuyucu'da açar. Okuyucuyu Gizle sayfayı gösterir."
+          }
+        }
+      }
+    },
     "Opens this profile again with what changed on another Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -6198,6 +6288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola"
+          }
+        }
+      }
+    },
+    "Pause Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okumayı Duraklat"
           }
         }
       }
@@ -6642,6 +6742,26 @@
         }
       }
     },
+    "Read Aloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesli Oku"
+          }
+        }
+      }
+    },
+    "Reader" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucu"
+          }
+        }
+      }
+    },
     "Reader isn't available for this page" : {
       "localizations" : {
         "tr" : {
@@ -6974,6 +7094,16 @@
         }
       }
     },
+    "Replaces version %@, which came from somewhere else: %@. Its stored data stays; the sites you let it reach and its private-tab switch do not." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir yerden gelmiş %1$@ sürümünün yerini alır: %2$@. Sakladığı veriler kalır; erişmesine izin verdiğiniz siteler ve gizli sekme anahtarı kalmaz."
+          }
+        }
+      }
+    },
     "Replaces version %@. Its settings and stored data stay." : {
       "localizations" : {
         "tr" : {
@@ -7071,6 +7201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yedekten geri yüklendi"
+          }
+        }
+      }
+    },
+    "Resume Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okumayı Sürdür"
           }
         }
       }
@@ -7472,6 +7612,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld telefona gönderildi"
+          }
+        }
+      }
+    },
+    "Sepia" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sepya"
           }
         }
       }
@@ -8159,6 +8309,16 @@
         }
       }
     },
+    "Text Size %lld%%" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu %%%lld"
+          }
+        }
+      }
+    },
     "Text drawn smaller than this grows to it." : {
       "localizations" : {
         "tr" : {
@@ -8629,6 +8789,16 @@
         }
       }
     },
+    "Theme" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tema"
+          }
+        }
+      }
+    },
     "There is no room for another list." : {
       "localizations" : {
         "tr" : {
@@ -8679,12 +8849,32 @@
         }
       }
     },
+    "There's nothing to read on this page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfada okunacak bir şey yok"
+          }
+        }
+      }
+    },
     "Thickens thin text and darkens faint text." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnce yazıları kalınlaştırır, soluk yazıları koyulaştırır."
+          }
+        }
+      }
+    },
+    "This Apple TV has no voice for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de %@ için ses yok"
           }
         }
       }
@@ -9368,6 +9558,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sürümüne güncelle"
+          }
+        }
+      }
+    },
+    "Use Reader Automatically" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuyucuyu Otomatik Kullan"
           }
         }
       }
@@ -11250,6 +11450,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sayfalar yerinde açılır"
+          }
+        }
+      }
+    },
+    "tiles.move.dropped" : {
+      "comment" : "VoiceOver, when a carried tile is dropped; the first %@ is its title, the second its place",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dropped. %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bırakıldı. %2$@"
+          }
+        }
+      }
+    },
+    "tiles.move.lifted" : {
+      "comment" : "VoiceOver, when Move lifts a tile; %@ is its title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving %@. Swipe or press the arrows to move it, then press Select."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ taşınıyor. Taşımak için kaydırın ya da oklara basın, sonra Seç düğmesine basın."
+          }
+        }
+      }
+    },
+    "tiles.move.place" : {
+      "comment" : "VoiceOver, a carried tile's place; the first number is its place, the second how many tiles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place %1$lld of %2$lld."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld içinde %1$lld. sıra."
           }
         }
       }

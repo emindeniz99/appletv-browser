@@ -152,4 +152,13 @@ extension InstalledUserscript {
         case .edit: (existing?.sourceURL, existing?.fileName, true)
         }
     }
+
+    /// Whether code from `origin` comes from somewhere other than this script did, when it takes
+    /// this script's place by name and namespace alone (not as its update or an edit of it).
+    /// Anyone can give a script the name of a popular one; what the user let the old one reach
+    /// must not pass to it (docs/bugs/2026-11-15-install-sheet-focus.md).
+    public func isFromAnotherSource(_ origin: UserscriptOrigin) -> Bool {
+        let new = Self.provenance(of: origin, replacing: self)
+        return new.sourceURL != sourceURL || new.fileName != fileName
+    }
 }

@@ -109,13 +109,20 @@ struct SidebarView: View {
             default: focus = openingFocus
             }
             if TeachingHintStore.takeFirstTime(.holdToCloseInSidebar) { withAnimation { hintShown = true } }
+            // `-WBTestMove sidebar`: Move on the current tab's row, as its held menu would; the UI
+            // tests cannot open a held menu (docs/testing.md).
+            if TestMode.move == "sidebar", moving == nil, shown.count > 1, let current = tabManager.selectedTab,
+                let index = shown.firstIndex(where: { $0 === current })
+            {
+                moving = TabMove(id: current.id, origin: index)
+            }
         }
     }
 
-    /// Back puts a carried row back where it was lifted; otherwise it closes the sidebar.
+    /// Back drops a carried row where it is now, as the Home Screen keeps an app where it was carried
+    /// (owner, 2026-11-15); otherwise it closes the sidebar.
     private func back() {
-        if let move = moving, let tab = shown.first(where: { $0.id == move.id }) {
-            withAnimation(motion.animation(.easeInOut(duration: 0.2))) { tabManager.move(tab, toPosition: move.origin) }
+        if let move = moving {
             moving = nil
             focus = .tab(move.id)
         } else {

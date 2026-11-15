@@ -27,6 +27,11 @@ struct ExtensionInstallView: View {
     @State private var phase = Phase.loading
     @State private var installError: String?
 
+    /// Cancel is where focus lands, as on the userscript sheet: a page can open this one too
+    /// (docs/bugs/2026-11-15-install-sheet-focus.md).
+    private enum Choice { case install, cancel }
+    @FocusState private var choice: Choice?
+
     var body: some View {
         Group {
             switch phase {
@@ -77,8 +82,10 @@ struct ExtensionInstallView: View {
             Section {
                 Button(prepared.replaces == nil ? "Install" : "Install Again") { install(prepared) }
                     .accessibilityIdentifier("tvOnly.installSheet.install")
+                    .focused($choice, equals: .install)
                 Button("Cancel", role: .cancel) { done(nil) }
                     .accessibilityIdentifier("tvOnly.installSheet.cancel")
+                    .focused($choice, equals: .cancel)
             } header: {
                 FormNote {
                     Text("\(manifest.name) \(manifest.version)")
@@ -184,6 +191,7 @@ struct ExtensionInstallView: View {
                 }
             }
         }
+        .defaultFocus($choice, .cancel)
     }
 
     private func patterns(_ entry: ExtensionManifest.ContentScript) -> String {

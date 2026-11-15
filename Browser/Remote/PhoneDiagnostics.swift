@@ -4,7 +4,7 @@
 //
 //  Diagnostics on the phone (docs/remote.md, Diagnostics on the phone): the TV's diagnostics log,
 //  read for one phone, sorted into kinds and with the unexpected ends marked, and Clear Log as
-//  Settings > About has it.
+//  Settings > Advanced has it.
 //
 //  The log is device-wide; what a phone may see of it is BrowserCore's (`DiagnosticsReader`): the
 //  addresses of its active profile's lines only, none in Guest, and none from lines older than the

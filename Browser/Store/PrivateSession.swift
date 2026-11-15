@@ -19,6 +19,8 @@ enum PrivateSession {
     static var subtitleFiles = SubtitleFile.Memory()
     /// Where the PDF reader stood in each document private tabs opened.
     static var pdfPlaces = PDFPlaces()
+    /// Reader's look and text size as private tabs changed it; nil until they do.
+    static var readerAppearance: ReaderAppearance?
 
     /// The last private tab closed: its choices go with its cookies and storage.
     static func end() {
@@ -26,6 +28,7 @@ enum PrivateSession {
         subtitleDelays = SubtitleDelay.Memory()
         subtitleFiles = SubtitleFile.Memory()
         pdfPlaces = PDFPlaces()
+        readerAppearance = nil
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
     }
 }

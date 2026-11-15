@@ -58,6 +58,11 @@ struct UserscriptInstallView: View {
     @State private var phase = Phase.loading
     @State private var installError: String?
 
+    /// Cancel is where focus lands: a page can open this sheet by loading a `.user.js` address, and
+    /// one press of Select must not install what it sent (docs/bugs/2026-11-15-install-sheet-focus.md).
+    private enum Choice { case install, cancel }
+    @FocusState private var choice: Choice?
+
     var body: some View {
         Group {
             switch phase {
@@ -135,8 +140,10 @@ struct UserscriptInstallView: View {
                         ? "Install" : prepared.origin == .edit ? "Save Changes" : "Install Update"
                 ) { install(prepared) }
                 .accessibilityIdentifier("tvOnly.installSheet.install")
+                .focused($choice, equals: .install)
                 Button("Cancel", role: .cancel) { done(nil) }
                     .accessibilityIdentifier("tvOnly.installSheet.cancel")
+                    .focused($choice, equals: .cancel)
             } header: {
                 FormNote {
                     Text("\(metadata.displayName(languages: languages)) \(metadata.version)")
@@ -147,6 +154,11 @@ struct UserscriptInstallView: View {
                         if !metadata.description.isEmpty { Text(metadata.description) }
                         if prepared.origin == .edit {
                             Text("Edited on the phone. Check it before you save: none of the new code has run.")
+                        } else if let old = prepared.replaces, prepared.changesSource {
+                            Text(
+                                "Replaces version \(old.version), which came from somewhere else: \(sourceText(old)). Its stored data stays; the sites you let it reach and its private-tab switch do not."
+                            )
+                            .foregroundStyle(Theme.color(.warning))
                         } else if let old = prepared.replaces {
                             Text("Replaces version \(old.version). Its settings and stored data stay.")
                             if old.isEdited {
@@ -230,7 +242,13 @@ struct UserscriptInstallView: View {
                 }
             } footer: {
                 FormNote {
-                    if metadata.grantsUnsafeWindow {
+                    if !UserscriptRuntime.runsInPageWorld(metadata),
+                        metadata.grantsUnsafeWindow || metadata.injectInto == .page
+                    {
+                        Text(
+                            "It asks to run among the page's scripts, but it may also send requests, read cookies or open tabs, so it runs in its own space: it sees the page's elements, not the page's own variables."
+                        )
+                    } else if metadata.grantsUnsafeWindow {
                         Text(
                             "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores."
                         )
@@ -308,6 +326,7 @@ struct UserscriptInstallView: View {
                 }
             }
         }
+        .defaultFocus($choice, .cancel)
     }
 
     /// Long pattern lists (AdGuard's scripts have hundreds) show their first few.
@@ -330,6 +349,13 @@ struct UserscriptInstallView: View {
         } catch {
             installError = String(localized: "The script couldn't be saved.")
         }
+    }
+
+    /// Where an installed script came from, for the note about a script from somewhere else.
+    private func sourceText(_ record: InstalledUserscript) -> String {
+        if let address = record.sourceURL { return URL(string: address)?.host() ?? address }
+        if let name = record.fileName { return String(localized: "A file from the phone: \(name)") }
+        return String(localized: "Written on the phone")
     }
 
     private func fromText(_ prepared: PreparedUserscript) -> String {

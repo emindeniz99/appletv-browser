@@ -215,7 +215,7 @@ final class PhoneScreen {
         }
         if let navigation = navigationController(in: top), navigation.viewControllers.count > 1 {
             navigation.popViewController(animated: true)
-        } else if String(describing: type(of: top)).hasPrefix("UIHostingController<"),
+        } else if top is SwiftUIPanelHost || String(describing: type(of: top)).hasPrefix("UIHostingController<"),
             let dismiss = PanelDismissals.open.last?.dismiss
         {
             dismiss()

@@ -119,6 +119,27 @@ import Testing
         #expect(written.sourceURL == nil && written.fileName == nil && written.edited == nil)
     }
 
+    /// Anyone can name a script after a popular one. Installed by name and namespace alone over the
+    /// old one, it must not inherit the hosts the user let that one reach
+    /// (docs/bugs/2026-11-15-install-sheet-focus.md).
+    @Test("Another address, a file or the editor in place of a script from an address is another source")
+    func anotherSource() {
+        let record = InstalledUserscript(
+            id: "a", name: "Mine", namespace: "me", version: "1", sourceURL: "https://scripts.example/mine.user.js",
+            sha256: "", bytes: 0, requires: [], isEnabled: true, fileName: nil)
+        #expect(!record.isFromAnotherSource(.address("https://scripts.example/mine.user.js")))
+        #expect(!record.isFromAnotherSource(.edit))
+        #expect(record.isFromAnotherSource(.address("https://scripts.example/other/mine.user.js")))
+        #expect(record.isFromAnotherSource(.address("https://elsewhere.example/mine.user.js")))
+        #expect(record.isFromAnotherSource(.file("mine.user.js")))
+        #expect(record.isFromAnotherSource(.written))
+        var fromFile = record.with(fileName: "mine.user.js")
+        fromFile.sourceURL = nil
+        #expect(!fromFile.isFromAnotherSource(.file("mine.user.js")))
+        #expect(fromFile.isFromAnotherSource(.file("theirs.user.js")))
+        #expect(fromFile.isFromAnotherSource(.address("https://scripts.example/mine.user.js")))
+    }
+
     // MARK: Site CSS and hidden elements
 
     private static func rules() -> SiteStyleRules {

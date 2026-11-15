@@ -61,6 +61,16 @@ final class ToolbarDownCatcher: UIView {
     override var canBecomeFocused: Bool { isActive }
 }
 
+/// A strip along the screen's leading edge, under the toolbar, while focus is in the start page's
+/// shelves: Left from a shelf's first item, a press or a swipe, finds nothing else that way and
+/// comes here, and the sidebar opens, as Left at a page's leading edge opens it (owner,
+/// 2026-11-15; `BrowserViewController.didUpdateFocus`). A tile being carried never reaches it: its
+/// host turns that Left into a step (`TileCarryHost`).
+final class StartPageLeftCatcher: UIView {
+    var isActive = false
+    override var canBecomeFocused: Bool { isActive }
+}
+
 final class BrowserViewController: UIViewController {
     /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
     /// a click hides, Menu stops (`ElementPicker`).
@@ -101,6 +111,9 @@ final class BrowserViewController: UIViewController {
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
+    /// Along the leading edge while focus is in the start page's shelves: Left from a shelf's first
+    /// item lands here and opens the sidebar (`StartPageLeftCatcher`).
+    private let startPageLeftCatcher = StartPageLeftCatcher()
     /// Up from the start page's first shelf goes to the address, not to whichever control is
     /// straight above it: a strip between the toolbar and the shelves that hands focus to the
     /// toolbar, whose own default is the address. On only while focus is in the shelves, so Down
@@ -227,6 +240,10 @@ final class BrowserViewController: UIViewController {
     /// session got the last press.
     private var mediaDoublePress = MediaDoublePress()
     private weak var mediaSessionTab: BrowserTab?
+    /// Read Aloud in Reader (`ReadAloudPlayer`), and what Play/Pause does while it is on
+    /// (`ReadAloudPress`).
+    private let readAloud = ReadAloudPlayer()
+    private var readAloudPress = ReadAloudPress()
 
     /// Select's tap; it waits only for the hold (`selectHold`) to be ruled out.
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -298,8 +315,10 @@ final class BrowserViewController: UIViewController {
         return hold
     }()
 
-    private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
+    /// Play/Pause's tap; it waits for the hold (`playPauseHold`) to fail, and measures its press
+    /// (`handlePlayPauseTap`).
+    private lazy var playPauseTap: TimedPressTap = {
+        let tap = TimedPressTap(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
@@ -309,7 +328,7 @@ final class BrowserViewController: UIViewController {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handlePlayPauseHold(_:)))
         hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         hold.allowedTouchTypes = []
-        hold.minimumPressDuration = 0.6
+        hold.minimumPressDuration = PlayPauseHold.minimumPressDuration
         return hold
     }()
 
@@ -377,6 +396,12 @@ final class BrowserViewController: UIViewController {
         view.addSubview(toolbarDownCatcher)
         sidebarRightCatcher.isAccessibilityElement = false
         view.addSubview(sidebarRightCatcher)
+        // Left of the shelves' 80 pt safe area, from the toolbar's foot to the screen's.
+        startPageLeftCatcher.isAccessibilityElement = false
+        startPageLeftCatcher.frame = CGRect(
+            x: 0, y: self.toolbarFoot, width: 2, height: view.bounds.height - self.toolbarFoot)
+        startPageLeftCatcher.autoresizingMask = [.flexibleHeight]
+        view.addSubview(startPageLeftCatcher)
 
         view.addLayoutGuide(shelvesToAddress)
         let toolbarFoot = ToolbarGeometry.top + ToolbarGeometry.height
@@ -421,9 +446,12 @@ final class BrowserViewController: UIViewController {
 
         tabManager.tabDelegate = self
         tabManager.onClose = { [weak self] tab in
-            guard let self, tab === self.nativePlayerTab else { return }
+            guard let self else { return }
+            if tab === self.readAloud.tab { self.readAloud.stop() }
+            guard tab === self.nativePlayerTab else { return }
             self.nativePlayer?.handle(.ownerTabClosed)
         }
+        readAloud.onChange = { [weak self] in self?.refreshMenu() }
         observe(
             { [tabManager] in tabManager.selectedID },
             onChange: { [weak self] _ in self?.displaySelectedTab() })
@@ -441,6 +469,8 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.grabIconColor = theme.labelUIColor
                 self?.cursor.accentColor = theme.uiColor
                 self?.linkRing.accentColor = theme.uiColor
+                // The paragraph Read Aloud marks is washed in the accent.
+                for tab in self?.tabManager.tabs ?? [] { tab.restyleReader() }
             })
         observe(
             { [settings] in settings.touchSurface }, skipFirst: true,
@@ -572,6 +602,15 @@ final class BrowserViewController: UIViewController {
             }
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
+        startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
+        // Left from a shelf's first item reached the strip at the leading edge: the sidebar.
+        if context.nextFocusedItem === startPageLeftCatcher {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
+                PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+            }
+        }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
         if context.nextFocusedItem === toolbarDownCatcher {
             DispatchQueue.main.async { [weak self] in
@@ -847,6 +886,8 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             if isPicking { stopElementPicker(in: observedTab) }
+            // Read Aloud reads the article on screen; another tab shown ends it.
+            if readAloud.tab != nil, readAloud.tab !== tab { readAloud.stop() }
             // A page left full screen goes back into its tab.
             observedTab?.webView?.exitFullscreen()
             observedTab = tab
@@ -1037,7 +1078,7 @@ final class BrowserViewController: UIViewController {
         case .some(let kind):
             let host: UIViewController
             switch kind {
-            case .startPage: host = UIHostingController(rootView: makeStartPage(for: currentTab))
+            case .startPage: host = TileCarryHost(rootView: makeStartPage(for: currentTab))
             case .loadFailure(let failure, let isPrivate): host = makeLoadFailureScreen(failure, isPrivate: isPrivate)
             case .document: host = makeReader(for: currentTab)
             }
@@ -1229,15 +1270,47 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { stepPlayPauseCycle() }
     }
 
-    /// The remote's Play/Pause press. Right after a press that went to the page's media (a media
-    /// session command), this one is the second of a double press: the toolbar comes up as for any
-    /// press, and the first press's pause or play is put back (`MediaDoublePress`).
+    /// The remote's Play/Pause press, once the hold has failed. A press that lasted the hold's
+    /// minimum is a hold all the same, as if the hold had fired: the hold's timer runs on the main
+    /// thread, and on a busy launch it fired after the press ended (`PlayPauseHold.isHold`,
+    /// docs/bugs/2026-11-15-held-play-pause-read-as-tap.md). Right after a press that went to the
+    /// page's media (a media session command), a tap is the second of a double press: the toolbar
+    /// comes up as for any press, and the first press's pause or play is put back
+    /// (`MediaDoublePress`).
     @objc private func handlePlayPauseTap() {
+        let lasted = playPauseTap.pressDuration
+        if PlayPauseHold.isHold(pressLasted: lasted) {
+            PressLog.note("Play/Pause tap lasted " + String(format: "%.2f", lasted ?? 0) + " s: a hold")
+            performPlayPauseHold()
+            return
+        }
+        if handleReadAloudPlayPause() { return }
         if let first = mediaDoublePress.pressReachedApp(at: CACurrentMediaTime()) {
             Diagnostics.log(.input, "Play/Pause twice over page media, the second to the app: the toolbar")
             mediaSessionTab?.undoMediaSessionCommand(first)
         }
         handlePlayPause()
+    }
+
+    /// Play/Pause while Read Aloud is on in the tab on screen, with nothing over the page but the
+    /// toolbar: it pauses or resumes the reading, as it does a video playing in the page; the second
+    /// of two presses within half a second puts the reading back as it was and takes the Play/Pause
+    /// cycle's next step, as two presses over page media do (`ReadAloudPress`). True when it handled
+    /// the press.
+    private func handleReadAloudPlayPause() -> Bool {
+        guard readAloud.state != .off, let tab = currentTab, readAloud.tab === tab, presentedViewController == nil
+        else { return false }
+        cancelGrab()
+        switch readAloudPress.press(at: CACurrentMediaTime()) {
+        case .toggle:
+            PressLog.note("Play/Pause tap: Read Aloud \(readAloud.state == .reading ? "pauses" : "resumes")")
+            readAloud.toggle()
+        case .undoAndToolbar:
+            PressLog.note("Play/Pause twice over Read Aloud: the toolbar, the reading as it was")
+            readAloud.toggle()
+            stepPlayPauseCycle()
+        }
+        return true
     }
 
     private func stepPlayPauseCycle() {
@@ -1320,7 +1393,14 @@ final class BrowserViewController: UIViewController {
         PressLog.note(
             "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
                 + (isMediaPlaying ? "yes" : "no"))
-        guard gesture.state == .began, presentedViewController == nil else { return }
+        guard gesture.state == .began else { return }
+        performPlayPauseHold()
+    }
+
+    /// What a held Play/Pause does, from the hold or from a press the tap took that lasted as long
+    /// (`handlePlayPausePress`).
+    private func performPlayPauseHold() {
+        guard presentedViewController == nil else { return }
         // The Remote Controls Guide says both cases from the same rule (`ControlsGuide`). The
         // toolbar is not presented, so the media plays on under it.
         if PlayPauseHold.action(isMediaPlaying: isMediaPlaying) == .toolbarOverMedia {
@@ -3104,6 +3184,13 @@ final class BrowserViewController: UIViewController {
         pageMenuController = presentPanel(menu, animated: true)
         toolbarModel.openControl = .pageMenu
         scanPageOffers(for: tab)
+        // A page that built its article since it loaded gets Show Reader now.
+        if !tab.isReaderActive {
+            Task {
+                let was = tab.isReaderable
+                if await tab.checkReaderable() != was, tab === currentTab { refreshMenu() }
+            }
+        }
     }
 
     /// What the page offers that takes asking it (the site's Skip Intro and Next Episode), found
@@ -3224,6 +3311,7 @@ final class BrowserViewController: UIViewController {
         let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
         let fallbackAgent = model?.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
         let agent = model?.preferences.requestAs ?? fallbackAgent ?? settings.userAgentMode
+        let reader = settings.readerAppearance(isPrivate: tab.isPrivate)
         return PageMenuState(
             site: model?.site ?? "",
             isPrivate: tab.isPrivate,
@@ -3231,6 +3319,13 @@ final class BrowserViewController: UIViewController {
                 page: tab.zoom, site: settings.siteZoom(for: tab.url, isPrivate: tab.isPrivate),
                 defaultZoom: settings.defaultZoom),
             isReaderActive: tab.isReaderActive,
+            reader: ReaderOffer.row(isActive: tab.isReaderActive, isReaderable: tab.isReaderable),
+            readAloud: readAloud.tab === tab ? readAloud.state : .off,
+            readerTheme: reader.theme,
+            readerThemeShown: reader.theme.resolved(
+                pageIsDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
+                appearance: BrowserSettings.appearance),
+            readerTextSize: reader.textSize,
             isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             darkChoice: model?.preferences.dark,
             darkFallback: model?.inherited.darkPages(settings: settings.darkPages) ?? settings.darkPages,
@@ -3291,7 +3386,8 @@ final class BrowserViewController: UIViewController {
 
     @discardableResult
     func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
-        let host = UIHostingController(rootView: content)
+        // Bookmarks' tiles can be carried (`TileCarryHost`); on the other panels it changes nothing.
+        let host = TileCarryHost(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
@@ -3536,9 +3632,19 @@ final class BrowserViewController: UIViewController {
                 ))
         case .reader:
             Task {
-                if await !tab.toggleReader() { toast.show(String(localized: "Reader isn't available for this page")) }
+                if tab.isReaderActive {
+                    await tab.hideReader(byViewer: true)
+                } else if await !tab.showReader() {
+                    toast.show(String(localized: "Reader isn't available for this page"))
+                }
                 refreshMenu()
             }
+        case .readAloud:
+            toggleReadAloud(in: tab)
+        case .readerTheme(let theme):
+            var look = settings.readerAppearance(isPrivate: tab.isPrivate)
+            look.theme = theme
+            setReaderAppearance(look, from: tab)
         case .playVideo:
             playPageVideo(in: tab, at: nil)
         case .scrollToTop:
@@ -3567,6 +3673,8 @@ final class BrowserViewController: UIViewController {
                 default: toast.show(String(localized: "Click a text field first"))
                 }
             }
+        case .zoomIn where tab.isReaderActive, .zoomOut where tab.isReaderActive, .zoomReset where tab.isReaderActive:
+            stepReaderTextSize(action, in: tab)
         case .zoomIn:
             if let next = ZoomSteps.step(from: tab.zoom, direction: 1) { tab.applyZoom(next) }
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
@@ -3692,6 +3800,47 @@ final class BrowserViewController: UIViewController {
         if reloads { reloadForSiteChange(tab) }
     }
 
+    // MARK: Reader
+
+    /// Read Aloud's row: starts reading the article on screen, or pauses or resumes it.
+    private func toggleReadAloud(in tab: BrowserTab) {
+        guard readAloud.tab === tab, readAloud.state != .off else {
+            Task {
+                switch await readAloud.start(in: tab) {
+                case .started:
+                    readAloudPress = ReadAloudPress()
+                case .nothingToRead:
+                    toast.show(String(localized: "There's nothing to read on this page"))
+                case .noVoice(let language):
+                    let name = Locale.current.localizedString(forIdentifier: language) ?? language
+                    toast.show(String(localized: "This Apple TV has no voice for \(name)"))
+                }
+            }
+            return
+        }
+        readAloud.toggle()
+    }
+
+    /// The Zoom row while Reader shows: Reader's own text size, larger, smaller or back to 100%,
+    /// for every Reader (private tabs' in memory).
+    private func stepReaderTextSize(_ action: BrowserAction, in tab: BrowserTab) {
+        var look = settings.readerAppearance(isPrivate: tab.isPrivate)
+        switch action {
+        case .zoomIn: look.textSize = ReaderTextSize.step(from: look.textSize, direction: 1) ?? look.textSize
+        case .zoomOut: look.textSize = ReaderTextSize.step(from: look.textSize, direction: -1) ?? look.textSize
+        default: look.textSize = ReaderTextSize.standard
+        }
+        setReaderAppearance(look, from: tab)
+        toast.show(String(localized: "Text Size \(look.textSize)%"))
+    }
+
+    /// Reader's new look or text size, for the tab's kind (normal tabs in the profile, private tabs
+    /// in memory): every Reader of that kind on screen or behind follows.
+    private func setReaderAppearance(_ look: ReaderAppearance, from tab: BrowserTab) {
+        settings.setReaderAppearance(look, isPrivate: tab.isPrivate)
+        for other in tabManager.tabs where other.isPrivate == tab.isPrivate { other.restyleReader() }
+    }
+
     /// Dark in the page menu: Default, Off, On or Automatic for the page's site (This Site > Dark
     /// Pages; in a private tab for private tabs only, in memory), through Website Settings' model.
     /// Every open tab on the site follows at once.
@@ -3700,6 +3849,7 @@ final class BrowserViewController: UIViewController {
         model.set(\.dark, to: choice)
         for other in tabManager.tabs {
             other.applyDarkPages(settings.isDarkPages(for: other.url, isPrivate: other.isPrivate))
+            other.restyleReader()
         }
         let name = settings.darkPages(for: tab.url, isPrivate: tab.isPrivate).localizedName
         toast.show(String(localized: "Dark Pages: \(name)"))
@@ -3714,6 +3864,8 @@ final class BrowserViewController: UIViewController {
         for tab in tabManager.tabs where settings.darkPages(for: tab.url, isPrivate: tab.isPrivate) == .automatic {
             tab.applyDarkPages(settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate))
         }
+        // Reader's Automatic follows the appearance too.
+        for tab in tabManager.tabs { tab.restyleReader() }
         refreshMenu()
     }
 
@@ -4398,6 +4550,8 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {
+        // Reader closed (Hide Reader, Back, a new page): its reading ends with it.
+        if tab === readAloud.tab, !tab.isReaderActive { readAloud.stop() }
         // A tab's newest page reaches the saved session soon, not only when tabs change.
         tabManager.scheduleSave()
         // A New Tab that has a page now is no longer its opener's (`TabOpeners`).

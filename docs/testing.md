@@ -43,7 +43,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, the String Catalog merge driver and the docs lint (unittest, pinned Python) and the reference rule reader (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver and the docs lint (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
@@ -833,7 +833,9 @@ repository's real address is set, or the local one wins.
 
 The server serves a sample userscript (`/userscripts/sample.user.js`, its
 `@require` and its `@updateURL`; `/userscripts/bump` publishes a new
-version), a `@grant none` one (`/userscripts/page.user.js`) and a sample
+version), a `@grant none` one (`/userscripts/page.user.js`), one that grants
+`unsafeWindow` with `GM_xmlhttpRequest` (`/userscripts/unsafe.user.js`, for
+`/userscripts/unsafe`) and a sample
 extension (`/extension/sample.crx`, the same files as `/extension/sample.zip`),
 each built so that what it can and cannot reach shows up in the server log
 as `/beacon?us=…` and `/beacon?ext=…` lines ([`test-pages.md`](test-pages.md),
@@ -841,7 +843,8 @@ rows 20 to 24). Opening an address deep-links straight to the install sheet:
 
 ```bash
 xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8400%2Fextension%2Fsample.crx"
-axe key 40 --udid <sim-udid>    # Install has focus
+axe key 82 --udid <sim-udid>    # Cancel has focus; Up moves to Install
+axe key 40 --udid <sim-udid>    # Select
 ```
 
 For Dark Reader, download its release zip once (outside the repository),
@@ -1782,6 +1785,28 @@ mise run atv -- steps "tap,wait:1,tap:500:500:400,wait:1,swipe:450:500:540:500:3
 With Tap to Click on, only the first `tap` clicks. Launch with
 `-WBLogPresses YES` to read each touch's verdict in the diagnostics log
 (`Touch lifted: tap`, `tooLong`, `moved`, `pressed`, `tooSoon`).
+
+`sleep` puts the Apple TV to sleep and `wake` wakes it, through pyatv's
+power interface (over Companion, the remote's Sleep and Wake commands).
+pyatv does not wait for the TV to get there, so each step then reads the
+attention state the TV reports, as `owner-hold` does, for up to 10 s. It
+prints `the TV is Asleep` (or `Awake`) and exits 1 on anything else. The
+screen saver is not sleep, so a `sleep` that only reaches `Screensaver`
+fails. Device checklist item 66's "(slept)" path is a sleep, a few minutes,
+a wake and a launch:
+
+```bash
+mise run atv -- steps "sleep"
+# a few minutes later
+mise run atv -- steps "wake"
+```
+
+Run them as two commands: whether the TV keeps the Companion connection
+while it sleeps has not been checked. Neither step had been run against the
+TV when it was added (2026-11-15); its logic is tested without one
+(`scripts/touch/test_atv_power.py`, in `mise run test:scripts`). Like every
+TV step, both run inside `devlock run appletv`, and never while the owner
+holds the TV.
 
 With Arrow Buttons on Move Pointer, `key:left` and the others move the
 pointer 18 points per tap; `:hold` holds for 1 s, which moved it 640 to 780

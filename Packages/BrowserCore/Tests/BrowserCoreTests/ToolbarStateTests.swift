@@ -61,12 +61,28 @@ import Testing
         #expect(machine.handle(.back, now: 2) == .address)
         #expect(machine.handle(.back, now: 3) == .page)
         #expect(machine.state == .hidden)
-        // Not while the toolbar is up (Left moves along it), and not on the start page.
+        // Not while the toolbar is up over a page (Left moves along it).
         machine.handle(.playPause(focusInToolbar: false), now: 4)
         #expect(machine.handle(.leftAtEdge, now: 5) == nil)
+    }
+
+    @Test(
+        "On the start page Left from a shelf's first item opens the sidebar beside the toolbar, which stays; Back returns to the toolbar"
+    )
+    func leftAtEdgeOnTheStartPage() {
         var start = ToolbarMachine(hasSidebar: true)
         start.handle(.startPage(true), now: 0)
-        #expect(start.handle(.leftAtEdge, now: 1) == nil)
+        #expect(start.handle(.leftAtEdge, now: 1) == .sidebar)
+        #expect(start.state == .expandedWithSidebar)
+        #expect(start.raisedBy == .startPage, "the toolbar was up already; it stays when the sidebar goes")
+        // A second Left in the open sidebar opens nothing more.
+        #expect(start.handle(.leftAtEdge, now: 2) == nil)
+        #expect(start.handle(.back, now: 3) == .address)
+        #expect(start.state == .expanded)
+        // Without a sidebar there is nothing to open.
+        var plain = ToolbarMachine(hasSidebar: false)
+        plain.handle(.startPage(true), now: 0)
+        #expect(plain.handle(.leftAtEdge, now: 1) == nil)
     }
 
     @Test("A tab chosen in the sidebar closes it: on a page with the toolbar, on the start page to the shelves")

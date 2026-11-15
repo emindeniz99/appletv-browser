@@ -200,12 +200,12 @@ private func records(_ change: BookmarkBatch.Change<LibraryMark>) -> [LibraryMar
             site: "example.com", requestAs: .desktop, dark: .on, pointer: .smartFocus, autoplay: false, popups: .block,
             javaScript: false, minimumFontSize: 14, textSize: 125, boldText: false, hideStickyBars: true, strict: true,
             referrer: .omitted, tabSwitch: .keepPlaying, fullScreen: .site, videoStart: .native, clickThrough: true,
-            redirects: .block)
+            redirects: .block, reader: true)
         let expected: [WebsiteSettingsIndex.Kind: String] = [
             .requestAs: "desktop", .dark: "on", .pointer: "smartFocus", .autoplay: "block", .popups: "block",
             .javaScript: "off", .minimumFontSize: "14", .textSize: "125", .boldText: "off", .hideStickyBars: "on",
             .strict: "on", .referrer: "none", .tabSwitch: "keepPlaying", .fullScreen: "site", .videoStart: "native",
-            .clickThrough: "on", .redirects: "block",
+            .clickThrough: "on", .redirects: "block", .reader: "on",
         ]
         for kind in WebsiteSettingsIndex.Kind.allCases {
             #expect(kind.value(in: record) == expected[kind], "\(kind)")

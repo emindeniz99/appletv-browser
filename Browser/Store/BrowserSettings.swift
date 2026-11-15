@@ -183,6 +183,14 @@ final class BrowserSettings {
             }
         }
     }
+    /// Reader's look and text size (`ReaderAppearance`), for normal tabs; private tabs keep theirs
+    /// in memory (`PrivateSession.readerAppearance`, read through `readerAppearance(isPrivate:)`).
+    var readerTheme: ReaderTheme {
+        didSet { defaults.set(readerTheme.rawValue, forKey: Keys.readerTheme) }
+    }
+    var readerTextSize: Int {
+        didSet { defaults.set(readerTextSize, forKey: Keys.readerTextSize) }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -287,6 +295,8 @@ final class BrowserSettings {
         static let hideNowPlaying = "settings.hideNowPlaying"
         static let trustedClicks = "settings.trustedClicks"
         static let pageHover = "settings.pageHover"
+        static let readerTheme = "settings.readerTheme"
+        static let readerTextSize = "settings.readerTextSize"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -345,6 +355,8 @@ final class BrowserSettings {
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
             Keys.pageHover: true,
+            Keys.readerTheme: ReaderTheme.automatic.rawValue,
+            Keys.readerTextSize: ReaderTextSize.standard,
         ])
         searchEngines = SearchEngines(
             defaultID: defaults.string(forKey: Keys.searchEngine),
@@ -390,9 +402,9 @@ final class BrowserSettings {
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
         pageHover = defaults.bool(forKey: Keys.pageHover)
-        // `bool(forKey:)` also reads a launch argument's "NO", which is a string.
-        hideNowPlaying =
-            defaults.object(forKey: Keys.hideNowPlaying) == nil ? nil : defaults.bool(forKey: Keys.hideNowPlaying)
+        readerTheme = ReaderTheme(rawValue: defaults.string(forKey: Keys.readerTheme) ?? "") ?? .automatic
+        readerTextSize = ReaderTextSize.nearest(defaults.integer(forKey: Keys.readerTextSize))
+        hideNowPlaying = defaults.optionalBool(forKey: Keys.hideNowPlaying)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =
@@ -499,6 +511,8 @@ final class BrowserSettings {
         take(\.hideNowPlaying)
         take(\.trustedClicks)
         take(\.pageHover)
+        take(\.readerTheme)
+        take(\.readerTextSize)
         take(\.siteZooms)
         take(\.sitePreferences)
     }
@@ -652,6 +666,29 @@ final class BrowserSettings {
     /// `BrowserViewController` sets it at launch and on every change of its traits.
     static var appearance: DesignAppearance = .dark
 
+    /// What Reader looks like in a normal tab, or in a private one (`PrivateSession`, which starts
+    /// from the normal tabs' look and keeps its changes in memory).
+    func readerAppearance(isPrivate: Bool) -> ReaderAppearance {
+        if isPrivate, let own = PrivateSession.readerAppearance { return own }
+        return ReaderAppearance(theme: readerTheme, textSize: readerTextSize)
+    }
+
+    /// Changes Reader's look: for normal tabs in the profile's settings, for private tabs in memory only.
+    func setReaderAppearance(_ appearance: ReaderAppearance, isPrivate: Bool) {
+        if isPrivate {
+            PrivateSession.readerAppearance = appearance
+            return
+        }
+        if readerTheme != appearance.theme { readerTheme = appearance.theme }
+        if readerTextSize != appearance.textSize { readerTextSize = appearance.textSize }
+    }
+
+    /// Whether the site's articles open in Reader by themselves (Website Settings' Use Reader
+    /// Automatically); a private tab's choice is in memory.
+    func usesReaderAutomatically(for url: URL?, isPrivate: Bool) -> Bool {
+        sitePreferences(for: url, isPrivate: isPrivate).usesReaderAutomatically
+    }
+
     /// Dark Pages for the page at `url`: This Site's choice, else Dark Pages in Settings.
     func darkPages(for url: URL?, isPrivate: Bool) -> DarkPages {
         sitePreferences(for: url, isPrivate: isPrivate).darkPages(settings: darkPages)
@@ -748,6 +785,29 @@ extension DarkPages {
         case .off: String(localized: "Off")
         case .on: String(localized: "On")
         case .automatic: String(localized: "Automatic")
+        }
+    }
+}
+
+extension ReaderTheme {
+    var localizedName: String {
+        switch self {
+        case .automatic: String(localized: "Automatic")
+        case .light: String(localized: "Light")
+        case .sepia: String(localized: "Sepia")
+        case .grey: String(localized: "Grey")
+        case .dark: String(localized: "Dark")
+        }
+    }
+
+    /// Automatic's symbol is the half-filled circle tvOS draws for Appearance's Automatic, as Dark's is.
+    var systemImage: String {
+        switch self {
+        case .automatic: "circle.lefthalf.filled"
+        case .light: "sun.max"
+        case .sepia: "book"
+        case .grey: "cloud"
+        case .dark: "moon.fill"
         }
     }
 }
