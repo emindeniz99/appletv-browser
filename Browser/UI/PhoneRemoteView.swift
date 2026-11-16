@@ -17,6 +17,11 @@ struct PhoneRemoteView: View {
     let remote: PhoneRemote
     let dismiss: () -> Void
     @State private var confirmingForget = false
+    /// Which of the screen's buttons has focus: Down into their row lands on Done
+    /// (`defaultFocus`), never first on Forget All Phones.
+    @FocusState private var focusedButton: ButtonID?
+
+    private enum ButtonID: Hashable { case done, turnOff, forgetAll }
 
     var body: some View {
         // Titled with the Settings row that opens it (Settings > Phone Remote > Pair a Phone).
@@ -53,16 +58,25 @@ struct PhoneRemoteView: View {
                         }
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
+                                .focused($focusedButton, equals: .done)
                                 .accessibilityIdentifier("phoneRemote.done")
                             // Turn Off deletes nothing, so it is not marked destructive (owner,
                             // 2026-11-08); Forget All's `.destructive` makes the phone show it red.
                             Button("Turn Off") { remote.setOn(false) }
+                                .focused($focusedButton, equals: .turnOff)
                                 .accessibilityIdentifier("phoneRemote.turnOff")
-                            // Destructive, so it asks first, as Settings > Phone Remote does.
+                            // Destructive, so it asks first, as Settings > Phone Remote does. Last,
+                            // as Apple's sheets order a destructive button.
                             Button("Forget All Phones", role: .destructive) { confirmingForget = true }
+                                .focused($focusedButton, equals: .forgetAll)
                                 .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
                         }
                         .font(.body)
+                        // Down from This Network's wide choices came in nearest their middle, on
+                        // Forget All Phones (focus audit, 2026-11-16). The row is one section, and a
+                        // move into it lands on Done, under the choices' leading edge.
+                        .focusSection()
+                        .defaultFocus($focusedButton, .done, priority: .userInitiated)
                     } else {
                         Text("Use your phone as a trackpad and keyboard for this browser.")
                             .font(.headline)

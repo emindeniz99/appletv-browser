@@ -264,3 +264,29 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 4. Pair a Phone: Down from the network choice lands on Done
+
+extension FocusAuditTests {
+    /// Down from This Network landed on Forget All Phones, the destructive button, because it
+    /// lies under the wide choices' middle. Down lands on Done, under their leading edge, and the
+    /// destructive button is the last one reached.
+    @MainActor
+    func testPairAPhoneDownFromTheNetworkLandsOnDone() {
+        let app = launch(page: "/find", arguments: ["-settings.phoneRemote", "NO"])
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Phone Remote")
+        let pair = NSPredicate(
+            format: "hasFocus == true AND (label == 'Pair a Phone' OR label BEGINSWITH 'Pair a Phone,')")
+        XCTAssertTrue(press(.down, app, until: pair, presses: 6), "Phone Remote has no Pair a Phone row")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["phoneRemote.done"].waitForExistence(timeout: 5), "Pair a Phone showed no code")
+        let network = app.buttons["phoneRemote.network.home"].firstMatch
+        moveFocus(app, to: network)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: "phoneRemote.done", "Down from This Network")
+        // Turn Off puts the remote back as the test found it.
+        choose(app, "phoneRemote.turnOff")
+        XCTAssertTrue(app.buttons["Turn On"].waitForExistence(timeout: 5), "Turn Off left the remote on")
+    }
+}
+
