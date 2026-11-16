@@ -744,6 +744,28 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     and the iPhone's remote: whether they show skip buttons and whether
     those move the media. If nothing reaches the page, note what Siri said;
     the simulator could not show how Siri picks its player.
+75. **Website Language and App Language on the TV**
+    ([research](research/2026-11-16-language-settings.md)). In a private
+    tab, test page 16l (`/languages`):
+    - Both on Automatic: every request and `nav-` entry names the TV's
+      language (`en-GB,en;q=0.9` and `en-GB|en-GB` on an English UK TV),
+      and the diagnostics log's launch says `Languages: websites en-GB,
+      menus en`.
+    - Settings > General > Website Language Türkçe, then Quit Web Browser
+      Now: the app goes to the Home screen. Open it again: the tabs are
+      back, 16l says `tr-TR,tr;q=0.9` everywhere, the menus are English,
+      and the log has `Quit Now: everything saved` and no `ended
+      unexpectedly`. This is the check that the TV starts WebKit's
+      processes after the app's launch call, which the simulator could not
+      prove.
+    - Website Language back to Automatic, App Language Türkçe, Quit Now,
+      open again: the menus are Turkish and 16l names the TV's language.
+    - With Apple TV Languages set to English then Türkçe and Website
+      Language on Automatic: note whether 16l ever names a second language
+      (the simulator sent only the first).
+
+    Put both back on Automatic and Quit Now, and the TV's languages as they
+    were.
 
 ## Results
 

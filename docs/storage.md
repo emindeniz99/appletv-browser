@@ -158,6 +158,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | device, `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
+| Website Language and App Language, the TV's and not a profile's, read at launch ([`engine.md`](engine.md#languages)) | device, `settings.websiteLanguage` and `settings.appLanguage`, a language tag each, no key for Automatic; App Language also as `AppleLanguages` in the standard suite, where the system reads it |
 | The update check: Check for Updates, and one JSON value of a few hundred bytes with when it last asked and GitHub last answered, the ETag, the latest release, the retry time, the notice shown and the version skipped; the device's, not per profile and not in iCloud ([`engine.md`](engine.md#updates)) | device, `updates.check` and `updates.state`, in the settings' room |
 | A copy of each profile's keep data (settings, bookmarks, website settings, block lists, add-on records), profiles with a PIN left out | the TV user's iCloud key-value store, under `webbrowser.` ([iCloud](#icloud)); what the copy last agreed on and Sync with iCloud in the device's suite (`icloud.state`, `icloud.sync`) |
 
@@ -960,7 +961,10 @@ install marker (it decides at launch whether every Keychain item of the app
 is an earlier install's, so a damaged suite must never look like a new
 install), the store format numbers ([Migrations](#migrations)), the
 pool simulator's remote port base (`RemotePorts.key`, which `simctl` writes
-from outside) and the probes' throwaway suites (`StorageProbe`). Launch
+from outside), the probes' throwaway suites (`StorageProbe`) and
+`AppleLanguages` when App Language is not Automatic (the system picks the
+app's localization from it at launch; `LanguageSettings` writes it with the
+device's `settings.appLanguage`). Launch
 arguments (the test flags and `-settings.*` overrides) come from the
 argument domain and are never stored. Guest has none of the profile
 suites: its settings are `VolatileDefaults` in memory and its store keeps
