@@ -125,6 +125,8 @@ def index(handler, query):
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
+            ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
+            ("/dark-attack", "A light page that looks for Dark Pages' colour filter rule in every style sheet it can reach"),
             ("/dark-mix", "Dark Pages' hard cases: a dark logo, pictures, inline styles, a canvas, a video, a card styled from another origin without CORS (?cors=1 with it; ?images=N pictures)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
@@ -2954,14 +2956,78 @@ def dark_mix_logo(handler, query):
 
 @route("/dark-state")
 def dark_state(handler, query):
-    # Dark Pages darkens a light page by adding a style element with the id "__wb-dark"
-    # (PageScripts.darkPages); the title reports it, so a UI test reads it from the sidebar's tab.
+    # Dark Pages marks a page it darkens with data-wb-dark="on" on the root (DarkPagesStyle); the
+    # title reports it, so a UI test reads it from the sidebar's tab.
     script = (
-        "<script>function report(){var t='Dark state dark='+(document.getElementById('__wb-dark')?1:0);"
+        "<script>function report(){var t='Dark state dark='+"
+        "(document.documentElement.getAttribute('data-wb-dark')==='on'?1:0);"
         "if(document.title!==t){document.title=t;}}report();"
-        "new MutationObserver(report).observe(document.documentElement,{childList:true,subtree:true});</script>"
+        "new MutationObserver(report).observe(document.documentElement,{attributes:true});</script>"
     )
     return page("Dark state", "<p>A white page with dark text.</p>" + script)
+
+
+@route("/dark-sample")
+def dark_sample(handler, query):
+    # Large blocks at fixed places on the screen, for a UI test to sample from a screenshot
+    # (DarkPagesTests): from the left, a column of text in the default colour (full blocks, so it
+    # is solid), a black box, a pale yellow picture, the same picture inside an open shadow root,
+    # and a box whose inline `background:` shorthand holds the picture (a picture from a style
+    # sheet cannot be told apart by the fallback's inversion, so it is not here). The page sets no
+    # background or text colour of its own, so the browser's defaults are what Dark Pages darkens.
+    # ?own=1 gives the page its own dark theme by prefers-color-scheme.
+    own = query.get("own", [""])[0] == "1"
+    picture = "/dark-sample/picture.png"
+    style = (
+        "html,body{margin:0}"
+        ".b{position:fixed;top:30vh;height:40vh;width:14vw;overflow:hidden}"
+        "#text{left:8vw;font-size:40vh;line-height:40vh;white-space:nowrap}"
+        "#ink{left:26vw;background:#111}"
+        "#photo,#shadow,#shorthand{display:block}"
+        "#photo{left:44vw}#shadow{left:62vw}#shorthand{left:80vw}"
+    )
+    if own:
+        style += (
+            ":root{color-scheme:light dark}"
+            "@media (prefers-color-scheme: dark){body{background:#101010;color:#eee}#ink{background:#eee}}"
+        )
+    body = (
+        f"<!doctype html><html><head><meta charset=utf-8><title>Dark sample</title><style>{style}</style></head><body>"
+        '<div id=text class=b>\u2588\u2588\u2588</div><div id=ink class=b></div>'
+        f'<img id=photo class=b src="{picture}" alt=""><div id=shadow class=b></div><div id=shorthand class=b style="background:url({picture}) center/cover"></div>'
+        "<script>var r=document.getElementById('shadow').attachShadow({mode:'open'});"
+        f"r.innerHTML='<img src=\"{picture}\" style=\"width:100%;height:100%;display:block\">';</script>"
+        "</body></html>"
+    )
+    return body
+
+
+@route("/dark-sample/picture.png")
+def dark_sample_picture(handler, query):
+    # A pale yellow picture: inverted and not turned back, it would come out dark.
+    return handler.send(200, png(64, (255, 225, 140), (255, 225, 140)), "image/png")
+
+
+@route("/dark-attack")
+def dark_attack(handler, query):
+    # A page that looks for Dark Pages' colour filter rule wherever a page can read style: every
+    # style sheet it can reach (document.styleSheets, adoptedStyleSheets, style elements' text)
+    # and reports to /dark-attack/state whether one holds "apple-color-filter" (`rule`), what the
+    # root carries (`attr`), and whether it is a light page (`light`, so the test knows Dark Pages
+    # had something to do). DarkPagesTests reads it.
+    script = (
+        "<script>function scan(){var found=0;"
+        "function look(sheet){try{var rules=sheet.cssRules;for(var i=0;i<rules.length;i++){"
+        "if(rules[i].cssText.indexOf('apple-color-filter')>=0){found=1;}}}catch(e){}}"
+        "for(var i=0;i<document.styleSheets.length;i++){look(document.styleSheets[i]);}"
+        "(document.adoptedStyleSheets||[]).forEach(look);"
+        "document.querySelectorAll('style').forEach(function(s){if(s.textContent.indexOf('apple-color-filter')>=0){found=1;}});"
+        "var r=document.documentElement;"
+        "fetch('/dark-attack/report?rule='+found+'&attr='+encodeURIComponent(r.getAttribute('data-wb-dark')||'')+"
+        "'&light=1');}"
+        "window.addEventListener('load',function(){setTimeout(scan,500);setTimeout(scan,2500);});</script>"
+    )
+    return page("Dark attack", "<p>A light page that looks for Dark Pages' rule.</p>" + script)
 
 
 # The sample userscript's version; /userscripts/bump raises it, for Check for Updates.
@@ -4953,6 +5019,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("picker-attack", None)
             return self.send(200, json.dumps(STATE.get("picker-attack", [])), "application/json")
+        if url.path == "/dark-attack/report":
+            STATE.setdefault("dark-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/dark-attack/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("dark-attack", None)
+            return self.send(200, json.dumps(STATE.get("dark-attack", [])), "application/json")
         if url.path == "/typed-leak/report":
             STATE.setdefault("typed-leak", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

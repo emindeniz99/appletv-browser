@@ -329,6 +329,26 @@ Record the tvOS build (Settings > General > About) with every result.
     sign-in prompt are solid.
 24. **Turkish.** Set the TV's language to Türkçe and relaunch: the menu,
     Settings, toasts and the start page are Turkish; switch back.
+24a. **Dark Pages uses the colour filter.** In a private tab with Dark
+    Pages On for it, open test page 13l (`/dark-mix`): the page is dark
+    grey with light text, the pictures and the video keep their colours,
+    and the white card from the other origin is dark. No `engine` line in
+    the diagnostics log names `WebKitColorFilterSwitch`. A line naming it,
+    or a black page with pictures in shifted colours, means the TV has no
+    colour filter and Dark Pages inverts instead
+    ([`engine.md`](engine.md#dark-pages)). Set the site back to Default.
+24b. **Dark Pages while scrolling.** Test page 11 (`/heavy`) and a long
+    Wikipedia article, Dark Pages Off, then On: scroll with the arrows and
+    compare the page's own "Longest frame" line and how smooth it looks.
+24c. **Dark Pages' memory.** Open `/dark-mix?images=40` and a large news
+    site with Dark Pages Off, then On, a few minutes each: no "Web content
+    process ended" line in the log with it On that Off did not have.
+24d. **Dark Pages on a slow page.** Over the network, open
+    `/dark-mix?slow=4` and a news site with Dark Pages On: the page is never
+    drawn light before it turns dark. A plain white screen before anything
+    of the page is drawn is the web view's own background
+    ([`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md#measured)),
+    not Dark Pages.
 
 ## Privacy
 
