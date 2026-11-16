@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Translation probe</title>
+<style>
+  body { font: 28px/1.4 -apple-system, sans-serif; margin: 40px; background: #fff; color: #111; }
+  pre { white-space: pre-wrap; font-size: 20px; }
+</style>
+<h1>Translation probe</h1>
+<p id="state">starting</p>
+<pre id="out"></pre>
+<script>
+// /probe/?engine=bergamot&pair=entr
+// /probe/?engine=opusmt&pair=tren&model=Xenova/opus-mt-tc-big-tr-en&threads=1
+// The worker's marks and result go to the server (POST /result), which
+// writes them to results.jsonl next to the memory samples.
+const q = new URLSearchParams(location.search);
+const engine = q.get("engine") || "bergamot";
+const pair = q.get("pair") || "entr";
+const state = document.getElementById("state");
+const out = document.getElementById("out");
+const send = (o) => fetch("/result", { method: "POST", body: JSON.stringify({ run: q.get("run"), ...o }) });
+const w = engine === "bergamot"
+  ? new Worker("/probe/bergamot-worker.js")
+  : new Worker("/probe/opusmt-worker.mjs", { type: "module" });
+w.onerror = (e) => { state.textContent = "worker error: " + e.message; send({ error: e.message }); };
+w.onmessage = ({ data }) => {
+  if (data.mark) { state.textContent = data.mark; send(data); }
+  if (data.log) send(data);
+  if (data.result) {
+    state.textContent = data.result.ok ? "done" : "failed";
+    out.textContent = JSON.stringify(data.result, null, 1);
+    send(data);
+  }
+};
+w.postMessage({ pair, model: q.get("model"), threads: Number(q.get("threads") || 1), pause: Number(q.get("pause") || 0),
+  prefix: q.get("prefix") || "", dtype: q.get("dtype") || "q8", lib: q.get("lib") || "4" });
+</script>
