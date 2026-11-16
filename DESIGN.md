@@ -1037,8 +1037,15 @@ Top to bottom:
   (arithmetic on 960 pt of safe height; one fewer since Save for Later
   joined the pinned rows, 2026-11-15). A row cut off at the pinned block
   says the list scrolls.
-- **Focus lands on the current tab's row**, and VoiceOver starts there
-  too (`accessibilityDefaultFocus`). It carries the accent wash while focus
+- **Focus lands on the current tab's row** when the Sidebar button,
+  Play/Pause or a Left at a page's leading edge opens it, and VoiceOver
+  starts there too (`accessibilityDefaultFocus`). A Left from the toolbar
+  or the start page lands on the row nearest, by height, to the control it
+  came from, as tvOS moves focus toward where you pressed (owner,
+  2026-11-16; `SidebarEntry`): from the toolbar the top row, from a tile
+  the row at its height. It lands there at once, with no stop on another
+  row: landing on the current tab's row in the middle read as a jump.
+- **The current tab's row carries the accent wash** while focus
   is elsewhere; focused, it has the focus look alone: the wash under the
   system's platter tinted it pale blue (design check of stage 6b).
 - **At the accessibility text sizes** the rows grow with their line, and
@@ -1075,12 +1082,14 @@ Top to bottom:
   on the TV in stage 7.
 - **On the start page too** (owner, 2026-11-15): Left from a shelf's
   first item, or wherever Left has nowhere else to go, opens the sidebar
-  beside the toolbar, which stays. While a favourite is carried (Edit in
+  beside the toolbar, which stays, with focus on the row at that item's
+  height (owner, 2026-11-16). While a favourite is carried (Edit in
   place), Left carries it and never opens the sidebar.
 - **From the toolbar too** (owner, 2026-11-15): Left again from the
   toolbar's first control (Sidebar), pressed or swiped, opens the sidebar
-  beside the toolbar, over a page and on the start page. Back from it
-  returns to the toolbar.
+  beside the toolbar, over a page and on the start page, with focus on its
+  top row, which sits on the toolbar's line (owner, 2026-11-16). Back from
+  it returns to the toolbar.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1378,7 +1387,8 @@ Where focus starts, and where it returns:
 | A page finishes opening | The page: smart focus's highlight, or the pointer |
 | The toolbar expands on a page | The address |
 | Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
-| The sidebar opens | The current tab's row |
+| The sidebar opens (Sidebar button, Play/Pause, Left at a page's edge) | The current tab's row |
+| Left opens the sidebar from the toolbar or the start page | The row nearest, by height, to the control it came from: from the toolbar the top row |
 | Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |

@@ -71,6 +71,39 @@ import Testing
         #expect(none.focus == .tab(a))
     }
 
+    /// The sidebar as it lies with a second profile (66 pt rows from y 72, as the simulator draws
+    /// it): the profile row, the switch's two segments, New Tab, two tab rows, Settings at the foot.
+    private static let entryRows: [SidebarEntry.Row] = [
+        .init(minY: 72, maxY: 138, maxX: 660),  // 0 profile
+        .init(minY: 162, maxY: 216, maxX: 370),  // 1 "2 Tabs"
+        .init(minY: 162, maxY: 216, maxX: 640),  // 2 "Private"
+        .init(minY: 240, maxY: 306, maxX: 660),  // 3 New Tab
+        .init(minY: 320, maxY: 386, maxX: 660),  // 4 first tab
+        .init(minY: 400, maxY: 466, maxX: 660),  // 5 second tab, the current one
+        .init(minY: 954, maxY: 1020, maxX: 660),  // 6 Settings
+    ]
+
+    @Test("Left from the toolbar lands on the top row, not on the current tab's row in the middle")
+    func leftFromTheToolbarLandsOnTheTopRow() {
+        // The toolbar's controls are 66 pt from y 72: their middle is 105.
+        #expect(SidebarEntry.nearest(to: 105, among: Self.entryRows) == 0)
+    }
+
+    @Test("Left from a tile lands on the row at the tile's height")
+    func leftFromATileLandsAtItsHeight() {
+        #expect(SidebarEntry.nearest(to: 350, among: Self.entryRows) == 4)
+        #expect(SidebarEntry.nearest(to: 440, among: Self.entryRows) == 5)
+        // Far below the tab rows, the pinned row there, not the last tab.
+        #expect(SidebarEntry.nearest(to: 1000, among: Self.entryRows) == 6)
+    }
+
+    @Test("Of the switch's two segments, a Left from the right lands on the trailing one, the nearer")
+    func switchSegmentsTieToTheTrailingOne() {
+        #expect(SidebarEntry.nearest(to: 189, among: Self.entryRows) == 2)
+        #expect(SidebarEntry.nearest(to: 189, among: Array(Self.entryRows.reversed())) == 4)
+        #expect(SidebarEntry.nearest(to: 189, among: []) == nil)
+    }
+
     @Test("After a close focus goes to the next row, the last when it was last, New Tab when none is left")
     func focusAfterClose() {
         // a, c, e: closing c (index 1) leaves a, e; focus goes to e, the row that took its place.

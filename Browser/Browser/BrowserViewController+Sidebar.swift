@@ -106,7 +106,36 @@ extension BrowserViewController {
                 if action == .tabs { presentAllTabs() } else { run(action) }
             },
             onSave: { [weak self] title, url in self?.saveForLater(title: title, url: url) },
-            onBack: { [weak self] in self?.handleToolbar(.back) })
+            onBack: { [weak self] in self?.handleToolbar(.back) },
+            focusesOpeningRow: sidebarEntryHeight == nil)
+    }
+
+    /// The open sidebar's row nearest, by height, to `height` (`SidebarEntry`): of the rows that take
+    /// focus, each at least half on screen, the list cells and the switch's segments alike. A Left
+    /// from the toolbar lands on the top row this way, and from a start page tile on the row at its
+    /// height (owner, 2026-11-16).
+    func sidebarRow(nearestTo height: CGFloat) -> UIFocusItem? {
+        guard let host = sidebarHost else { return nil }
+        var rows: [(item: UIFocusItem, frame: CGRect)] = []
+        var seen = Set<ObjectIdentifier>()
+        // A list is a container of its own, its cells inside it: look in each, within what shows.
+        func collect(in container: UIFocusItemContainer, visible: CGRect) {
+            for item in container.focusItems(in: view.convert(visible, to: container.coordinateSpace)) {
+                guard seen.insert(ObjectIdentifier(item)).inserted, let frame = frame(of: item) else { continue }
+                let shown = frame.intersection(visible)
+                guard !shown.isNull, shown.height >= frame.height / 2 else { continue }
+                if item.canBecomeFocused {
+                    rows.append((item, frame))
+                } else if let inner = item.focusItemContainer, inner !== container {
+                    collect(in: inner, visible: shown)
+                }
+            }
+        }
+        collect(in: host.view, visible: host.view.convert(host.view.bounds, to: view))
+        let entries = rows.map {
+            SidebarEntry.Row(minY: $0.frame.minY, maxY: $0.frame.maxY, maxX: $0.frame.maxX)
+        }
+        return SidebarEntry.nearest(to: height, among: entries).map { rows[$0].item }
     }
 
     // MARK: Share

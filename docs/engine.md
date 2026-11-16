@@ -2154,6 +2154,13 @@ History and Settings pinned at the bottom.
   ([bug](bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md)): the list
   scrolls to the current row first (`ScrollViewReader`), then focus moves to
   it, as All Tabs does; `SidebarTests` checks it with 20 tabs on both sides.
+  A Left from the toolbar or a start page tile instead lands on the row
+  nearest, by height, to where it came from (owner, 2026-11-16): the
+  browser finds the rows that take focus and show
+  (`BrowserViewController.sidebarRow(nearestTo:)`, the rule in
+  `SidebarEntry`) and makes that row its preferred focus for the one update
+  that opens the sidebar, and the sidebar moves focus nowhere itself, so
+  focus lands once. `SidebarTests` samples focus right after the press.
   After a close it goes
   to the row that took the tab's place, the last row when it was last, and
   New Tab when the side is empty (`SidebarRows.focusAfterClose`); the

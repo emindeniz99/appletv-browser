@@ -119,6 +119,12 @@ final class BrowserViewController: UIViewController {
     var sidebarHost: UIHostingController<SidebarView>?
     /// For one focus update: the sidebar, as it opens.
     var prefersSidebarFocus = false
+    /// While a Left press opens the sidebar: the middle, on screen, of the control it came from
+    /// (the toolbar's leading control, a start page tile). Focus lands on the row nearest to it
+    /// (`SidebarEntry`); nil opens on the current tab's row.
+    var sidebarEntryHeight: CGFloat?
+    /// For one focus update: the row that height chose.
+    weak var sidebarEntryRow: UIFocusItem?
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
@@ -647,24 +653,32 @@ final class BrowserViewController: UIViewController {
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
         startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
-        // Left from a shelf's first item reached the strip at the leading edge: the sidebar.
+        // Left from a shelf's first item reached the strip at the leading edge: the sidebar, focus
+        // on the row at that item's height (`SidebarEntry`).
         if context.nextFocusedItem === startPageLeftCatcher {
+            let entryHeight = context.previouslyFocusedItem.flatMap { frame(of: $0) }?.midY
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.sidebarEntryHeight = entryHeight
                 self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                self.sidebarEntryHeight = nil
             }
         }
         // The strip before the toolbar only while focus is in it and the sidebar is closed.
         toolbarLeftCatcher.isActive =
             toolbar.state == .expanded && presentedViewController == nil
             && (context.nextFocusedItem.map { Self.environment($0, isInside: toolbarHost.view) } ?? false)
-        // Left from the toolbar's leading control reached the strip before it: the sidebar.
+        // Left from the toolbar's leading control reached the strip before it: the sidebar, focus
+        // on its top row, level with the control.
         if context.nextFocusedItem === toolbarLeftCatcher {
+            let entryHeight = context.previouslyFocusedItem.flatMap { frame(of: $0) }?.midY
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the toolbar's leading control: the sidebar")
+                self.sidebarEntryHeight = entryHeight
                 self.handleToolbar(.leftAtToolbarStart)
+                self.sidebarEntryHeight = nil
             }
         }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
@@ -700,7 +714,7 @@ final class BrowserViewController: UIViewController {
     /// then the toolbar when it has no shelf (DESIGN.md: a new tab starts on the first item of the
     /// first shelf, with none on the address); the error screen; else the page's surface.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebar.view] }
+        if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebarEntryRow ?? sidebar.view] }
         if toolbar.state == .expandedWithSidebar, let sidebar = sidebarHost {
             return [sidebar.view, toolbarHost.view]
         }
@@ -771,7 +785,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// A focus item's frame in the browser's view; SwiftUI's items are not views.
-    private func frame(of item: UIFocusItem) -> CGRect? {
+    func frame(of item: UIFocusItem) -> CGRect? {
         if let itemView = item as? UIView { return itemView.convert(itemView.bounds, to: view) }
         return item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace.convert(item.frame, to: view)
     }
@@ -3370,10 +3384,20 @@ final class BrowserViewController: UIViewController {
             // made before then put focus on the toolbar beside it (simulator, 2026-11-15).
             sidebarHost?.view.layoutIfNeeded()
             prefersSidebarFocus = true
+            // Opened by a Left: the row nearest, by height, to where the press came from, found
+            // once the list has laid out its scroll to the current tab.
+            let entryHeight = sidebarEntryHeight
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                defer { prefersSidebarFocus = false }
+                defer {
+                    prefersSidebarFocus = false
+                    sidebarEntryRow = nil
+                }
                 guard toolbar.state == .expandedWithSidebar else { return }
+                if let entryHeight {
+                    sidebarHost?.view.layoutIfNeeded()
+                    sidebarEntryRow = sidebarRow(nearestTo: entryHeight)
+                }
                 setNeedsFocusUpdate()
                 updateFocusIfNeeded()
             }

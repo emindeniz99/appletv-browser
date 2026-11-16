@@ -719,6 +719,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Up from All test pages: note how long the highlight takes to reach
     Quit, then Up and Select (the title reads `clicked=High Scores`). Turn
     the setting off again.
+73. **Where Left lands in the sidebar.** With a few private tabs open,
+    raise the toolbar and press Left along it to Sidebar, then Left
+    once more: focus lands on the sidebar's top row (the profile row, or
+    the switch with one profile), level with the toolbar, and stops on no
+    other row first. On the start page, Left from the first tile of each
+    shelf: focus lands on the row at that tile's height. Note whether that
+    feels like the TV app's sidebar, and whether Select on the Sidebar
+    button, which still opens on the current tab's row, now feels out of
+    step with it.
 
 ## Results
 

@@ -62,6 +62,41 @@ public enum SidebarRows {
     }
 }
 
+/// Where focus lands when a Left press opens the sidebar (owner, 2026-11-16): on the row nearest, by
+/// height, to the control the press came from, as tvOS's focus engine moves toward where you
+/// pressed. From the toolbar, at the top of the screen, that is the top row; from a start page
+/// tile, the row at the tile's height. The current tab's row in the middle was a jump. Select on
+/// the toolbar's Sidebar button and the Play/Pause cycle still open on the current tab's row
+/// (`SidebarRows.opening`).
+public enum SidebarEntry {
+    /// A row that takes focus, as it lies on screen: its top, its bottom and its trailing edge.
+    public struct Row: Equatable, Sendable {
+        public let minY: Double
+        public let maxY: Double
+        public let maxX: Double
+
+        public init(minY: Double, maxY: Double, maxX: Double) {
+            self.minY = minY
+            self.maxY = maxY
+            self.maxX = maxX
+        }
+
+        var midY: Double { (minY + maxY) / 2 }
+    }
+
+    /// The index of the row in `rows` whose middle is nearest to `height`, the middle of the control
+    /// the press came from. Of two at the same height (the switch's segments) the trailing one wins:
+    /// it is the nearer one to a Left coming from the right. Nil when there is none.
+    public static func nearest(to height: Double, among rows: [Row]) -> Int? {
+        rows.indices.min { a, b in
+            let da = abs(rows[a].midY - height)
+            let db = abs(rows[b].midY - height)
+            if abs(da - db) > 0.5 { return da < db }
+            return rows[a].maxX > rows[b].maxX
+        }
+    }
+}
+
 /// The sidebar's two widths (DESIGN.md, Layout): the wide one by default, the narrow one to compare
 /// on the TV in stage 7. In both the panel sits a gutter in from the screen's leading edge, and its
 /// content starts on the safe area.
