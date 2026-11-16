@@ -37,7 +37,8 @@ extension PageFunctions {
           var el = doc.elementFromPoint(x, y), s = 1, ox = 0, oy = 0;
           var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;
           for (var depth = 0; el && depth < 16; depth++) {
-            var tag = (el.tagName || '').toUpperCase();
+            // A form control named `tagName` replaces the property on its form with the control.
+            var tag = (typeof el.tagName === 'string' ? el.tagName : '').toUpperCase();
             var root = el.shadowRoot;
             if (root && root.elementFromPoint && (tag.indexOf('-') > 0 || hosts.test(tag))) {
               var inner = root.elementFromPoint(x, y);

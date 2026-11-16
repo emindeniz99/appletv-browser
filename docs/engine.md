@@ -4095,8 +4095,10 @@ This Site > Hide an Element (the menu's LIBRARY and PAGE rows already have
 eight buttons each) starts the picker: the element under the pointer gets
 a red outline, Up selects its parent (never `body`), Down goes back toward
 the element first pointed at, a click asks, Menu stops. The scripts
-(`ElementPicker`) run in the client world, so the page cannot read or steer
-the selection. The selector is the shortest path from the element up that
+(`ElementPicker`) run in the main frame's client world, so the page cannot
+read or change the picker's state or its answer
+([what a page can do to the picker](#what-a-page-can-do-to-the-picker)).
+The selector is the shortest path from the element up that
 matches only it, at most six parts, using an id or classes unless they look
 generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `:nth-of-type`. An element inside a frame counts as its frame. The rule
@@ -4138,6 +4140,82 @@ offers), and a modal `<dialog>`, whose `::backdrop` and box sit in the top
 layer above the picker's outline; hiding the dialog with `display: none`
 would also leave it modal, the rest of the page inert. Clear Overlays
 handles both.
+
+#### What a page can do to the picker
+
+Checked on 2026-11-16 because of uBlock Origin's advisory
+[GHSA-cmqw-9r2w-6wv2](https://github.com/gorhill/uBlock/security/advisories/GHSA-cmqw-9r2w-6wv2)
+([write-up](https://iter.ca/post/ubo-uxss/)): on Firefox a page learned
+the extension's address, sent the element picker forged `postMessage`
+messages, and got a line break into the filter the picker wrote, so one
+filter became two and the second ran script on other sites. Step by step
+here, tried with the test server's `/picker-attack`
+([`test-pages.md`](test-pages.md), row 12c):
+
+- **Messages.** The picker has no message handler and listens to no
+  `message` event. The app runs each of its scripts with
+  `evaluateJavaScript` in the main frame's client world and reads the
+  value that call returns (`BrowserTab.evaluatePicker`). A page has
+  nothing to post to: its forged messages and its own `__wbPicker`,
+  `CSS.escape` and `querySelectorAll` are never read. In a WebKit without
+  the client world the picker does not start; it used to fall back to the
+  page's own world, where the page could have written the whole answer.
+- **The text of the rule.** The page writes every name the selector is
+  made of. The tag, the id and each class go through `CSS.escape` (a line
+  break becomes `\a `, a comma `\,`), read through the element's
+  prototype, so a form control named `id` or `tagName` cannot stand in for
+  them. The app then checks the answer itself (`ElementPicker.isSelector`):
+  one line, at most six parts joined by ` > `, each `#id` or
+  `tag.class:nth-of-type(n)`, names made of letters, digits, `_`, `-`,
+  characters past ASCII and CSS escapes. A comma, a brace, `@`, `;`, a
+  quote, a bracket, `##`, `+js(`, a line break (`\n`, `\r`, form feed,
+  U+0085, U+2028, U+2029) or an invisible format character refuses the
+  answer whole, and no question is asked. The same check runs when a rule
+  is kept (`SiteStyleRules.add`) and again when the style sheet is made
+  (`styleSheetRules`), so a rule from a backup file or kept before the
+  check reaches no page unless it is one plain selector. The check allows
+  only what the picker writes, so an attribute selector
+  (`a[href*="ad"]`), `:has()` or a descendant space is refused for a
+  hidden element. Nothing the user could do is lost: no screen takes a
+  hidden element's selector as typed text, My Filters' cosmetic rules
+  (`example.com##a[href*="ad"]`) go through the list converter and are not
+  touched by this check, and a site's own CSS (Settings > General >
+  Userscripts, the phone's Add-ons) is still any style sheet. Before this, the
+  tag went in as written, so an element named `x,*` gave the rule `x,*`
+  and hid the whole site, and the app refused only `{` and `}`
+  (docs/bugs/2026-11-16-picker-selector-from-page.md).
+- **Which site the rule is for.** The answer carries the address of the
+  document the picker read (`location.href` in the client world), and the
+  rule is kept only when the tab's address is on that site
+  (`Selection.site(inTabAt:)`). The tab's address alone is not enough: it
+  moves to a load's target before the new document is there, so a page
+  under the picker could start a slow load of another site and have its
+  own element kept as a rule for that site
+  (docs/bugs/2026-11-16-picker-rule-for-pending-site.md).
+- **What the rule can do.** A hidden element is never a line of My
+  Filters and never reaches the list converter: it is one selector with
+  `{ display: none !important; }` after it, in the site rules' style
+  sheet. It cannot be a scriptlet, a network rule or an exception, so the
+  trusted-rules question does not arise. Nothing a page writes reaches My
+  Filters: its only writers are the TV's keyboard and
+  a paired phone, whose `trusted-` rules wait for the TV's question.
+  Allow This Website on the blocked page flips the site's blocking switch
+  by host and writes no rule text.
+- **The question.** The label is the page's text, so it is cut to one
+  line of 100 characters; it cannot push the selector or the site's name
+  out of the alert.
+- **What a page can still do.** It shares the DOM with the client world,
+  so it can see the picker's red outline (a `div` under `html`) and the
+  style element that holds its site's rules, read that element's text
+  (its own site's selectors and CSS, nobody else's), and remove it, which
+  shows the hidden elements again
+  ([`privacy.md`](privacy.md#what-a-page-can-see-of-hidden-elements);
+  docs/bugs/2026-11-16-page-sees-site-rules-style.md). It can also change
+  its own markup while the picker is up; that changes only a rule for its
+  own site, and the question shows the selector.
+
+Tests: `SiteStyleRulesTests` (the selectors the picker writes, 41 that
+are refused, a stored rule that is not injected, the label, the site).
 
 ### Clear Overlays
 

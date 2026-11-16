@@ -315,6 +315,29 @@ a backup from the phone, a copy between profiles, and iCloud
   `no-cache` headers) when its lists change, and its notice's settings button
   opens AdGuard's options page in a tab.
 
+### What a page can see of hidden elements
+
+Checked on 2026-11-16 after uBlock Origin's advisory
+[GHSA-cmqw-9r2w-6wv2](https://github.com/gorhill/uBlock/security/advisories/GHSA-cmqw-9r2w-6wv2),
+where a page drove the extension's element picker and got a rule of its
+own choosing kept ([`engine.md`](engine.md#what-a-page-can-do-to-the-picker)
+has every step and what holds here).
+
+- A page cannot tell that Hide an Element exists until it is used on that
+  page: the picker's scripts are not in the page until then, they run in
+  WebKit's client world, and they have no message handler and no name in
+  the page's world.
+- While the picker is up, the page can see its red outline, a `div`
+  added under `html`. After Hide, and on later visits, it can see a
+  `style` element marked `data-wb-site-rules` with its own site's hidden
+  selectors and CSS, and it can remove it. So a site can learn that this
+  browser hides something on it and what, and can show it again. It
+  learns nothing about another site's rules
+  (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
+- A page cannot choose what the rule says beyond one plain selector for
+  its own site, cannot have a rule kept for another site, and cannot put
+  anything into My Filters.
+
 ## What stays on the TV
 
 | What | Where | Cleared by |

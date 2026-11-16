@@ -1735,7 +1735,7 @@ final class BrowserViewController: UIViewController {
                 toast.show(String(localized: "Hide an Element stopped"))
                 return true
             case .upArrow, .downArrow:
-                Task { _ = await tab.evaluateIsolated(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
+                Task { _ = await tab.evaluatePicker(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
                 return true
             default:
                 break
@@ -3038,7 +3038,7 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab, let webView = tab.webView else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         if isPicking {
-            Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
+            Task { _ = await tab.evaluatePicker(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
         }
         hoverTask = Task { [weak self] in
             let result = await tab.evaluatePointer(
@@ -4870,6 +4870,12 @@ final class BrowserViewController: UIViewController {
     /// Starts the picker on the page on screen, in Cursor mode.
     private func startElementPicker() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
+        // The picker's scripts run only in the client world, where the page cannot write their
+        // answer (`BrowserTab.evaluatePicker`); a WebKit without it has no picker.
+        guard WebKitRuntime.contentWorld?.defaultClientWorld != nil else {
+            toast.show(String(localized: "That element can't be hidden with a rule"))
+            return
+        }
         // The picker takes the page: the toolbar that led to it (page menu, Website Settings) goes
         // down, or the pointer stays hidden under it and every move goes to the toolbar
         // (docs/bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md).
@@ -4884,16 +4890,16 @@ final class BrowserViewController: UIViewController {
     private func stopElementPicker(in tab: BrowserTab? = nil) {
         isPicking = false
         guard let tab = tab ?? currentTab else { return }
-        Task { _ = await tab.evaluateIsolated(ElementPicker.stop) }
+        Task { _ = await tab.evaluatePicker(ElementPicker.stop) }
     }
 
     /// Click while picking: asks before keeping the rule; Cancel goes on picking.
     private func confirmPickedElement(in tab: BrowserTab) {
         Task { [weak self] in
-            let answer = await tab.evaluateIsolated(ElementPicker.selection)
+            let answer = await tab.evaluatePicker(ElementPicker.selection)
             guard let self else { return }
-            guard let selection = ElementPicker.Selection(json: answer), let url = tab.url,
-                let site = BlockingOffSites.site(of: url), tab === self.currentTab, self.isPicking
+            guard let selection = ElementPicker.Selection(json: answer),
+                let site = selection.site(inTabAt: tab.url), tab === self.currentTab, self.isPicking
             else {
                 self.toast.show(String(localized: "Point at an element first"))
                 return
@@ -4925,7 +4931,7 @@ final class BrowserViewController: UIViewController {
         {
         case .added, .exists:
             stopElementPicker(in: tab)
-            tab.runIsolated(ElementPicker.hideNow(selection.selector))
+            Task { _ = await tab.evaluatePicker(ElementPicker.hideNow(selection.selector)) }
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(
