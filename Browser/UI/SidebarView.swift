@@ -322,8 +322,26 @@ struct SidebarView: View {
         .focusSection()
         .defaultFocus($focus, openingFocus)
         .accessibilityDefaultFocus($spokenFocus, openingFocus)
+        // Room under the last row for the focused platter's shadow, down to the divider, so the rows
+        // stay where they are, and the shadow fades out over that room: the list cut it off in a
+        // hard band at the pinned block, plain to see in Light (design review, 2026-11-16).
+        .contentMargins(.bottom, Self.shadowRoom, for: .scrollContent)
         .frame(maxHeight: .infinity)
+        .mask {
+            // A mask reads only alpha: any opaque colour.
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(
+                    colors: [Theme.color(.primary), Theme.color(.primary).opacity(0)], startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: Self.shadowRoom)
+            }
+        }
+        .padding(.bottom, -Self.shadowRoom)
     }
+
+    private static var shadowRoom: CGFloat { CGFloat(SpacingToken.md.value) }
 
     private func tabRow(_ tab: BrowserTab) -> some View {
         let isLifted = moving?.id == tab.id
