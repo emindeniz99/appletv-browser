@@ -1,0 +1,106 @@
+//
+//  Languages.swift
+//  BrowserCore
+//
+//  Settings > General's Website Language and App Language, which do not affect each other
+//  (docs/research/2026-11-16-language-settings.md). WebKit tells sites the languages it is given at
+//  engine load (`WKContextConfigurationSetOverrideLanguages`), and only the first of them, so
+//  Website Language is one language. The app's menus follow the app's `AppleLanguages`. Both are
+//  read when the browser opens, so a change takes effect at the next launch; until then Settings
+//  offers to quit (`Languages.needsRelaunch`).
+//
+
+import Foundation
+
+/// The language websites are told: the TV's, or one the user picks.
+public enum WebsiteLanguage: Hashable, Sendable {
+    /// The TV's languages (Settings > General > Apple TV Languages), first one first.
+    case automatic
+    /// A language tag from `choices`.
+    case language(String)
+
+    /// The languages Settings offers, the app's own two first. Their names come from the system
+    /// (`Locale.localizedString(forIdentifier:)`), so a longer list costs no translation. Each has
+    /// a region, because WebKit tells sites a tag with its base after it ("tr-TR,tr;q=0.9") and
+    /// some sites pick English by region.
+    public static let choices = [
+        "en-GB", "en-US", "tr-TR", "ar-SA", "da-DK", "de-DE", "el-GR", "es-ES", "es-MX", "fi-FI", "fr-FR", "he-IL",
+        "hi-IN", "it-IT", "ja-JP", "ko-KR", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "pt-PT", "ru-RU", "sv-SE", "uk-UA",
+        "zh-CN", "zh-TW",
+    ]
+
+    /// What the device's suite holds: a tag of `choices`. Anything else (nothing, "automatic", a tag
+    /// this build does not offer) is Automatic.
+    public init(stored: String?) {
+        if let stored, Self.choices.contains(stored) { self = .language(stored) } else { self = .automatic }
+    }
+
+    /// What to store: nil for Automatic, which removes the key.
+    public var stored: String? {
+        switch self {
+        case .automatic: nil
+        case .language(let tag): tag
+        }
+    }
+
+    /// The list WebKit is given at engine load: the TV's languages for Automatic.
+    public func languages(tv: [String]) -> [String] {
+        switch self {
+        case .automatic: tv
+        case .language(let tag): [tag]
+        }
+    }
+
+    /// The language sites receive: the first of `languages(tv:)`, which is all WebKit sends.
+    public func effective(tv: [String]) -> String? { languages(tv: tv).first }
+
+    /// What `navigator.languages` and Accept-Language say for `tag`, as WebKit sends it ("tr-TR"
+    /// gives "tr-TR,tr;q=0.9"): the tag, then its language alone when that differs. An extension's
+    /// `i18n.getAcceptLanguages` answers the same.
+    public static func acceptLanguages(_ tag: String) -> [String] {
+        let base = String(tag.prefix { $0 != "-" && $0 != "_" })
+        return base.isEmpty || base == tag ? [tag] : [tag, base]
+    }
+}
+
+/// The language of the app's own menus.
+public enum AppLanguage: String, CaseIterable, Hashable, Sendable {
+    /// The TV's language, or English when the app has none of the TV's languages.
+    case automatic
+    case english = "en"
+    case turkish = "tr"
+
+    /// What the device's suite holds; anything else is Automatic.
+    public init(stored: String?) {
+        self = stored.flatMap(AppLanguage.init(rawValue:)) ?? .automatic
+    }
+
+    /// What to store: nil for Automatic, which removes the key.
+    public var stored: String? { self == .automatic ? nil : rawValue }
+
+    /// The app's `AppleLanguages`, which the system reads at launch to pick the app's
+    /// localization: nil for Automatic, so the TV's list applies.
+    public var appleLanguages: [String]? { self == .automatic ? nil : [rawValue] }
+
+    /// The localization the menus show under this choice, from the bundle's `available` ones.
+    /// Automatic picks as the system does from the TV's languages.
+    public func localization(available: [String], tv: [String]) -> String {
+        let offered = available.filter { $0 != "Base" }
+        if self != .automatic { return rawValue }
+        return Bundle.preferredLocalizations(from: offered, forPreferences: tv).first ?? AppLanguage.english.rawValue
+    }
+}
+
+public enum Languages {
+    /// Whether the stored choices differ from what this run uses, so Settings offers Quit Now. Only
+    /// a difference counts: choosing English on a TV whose Automatic is English changes nothing.
+    /// The website language counts only when WebKit took the list at launch (`websiteSupported`);
+    /// without it sites get the app's language whatever the setting says.
+    public static func needsRelaunch(
+        website: WebsiteLanguage, app: AppLanguage, tv: [String], available: [String], runningWebsite: String?,
+        runningApp: String, websiteSupported: Bool
+    ) -> Bool {
+        if websiteSupported, website.effective(tv: tv) != runningWebsite { return true }
+        return app.localization(available: available, tv: tv) != runningApp
+    }
+}
