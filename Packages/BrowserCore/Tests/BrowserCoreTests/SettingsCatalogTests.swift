@@ -16,9 +16,10 @@ import Testing
         try String(contentsOf: browser.appending(path: path), encoding: .utf8)
     }
 
-    /// The keys in `BrowserSettings.Keys` (`static let x = "settings.x"`).
+    /// The keys in `BrowserSettings.Keys` (`static let x = "settings.x"`), and in the other files
+    /// that keep a setting: `LanguageSettings` keeps the TV's languages apart from the profile's.
     private static func storedKeys() throws -> Set<String> {
-        let text = try source("Store/BrowserSettings.swift")
+        let text = try source("Store/BrowserSettings.swift") + source("Store/LanguageSettings.swift")
         let key = try Regex(#"static let \w+ = "(settings\.[A-Za-z]+)""#)
         return Set(text.matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
     }

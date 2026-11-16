@@ -42,6 +42,8 @@ struct SettingsView: View {
     @State private var restoringWithPIN: DeletedProfile?
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
+    /// Website Language and App Language: the TV's, read at launch (`LanguageSettings`).
+    @Bindable private var languages = LanguageSettings.shared
 
     /// Pointer Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
     static let speeds: [(String, Double)] = [
@@ -293,6 +295,7 @@ struct SettingsView: View {
     // MARK: Pages
 
     @ViewBuilder private var generalPage: some View {
+        languageSection
         Section {
             ChoiceRow(
                 "Request Websites As", selection: $settings.userAgentMode,
@@ -399,6 +402,44 @@ struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("settings.extensions")
+        }
+    }
+
+    /// Website Language and App Language, apart (docs/research/2026-11-16-language-settings.md):
+    /// both take effect at the next launch, so Quit Now shows while either differs from this run.
+    @ViewBuilder private var languageSection: some View {
+        Section {
+            ChoiceRow(
+                "Website Language", selection: $languages.websiteLanguage, choices: languages.websiteChoices,
+                about:
+                    "The language websites are told to show their pages in. Takes effect the next time \(AppInfo.displayName) opens."
+            )
+            .disabled(!languages.websiteSupported)
+            .accessibilityIdentifier("settings.websiteLanguage")
+            ChoiceRow(
+                "App Language", selection: $languages.appLanguage, choices: languages.appChoices,
+                about:
+                    "The language of \(AppInfo.displayName)'s own menus. Takes effect the next time \(AppInfo.displayName) opens."
+            )
+            .accessibilityIdentifier("settings.appLanguage")
+            if languages.needsRelaunch, QuitToApply.isAvailable {
+                Button("Quit \(AppInfo.displayName) Now") { QuitToApply.quit() }
+                    .accessibilityIdentifier("settings.quitNow")
+            }
+        } footer: {
+            FormNote {
+                if !languages.websiteSupported {
+                    Text(
+                        "This version of tvOS doesn't let \(AppInfo.displayName) choose the websites' language: they get the language of its menus."
+                    )
+                } else if languages.needsRelaunch, QuitToApply.isAvailable {
+                    Text("Quitting saves your tabs. Open \(AppInfo.displayName) again to use the new language.")
+                } else if languages.needsRelaunch {
+                    Text(
+                        "To use the new language, press the TV button twice and swipe \(AppInfo.displayName) up, then open it again."
+                    )
+                }
+            }
         }
     }
 

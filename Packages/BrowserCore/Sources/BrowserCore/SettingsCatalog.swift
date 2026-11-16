@@ -115,6 +115,10 @@ public enum SettingsCatalog {
         "settings.phoneRemote": "The phone remote's own switch: a phone may not turn the remote off. TV only.",
         "settings.phoneRemoteNetwork": "This Network decides how phones reach the TV. TV only.",
         "settings.askBeforeSharedLinks": "It guards the TV against links a phone sends. TV only.",
+        "settings.websiteLanguage":
+            "The TV's, not a profile's, and it applies only after Quit Now on the TV (`LanguageSettings`). TV only.",
+        "settings.appLanguage":
+            "The TV's, not a profile's, and it applies only after Quit Now on the TV (`LanguageSettings`). TV only.",
         "settings.designToolbar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designSidebar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designGlass": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
@@ -149,6 +153,9 @@ public enum SettingsCatalog {
         "pairPhone": "Shows the code that pairs a phone: the phone remote's own security. TV only.",
         "phoneRemoteNetwork": "The phone remote's own security. TV only.",
         "askBeforeSharedLinks": "The phone remote's own security. TV only.",
+        "websiteLanguage": "The TV's language for websites, applied by Quit Now on the TV. TV only.",
+        "appLanguage": "The TV's language for the menus, applied by Quit Now on the TV. TV only.",
+        "quitNow": "Quits the app on the TV so the languages apply: an action, TV only.",
         "pairedPhone": "Paired phones: the phone remote's own security. TV only.",
         "forgetPairedPhones": "Paired phones: the phone remote's own security. TV only.",
         "forgetPairedPhonesConfirm": "Forget All Phones' question: the phone remote's own security, TV only.",

@@ -189,6 +189,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()
         Diagnostics.runLeftFront()
+        // Settings' Quit Now: the process ends once this is saved.
+        QuitToApply.didEnterBackground()
     }
 
     /// Opens in the active profile; with the picker up (at launch, or locked), it waits for the
