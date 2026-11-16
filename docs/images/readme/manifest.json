@@ -1,0 +1,193 @@
+{
+  "about": "1280 x 720; the smallest WebP or AVIF with SSIMULACRA2 >= 85 against the scaled capture (mise run screenshots)",
+  "tools": {
+    "cwebp": "1.6.0",
+    "avifenc": "Version: 1.4.2 (dav1d [dec]:1.5.4, aom [enc/dec]:3.15.3)",
+    "ssimulacra2": "cjxl v0.13.0 0.13.0 [_NEON_BF16_,NEON] {AppleClang 21.0.0.21000401}"
+  },
+  "totalBytes": 471879,
+  "images": [
+    {
+      "file": "ad-blocking-dark.avif",
+      "format": "avif",
+      "quality": 54,
+      "score": 85.81,
+      "bytes": 23292
+    },
+    {
+      "file": "ad-blocking-light.avif",
+      "format": "avif",
+      "quality": 67,
+      "score": 85.23,
+      "bytes": 32748
+    },
+    {
+      "file": "all-tabs-dark.avif",
+      "format": "avif",
+      "quality": 55,
+      "score": 85.4,
+      "bytes": 21018
+    },
+    {
+      "file": "all-tabs-light.avif",
+      "format": "avif",
+      "quality": 63,
+      "score": 85.09,
+      "bytes": 22816
+    },
+    {
+      "file": "link-menu-dark.avif",
+      "format": "avif",
+      "quality": 65,
+      "score": 85.34,
+      "bytes": 27304
+    },
+    {
+      "file": "link-menu-light.avif",
+      "format": "avif",
+      "quality": 62,
+      "score": 85.1,
+      "bytes": 26373
+    },
+    {
+      "file": "phone-remote-dark.avif",
+      "format": "avif",
+      "quality": 62,
+      "score": 85.02,
+      "bytes": 28282
+    },
+    {
+      "file": "phone-remote-light.avif",
+      "format": "avif",
+      "quality": 60,
+      "score": 85.24,
+      "bytes": 27476
+    },
+    {
+      "file": "pin-dark.avif",
+      "format": "avif",
+      "quality": 39,
+      "score": 85.86,
+      "bytes": 5151
+    },
+    {
+      "file": "pin-light.avif",
+      "format": "avif",
+      "quality": 50,
+      "score": 85.26,
+      "bytes": 6440
+    },
+    {
+      "file": "player-dark.avif",
+      "format": "avif",
+      "quality": 73,
+      "score": 85.03,
+      "bytes": 18640
+    },
+    {
+      "file": "player-light.avif",
+      "format": "avif",
+      "quality": 74,
+      "score": 85.11,
+      "bytes": 19227
+    },
+    {
+      "file": "pointer-dark.avif",
+      "format": "avif",
+      "quality": 55,
+      "score": 85.97,
+      "bytes": 17838
+    },
+    {
+      "file": "pointer-light.avif",
+      "format": "avif",
+      "quality": 54,
+      "score": 85.2,
+      "bytes": 17174
+    },
+    {
+      "file": "profiles-dark.avif",
+      "format": "avif",
+      "quality": 43,
+      "score": 85.24,
+      "bytes": 5888
+    },
+    {
+      "file": "profiles-light.avif",
+      "format": "avif",
+      "quality": 63,
+      "score": 85.04,
+      "bytes": 9893
+    },
+    {
+      "file": "reader-dark.avif",
+      "format": "avif",
+      "quality": 54,
+      "score": 85.23,
+      "bytes": 20024
+    },
+    {
+      "file": "reader-light.avif",
+      "format": "avif",
+      "quality": 59,
+      "score": 85.22,
+      "bytes": 21589
+    },
+    {
+      "file": "save-for-later-dark.avif",
+      "format": "avif",
+      "quality": 48,
+      "score": 85.98,
+      "bytes": 7587
+    },
+    {
+      "file": "save-for-later-light.avif",
+      "format": "avif",
+      "quality": 59,
+      "score": 85.09,
+      "bytes": 9581
+    },
+    {
+      "file": "smart-focus-dark.avif",
+      "format": "avif",
+      "quality": 54,
+      "score": 85.64,
+      "bytes": 17068
+    },
+    {
+      "file": "smart-focus-light.avif",
+      "format": "avif",
+      "quality": 53,
+      "score": 85.32,
+      "bytes": 16474
+    },
+    {
+      "file": "start-page-dark.avif",
+      "format": "avif",
+      "quality": 45,
+      "score": 85.53,
+      "bytes": 12410
+    },
+    {
+      "file": "start-page-light.avif",
+      "format": "avif",
+      "quality": 57,
+      "score": 85.03,
+      "bytes": 15592
+    },
+    {
+      "file": "toolbar-sidebar-dark.avif",
+      "format": "avif",
+      "quality": 62,
+      "score": 85.41,
+      "bytes": 20774
+    },
+    {
+      "file": "toolbar-sidebar-light.avif",
+      "format": "avif",
+      "quality": 60,
+      "score": 85.56,
+      "bytes": 21220
+    }
+  ]
+}
