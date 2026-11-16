@@ -397,3 +397,34 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 6d. Add Profile: a refused name puts focus on the field
+
+extension FocusAuditTests {
+    /// Add Profile with no name: the error shows and focus goes to the name field, where the fix
+    /// is. It stayed on the button.
+    @MainActor
+    func testAddProfileWithNoNameFocusesTheName() {
+        let app = launch(page: "/find")
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Profiles")
+        let addRow = NSPredicate(format: "hasFocus == true AND label == 'Add Profile'")
+        XCTAssertTrue(press(.down, app, until: addRow, presses: 60), "Add Profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields["profiles.edit.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Profile has no name field")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(press(.down, app, until: addRow, presses: 20), "Add Profile's button is not reachable")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            app.staticTexts["Give the profile a name."].waitForExistence(timeout: 5), "no error for an empty name")
+        // In a Form XCUITest may report the cell as focused rather than the field in it.
+        let cellWithName = app.cells.containing(.textField, identifier: "profiles.edit.name")
+            .matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        let deadline = Date().addingTimeInterval(5)
+        while !(field.hasFocus || cellWithName.exists), Date() < deadline { Thread.sleep(forTimeInterval: 0.25) }
+        XCTAssertTrue(
+            field.hasFocus || cellWithName.exists,
+            "focus did not move to the name field: \(FocusLook.focused(app)?.label ?? "nothing") holds it")
+        XCUIRemote.shared.press(.menu)
+    }
+}
