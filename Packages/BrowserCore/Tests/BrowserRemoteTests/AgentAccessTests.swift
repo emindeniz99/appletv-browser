@@ -63,6 +63,18 @@ import Testing
         ]
         for message in bad { #expect(RemoteCommand(message, agentAccess: true) == nil, "\(message)") }
     }
+
+    @Test("While a profile waits for its PIN an agent reads and presses the picker, never the page behind it")
+    func profileLocked() {
+        // The picker covers the profile's pages, not its tabs: a Vision read would hand an agent
+        // the page the PIN keeps from the phone (security review, 2026-11-16).
+        #expect(!AgentRequest.vision(fast: false, width: nil).worksWhileProfileLocked)
+        #expect(!AgentRequest.vision(fast: true, width: 960).worksWhileProfileLocked)
+        // Tests still read the picker and press its cards and the pad.
+        #expect(AgentRequest.ui(all: true).worksWhileProfileLocked)
+        #expect(AgentRequest.press(.identifier("picker.card"), index: 0).worksWhileProfileLocked)
+        #expect(AgentRequest.key(.menu).worksWhileProfileLocked)
+    }
 }
 
 @Suite struct AgentSnapshotTests {

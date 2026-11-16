@@ -209,6 +209,19 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
   It can open that tab in the background (`active: false`), where it does
   not load until you show it, and a toast says "Opened in New Tab". It
   cannot open a tab without a click, even where Pop-ups is Allow.
+- `GM_openInTab` was not page-safe before 2026-11-16, so a script installed
+  earlier that grants only it and functions of the first bullet (values,
+  styles) ran in its own world, and its install sheet said "Its own space".
+  It now runs among the page's scripts, and you are not asked again
+  (accepted by the coordinator, security review of 2026-11-16). On the
+  sites its `@match` and `@include` patterns name, a page that takes its
+  handler (a script that goes in at document start is out of its reach)
+  can then read and change that script's stored values and open tabs under
+  the rule above: after a click, never where Pop-ups is Block, only http
+  and https. It can also add the script's menu commands and notices and
+  read its tab objects, if the script grants those. It cannot send a
+  request or read a cookie: the script has no such grant, and the app
+  checks every message against its grants.
 - A script that may send requests or read cookies does not run among the
   page's scripts, whatever it asks for (`unsafeWindow`, `@inject-into
   page`), unless you turn that on for it (below): it runs in a WebKit

@@ -942,7 +942,8 @@ final class PhoneRemote {
     /// What a phone may still do while the active profile waits for its PIN.
     private static func worksWhileLocked(_ command: RemoteCommand) -> Bool {
         switch command {
-        case .keepAlive, .pin, .profile, .control, .button(.select), .agent: true
+        case .keepAlive, .pin, .profile, .control, .button(.select): true
+        case .agent(let request): request.worksWhileProfileLocked
         // Back cancels a PIN pad (`press`); without one it would close the picker.
         case .button(.back): PinPadModel.active != nil
         default: false
