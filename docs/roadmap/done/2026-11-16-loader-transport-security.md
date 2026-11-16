@@ -32,8 +32,14 @@ fixes: [`design/2026-11-16-loader-transport-security.md`](../../design/2026-11-1
   one, which would end the need to publish the loader with every panel
   change.
 
+- **Found on the way:** a secure refusal sent after an earlier message
+  never reached the loader, which retried instead; the TV now ends the
+  stream half a second after the refusal
+  ([bug](../../bugs/2026-11-16-secure-refusal-code-lost.md)).
+
 Commits: `fde86c0` (design note), `9025dd8` (the fix and its tests),
-`78b343d` (docs).
+`78b343d` (docs), `30740cf` (the refusal's timing), `6cd2f91` (its bug
+file).
 
 Not verified: the Apple TV and a real iPhone. The secure transport ran
 between a tvOS 27.2 simulator and WKWebView on the Mac (`e2e-secure`).
