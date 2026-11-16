@@ -4619,7 +4619,7 @@ final class BrowserViewController: UIViewController {
         // Now Playing trial (docs/bugs/2026-11-08-control-center-no-audio.md):
         // `-WBNativeSessionActive YES` activates the session here, not mixable, instead of leaving
         // it to AVPlayer; the log says what the session is either way.
-        if LaunchArguments.current.bool("WBNativeSessionActive") {
+        if TestMode.nativeSessionActive {
             do { try session.setActive(true) } catch {
                 Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
             }

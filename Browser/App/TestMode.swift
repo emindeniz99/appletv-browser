@@ -5,8 +5,14 @@
 //  Launch arguments that only testing passes (docs/testing.md). Nothing in the app's own UI sets
 //  them, and a normal launch has none.
 //
+//  Every testing flag is read here (scripts/lint/launch-flags.py), so the distribution build
+//  (docs/testing.md, The distribution build) leaves this file out and compiles
+//  TestModeDistribution.swift in its place: the same names, each with its normal value, and no
+//  flag's name anywhere in the binary. A new flag needs its value there too, or that build stops.
+//
 
 import BrowserCore
+import BrowserRemote
 import Foundation
 
 enum TestMode {
@@ -176,6 +182,77 @@ enum TestMode {
             arguments[index] == "-WBTestAdvancedRules" && index + 1 < arguments.count ? arguments[index + 1] : nil
         }
     }()
+
+    /// `-WBOpenURL <address>`: opens the page at launch, for UI tests: XCUITest on tvOS has no way
+    /// to open a URL in the app.
+    static let openURL = LaunchArguments.current.string("WBOpenURL").flatMap { URL(string: $0) }
+
+    /// `-WBTestAppOpener YES`: a fake stands in for opening another app (`AppOpener`).
+    static let fakeAppOpener = LaunchArguments.current.bool("WBTestAppOpener")
+
+    /// `-WBScriptMediaPause YES`: media pauses with a script even on a WebKit that can suspend it
+    /// (`BrowserTab.suspendMedia`, `BrowserWebView.pauseAllMedia`), for testing that path.
+    static let scriptMediaPause = LaunchArguments.current.bool("WBScriptMediaPause")
+
+    /// `-WBScaleZoom YES`: page zoom with CSS `zoom` instead of WebKit's view scale (`ZoomStyle`).
+    static let scaleZoom = LaunchArguments.current.bool("WBScaleZoom")
+
+    /// `-WBPageProbe '<expression>'`: logs the expression's value, evaluated in the page's world
+    /// `-WBPageProbeDelay` seconds after a normal tab (or, with `-WBTestPrivate`, a private one)
+    /// finishes loading a page (`BrowserTab`). Read from the arguments, not UserDefaults, which
+    /// parses a value starting with "(" as a plist.
+    static let pageProbe = LaunchArguments.current.values("WBPageProbe").first
+    static let pageProbeDelay = LaunchArguments.current.double("WBPageProbeDelay")
+
+    /// `-WBBlocklistExpiry <seconds>`: shortens every block list refresh interval for testing.
+    static let blocklistExpiry: TimeInterval? = {
+        let seconds = LaunchArguments.current.double("WBBlocklistExpiry")
+        return seconds > 0 ? seconds : nil
+    }()
+
+    /// `-WBUpdateFeedURL <address>`: the update check's feed for this launch in place of the
+    /// build's (`UpdateChecker.feed`); an empty one turns the check off.
+    static let updateFeedURL = LaunchArguments.current.string("WBUpdateFeedURL")
+
+    /// `-WBHistoryMergeAt <n>`: history merges hot into cold at n pages (`StoreSetup`); 0 without
+    /// it.
+    static let historyMergeAt = LaunchArguments.current.integer("WBHistoryMergeAt")
+
+    /// The Now Playing trials (docs/bugs/2026-11-08-control-center-no-audio.md):
+    /// `-WBAppNowPlaying YES` (`AppNowPlaying`), `-WBNowPlayingSession YES` with it,
+    /// `-WBExclusiveAudio YES` (`PageMediaCenter`) and `-WBNativeSessionActive YES` (the native
+    /// player).
+    static let appNowPlaying = LaunchArguments.current.bool("WBAppNowPlaying")
+    static let nowPlayingSession = LaunchArguments.current.bool("WBNowPlayingSession")
+    static let exclusiveAudio = LaunchArguments.current.bool("WBExclusiveAudio")
+    static let nativeSessionActive = LaunchArguments.current.bool("WBNativeSessionActive")
+
+    /// The phone remote's test launch (`PhoneRemote`, docs/testing.md): `-WBPhoneRemoteSecret`,
+    /// the test phone's credential as base64url, turns the remote on for the launch; with it,
+    /// `-WBAgentAccess YES` (agent access), `-WBPhoneRemoteCode` (the first code's secret),
+    /// `-WBPhoneRemoteTransferSeconds`, `-WBPhoneRemoteSessionUnlocked YES` and the auto-answers
+    /// `-WBPhoneRemoteAutoApprove` and `-WBPhoneRemoteAutoShare`. Each is the first value given.
+    static let phoneRemoteSecret = first("WBPhoneRemoteSecret")
+    static let agentAccess = ["YES", "1", "true"].contains(first("WBAgentAccess") ?? "")
+    static let phoneRemoteCode = first("WBPhoneRemoteCode")
+    static let phoneRemoteTransferSeconds = first("WBPhoneRemoteTransferSeconds").flatMap(Double.init)
+    static let phoneRemoteSessionUnlocked = first("WBPhoneRemoteSessionUnlocked") == "YES"
+    static let phoneRemoteAutoApprove = first("WBPhoneRemoteAutoApprove") ?? ""
+    static let phoneRemoteAutoShare = first("WBPhoneRemoteAutoShare") ?? ""
+
+    /// `-WBOpenOnTVShortcutURL` and `-WBRemoteLoaderURL`: the Open on TV Shortcut's link and the
+    /// public loader for this launch, in place of the build's (`PhoneRemote`).
+    static let shortcutURL = first("WBOpenOnTVShortcutURL")
+    static let remoteLoaderURL = first("WBRemoteLoaderURL")
+
+    /// `-WBRemotePortBase <n>`, or the same key in a pool simulator's global defaults: the
+    /// remote's ports start at n (`RemotePorts`). Nil on the TV.
+    static var remotePortBase: Int? { RemotePorts.base(UserDefaults.standard.object(forKey: RemotePorts.key)) }
+
+    /// The first value given for `name`, as the phone remote has always read its flags.
+    private static func first(_ name: String) -> String? {
+        LaunchArguments.current.values(name).first
+    }
 
     /// `-WBFrameProbe YES`: every frame of a normal tab (and, with `-WBTestPrivate`, of a
     /// private one) reports what it does with media to the diagnostics log (`FrameProbe` in

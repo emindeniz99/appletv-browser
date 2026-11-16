@@ -21,8 +21,10 @@ public enum RemotePorts {
     public static let defaults: [UInt16] = [47_801, 47_802, 47_803]
     /// How many ports a range holds.
     public static let count = defaults.count
-    /// The defaults key, and so the launch argument (`-WBRemotePortBase`).
-    public static let key = "WBRemotePortBase"
+    #if !DISTRIBUTION
+        /// The defaults key, and so the launch argument (`-WBRemotePortBase`).
+        public static let key = "WBRemotePortBase"
+    #endif
     /// The lowest base: ports below 1024 are the system's.
     public static let lowestBase = 1_024
 

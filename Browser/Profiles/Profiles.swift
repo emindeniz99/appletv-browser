@@ -69,7 +69,8 @@ final class Profiles {
         if let forced = TestMode.profile, ProfileList.isValidID(forced), list.profile(forced) == nil {
             // The whole id: two test profiles whose ids share a prefix must not share a name.
             if case .failure(let problem) = add(name: "Test \(forced)", id: forced) {
-                Diagnostics.log(.storage, "-WBProfile could not make its profile (\(problem)); opening the last one")
+                Diagnostics.log(
+                    .storage, "The launch's test profile could not be made (\(problem)); opening the last one")
             }
         }
         // The default profile too: a test of what opens after the open profile is deleted needs

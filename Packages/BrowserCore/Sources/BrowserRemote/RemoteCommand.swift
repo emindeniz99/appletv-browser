@@ -8,6 +8,7 @@
 //
 //  The agent commands (`ui`, `press`, `key`) are read only when the server was started with agent
 //  access (`-WBAgentAccess YES` with a test secret, docs/remote.md); otherwise they are unknown.
+//  The distribution build has none (docs/testing.md, The distribution build).
 //
 
 import Foundation
@@ -73,8 +74,11 @@ public enum RemoteCommand: Sendable, Equatable {
     case profile(String)
     /// Creates, edits, deletes or copies profiles (`prof`; `ProfileCommand`).
     case profiles(ProfileCommand)
-    /// A test agent's request (`AgentRequest`); only with agent access.
-    case agent(AgentRequest)
+    #if !DISTRIBUTION
+        /// A test agent's request (`AgentRequest`); only with agent access, which the distribution
+        /// build has none of.
+        case agent(AgentRequest)
+    #endif
 
     /// The PIN pad's keys: one digit (0–9), one pattern step (`U`, `D`, `L` or `R`), delete the
     /// last one, or cancel the pad.
@@ -158,11 +162,13 @@ public enum RemoteCommand: Sendable, Equatable {
     /// share needs `phone`, the paired phone the message came from.
     public init?(_ message: [String: Any], agentAccess: Bool = false, phone: String? = nil) {
         guard let kind = message["t"] as? String else { return nil }
-        if AgentRequest.kinds.contains(kind) {
-            guard agentAccess, let request = AgentRequest(message) else { return nil }
-            self = .agent(request)
-            return
-        }
+        #if !DISTRIBUTION
+            if AgentRequest.kinds.contains(kind) {
+                guard agentAccess, let request = AgentRequest(message) else { return nil }
+                self = .agent(request)
+                return
+            }
+        #endif
         switch kind {
         case "m", "s":
             guard let dx = Self.number(message["dx"]), let dy = Self.number(message["dy"]) else { return nil }

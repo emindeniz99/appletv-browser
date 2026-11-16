@@ -126,7 +126,7 @@ final class PageMediaCenter {
                 // `-WBExclusiveAudio YES` (a trial,
                 // docs/bugs/2026-11-08-control-center-no-audio.md): not mixable, which Apple names
                 // as a condition for an app to become the now playing app (WWDC22, session 110338).
-                let exclusive = LaunchArguments.current.bool("WBExclusiveAudio")
+                let exclusive = TestMode.exclusiveAudio
                 try session.setCategory(.playback, mode: .default, options: exclusive ? [] : [.mixWithOthers])
                 try session.setActive(true)
             } else {
