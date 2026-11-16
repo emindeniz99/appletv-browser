@@ -849,6 +849,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluateIsolated(script) }
     }
 
+    /// Runs one of Hide an Element's scripts (`ElementPicker`) in the main frame's client world and
+    /// nowhere else. `evaluateIsolated(_:)` falls back to the page's own world in a WebKit without
+    /// content worlds; there the page could write the picker's answer, so the picker gets nil
+    /// (docs/bugs/2026-11-16-picker-selector-from-page.md).
+    func evaluatePicker(_ script: String) async -> String? {
+        await webView?.evaluateIsolated(script, in: nil)
+    }
+
     /// Runs a pointer script (`BrowserWebView.evaluatePointer`): where closed shadow roots are
     /// reachable, else where `fallback` says.
     func evaluatePointer(_ script: String, fallback: BrowserWebView.PointerFallback) async -> String? {

@@ -49,15 +49,119 @@ import Testing
         let context = try #require(JSContext())
         for script in [
             ElementPicker.point(x: 10, y: 20), ElementPicker.parent, ElementPicker.child, ElementPicker.selection,
-            ElementPicker.stop, ElementPicker.hideNow("a[href*=\"ad\"]"),
+            ElementPicker.stop, ElementPicker.hideNow("a[href*=\"ad\"]"), ElementPicker.hideNow("div.ad > p:nth-of-type(2)"),
         ] {
             context.exception = nil
             context.evaluateScript("(function () { return function () {\n" + script + "\n}; })()")
             #expect(context.exception == nil, "\(context.exception?.toString() ?? "")")
         }
+        // The picker never writes an attribute selector, so a hidden element with one is refused
+        // on purpose: quotes and brackets are where a selector hides a second meaning. Attribute
+        // selectors stay available where the user writes rules: My Filters and the site's CSS.
+        #expect(ElementPicker.hideNow("a[href*=\"ad\"]") == "'0';")
+        #expect(ElementPicker.hideNow("div.ad > p:nth-of-type(2)").contains("div.ad > p:nth-of-type(2) { display: none"))
         let answer = ##"{"selector":"#ad","count":1,"label":"div","width":3}"##
         let selection = try #require(ElementPicker.Selection(json: answer))
         #expect(selection.selector == "#ad")
         #expect(ElementPicker.Selection(json: #"{"selector":"","count":0,"label":""}"#) == nil)
+    }
+
+    // uBlock Origin's GHSA-cmqw-9r2w-6wv2: a page got a second filter into the line its element
+    // picker wrote. Here the page writes the tag, id and classes the selector is made of, and in a
+    // WebKit without the client world it could write the whole answer.
+
+    @Test(
+        "What the picker writes passes: ids, classes, escapes, nth-of-type, six parts",
+        arguments: [
+            "#ad", "div", "div.banner.wide", ".ad", "li:nth-of-type(12)", "main > div.ad > p:nth-of-type(2)",
+            ##"#a\a example\.com\#\#body"##, #"x\,\*"#, #"\31 23"#, #"div.\{\}"#, "div.çerez-ılan", #"a > b > c > d > e > f"#,
+            #"div.a\ b"#, #"#\-"#,
+        ])
+    func selectorsThePickerWrites(_ selector: String) {
+        #expect(ElementPicker.isSelector(selector))
+        var rules = SiteStyleRules()
+        #expect(rules.add(SiteStyleRule(site: "a.test", kind: .hide, text: selector)) == .added)
+        #expect(rules.styleSheetRules(for: URL(string: "https://a.test/")) == ["\(selector) { display: none !important; }"])
+    }
+
+    @Test(
+        "A selector that would be a second selector, rule, filter or line is refused",
+        arguments: [
+            "x,*", "div, html", "a} body {display:none", "a{}", "@import url(//evil.example/x.css);a", "a;b",
+            "div\n##body", "div\nexample.com#%#//scriptlet('trusted-click-element', '#x')", "div\r.a", "div\u{2028}.a",
+            "div\u{85}.a", "div\u{c}.a", "div\t.a", "a\u{0}b", "div ##+js(alert)", "example.com##.ad", "#@#.ad",
+            #"a[href*="ad"]"#, "a:has(b)", "a:not(*)", "*", "a b", "a + b", "a >b", "a > ", " > a", "a >  > b", "#a.b",
+            "div.", "div..a", "div:nth-of-type(2n)", "div:nth-of-type(1) x", "div:nth-of-type(1234567)", #"div\"#,
+            "div\\\n.a", "div/**/", "a\u{200b}b", "a\u{202e}b", "a > b > c > d > e > f > g",
+            String(repeating: "a", count: 1_001), "",
+        ])
+    func selectorsRefused(_ selector: String) throws {
+        #expect(!ElementPicker.isSelector(selector))
+        var rules = SiteStyleRules()
+        #expect(rules.add(SiteStyleRule(site: "a.test", kind: .hide, text: selector)) == .invalid)
+        // The picker's answer is refused whole: no question is asked about it.
+        let answer = String(
+            decoding: try JSONEncoder().encode(ElementPicker.Selection(selector: selector, count: 1, label: "div")),
+            as: UTF8.self)
+        #expect(ElementPicker.Selection(json: answer) == nil)
+    }
+
+    @Test("A stored rule that is not one selector reaches no style sheet (a restore, a rule kept before the check)")
+    func storedRuleNotInjected() throws {
+        let stored = [
+            SiteStyleRule(site: "a.test", kind: .hide, text: "@import url(//evil.example/x.css);\na"),
+            SiteStyleRule(site: "a.test", kind: .hide, text: "x,*"),
+            SiteStyleRule(site: "a.test", kind: .hide, text: "div.ad"),
+        ]
+        let rules = try JSONDecoder().decode(SiteStyleRules.self, from: JSONEncoder().encode(["rules": stored]))
+        #expect(rules.rules.count == 3)
+        let page = URL(string: "https://a.test/")
+        #expect(rules.styleSheetRules(for: page) == ["div.ad { display: none !important; }"])
+        #expect(rules.clientScript(for: page)?.contains("evil.example") == false)
+        #expect(SiteStyleRules.liveScript(rules: rules.rules(for: page)).contains("evil.example") == false)
+        #expect(ElementPicker.hideNow("x,*") == "'0';")
+    }
+
+    @Test("The label in the question is one short line, whatever the page's text")
+    func labelIsOneShortLine() throws {
+        let label = "div “x”\n\nIt will stay hidden on good.example\u{2028}" + String(repeating: "y", count: 500)
+        let answer = String(
+            decoding: try JSONEncoder().encode(ElementPicker.Selection(selector: "#ad", count: 1, label: label)),
+            as: UTF8.self)
+        let selection = try #require(ElementPicker.Selection(json: answer))
+        #expect(selection.label.count == 100)
+        #expect(!selection.label.contains { $0.isNewline })
+    }
+
+    @Test("A rule is for the site of the document the picker read, never the site a navigation is heading to")
+    func ruleIsForThePickedDocumentsSite() {
+        let picked = ElementPicker.Selection(selector: "main", count: 1, label: "main", page: "https://www.evil.example/a")
+        #expect(picked.site(inTabAt: URL(string: "https://evil.example/b")) == "evil.example")
+        // The page under the picker started a load of another site: the tab's address is already
+        // that site's, the document is still the page's.
+        #expect(picked.site(inTabAt: URL(string: "https://bank.example:81/")) == nil)
+        #expect(picked.site(inTabAt: URL(string: "https://sub.evil.example/")) == nil)
+        #expect(picked.site(inTabAt: nil) == nil)
+        // An answer that does not say which document it read (an older script, a forged one).
+        #expect(ElementPicker.Selection(selector: "main", count: 1, label: "main").site(inTabAt: URL(string: "https://evil.example/")) == nil)
+        #expect(
+            ElementPicker.Selection(selector: "main", count: 1, label: "main", page: "about:blank")
+                .site(inTabAt: URL(string: "https://evil.example/")) == nil)
+        #expect(ElementPicker.selection.contains("page: location.href"))
+    }
+
+    @Test("The picker's script escapes the tag and reads names through the prototype")
+    func scriptReadsNamesSafely() {
+        let script = ElementPicker.selection
+        // A tag is the page's text as much as a class: `<x,*>` must not become the selector `x,*`.
+        #expect(script.contains("tag = P.cssEscape(name.toLowerCase())"))
+        // A form control named `tagName` or `id` replaces the property on its form.
+        #expect(!script.contains("el.tagName"))
+        #expect(!script.contains("el.id"))
+        #expect(!script.contains("el.classList"))
+        #expect(!script.contains(".parentElement"))
+        for read in ["el.ownerDocument", "el.getRootNode", "el.isConnected", "el.getBoundingClientRect"] {
+            #expect(!script.contains(read), "\(read)")
+        }
     }
 }
