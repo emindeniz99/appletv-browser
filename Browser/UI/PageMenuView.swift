@@ -180,15 +180,22 @@ struct PageMenuView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(state.isPrivate ? Text("Page Menu, Private") : Text("Page Menu"))
             if let openSubmenu {
+                let submenuLeading = PageMenu.submenuLeading(
+                    menuLeading: origin.x, menuWidth: width, submenuWidth: SpacingToken.col4.value)
                 VStack(alignment: .leading, spacing: 0) { choices(of: openSubmenu) }
                     .focusSection()
+                    // The arrow toward the rows goes back to the row that opened the choices, as
+                    // Back does and a system submenu does; the rows take no focus behind it, so the
+                    // press did nothing (focus audit, 2026-11-16).
+                    .onMoveCommand { direction in
+                        if direction == (submenuLeading > origin.x ? .left : .right) { back() }
+                    }
                     .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.col4.value))
                     // Beside the menu, 8 points from its trailing edge (its leading one where the
                     // safe area ends first), level with the row that opened it, as a system submenu
                     // opens (it overlapped the menu by 24 points).
                     .offset(
-                        x: PageMenu.submenuLeading(
-                            menuLeading: origin.x, menuWidth: width, submenuWidth: SpacingToken.col4.value),
+                        x: submenuLeading,
                         y: min(
                             (submenuRowFrames[openSubmenu]?.minY ?? 0) - SpacingToken.md.value,
                             SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)

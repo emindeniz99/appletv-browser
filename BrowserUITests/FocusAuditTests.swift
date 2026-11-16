@@ -363,3 +363,22 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 6b. The page menu: Left in a row's choices goes back
+
+extension FocusAuditTests {
+    /// The page menu's Pointer Mode choices: Left goes back to the row that opened them, as Back
+    /// does. It did nothing.
+    @MainActor
+    func testPageMenuSubmenuLeftReturnsToItsRow() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.pageMenu")
+        expectFocus(app, on: "page.zoomIn", "the page menu")
+        choose(app, "page.pointerMode")
+        expectFocus(app, on: "page.sitePointerMode.pointer", "the choice the site has")
+        XCUIRemote.shared.press(.left)
+        expectFocus(app, on: "page.pointerMode", "Pointer Mode after Left in its choices")
+        XCTAssertFalse(app.buttons["page.sitePointerMode.pointer"].exists, "Left left the choices open")
+    }
+}
+
