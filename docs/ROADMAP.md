@@ -574,16 +574,18 @@ Apple TV and pushed before the next starts. Open bugs
     commits and Webby's nine keep their IDs), in about four minutes. The
     leaks start on 2026-11-07, before `b4f43a1`, so it rewrites from
     `bb1c75a`: 1,376 commits get new IDs. Left for that day: the 829
-    commit IDs that 226 docs cite would point at old IDs, so the run
-    should translate them (not built yet). Then the
+    commit IDs that 226 docs cite would point at old IDs; the run now
+    translates them (996 of 996 in the later dry run, which also removes
+    Webby's signing IDs from its first commits, owner 2026-11-16). Then the
     GitHub repository made again and made public by the owner, v0.1.0
     cut by hand, and `UPDATE_FEED_URL` set (CONTRIBUTING.md, Releases).
     The phone remote's public HTTPS loader stays off until its two
     transport findings are fixed.
-    Queued after that, in order (paused until the week's usage resets,
-    2026-11-20): our own generated subtitles in Turkish (API #4), its
-    research stopped before it measured anything; only allowed websites as a child profile (C36,
-    owner: we will do it, later). Left out for now (owner: the phone
+    Queued after that: only allowed websites as a child profile (C36,
+    owner: we will do it, later). Our own generated subtitles in Turkish
+    (API #4) were measured on 2026-11-16 and wait for Apple: no Turkish
+    model in `SpeechTranscriber` on tvOS 27.2
+    ([`research/2026-11-16-own-subtitles.md`](research/2026-11-16-own-subtitles.md)). Left out for now (owner: the phone
     remote is good enough): Send to Phone at the video's time and the
     phone keyboard opening by itself (C40). The stage 7 picks on the TV
     wait for the owner, with Design Options kept until then.
@@ -675,6 +677,17 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   launch argument from a Mac with the TV paired as a device sets them.
   They stay for the owner's own builds; a build handed to anyone else
   (TestFlight, the App Store, a shared build) compiles them out first.
+- **Before going public, done on 2026-11-16:** the second security engine
+  (sast-skills) and its fixes (`116700e`), the review of everything since the
+  scan (`603f6ef`), the check against uBlock Origin's picker advisory
+  (`e86b3df`), the design review's fixes (`db1f907`), the focus audit's
+  fixes (`35d05a1`, `42ef0e4`), the skip buttons removed and the link menu
+  shortened (owner, `6a3c08b`), Siri's seek on page media, which had
+  stopped working (`4959af8`), devlock made optional with a fresh-clone
+  check (`fd3eb5a`), CI on GitHub (`6a59108`), a distribution build
+  (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
+  and the icon (owner), then the rename, the README text and a last full
+  check.
 - **A README with screenshots** (owner, 2026-11-16). One line on what the
   app is, a picture of it, then each feature with its own picture: the
   start page, the toolbar and sidebar, smart focus and the pointer, Reader
@@ -683,8 +696,9 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   from source, privacy, Webby's credit, the licence. The pictures come
   from a script (`mise run screenshots`) that drives the simulator in
   Light and Dark over the test server's own pages, so no third-party site
-  appears and a changed screen is one run away. WebP at 1280 x 720, about
-  100 KB each: what goes into history stays there. After the design
+  appears and a changed screen is one run away. AVIF at 1280 x 720, the
+  smallest file that scores 85 on SSIMULACRA2 (26 images, 473 KB): what
+  goes into history stays there. After the design
   review's fixes and the rename, before the history rewrite.
 - **The design review of the finished app** (Next 6, 2026-11-16): every
   focus move against tvOS's rule (the nearest item in the pressed
@@ -698,14 +712,16 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
 
 Proposed by the coordinator on 2026-11-16, for the owner to order:
 
-- **CI on GitHub.** A workflow on a macOS runner for `mise run lint`, the
+- **CI on GitHub.** Built (`6a59108`): it runs on its own once the
+  repository is public. A workflow on a macOS runner for `mise run lint`, the
   package tests and a Debug simulator build on every pull request, with
   the Actions rules the release workflow already follows (nothing granted
   at the top, actions pinned by SHA, `zizmor` clean,
   `persist-credentials: false`). macOS minutes are free for a public
   repository. Today only release-please runs there, so a contributor's
   change is checked by nothing until the merge gate on this Mac.
-- **A build for other people.** A configuration that compiles out the
+- **A build for other people.** Built (`fe41529`, `mise run
+  build:distribution`). A configuration that compiles out the
   `-WB…` test flags and agent access (above, Testing flags in Release
   builds), with a lint that fails if one reaches it, before any build is
   handed to someone else.
@@ -886,7 +902,8 @@ smart focus (step 14).
 - Review new Webby and Nebula commits line by line before taking anything
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.
-- CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
+- CI runs on GitHub's `xcode-27` runner (`.github/workflows/ci.yml`); the
+  merge gate on the owner's Mac stays the way into main.
 - The full check runs every UI test class but `Monkey` and `RemotePresses`,
   each on a fresh install (decided after the check of 2026-11-15, where
   `StorageSurvivalTests`, left out until then, failed in a path the other
