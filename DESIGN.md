@@ -1090,7 +1090,8 @@ Top to bottom:
 - **On the start page too** (owner, 2026-11-15): Left from a shelf's
   first item, or wherever Left has nowhere else to go, opens the sidebar
   beside the toolbar, which stays, with focus on the row at that item's
-  height (owner, 2026-11-16). Back returns to that item. While a
+  height (owner, 2026-11-16). Back, or Right from a lower row, returns to
+  that item, and the page stays where it was scrolled. While a
   favourite is carried (Edit in place), Left carries it and never opens
   the sidebar.
 - **From the toolbar too** (owner, 2026-11-15): Left again from the
@@ -1398,7 +1399,7 @@ Where focus starts, and where it returns:
 | Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
 | The sidebar opens (Sidebar button, Play/Pause) | The current tab's row: the TV app opens its sidebar on the section you are in, and the owner's complaint was the jump after a Left, not this (2026-11-16) |
 | Left opens the sidebar (from the toolbar, a tile, a page's edge, the PDF reader) | The row nearest, by height, to where the Left came from: from the toolbar the top row; on the switch, its selected segment |
-| Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves |
+| Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves, on the tile a Left opened the sidebar from |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |
 | The search screen opens | The keyboard |

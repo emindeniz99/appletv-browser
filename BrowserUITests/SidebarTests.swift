@@ -335,6 +335,47 @@ nonisolated final class SidebarTests: XCTestCase {
         expectFocus(app, on: "start.first", "the tile after Back, when a Left from it opened the sidebar")
     }
 
+    /// Right out of the sidebar onto the start page returns to the tile the Left came from, lower on
+    /// the page, not to the first one, which scrolled the page back up (focus audit, 2026-11-16).
+    /// Back does too.
+    @MainActor
+    func testRightReturnsToTheTileThatOpenedTheSidebar() {
+        let app = launch(tabs: 5)
+        var tile = CGRect.zero
+        for _ in 0..<6 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+            tile = FocusLook.focused(app)?.frame ?? .zero
+            if tile.midY > 600 { break }
+        }
+        XCTAssertGreaterThan(tile.midY, 600, "no lower shelf: \(tile)")
+        for _ in 0..<8 where !app.buttons["sidebar.newTab"].exists {
+            tile = FocusLook.focused(app)?.frame ?? tile
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        _ = focusPath(app, "the sidebar after Left from a lower tile") { $0.hasPrefix("sidebar.") }
+        XCUIRemote.shared.press(.right)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Right did not close the sidebar")
+        Thread.sleep(forTimeInterval: 1)
+        let back = FocusLook.focused(app)
+        XCTAssertNotEqual(back?.identifier, "start.first", "Right returned to the first tile")
+        XCTAssertEqual(Double(back?.frame.midY ?? 0), Double(tile.midY), accuracy: 4, "Right did not return to the tile: \(String(describing: back?.frame)), not \(tile)")
+        XCTAssertEqual(Double(back?.frame.midX ?? 0), Double(tile.midX), accuracy: 4, "Right returned to another tile on the shelf")
+
+        // Back returns there too.
+        XCUIRemote.shared.press(.left)
+        _ = focusPath(app, "the sidebar after Left from the lower tile again") { $0.hasPrefix("sidebar.") }
+        XCUIRemote.shared.press(.menu)
+        let closed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: app.buttons["sidebar.newTab"])
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "Back did not close the sidebar")
+        Thread.sleep(forTimeInterval: 1)
+        let afterBack = FocusLook.focused(app)?.frame ?? .zero
+        XCTAssertEqual(Double(afterBack.midY), Double(tile.midY), accuracy: 4, "Back did not return to the tile: \(afterBack)")
+    }
+
     /// Up from New Private Tab enters the switch on its selected segment, Private, as tvOS enters a
     /// segmented control: it landed on Tabs, where a stray Select switched sides (focus audit,
     /// 2026-11-16). The sidebar opens on the Private side, on the current private tab's row, so

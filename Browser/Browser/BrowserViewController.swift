@@ -126,6 +126,12 @@ final class BrowserViewController: UIViewController {
     var sidebarEntryHeight: CGFloat?
     /// For one focus update: the row that height chose.
     weak var sidebarEntryRow: UIFocusItem?
+    /// The start page tile a Left opened the sidebar from, and its tab: Back and Right from the
+    /// sidebar return there, not to the first tile (focus audit, 2026-11-16).
+    private weak var sidebarShelfItem: UIFocusItem?
+    private weak var sidebarShelfTab: BrowserTab?
+    /// For one focus update: that tile.
+    private weak var shelfFocusTarget: UIFocusItem?
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
@@ -657,10 +663,13 @@ final class BrowserViewController: UIViewController {
         // Left from a shelf's first item reached the strip at the leading edge: the sidebar, focus
         // on the row at that item's height (`SidebarEntry`).
         if context.nextFocusedItem === startPageLeftCatcher {
-            let entryHeight = context.previouslyFocusedItem.flatMap { frame(of: $0) }?.midY
+            let tile = context.previouslyFocusedItem
+            let entryHeight = tile.flatMap { frame(of: $0) }?.midY
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.sidebarShelfItem = tile
+                self.sidebarShelfTab = self.currentTab
                 self.sidebarEntryHeight = entryHeight
                 self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
                 self.sidebarEntryHeight = nil
@@ -716,6 +725,7 @@ final class BrowserViewController: UIViewController {
     /// first shelf, with none on the address); the error screen; else the page's surface.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebarEntryRow ?? sidebar.view] }
+        if let tile = shelfFocusTarget { return [tile] }
         if toolbar.state == .expandedWithSidebar, let sidebar = sidebarHost {
             return [sidebar.view, toolbarHost.view]
         }
@@ -3392,6 +3402,8 @@ final class BrowserViewController: UIViewController {
                 updateFocusIfNeeded()
             }
         case .sidebar?:
+            // Opened from anything but a tile: no tile to come back to.
+            if toolbar.sidebarOpener != .startPageItem { sidebarShelfItem = nil }
             // As for the address: the browser's own focus update, which prefers the sidebar for it.
             // Its view was just added; SwiftUI has its rows only after a layout pass, and an update
             // made before then put focus on the toolbar beside it (simulator, 2026-11-15).
@@ -3443,10 +3455,19 @@ final class BrowserViewController: UIViewController {
     /// remembers, as `takeFocusBack` found for page full screen), so the toolbar sits out of one
     /// update; nothing is drawn in between.
     private func focusShelves() {
+        // Closing a sidebar a tile's Left opened, onto the same start page: back to that tile. The
+        // default, the first tile, scrolled the page back up (focus audit, 2026-11-16).
+        if toolbar.sidebarOpener == .startPageItem, sidebarShelfTab === currentTab, let tile = sidebarShelfItem,
+            let cover = coverHost, Self.environment(tile, isInside: cover.view)
+        {
+            shelfFocusTarget = tile
+        }
+        sidebarShelfItem = nil
         toolbarHost.view.isHidden = true
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
         toolbarHost.view.isHidden = false
+        shelfFocusTarget = nil
     }
 
     /// The pill's 4 s: a deadline the state machine keeps, checked when it is due.
