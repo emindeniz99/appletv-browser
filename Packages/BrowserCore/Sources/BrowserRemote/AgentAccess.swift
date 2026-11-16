@@ -34,6 +34,16 @@ public enum AgentRequest: Sendable, Equatable {
     /// expects with `ui` asks for 0 and is not held up by a screen that settled sooner.
     public static let settle = 1.5
 
+    /// Whether the request runs while the active profile waits for its PIN (`ProfileLockState`,
+    /// the picker over its pages). Reading the screen and pressing what it lists (the picker's
+    /// cards) do; `vision` would read the page behind the picker, so it answers `locked`.
+    public var worksWhileProfileLocked: Bool {
+        switch self {
+        case .ui, .press, .key: true
+        case .vision: false
+        }
+    }
+
     public init?(_ message: [String: Any]) {
         let settle: Double
         switch message["settle"] {

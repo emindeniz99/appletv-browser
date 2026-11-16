@@ -709,7 +709,7 @@ Phone to TV (`t`), over either transport:
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
 | `key` | `key`: `playpause`, `menu`, `tap`; `settle` | agent access only: Play/Pause (the toolbar since design stage 6a), closes the panel on top, or a clickpad tap as Tap to Click takes it (the error says why one did nothing) |
-| `vision` | `level` (`accurate`, the default, or `fast`), `width` (64 to 3,840 points; the page's own width by default) | agent access only: reads the current page's text with Vision and answers, in `result`, what it cost and each line with its box in screen points ([research](research/2026-11-16-vision-smart-focus.md)); refused in a private tab |
+| `vision` | `level` (`accurate`, the default, or `fast`), `width` (64 to 3,840 points; the page's own width by default) | agent access only: reads the current page's text with Vision and answers, in `result`, what it cost and each line with its box in screen points ([research](research/2026-11-16-vision-smart-focus.md)); refused in a private tab, and answers `locked` while a profile waits for its PIN (the page is behind the picker) |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
