@@ -432,6 +432,45 @@ nonisolated final class LinkModeTests: XCTestCase {
         XCTAssertFalse(app.buttons["Open in New Tab"].exists, "a javascript: link opened the link menu")
     }
 
+    /// The link menu keeps Send to Phone and QR Code under one Share… row (owner, 2026-11-16: seven
+    /// actions made the sheet too long). Share… opens the toolbar's Share menu for the link, not the
+    /// page: its QR Code shows the link's address.
+    @MainActor
+    func testLinkMenuShareActsOnTheLink() {
+        let app = launch(page: "/link-actions")
+        expectRing(app, "Target one", "the ring starts on the first link")
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        XCTAssertTrue(
+            app.buttons["Open in New Tab"].firstMatch.waitForExistence(timeout: 5),
+            "holding Select on a link opened no link menu")
+        for row in ["Open in New Private Tab", "Add Bookmark", "Save for Later", "Share…", "Use Pointer", "Cancel"] {
+            XCTAssertTrue(app.buttons[row].exists, "the link menu has no \(row)")
+        }
+        XCTAssertFalse(app.buttons["Send to Phone"].exists, "Send to Phone is still a row of the link menu")
+        XCTAssertFalse(app.buttons["QR Code"].exists, "QR Code is still a row of the link menu")
+        XCTAssertTrue(focus(app.buttons["Share…"].firstMatch, pressing: .down), "Down never reached Share…")
+        XCUIRemote.shared.press(.select)
+        let qrCode = app.buttons["share.qrCode"].firstMatch
+        XCTAssertTrue(qrCode.waitForExistence(timeout: 4), "Share… did not open the Share menu")
+        XCTAssertTrue(app.buttons["share.sendToPhone"].exists, "the Share menu has no Send to Phone")
+        XCTAssertTrue(focus(qrCode, pressing: .down), "Down never reached QR Code")
+        XCUIRemote.shared.press(.select)
+        let linkAddress = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '/link-actions-target?n=one'"))
+        XCTAssertTrue(
+            linkAddress.firstMatch.waitForExistence(timeout: 4), "the QR code is not of the link's address")
+        XCUIRemote.shared.press(.menu)
+    }
+
+    /// Presses `button` until `target` has focus, at most `presses` times.
+    @MainActor
+    private func focus(_ target: XCUIElement, pressing button: XCUIRemote.Button, presses: Int = 8) -> Bool {
+        for _ in 0..<presses where !target.hasFocus {
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return target.hasFocus
+    }
+
     /// After the link menu closes with Back, the first Select follows the highlighted link
     /// (docs/bugs/2026-11-14-select-lost-after-held-menu.md: after a held menu the next Select was
     /// lost). It waits until the menu is gone and the page has focus, so a press lost to the menu's

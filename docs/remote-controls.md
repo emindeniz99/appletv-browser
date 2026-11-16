@@ -87,8 +87,9 @@ File names in the cells are short:
   ([`engine.md`](engine.md#page-full-screen)). Over a video in either,
   Left and Right skip it 10 s
   ([Seeking in full screen](#seeking-in-full-screen)).
-- **Native player**'s transport bar has Skip Back and Skip Forward 10
-  Seconds after Subtitles (C12, [Seeking in full screen](#seeking-in-full-screen)).
+- **Native player**: AVKit's own click on the clickpad's left or right
+  edge skips 10 s; the app adds no skip buttons
+  ([Seeking in full screen](#seeking-in-full-screen)).
 
 ## The table
 
@@ -346,11 +347,17 @@ Back or Cancel closes it.
   client world, never the page's own, so the page cannot change the answer.
 - **The rows** (`LinkActions.rows`): Open in New Tab, Open in New Private
   Tab, Add Bookmark, Save for Later (Remove from Save for Later when the
-  link is saved), Send to Phone, QR Code, then the hold's own switch:
-  Use Pointer (or Use Click Only) in smart focus, Use Smart Focus with the
-  pointer. Both new tabs open after this tab and are shown; Back on their
-  first page closes them and returns here, as for a link the page opens in
-  a new tab.
+  link is saved), Share…, then the hold's own switch: Use Pointer (or Use
+  Click Only) in smart focus, Use Smart Focus with the pointer, and Cancel.
+  Both new tabs open after this tab and are shown; Back on their first
+  page closes them and returns here, as for a link the page opens in a new
+  tab.
+- **Share…** opens the toolbar's Share menu for the link's address instead
+  of the page's (`presentShareMenu(for:)`): Send to Phone, QR Code and the
+  rest act on the link, with the private tab's rules Share already has.
+  Open in Infuse is left out, since it asks the page for its video. Send to
+  Phone and QR Code were rows of their own until 2026-11-16, when the owner
+  moved them under Share to keep the sheet short.
 - **A private tab** offers only Open in New Private Tab: a normal tab would
   put the link in History. Guest, whose tabs are all private, gets the same
   and no Add Bookmark. A link saved already has no Add Bookmark. Save for
@@ -475,8 +482,9 @@ phone panel sends it (left to the phone remote's rewrite).
 
 ## Seeking in full screen
 
-Built 2026-11-15 (candidates C19 and C12). The TV app's way: a click on the
-clickpad's left or right edge jumps 10 s back or ahead.
+Built 2026-11-15 (candidate C19; C12's skip buttons were removed on
+2026-11-16). The TV app's way: a click on the clickpad's left or right edge
+jumps 10 s back or ahead.
 
 - **Over a page's video in full screen** (its own element full screen, or
   a `blob:` video enlarged in the page), Left and Right skip the video
@@ -511,13 +519,10 @@ clickpad's left or right edge jumps 10 s back or ahead.
   native player keeps AVKit's own hold: Right held 3 s took the 30 s test
   video from about 0:02 to 0:29 (simulator, 2026-11-16).
 - **The native player** keeps AVKit's own Left and Right (skip), held
-  arrows (scan) and swipes (scrub). Its transport bar adds Skip Back 10
-  Seconds and Skip Forward 10 Seconds after Subtitles
-  (`transportBarCustomMenuItems`): tvOS 27.2's AVKit has no visible skip
-  buttons to turn on (`skippingBehavior`, `isSkipForwardEnabled` and
-  `isSkipBackwardEnabled` change only what the clicks do and their
-  indicator). They follow the same `MediaSeek` rule, and a live stream
-  with nothing to seek in gets none.
+  arrows (scan) and swipes (scrub), and nothing more. Skip Back and Skip
+  Forward 10 Seconds buttons in its transport bar (C12) were built on
+  2026-11-15 and removed on 2026-11-16 (owner): the clickpad's edge
+  already skips 10 s, and Apple's TV app has no such buttons.
 - **What stays:** Tap to Click still never clicks over a playing page
   video; Play/Pause twice raises the toolbar over page media; a Play/Pause
   of 0.6 s or more is a hold; Siri's and Control Center's skip commands

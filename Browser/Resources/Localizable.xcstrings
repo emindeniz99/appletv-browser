@@ -8103,6 +8103,17 @@
         }
       }
     },
+    "Share…" : {
+      "comment" : "The link menu's row that opens the Share menu for the link",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaş…"
+          }
+        }
+      }
+    },
     "Show All" : {
       "localizations" : {
         "tr" : {
@@ -8371,26 +8382,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklamı Atla"
-          }
-        }
-      }
-    },
-    "Skip Back 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye Geri Atla"
-          }
-        }
-      }
-    },
-    "Skip Forward 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye İleri Atla"
           }
         }
       }

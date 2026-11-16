@@ -757,6 +757,11 @@ the safe area (y 60). One focus row. Leading to trailing:
      saved page).
   2. Send: Send to Phone, QR Code.
   3. Open In: Open in YouTube, Open in Infuse.
+- **The link menu's Share…** opens this same menu for the link's address
+  instead of the page's (owner, 2026-11-16): its rows act on the link, a
+  private tab's rules are the page's, and Open in Infuse, which asks the
+  page for its video, is not offered. Open in YouTube is, for a link to a
+  YouTube video.
 - **Why groups.** Safari's share sheet keeps the page's own actions, the
   ways to send it and the apps that open it apart, and the eye finds a
   row by its group. Headers are left out: each row's name already says
@@ -1494,10 +1499,12 @@ gets.
 - **Hold Select on a link for its menu** (C5, 2026-11-16). Over an http
   or https link, highlighted or under the pointer, the hold opens tvOS's
   action sheet with the link's name and address: Open in New Tab, Open in
-  New Private Tab, Add Bookmark, Save for Later, Send to Phone, QR Code,
-  and last the
-  switch the hold makes elsewhere (Use Pointer, Use Smart Focus). A
-  private tab offers only the private tab. The switch stays one hold and
+  New Private Tab, Add Bookmark, Save for Later, Share…, and last the
+  switch the hold makes elsewhere (Use Pointer, Use Smart Focus). Share…
+  opens the toolbar's Share menu for the link, where Send to Phone and QR
+  Code are: seven actions made too long a sheet, and the HIG prefers short
+  action sheets (owner, 2026-11-16). A private tab offers only the private
+  tab. The switch stays one hold and
   one press away on a link, one hold anywhere else
   ([`docs/remote-controls.md`](docs/remote-controls.md#link-actions)).
   With the pointer, a link inside something draggable (a carousel of
@@ -1655,9 +1662,10 @@ gets.
 
 AVKit's `AVPlayerViewController`, unchanged: the system's transport bar,
 content tabs, subtitles, audio and Picture in Picture. The app adds menus
-and buttons only through AVKit's own extension points (Skip Back and Skip
-Forward 10 Seconds, Subtitles, Speed). Nothing of ours is drawn over the
-video, and the toolbar and pill are hidden.
+only through AVKit's own extension points (Subtitles, Subtitle Delay,
+Speed). It adds no skip buttons: a click on the clickpad's edge skips
+10 s, and Apple's TV app shows none (owner, 2026-11-16). Nothing of ours
+is drawn over the video, and the toolbar and pill are hidden.
 
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV
