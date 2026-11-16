@@ -5,6 +5,13 @@
 - Build: [`README.md`](README.md#install).
 - Tests, the simulator, the Apple TV and diagnosing a site:
   [`docs/testing.md`](docs/testing.md).
+- devlock, a lock tool (link once published), is recommended for a Mac
+  that runs several builds or agents at once, and optional otherwise.
+  Without it, the scripts and tasks run without locks
+  ([Locks](docs/testing.md#locks)); only the simulator pool needs it, and
+  `build:sim` and `ui:only` take a simulator's UDID directly.
+  `mise run fresh-clone-check` shows that a new clone builds and tests
+  without it.
 - Before a commit: the package tests pass, the Release build succeeds, and
   both lints print nothing (`xcrun swift-format lint --recursive` over
   `Browser TopShelf Packages scripts BrowserUITests`, and

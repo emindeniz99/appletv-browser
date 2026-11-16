@@ -21,13 +21,14 @@
 #   (scripts/gate/wait-for-quiet.mts), at most 15 minutes, then runs them anyway with a WARNING.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
-# --install; WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S (the e2e's load limit and longest wait). Locks: devlock "merge-gate"
+# --install; WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S (the e2e's load limit and longest wait). Locks (scripts/lock.sh): "merge-gate"
 # (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
 set -euo pipefail
 # One gate at a time: every run uses the same worktree, so a second run waits for the first
-# (devlock "merge-gate") instead of deleting the worktree under it.
+# (the "merge-gate" lock) instead of deleting the worktree under it. Without devlock nothing
+# waits: run one gate at a time.
 if [ -z "${WB_MERGE_GATE_LOCKED:-}" ]; then
-    WB_MERGE_GATE_LOCKED=1 exec devlock run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
+    WB_MERGE_GATE_LOCKED=1 exec "$(dirname "$0")/lock.sh" run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 xcstrings_driver="/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P"
@@ -118,10 +119,11 @@ fi
 if [ "$docs_only" = 0 ]; then
     # The Release build and the package tests run at the same time, each under its own lock
     # (xcode-build, native-tests). Job control gives each its own process group, so when one fails
-    # the other is stopped as a whole: devlock then stops what it started and frees its slot.
+    # the other is stopped as a whole: devlock, when installed, then stops what it started and frees
+    # its slot.
     set -m
     started=$(date +%s)
-    devlock run xcode-build "merge gate: $branch" 1800 -- env WB_WORK_ROOT="$work" \
+    "$root/scripts/lock.sh" run xcode-build "merge gate: $branch" 1800 -- env WB_WORK_ROOT="$work" \
         "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
         >"$logs/build.log" 2>&1 &
@@ -135,7 +137,7 @@ if [ "$docs_only" = 0 ]; then
     # compile cache. With --e2e the Release simulator build below is a build-for-testing instead.
     uitests=""
     if [ "$e2e" = 0 ]; then
-        devlock run xcode-build "merge gate: UI tests of $branch" 1800 -- env WB_WORK_ROOT="$work" \
+        "$root/scripts/lock.sh" run xcode-build "merge gate: UI tests of $branch" 1800 -- env WB_WORK_ROOT="$work" \
             "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Debug \
             -destination 'generic/platform=tvOS Simulator' ARCHS=arm64 -derivedDataPath "$derived-uitests" \
             build-for-testing >"$logs/uitests.log" 2>&1 &
@@ -172,7 +174,7 @@ if [ "$docs_only" = 0 ]; then
 fi
 
 if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
-    if ! devlock run xcode-build "merge gate: simulator build of $branch" 1800 -- env WB_WORK_ROOT="$work" \
+    if ! "$root/scripts/lock.sh" run xcode-build "merge gate: simulator build of $branch" 1800 -- env WB_WORK_ROOT="$work" \
         "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$derived-sim" build-for-testing \
         >"$logs/sim-build.log" 2>&1; then
@@ -213,7 +215,7 @@ fi
 if [ "$install" = 1 ] && [ "$docs_only" = 1 ]; then
     echo "install skipped: only docs changed, so the app is the same as before the merge"
 elif [ "$install" = 1 ]; then
-    WB_DERIVED_DATA="$derived" WB_WORK_ROOT="$work" devlock run appletv "merge gate: install $branch" 900 -- \
+    WB_DERIVED_DATA="$derived" WB_WORK_ROOT="$work" "$root/scripts/lock.sh" run appletv "merge gate: install $branch" 900 -- \
         "$tree/scripts/device/install.sh"
 fi
 git -C "$root" worktree remove --force "$tree"

@@ -76,6 +76,12 @@ export class PoolError extends Error {}
 
 const lock = (name: string) => `sim-${name}`;
 
+/** What `mise run sim` says on a machine without devlock (docs/testing.md#the-simulator-pool). */
+export const noDevlock =
+  'the simulator pool needs devlock, which is not installed. Use a simulator of your own instead: ' +
+  'pass its UDID to `mise run build:sim -- <udid>` and `mise run ui:only -- --sim <udid> <Class>` ' +
+  '(xcrun simctl list devices tvOS lists them)';
+
 export class Pool {
   constructor(
     private readonly token: string,
@@ -342,6 +348,9 @@ if (import.meta.main) {
   };
   const usage = 'usage: mise run sim -- claim tv|ios "<reason>" [ttl_s] [--no-wait] | release <udid|name> [--erase] | status';
   try {
+    // The pool's simulators are free or claimed only by their devlock locks; without devlock it
+    // cannot tell, so it hands out nothing. Builds and UI tests take a simulator UDID directly.
+    if (command && !Bun.which('devlock')) throw new PoolError(noDevlock);
     const token = process.env.DEVLOCK_TOKEN ?? '';
     if (command === 'status') {
       console.log(new Pool(token, tools).status());

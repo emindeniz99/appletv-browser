@@ -318,3 +318,22 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.sim('WB-Pool-ios1').state).toBe('Shutdown');
   });
 });
+
+// Without devlock nothing can say which pool simulator is free, so handing one out could put two
+// runs in one simulator. A contributor's machine has no devlock: the pool must refuse every
+// command and say what to do instead, not fail on a missing binary or report everything free.
+describe('simulator pool without devlock', () => {
+  for (const args of [['claim', 'tv', 'a task'], ['release', 'WB-Pool-tv1'], ['status']]) {
+    test(`${args[0]} fails and names the UDID route`, () => {
+      const r = spawnSync(process.execPath, [new URL('./pool.mts', import.meta.url).pathname, ...args], {
+        encoding: 'utf8',
+        env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME ?? '', DEVLOCK_TOKEN: 'agent-test' },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('needs devlock');
+      expect(r.stderr).toContain('mise run build:sim -- <udid>');
+      expect(r.stderr).toContain('mise run ui:only -- --sim <udid>');
+      expect(r.stdout).toBe('');
+    });
+  }
+});
