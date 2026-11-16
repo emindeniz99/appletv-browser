@@ -35,7 +35,9 @@ extension BrowserStore {
     }
 
     /// Deletes the pages with these ids, and the video positions, subtitle delays and subtitle
-    /// files of their pages. Returns how many pages went.
+    /// files of their pages. Returns how many pages went. Every deletion here is written before it
+    /// returns (`flush`): the user asked for it, and a kill a moment later must not bring the
+    /// pages back.
     @discardableResult
     public func removeVisits(ids: [UUID]) -> Int {
         waitForCold("delete")
@@ -47,6 +49,7 @@ extension BrowserStore {
         visits.removeAll { wanted.contains($0.id) }
         historyRewritten()
         removeWatched { pages.contains($0) }
+        flush()
         return doomed.count
     }
 
@@ -64,6 +67,7 @@ extension BrowserStore {
         removeWatched { page in
             URL(string: "https://" + page).map { HistorySite.contains($0, site: site) } ?? false
         }
+        flush()
         return removed
     }
 
@@ -84,6 +88,7 @@ extension BrowserStore {
         if positions.count != counts.0 { changed(.positions) }
         if delays.count != counts.1 { changed(.delays) }
         if subtitleRows.count != counts.2 { changed(.subtitles) }
+        flush()
         return removed
     }
 

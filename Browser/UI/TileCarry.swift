@@ -4,8 +4,8 @@
 //
 //  Move on a grid of site tiles (DESIGN.md, The start page: Edit in place; Bookmarks), as the Apple
 //  TV Home Screen rearranges apps. Move in a tile's held menu lifts it and the grid's tiles jiggle;
-//  every Left, Right, Up and Down, pressed or swiped, carries it one cell, and the others make room
-//  as each step is written to the store; Select, Back, or focus leaving it drops it where it is.
+//  every Left, Right, Up and Down, pressed or swiped, carries it one cell, and the others make room;
+//  Select, Back, or focus leaving it drops it where it is, and the store writes the new order then.
 //  Which cell a step reaches is `TileMove` in BrowserCore, the jiggle `TileJiggle`.
 //
 //  The arrows and swipes reach the screen two ways, and its host (`TileCarryHost`) takes both
@@ -32,8 +32,11 @@ final class TileCarry {
         let columns: Int
         /// The tile's title, for VoiceOver.
         let title: (UUID) -> String
-        /// Writes `id` at place `to` in this grid's order (`LibraryStore.moveFavorite` and kin).
+        /// Puts `id` at place `to` in this grid's order (`LibraryStore.moveFavorite` and kin, as a
+        /// step of a carry).
         let place: (_ id: UUID, _ to: Int) -> Void
+        /// The move is done: writes the places the steps made (`LibraryStore.dropped`).
+        let dropped: () -> Void
     }
 
     /// The carry under way, if any: its screen's host asks it for every focus move.
@@ -96,6 +99,7 @@ final class TileCarry {
                     comment:
                         "VoiceOver, when a carried tile is dropped; the first %@ is its title, the second its place"))
         }
+        grid.dropped()
         self.move = nil
         self.grid = nil
         if Self.active === self { Self.active = nil }
@@ -109,6 +113,7 @@ final class TileCarry {
             let target = TileMove.step(from: position, by: delta, count: ids.count)
         else { return }
         withAnimation(Self.slide) { grid.place(id, target) }
+        grid.dropped()
         Self.announce(Self.place(target, of: ids.count))
     }
 

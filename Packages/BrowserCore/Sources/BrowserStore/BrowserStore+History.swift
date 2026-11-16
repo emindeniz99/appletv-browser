@@ -409,12 +409,14 @@ extension BrowserStore {
         guard let index = visits.firstIndex(where: { $0.id == id }) else { return }
         visits.remove(at: index)
         historyRewritten()
+        flush()
     }
 
     /// Clears every visit, every video position, every subtitle delay and every subtitle file from
     /// the phone: where a video stopped, that its subtitles were moved, or which film a subtitle
     /// file is for, tells what was watched. Asked for by the user, it also removes a blob of these
-    /// that did not read. Cold is not read: both history blobs go.
+    /// that did not read. Cold is not read: both history blobs go. Written before it returns, as
+    /// every deletion is (`flush`).
     public func clearHistory() {
         coldLoad = nil
         coldBlob = nil
@@ -433,6 +435,7 @@ extension BrowserStore {
         }
         changedTop()
         historyRewritten()
+        flush()
         let handlers = coldHandlers
         coldHandlers.removeAll()
         for handler in handlers { handler() }

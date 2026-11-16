@@ -204,7 +204,8 @@ extension BrowserViewController {
             switch library.addBookmark(title: title, url: url) {
             case .added?: toast.show(String(localized: "Added to Bookmarks"))
             case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
-            case .removed?, nil: break
+            // `notSaved`: the refused write's toast already said so.
+            case .removed?, .notSaved?, nil: break
             }
         case .removeBookmark:
             // Every bookmark of the page (an import can bring two), its favourite with it: a
@@ -228,7 +229,7 @@ extension BrowserViewController {
                 toast.show(String(localized: "★ Added to Favorites"))
                 // The icon is read from the page on screen, so only for the page itself.
                 if link == nil { tab.pageBecameFavorite() }
-            case .exists: break
+            case .exists, .notSaved: break
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
             }
         case .saveForLater: saveForLater(title: title, url: url)

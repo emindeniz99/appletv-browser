@@ -460,11 +460,14 @@ bookmarks marked so, in that order, so a move permutes the favourites among
 their own places and every other bookmark keeps its place; Bookmarks' own
 section moves the others the same way and leaves the favourites where they
 are (`FavoriteOrder`, `LibraryStore.moveFavorite` and `moveBookmark`). The
-TV's Move writes each step it carries a tile, and the phone's reorder writes
-its one move ([engine.md](engine.md#move-on-a-grid-of-tiles)); the save
-follows a second after the last change, as for every bookmark edit, and the
-profile's iCloud copy takes the list as saved ([iCloud](#icloud)). A move
-changes no size, so it is never refused for lack of room.
+phone's reorder writes its one move at once, as every bookmark edit is
+written ([Writing](#writing)). The TV's Move writes when the tile is
+dropped ([engine.md](engine.md#move-on-a-grid-of-tiles)), or a second after
+its last step if no drop comes, and when the app leaves the front: each
+step would compress the whole list again, 50 ms for 1,500 bookmarks and
+480 ms for 10,000 on a Mac (2026-11-16). The profile's iCloud copy takes
+the list as saved ([iCloud](#icloud)). A move changes no size, so it is
+never refused for lack of room.
 
 A favourite with its site's large icon keeps three more fields in its
 record (`FavoriteIcon` in BrowserCore, one-letter keys): the icon's file
@@ -979,8 +982,9 @@ again when it is read. Each list has a fixed share of the 450 KB
 settings' room add up to 436 KB, so the suite fills only if a share's own
 check is wrong.
 
-Keep writes are synchronous: they are rare, and a refusal must reach the
-caller before it goes on. `KeepDefaults.save(_:forKey:)` returns whether
+Keep writes are synchronous: they are rare, a refusal must reach the
+caller before it goes on, and what the user changes is kept from the
+moment the TV says it is done ([Writing](#writing)). `KeepDefaults.save(_:forKey:)` returns whether
 the value was written; `set(_:forKey:)` calls it and, when it was refused,
 posts `KeepDefaults.writeRefused` with the key. A refused write leaves the
 stored value as it was, and the change in memory is undone:
@@ -1227,6 +1231,37 @@ where one suite ended the app at a 1,049,351-byte plist and ten suites of
 The caps leave about twice that margin; a later tvOS may count differently.
 
 ### Writing
+
+**What the user changes is written before the TV says it is done.** tvOS
+ends a suspended app without a word, a crash ends a running one, and a UI
+test's relaunch kills it; none of them runs `sceneDidEnterBackground`. So a
+change the user makes never waits in memory: Safari writes a bookmark at
+once, and so does WB.
+
+| Store | Written |
+| --- | --- |
+| Bookmarks and favourites (`LibraryStore`) | at once, every add, remove, rename, icon and edit from the phone; the TV's Move when the tile is dropped ([The keep suite's shares](#the-keep-suites-shares)) |
+| Save for Later | at once |
+| Settings, per-site lists, search engines, block list choices, add-on records | at once, each `set` on the keep suite |
+| The profiles list, paired phones | at once, the device's keep suite |
+| PINs and patterns | at once, `SecItemUpdate` in the Keychain |
+| Deleting history (entries, a site, a time range, Clear History) | before the delete returns (`BrowserStore.flush`) |
+| History visits, the tab session, video positions, subtitle delays | a second (hot) or two (churn) after the last change, at most every 10 s for the session, and at once when the app goes to the background |
+| What add-ons store | two seconds after the last change, and at once in the background |
+
+A value set on a UserDefaults suite is out of the app's process when the
+call returns: `cfprefsd` holds it and writes the file, so the app's death
+does not take it (`DurableChangesTests` reads it back with `defaults`
+from another process). The last rows are not the user's own changes: a kill
+loses at most the last second or two of visits and where a video stopped,
+as it would for Safari's history.
+
+Until 2026-11-16 bookmarks were written a second after the last change, on
+the main queue, so a kill in that second, or longer while the first
+launch's block-list conversion held the main thread, lost them
+([`bugs/2026-11-16-favourites-lost-on-a-kill.md`](bugs/2026-11-16-favourites-lost-on-a-kill.md)).
+What only follows the bookmarks (the icon files of removed favourites, the
+names Siri listens for) still waits a quiet second.
 
 The churn and hot suites are written by one serial queue per store, and the
 add-on data suite by another (`StoreWriter`). A change bumps its list's

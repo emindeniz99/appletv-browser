@@ -1498,7 +1498,7 @@ final class BrowserViewController: UIViewController {
             switch library.addBookmark(title: link.name, url: link.url) {
             case .added?: toast.show(String(localized: "Added to Bookmarks"))
             case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
-            case .removed?, nil: break
+            case .removed?, .notSaved?, nil: break
             }
         case .saveForLater:
             saveForLater(title: link.name, url: link.url)
@@ -4069,6 +4069,7 @@ final class BrowserViewController: UIViewController {
                 tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
+            case .notSaved: break
             }
         case .bookmarks:
             presentPanel(
