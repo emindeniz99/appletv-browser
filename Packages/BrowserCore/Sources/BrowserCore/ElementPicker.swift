@@ -166,7 +166,13 @@ public enum ElementPicker {
           P.rootOf = function (el) { return Node.prototype.getRootNode.call(el); };
           P.rectOf = function (el) { return Element.prototype.getBoundingClientRect.call(el); };
           // An id or class that looks generated (long digit runs, hashes) would not match on the next visit.
-          P.stable = function (name) { return name && name.length < 40 && !/\\d{4,}|^[a-z0-9]{12,}$|[_-][a-zA-Z0-9]{6,}$|^css-|^sc-/.test(name); };
+          // One with an invisible character or a line separator past ASCII, which `CSS.escape`
+          // leaves as it is, would be refused by the app (`isSelector`): the element gets a
+          // selector without it.
+          P.stable = function (name) {
+            return name && name.length < 40 && !/\\d{4,}|^[a-z0-9]{12,}$|[_-][a-zA-Z0-9]{6,}$|^css-|^sc-/.test(name) &&
+              !/[\\u0080-\\u009f\\u00ad\\u061c\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff]/.test(name);
+          };
           P.segment = function (el) {
             // The tag is the page's text too: `<x,*>` is an element, and unescaped its name would
             // make the selector a list that also names `*`.
