@@ -490,7 +490,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     once. Record how it reads on the smallest iPhone at hand. See
     [`remote.md`](remote.md#settings-on-the-phone).
 48. **Settings from the phone take effect on the TV.** From the phone,
-    with the TV showing a page: Cursor Speed Very Fast (the next swipe on
+    with the TV showing a page: Pointer Speed Very Fast (the next swipe on
     the Siri Remote is faster), Touch Surface Links (the link ring
     replaces the pointer), Accent Color (the pointer's ring and the
     progress bar change colour), Block Ads & Trackers off and on again

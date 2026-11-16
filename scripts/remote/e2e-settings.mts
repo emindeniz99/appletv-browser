@@ -70,7 +70,7 @@ export async function checkSettings({ page, watcher, check, origin }: {
   await type('#setSearch', 'speed');
   await page.until("!$live('[data-setting=darkPages]')", 3000);
   const found = await shown();
-  check('a search for "speed" keeps Cursor Speed and Scroll Speed and hides the rest',
+  check('a search for "speed" keeps Pointer Speed and Scroll Speed and hides the rest',
     found.includes('cursorSpeed') && found.includes('scrollSpeed') && !found.includes('darkPages'), JSON.stringify(found));
   await type('#setSearch', '');
   await page.until("$live('[data-setting=darkPages]')", 3000);
@@ -99,7 +99,7 @@ export async function checkSettings({ page, watcher, check, origin }: {
   await page.until(`$live('[role=option][data-value="${next}"]')`, 3000);
   await click(`[role=option][data-value="${next}"]`);
   const chosen = await until(() => valueOf('cursorSpeed'), (value) => value === next);
-  check('a choice on the phone changes the TV\'s setting (Cursor Speed)', chosen === next, String(chosen));
+  check('a choice on the phone changes the TV\'s setting (Pointer Speed)', chosen === next, String(chosen));
   watcher.send({ t: 'set', op: 'set', id: 'cursorSpeed', value: speed });
 
   // A number.

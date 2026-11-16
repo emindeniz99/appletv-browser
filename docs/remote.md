@@ -1312,7 +1312,7 @@ property the Settings screen binds to (`settings.cursorSpeed = 2.2`), so
 the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
 Request Websites As reloads the agents, Touch Surface switches link mode,
-Cursor Speed takes effect with the next move. A block list's switch goes
+Pointer Speed takes effect with the next move. A block list's switch goes
 through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
 **Staying in step.** The state carries `settings`, a hash of the

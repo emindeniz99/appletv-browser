@@ -157,7 +157,7 @@ extension UserAgentMode {
     /// product names and stay as they are.
     var localizedName: String {
         switch self {
-        case .desktop: String(localized: "Desktop (Mac Safari)")
+        case .desktop: String(localized: "Desktop (Mac)")
         case .iPad, .iPhone: name
         case .appleTV: String(localized: "Apple TV (default)")
         }

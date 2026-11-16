@@ -407,7 +407,7 @@ remote input against every screen, with the free slots.
 - **Touch surface** (`TouchPointer`). The gain depends on the swipe's speed,
   smoothed over a few events: 0.35 below 200 touch points per second (a
   precision zone, after Eugene's `BrowserCursorSpeedScale`), rising to 1 at
-  900 and to 1.7 at 3,900 and above. Cursor Speed multiplies it (Normal is
+  900 and to 1.7 at 3,900 and above. Pointer Speed multiplies it (Normal is
   1.6). The first 8 touch points after the thumb lands move nothing, so
   pressing the clickpad does not nudge the pointer. The old curve was 1 to 2.6
   with no dead zone. On the Apple TV, a pyatv swipe of 100 units in 1 s moved
@@ -421,7 +421,7 @@ remote input against every screen, with the free slots.
   With Click Only they are the only way to move the pointer and move it
   while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
-  crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
+  crosses a 1920-point screen in about 1.9 s; Pointer Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
   diagonally at the same speed. A keyboard's Page Up and Page Down jump the
   page; Scroll Page in the setting makes the arrows jump it in Cursor mode
@@ -5825,7 +5825,7 @@ the page can neither see it nor forge its answers.
   tab, as Safari keeps, would have meant moving smart focus, scrolling and
   the pointer between two views.
 - **Its look.** Settings keeps Reader's look (`settings.readerTheme`:
-  Automatic, Light, Sepia, Grey, Dark) and text size
+  Automatic, Light, Sepia, Gray, Dark) and text size
   (`settings.readerTextSize`, 70% to 200%) for the profile; private tabs
   keep theirs in memory (`PrivateSession.readerAppearance`). Automatic is
   Dark where Dark Pages would darken the page or the app is drawn Dark, else
@@ -5843,7 +5843,7 @@ the page can neither see it nor forge its answers.
   alone (`ReaderTests`).
 - **The page menu in Reader.** Zoom steps Reader's text size (the level
   reads "Reader"), Read Aloud joins under Reader, Theme takes Dark's place
-  with Automatic (naming what it gives), Light, Sepia, Grey and Dark, and
+  with Automatic (naming what it gives), Light, Sepia, Gray and Dark, and
   Hide Distracting Items, Clear Overlays and Find are dimmed: they act on
   the page under the article (`PageMenu.rows(inReader:)`). Identifiers:
   `page.readAloud`, `page.readerTheme`, `page.readerTheme.<theme>`.

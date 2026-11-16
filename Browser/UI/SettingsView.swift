@@ -43,7 +43,7 @@ struct SettingsView: View {
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
-    /// Cursor Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
+    /// Pointer Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
     static let speeds: [(String, Double)] = [
         (String(localized: "Slow", comment: "Pointer or scroll speed"), 1.0),
         (String(localized: "Normal", comment: "Pointer or scroll speed"), 1.6),
@@ -297,7 +297,7 @@ struct SettingsView: View {
             ChoiceRow(
                 "Request Websites As", selection: $settings.userAgentMode,
                 choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
-                about: "The device sites are told this is. They send a page made for it."
+                about: "Tells websites which device this is, so they send the page made for it."
             )
             .accessibilityIdentifier("settings.userAgent")
             ChoiceRow(
@@ -583,7 +583,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var siriRemotePage: some View {
         Section {
-            ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
+            ChoiceRow("Pointer Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
                 .accessibilityIdentifier("settings.cursorSpeed")
             ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: Self.speeds)
                 .accessibilityIdentifier("settings.scrollSpeed")

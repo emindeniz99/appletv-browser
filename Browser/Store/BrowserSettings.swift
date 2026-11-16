@@ -827,7 +827,7 @@ extension ReaderTheme {
         case .automatic: String(localized: "Automatic")
         case .light: String(localized: "Light")
         case .sepia: String(localized: "Sepia")
-        case .grey: String(localized: "Grey")
+        case .grey: String(localized: "Gray", comment: "A Reader theme: light text on dark gray")
         case .dark: String(localized: "Dark")
         }
     }

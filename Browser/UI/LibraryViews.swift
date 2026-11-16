@@ -492,7 +492,7 @@ struct BookmarksView: View {
 /// saved first, on the search screen's cards in the leading 1160 pt column, as History lists its
 /// visits. An unread page has the accent dot; Show Unread hides the read ones, as Safari's
 /// Reading List does. Select opens the page and marks it read; holding Select offers Mark as Read
-/// or Mark as Unread, and Delete, which VoiceOver and the phone get as actions.
+/// or Mark as Unread, and Remove from Save for Later, which VoiceOver and the phone get as actions.
 struct SavedForLaterView: View {
     let library: LibraryStore
     let onOpen: (URL) -> Void
@@ -555,15 +555,18 @@ struct SavedForLaterView: View {
                     page.isRead ? "Mark as Unread" : "Mark as Read",
                     systemImage: page.isRead ? "circle.fill" : "circle")
             }
+            // The words Share and the start page's shelf use for the same act (design review,
+            // 2026-11-16): the page leaves a list, nothing of it is deleted, and the TV app says
+            // Remove from Up Next the same way.
             Button(role: .destructive) {
                 library.removeSaved(ids: [page.id])
             } label: {
-                Label("Delete", systemImage: "trash")
+                Label("Remove from Save for Later", systemImage: "eyeglasses.slash")
             }
         }
         // The same items for VoiceOver and the phone, which cannot hold Select; declared backwards,
         // as SwiftUI lists the last one first.
-        .accessibilityAction(named: Text("Delete")) { library.removeSaved(ids: [page.id]) }
+        .accessibilityAction(named: Text("Remove from Save for Later")) { library.removeSaved(ids: [page.id]) }
         .accessibilityAction(named: Text(page.isRead ? "Mark as Unread" : "Mark as Read")) {
             library.setSavedRead(!page.isRead, id: page.id)
         }

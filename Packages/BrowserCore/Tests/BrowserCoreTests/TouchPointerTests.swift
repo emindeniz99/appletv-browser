@@ -48,7 +48,7 @@ import Testing
         #expect(pointer.move(dx: 5, dy: 0, dt: 0.016, multiplier: 1.6) == .zero, "each touch starts a new zone")
     }
 
-    @Test("Cursor Speed multiplies the move")
+    @Test("Pointer Speed multiplies the move")
     func multiplier() {
         let normal = step(speed: 600, multiplier: 1)
         let fast = step(speed: 600, multiplier: 2)

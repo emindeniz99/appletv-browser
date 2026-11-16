@@ -186,7 +186,7 @@ enum SettingsDescription {
             var item = choice(
                 id, String(localized: "Request Websites As"), s, \.userAgentMode,
                 UserAgentMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
-            item.about = String(localized: "The device sites are told this is. They send a page made for it.")
+            item.about = String(localized: "Tells websites which device this is, so they send the page made for it.")
             return item
         case .answerCookieBanners:
             return toggle(id, String(localized: "Answer Cookie Banners"), s, \.answerCookieBanners)
@@ -291,7 +291,7 @@ enum SettingsDescription {
             return item
         case .cursorSpeed:
             return choice(
-                id, String(localized: "Cursor Speed"), s, \.cursorSpeed, SettingsView.speeds, wire: { String($0) })
+                id, String(localized: "Pointer Speed"), s, \.cursorSpeed, SettingsView.speeds, wire: { String($0) })
         case .scrollSpeed:
             return choice(
                 id, String(localized: "Scroll Speed"), s, \.scrollSpeed, SettingsView.speeds, wire: { String($0) })
