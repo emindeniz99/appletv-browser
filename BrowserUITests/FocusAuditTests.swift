@@ -191,3 +191,76 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 3. Back to a tab: the page's highlight is where it was
+
+extension FocusAuditTests {
+    /// The toolbar's New Tab, then Back on the new tab: the opener comes back with the highlight
+    /// on the link it was on, as after the toolbar, the sidebar or the QR code. It went to the
+    /// page's first link.
+    @MainActor
+    func testHighlightComesBackAfterANewTabFromTheToolbar() {
+        let app = launch(page: "/link-actions", smartFocus: true)
+        expectRing(app, "Target one", "the ring starts on the first link")
+        let second = ringBelowFirst(app)
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the opener after Back on the new tab")
+        expectRing(app, at: second, "the opener after Back on the new tab")
+    }
+
+    /// Down from the first link to the second (its name is in a web component's shadow root, so
+    /// the ring may have none): the ring's frame there.
+    @MainActor
+    private func ringBelowFirst(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let first = ring.frame
+        XCUIRemote.shared.press(.down)
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, !(ring.exists && ring.frame.minY > first.maxY) { Thread.sleep(forTimeInterval: 0.25) }
+        XCTAssertTrue(
+            ring.exists && ring.frame.minY > first.maxY, "Down did not move the ring to the second link", file: file,
+            line: line)
+        return ring.frame
+    }
+
+    /// The ring is shown at `frame`, give or take its animation.
+    @MainActor
+    private func expectRing(
+        _ app: XCUIApplication, at frame: CGRect, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let deadline = Date().addingTimeInterval(5)
+        func there() -> Bool {
+            ring.exists && abs(ring.frame.midY - frame.midY) < 8 && abs(ring.frame.midX - frame.midX) < 8
+        }
+        while Date() < deadline, !there() { Thread.sleep(forTimeInterval: 0.25) }
+        XCTAssertTrue(
+            there(),
+            "\(what): the ring is at \(ring.exists ? "\(ring.frame) on '\(ring.label)'" : "nowhere"), not at \(frame)",
+            file: file, line: line)
+    }
+
+    /// The link menu's Open in New Tab, then Back on the new tab's first page: the same.
+    @MainActor
+    func testHighlightComesBackAfterOpenInNewTab() {
+        let app = launch(page: "/link-actions", smartFocus: true)
+        expectRing(app, "Target one", "the ring starts on the first link")
+        let second = ringBelowFirst(app)
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
+        let open = app.buttons["Open in New Tab"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "holding Select on a link opened no link menu")
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: open)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [focused], timeout: 3), .completed, "focus did not start on Open in New Tab")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            ToolbarPath.waitForTitle(app, containing: "Link target two"), "the new tab did not open the second link")
+        expectFocus(app, on: Self.surface, "the new tab's page")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Link actions"), "Back did not return to the opener")
+        expectRing(app, at: second, "the opener after Back on the new tab")
+    }
+}
+
