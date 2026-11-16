@@ -2,7 +2,7 @@
 //  LinkNavigation.swift
 //  BrowserCore
 //
-//  Link mode (Settings > Siri Remote > Touch Surface > Links, candidate C1): the arrows and
+//  Smart focus (Settings > Siri Remote > Pointer Mode > Smart Focus, candidate C1): the arrows and
 //  swipes on the touch surface move a ring from one link, button, field or player of the page to
 //  the next one in that direction, as tvOS moves focus and an Android TV's D-pad does; Select
 //  clicks what the ring holds. The page reports what can be reached (`PageFunctions.linkTargets`)
@@ -26,7 +26,7 @@ public enum LinkDirection: String, Sendable, CaseIterable {
 }
 
 public enum LinkNavigation {
-    /// What an arrow does in link mode.
+    /// What an arrow does in smart focus.
     public enum Step: Equatable, Sendable {
         /// Move the ring to candidate `index`.
         case focus(Int)
@@ -285,7 +285,7 @@ public enum LinkNavigation {
     }
 }
 
-/// Swipes on the touch surface in link mode: each `step` touch points of travel along one axis
+/// Swipes on the touch surface in smart focus: each `step` touch points of travel along one axis
 /// is one move, so a long swipe moves the ring several times, as tvOS's focus does. The other
 /// axis must not be more than half as long, so a diagonal brush moves nothing.
 public struct LinkSwipe: Sendable {

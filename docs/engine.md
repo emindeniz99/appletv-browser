@@ -650,9 +650,9 @@ this is how it is wired (`TapToClickInput`, `TapToClick` in BrowserCore).
 ### Smart focus
 
 What a new profile gets since stage 6c (owner, 2026-11-13; DESIGN.md,
-"Smart focus and the pointer"). It is the link mode built on 2026-11-09
-(candidate C1), made the default; the code still calls it link mode
-(`isLinkMode`, `LinkNavigation`). The pointer is hidden; the arrows, and
+"Smart focus and the pointer"). It was built on 2026-11-09 as link mode
+(candidate C1) and made the default; in the code it is `isSmartFocus` and
+`LinkNavigation`. The pointer is hidden; the arrows, and
 swipes on the touch surface, move a highlight from one link, button, field
 or player to the next in that direction, as tvOS moves focus. Where nothing
 lies that way the page scrolls. Select clicks what the highlight holds. No
@@ -874,7 +874,7 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   stays on the element until the ring moves. WebKit on iOS does the same
   for a tap on an element whose hover changes the page. The cost is the
   wait: Select on a plain link clicks about 0.23 s later than before
-  (median of 8 Selects in `LinkModeTests`, 229 to 246 ms, tvOS 27.2
+  (median of 8 Selects in `SmartFocusTests`, 229 to 246 ms, tvOS 27.2
   simulator, the test server's small pages: the wait 210 ms, the hover
   call 10 to 28 ms, each scan 1 to 9 ms; a large page's scans take
   longer). Not yet measured on the TV. A hover that brings out a target for another
@@ -1006,7 +1006,7 @@ there with no button down, as for a real mouse.
   every touch crashed on tvOS 27. A call took 17 ms (median; 22 ms at the
   95th percentile) in the simulator.
 - **Leaving.** When the pointer goes (the start page, the
-  setting turned off, the ring hidden or moved in link mode) the mouse moves to a
+  setting turned off, the ring hidden or moved in smart focus) the mouse moves to a
   point outside the web view (`PointerHover.outside`), where nothing is hit:
   everything loses `:hover` and gets its out and leave events. A new page or
   another tab under a resting pointer is told where it is. Drag mode sends

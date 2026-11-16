@@ -776,7 +776,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// 6c the switch lasted until the tab moved to another site. The highlight and the pointer sit
     /// on a link here, so each hold opens the link menu (C5), whose last row is the same switch:
     /// the pointer stays one hold and one press away. Off a link the hold switches at once
-    /// (`LinkModeTests.testHeldSelectOnALinkOpensItInANewTab`).
+    /// (`SmartFocusTests.testHeldSelectOnALinkOpensItInANewTab`).
     @MainActor
     func testHoldSelectSwitchesThisPageToThePointerAndBack() {
         // Smart focus, what a new profile gets (`launch` gives the other tests the pointer).

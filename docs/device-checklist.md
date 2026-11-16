@@ -259,7 +259,7 @@ Record the tvOS build (Settings > General > About) with every result.
     (`scripts/device/crashes.sh`) and any `Hover failed` line in the
     diagnostics log. Turn Hover off with a menu open: back on the page the
     menu is closed, and nothing opens. Put the setting back.
-    In link mode (Touch Surface > Links), the ring on the navigation link
+    In smart focus (Pointer Mode > Smart Focus), the ring on the navigation link
     opens its menu and Down moves into it.
 22b. **Tap to Click.** Turn on Settings > Siri Remote > Tap to Click, then
     on test page 16 (`/dblclick`) in Pointer mode: a light tap with the

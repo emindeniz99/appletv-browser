@@ -768,7 +768,7 @@ enum ArrowButtons: String, CaseIterable {
 /// with its old values. The same three choices, in the same order and with the same names, as a
 /// site's Pointer Mode in the page menu (`SitePointerMode`).
 enum TouchSurface: String, CaseIterable {
-    /// Smart focus (the code's link mode): no pointer; the arrows and swipes move a highlight
+    /// Smart focus: no pointer; the arrows and swipes move a highlight
     /// between the page's links, buttons and fields, and a click opens what it holds
     /// (`LinkNavigation`).
     case links

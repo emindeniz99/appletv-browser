@@ -789,7 +789,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
-        // the default since stage 6c, has its own tests (LinkModeTests), and a test here that
+        // the default since stage 6c, has its own tests (SmartFocusTests), and a test here that
         // needs it passes its own Touch Surface.
         let surface = arguments.contains("-settings.touchSurface") ? [] : ["-settings.touchSurface", "movePointer"]
         app.launchArguments =

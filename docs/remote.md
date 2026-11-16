@@ -1311,7 +1311,7 @@ id the description lacks (TV only, hidden, not one of Guest's)
 property the Settings screen binds to (`settings.cursorSpeed = 2.2`), so
 the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
-Request Websites As reloads the agents, Touch Surface switches link mode,
+Request Websites As reloads the agents, Pointer Mode switches smart focus,
 Pointer Speed takes effect with the next move. A block list's switch goes
 through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
@@ -1602,7 +1602,7 @@ copied or shared on the phone.
 
 **From the TV.** The toolbar's Share menu has Send to Phone (Share is
 dimmed on the start page). It sends the link under the pointer when the pointer is on
-one (in link mode, the ring's element), else the page on screen, to every
+one (in smart focus, the ring's element), else the page on screen, to every
 connected phone whose session may see the active profile
 (`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
 `{"t":"sent","url","title","private"}`. The link is found by the link

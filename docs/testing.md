@@ -436,7 +436,7 @@ the other seven by hand, and `StorageSurvivalTests` failed in a path the
 three never took
 ([`2026-11-15-ui-storage-survival-play-pause-address.md`](bugs/2026-11-15-ui-storage-survival-play-pause-address.md)).
 From that day's logs, the ten classes take about 58 minutes of test time
-(`FocusTransitions` 1,908 s, `LinkModeTests` 407 s, `PlaybackHardening`
+(`FocusTransitions` 1,908 s, `SmartFocusTests` 407 s, `PlaybackHardening`
 390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
 `PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
 `TrustedClickTests` 14 s), the seven added classes about 21 of them, plus

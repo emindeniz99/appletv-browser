@@ -11,7 +11,7 @@
 //
 //  A change from the phone is written through the same property the Settings screen binds to,
 //  so it runs the same `didSet` and the same observers (block lists recompiling, cookie policy,
-//  the browser's agent, Dark Pages, link mode), and is held to the same values the screen offers.
+//  the browser's agent, Dark Pages, smart focus), and is held to the same values the screen offers.
 //
 //  Settings > Ad Blocking's list switches are items too (`blocklist.<id>`), set through
 //  `BlocklistLibrary.setEnabled`, as that page does. The phone remote's own security, profiles,

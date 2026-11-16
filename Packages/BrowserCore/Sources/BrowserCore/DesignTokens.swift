@@ -393,7 +393,7 @@ public enum MotionToken: String, CaseIterable, Sendable {
     }
 }
 
-/// The `pointer` group, points: the page pointer's disc and ring and Link mode's ring. Their
+/// The `pointer` group, points: the page pointer's disc and ring and smart focus's ring. Their
 /// drawing is unchanged (DESIGN.md, Smart focus and the pointer); these are the numbers it had in
 /// code.
 public enum PointerToken: String, CaseIterable, Sendable {

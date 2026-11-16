@@ -968,7 +968,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    // MARK: Link mode
+    // MARK: Smart focus
 
     /// Where an element the link ring can reach lives, and so where its scripts run.
     enum LinkOwner {

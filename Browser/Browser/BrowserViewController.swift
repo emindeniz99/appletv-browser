@@ -311,7 +311,7 @@ final class BrowserViewController: UIViewController {
     private var pendingAnchoredAnimated = false
     private var scrollStepStarted: CFTimeInterval?
 
-    /// Link mode (Touch Surface: Links, `LinkNavigation`): the ring around the element the arrows
+    /// Smart focus (Pointer Mode: Smart Focus, `LinkNavigation`): the ring around the element the arrows
     /// moved to, which element that is (with its tab and page), and a number that changes with
     /// each move, so a late answer about an older ring is dropped.
     private let linkRing = LinkRingView()
@@ -327,7 +327,7 @@ final class BrowserViewController: UIViewController {
     /// One move asks the page at a time; presses that come meanwhile wait here, two at most.
     private var isLinkMoveInFlight = false
     private var pendingLinkMoves: [LinkDirection?] = []
-    /// Where WebKit's mouse is in link mode (`LinkHover`): the ring does not hover its element as
+    /// Where WebKit's mouse is in smart focus (`LinkHover`): the ring does not hover its element as
     /// it moves; Select puts the mouse on it (`selectStopsAtHover`).
     private enum LinkHoverState {
         case none
@@ -344,9 +344,9 @@ final class BrowserViewController: UIViewController {
     /// A page opened or another tab came up: once it has loaded, smart focus puts the highlight
     /// on its first element on screen (`syncContent`).
     private var needsFirstHighlight = false
-    /// Swipes on the touch surface in link mode, counted into moves.
+    /// Swipes on the touch surface in smart focus, counted into moves.
     private var linkSwipe = LinkSwipe()
-    /// The arrow held in link mode: past `linkRepeatDelay` it moves the ring again every
+    /// The arrow held in smart focus: past `linkRepeatDelay` it moves the ring again every
     /// `linkRepeatInterval`, so a long list does not need a press per row.
     private var heldLinkArrow: (press: UIPress, direction: LinkDirection, since: CFTimeInterval, last: CFTimeInterval)?
     private let linkRepeatDelay: CFTimeInterval = 0.45
@@ -496,7 +496,7 @@ final class BrowserViewController: UIViewController {
                 for tab in self?.tabManager.tabs ?? [] where !tab.isPrivate { tab.webView?.setHidesNowPlaying(hides) }
             })
         selectHold.isEnabled = !isPageCovered
-        applyLinkMode()
+        applySmartFocus()
         playPauseTap.require(toFail: playPauseHold)
         view.addGestureRecognizer(playPauseTap)
         view.addGestureRecognizer(playPauseHold)
@@ -531,7 +531,7 @@ final class BrowserViewController: UIViewController {
             })
         observe(
             { [settings] in settings.touchSurface }, skipFirst: true,
-            onChange: { [weak self] _ in self?.applyLinkMode() })
+            onChange: { [weak self] _ in self?.applySmartFocus() })
         observe(
             { [settings] in settings.pageMargins }, skipFirst: true,
             onChange: { [weak self] margins in
@@ -581,10 +581,10 @@ final class BrowserViewController: UIViewController {
             let reason = note.userInfo?["reason"] as? String ?? ""
             MainActor.assumeIsolated { self?.keepWriteRefused(key: key, reason: reason) }
         }
-        // The pointer means nothing to someone who cannot see it: VoiceOver gets link mode.
+        // The pointer means nothing to someone who cannot see it: VoiceOver gets smart focus.
         NotificationCenter.default.addObserver(
             forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.applyLinkMode() } }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.applySmartFocus() } }
 
         tabManager.restoreSession()
         idleTabTimer = Timer.scheduledTimer(
@@ -998,7 +998,7 @@ final class BrowserViewController: UIViewController {
             needsFirstHighlight = kept == nil
             refreshSitePointer()
             // Each tab keeps what a held Select did on its page (`BrowserTab.pagePointer`).
-            applyLinkMode(placeRing: kept == nil)
+            applySmartFocus(placeRing: kept == nil)
             if let kept { restoreLinkFocus(kept.candidate, url: kept.url, in: tab) }
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
@@ -1057,7 +1057,7 @@ final class BrowserViewController: UIViewController {
         updateToolbar(for: tab)
         surface.accessibilityLabel = pill.accessibilityLabel
         switch mode {
-        case .normal where isLinkMode:
+        case .normal where isSmartFocus:
             surface.accessibilityHint = String(
                 localized:
                     "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause shows the toolbar."
@@ -1072,7 +1072,7 @@ final class BrowserViewController: UIViewController {
         // to the page, on smart focus's highlight).
         if needsFirstHighlight, !tab.isLoading, !isPageCovered, presentedViewController == nil {
             needsFirstHighlight = false
-            if isLinkMode, !linkRing.isShown { moveLinkFocus(nil, first: true) }
+            if isSmartFocus, !linkRing.isShown { moveLinkFocus(nil, first: true) }
         }
 
         if let error = tab.lastError, error != lastShownError {
@@ -1246,11 +1246,11 @@ final class BrowserViewController: UIViewController {
         heldArrows.removeAll()
         cursor.isHidden = isPageCovered || isToolbarRaisedOverPage
         cursor.isGrabbing = newMode == .drag
-        applyLinkMode()
+        applySmartFocus()
         if announce {
             switch newMode {
             // No toast for smart focus, the default (DESIGN.md): the highlight shows it.
-            case .normal where isLinkMode: break
+            case .normal where isSmartFocus: break
             case .normal: toast.show(pageMode.localizedName)
             case .drag: toast.show(String(localized: "Dragging — click to drop"))
             }
@@ -1344,7 +1344,7 @@ final class BrowserViewController: UIViewController {
         case .normal:
             break
         }
-        if isLinkMode {
+        if isSmartFocus {
             activateLink()
             return
         }
@@ -1358,7 +1358,7 @@ final class BrowserViewController: UIViewController {
     ///
     /// The menu opens once Select is let go: an action sheet shown while it is still down takes
     /// the release as a press of its focused row, and Open in New Tab ran by itself (simulator,
-    /// tvOS 27.2, `LinkModeTests.testHeldSelectOnALinkOpensItInANewTab`).
+    /// tvOS 27.2, `SmartFocusTests.testHeldSelectOnALinkOpensItInANewTab`).
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
         case .began: break
@@ -1653,7 +1653,7 @@ final class BrowserViewController: UIViewController {
     private func switchPage(_ tab: BrowserTab, to target: SitePointerMode) {
         guard tab === currentTab, !isPageCovered else { return }
         tab.pagePointer = target
-        if mode == .normal { applyLinkMode() } else { setMode(.normal, announce: false) }
+        if mode == .normal { applySmartFocus() } else { setMode(.normal, announce: false) }
         if target != .smartFocus { toast.show(target.localizedName) }
     }
 
@@ -1783,7 +1783,7 @@ final class BrowserViewController: UIViewController {
             let arrow = ArrowPress.action(
                 isDragging: mode == .drag,
                 arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
-                linkMode: isLinkMode)
+                smartFocus: isSmartFocus)
             // Over a video in full screen, Left and Right skip it 10 s, as in the TV app (C19).
             if let seconds = MediaSeek.arrowSkip(
                 Self.linkDirection(of: type), arrow: arrow, videoFullScreen: isVideoFullScreen(tab))
@@ -1994,7 +1994,7 @@ final class BrowserViewController: UIViewController {
         moveCursor(by: CGPoint(x: direction.dx * distance, y: direction.dy * distance))
     }
 
-    // MARK: Link mode
+    // MARK: Smart focus
 
     /// The page's mode (`PageMode.resolve`): smart focus under VoiceOver; else what a held Select
     /// switched this page to, its site's Pointer Mode, or the profile's (Settings > Siri Remote >
@@ -2017,17 +2017,17 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Smart focus (the code's link mode): the pointer is hidden and the arrows and swipes move
+    /// Smart focus: the pointer is hidden and the arrows and swipes move
     /// the highlight (`LinkNavigation`). Drag mode is not, whatever the page's mode.
-    private var isLinkMode: Bool { mode == .normal && pageMode == .smartFocus }
+    private var isSmartFocus: Bool { mode == .normal && pageMode == .smartFocus }
 
-    /// Shows or hides what link mode draws after the mode or the setting changed: the pointer
-    /// goes, and the ring comes onto the element nearest where the pointer was; leaving link
-    /// mode hides the ring and brings the pointer back where the ring was.
+    /// Shows or hides what smart focus draws after the mode or the setting changed: the pointer
+    /// goes, and the ring comes onto the element nearest where the pointer was; leaving smart
+    /// focus hides the ring and brings the pointer back where the ring was.
     /// `placeRing` false leaves the ring for later: a page that has just committed has nothing to
     /// put it on yet (`needsFirstHighlight`).
-    private func applyLinkMode(placeRing: Bool = true) {
-        let on = isLinkMode && !isPageCovered
+    private func applySmartFocus(placeRing: Bool = true) {
+        let on = isSmartFocus && !isPageCovered
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = on ? 0 : 1
         }
@@ -2052,7 +2052,7 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// An arrow in link mode: the ring moves at once; held, it moves on (`repeatHeldLinkArrow`).
+    /// An arrow in smart focus: the ring moves at once; held, it moves on (`repeatHeldLinkArrow`).
     private func beginLinkArrow(_ press: UIPress, direction: LinkDirection) {
         linkSwipe.begin()
         linkUpMayRaiseToolbar = isPageViewAtTop
@@ -2067,7 +2067,7 @@ final class BrowserViewController: UIViewController {
     /// lets go of it, as `releaseLostArrows` does for the pointer.
     private func repeatHeldLinkArrow(at now: CFTimeInterval) {
         guard let held = heldLinkArrow else { return }
-        if presentedViewController != nil || isPageCovered || !isLinkMode || held.press.phase == .ended
+        if presentedViewController != nil || isPageCovered || !isSmartFocus || held.press.phase == .ended
             || held.press.phase == .cancelled
         {
             heldLinkArrow = nil
@@ -2081,13 +2081,13 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Moves the ring `direction`, or with nil onto the element on screen nearest the hidden
-    /// pointer (entering link mode, or Select with no ring). With `first` (a page that just
+    /// pointer (entering smart focus, or Select with no ring). With `first` (a page that just
     /// opened) it goes to the element on screen nearest the screen's top leading corner instead,
     /// where reading starts (on a news list the site's logo, not the third story), and the page
     /// does not scroll for it. The page is asked for what can be reached each time, so a page
     /// that changed since is read afresh. One move at a time.
     private func moveLinkFocus(_ direction: LinkDirection?, first: Bool = false) {
-        guard isLinkMode, !isPageCovered, presentedViewController == nil, let tab = currentTab,
+        guard isSmartFocus, !isPageCovered, presentedViewController == nil, let tab = currentTab,
             let webView = tab.webView
         else { return }
         guard !isLinkMoveInFlight else {
@@ -2100,7 +2100,9 @@ final class BrowserViewController: UIViewController {
         Task { [weak self] in
             let scan = await tab.scanLinks()
             guard let self else { return }
-            if let scan, tab === self.currentTab, tab.url == url, self.isLinkMode, self.presentedViewController == nil {
+            if let scan, tab === self.currentTab, tab.url == url, self.isSmartFocus,
+                self.presentedViewController == nil
+            {
                 await self.applyLinkMove(
                     direction, scan: scan, tab: tab, webView: webView, pointer: pointer, scrolls: !first)
             }
@@ -2155,7 +2157,7 @@ final class BrowserViewController: UIViewController {
                     pictures: scan.pictures, reachable: rects, from: origin, direction: direction, before: next)
                 {
                     drawn = await readPictureTargets(tab: tab, webView: webView, scan: scan)
-                    guard tab === currentTab, isLinkMode, presentedViewController == nil else { return }
+                    guard tab === currentTab, isSmartFocus, presentedViewController == nil else { return }
                     if !drawn.isEmpty { result = step(drawn) }
                 }
             }
@@ -2198,7 +2200,7 @@ final class BrowserViewController: UIViewController {
                 VisionText.worthReading(pictures: scan.pictures, reachable: rects, from: .zero, direction: nil)
             {
                 if held == nil { drawn = await readPictureTargets(tab: tab, webView: webView, scan: scan) }
-                guard tab === currentTab, isLinkMode, presentedViewController == nil else { return }
+                guard tab === currentTab, isSmartFocus, presentedViewController == nil else { return }
                 if let near = LinkNavigation.nearest(
                     to: pointerInViewport, candidates: drawn.map(\.rect), visible: drawn.map { _ in true })
                 {
@@ -2338,7 +2340,7 @@ final class BrowserViewController: UIViewController {
     private func focusLink(
         _ candidate: BrowserTab.LinkCandidate, tab: BrowserTab, webView: BrowserWebView, scrolls: Bool = true
     ) async {
-        guard let shown = await tab.revealLink(candidate), tab === currentTab, isLinkMode else { return }
+        guard let shown = await tab.revealLink(candidate), tab === currentTab, isSmartFocus else { return }
         linkFocus = (tab, tab.url, candidate)
         visionFocus = nil
         linkFocusSerial += 1
@@ -2355,7 +2357,7 @@ final class BrowserViewController: UIViewController {
         if applied != .zero { scheduleLinkRefresh(after: 0.45) }
     }
 
-    /// Select in link mode: clicks the ring's element where it is now (it may have moved since
+    /// Select in smart focus: clicks the ring's element where it is now (it may have moved since
     /// the ring did), through the click the pointer uses, so fields open the keyboard prompt and
     /// frames from other origins get the click. With no ring on screen it only shows the ring:
     /// Select never acts on what the viewer cannot see highlighted. An arrow with nothing that
@@ -2376,7 +2378,7 @@ final class BrowserViewController: UIViewController {
         let serial = linkFocusSerial
         Task {
             let now = await tab.linkRect(of: focus.candidate)
-            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, presentedViewController == nil else {
+            guard tab === currentTab, isSmartFocus, serial == linkFocusSerial, presentedViewController == nil else {
                 return
             }
             guard let now else {
@@ -2400,7 +2402,7 @@ final class BrowserViewController: UIViewController {
             linkRing.show(around: ring, corner: now.corner, name: now.name, animated: true)
             placeLinkPointer(on: ring)
             if await selectStopsAtHover(on: focus.candidate, tab: tab, webView: webView, serial: serial) { return }
-            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, presentedViewController == nil else {
+            guard tab === currentTab, isSmartFocus, serial == linkFocusSerial, presentedViewController == nil else {
                 return
             }
             // The click's own move (`hoverBeforeClick`) puts the mouse here; it stays until the ring moves.
@@ -2425,7 +2427,7 @@ final class BrowserViewController: UIViewController {
         Task {
             for wait in [0.4, 0.8, 1.6] {
                 try? await Task.sleep(for: .seconds(wait))
-                guard tab === currentTab, tab.url == url, isLinkMode, !isPageCovered, presentedViewController == nil
+                guard tab === currentTab, tab.url == url, isSmartFocus, !isPageCovered, presentedViewController == nil
                 else { return }
                 // An arrow moved the ring on: nothing to follow.
                 if linkFocus != nil, linkFocusSerial != serial { return }
@@ -2445,7 +2447,7 @@ final class BrowserViewController: UIViewController {
         held: [CGRect]
     ) async -> Bool {
         guard let scan = await tab.scanLinks() else { return false }
-        guard tab === currentTab, isLinkMode, presentedViewController == nil else { return true }
+        guard tab === currentTab, isSmartFocus, presentedViewController == nil else { return true }
         if linkFocus != nil, linkFocusSerial != serial { return true }
         let rects = scan.candidates.map(\.rect)
         let old = page.offsetBy(dx: -scan.scroll.x, dy: -scan.scroll.y)
@@ -2479,7 +2481,7 @@ final class BrowserViewController: UIViewController {
     /// element or the page's focus, else its first target (`LinkNavigation.modalStart`). The
     /// scan lists only what the modal holds. A move already asking the page tries again shortly.
     private func moveLinkFocusIntoModal() {
-        guard isLinkMode, !isPageCovered, presentedViewController == nil, let tab = currentTab,
+        guard isSmartFocus, !isPageCovered, presentedViewController == nil, let tab = currentTab,
             let webView = tab.webView
         else { return }
         guard !isLinkMoveInFlight else {
@@ -2490,7 +2492,7 @@ final class BrowserViewController: UIViewController {
         let url = tab.url
         Task {
             defer { finishLinkMove() }
-            guard let scan = await tab.scanLinks(), tab === currentTab, tab.url == url, isLinkMode,
+            guard let scan = await tab.scanLinks(), tab === currentTab, tab.url == url, isSmartFocus,
                 presentedViewController == nil,
                 let index = LinkNavigation.modalStart(
                     autofocus: scan.candidates.map(\.isAutofocus), visible: scan.candidates.map { !$0.isHidden })
@@ -2531,7 +2533,7 @@ final class BrowserViewController: UIViewController {
         isLinkMoveInFlight = true
         defer { finishLinkMove() }
         func gone() -> Bool {
-            tab !== currentTab || !isLinkMode || serial != linkFocusSerial || presentedViewController != nil
+            tab !== currentTab || !isSmartFocus || serial != linkFocusSerial || presentedViewController != nil
         }
         let before = await tab.scanLinks(hoverBase: true)
         if gone() { return true }
@@ -2568,18 +2570,18 @@ final class BrowserViewController: UIViewController {
     private func refreshLinkRing() {
         // A drawn label has no element to ask: the ring goes once the page scrolled or changed.
         if visionFocus != nil, let tab = currentTab, let webView = tab.webView {
-            if isLinkMode, !isPageCovered, drawnFocusHolds(tab, webView: webView) { return }
+            if isSmartFocus, !isPageCovered, drawnFocusHolds(tab, webView: webView) { return }
             visionFocus = nil
             linkRing.hide()
             return
         }
-        guard isLinkMode, !isPageCovered, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
+        guard isSmartFocus, !isPageCovered, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
             let webView = tab.webView
         else { return }
         let serial = linkFocusSerial
         Task {
             let now = await tab.linkRect(of: focus.candidate)
-            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, !isPageCovered else { return }
+            guard tab === currentTab, isSmartFocus, serial == linkFocusSerial, !isPageCovered else { return }
             guard let now else {
                 clearLinkFocus()
                 return
@@ -2661,8 +2663,8 @@ final class BrowserViewController: UIViewController {
         lastTouchTimestamp = touch.timestamp
         // Smart focus: a swipe begun at the page's top or leading edge may raise the toolbar or
         // open the sidebar when nothing lies that way (`moveLinkFocus`).
-        linkUpMayRaiseToolbar = isLinkMode && isPageViewAtTop
-        linkLeftMayOpenSidebar = isLinkMode && isPageViewAtLeft
+        linkUpMayRaiseToolbar = isSmartFocus && isPageViewAtTop
+        linkLeftMayOpenSidebar = isSmartFocus && isPageViewAtLeft
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -2676,9 +2678,9 @@ final class BrowserViewController: UIViewController {
         // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
         // never moves it.
         let now = CACurrentMediaTime()
-        // Link mode: a swipe of a fifth of the surface moves the ring once (`LinkSwipe`); not
+        // Smart focus: a swipe of a fifth of the surface moves the ring once (`LinkSwipe`); not
         // while Select is down or an arrow holds the ring.
-        if isLinkMode {
+        if isSmartFocus {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
             guard !pointerFreeze.isFrozen(at: now), heldLinkArrow == nil else { return }
@@ -2741,7 +2743,7 @@ final class BrowserViewController: UIViewController {
     /// each time the page changed, so the phone's next click landed on the highlighted element
     /// rather than where the phone had moved (the phone's e2e double click, stage 6c).
     func movePointerFromPhone(by delta: CGPoint) {
-        if isLinkMode, !UIAccessibility.isVoiceOverRunning, let tab = currentTab { switchPage(tab, to: .pointer) }
+        if isSmartFocus, !UIAccessibility.isVoiceOverRunning, let tab = currentTab { switchPage(tab, to: .pointer) }
         if settings.edgeScrolling {
             phoneEdgePush.move(
                 from: cursor.hotspot, by: CGVector(dx: delta.x, dy: delta.y), in: view.bounds, at: CACurrentMediaTime())
@@ -3018,7 +3020,7 @@ final class BrowserViewController: UIViewController {
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
-        if mode == .normal, !isLinkMode, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+        if mode == .normal, !isSmartFocus, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
             !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
         {
@@ -3027,7 +3029,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
-        if mode == .normal, !isLinkMode, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
+        if mode == .normal, !isSmartFocus, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
             updateHover()
@@ -3038,12 +3040,12 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
-    /// Where Send to Phone and the link menu look for a link: the element link mode's ring is on
+    /// Where Send to Phone and the link menu look for a link: the element smart focus's ring is on
     /// while the ring shows, else the pointer's point on the page; nil without a page (the start
-    /// page), and in link mode with no ring on screen (Select acts only on what is highlighted).
+    /// page), and in smart focus with no ring on screen (Select acts only on what is highlighted).
     var sendToPhoneTarget: SendToPhone.Target? {
         guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return nil }
-        if isLinkMode {
+        if isSmartFocus {
             guard linkRing.isShown, let focus = linkFocus, focus.tab === tab else { return nil }
             return .ring(focus.candidate)
         }
@@ -3106,12 +3108,12 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Where the page should be hovered, in `webView`'s coordinates, or nil for nowhere: the
-    /// pointer in the normal mode, and in link mode the ring's element (the hidden pointer sits at
+    /// pointer in the normal mode, and in smart focus the ring's element (the hidden pointer sits at
     /// its middle, `placeLinkPointer`) while the ring shows and Select has put the mouse there
     /// (`isMouseOnRing`). The ring moving on its own hovers nothing, so a `:hover` menu opens on
     /// Select, not under the passing ring (`selectStopsAtHover`).
     private func hoverPoint(in webView: BrowserWebView) -> CGPoint? {
-        guard canHover, !isLinkMode || (linkRing.isShown && isMouseOnRing) else { return nil }
+        guard canHover, !isSmartFocus || (linkRing.isShown && isMouseOnRing) else { return nil }
         return convert(cursor.hotspot, from: view, to: webView)
     }
 
@@ -3616,7 +3618,7 @@ final class BrowserViewController: UIViewController {
         isTouching = false
         PressLog.note("Left at the leading edge: the sidebar")
         sidebarEntryHeight = SidebarEntry.pageHeight(
-            isSmartFocus: isLinkMode, highlightMidY: linkRing.isShown ? Double(linkRing.frame.midY) : nil,
+            isSmartFocus: isSmartFocus, highlightMidY: linkRing.isShown ? Double(linkRing.frame.midY) : nil,
             pointerY: Double(cursor.center.y)
         ).map { CGFloat($0) }
         applyToolbar(toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
@@ -5114,7 +5116,7 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     /// The page changed under a pointer that may not have moved: check what it is over again.
-    /// In link mode the ring follows its element (a scroll, a menu that opened), or goes.
+    /// In smart focus the ring follows its element (a scroll, a menu that opened), or goes.
     func tabPageDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         hoverNeedsCheck = true
@@ -5139,7 +5141,7 @@ extension BrowserViewController: BrowserTabDelegate {
         refreshSitePointer()
         // The tab forgot what a held Select did before this call, so `refreshSitePointer` cannot
         // see the change: a page left with the pointer would keep showing it.
-        applyLinkMode(placeRing: false)
+        applySmartFocus(placeRing: false)
     }
 
     /// Reads the current page's site Pointer Mode again (`sitePointer`), and shows the page in
@@ -5148,7 +5150,7 @@ extension BrowserViewController: BrowserTabDelegate {
         let tab = currentTab
         let before = pageMode
         sitePointer = tab.flatMap { settings.sitePreferences(for: $0.url, isPrivate: $0.isPrivate).pointer }
-        if pageMode != before { applyLinkMode() }
+        if pageMode != before { applySmartFocus() }
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {

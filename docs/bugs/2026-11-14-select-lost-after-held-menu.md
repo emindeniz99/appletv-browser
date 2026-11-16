@@ -51,7 +51,7 @@ Checked again on 2026-11-16 (`fix/held-select-round`, main at
   Select. The first Select acted every time, on a fresh install each run:
   `HeldMenuTests.testSelectAfterACardMenuOpensTheTab` (All Tabs opened the
   tab), `testSelectAfterASidebarRowMenuOpensTheTab` (the sidebar closed
-  on the tab) and `LinkModeTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`
+  on the tab) and `SmartFocusTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`
   (the link menu's Back, then Select followed the link). These stay as
   guards. (`XCUIRemote`'s long press does open the held menus; their rows
   are `_UIContextMenuCell`s, which `app.buttons` does not find.)
