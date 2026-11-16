@@ -160,6 +160,9 @@ def index(handler, query):
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
             ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked)"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
+            ("/demo/home?site=sky", "README demo site: a front page of story cards, with a manifest and an icon (?site=garden, kitchen, trails, film, weather)"),
+            ("/demo/article?site=sky&n=0", "README demo site: an article for Reader"),
+            ("/demo/video", "README demo site: film night, a video with English subtitles"),
         ]
     )
     remote = (
@@ -2329,6 +2332,395 @@ def reader_article(handler, query):
     )
 
 
+# ---- Demo sites for the README's screenshots (scripts/screenshots/run.mts) --------------------
+# Six made-up sites with a front page, an article, a manifest and an icon each, and a film night
+# page with a video and subtitles. They only exist to look like ordinary websites in a screenshot;
+# no check reads them. A favourite takes its icon from the manifest of its page's origin
+# (FavoriteIconStore), so each site gets its own origin: the screenshot script starts the server
+# with one --also-port per site and opens site N on the Nth extra port.
+
+DEMO_SITES = {
+    "sky": {
+        "name": "Night Sky",
+        "color": "#1d3557",
+        "accent": "#f4d35e",
+        "tagline": "Stargazing from wherever you are",
+        "blurb": "The most distant thing most of us can see without a telescope is easier to find than it sounds: a balcony, a clear evening and twenty minutes are enough.",
+        "shape": "moon",
+        "nav": ["Tonight", "Guides", "Gear", "Photos"],
+        "stories": [
+            "Finding the Andromeda Galaxy from a city balcony",
+            "Five constellations to learn this winter",
+            "A beginner's guide to binoculars",
+            "Why the Moon looks bigger near the horizon",
+            "Planning a night away from the lights",
+            "How to photograph star trails",
+        ],
+    },
+    "garden": {
+        "name": "Garden Notes",
+        "color": "#2d6a4f",
+        "accent": "#b7e4c7",
+        "tagline": "Small gardens, big harvests",
+        "blurb": "A sunny sill, a deep pot and a little patience give you ripe tomatoes long after the summer market has closed.",
+        "shape": "leaf",
+        "nav": ["Grow", "Seasons", "Tools", "Ask"],
+        "stories": [
+            "Tomatoes on a windowsill",
+            "What to plant before the first frost",
+            "Compost in a small flat",
+            "Herbs that like the shade",
+            "Saving seeds from this year's beans",
+            "A balcony planter in an afternoon",
+        ],
+    },
+    "kitchen": {
+        "name": "Kitchen Table",
+        "color": "#c8553d",
+        "accent": "#ffd6a5",
+        "tagline": "Weeknight cooking for everyone",
+        "blurb": "A tin of chickpeas, a lemon and one pan make a dinner that is ready before the rice is.",
+        "shape": "plate",
+        "nav": ["Recipes", "Basics", "Baking", "Menus"],
+        "stories": [
+            "One-pan lemon chickpeas",
+            "Bread with four ingredients",
+            "Soup for a cold evening",
+            "The only pancake recipe you need",
+            "Cooking rice without a cooker",
+            "Ten minutes, three vegetables",
+        ],
+    },
+    "trails": {
+        "name": "Trail Maps",
+        "color": "#386641",
+        "accent": "#f2e8cf",
+        "tagline": "Walks and hikes, mapped",
+        "blurb": "When the sea pulls back, a second path opens along the shore. Here is how to time it and where it leads.",
+        "shape": "mountain",
+        "nav": ["Walks", "Hikes", "Maps", "Safety"],
+        "stories": [
+            "A coastal walk at low tide",
+            "Reading contour lines",
+            "What to pack for a day hike",
+            "Three ridge walks for clear days",
+            "Walking in the rain, comfortably",
+            "Finding water on the trail",
+        ],
+    },
+    "film": {
+        "name": "Film Club",
+        "color": "#9d0208",
+        "accent": "#ffba08",
+        "tagline": "Short films and long talks",
+        "blurb": "This month's film night is thirty quiet seconds of a northern sky, with subtitles, and a long talk after.",
+        "shape": "play",
+        "nav": ["Watch", "Reviews", "Lists", "Club"],
+        "stories": [
+            "Film night: Northern Lights",
+            "Silent films worth a weekend",
+            "How subtitles are timed",
+            "The best opening scenes",
+            "A month of animation",
+            "Documentaries about the sea",
+        ],
+    },
+    "weather": {
+        "name": "Weather Desk",
+        "color": "#0077b6",
+        "accent": "#caf0f8",
+        "tagline": "Forecasts in plain words",
+        "blurb": "Clouds work like a blanket. On a clear night the warmth of the day escapes straight up, and the morning feels it.",
+        "shape": "sun",
+        "nav": ["Today", "Week", "Radar", "Learn"],
+        "stories": [
+            "Why clear nights are colder",
+            "Reading a weather map",
+            "What a 40% chance of rain means",
+            "How fog forms in valleys",
+            "The week ahead: sun, then showers",
+            "Clouds and what they tell you",
+        ],
+    },
+}
+
+DEMO_ARTICLE = {
+    "title": "Finding the Andromeda Galaxy from a city balcony",
+    "byline": "From the Night Sky desk",
+    "lede": (
+        "The Andromeda Galaxy is the most distant thing most of us can see without a telescope. "
+        "You do not need a dark field or expensive gear to find it: a balcony, a clear evening and "
+        "twenty minutes of patience are enough."
+    ),
+    "sections": [
+        ("Start with the right evening", [
+            "Pick a night when the Moon is down. Even a half Moon washes out faint objects, and "
+            "Andromeda is faint: a soft, oval smudge rather than a point of light. A week either "
+            "side of the new Moon gives you the best chance.",
+            "Give your eyes time. Switch off the lights behind you, put your phone away and wait "
+            "at least fifteen minutes. The darker your eyes get, the more of the galaxy you will see.",
+        ]),
+        ("Follow the stars to it", [
+            "Find the Great Square of Pegasus, four bright stars that make a large square high in "
+            "the autumn sky. From its top left corner, a line of stars runs off to the left. Count "
+            "two stars along that line, then turn up and count two fainter ones.",
+            "Just past the second of them, look slightly to one side of where you expect the "
+            "galaxy to be. Your eye is more sensitive at the edge of its view, and the smudge often "
+            "appears only when you stop looking straight at it.",
+        ]),
+        ("What you are looking at", [
+            "The light reaching you left the galaxy about two and a half million years ago. What "
+            "you see is the bright core of a spiral of stars larger than our own Milky Way, tilted "
+            "almost edge on, so it looks like an oval rather than a wheel.",
+            "Binoculars make a large difference. Even a small pair shows the oval stretching to "
+            "several times the width of the full Moon, and on a good night a hint of its two "
+            "companion galaxies beside it.",
+        ]),
+        ("Make it a habit", [
+            "Once you have found it, you will find it again in seconds. Keep a small notebook by "
+            "the door and write down the date, the time and what you saw. Over a season you will "
+            "learn which nights are worth going out for, and the sky will start to feel familiar.",
+        ]),
+    ],
+    "caption": "The Square of Pegasus points the way to the galaxy.",
+}
+
+DEMO_FILM = os.path.join(ASSETS, "demo-film.mp4")
+DEMO_VTT = """WEBVTT
+
+00:00:00.500 --> 00:00:05.000
+Welcome to film night at the Film Club.
+
+00:00:05.500 --> 00:00:10.000
+Tonight: the colours of the northern sky.
+
+00:00:10.500 --> 00:00:16.000
+Find a warm seat and dim the lights.
+
+00:00:16.500 --> 00:00:22.000
+The light moves slowly across the horizon.
+
+00:00:22.500 --> 00:00:29.000
+Thank you for watching.
+"""
+
+
+def demo_site(query):
+    key = query.get("site", ["sky"])[0]
+    return key if key in DEMO_SITES else "sky"
+
+
+def demo_hex(color):
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def demo_icon_png(key, size=256):
+    """The site's icon: a white shape on its colour, drawn with 2 x 2 samples per pixel. A PNG,
+    because a favourite's tile cannot draw SVG (WebAppManifest)."""
+    import math
+    import struct
+    import zlib
+
+    site = DEMO_SITES[key]
+    bg = demo_hex(site["color"])
+    fg = (255, 255, 255)
+    shape = site["shape"]
+
+    def inside(x, y):  # x, y from 0 to 1
+        if shape == "moon":
+            return (x - 0.5) ** 2 + (y - 0.5) ** 2 < 0.09 and (x - 0.62) ** 2 + (y - 0.42) ** 2 > 0.065
+        if shape == "leaf":
+            return (x - 0.32) ** 2 + (y - 0.68) ** 2 < 0.16 and (x - 0.68) ** 2 + (y - 0.32) ** 2 < 0.16
+        if shape == "plate":
+            r = (x - 0.5) ** 2 + (y - 0.5) ** 2
+            return r < 0.1 and not 0.045 < r < 0.06
+        if shape == "mountain":
+            return (y > 0.72 - 0.9 * (0.32 - abs(x - 0.4)) and y < 0.72) or (
+                y > 0.72 - 0.9 * (0.2 - abs(x - 0.68)) and y < 0.72)
+        if shape == "play":
+            return x > 0.36 and abs(y - 0.5) < (0.72 - x) * 0.9
+        if shape == "sun":
+            r = math.hypot(x - 0.5, y - 0.5)
+            ray = abs(math.sin(4 * math.atan2(y - 0.5, x - 0.5))) < 0.25 and 0.24 < r < 0.34
+            return r < 0.18 or ray
+        return False
+
+    rows = bytearray()
+    for py in range(size):
+        rows.append(0)
+        for px in range(size):
+            hits = sum(
+                inside((px + dx) / size, (py + dy) / size) for dx in (0.25, 0.75) for dy in (0.25, 0.75)
+            )
+            rows += bytes(round(b + (f - b) * hits / 4) for b, f in zip(bg, fg))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b"")
+
+
+DEMO_ICONS = {}
+
+
+def demo_picture_svg(key, n):
+    """A card's picture: the site's colours in a soft landscape, different for each story."""
+    site = DEMO_SITES[key]
+    color, accent = site["color"], site["accent"]
+    hill = 300 + (n * 37) % 120
+    sun_x = 160 + (n * 173) % 880
+    return (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='675' viewBox='0 0 1200 675'>"
+        f"<defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='{color}'/>"
+        f"<stop offset='1' stop-color='{accent}'/></linearGradient></defs>"
+        "<rect width='1200' height='675' fill='url(#s)'/>"
+        f"<circle cx='{sun_x}' cy='190' r='70' fill='#fff' opacity='0.85'/>"
+        f"<path d='M0 {hill + 120} Q 300 {hill - 40} 600 {hill + 80} T 1200 {hill + 20} V 675 H 0 Z' fill='{color}' opacity='0.75'/>"
+        f"<path d='M0 {hill + 220} Q 400 {hill + 100} 800 {hill + 200} T 1200 {hill + 160} V 675 H 0 Z' fill='#000' opacity='0.25'/>"
+        "</svg>"
+    )
+
+
+DEMO_STYLE = """
+:root { color-scheme: light dark; --bg: #f7f7f5; --card: #fff; --ink: #1b1b1b; --muted: #5f6368; }
+@media (prefers-color-scheme: dark) { :root { --bg: #141414; --card: #242424; --ink: #f1f1f1; --muted: #a8a8a8; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.5 -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+header { background: var(--site); color: #fff; padding: 16px 48px; display: flex; align-items: center; gap: 16px; }
+header img { width: 44px; height: 44px; border-radius: 10px; }
+header .name { font-size: 26px; font-weight: 700; line-height: 1.2; }
+header .tag { opacity: 0.85; font-size: 15px; }
+header nav { margin-left: auto; display: flex; gap: 8px; }
+header nav a { color: #fff; text-decoration: none; padding: 6px 16px; border-radius: 20px; background: rgba(255,255,255,0.14); }
+main { padding: 26px 48px 36px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.card { background: var(--card); border-radius: 16px; overflow: hidden; color: inherit; text-decoration: none; display: block;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+.card img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+.card .text { padding: 12px 16px 16px; }
+.card .kicker { color: var(--site-text); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.card h2 { margin: 4px 0 0; font-size: 19px; line-height: 1.25; }
+.card.big { grid-column: span 2; grid-row: span 2; }
+.card.big img { aspect-ratio: 21 / 9; }
+.card.big h2 { font-size: 30px; }
+.card.big p { color: var(--muted); margin: 8px 0 0; }
+footer { padding: 0 48px 30px; color: var(--muted); font-size: 14px; }
+article { max-width: 760px; margin: 0 auto; }
+article h1 { font-size: 36px; line-height: 1.15; margin: 10px 0 6px; }
+article .byline { color: var(--muted); }
+article .lede { font-size: 20px; }
+article figure { margin: 20px 0; } article figure img { width: 100%; height: auto; border-radius: 14px; }
+article figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.player { max-width: 900px; margin: 0 auto; }
+.player h1 { font-size: 30px; margin: 0 0 14px; }
+.player video { width: 100%; border-radius: 14px; background: #000; }
+"""
+
+
+def demo_document(key, title, body, head=""):
+    site = DEMO_SITES[key]
+    text_color = site["color"]
+    return (
+        "<!doctype html><html lang=en><head><meta charset=utf-8>"
+        '<meta name="viewport" content="width=device-width">'
+        f"<title>{html.escape(title)}</title>"
+        f'<link rel="manifest" href="/demo/manifest.webmanifest?site={key}">'
+        f'<link rel="icon" href="/demo/icon.png?site={key}"><link rel="apple-touch-icon" href="/demo/icon.png?site={key}">'
+        f'<meta name="theme-color" content="{site["color"]}">{head}'
+        f"<style>:root {{ --site: {site['color']}; --site-text: {text_color}; }}"
+        "@media (prefers-color-scheme: dark) { :root { --site-text: #9ecbff; } }"
+        f"{DEMO_STYLE}</style></head><body>"
+        f'<header><img src="/demo/icon.png?site={key}" alt=""><div><div class="name">{html.escape(site["name"])}</div>'
+        f'<div class="tag">{html.escape(site["tagline"])}</div></div><nav>'
+        + "".join(f'<a href="/demo/home?site={key}&section={i}">{html.escape(n)}</a>' for i, n in enumerate(site["nav"]))
+        + f"</nav></header>{body}<footer>A demo site of the WB test server.</footer></body></html>"
+    )
+
+
+@route("/demo/home")
+def demo_home(handler, query):
+    # A demo site's front page: a large story and a grid of cards, each a link (?site=sky, garden,
+    # kitchen, trails, film, weather).
+    key = demo_site(query)
+    site = DEMO_SITES[key]
+    cards = []
+    for n, story in enumerate(site["stories"]):
+        href = "/demo/video" if key == "film" and n == 0 else f"/demo/article?site={key}&n={n}"
+        kicker = site["nav"][n % len(site["nav"])]
+        blurb = f"<p>{html.escape(site['blurb'])}</p>" if n == 0 else ""
+        cards.append(
+            f'<a class="card{" big" if n == 0 else ""}" href="{href}"><img src="/demo/picture.svg?site={key}&n={n}" alt="">'
+            f'<div class="text"><div class="kicker">{html.escape(kicker)}</div><h2>{html.escape(story)}</h2>{blurb}</div></a>'
+        )
+    return demo_document(key, site["name"], f'<main><div class="grid">{"".join(cards)}</div></main>')
+
+
+@route("/demo/article")
+def demo_article(handler, query):
+    # The article Reader shows in the screenshots (the same text under every site's headline).
+    key = demo_site(query)
+    site = DEMO_SITES[key]
+    n = query.get("n", ["0"])[0]
+    try:
+        title = site["stories"][int(n)]
+    except (ValueError, IndexError):
+        title = DEMO_ARTICLE["title"]
+    esc = html.escape
+    sections = "".join(
+        f"<h2>{esc(heading)}</h2>" + "".join(f"<p>{esc(p)}</p>" for p in paragraphs)
+        for heading, paragraphs in DEMO_ARTICLE["sections"]
+    )
+    body = (
+        f'<main><article><h1>{esc(title)}</h1><p class="byline">{esc(DEMO_ARTICLE["byline"].replace("Night Sky", site["name"]))}</p>'
+        f'<p class="lede">{esc(DEMO_ARTICLE["lede"])}</p>'
+        f'<figure><img src="/demo/picture.svg?site={key}&n=0" width="1200" height="675" alt="">'
+        f"<figcaption>{esc(DEMO_ARTICLE['caption'])}</figcaption></figure>{sections}</article></main>"
+    )
+    return demo_document(key, title, body)
+
+
+@route("/demo/video")
+def demo_video(handler, query):
+    # Film night: a video with English subtitles, for the native player's screenshot.
+    body = (
+        '<main><div class="player"><h1>Film night: Northern Lights</h1>'
+        '<video controls playsinline src="/demo/film.mp4">'
+        '<track kind=subtitles label="English" srclang=en src="/demo/film.vtt" default></video>'
+        "<p>Thirty seconds of a slowly changing sky, with subtitles.</p></div></main>"
+    )
+    return demo_document("film", "Film night: Northern Lights", body)
+
+
+def demo_asset(handler, path, query):
+    """The demo sites' files: manifests, icons, pictures, the film and its subtitles."""
+    key = demo_site(query)
+    if path == "/demo/manifest.webmanifest":
+        site = DEMO_SITES[key]
+        manifest = {
+            "name": site["name"],
+            "short_name": site["name"],
+            "start_url": f"/demo/home?site={key}",
+            "display": "standalone",
+            "theme_color": site["color"],
+            "background_color": site["color"],
+            "icons": [{"src": f"/demo/icon.png?site={key}", "sizes": "256x256", "type": "image/png", "purpose": "any"}],
+        }
+        return handler.send(200, json.dumps(manifest), "application/manifest+json")
+    if path == "/demo/icon.png":
+        if key not in DEMO_ICONS:
+            DEMO_ICONS[key] = demo_icon_png(key)
+        return handler.send(200, DEMO_ICONS[key], "image/png")
+    if path == "/demo/picture.svg":
+        n = query.get("n", ["0"])[0]
+        return handler.send(200, demo_picture_svg(key, int(n) if n.isdigit() else 0), "image/svg+xml")
+    if path == "/demo/film.vtt":
+        return handler.send(200, DEMO_VTT, "text/vtt")
+    if path == "/demo/film.mp4":
+        return handler.send_video(DEMO_FILM)
+    return handler.send(404, page("Not found", ""))
+
+
 @route("/dark-state")
 def dark_state(handler, query):
     # Dark Pages darkens a light page by adding a style element with the id "__wb-dark"
@@ -4487,6 +4879,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/icons/any.svg":
             svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='purple'/></svg>"
             return self.send(200, svg, "image/svg+xml")
+        if url.path.startswith("/demo/") and url.path not in PAGES:
+            return demo_asset(self, url.path, parse_qs(url.query))
         handler = PAGES.get(url.path)
         if handler is None:
             return self.send(404, page("Not found", ""))
@@ -4700,6 +5094,26 @@ def make_video(path=VIDEO, rate=30, seconds=30):
         print(f"No test video ({error}); the video pages will show nothing.", file=sys.stderr)
 
 
+def make_demo_film(path=DEMO_FILM, seconds=30):
+    """The demo film (/demo/video): a slowly changing sky of soft gradients, no sound."""
+    if os.path.exists(path):
+        return
+    os.makedirs(ASSETS, exist_ok=True)
+    sky = (
+        f"gradients=size=1280x720:rate=30:duration={seconds}:speed=0.008:nb_colors=4:"
+        "c0=0x0b132b:c1=0x1c7c54:c2=0x3a86ff:c3=0x7b2cbf"
+    )
+    command = [
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", sky, "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", path,
+    ]
+    try:
+        subprocess.run(command, check=True)
+        print(f"Rendered {path}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No demo film ({error}); /demo/video will show nothing.", file=sys.stderr)
+
+
 def make_hls():
     """The test video as HLS (a master playlist, one variant, 4 s segments) for /stream."""
     if os.path.exists(os.path.join(HLS, "master.m3u8")) or not os.path.exists(VIDEO):
@@ -4776,15 +5190,25 @@ def main():
     parser.add_argument(
         "--https-port", type=int, default=None,
         help="the self-signed HTTPS port (default: --port + 1; 0 turns it off)")
+    parser.add_argument(
+        "--also-port", type=int, action="append", default=[],
+        help="another plain HTTP port with the same pages, another origin (the demo sites' favourites); repeatable")
     args = parser.parse_args()
     make_video()
     make_video(VIDEO_25, rate=25)
     make_video(VIDEO_AD, seconds=6)
     make_video(VIDEO_FILM, seconds=180)
+    make_demo_film()
     make_hls()
     https_port = args.port + 1 if args.https_port is None else args.https_port
     if https_port:
         serve_https(https_port)
+    for port in args.also_port:
+        import threading
+
+        extra = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+        threading.Thread(target=extra.serve_forever, daemon=True).start()
+        print(f"Also serving at http://127.0.0.1:{port}/", flush=True)
     server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     print("Serving WB test pages at " + ", ".join(addresses(args.port)), flush=True)
     try:
