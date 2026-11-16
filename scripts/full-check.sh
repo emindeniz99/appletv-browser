@@ -9,11 +9,13 @@
 #   2. every BrowserCore package test (mise run test)
 #   3. the distribution build and its binary check (mise run lint:distribution)
 #   4. a Release build of the app and the UI tests for a pool simulator, then every UI test class
-#      but Monkey and RemotePresses, each on a fresh install (scripts/ui/only.sh --release); the
-#      classes are read from BrowserUITests/, so a new class joins the check by itself
+#      but Monkey, RemotePresses and ReadmeScreenshots, each on a fresh install
+#      (scripts/ui/only.sh --release); the classes are read from BrowserUITests/, so a new class
+#      joins the check by itself
 #   5. the phone remote's full suites, e2e and e2e-secure, on that build
-# The simulator comes from the pool (mise run sim) and is released at the end. The monkey test and
-# RemotePresses (the Apple TV's presses) are not part of it. Logs: $WB_WORK_ROOT/full-check/.
+# The simulator comes from the pool (mise run sim) and is released at the end. The monkey test,
+# RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
+# of it. Logs: $WB_WORK_ROOT/full-check/.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -47,12 +49,13 @@ step distribution mise run lint:distribution
 sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no simulator from the pool" >&2; exit 1; }
 trap 'mise run sim -- release "$sim"' EXIT
 # Every class that declares itself an XCTestCase, but the monkey (a long random run of its own) and
-# RemotePresses (presses on the Apple TV). Until 2026-11-15 the list was typed here and held three
+# RemotePresses (presses on the Apple TV), and ReadmeScreenshots, which checks nothing and only
+# makes the README's pictures (mise run screenshots). Until 2026-11-15 the list was typed here and held three
 # classes; StorageSurvivalTests, left out, had a failure only a hand-run found
 # (docs/bugs/2026-11-15-ui-failed-pin-test-locks-later-classes.md).
 classes=()
 while IFS= read -r class; do
-    case "$class" in Monkey | RemotePresses) ;; *) classes+=("$class") ;; esac
+    case "$class" in Monkey | RemotePresses | ReadmeScreenshots) ;; *) classes+=("$class") ;; esac
 done < <(sed -n -E 's/^.*final class ([A-Za-z0-9_]+): XCTestCase.*$/\1/p' "$root"/BrowserUITests/*.swift | sort)
 # WB_UI_TIMEOUT bounds each class's run (ui:only runs one class at a time): FocusTransitions alone
 # took about 1700 s on 2026-11-15.

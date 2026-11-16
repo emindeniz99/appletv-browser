@@ -195,6 +195,10 @@ run = "scripts/lock.sh run remote-e2e 'phone remote e2e-secure' 900 -- bun scrip
 description = "The core paths of e2e and e2e-secure in a simulator, about a minute (remote-e2e lock, scripts/lock.sh)"
 run = "scripts/lock.sh run remote-e2e 'phone remote e2e, quick tier' 600 -- scripts/remote/e2e-quick.sh"
 
+[tasks.screenshots]
+description = "The README's screens in Dark and Light from a pool simulator, each kept as the smallest WebP or AVIF with SSIMULACRA2 >= 85 in docs/images/readme (scripts/screenshots/run.mts; -- --build, --sim <udid>, --phone <udid>, --no-phone)"
+run = "bun scripts/screenshots/run.mts"
+
 [tasks.monkey]
 description = "The monkey test in a simulator (docs/testing.md, Monkey test)"
 run = "bun scripts/monkey/run.mts"
@@ -238,7 +242,7 @@ run = "uv run --locked --script scripts/device/owner-hold.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/lock.test.mts",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",
