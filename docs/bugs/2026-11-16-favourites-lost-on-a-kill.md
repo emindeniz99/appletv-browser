@@ -1,6 +1,6 @@
 # Favourites added just before a kill were lost
 
-Status: open
+Status: fixed (545500bc)
 
 Seen by the agent making the README screenshots, tvOS 27.2 simulator, a
 fresh install: in the first minute after launch, while the block lists
@@ -64,8 +64,14 @@ bookmarks and 480 ms for 10,000 on a Mac. Deleting history now writes
 before it returns (`BrowserStore.flush`). `docs/storage.md`, Writing, lists
 when each store writes.
 
-**Tests.** `LostFavouritesTests` (both tests) failed before the fix, every
-favourite lost, and passed after. `DurableChangesTests` in BrowserStore
-checks the rule at the store: a keep write is readable by another process
-(`defaults read`) when `save` returns, and each history deletion is in the
-suites when it returns (the three deletion tests failed before the fix).
+**Tests.** `LostFavouritesTests` (two tests, three favourites each)
+failed before the fix, all six lost, and both passed in each of three runs
+after it (tvOS 27.2 simulator, Debug). `RearrangeTests` (Move, 3 tests) passed
+with the drop-time write. `DurableChangesTests` in BrowserStore checks the
+rule at the store: a keep write is readable by another process (`defaults
+read`) when `save` returns, and each history deletion is in the suites when
+it returns; its three deletion tests failed before the fix.
+
+**Not checked on the Apple TV:** how long a write takes there with the
+owner's bookmarks (the add already compressed the whole list once before
+this fix; it now does it twice), and a kill of the real app by tvOS.
