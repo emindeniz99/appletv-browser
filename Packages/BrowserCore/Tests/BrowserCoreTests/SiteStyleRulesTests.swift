@@ -49,7 +49,8 @@ import Testing
         let context = try #require(JSContext())
         for script in [
             ElementPicker.point(x: 10, y: 20), ElementPicker.parent, ElementPicker.child, ElementPicker.selection,
-            ElementPicker.stop, ElementPicker.hideNow("a[href*=\"ad\"]"), ElementPicker.hideNow("div.ad > p:nth-of-type(2)"),
+            ElementPicker.stop, ElementPicker.hideNow("a[href*=\"ad\"]"),
+            ElementPicker.hideNow("div.ad > p:nth-of-type(2)"),
         ] {
             context.exception = nil
             context.evaluateScript("(function () { return function () {\n" + script + "\n}; })()")
@@ -59,7 +60,8 @@ import Testing
         // on purpose: quotes and brackets are where a selector hides a second meaning. Attribute
         // selectors stay available where the user writes rules: My Filters and the site's CSS.
         #expect(ElementPicker.hideNow("a[href*=\"ad\"]") == "'0';")
-        #expect(ElementPicker.hideNow("div.ad > p:nth-of-type(2)").contains("div.ad > p:nth-of-type(2) { display: none"))
+        #expect(
+            ElementPicker.hideNow("div.ad > p:nth-of-type(2)").contains("div.ad > p:nth-of-type(2) { display: none"))
         let answer = ##"{"selector":"#ad","count":1,"label":"div","width":3}"##
         let selection = try #require(ElementPicker.Selection(json: answer))
         #expect(selection.selector == "#ad")
@@ -74,14 +76,16 @@ import Testing
         "What the picker writes passes: ids, classes, escapes, nth-of-type, six parts",
         arguments: [
             "#ad", "div", "div.banner.wide", ".ad", "li:nth-of-type(12)", "main > div.ad > p:nth-of-type(2)",
-            ##"#a\a example\.com\#\#body"##, #"x\,\*"#, #"\31 23"#, #"div.\{\}"#, "div.çerez-ılan", #"a > b > c > d > e > f"#,
+            ##"#a\a example\.com\#\#body"##, #"x\,\*"#, #"\31 23"#, #"div.\{\}"#, "div.çerez-ılan",
+            #"a > b > c > d > e > f"#,
             #"div.a\ b"#, #"#\-"#,
         ])
     func selectorsThePickerWrites(_ selector: String) {
         #expect(ElementPicker.isSelector(selector))
         var rules = SiteStyleRules()
         #expect(rules.add(SiteStyleRule(site: "a.test", kind: .hide, text: selector)) == .added)
-        #expect(rules.styleSheetRules(for: URL(string: "https://a.test/")) == ["\(selector) { display: none !important; }"])
+        #expect(
+            rules.styleSheetRules(for: URL(string: "https://a.test/")) == ["\(selector) { display: none !important; }"])
     }
 
     @Test(
@@ -135,7 +139,8 @@ import Testing
 
     @Test("A rule is for the site of the document the picker read, never the site a navigation is heading to")
     func ruleIsForThePickedDocumentsSite() {
-        let picked = ElementPicker.Selection(selector: "main", count: 1, label: "main", page: "https://www.evil.example/a")
+        let picked = ElementPicker.Selection(
+            selector: "main", count: 1, label: "main", page: "https://www.evil.example/a")
         #expect(picked.site(inTabAt: URL(string: "https://evil.example/b")) == "evil.example")
         // The page under the picker started a load of another site: the tab's address is already
         // that site's, the document is still the page's.
@@ -143,7 +148,9 @@ import Testing
         #expect(picked.site(inTabAt: URL(string: "https://sub.evil.example/")) == nil)
         #expect(picked.site(inTabAt: nil) == nil)
         // An answer that does not say which document it read (an older script, a forged one).
-        #expect(ElementPicker.Selection(selector: "main", count: 1, label: "main").site(inTabAt: URL(string: "https://evil.example/")) == nil)
+        #expect(
+            ElementPicker.Selection(selector: "main", count: 1, label: "main").site(
+                inTabAt: URL(string: "https://evil.example/")) == nil)
         #expect(
             ElementPicker.Selection(selector: "main", count: 1, label: "main", page: "about:blank")
                 .site(inTabAt: URL(string: "https://evil.example/")) == nil)

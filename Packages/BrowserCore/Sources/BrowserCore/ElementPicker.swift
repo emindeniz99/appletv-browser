@@ -127,15 +127,15 @@ public enum ElementPicker {
     public static func hideNow(_ selector: String) -> String {
         guard isSelector(selector) else { return "'0';" }
         return """
-        (function(){
-          var style = document.createElement('style');
-          // Marked as the site rules' sheet is, so a change from the phone replaces it too.
-          style.setAttribute('data-wb-site-rules', '');
-          style.textContent = \(JavaScript.stringLiteral(selector + " { display: none !important; }"));
-          (document.head || document.documentElement).appendChild(style);
-          return '1';
-        })();
-        """
+            (function(){
+              var style = document.createElement('style');
+              // Marked as the site rules' sheet is, so a change from the phone replaces it too.
+              style.setAttribute('data-wb-site-rules', '');
+              style.textContent = \(JavaScript.stringLiteral(selector + " { display: none !important; }"));
+              (document.head || document.documentElement).appendChild(style);
+              return '1';
+            })();
+            """
     }
 
     /// The picker's state on `window` of the client world, made once per document.
