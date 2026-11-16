@@ -499,9 +499,17 @@ nonisolated final class SidebarTests: XCTestCase {
     }
 
     /// The first time the sidebar opens it teaches the hold; `-hints.seen ""` clears the memory of it.
+    /// Not with the hints turned off (`-settings.showHints NO`, as every other UI test launches and
+    /// the README screenshots): the hint showed there anyway until 2026-11-16, over the screenshot.
     @MainActor
-    func testTeachesTheHold() {
-        let app = launch(page: "/find", arguments: ["-hints.seen", ""])
+    func testTeachesTheHoldOnlyWithHintsOn() {
+        let off = launch(page: "/find", arguments: ["-hints.seen", ""])
+        openSidebar(off)
+        let quiet = off.descendants(matching: .any)["hint.toast"].firstMatch
+        XCTAssertFalse(quiet.waitForExistence(timeout: 3), "the sidebar taught the hold with the hints off")
+        off.terminate()
+
+        let app = launch(page: "/find", hints: true, arguments: ["-hints.seen", ""])
         openSidebar(app)
         let hint = app.descendants(matching: .any)["hint.toast"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "the sidebar did not teach Hold Select to close a tab")
@@ -635,10 +643,12 @@ nonisolated final class SidebarTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(page: String, width: String = "wide", arguments: [String] = []) -> XCUIApplication {
+    private func launch(page: String, width: String = "wide", hints: Bool = false, arguments: [String] = [])
+        -> XCUIApplication
+    {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width]
+            ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO", "-WBTestSidebar", width]
             + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + page]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

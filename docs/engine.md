@@ -1445,7 +1445,8 @@ A new profile no longer opens on the Remote Controls Guide: the first web
 page that finishes loading shows "Press Play/Pause for the toolbar" once,
 as a 6 s toast (`TeachingHint.playPauseForToolbar`, `FirstPageHint` in
 BrowserCore; not in Guest, not behind the profile lock, not under a screen,
-and not with `settings.showHints` off, which the UI tests set). The guide
+and not with `settings.showHints` off, which the UI tests set; no one-time
+hint shows with it off, `SeenHints.takeFirstTime(_:hintsOn:)`). The guide
 is in Settings > Siri Remote, over Settings, so Done and Back return to
 its row; its rows follow the code
 (`ControlsGuide`: the held Select's modes, the Play/Pause cycle from
