@@ -161,3 +161,14 @@ switch-on run showed the player paused at 00:00; a clean rerun played, so
 that pause is not attributed to the switch.) The next test is the one the
 audit left: a bare tvOS app with only an `AVPlayerViewController`,
 installed on the same TV, to learn whether any app of ours gets a card.
+
+A related finding (simulator, 2026-11-16, C18,
+[`engine.md`](../engine.md#siris-skip-and-seek-over-page-media)): a
+MediaRemote command sent to "the now playing app" without naming a player
+(`scripts/sim/media-command.py --now-playing`) was dropped by
+`mediaremoted` with "No now playing client can be found", while the page's
+audio played in WebKit's player, in front and in the background. The same
+command sent to WebKit's player by name arrived, and PineBoard's own
+Play/Pause, which names no player either, was resolved to WebKit's
+player. So the system's resolution can find WebKit's player; a client
+without PineBoard's entitlements cannot.

@@ -40,6 +40,9 @@ protocol BrowserTabDelegate: AnyObject {
     /// (`MediaDoublePress`), and the media has played or paused already. `pageHandler`: the page's
     /// own handler took it.
     func tab(_ tab: BrowserTab, mediaSessionGot command: MediaDoublePress.Command, pageHandler: Bool)
+    /// Siri or Control Center moved the page's media to `time`; `state` is where it stood before
+    /// (`MediaSeek.RemoteSeek`, C18).
+    func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State)
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
@@ -1527,6 +1530,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { _ = await webView.evaluateIsolated(script, in: frame) }
     }
 
+    /// Siri or Control Center skipped or sought the page's media (C18): the media session handler
+    /// `PageScripts.mediaState` sets sent where the element stands, and the element goes where a
+    /// skip on the remote would take it (`MediaSeek.target`).
+    private func remoteSeek(_ message: [String: Any], in frame: WebKitFrameInfo) {
+        let action = message["action"] as? String ?? ""
+        guard let webView, let id = message["id"] as? String,
+            let command = MediaSeek.RemoteSeek(
+                action: action, offset: (message["offset"] as? NSNumber)?.doubleValue,
+                time: (message["time"] as? NSNumber)?.doubleValue),
+            let state = MediaSeek.State(json: message["state"] as? String)
+        else { return }
+        guard let target = MediaSeek.target(state, for: command) else {
+            Diagnostics.log(.video, "Media command \(action): the media cannot go further that way")
+            return
+        }
+        Task { [weak self] in
+            guard await webView.evaluateIsolated(PageMediaCommand.seek(target).script(id: id), in: frame) == "1",
+                let self
+            else { return }
+            Diagnostics.log(.video, "Media command \(action): now at \(MediaSeek.clock(target))")
+            self.delegate?.tab(self, remoteSought: target, in: state)
+        }
+    }
+
     /// The page's share image address (`og:image`), or nil.
     func shareImageURL() async -> URL? {
         guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
@@ -2117,6 +2144,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             case .drop: break
             }
         case PageScripts.mediaBridgeName:
+            if let message = body as? [String: Any], message["event"] as? String == "seek" {
+                remoteSeek(message, in: frame)
+                return
+            }
             if let message = body as? [String: Any], message["event"] as? String == "session" {
                 guard let frameToken = message["frame"] as? String,
                     let command = (message["action"] as? String).flatMap(MediaDoublePress.Command.init(rawValue:))

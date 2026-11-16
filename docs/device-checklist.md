@@ -731,6 +731,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Sidebar button still opens on the current tab's row, as the TV app
     opens on the section you are in: confirm that does not feel out of
     step.
+74. **Siri's skip and seek over page media** (C18,
+    [engine](engine.md#siris-skip-and-seek-over-page-media)). In a private
+    tab, `/audio?autoplay=1&seeks=1`, the app in front: hold the Siri
+    button and say "skip forward 10 seconds", "go back 5 seconds", "skip to
+    20 seconds", then "skip forward" alone. Each should move the audio
+    (the server log's `audio=seeked&t=…`, the diagnostics log's `Media
+    command seekforward: now at …`) and show the position toast. Note what
+    Siri answers for each. Then the same on a real video site's playing
+    video (one with its own player, as in 22e), and once with the app in
+    the background (TV button). Then Control Center (hold the TV button)
+    and the iPhone's remote: whether they show skip buttons and whether
+    those move the media. If nothing reaches the page, note what Siri said;
+    the simulator could not show how Siri picks its player.
 
 ## Results
 

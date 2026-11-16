@@ -54,3 +54,10 @@ failed; three on a fresh install: 2 passed, 1 skipped. A skip means the
 check did not cover the app's hold path that run; the remote's held
 Play/Pause over media cannot reach the toolbar on the Apple TV until the
 2026-11-08 bug's design C (a double press) is built.
+
+2026-11-16 (`feat/siri-seek-page`, unmodified main `6a3c08b4`, Debug,
+`WB-Pool-tv5`, run once alone): the sibling
+`testDoublePlayPauseRaisesTheToolbarWhileMediaPlays` failed with the same
+"Focus is wrong on the toolbar after Play/Pause twice over playing audio:
+browser.surface|127.0.0.1, Not secure, Pointer mode holds it"; engine.md
+records that test reaching the toolbar in 2 of 6 launches.

@@ -1448,7 +1448,25 @@ def audio(handler, query):
     # get on the page ("Page handler: pause 1"), for the double press over a page that has them.
     # ?clicks=1 counts the clicks the page gets ("Clicks: 0"), and ?pause=<s> pauses the audio
     # after that many seconds, for Tap to Click over playing and paused media.
+    # ?seeks=1 also reports every seek as it ends (/beacon?audio=seeked&t=...), for Siri's and
+    # Control Center's skip and seek commands (scripts/sim/media-command.py).
     autoplay = " autoplay" if query.get("autoplay", [""])[0] == "1" else ""
+    # ?seekhandler=own sets the page's own seekforward handler, which reports instead of seeking
+    # (/beacon?audio=page-seekforward); ?seekhandler=removed sets it and then removes it, which
+    # must leave the browser's handler doing the seeking.
+    seeks = (
+        "a.addEventListener('seeked', function() { fetch('/beacon?audio=seeked&t=' + a.currentTime.toFixed(1)); });"
+        if query.get("seeks", [""])[0] == "1"
+        else ""
+    )
+    seek_handler = query.get("seekhandler", [""])[0]
+    if seek_handler in ("own", "removed"):
+        seeks += (
+            "if (navigator.mediaSession) { navigator.mediaSession.setActionHandler('seekforward', function() {"
+            " fetch('/beacon?audio=page-seekforward'); });"
+            + (" navigator.mediaSession.setActionHandler('seekforward', null);" if seek_handler == "removed" else "")
+            + " }"
+        )
     session = (
         "if (navigator.mediaSession && window.MediaMetadata) { navigator.mediaSession.metadata ="
         " new MediaMetadata({title: 'Secret Song', artist: 'Secret Artist'}); }"
@@ -1483,7 +1501,7 @@ def audio(handler, query):
         '<button id=play style="display:block;margin:120px auto;font-size:60px;padding:30px 80px">Play</button>'
         "<script>var a = document.getElementById('a');"
         "a.onerror = function() { fetch('/beacon?audio=error&code=' + (a.error && a.error.code)); };"
-        "document.getElementById('play').onclick = function() { a.play(); };" + session + pause +
+        "document.getElementById('play').onclick = function() { a.play(); };" + session + pause + seeks +
         "setInterval(function() { if (!a.paused) { fetch('/beacon?audio=playing&t=' + a.currentTime.toFixed(1)"
         " + '&hidden=' + document.hidden); } }, 2000);</script>" + handlers + clicks,
     )

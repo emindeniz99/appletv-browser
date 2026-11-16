@@ -4,7 +4,8 @@
 //
 //  Skipping a video back or forward by a step, as Apple's TV app does with a click on the
 //  clickpad's left or right edge: Left and Right over a page's video in full screen (C19), and the
-//  native player's Back 10 Seconds and Forward 10 Seconds buttons (C12). The step stays within
+//  native player's Back 10 Seconds and Forward 10 Seconds buttons (C12), and Siri's and Control
+//  Center's skip and seek commands over a page's media (C18, `RemoteSeek`). The step stays within
 //  what the video can reach: 0 to its duration, or for a live stream, which has no duration, only
 //  the range it can seek in, and nothing when it has none.
 //
@@ -142,6 +143,47 @@ public enum MediaSeek {
 
         /// The release, or a step that could not move the video: no more steps.
         public mutating func end() { isEnded = true }
+    }
+
+    /// A skip or seek that Siri or Control Center sent to the page's media (C18). tvOS sends it to
+    /// WebKit's Now Playing player, and WebKit calls the page's media session handler for
+    /// `seekforward`, `seekbackward` or `seekto`. The browser sets those handlers, since tvOS
+    /// 27.2's WebKit drops the command when the page has a handler for another action (the
+    /// browser's own play and pause ones) and none for this one (simulator, 2026-11-16).
+    public enum RemoteSeek: Equatable, Sendable {
+        /// Seconds forward (negative: back).
+        case skip(Double)
+        /// A position in seconds.
+        case seekTo(Double)
+
+        /// The skip WebKit offers MediaRemote, and so what the TV shows and Siri sends when no
+        /// interval is named: WebKit's `kMRMediaRemoteOptionSkipInterval` of 15 s, and its own
+        /// default for a command that comes without one.
+        public static let defaultSkip: Double = 15
+
+        /// The handler's action and its details (`seekOffset`, `seekTime`), as the page script
+        /// passes them on; nil for another action, or a `seekto` without a usable time.
+        public init?(action: String, offset: Double?, time: Double?) {
+            let offset = offset.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? Self.defaultSkip
+            switch action {
+            case "seekforward": self = .skip(offset)
+            case "seekbackward": self = .skip(-offset)
+            case "seekto":
+                guard let time, time.isFinite else { return nil }
+                self = .seekTo(time)
+            default: return nil
+            }
+        }
+    }
+
+    /// Where a Siri or Control Center command lands, by the same rule as a skip on the remote
+    /// (`target`): within 0 and the duration, a live stream within what it can seek in. Nil when
+    /// the video stays where it is.
+    public static func target(_ state: State, for command: RemoteSeek) -> Double? {
+        switch command {
+        case .skip(let seconds): target(state, by: seconds)
+        case .seekTo(let time): target(state, by: time - state.time)
+        }
     }
 
     /// A position as the TV shows one: "0:42", "12:05", "1:02:03".

@@ -5699,6 +5699,86 @@ one is set, in place of playing or pausing the element itself.
   them, and the TV check is item 22e of
   [`device-checklist.md`](device-checklist.md).
 
+### Siri's skip and seek over page media
+
+What it does: "skip forward 30 seconds", "go back 10 seconds" and "skip to
+5 minutes" from Siri, and the skip buttons of Control Center or the
+iPhone's remote, move the page's playing audio or video, by the same rule
+as Left and Right in full screen (`MediaSeek.target`): within 0 and the
+duration, a live stream within what it can seek in. The shown tab gets the
+same position toast ("0:52 / 3:00"). C18; measured in the tvOS 27.2
+simulator on 2026-11-16 with `scripts/sim/media-command.py`
+([`testing.md`](testing.md#media-commands)).
+
+**What reaches the app, and what does not.**
+
+- The commands go to WebKit's Now Playing player
+  (`com.apple.WebKit.GPU/<bundle id>`), never to the app's own
+  `MPRemoteCommandCenter`: the app is not a player, and it registers no
+  command (`-WBAppNowPlaying` is off, see
+  [the Control Center bug](bugs/2026-11-08-control-center-no-audio.md)).
+  `MPSkipIntervalCommand` and `changePlaybackPositionCommand` exist on
+  tvOS 27.2, but only for a player of the app's own.
+- WebKit's player tells `mediaremoted` it supports Play, Pause,
+  TogglePlayPause, SkipForward and SkipBackward (with a 15 s interval),
+  SeekToPlaybackPosition and the begin and end of fast forward and rewind.
+  The browser's media session handlers do not change that list.
+- WebKit maps SkipForward, SkipBackward and SeekToPlaybackPosition to the
+  page's media session actions `seekforward` (with `seekOffset`),
+  `seekbackward` and `seekto` (with `seekTime`). With no handler set on
+  the page at all, the element moves itself (WebKit's default, 15 s when
+  the command names no interval), as measured with Hide What's Playing,
+  which turns the Media Session API off: +10, -5 and "to 20" all moved the
+  audio. **With the browser's play and pause handlers set (Play/Pause
+  twice, above) and none for these actions, tvOS 27.2's WebKit dropped
+  every skip and seek**: the command was delivered (`mediaremoted` logged
+  it sent to WebKit's player, success) and nothing moved. WebKit's main
+  branch now falls back to the element in `MediaSession::callActionHandler`;
+  tvOS 27.2's evidently does not. So since 2026-11-15 the browser had
+  broken Siri's seeking on every page where the Media Session API is on.
+  Two clean runs showed it (a fresh launch each, app in front). One earlier
+  run in the same session saw the seeks work with the handlers set, after
+  a Pause and a Play command had gone to the browser's handlers; it was
+  not reproduced and is not explained.
+
+**What the browser does.** `PageScripts.mediaState` sets `seekforward`,
+`seekbackward` and `seekto` handlers too, in every frame, in the client
+world. Each picks the element WebKit would act on (the frame's last played
+element while it plays, else another playing one that is not a muted loop,
+else the last played) and posts where it stands to the app (`event:
+"seek"`), with the offset or the time. `BrowserTab` reads the command
+(`MediaSeek.RemoteSeek`: no interval means 15 s, the one WebKit offers the
+TV), works out the target with `MediaSeek.target`, seeks the element
+through `__wbMediaCommand` and logs `Media command seekforward: now at
+0:16`. A command that cannot move the media (at an end, a live stream with
+nothing to seek in) moves nothing and logs that. A page's own handler for
+one of these actions replaces the browser's, so the page decides, as in
+Safari; one the page removes brings the browser's back
+(`mediaSessionChain`). Hide What's Playing keeps the API off, and WebKit's
+default does the seeking there.
+
+Measured in the simulator (`/audio?autoplay=1&seeks=1`, 30 s file): with
+the app in front, skip forward 10 from 7.2 s landed on 17.3 s, skip back 5
+on 14.4 s, seek to 20 on 20.0 s, seek to 3 on 3.0 s; skip forward with no
+interval and seek to 300 went to the end (then the loop started over), and
+skip back 30 from 4 s to 0. With the app in the background, skip forward
+10 and seek to 25 worked the same. With the page's own `seekforward`
+handler, skip forward reached the page's handler and moved nothing, and
+skip back still moved the audio; with the handler set and removed, skip
+forward moved it again. Play and pause commands still reached the
+browser's handlers.
+
+**How a command finds the player** is still for the TV to show. In the
+simulator, a command sent to WebKit's player by name arrived. One sent to
+"the now playing app" without naming a player, from the test tool, was
+dropped by `mediaremoted` ("No now playing client can be found"), in front
+and in the background. Yet PineBoard's own Play/Pause command, which names
+no player either, was resolved to WebKit's player during
+`FocusTransitions.testDoublePlayPauseRaisesTheToolbarWhileMediaPlays`. So a
+system sender is resolved to the page's player, as the remote's Play/Pause
+on the TV shows; whether Siri's commands take that route is the TV check,
+item 74 of [`device-checklist.md`](device-checklist.md).
+
 ## Keyboard shortcuts
 
 With a Bluetooth or other hardware keyboard: ⌘L the address bar, ⌘T a new

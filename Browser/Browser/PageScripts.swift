@@ -525,6 +525,39 @@ enum PageScripts {
             window.addEventListener('__wbMediaSession.reset.' + action, function() { register(action); });
           });
           window.__wbMediaUndo = function(action) { act(action === 'play' ? 'play' : 'pause'); return '1'; };
+          // Siri's and Control Center's skip and seek (`MediaSeek.RemoteSeek`, C18): WebKit calls
+          // these handlers for them. tvOS 27.2's WebKit drops a command whose action has no
+          // handler once the page has one for another action (the play and pause ones above), so
+          // the browser sets these too. Each tells the app where the media stands; the app seeks
+          // it by `MediaSeek.target` through `__wbMediaCommand`. A page's own handler replaces the
+          // browser's, and one the page removes brings the browser's back (`mediaSessionChain`).
+          function seekTarget() {
+            var last = lastPlayed && lastPlayed.deref(), playing = [];
+            Object.keys(elements).forEach(function(id) {
+              var m = elements[id].deref();
+              if (m && !m.paused && !m.ended && !(m.muted && m.loop)) { playing.push(m); }
+            });
+            return last && playing.indexOf(last) >= 0 ? last : (playing[0] || last || null);
+          }
+          function registerSeek(action) {
+            if (!session || !session.setActionHandler) { return; }
+            try {
+              session.setActionHandler(action, function(details) {
+                var m = seekTarget();
+                if (!m) { return; }
+                var ranges = [];
+                for (var i = 0; i < m.seekable.length; i++) { ranges.push([m.seekable.start(i), m.seekable.end(i)]); }
+                handler.postMessage({frame: frame, event: 'seek', id: idOf(m), action: action,
+                  offset: details && details.seekOffset, time: details && details.seekTime,
+                  state: JSON.stringify({time: m.currentTime || 0, duration: isFinite(m.duration) ? m.duration : null,
+                    seekable: ranges})});
+              });
+            } catch (err) {}
+          }
+          ['seekforward', 'seekbackward', 'seekto'].forEach(function(action) {
+            registerSeek(action);
+            window.addEventListener('__wbMediaSession.reset.' + action, function() { registerSeek(action); });
+          });
         })();
         """#
 
@@ -574,16 +607,24 @@ enum PageScripts {
     /// Play/Pause press still reaches the app (`mediaState`, `MediaDoublePress`) and then runs the
     /// page's handler as before. A page that removes its handler gets the browser's back. The
     /// wrapper tells the client world through an event on the window, which the page can send
-    /// too: the most a page gains by it is raising the toolbar. Does nothing where the Media
-    /// Session API is off (Hide What's Playing).
+    /// too: the most a page gains by it is raising the toolbar. A page's own `seekforward`,
+    /// `seekbackward` or `seekto` handler is set as it is (it replaces the browser's, C18); one
+    /// the page removes brings the browser's back. Does nothing where the Media Session API is
+    /// off (Hide What's Playing).
     static let mediaSessionChain = #"""
         (function(){
           var proto = window.MediaSession && window.MediaSession.prototype;
           var original = proto && proto.setActionHandler;
           if (typeof original !== 'function') { return; }
           function tell(type) { try { window.dispatchEvent(new Event('__wbMediaSession.' + type)); } catch (err) {} }
+          var seeks = ['seekforward', 'seekbackward', 'seekto'];
           Object.defineProperty(proto, 'setActionHandler', {configurable: true, enumerable: true, writable: true,
             value: function setActionHandler(action, handler) {
+              if (seeks.indexOf(action) >= 0 && typeof handler !== 'function') {
+                var removed = original.apply(this, arguments);
+                tell('reset.' + action);
+                return removed;
+              }
               if (action !== 'play' && action !== 'pause') { return original.apply(this, arguments); }
               if (typeof handler === 'function') {
                 var own = handler;
