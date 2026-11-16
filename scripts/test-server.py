@@ -124,6 +124,7 @@ def index(handler, query):
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
+            ("/dark-mix", "Dark Pages' hard cases: a dark logo, pictures, inline styles, a canvas, a video, a card styled from another origin without CORS (?cors=1 with it; ?images=N pictures)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
@@ -2819,6 +2820,67 @@ def demo_asset(handler, path, query):
     if path == "/demo/film.mp4":
         return handler.send_video(DEMO_FILM)
     return handler.send(404, page("Not found", ""))
+
+
+@route("/dark-mix")
+def dark_mix(handler, query):
+    # Dark Pages' hard cases on one light page (docs/research/2026-11-16-dark-pages-alternatives.md):
+    # a dark logo on a transparent background, pictures (?images=N of them, 6 by default), a CSS
+    # background picture, boxes coloured by inline styles, a canvas, a video, and a card styled
+    # by a stylesheet from the server's other name (another origin), sent without CORS headers
+    # unless ?cors=1. The ids are what the comparison samples.
+    try:
+        count = max(0, min(200, int(query.get("images", ["6"])[0])))
+    except ValueError:
+        count = 6
+    cors = "1" if query.get("cors", [""])[0] == "1" else "0"
+    other = f"//{other_host(handler)}:{handler.server.server_port}"
+    pictures = "".join(
+        f'<img src="/demo/picture.svg?site=sky&n={n}" width=208 height=117 alt="" style="margin:2px">'
+        for n in range(count)
+    )
+    body = (
+        f'<link rel=stylesheet href="{other}/dark-mix/card.css?cors={cors}">'
+        "<style>.local{background:#f0f0f0;border:2px solid #ccc;padding:12px}"
+        ".mix{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;font-size:22px;margin-bottom:16px}"
+        ".mix>*{min-height:90px}</style>"
+        '<div class=mix><p id=text style="margin:0">Ordinary text on the page\'s white background, with '
+        '<a href="/article">a link</a>.</p>'
+        '<div><img id=logo src="/dark-mix/logo.svg" width=240 height=60 alt="Logo"> '
+        '<img id=icon src="/demo/icon.png?site=garden" width=60 height=60 alt=""></div>'
+        '<div id=inline style="background:#fff3c4;color:#5a4500;padding:12px">A yellow box from an inline style.</div>'
+        '<div id=local class=local>A grey box from the page\'s own style sheet.</div>'
+        '<div id=card class=xo-card>A white card from another origin\'s style sheet, text in the page\'s colour.</div>'
+        '<div id=bgpic style="background:url(/demo/picture.svg?site=trails&n=2) center/cover"></div>'
+        '<canvas id=canvas width=480 height=120 style="width:100%"></canvas>'
+        '<video id=video src="/demo/film.mp4" muted autoplay loop playsinline style="width:100%"></video>'
+        "</div>"
+        f"<div id=pictures>{pictures}</div>"
+        "<script>var c=document.getElementById('canvas').getContext('2d');"
+        "var g=c.createLinearGradient(0,0,480,0);g.addColorStop(0,'#ff5f5f');g.addColorStop(1,'#5f8fff');"
+        "c.fillStyle='#fff';c.fillRect(0,0,480,120);c.fillStyle=g;c.fillRect(0,60,480,60);"
+        "c.fillStyle='#000';c.font='30px sans-serif';c.fillText('Canvas text',20,40);</script>"
+    )
+    return page("Dark mix", body)
+
+
+@route("/dark-mix/card.css")
+def dark_mix_card(handler, query):
+    # The other origin's style sheet for /dark-mix; CORS only with ?cors=1.
+    headers = [("Access-Control-Allow-Origin", "*")] if query.get("cors", [""])[0] == "1" else []
+    css = ".xo-card{background:#fff;border:2px solid #ccc;padding:12px;box-shadow:0 2px 8px #0002}"
+    return handler.send(200, css, "text/css; charset=utf-8", headers)
+
+
+@route("/dark-mix/logo.svg")
+def dark_mix_logo(handler, query):
+    # A dark wordmark on a transparent background, as many sites' logos are.
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='360' height='90' viewBox='0 0 360 90'>"
+        "<circle cx='45' cy='45' r='32' fill='#1a1a1a'/><text x='92' y='60' font-family='sans-serif' "
+        "font-size='44' font-weight='700' fill='#1a1a1a'>Wordmark</text></svg>"
+    )
+    return handler.send(200, svg, "image/svg+xml")
 
 
 @route("/dark-state")
