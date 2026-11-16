@@ -3,9 +3,9 @@
 //  BrowserCore
 //
 //  The user's own CSS for a site: whole style sheets added by hand in Settings, and elements
-//  hidden with the element picker (a cosmetic `site##selector` rule). Both go into the page as one
-//  style sheet in WebKit's client world at document start. The page shares the DOM, so it can see
-//  and remove that style element (docs/bugs/2026-11-16-page-sees-site-rules-style.md). Kept in
+//  hidden with the element picker (a cosmetic `site##selector` rule). WebKit applies both as user
+//  style sheets (`styleSheets`, `PageStyleSheet`), which are not in the page's DOM: the page can
+//  neither read nor remove them (docs/bugs/2026-11-16-page-sees-site-rules-style.md). Kept in
 //  UserDefaults within their share of the defaults budget, newest first.
 //
 
@@ -177,54 +177,31 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         }
     }
 
-    /// Puts `rules` (a page's, as `rules(for:)` gives them) in place of the style sheet the page got
-    /// at its load and of the elements hidden on it since, at once, without a reload. With no rules
-    /// the page shows everything again.
-    public static func liveScript(rules: [SiteStyleRule]) -> String {
-        let css = styleSheetRules(rules).joined(separator: "\n")
-        return """
-            (function () {
-              if (window.top !== window) { return '0'; }
-              var old = document.querySelectorAll('style[data-wb-site-rules]');
-              for (var i = 0; i < old.length; i++) { old[i].remove(); }
-              var css = \(JavaScript.stringLiteral(css));
-              if (!css) { return '0'; }
-              var style = document.createElement('style');
-              style.setAttribute('data-wb-site-rules', '');
-              style.textContent = css;
-              (document.head || document.documentElement).appendChild(style);
-              return '1';
-            })();
-            """
-    }
-
-    /// The client-world script that adds the page's rules at document start, or nil.
-    public func clientScript(for url: URL?) -> String? {
-        Self.clientScript(rules: rules(for: url))
-    }
-
-    /// The client-world script that adds `rules` (a page's) at document start, or nil for none.
-    public static func clientScript(rules: [SiteStyleRule]) -> String? {
-        let sheet = styleSheetRules(rules)
-        guard !sheet.isEmpty else { return nil }
-        let css = sheet.joined(separator: "\n")
-        return """
-            (function () {
-              if (window.top !== window) { return; }
-              var add = function () {
-                var root = document.head || document.documentElement;
-                if (!root) { return false; }
-                var style = document.createElement('style');
-                style.setAttribute('data-wb-site-rules', '');
-                style.textContent = \(JavaScript.stringLiteral(css));
-                root.appendChild(style);
-                return true;
-              };
-              if (!add()) {
-                var observer = new MutationObserver(function () { if (add()) { observer.disconnect(); } });
-                observer.observe(document, { childList: true, subtree: true });
-              }
-            })();
-            """
+    /// The style sheets for `rules` (every site's, as `PrivateSiteChoices.allRules` gives them),
+    /// for WebKit to apply out of the page's reach (`PageStyleSheet`). Per site, the site changed
+    /// most recently first: its hidden elements at the user level, so nothing the page does shows
+    /// them again, and its own CSS at the author level, where it cascades as it did when it was a
+    /// style element of the page. A site that is not one gets none.
+    public static func styleSheets(_ rules: [SiteStyleRule]) -> [PageStyleSheet] {
+        var sites: [String] = []
+        var bySite: [String: [SiteStyleRule]] = [:]
+        for rule in rules {
+            if bySite[rule.site] == nil { sites.append(rule.site) }
+            bySite[rule.site, default: []].append(rule)
+        }
+        return sites.flatMap { site -> [PageStyleSheet] in
+            let patterns = PageStyleSheet.patterns(forSite: site)
+            guard !patterns.isEmpty, let own = bySite[site] else { return [] }
+            let hidden = styleSheetRules(own.filter { $0.kind == .hide })
+            let css = own.filter { $0.kind == .css }.map(\.text)
+            var sheets: [PageStyleSheet] = []
+            if !hidden.isEmpty {
+                sheets.append(PageStyleSheet(source: hidden.joined(separator: "\n"), level: .user, patterns: patterns))
+            }
+            if !css.isEmpty {
+                sheets.append(PageStyleSheet(source: css.joined(separator: "\n"), level: .author, patterns: patterns))
+            }
+            return sheets
+        }
     }
 }

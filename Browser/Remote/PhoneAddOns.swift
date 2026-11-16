@@ -168,15 +168,15 @@ final class PhoneAddOns {
             case .full: return notice(Notice.cssFull, to: client)
             case .invalid: return notice(LibraryNotice.siteGone, to: client)
             }
+            // Open pages of the site take it at once: every web view's style sheets follow the
+            // rules (`BrowserWebView.applyStyleSheets`), private ones too.
             Diagnostics.log(.remote, "A phone saved a site's CSS (\(css.utf8.count) bytes)")
-            Self.applyNow(site: site, in: browser)
         case .unhide(let site, let ids):
             guard PageAddOns.siteRules.unhide(ids.map(Set.init), on: site) > 0 else {
                 return notice(LibraryNotice.siteGone, to: client)
             }
             notice(Notice.unhidden, to: client)
             Diagnostics.log(.remote, "A phone showed hidden elements again")
-            Self.applyNow(site: site, in: browser)
         }
     }
 
@@ -319,17 +319,6 @@ final class PhoneAddOns {
             start = end
             seq += 1
         } while start < source.endIndex
-    }
-
-    // MARK: Pages
-
-    /// The open tabs on `site` (or its subdomains) take its rules at once, private ones included:
-    /// the saved rules apply there too, with what the private tabs hid themselves.
-    private static func applyNow(site: String, in browser: BrowserViewController) {
-        let probe = SiteStyleRule(site: site, kind: .hide, text: "*")
-        for tab in browser.tabManager.tabs where probe.applies(to: tab.url) {
-            tab.runIsolated(SiteStyleRules.liveScript(rules: PageAddOns.rules(for: tab.url, isPrivate: tab.isPrivate)))
-        }
     }
 
     // MARK: Helpers
