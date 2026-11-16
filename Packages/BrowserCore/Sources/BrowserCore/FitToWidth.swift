@@ -124,12 +124,15 @@ public enum FitToWidth {
     /// The result is for this page only and is never kept for the site (owner, 2026-11-14): one
     /// wide article would otherwise shrink every page of its site. It never touches a site with a
     /// zoom of its own (`siteHasZoom`), nor a page the owner zoomed since it loaded; the owner's
-    /// zoom always wins.
+    /// zoom always wins. `ownerZoomed` says the owner chose a zoom since the load, whatever the
+    /// level is now: Zoom In then Default leaves `current` at `loadedAt`, and a layout measured
+    /// while the view went back from 200% mixed the two zooms and fitted a page that fits
+    /// (docs/bugs/2026-11-16-fit-after-zoom-and-default.md).
     public static func afterLoad(
         _ layout: Layout, measuredAt: Double, loadedAt: Double, current: Double, siteHasZoom: Bool,
-        fitNarrowPages: Bool
+        ownerZoomed: Bool, fitNarrowPages: Bool
     ) -> Double? {
-        guard !siteHasZoom, abs(current - loadedAt) < 0.005 else { return nil }
+        guard !siteHasZoom, !ownerZoomed, abs(current - loadedAt) < 0.005 else { return nil }
         if let fit = wideZoom(for: layout, current: current, measuredAt: measuredAt) { return fit }
         return fitNarrowPages ? automaticZoom(for: layout, current: current, measuredAt: measuredAt) : nil
     }
