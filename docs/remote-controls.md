@@ -525,9 +525,12 @@ jumps 10 s back or ahead.
   already skips 10 s, and Apple's TV app has no such buttons.
 - **What stays:** Tap to Click still never clicks over a playing page
   video; Play/Pause twice raises the toolbar over page media; a Play/Pause
-  of 0.6 s or more is a hold; Siri's and Control Center's skip commands
-  are untouched (WebKit's Now Playing player for page media, AVKit in the
-  native player; C18 is still open). The phone remote's skip follows the
+  of 0.6 s or more is a hold. Siri's and Control Center's skip and seek
+  commands reach page media through WebKit's Now Playing player and the
+  browser's media session handlers, which seek by `MediaSeek.target` and
+  show the same toast (C18,
+  [`engine.md`](engine.md#siris-skip-and-seek-over-page-media)); in the
+  native player AVKit answers them. The phone remote's skip follows the
   same `MediaSeek` rule: over a page video it reads where the video stands
   and seeks to `MediaSeek.target` (`PhoneMediaScript`), and in the native
   player it is the player's own skip.
