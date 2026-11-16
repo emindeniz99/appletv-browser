@@ -785,19 +785,34 @@ const secretURL = pageURL.replace('/test', '/secret');
 const tabsBefore = agent.state?.tabs.length;
 const privatePage = (text: string) => /^page: .*\(private\)/m.test(text);
 /** Presses a held Select's item that the phone lists as a row under its control (docs/remote.md,
- *  The screen list): `label` under the control named `under`. */
+ *  The screen list): `label` under the control named `under`. The list the phone has can be the
+ *  one from before the last screen change (All Tabs closing onto the toolbar reaches the phone a
+ *  moment later): the TV refuses a press on it with `screen-changed` and sends the new list, so
+ *  the press is made again on that one (docs/bugs/2026-11-16-e2e-held-press-on-stale-list.md). */
+let staleLists = 0;
 async function pressHeldItem(label: string, under: string): Promise<boolean> {
   const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
   const index = () => rows().findIndex((c) => c.l === label && c.h === under);
-  if (!(await agent.until(() => index() >= 0, 8000))) return false;
-  agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: index() });
-  return true;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!(await agent.until(() => index() >= 0, 8000))) return false;
+    const list = agent.state!.screen!.id;
+    // A refusal comes back at once, before the new list; a press that landed gets no answer of
+    // its own, only the screen it opened (no list over a page).
+    const refused = agent.next((m) => m.t === 'notice' && m.code === 'screen-changed', 3000);
+    agent.send({ t: 'ctl', id: list, i: index() });
+    const moved = agent.until((s) => s.screen?.id !== list, 3000).then(() => null);
+    if (!(await Promise.race([refused, moved]))) return true;
+    staleLists++;
+    await agent.until((s) => !!s.screen && s.screen.id !== list, 3000);
+  }
+  return false;
 }
 // New Private Tab: New Tab held in the toolbar (the old menu's Private Tab went in stage 6d).
 await raiseToolbar();
 check('the phone lists New Tab\'s held item New Private Tab, and pressing it opens a private tab',
   await pressHeldItem('New Private Tab', 'New Tab')
-    && privatePage((await act({ t: 'ui' }, privatePage)).text), agent.state?.screen ? 'listed' : 'no screen list');
+    && privatePage((await act({ t: 'ui' }, privatePage)).text),
+  `${agent.state?.screen ? 'listed' : 'no screen list'}, ${staleLists} presses refused as screen-changed`);
 agent.send({ t: 'open', text: secretURL, newTab: false });
 reply = await ask({ t: 'ui' });
 for (const start = Date.now(); !reply.text.includes(secretTitle) && Date.now() - start < 15000;) {
