@@ -115,14 +115,22 @@ branch each, merged through the gate as they finish:
   script's repeated adds, test page 13k's `cursor` value, and a hint that
   ignores `-settings.showHints NO`.
 - **Translating pages on the TV, research** (`docs/translate-research`):
-  Firefox's Bergamot in the web view, Turkish and English, measured in the
-  simulator.
-- **Website Languages and App Language** (`feat/languages`, owner,
-  2026-11-16): two separate settings, each Automatic (the TV's languages)
-  or chosen: the languages websites are told, in order, and the language
-  of the app's menus. WebKit derives what sites see from the app's
-  languages, so the ways to keep the two apart are compared first; if it
-  needs WebKit SPI or a partial fix, the owner decides.
+  merged
+  ([`research/2026-11-16-page-translation.md`](research/2026-11-16-page-translation.md)).
+  Bergamot, Firefox's local translator, is the pick (about 0.5 s for a
+  525-word article and 49 MB for Turkish both ways, in the simulator); a
+  cloud service, opt-in, is the runner-up. The TV's measurement decides:
+  without a JIT in the web content process it is too slow.
+- **Website Language and App Language** (`feat/languages`, owner,
+  2026-11-16): two separate settings, each Automatic (the TV's language)
+  or chosen. The research
+  ([`research/2026-11-16-language-settings.md`](research/2026-11-16-language-settings.md))
+  found no public API, so the owner accepted WebKit's
+  `WKContextConfigurationSetOverrideLanguages` for websites, with
+  `AppleLanguages` for the menus. Website Language is one language,
+  because WebKit tells sites only the first of a list. Both apply the next
+  time the browser opens, with a note under each and a Quit Browser Now
+  button.
 
 Then a full check of main with all of them in.
 
