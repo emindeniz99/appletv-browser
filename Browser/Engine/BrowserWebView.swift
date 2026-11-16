@@ -219,6 +219,12 @@ final class BrowserWebView: UIView {
         if TestMode.webGPU, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences {
             Self.enableWebGPU(in: access.preferences as AnyObject)
         }
+        // Dark Pages' colour filter: WebKit parses `-apple-color-filter` only in a web view made with
+        // the switch on. On for every view, as Dark Pages can change while a page is open; the rule
+        // that uses it applies only to a darkened page (`DarkPagesStyle`).
+        if Self.filtersColors {
+            ((configuration as AnyObject) as? WebKitColorFilterSwitch)?.setColorFilterEnabled(true)
+        }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
@@ -657,6 +663,10 @@ final class BrowserWebView: UIView {
         applyStyleSheets()
     }
 
+    /// Whether Dark Pages darkens with WebKit's colour filter, in a user style sheet; false on a
+    /// WebKit without it (or `-WBTestNoColorFilter`), where it inverts the page instead.
+    static var filtersColors: Bool { WebKitRuntime.canFilterColors && !TestMode.noColorFilter }
+
     /// Gives WebKit the sites' hidden elements and CSS as user style sheets (`PageStyleSheet`):
     /// every site's at once, each gated by WebKit to its own site's documents, so they do not
     /// follow navigations. A change reaches the pages open in this view at once. WebKit has no
@@ -664,7 +674,8 @@ final class BrowserWebView: UIView {
     /// of the run loop (no page draws in between). Without the private API the rules do not
     /// apply: in the page's DOM the page would read and remove them.
     private func applyStyleSheets() {
-        let wanted = PageAddOns.styleSheets(isPrivate: isPrivate)
+        let wanted =
+            PageAddOns.styleSheets(isPrivate: isPrivate) + (Self.filtersColors ? DarkPagesStyle.styleSheets : [])
         guard wanted != styleSheets, let sheetClass = WebKitRuntime.userStyleSheet,
             let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
         else { return }

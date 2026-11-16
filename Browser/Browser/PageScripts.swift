@@ -1230,32 +1230,6 @@ enum PageScripts {
     /// "1" when Send Enter has a field to press Enter in (the menu's context slot).
     static let hasActiveField = "(function(){ return (\(activeField))() ? '1' : '0'; })();"
 
-    /// Dark Pages: inverts light pages (and inverts media back) so they read light-on-dark.
-    /// Pages that are already dark are left alone.
-    static func darkPages(_ enabled: Bool) -> String {
-        """
-        (function(on){
-          var id = '__wb-dark', el = document.getElementById(id);
-          if (!on) { if (el) { el.parentNode.removeChild(el); } return '0'; }
-          if (el) { return '1'; }
-          function lum(c) {
-            var m = (c || '').match(/[\\d.]+/g);
-            if (!m || m.length < 3 || (m.length > 3 && parseFloat(m[3]) === 0)) { return null; }
-            return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
-          }
-          var bg = document.body ? lum(getComputedStyle(document.body).backgroundColor) : null;
-          if (bg === null) { bg = lum(getComputedStyle(document.documentElement).backgroundColor); }
-          if (bg !== null && bg < 0.4) { return 'dark'; }
-          var s = document.createElement('style');
-          s.id = id;
-          s.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}' +
-            'img,video,picture,canvas,iframe,embed,object,[style*="background-image"],mark.__wb-find{filter:invert(1) hue-rotate(180deg)!important}';
-          (document.head || document.documentElement).appendChild(s);
-          return '1';
-        })(\(enabled ? "true" : "false"));
-        """
-    }
-
     /// Highlights every match of `query` on the page and scrolls to the first. Returns the count.
     /// This, `findCount`, `findStep` and `findClear` run in the client world only
     /// (`BrowserTab.evaluateClientWorld`): the query is what the user typed, and in the page's

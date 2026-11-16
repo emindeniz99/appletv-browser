@@ -106,6 +106,9 @@ enum WebKitRuntime {
             className: "WKUserContentController", proto: WebKitUserStyleSheets.self, isRequired: false,
             feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
         .init(
+            className: "WKWebViewConfiguration", proto: WebKitColorFilterSwitch.self, isRequired: false,
+            feature: "Dark Pages' colour filter (pages are inverted instead)"),
+        .init(
             className: "WKWebViewConfiguration", proto: WebKitURLSchemeHandlers.self, isRequired: false,
             feature: "extensions (their files, background pages and web-accessible resources) and the PDF reader"),
         .init(
@@ -331,6 +334,13 @@ enum WebKitRuntime {
     static var userStyleSheet: WebKitUserStyleSheet.Type? {
         guard passes("WKUserContentController", WebKitUserStyleSheets.self) else { return nil }
         return webKitClass("_WKUserStyleSheet", adopting: WebKitUserStyleSheet.self) as? WebKitUserStyleSheet.Type
+    }
+
+    /// Whether Dark Pages can darken with WebKit's colour filter (`DarkPagesStyle`): the
+    /// configuration's switch for `-apple-color-filter`, and user style sheets to hold the rule out
+    /// of the page's reach. Without either, Dark Pages inverts the page instead.
+    static var canFilterColors: Bool {
+        passes("WKWebViewConfiguration", WebKitColorFilterSwitch.self) && userStyleSheet != nil
     }
 
     /// Whether a controller can drop its user scripts, so each page can get its own.
@@ -751,6 +761,15 @@ enum WebKitRuntime {
     @objc(addUserScript:) func addUserScript(_ userScript: WebKitUserScript)
     @objc(addScriptMessageHandler:name:) func add(_ handler: WebKitScriptMessageHandler, name: String)
     @objc(removeScriptMessageHandlerForName:) func removeScriptMessageHandler(forName name: String)
+}
+
+/// `WKWebViewConfiguration`'s switch for WebKit's colour filter, the `-apple-color-filter` CSS
+/// property (WKWebViewConfigurationPrivate.h, private, iOS 12), which Apple Mail darkens light mail
+/// with. Set before the web view is made. On tvOS 27.2 it is this switch that counts: with only
+/// `WKPreferences`' own and the `ColorFilterEnabled` feature switch on, a page's style sheet
+/// dropped the property as it was parsed (docs/research/2026-11-16-dark-pages-alternatives.md).
+@objc protocol WebKitColorFilterSwitch: NSObjectProtocol {
+    @objc(_setColorFilterEnabled:) func setColorFilterEnabled(_ enabled: Bool)
 }
 
 /// `WKWebViewConfiguration`'s URL scheme handlers (WKWebViewConfiguration.h, iOS 11), checked on

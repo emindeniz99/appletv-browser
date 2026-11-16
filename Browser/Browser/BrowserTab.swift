@@ -1273,13 +1273,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
-    /// page, e.g. in the overscan area) follows, so a darkened page has no white edges.
+    /// Turns Dark Pages on or off for the page on screen, at once, in the browser's isolated world
+    /// (`DarkPagesStyle`); a page dark by itself is left alone. The engine's own background (seen
+    /// around the page, e.g. in the overscan area) follows, so a darkened page has no white edges.
     func applyDarkPages(_ on: Bool) {
-        guard webView != nil, !isReaderActive else { return }
+        guard let webView, !isReaderActive else { return }
         Task {
-            let darkened = await evaluate(PageScripts.darkPages(on)) == "1"
-            webView?.pageBackgroundColor = darkened ? .black : .white
+            let state = await webView.evaluateIsolated(
+                DarkPagesStyle.script(on: on, fallback: !BrowserWebView.filtersColors, atDocumentStart: false))
+            webView.pageBackgroundColor = state == "on" ? .black : .white
         }
     }
 

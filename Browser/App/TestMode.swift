@@ -86,6 +86,10 @@ enum TestMode {
     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
     static let webGPU = LaunchArguments.current.bool("WBWebGPU")
 
+    /// `-WBTestNoColorFilter YES`: Dark Pages acts as on a WebKit without the colour filter and
+    /// inverts pages instead (`DarkPagesStyle`), so the fallback can be tested where the filter is.
+    static let noColorFilter = LaunchArguments.current.bool("WBTestNoColorFilter")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = LaunchArguments.current.bool("WBScrollEdgeEffect")
 
