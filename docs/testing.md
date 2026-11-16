@@ -2466,6 +2466,12 @@ it in the tab on screen, Forget Shortcut Keys refuses the old key, and a
 link shared while the phone is locked to a profile's PIN waits on the
 lock screen and opens once after the PIN is typed, and the locked
 session's export answers `locked` with no file;
+near the end, in both tiers, a page at the loader's origin runs its
+own WebTransport client with the test phone's secret: the right proof gets
+a hello, the token alone (what a Home-mode WebSocket shows) gets 4401, and
+a right proof over a pinned hash that is not the TV's gets 4409, each in
+the TV's log
+([`design/2026-11-16-loader-transport-security.md`](design/2026-11-16-loader-transport-security.md));
 the Phone Remote screen shows a new code, which the
 script reads off a simulator screenshot (agent access opens the screen,
 `scripts/remote/qr-read.swift` decodes the QR code); the TV's own copy

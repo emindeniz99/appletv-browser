@@ -11,7 +11,9 @@
 // public copy (Loader/site/index.html, with its service worker sw.js), so the two cannot drift.
 //
 // The panel goes to BrowserRemote/Panel/app.js and app.css, which the TV sends only inside a
-// paired session (the bundle). React is built for production (`process.env.NODE_ENV`); without it
+// paired session (the bundle). The loader is built with the SHA-512 of that bundle (`PANEL_SHA512`,
+// over `panelText` of the three files as the TV sends them) and runs no other panel on the secure
+// transport (docs/design/2026-11-16-loader-transport-security.md), so the panel is built first. React is built for production (`process.env.NODE_ENV`); without it
 // Bun bundles React's development build, about 200 KB more. The panel's packages come from
 // PhonePanel/bun.lock (`bun install --frozen-lockfile`, which the mise task runs first).
 
@@ -19,6 +21,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { panelText } from '../../Packages/BrowserCore/Loader/src/pairing.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const source = join(root, 'Packages/BrowserCore/Loader/src');
@@ -27,6 +30,7 @@ const outputs = {
   tv: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/loader.html'),
   panelScript: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/app.js'),
   panelStyle: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/app.css'),
+  panelMarkup: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/panel.html'),
   site: join(root, 'Packages/BrowserCore/Loader/site/index.html'),
   worker: join(root, 'Packages/BrowserCore/Loader/site/sw.js'),
 };
@@ -35,10 +39,10 @@ const check = process.argv.includes('--check');
 // The npm packages with code in the last bundle built, by name (`bytesInOutput` above 0).
 let bundledPackages: string[] = [];
 
-async function bundle(entry: string, folder = source): Promise<string> {
+async function bundle(entry: string, folder = source, define: Record<string, string> = {}): Promise<string> {
   const result = await Bun.build({
     entrypoints: [join(folder, entry)], minify: true, target: 'browser', format: 'iife',
-    define: { 'process.env.NODE_ENV': '"production"' }, metafile: true,
+    define: { 'process.env.NODE_ENV': '"production"', ...define }, metafile: true,
   });
   if (!result.success) throw new Error(result.logs.map(String).join('\n'));
   const names = new Set<string>();
@@ -70,9 +74,6 @@ function panelBanner(packages: string[]): string {
 
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 
-const script = await bundle('loader.ts');
-const style = await bundle('loader.css');
-const worker = await bundle('sw.ts');
 const panelScript = await bundle('main.tsx', panel);
 const panelLicences = panelBanner(bundledPackages);
 const panelStyle = await bundle('panel.css', panel);
@@ -80,6 +81,17 @@ const panelStyle = await bundle('panel.css', panel);
 if (panelScript.includes('Download the React DevTools')) {
   throw new Error('app.js holds React\'s development build');
 }
+// The three files exactly as written below and as the TV reads and sends them.
+const panelFiles = {
+  js: `// Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel. Do not edit.\n${panelLicences}${panelScript}\n`,
+  css: `/* Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel/src/panel.css. Do not edit. */\n${panelStyle}\n`,
+  html: readFileSync(outputs.panelMarkup, 'utf8'),
+};
+const panelHash = createHash('sha512').update(panelText(panelFiles.html, panelFiles.css, panelFiles.js), 'utf8')
+  .digest('base64url');
+const script = await bundle('loader.ts', source, { PANEL_SHA512: JSON.stringify(panelHash) });
+const style = await bundle('loader.css');
+const worker = await bundle('sw.ts');
 for (const [name, text, tag] of [['loader.ts', script, 'script'], ['loader.css', style, 'style']]) {
   if (text.toLowerCase().includes(`</${tag}`)) throw new Error(`${name} must not contain </${tag}`);
 }
@@ -106,8 +118,8 @@ const files: [string, string][] = [
   [outputs.tv, html],
   [outputs.site, html],
   [outputs.worker, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/Loader/src/sw.ts. Do not edit.\n${worker}\n`],
-  [outputs.panelScript, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel. Do not edit.\n${panelLicences}${panelScript}\n`],
-  [outputs.panelStyle, `/* Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel/src/panel.css. Do not edit. */\n${panelStyle}\n`],
+  [outputs.panelScript, panelFiles.js],
+  [outputs.panelStyle, panelFiles.css],
 ];
 
 if (check) {

@@ -137,14 +137,21 @@ public enum LoaderProtocol {
     public static let maxIncoming = 16 * 1024
 
     /// The token in the phone's first message on a secure session,
-    /// `{"t":"auth","v":2,"token":<token>}`; nil for anything else, a v1 loader's too.
+    /// `{"t":"auth","v":2,"token":<token>}`; nil for anything else, a v1 loader's too. It only
+    /// names the secret: the session opens with the `proof` that answers the TV's `challenge`.
     public static func authToken(_ object: [String: Any]) -> String? {
         guard object["t"] as? String == "auth", (object["v"] as? NSNumber)?.intValue == version else { return nil }
         return object["token"] as? String
     }
 
-    /// The TV's answer to `auth`: the certificates the phone should pin from now on, and `enrol`
-    /// when the token was the code's.
+    /// The TV's answer to `auth` with a token it knows: the challenge the phone's `proof` must
+    /// answer (`SecureAuth`).
+    public static func challenge(_ bytes: [UInt8]) -> [String: any Sendable] {
+        ["t": "challenge", "ch": Base64URL.encode(bytes)]
+    }
+
+    /// The TV's answer to an accepted `proof`: the certificates the phone should pin from now on,
+    /// and `enrol` when the token was the code's.
     public static func hello(certificates: [String], enrol: Bool) -> [String: any Sendable] {
         var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates]
         if enrol { hello["enrol"] = true }
@@ -188,7 +195,8 @@ public enum LoaderProtocol {
 
     /// The last message of a secure session the TV ends: 4401 when the pairing is unknown or was
     /// forgotten (the loader then forgets it too), 4429 when no more phones can be paired, as the
-    /// WebSocket's close code says.
+    /// WebSocket's close code says, and 4409 when the phone pinned a certificate that is not the
+    /// TV's (the loader keeps its pairing and asks for a new scan).
     public static func closing(_ code: Int) -> [String: any Sendable] {
         ["t": "close", "code": code]
     }

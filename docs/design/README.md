@@ -21,6 +21,9 @@ before they are built. Neither is the product.
 - [`profiles.md`](profiles.md): browser profiles (ROADMAP Next 10).
 - [`open-on-tv.md`](open-on-tv.md): the "Open on TV" Shortcut (ROADMAP
   Later).
+- [`2026-11-16-loader-transport-security.md`](2026-11-16-loader-transport-security.md):
+  the threat model of the phone remote's public loader and secure
+  transport, the fixes compared, and what was built.
 
 ## Phone remote, 2026-11-08
 

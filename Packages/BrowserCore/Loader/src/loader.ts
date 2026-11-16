@@ -22,31 +22,22 @@
 // minutes) that goes in the address only while the user adds the page; the Home Screen copy
 // pairs with it as a phone of its own. The address never holds a phone's credential.
 //
-// Everything from the TV goes through textContent, except the panel's markup, which is the TV's
-// own (authenticated by the pinned certificate on the secure transport).
+// Everything from the TV goes through textContent, except the panel's markup. On the secure
+// transport the panel runs only if it is byte for byte the one this loader was built with
+// (`PANEL_SHA512`, set by scripts/remote/loader.mts): any host that answers with a certificate a
+// link names counts as a TV, and its script would run in the origin that holds every TV's
+// credential (docs/design/2026-11-16-loader-transport-security.md). The TV's own copy talks only to
+// the TV that served it, which serves the page itself too.
+
+import {
+  base64url, concat, fromBase64url, fromLink, isAnotherTV, isPinnedPanel, onLocalNetwork, proofOf, utf8, type Pairing,
+} from './pairing';
+
+/** The SHA-512 of the panel this loader runs (`panelText` in pairing.ts), base64url. */
+declare const PANEL_SHA512: string;
 
 type Message = { t?: string; [field: string]: unknown };
 type Status = 'connecting' | 'open' | 'offline' | 'forgotten';
-
-/** One TV this phone is paired with. */
-interface Pairing {
-  host: string;
-  /** HTTP port: the TV's own copy of this page and its WebSocket. */
-  web: number;
-  /** UDP port of the secure transport. */
-  port: number;
-  /** Base64url SHA-256 of the certificates the TV may show (in use, next). */
-  certs: string[];
-  /** What this phone connects with: the code's secret until it enrols, then its own credential. */
-  secret: string;
-  /** The TV accepted `secret` as this phone's own credential. */
-  enrolled?: boolean;
-  /** A code scanned again while enrolled: tried once if the TV no longer knows the credential. */
-  code?: string;
-  /** `secret` came from a typed short code: its enrolment waits for the TV's approval. */
-  typed?: boolean;
-  used: number;
-}
 
 interface Nacl {
   hash(message: Uint8Array): Uint8Array;
@@ -98,6 +89,11 @@ const STRINGS: Record<string, Record<string, string>> = {
     shareNotYours: "This link didn't come from your Shortcut. Nothing was sent.",
     shareOld: 'This link is old. Nothing was sent. Share it again.',
     shareBad: "This link can't be sent to the TV.",
+    mismatch: "This code doesn't match the TV's certificate. Scan the code on the TV again.",
+    panelVersion: "This page and the TV run different versions of the remote, so nothing from the TV was run. Use the TV's own page until this page is updated.",
+    newTVTitle: 'Pair with another TV?',
+    newTVText: 'This page already controls a TV. This code names another one, at %s. Continue only if you just scanned it on a TV in front of you.',
+    newTVCancel: 'Cancel',
   },
   tr: {
     connecting: 'TV’ye bağlanıyor…',
@@ -130,37 +126,21 @@ const STRINGS: Record<string, Record<string, string>> = {
     shareNotYours: 'Bu bağlantı Kestirmenizden gelmedi. Hiçbir şey gönderilmedi.',
     shareOld: 'Bu bağlantı eski. Hiçbir şey gönderilmedi. Yeniden paylaşın.',
     shareBad: 'Bu bağlantı TV’ye gönderilemez.',
+    mismatch: 'Bu kod TV’nin sertifikasıyla eşleşmiyor. TV’deki kodu yeniden okutun.',
+    panelVersion: 'Bu sayfa ile TV kumandanın farklı sürümlerini çalıştırıyor; TV’den gelen hiçbir şey çalıştırılmadı. Bu sayfa güncellenene kadar TV’nin kendi sayfasını kullanın.',
+    newTVTitle: 'Başka bir TV ile eşleştirilsin mi?',
+    newTVText: 'Bu sayfa zaten bir TV’yi kontrol ediyor. Bu kod başka birini gösteriyor: %s. Yalnızca kodu önünüzdeki bir TV’den az önce okuttuysanız devam edin.',
+    newTVCancel: 'Vazgeç',
   },
 };
 const lang = (navigator.language || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
 const t = (key: string): string => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
-// ---- Bytes --------------------------------------------------------------------------------------
-
-const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(text);
-const concat = (a: Uint8Array, b: Uint8Array): Uint8Array<ArrayBuffer> => {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
-};
-const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function fromBase64url(text: string): Uint8Array | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(text)) return null;
-  let s = text.replace(/-/g, '+').replace(/_/g, '/');
-  while (s.length % 4) s += '=';
-  try {
-    return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  } catch {
-    return null;
-  }
-}
-
 // ---- Pairings -----------------------------------------------------------------------------------
-// Kept per TV in this origin's storage, keyed by the TV's address and HTTP port. Only the TV, over
-// an authenticated session, changes the certificates; only a 4401 from the TV removes a pairing.
+// Kept per TV in this origin's storage, keyed by the TV's address and HTTP port. The TV, over an
+// authenticated session, changes the certificates; a link may only narrow fresh ones (`fromLink`).
+// Only a 4401 from the TV removes a pairing.
 
 const keyOf = (p: Pairing): string => `${p.host.toLowerCase()}:${p.web}`;
 
@@ -227,8 +207,9 @@ const clearFragment = () => history.replaceState(null, '', location.pathname + l
 
 /** The pairing in the fragment (stored, and the fragment cleared), else the last one used. The
  *  fragment holds a code (`s`, from the QR code) or a transfer secret (`x`, from "Add to Home
- *  Screen"); both only enrol. */
-function readPairing(): Pairing | 'transfer' | null {
+ *  Screen"); both only enrol. A link to a TV other than the ones this page holds is not stored
+ *  yet: `confirm` asks first. */
+function readPairing(): Pairing | 'transfer' | { confirm: Pairing } | null {
   const params = new URLSearchParams(location.hash.slice(1));
   // A transfer address in a tab is only there to be added to the Home Screen: it keeps its
   // fragment and pairs nothing. Launched from the Home Screen it pairs.
@@ -238,14 +219,16 @@ function readPairing(): Pairing | 'transfer' | null {
   const web = Number(params.get('w'));
   const secret = params.get('s') || params.get('x') || '';
   // A v1 code holds the same fields; its secret still enrols if the TV has not replaced it.
-  if ([1, VERSION].includes(Number(params.get('v'))) && /^[A-Za-z0-9.-]+$/.test(host) && web > 0
+  // Only a TV on the local network: a host on the internet cannot pose as one.
+  if ([1, VERSION].includes(Number(params.get('v'))) && onLocalNetwork(host) && web > 0
     && fromBase64url(secret)?.length === 32) {
     const certs = (params.get('c') || '').split(',').filter((h) => fromBase64url(h)?.length === 32);
-    let fresh: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
+    const link: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
     // Already enrolled with this TV: keep the credential (the TV lists this phone once), and the
     // code only for the case the TV removed this phone meanwhile.
-    const old = loadAll()[keyOf(fresh)];
-    if (old?.enrolled && old.secret !== secret) fresh = { ...fresh, secret: old.secret, enrolled: true, code: secret };
+    const all = loadAll();
+    const fresh = fromLink(link, all[keyOf(link)], Date.now());
+    if (!all[keyOf(link)] && isAnotherTV(fresh, Object.values(all))) return { confirm: fresh };
     save(fresh);
     return fresh;
   }
@@ -311,8 +294,8 @@ interface Link {
   close(): void;
 }
 
-/** `closed` gets the TV's close code: 4401 forgotten, 4403 not allowed, 4410 a used code, 4429 no
- *  room for another phone. */
+/** `closed` gets the TV's close code: 4401 forgotten, 4403 not allowed, 4409 a pinned certificate
+ *  that is not the TV's, 4410 a used code, 4429 no room for another phone. */
 type LinkEvents = { open(hello: Message): void; message(m: Message): void; closed(code: number): void };
 
 /** The TV's own WebSocket: sealed messages, a per-connection challenge and counters. */
@@ -372,7 +355,10 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
  *  stream, and the first one is the token. */
 function secureLink(pairing: Pairing, on: LinkEvents): Link {
   const p = current(pairing);
-  const hashes = p.certs.map((h) => ({ algorithm: 'sha-256', value: fromBase64url(h) as Uint8Array<ArrayBuffer> }));
+  // The proof names exactly these, so the TV can tell whether this connection could have ended at
+  // a certificate that is not its own.
+  const pinned = [...p.certs];
+  const hashes = pinned.map((h) => ({ algorithm: 'sha-256', value: fromBase64url(h) as Uint8Array<ArrayBuffer> }));
   const wt = new WebTransport(`https://${p.host}:${p.port}${PATH}`, { serverCertificateHashes: hashes });
   let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   let isOpen = false;
@@ -393,8 +379,9 @@ function secureLink(pairing: Pairing, on: LinkEvents): Link {
   (async () => {
     await wt.ready;
     const stream = await wt.createBidirectionalStream();
-    writer = stream.writable.getWriter();
-    await writer.write(frame({ t: 'auth', v: VERSION, token: await tokenOf(p) }));
+    const out = stream.writable.getWriter();
+    writer = out;
+    await out.write(frame({ t: 'auth', v: VERSION, token: await tokenOf(p) }));
     const reader = stream.readable.getReader();
     let buffer = new Uint8Array();
     for (;;) {
@@ -406,10 +393,16 @@ function secureLink(pairing: Pairing, on: LinkEvents): Link {
         if (buffer.length < 4 + length) break;
         const message = JSON.parse(new TextDecoder().decode(buffer.subarray(4, 4 + length))) as Message;
         buffer = buffer.slice(4 + length);
-        if (message.t === 'hello' || message.t === 'certs') {
+        if (message.t === 'challenge') {
+          // The token only named the secret; this proves it, for this session and these pins.
+          const challenge = typeof message.ch === 'string' ? fromBase64url(message.ch) : null;
+          if (challenge?.length !== 32 || isOpen) throw new Error('not a challenge');
+          const mac = await proofOf(fromBase64url(p.secret) ?? new Uint8Array(), challenge, pinned);
+          await out.write(frame({ t: 'proof', certs: pinned, mac }));
+        } else if (message.t === 'hello' || message.t === 'certs') {
           const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
           const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32);
-          if (certs.length) patch(p, { certs });
+          if (certs.length) patch(p, { certs, certsAt: Date.now() });
           if (message.t === 'hello') {
             isOpen = true;
             on.open(message);
@@ -498,6 +491,12 @@ class Transport {
     this.set('offline');
   }
 
+  /** Ends this transport for good: nothing reconnects it in this page load. */
+  halt(): void {
+    this.drop();
+    this.set('forgotten');
+  }
+
   connect(): void {
     if (this.link || this.status === 'forgotten' || document.hidden) return;
     clearTimeout(this.retry);
@@ -511,7 +510,7 @@ class Transport {
       },
       message: (message) => {
         if (message.t === 'bundle') {
-          run(message, this);
+          void run(message, this);
         } else if (this.onControl(message)) {
           return;
         } else if (this.handler) {
@@ -522,7 +521,7 @@ class Transport {
       },
       closed: (code) => {
         this.link = null;
-        if (code === 4401 || code === 4403 || code === 4410 || code === 4429) {
+        if (code === 4401 || code === 4403 || code === 4409 || code === 4410 || code === 4429) {
           if (this.onRefused(code)) return this.connect();
           return this.set('forgotten');
         }
@@ -557,10 +556,17 @@ class Transport {
 let ran = false;
 
 /** Puts the TV's panel in the page and runs it. Its script and style become blob: URLs, which the
- *  page's CSP allows; nothing is evaluated as a string. */
-function run(bundle: Message, transport: Transport): void {
+ *  page's CSP allows; nothing is evaluated as a string. On the secure transport only the panel
+ *  this loader was built with runs; any other ends the session and nothing of it runs. */
+async function run(bundle: Message, transport: Transport): Promise<void> {
   if (ran || typeof bundle.html !== 'string' || typeof bundle.css !== 'string' || typeof bundle.js !== 'string') return;
   ran = true;
+  const files = { html: bundle.html, css: bundle.css, js: bundle.js };
+  if (transport.secure && !(await isPinnedPanel(files, PANEL_SHA512, sha512).catch(() => false))) {
+    transport.halt();
+    const p = paired && current(paired);
+    return show(null, t('panelVersion'), p ? { href: `http://${p.host}:${p.web}/`, label: t('openLocal') } : undefined, 'error');
+  }
   document.body.textContent = '';
   document.body.insertAdjacentHTML('afterbegin', bundle.html);
   document.documentElement.dataset.transport = transport.secure ? 'secure' : 'local';
@@ -604,7 +610,8 @@ function showPending(match: string): void {
   hero.prepend(el('span', 'small muted', t('waiting')), number);
 }
 
-/** The pairing token, as the TV derives it: SHA-512 of the label and the secret. */
+/** The pairing token, as the TV derives it: SHA-512 of the label and the secret. On the secure
+ *  transport it only names the secret; the proof that answers the TV's challenge opens the session. */
 async function tokenOf(p: Pairing): Promise<string> {
   const secret = fromBase64url(p.secret) ?? new Uint8Array();
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-512', concat(utf8('tvremote/v1/token'), secret)));
@@ -1058,6 +1065,11 @@ async function connectTo(pairing: Pairing): Promise<void> {
   // one (4401), or a typed one the TV did not allow (4403).
   const refused = (code: number) => {
     const p = current(pairing);
+    // The pairing is right; the certificate a link added is not the TV's. A fresh scan fixes it.
+    if (code === 4409) {
+      void showUnpaired(t('mismatch'));
+      return false;
+    }
     if (code === 4401 && p.code) {
       patch(p, { secret: p.code, enrolled: false, code: undefined });
       return true;
@@ -1096,7 +1108,30 @@ async function start(): Promise<void> {
   readShare(hash);
   const refused = refusals.includes(share.status) ? t(`share${share.status[0].toUpperCase()}${share.status.slice(1)}`) : undefined;
   if (!pairing) return showUnpaired(refused);
+  if ('confirm' in pairing) return confirmAnotherTV(pairing.confirm);
   return connectTo(pairing);
+}
+
+/** A link names a TV this page has never paired with, while it holds another: ask before it
+ *  becomes the TV this page opens. Cancel goes back to the last TV used. */
+function confirmAnotherTV(link: Pairing): void {
+  show(t('newTVTitle'), t('newTVText').replace('%s', link.host));
+  const hero = document.querySelector('#boot .hero');
+  if (!hero) return;
+  const pair = el('button', 'btn primary wide', t('codeButton'));
+  pair.id = 'pairAnother';
+  pair.addEventListener('click', () => {
+    save(link);
+    void connectTo(link);
+  });
+  const cancel = el('button', 'btn wide', t('newTVCancel'));
+  cancel.id = 'keepTV';
+  cancel.addEventListener('click', () => {
+    const last = Object.values(loadAll()).sort((a, b) => b.used - a.used)[0];
+    if (last) void connectTo(last);
+    else void showUnpaired();
+  });
+  hero.append(pair, cancel);
 }
 
 start().catch(() => show(null, t('offline')));
