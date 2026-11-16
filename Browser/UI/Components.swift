@@ -1090,16 +1090,24 @@ struct SiteRowCard<Trailing: View>: View {
     }
 }
 
-/// A row on a card in a list of the app's own (History, the search screen): `surface-raised` at rest,
+/// A row on a card in a list of the app's own (History, the search screen) and a text cell on the
+/// start page (Save for Later, Recently Closed): `surface-raised` at rest,
 /// with its edge in Light, and the light platter with dark content when focused, as tvOS Settings
 /// draws its rows (DESIGN.md, Focus). The system's `.card` focus was a grey lift in Dark: 1.72:1
 /// on the backdrop (design check of stage 7 part B). Text that is not `primary` takes its colour with
 /// `onFocusPlatter`.
 struct RowCardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+    /// The card's corner: `lg` for a row in a list, `md` for the start page's text cells (DESIGN.md,
+    /// Shapes).
+    var radius = RadiusToken.lg
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, shape: radius.shape)
+    }
 
     private struct Face: View {
         let configuration: ButtonStyleConfiguration
+        let shape: RoundedRectangle
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
@@ -1107,14 +1115,14 @@ struct RowCardStyle: ButtonStyle {
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
                 .background {
                     if isFocused {
-                        FocusPlatter(shape: RadiusToken.lg.shape)
+                        FocusPlatter(shape: shape)
                     } else {
-                        RadiusToken.lg.shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(RadiusToken.lg.shape)
+                        shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(shape)
                     }
                 }
                 .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .animation(.easeOut(duration: 0.12), value: isFocused)
-                .contentShape(RadiusToken.lg.shape)
+                .contentShape(shape)
         }
     }
 }
