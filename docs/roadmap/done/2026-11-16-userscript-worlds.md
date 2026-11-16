@@ -43,6 +43,13 @@ owner to revisit:
   off.
 - A script with `@inject-into content` gets no view of page values: it
   asked for its own world.
+- A script installed before this change that grants only `GM_openInTab`
+  and value or style functions moves into the page's world without a new
+  sheet, though its install sheet said "Its own space" (found by the
+  security review of 2026-11-16, accepted). On its `@match` sites a page
+  that takes its handler can read and change its stored values and open
+  tabs under the click and pop-up rule above; it cannot send a request or
+  read a cookie ([`privacy.md`](../../privacy.md#userscripts-and-extensions)).
 - A script's tab ignores Settings' choice to open pop-ups in the same tab,
   so a page that takes `GM_openInTab` can open a new tab where its own
   window would have replaced the page. Accepted for now; a possible
