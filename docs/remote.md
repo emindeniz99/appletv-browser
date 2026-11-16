@@ -1532,9 +1532,10 @@ become one style sheet when it is saved from the phone
 ([`storage.md`](storage.md#the-keep-suites-shares)), so one site's CSS holds
 about 400 bytes; past that the TV answers `site-css-full` and keeps the
 old sheet. A change applies at once to every open tab on that site and its
-subdomains, private ones included (the saved rules apply there too), by
-replacing the page's rules sheet (`SiteStyleRules.liveScript`), and to
-other pages from their next load.
+subdomains, private ones included (the saved rules apply there too): every
+web view holds the rules as WebKit user style sheets and replaces them when
+they change (`BrowserWebView.applyStyleSheets`), and WebKit restyles the
+open pages.
 
 **Who may.** Guest installs nothing and keeps no site rules: every command
 answers `guest-addons`. A session locked to a profile's PIN gets `locked`

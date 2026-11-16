@@ -1,5 +1,4 @@
 import Foundation
-import JavaScriptCore
 import Testing
 
 @testable import BrowserCore
@@ -222,49 +221,20 @@ import Testing
         #expect(rules.sites.first { $0.site == "other.example" }?.hidden.count == 1)
     }
 
-    /// Runs `script` against a page with one style sheet from its load and one from Hide an Element,
-    /// and returns the style sheets left, in order.
-    private static func run(_ script: String) throws -> [String] {
-        let context = try #require(JSContext())
-        context.evaluateScript(
-            """
-            var styles = [];
-            function Style(text) { this.text = text || ''; this.attrs = {}; }
-            Style.prototype.setAttribute = function (k, v) { this.attrs[k] = v; };
-            Style.prototype.remove = function () { styles.splice(styles.indexOf(this), 1); };
-            Object.defineProperty(Style.prototype, 'textContent', {
-              get: function () { return this.text; }, set: function (v) { this.text = v; } });
-            var window = this; window.top = window;
-            var document = {
-              head: { appendChild: function (s) { styles.push(s); } },
-              createElement: function () { return new Style(); },
-              querySelectorAll: function (q) {
-                return styles.filter(function (s) { return 'data-wb-site-rules' in s.attrs; });
-              },
-            };
-            var loaded = new Style('.ad { display: none !important; }'); loaded.attrs['data-wb-site-rules'] = '';
-            var picked = new Style('#popup { display: none !important; }'); picked.attrs['data-wb-site-rules'] = '';
-            var pages = new Style('.page-own {}');
-            styles.push(loaded, pages, picked);
-            """)
-        context.evaluateScript(script)
-        #expect(context.exception == nil, "\(context.exception?.toString() ?? "")")
-        return context.evaluateScript("styles.map(function (s) { return s.text; })").toArray() as? [String] ?? []
-    }
-
-    @Test("The live script puts the site's rules in place of the page's at once; with none, the page shows all")
-    func live() throws {
+    /// A change from the phone reaches open pages through the web view's style sheets, which WebKit
+    /// applies to them at once: what Unhide leaves must be exactly the site's sheets from then on.
+    @Test("After Unhide the site's sheets hold what is left, and with nothing left there are none")
+    func sheetsAfterUnhide() throws {
         var rules = Self.rules()
         let ad = try #require(rules.sites.first?.hidden.first { $0.text == ".ad" })
         rules.unhide([ad.id], on: "example.com")
-        let page = URL(string: "https://www.example.com/")
-        let left = try Self.run(SiteStyleRules.liveScript(rules: rules.rules(for: page)))
-        #expect(left.first == ".page-own {}", "the page's own style sheets are never touched")
-        #expect(left.count == 2 && left[1].contains("#popup") && !left[1].contains(".ad"))
-        #expect(left[1].contains("p { margin: 0 }"))
-        #expect(try Self.run(SiteStyleRules.liveScript(rules: [])) == [".page-own {}"])
-        // Hide an Element's own sheet is marked the same way, so a later change replaces it.
-        #expect(ElementPicker.hideNow(".x").contains("data-wb-site-rules"))
+        let sheets = SiteStyleRules.styleSheets(rules.rules(for: URL(string: "https://www.example.com/")))
+        let hidden = try #require(sheets.first { $0.level == .user })
+        #expect(hidden.source.contains("#popup") && !hidden.source.contains(".ad"))
+        #expect(sheets.first { $0.level == .author }?.source.contains("p { margin: 0 }") == true)
+        rules.unhide(nil, on: "example.com")
+        #expect(rules.setCSS("", for: "example.com") == .removed)
+        #expect(SiteStyleRules.styleSheets(rules.rules(for: URL(string: "https://example.com/"))).isEmpty)
     }
 }
 

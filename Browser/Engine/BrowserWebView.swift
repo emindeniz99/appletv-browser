@@ -100,6 +100,8 @@ final class BrowserWebView: UIView {
     private let baseUserScripts: [WebKitUserScript]
     /// The scripts beyond the base ones injected for the page now loading (`PageAddOns`).
     private var pageScripts: [PageScript] = []
+    /// The style sheets WebKit applies to this view's pages (`PageAddOns.styleSheets`).
+    private var styleSheets: [PageStyleSheet] = []
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
     private let preferences: WebKitPreferences?
     /// The Media Session API switch of the same preferences (Hide What's Playing), nil when this
@@ -652,6 +654,29 @@ final class BrowserWebView: UIView {
     @objc private func applyContentBlocker() {
         attachRuleLists()
         applyPageScripts(log: false)
+        applyStyleSheets()
+    }
+
+    /// Gives WebKit the sites' hidden elements and CSS as user style sheets (`PageStyleSheet`):
+    /// every site's at once, each gated by WebKit to its own site's documents, so they do not
+    /// follow navigations. A change reaches the pages open in this view at once. WebKit has no
+    /// way to remove one sheet of ours alone, so all go and the new set comes in, in one turn
+    /// of the run loop (no page draws in between). Without the private API the rules do not
+    /// apply: in the page's DOM the page would read and remove them.
+    private func applyStyleSheets() {
+        let wanted = PageAddOns.styleSheets(isPrivate: isPrivate)
+        guard wanted != styleSheets, let sheetClass = WebKitRuntime.userStyleSheet,
+            let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
+        else { return }
+        controller.removeAllUserStyleSheets()
+        for sheet in wanted {
+            controller.addUserStyleSheet(
+                sheetClass.init(
+                    source: sheet.source, webView: nil, forMainFrameOnly: true,
+                    includeMatchPatternStrings: sheet.patterns, excludeMatchPatternStrings: nil, baseURL: nil,
+                    level: sheet.level.rawValue, contentWorld: nil))
+        }
+        styleSheets = wanted
     }
 
     private func attachRuleLists() {

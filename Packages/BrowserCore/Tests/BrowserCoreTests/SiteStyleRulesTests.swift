@@ -15,8 +15,61 @@ import Testing
         #expect(sheet == [".ad { display: none !important; }"])
         #expect(rules.styleSheetRules(for: URL(string: "https://news.example.com/")).count == 1)
         #expect(rules.styleSheetRules(for: URL(string: "https://notexample.com/")).isEmpty)
-        #expect(rules.clientScript(for: URL(string: "https://other.test/")) == nil)
-        #expect(rules.clientScript(for: URL(string: "https://example.com/"))?.contains("display: none") == true)
+    }
+
+    /// WebKit gets the rules as user style sheets, out of the page's DOM. Each must reach only the
+    /// documents of its own site (WebKit matches its patterns against each document's address),
+    /// the hiding at the user level so the page's own `!important` cannot show the element again,
+    /// the user's CSS at the author level so it cascades as page CSS did.
+    @Test("Each site's rules become its own style sheets, gated to the site and its subdomains")
+    func styleSheets() throws {
+        var rules = SiteStyleRules()
+        #expect(rules.add(SiteStyleRule(site: "example.com", kind: .hide, text: ".ad")) == .added)
+        #expect(rules.add(SiteStyleRule(site: "example.com", kind: .hide, text: "#popup")) == .added)
+        #expect(rules.setCSS("p { margin: 0 }", for: "example.com") == .saved)
+        #expect(rules.add(SiteStyleRule(site: "other.test", kind: .hide, text: "div.banner")) == .added)
+        let sheets = SiteStyleRules.styleSheets(rules.rules)
+        #expect(sheets.count == 3)
+        let other = try #require(sheets.first)
+        #expect(other.patterns == ["*://other.test/*", "*://*.other.test/*"])
+        #expect(other.level == .user && other.source == "div.banner { display: none !important; }")
+        let hidden = try #require(sheets.first { $0.level == .user && $0.patterns.first == "*://example.com/*" })
+        #expect(hidden.source.contains(".ad { display: none !important; }"))
+        #expect(hidden.source.contains("#popup { display: none !important; }"))
+        #expect(!hidden.source.contains("margin"), "the user's CSS is not raised to the user level")
+        let css = try #require(sheets.first { $0.level == .author })
+        #expect(css.source == "p { margin: 0 }" && css.patterns == hidden.patterns)
+        #expect(SiteStyleRules.styleSheets([]).isEmpty)
+    }
+
+    /// A pattern is made of the site's text, so a stored site that is not one (a backup file
+    /// written by hand) must not become a pattern that matches other sites.
+    @Test("A stored site that is not a host gets no style sheet")
+    func styleSheetForBadSite() throws {
+        let stored = [
+            SiteStyleRule(site: "*", kind: .hide, text: "div.ad"),
+            SiteStyleRule(site: "evil.example/*", kind: .css, text: "body { display: none }"),
+            SiteStyleRule(site: "a.test", kind: .hide, text: "div.ad"),
+        ]
+        let rules = try JSONDecoder().decode(SiteStyleRules.self, from: JSONEncoder().encode(["rules": stored]))
+        let sheets = SiteStyleRules.styleSheets(rules.rules)
+        #expect(sheets.map(\.patterns) == [["*://a.test/*", "*://*.a.test/*"]])
+        #expect(PageStyleSheet.patterns(forSite: "") == [])
+    }
+
+    /// In a private tab the sheets hold what was hidden there, and not the saved rules it showed
+    /// again; normal tabs keep the saved rules.
+    @Test("A private tab's sheets follow its own choices")
+    func privateSheets() {
+        var saved = SiteStyleRules()
+        #expect(saved.add(SiteStyleRule(site: "a.test", kind: .hide, text: "#saved")) == .added)
+        var choices = PrivateSiteChoices()
+        #expect(choices.hide(SiteStyleRule(site: "b.test", kind: .hide, text: "#private")) == .added)
+        choices.showHiddenElements(for: URL(string: "https://a.test/"), saved: saved)
+        let privately = SiteStyleRules.styleSheets(choices.allRules(saved: saved, isPrivate: true))
+        #expect(privately.map(\.source) == ["#private { display: none !important; }"])
+        let normally = SiteStyleRules.styleSheets(choices.allRules(saved: saved, isPrivate: false))
+        #expect(normally.map(\.source) == ["#saved { display: none !important; }"])
     }
 
     @Test("Duplicates, empty rules and selectors that close their block are refused")
@@ -49,8 +102,7 @@ import Testing
         let context = try #require(JSContext())
         for script in [
             ElementPicker.point(x: 10, y: 20), ElementPicker.parent, ElementPicker.child, ElementPicker.selection,
-            ElementPicker.stop, ElementPicker.hideNow("a[href*=\"ad\"]"),
-            ElementPicker.hideNow("div.ad > p:nth-of-type(2)"),
+            ElementPicker.stop,
         ] {
             context.exception = nil
             context.evaluateScript("(function () { return function () {\n" + script + "\n}; })()")
@@ -59,9 +111,8 @@ import Testing
         // The picker never writes an attribute selector, so a hidden element with one is refused
         // on purpose: quotes and brackets are where a selector hides a second meaning. Attribute
         // selectors stay available where the user writes rules: My Filters and the site's CSS.
-        #expect(ElementPicker.hideNow("a[href*=\"ad\"]") == "'0';")
-        #expect(
-            ElementPicker.hideNow("div.ad > p:nth-of-type(2)").contains("div.ad > p:nth-of-type(2) { display: none"))
+        #expect(!ElementPicker.isSelector("a[href*=\"ad\"]"))
+        #expect(ElementPicker.isSelector("div.ad > p:nth-of-type(2)"))
         let answer = ##"{"selector":"#ad","count":1,"label":"div","width":3}"##
         let selection = try #require(ElementPicker.Selection(json: answer))
         #expect(selection.selector == "#ad")
@@ -121,9 +172,8 @@ import Testing
         #expect(rules.rules.count == 3)
         let page = URL(string: "https://a.test/")
         #expect(rules.styleSheetRules(for: page) == ["div.ad { display: none !important; }"])
-        #expect(rules.clientScript(for: page)?.contains("evil.example") == false)
-        #expect(SiteStyleRules.liveScript(rules: rules.rules(for: page)).contains("evil.example") == false)
-        #expect(ElementPicker.hideNow("x,*") == "'0';")
+        let sheets = SiteStyleRules.styleSheets(rules.rules(for: page))
+        #expect(sheets.map(\.source) == ["div.ad { display: none !important; }"])
     }
 
     @Test("The label in the question is one short line, whatever the page's text")
