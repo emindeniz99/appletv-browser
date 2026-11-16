@@ -1371,6 +1371,70 @@ timing.section('delete the open profile');
   await findPort('127.0.0.1', 20000, token);
 }
 
+timing.section('refusals: the token alone');
+// 8. The secure transport wants a proof made with the secret, not the token (S5,
+//    docs/design/2026-11-16-loader-transport-security.md). The test phone's token is what its Home
+//    WebSocket shows in the clear (the watcher sends it as a protocol name). Last, so the two failed
+//    pairings it counts cannot lock out a later check. A page at the loader's origin runs its own
+//    WebTransport client: with the right proof it gets a hello (so the client works), with only the
+//    token 4401, and with the right proof over a pinned hash that is not the TV's 4409.
+{
+  const probe = (wrongMac: boolean, extra: string | null) => `
+    const b = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
+    const u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+    const enc = new TextEncoder();
+    const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out; };
+    const secret = b(${JSON.stringify(b64url(secret))});
+    const token = u(new Uint8Array(await crypto.subtle.digest('SHA-512', join(enc.encode('tvremote/v1/token'), secret))).slice(0, 18));
+    const certs = ${JSON.stringify(secure!.certs)}.concat(${JSON.stringify(extra ? [extra] : [])});
+    const wt = new WebTransport('https://127.0.0.1:${secure!.port}/tvremote/v1', { serverCertificateHashes: certs.map((h) => ({ algorithm: 'sha-256', value: b(h) })) });
+    await wt.ready;
+    const stream = await wt.createBidirectionalStream();
+    const writer = stream.writable.getWriter();
+    const frame = (m) => { const body = enc.encode(JSON.stringify(m)); const out = new Uint8Array(4 + body.length); new DataView(out.buffer).setUint32(0, body.length); out.set(body, 4); return out; };
+    await writer.write(frame({ t: 'auth', v: 2, token }));
+    const reader = stream.readable.getReader();
+    let buffer = new Uint8Array();
+    const seen = [];
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const { value, done } = await Promise.race([reader.read(), new Promise((r) => setTimeout(() => r({ done: true }), Math.max(0, deadline - Date.now())))]);
+      if (done) break;
+      buffer = join(buffer, value);
+      while (buffer.length >= 4) {
+        const n = new DataView(buffer.buffer, buffer.byteOffset).getUint32(0);
+        if (buffer.length < 4 + n) break;
+        const m = JSON.parse(new TextDecoder().decode(buffer.slice(4, 4 + n)));
+        buffer = buffer.slice(4 + n);
+        seen.push(m.t === 'close' ? 'close ' + m.code : m.t);
+        if (m.t === 'challenge') {
+          const key = await crypto.subtle.importKey('raw', new Uint8Array(await crypto.subtle.digest('SHA-512', join(enc.encode('tvremote/v2/auth'), secret))).slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+          const mac = ${wrongMac} ? token : u(new Uint8Array(await crypto.subtle.sign('HMAC', key, join(enc.encode('tvremote/v2/proof\\n'), b(m.ch), enc.encode(certs.join(','))))));
+          await writer.write(frame({ t: 'proof', certs, mac }));
+        }
+        if (m.t === 'hello') { try { wt.close(); } catch {} return seen; }
+      }
+    }
+    try { wt.close(); } catch {}
+    return seen;`;
+  const page = new Page(`${loaderOrigin}/`);
+  await page.until("document.getElementById('boot')");
+  const right = await page.run(probe(false, null)).catch(String);
+  check('the secure transport opens for a proof made with the secret (the probe works)',
+    JSON.stringify(right) === '["challenge","hello"]', JSON.stringify(right));
+  let mark = tvLog().length;
+  const tokenOnly = await page.run(probe(true, null)).catch(String);
+  check('the token a Home-mode WebSocket shows opens no secure session (4401)',
+    JSON.stringify(tokenOnly) === '["challenge","close 4401"]' && await logged(mark, 'secure session with a wrong proof'),
+    `${JSON.stringify(tokenOnly)}; TV: ${since(mark).join(' | ')}`);
+  mark = tvLog().length;
+  const foreign = await page.run(probe(false, b64url(new Uint8Array(randomBytes(32))))).catch(String);
+  check('a right proof over a pinned hash that is not the TV\'s is refused (4409)',
+    JSON.stringify(foreign) === '["challenge","close 4409"]' && await logged(mark, 'not the TV\'s'),
+    `${JSON.stringify(foreign)}; TV: ${since(mark).join(' | ')}`);
+  page.close();
+}
+
 timing.section('offline');
 // 6. Offline: after its first visit the public copy comes from its service worker's cache, so a
 //    phone at home without internet still opens it.

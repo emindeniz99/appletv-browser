@@ -9,7 +9,8 @@
 //    decides every request, `RemoteChannel` opens every message.
 //  - WebTransport over QUIC (`secure`), for the loader on a public HTTPS page: the TV's own
 //    certificate, which the phone pins by hash, and sessions only from that page's origin. The
-//    phone's first message is its token (`LoaderProtocol`).
+//    phone's first message names its secret by the token; the TV answers with a challenge, and
+//    the session opens only with a proof made with the key (`SecureAuth`).
 //
 //  Both carry the same messages. A session opened with the code's secret (`RemoteKeys`) may only
 //  enrol: it asks for a credential of its own, and goes on as that phone. A phone's session gets
@@ -48,6 +49,9 @@ public final class RemoteServer: @unchecked Sendable {
     public static let closeUsed: UInt16 = 4410
     /// The close code for a typed-code request the TV did not allow (Deny, or no answer in time).
     public static let closeDenied: UInt16 = 4403
+    /// The close code for a secure session whose proof names a certificate the TV never had: the
+    /// phone pinned a hash from a link that was not the TV's. The loader keeps its pairing.
+    public static let closeMismatch: UInt16 = 4409
     /// How long the TV waits for Allow or Deny on a typed-code request.
     public static let approvalTimeout = 60.0
     /// Failed pairings across the whole TV before a typed code stops working: 20, refilled at 20 a
@@ -227,6 +231,9 @@ public final class RemoteServer: @unchecked Sendable {
         var reader = StreamMessages.Reader()
         var holder: RemoteKeys.Holder?
         var isShort = false
+        /// The token `auth` named, and the challenge sent for it, which answers once (`prove`).
+        var token: String?
+        var auth = SecureAuth.Session()
         let transport = RemoteTransport.secure
         var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
         var lastMessage: Double
@@ -1242,9 +1249,11 @@ public final class RemoteServer: @unchecked Sendable {
 
     /// The first message must be `auth` with a token the TV knows, the code's or a phone's. A
     /// wrong one counts as a failed pairing and ends the session with 4401, so a phone holding a
-    /// forgotten pairing forgets it too.
+    /// forgotten pairing forgets it too. A known one gets a challenge, and the second message must
+    /// be the proof (`prove`).
     private func authenticate(_ client: SecureClient, with object: [String: Any], at time: Double) {
         endGrace(at: time)
+        if let token = client.token { return prove(client, with: object, token: token, at: time) }
         guard let token = LoaderProtocol.authToken(object), let match = keys.match(token),
             !match.isShort || typedGuesses.wouldAllow("", at: time)
         else {
@@ -1252,13 +1261,43 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("secure session with a wrong token"))
             return close(client, code: Self.closeForgotten)
         }
-        let holder = match.holder
-        client.isShort = match.isShort
-        guard holder != .usedCode else {
+        guard match.holder != .usedCode else {
             failed(client.address, at: time)
             onEvent(.refused("secure session with a used code"))
             return close(client, code: Self.closeUsed)
         }
+        client.token = token
+        send(LoaderProtocol.challenge(client.auth.issue()), to: client)
+    }
+
+    /// The proof for the session's challenge (`SecureAuth`). The token is matched again: a phone
+    /// removed or a code used up meanwhile opens nothing. A wrong proof is someone holding only the
+    /// token (a Home-mode WebSocket shows it): a failed pairing, 4401. A right proof over a
+    /// certificate the TV never had means the phone's TLS may have ended at someone else: a failed
+    /// pairing too, 4409, and the phone keeps its pairing.
+    private func prove(_ client: SecureClient, with object: [String: Any], token: String, at time: Double) {
+        let found = keys.match(token)
+        guard let match = found, match.holder != .usedCode, let pairing = match.pairing,
+            !match.isShort || typedGuesses.wouldAllow("", at: time)
+        else {
+            failed(client.address, at: time)
+            onEvent(.refused("secure session whose token stopped working"))
+            return close(client, code: found?.holder == .usedCode ? Self.closeUsed : Self.closeForgotten)
+        }
+        switch client.auth.answer(object, pairing: pairing, own: identity?.known ?? []) {
+        case .wrongProof:
+            failed(client.address, at: time)
+            onEvent(.refused("secure session with a wrong proof"))
+            return close(client, code: Self.closeForgotten)
+        case .foreignCertificate:
+            failed(client.address, at: time)
+            onEvent(.refused("secure session pinned to a certificate that is not the TV's"))
+            return close(client, code: Self.closeMismatch)
+        case .accepted:
+            break
+        }
+        let holder = match.holder
+        client.isShort = match.isShort
         client.holder = holder
         client.lastMessage = time
         send(
@@ -1282,7 +1321,9 @@ public final class RemoteServer: @unchecked Sendable {
         guard !client.isClosing else { return }
         let connection = client.connection
         let sessionID = client.sessionID
-        if [Self.closeForgotten, Self.closeFull, Self.closeUsed].contains(code), let stream = client.stream {
+        if [Self.closeForgotten, Self.closeFull, Self.closeUsed, Self.closeMismatch].contains(code),
+            let stream = client.stream
+        {
             stream.send(StreamMessages.encode(LoaderProtocol.closing(Int(code))), fin: true)
             queue.asyncAfter(deadline: .now() + 0.5) {
                 connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")

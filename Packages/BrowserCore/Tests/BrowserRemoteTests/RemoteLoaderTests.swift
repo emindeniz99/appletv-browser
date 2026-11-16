@@ -126,6 +126,31 @@ import Testing
         #expect(source.contains("serverCertificateHashes"))
     }
 
+    @Test("The loader answers the TV's challenge with the proof, and runs only the panel it was built with")
+    func loaderProvesAndPins() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        let rules = try Self.read("Loader/src/pairing.ts")
+        // The proof (SecureAuth): the challenge the TV sends, the message the loader answers with,
+        // over exactly the hashes it pinned, under the key and label the TV uses.
+        #expect(source.contains("message.t === 'challenge'") && source.contains("t: 'proof', certs: pinned, mac"))
+        #expect(rules.contains("utf8('tvremote/v2/auth')") && rules.contains("utf8('tvremote/v2/proof\\n')"))
+        #expect(SecureAuth.label == Array("tvremote/v2/proof\n".utf8))
+        #expect(LoaderProtocol.challenge([1])["t"] as? String == "challenge")
+        // 4409 keeps the pairing and asks for a new scan.
+        #expect(source.contains("=== \(RemoteServer.closeMismatch)") && source.contains("t('mismatch')"))
+        // The panel is checked before anything of it reaches the page, on the secure transport.
+        let run = try #require(source.range(of: "async function run(bundle: Message"))
+        let body = source[run.lowerBound...]
+        let checked = try #require(body.range(of: "isPinnedPanel(files, PANEL_SHA512"))
+        let inserted = try #require(body.range(of: "insertAdjacentHTML"))
+        #expect(checked.lowerBound < inserted.lowerBound)
+        // The built page carries the hash, not the name.
+        let built = try Self.read("Loader/site/index.html")
+        #expect(!built.contains("PANEL_SHA512"))
+        // Only a TV on the local network.
+        #expect(source.contains("onLocalNetwork(host)"))
+    }
+
     @Test(
         "The typed code and the sealed credential are derived as the TV derives them, and a refusal says why (4403)"
     )

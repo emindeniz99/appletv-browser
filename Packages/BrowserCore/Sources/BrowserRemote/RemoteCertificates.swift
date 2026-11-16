@@ -23,6 +23,10 @@ import Security
 public struct RemoteIdentity {
     public let identity: SecIdentity
     public let certificates: [String]
+    /// Every certificate this TV made that a phone may still pin: these two and the retired ones
+    /// it remembers (`RemoteCertificates.historyLength`). A secure session's proof names what the
+    /// phone pinned, and anything outside this set is refused (`SecureAuth`).
+    public let known: Set<String>
 
     var secIdentity: sec_identity_t? { sec_identity_create(identity) }
 }
@@ -31,6 +35,10 @@ public enum RemoteCertificates {
     /// The running app's bundle id, so a build with its own `APP_BUNDLE_ID` keeps its own items.
     public static let service = (Bundle.main.bundleIdentifier ?? "BrowserRemote") + ".phone-remote.certificate"
     private static let listAccount = "certificates"
+    private static let historyAccount = "certificate-history"
+    /// How many certificate hashes the TV remembers after it stops using them. A phone pins the
+    /// pair the TV last sent it and may come back after both were replaced: eight cover about two months.
+    public static let historyLength = 8
 
     /// One certificate in the Keychain: its label (shared by its key) and start date.
     struct Entry: Codable, Equatable {
@@ -47,6 +55,12 @@ public enum RemoteCertificates {
         let broken = listed.filter { identity(label: $0.label) == nil }
         for entry in broken { delete(label: entry.label) }
         var entries = listed.filter { !broken.contains($0) }
+        // Remembered before any is removed, so a retired certificate stays known.
+        var history = loadHistory()
+        func remember(_ hashes: [String]) {
+            history = Array((history.filter { !hashes.contains($0) } + hashes).suffix(historyLength))
+        }
+        remember(entries.map(\.hash))
         let plan = CertificateSchedule.plan(existing: entries.map(\.notBefore), now: now)
         for start in plan.remove {
             for entry in entries where entry.notBefore == start { delete(label: entry.label) }
@@ -61,11 +75,14 @@ public enum RemoteCertificates {
             }
         }
         saveList(entries)
+        remember(entries.map(\.hash))
+        saveHistory(history)
         guard let inUse = entries.first(where: { $0.notBefore == plan.inUse }),
             let found = identity(label: inUse.label)
         else { return nil }
         let next = entries.first { $0.notBefore == plan.next }
-        return RemoteIdentity(identity: found, certificates: [inUse.hash] + (next.map { [$0.hash] } ?? []))
+        let pinned = [inUse.hash] + (next.map { [$0.hash] } ?? [])
+        return RemoteIdentity(identity: found, certificates: pinned, known: Set(history + pinned))
     }
 
     // MARK: Keychain
@@ -152,10 +169,33 @@ public enum RemoteCertificates {
     }
 
     private static func saveList(_ entries: [Entry]) {
-        let match: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: listAccount,
-        ]
         guard let data = try? JSONEncoder().encode(entries) else { return }
+        save(data, account: listAccount)
+    }
+
+    /// The hashes of the last `historyLength` certificates, oldest first (not secrets: a phone
+    /// learns them from the code). A new item; a TV without it starts from its current two.
+    private static func loadHistory() -> [String] {
+        var result: CFTypeRef?
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: historyAccount,
+            kSecReturnData: true,
+        ]
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+            return []
+        }
+        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    }
+
+    private static func saveHistory(_ hashes: [String]) {
+        guard let data = try? JSONEncoder().encode(hashes) else { return }
+        save(data, account: historyAccount)
+    }
+
+    private static func save(_ data: Data, account: String) {
+        let match: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account,
+        ]
         if SecItemUpdate(match as CFDictionary, [kSecValueData: data] as CFDictionary) == errSecItemNotFound {
             var add = match
             add[kSecValueData] = data
