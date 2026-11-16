@@ -118,6 +118,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
+            ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
             ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
@@ -1336,8 +1337,16 @@ def picker_attack(handler, query):
     # page did not send itself). With ?nav=1 the page starts a load of /picker-attack/hang on the
     # server's other name as soon as the outline shows, so the tab's address is another site's
     # while this document is still under the picker.
+    # The report also says what the page can do to the site's rules (SiteRulesIsolationTests seed
+    # `127.0.0.1##div#plain` and CSS for #styled): `leak` (a style sheet in the DOM, in
+    # document.styleSheets or adoptedStyleSheets holds `#plain`), `plain` (#plain's computed
+    # display), `styled` (#styled's computed colour). With ?undo=1 the page then removes every
+    # style element and adopted sheet and sets `display: block !important` on #plain, and reports
+    # again with `undone=1`. Every report also goes to /picker-attack/report; GET
+    # /picker-attack/state lists them, ?reset=1 empties the list.
     port = handler.server.server_port
     hang = f"//{other_host(handler)}:{port}/picker-attack/hang"
+    undo = query.get("undo", [""])[0] == "1"
     box = "margin:10px 0;padding:14px 50px;font-size:28px;color:#fff"
     return page(
         "Picker attack",
@@ -1361,14 +1370,42 @@ def picker_attack(handler, query):
         )
         + "</form>"
         f'<div id=plain style="{box};background:#555">5: a plain element, id plain</div>'
+        f'<div id=styled style="{box};background:#357">6: an element the site\'s own CSS colours</div>'
         "<script>"
-        "var seen = {box: 0, rules: 0, forged: 0, msg: 0};"
-        "function report() { var r = 'box=' + seen.box + ' rules=' + seen.rules + ' forged=' + seen.forged + ' msg=' + seen.msg;"
+        "var seen = {box: 0, rules: 0, forged: 0, msg: 0, undone: 0};"
+        # Every style sheet the page can reach, as text: the DOM's, document.styleSheets and
+        # adoptedStyleSheets (a sheet another origin's CSS cannot be read from is skipped).
+        "function sheetsText() { var out = [];"
+        " var lists = [Array.prototype.slice.call(document.styleSheets), document.adoptedStyleSheets || []];"
+        " lists.forEach(function (list) { list.forEach(function (s) { try {"
+        " Array.prototype.forEach.call(s.cssRules, function (r) { out.push(r.cssText); }); } catch (e) {} }); });"
+        " Array.prototype.forEach.call(document.querySelectorAll('style'), function (s) { out.push(s.textContent); });"
+        " return out.join('\\n'); }"
+        "function report() {"
+        " var leak = /#plain/.test(sheetsText()) ? 1 : 0;"
+        " var plain = getComputedStyle(document.getElementById('plain')).display;"
+        " var styled = getComputedStyle(document.getElementById('styled')).color;"
+        " var r = 'box=' + seen.box + ' rules=' + seen.rules + ' forged=' + seen.forged + ' msg=' + seen.msg"
+        " + ' leak=' + leak + ' plain=' + plain + ' undone=' + seen.undone;"
         " document.getElementById('state').textContent = r; document.title = r;"
-        " fetch('/beacon?picker-attack=' + encodeURIComponent(r)); }"
+        " fetch('/beacon?picker-attack=' + encodeURIComponent(r));"
+        " fetch('/picker-attack/report?box=' + seen.box + '&rules=' + seen.rules + '&forged=' + seen.forged"
+        " + '&msg=' + seen.msg + '&leak=' + leak + '&plain=' + plain + '&styled=' + encodeURIComponent(styled)"
+        " + '&undone=' + seen.undone); }"
+        + (
+            # What a page does to show its hidden elements again: removes every style sheet it can
+            # reach and overrides the hiding with its own !important.
+            "setTimeout(function () {"
+            " Array.prototype.forEach.call(document.querySelectorAll('style, link[rel=stylesheet]'), function (s) { s.remove(); });"
+            " try { document.adoptedStyleSheets = []; } catch (e) {}"
+            " document.getElementById('plain').style.setProperty('display', 'block', 'important');"
+            " seen.undone = 1; setTimeout(report, 300); }, 1200);"
+            if undo
+            else ""
+        )
         # The page's own picker state: if the picker's scripts ran in the page's world they would
         # find it and answer with its selector.
-        "var forgedAnswer = {selector: '@import url(//evil.example/x.css);\\nx,*', count: 1, label: 'div', page: location.href};"
+        + "var forgedAnswer = {selector: '@import url(//evil.example/x.css);\\nx,*', count: 1, label: 'div', page: location.href};"
         "window.__wbPicker = {target: document.body, pointed: null, trail: [], box: null,"
         " describe: function () { seen.forged++; return forgedAnswer; },"
         " show: function () { seen.forged++; return JSON.stringify(forgedAnswer); },"
@@ -1395,6 +1432,28 @@ def picker_attack(handler, query):
         + (f" if (boxes && !left) {{ left = true; location.href = '{hang}'; }}" if query.get("nav", [""])[0] == "1" else "")
         + "}).observe(document.documentElement, {childList: true, subtree: true, attributes: true});"
         "setTimeout(report, 300);"
+        "</script>",
+    )
+
+
+@route("/typed-leak")
+def typed_leak(handler, query):
+    # Listens for what the user types elsewhere in the browser: the page replaces the string
+    # methods a page-world script of the browser would call on that text, and reports every string
+    # they see that holds "wbtyped" to /typed-leak/report. GET /typed-leak/state lists the reports,
+    # ?reset=1 empties the list. SiteRulesIsolationTests type such a word in the address field
+    # while this page is open; the page itself never holds the word.
+    return page(
+        "Typed leak",
+        "<p>This page listens for what is typed in the browser while it is open.</p>"
+        "<script>"
+        "var realIndexOf = String.prototype.indexOf, seen = {};"
+        "['toLowerCase', 'toUpperCase', 'includes', 'trim', 'normalize', 'indexOf'].forEach(function (name) {"
+        " var real = String.prototype[name];"
+        " String.prototype[name] = function () { var s = String(this);"
+        " if (realIndexOf.call(s, 'wbtyped') >= 0 && !seen[s]) { seen[s] = 1;"
+        " fetch('/typed-leak/report?via=' + name + '&s=' + encodeURIComponent(s)); }"
+        " return real.apply(this, arguments); }; });"
         "</script>",
     )
 
@@ -4767,6 +4826,20 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/picker-attack/report":
+            STATE.setdefault("picker-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/picker-attack/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("picker-attack", None)
+            return self.send(200, json.dumps(STATE.get("picker-attack", [])), "application/json")
+        if url.path == "/typed-leak/report":
+            STATE.setdefault("typed-leak", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/typed-leak/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("typed-leak", None)
+            return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
         if url.path == "/agent/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)
