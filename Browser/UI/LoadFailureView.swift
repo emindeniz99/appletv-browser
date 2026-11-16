@@ -22,6 +22,8 @@ struct LoadFailureView: View {
     let onGoBack: () -> Void
     /// The blocked page's Allow This Website.
     let onAllow: () -> Void
+    /// Up from the buttons, with nothing above them: the toolbar, as Up at a page's top raises it.
+    let onUp: () -> Void
 
     private enum Field { case reload, goBack }
 
@@ -88,6 +90,11 @@ struct LoadFailureView: View {
                     .accessibilityIdentifier("error.editAddress")
                 }
                 .padding(.top, 24)
+                // Nothing above the buttons takes focus, so Up did nothing (focus audit,
+                // 2026-11-16); it raises the toolbar, as at a page's top or the PDF's first page.
+                .onMoveCommand { direction in
+                    if direction == .up { onUp() }
+                }
             }
             .frame(maxWidth: CGFloat(SpacingToken.listColumn.value))
             .padding(.horizontal, StartPageGrid.safeSide)

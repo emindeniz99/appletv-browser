@@ -28,6 +28,8 @@ struct ProfileEditView: View {
     /// Set Pattern, Change Pattern or Use a Pattern Instead: the length is asked first.
     @State private var patternPurpose: PinPadModel.Purpose?
     @State private var confirmDelete = false
+    /// The name field: a name the add refused puts focus there, beside its message.
+    @FocusState private var nameFocused: Bool
 
     private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
 
@@ -55,6 +57,7 @@ struct ProfileEditView: View {
                                 comment: "Add Profile: the empty name field's placeholder"))
                 )
                 .autocorrectionDisabled()
+                .focused($nameFocused)
                 .onSubmit(saveName)
                 .accessibilityIdentifier("profiles.edit.name")
             } footer: {
@@ -314,6 +317,8 @@ struct ProfileEditView: View {
                 localized: "profiles.limit", defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles.")
         case .failure(.name(let nameProblem)):
             problem = Self.describe(nameProblem)
+            // Focus goes where the fix is, not left on the button (focus audit, 2026-11-16).
+            nameFocused = true
         }
     }
 

@@ -1441,6 +1441,15 @@ Where focus starts, and where it returns:
 | The search screen opens | The keyboard |
 | A panel opens | Its first row; a list of choices opens on the chosen one |
 | Any layer closes | The control that opened it; if that is gone, its neighbour; else the address |
+| Another tab is shown again | Its page, smart focus's highlight on the element it was on; if that is gone, as a page that opens |
+| A toolbar control dims while it has focus (Back on the first page, Forward on the last) | The nearest control that applies; of two as near, the one toward the address |
+| Down from the toolbar into the start page's shelves, or from All Tabs' header into its cards | The item left, as a tvOS shelf remembers it; the first time, as the table says above |
+| Down from a list panel's header button (Clear History, Show Unread) | The list under it: the list is a focus section the panel's width |
+| Down into a row of buttons with a destructive one (Pair a Phone) | The row's first button, Done; the destructive one is last |
+| Left (Right when it opened on the leading side) in a page menu row's choices | The row that opened them, as Back |
+| Up from the error screen's buttons | The toolbar, as Up at a page's top |
+| Down from a PIN key with no key under it (7) | The nearest key below (0) |
+| A form refuses what was entered (Add Profile with no name) | The field to fix, beside its message |
 | An alert opens | Where tvOS puts it: the preferred button, and Cancel when the other button is destructive |
 
 ### The remote

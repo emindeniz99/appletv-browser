@@ -80,6 +80,11 @@ struct StartPageView: View {
     /// while tiles move: bound to whichever tile is first, the binding pulled focus onto the tile
     /// that a carry had just put first (simulator, 2026-11-15).
     @State private var firstFavoriteAtStart: UUID?
+    /// Which item has focus, by shelf and id (`itemKey`), and the one it was last on: Up to the
+    /// toolbar, then Down, comes back to that item, as a tvOS shelf remembers the item you left
+    /// (focus audit, 2026-11-16: Down from the address landed on the item nearest its middle).
+    @FocusState private var focusedItem: String?
+    @State private var lastItem: String?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -113,14 +118,23 @@ struct StartPageView: View {
                     if isPrivate {
                         privateNotice.padding(.horizontal, StartPageGrid.safeSide)
                     }
-                    ForEach(shelves, id: \.self) { shelf in
-                        switch shelf {
-                        case .continueWatching: continueWatchingShelf
-                        case .favorites: favoritesShelf
-                        case .frequentlyVisited: frequentlyVisitedShelf
-                        case .savedForLater: savedForLaterShelf
-                        case .recentlyClosed: recentlyClosedShelf
+                    // The shelves are one focus section under the toolbar's room, the same gap
+                    // apart: a move into it from the toolbar lands on the item left.
+                    VStack(alignment: .leading, spacing: StartPageGrid.shelfGap) {
+                        ForEach(shelves, id: \.self) { shelf in
+                            switch shelf {
+                            case .continueWatching: continueWatchingShelf
+                            case .favorites: favoritesShelf
+                            case .frequentlyVisited: frequentlyVisitedShelf
+                            case .savedForLater: savedForLaterShelf
+                            case .recentlyClosed: recentlyClosedShelf
+                            }
                         }
+                    }
+                    .focusSection()
+                    .defaultFocus($focusedItem, lastItem, priority: .userInitiated)
+                    .onChange(of: focusedItem) { _, item in
+                        if let item { lastItem = item }
                     }
                 }
             }
@@ -169,6 +183,9 @@ struct StartPageView: View {
 
     // MARK: Shelves
 
+    /// The name `focusedItem` knows an item by.
+    private static func itemKey(_ shelf: StartPageShelf, _ id: some Hashable) -> String { "\(shelf)/\(id)" }
+
     /// The focus binding of the first item of the first shelf, where focus starts; nil for the rest.
     private func firstBinding(_ shelf: StartPageShelf, _ isFirstOfShelf: Bool) -> FocusState<Bool>.Binding? {
         isFirstOfShelf && shelves.first == shelf ? $firstFocused : nil
@@ -209,6 +226,7 @@ struct StartPageView: View {
                                 limit: StartPageShelf.continueWatching.limit)
                         }
                     }
+                    .focused($focusedItem, equals: Self.itemKey(.continueWatching, entry.id))
                 }
             }
         }
@@ -266,7 +284,9 @@ struct StartPageView: View {
                     }
                     .carriedTile(
                         favorite.id, carry: carry, grid: { favoritesGrid }, count: shown.count, index: index,
-                        focus: $focusedTile)
+                        focus: $focusedTile
+                    )
+                    .focused($focusedItem, equals: Self.itemKey(.favorites, favorite.id))
                 }
             }
             .onAppear {
@@ -294,6 +314,7 @@ struct StartPageView: View {
                         onOpen(entry.url)
                     }
                     .frame(width: StartPageGrid.width(.siteTile, typeSize))
+                    .focused($focusedItem, equals: Self.itemKey(.frequentlyVisited, entry.id))
                 }
             }
         }
@@ -333,6 +354,7 @@ struct StartPageView: View {
                         library.removeSaved(ids: [page.id])
                     }
                     .accessibilityAction(named: Text("Mark as Read")) { library.setSavedRead(true, id: page.id) }
+                    .focused($focusedItem, equals: Self.itemKey(.savedForLater, page.id))
                 }
             }
             .padding(.vertical, StartPageGrid.titleGap)
@@ -354,6 +376,7 @@ struct StartPageView: View {
                     ) {
                         onReopen(closed)
                     }
+                    .focused($focusedItem, equals: Self.itemKey(.recentlyClosed, closed.id))
                 }
             }
             .padding(.vertical, StartPageGrid.titleGap)

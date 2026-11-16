@@ -29,6 +29,9 @@ struct TabSwitcherView: View {
 
     @State private var side: TabSide
     @FocusState private var focusedCard: UUID?
+    /// The card focus was last on: Down from the header comes back to it, as a tvOS shelf
+    /// remembers the item you left (focus audit, 2026-11-16: it went to the current tab's card).
+    @State private var lastCard: UUID?
     /// VoiceOver starts on the current tab's card too (`accessibilityDefaultFocus`).
     @AccessibilityFocusState private var spokenCard: UUID?
     @State private var confirmCloseAll = false
@@ -58,6 +61,11 @@ struct TabSwitcherView: View {
 
     private var isPrivateSide: Bool { side == .private }
     private var shown: [BrowserTab] { tabManager.tabs(on: side) }
+    /// The card left, while it is still on this side.
+    private var rememberedCard: UUID? {
+        shown.contains { $0.id == lastCard } ? lastCard : nil
+    }
+
     /// Where focus starts: the current tab's card when it is on this side, else the first card.
     private var startCard: UUID? {
         let current = tabManager.selectedTab?.id
@@ -196,7 +204,10 @@ struct TabSwitcherView: View {
                     Rectangle().padding(.horizontal, -StartPageGrid.safeSide).padding(.bottom, -StartPageGrid.safeTop)
                 }
                 .focusSection()
-                .defaultFocus($focusedCard, startCard)
+                .defaultFocus($focusedCard, rememberedCard ?? startCard, priority: .userInitiated)
+                .onChange(of: focusedCard) { _, card in
+                    if let card { lastCard = card }
+                }
                 .accessibilityDefaultFocus($spokenCard, startCard)
                 // The grid is lazy: past 12 tabs the current tab's card is not made until the grid
                 // scrolls to it, and focus cannot open on a card that does not exist

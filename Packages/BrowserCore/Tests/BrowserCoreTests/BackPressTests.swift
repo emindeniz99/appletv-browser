@@ -171,6 +171,32 @@ import Testing
         #expect(ToolbarLayout.stops(in: start) == [.sidebar, .address, .newTab, .allTabs])
     }
 
+    @Test("Focus leaves a control that dims for the nearest that applies, toward the address on a tie")
+    func focusAfterDimming() {
+        // Back until the first page: Back dims, Forward now applies and is as near as the Sidebar.
+        let first = ToolbarContext(
+            isStartPage: false, canGoBack: false, canGoForward: true, hasSite: true, hasSidebar: true,
+            hasShare: true)
+        #expect(ToolbarLayout.focus(after: .back, in: first) == .forward)
+        // Forward until the last page: Back and the page menu are as near; the page menu is toward
+        // the address.
+        let last = ToolbarContext(
+            isStartPage: false, canGoBack: true, canGoForward: false, hasSite: true, hasSidebar: true,
+            hasShare: true)
+        #expect(ToolbarLayout.focus(after: .forward, in: last) == .pageMenu)
+        // On the start page Reload, Share and the page offer dim: the address is the nearest.
+        let start = ToolbarContext(
+            isStartPage: true, canGoBack: false, canGoForward: false, hasSite: false, hasSidebar: true)
+        #expect(ToolbarLayout.focus(after: .reload, in: start) == .address)
+        #expect(ToolbarLayout.focus(after: .pageMenu, in: start) == .address)
+        #expect(ToolbarLayout.focus(after: .share, in: start) == .newTab)
+        // A control that still applies keeps focus, so a context change elsewhere moves nothing.
+        #expect(ToolbarLayout.focus(after: .back, in: last) == .back)
+        for control in ToolbarControl.allCases {
+            #expect(ToolbarLayout.isEnabled(ToolbarLayout.focus(after: control, in: start), in: start))
+        }
+    }
+
     @Test("A menu opened beside the open sidebar keeps the Sidebar button open too; otherwise one control is open")
     func openControls() {
         #expect(ToolbarLayout.isOpen(.sidebar, openControl: .pageMenu, sidebarOpen: true))

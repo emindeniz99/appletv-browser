@@ -148,6 +148,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Pointer Mode; nil follows the site. A new document forgets it (DESIGN.md, "Hold Select for
     /// the pointer": a new page starts in smart focus again, unless the site says otherwise).
     @ObservationIgnored var pagePointer: SitePointerMode?
+    /// Where smart focus's highlight was on this tab's page when another tab was shown: it comes
+    /// back there when this tab does, if the page is the same (`BrowserViewController`,
+    /// `displaySelectedTab`). In memory only.
+    @ObservationIgnored var leftLinkFocus: (url: URL?, candidate: LinkCandidate)?
     /// The same click, for one window the page may open right after it (`PopupPolicy`).
     @ObservationIgnored private var popupActivation: Date?
     /// What the user started, for Block Automatic Redirects (`RedirectGuard`): their clicks and

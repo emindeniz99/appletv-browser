@@ -244,6 +244,26 @@ public enum ToolbarLayout {
         ToolbarControl.allCases.filter { isEnabled($0, in: context) }
     }
 
+    /// Where focus goes when `control`, which has it, stops applying in `context` (Back on the
+    /// first page, Forward on the last): the nearest control that applies, and of two as near, the
+    /// one toward the address, where focus rests (DESIGN.md, Focus: never on something dimmed).
+    /// A control that still applies keeps focus.
+    public static func focus(after control: ToolbarControl, in context: ToolbarContext) -> ToolbarControl {
+        guard !isEnabled(control, in: context) else { return control }
+        let all = ToolbarControl.allCases
+        guard let from = all.firstIndex(of: control), let address = all.firstIndex(of: .address) else {
+            return .address
+        }
+        let towardAddress = address >= from ? 1 : -1
+        for distance in 1..<all.count {
+            for index in [from + towardAddress * distance, from - towardAddress * distance]
+            where all.indices.contains(index) && isEnabled(all[index], in: context) {
+                return all[index]
+            }
+        }
+        return .address
+    }
+
     /// One end group: three buttons with the toolbar's padding round them (246 points).
     private static var endGroup: Double { 3 * SpacingToken.control.value + 4 * SpacingToken.md.value }
 

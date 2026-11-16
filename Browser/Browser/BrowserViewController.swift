@@ -975,6 +975,16 @@ final class BrowserViewController: UIViewController {
             if readAloud.tab != nil, readAloud.tab !== tab { readAloud.stop() }
             // A page left full screen goes back into its tab.
             observedTab?.webView?.exitFullscreen()
+            // The tab left keeps where its highlight was, and the tab shown gets its own back
+            // (`restoreLinkFocus`): Open in New Tab or New Tab, then Back, put the highlight on the
+            // page's first link before (focus audit, 2026-11-16).
+            if let left = observedTab {
+                left.leftLinkFocus = linkFocus.flatMap {
+                    $0.tab === left ? (url: $0.url, candidate: $0.candidate) : nil
+                }
+            }
+            let kept = tab.leftLinkFocus.flatMap { $0.url == tab.url ? $0 : nil }
+            tab.leftLinkFocus = nil
             // The shown tab was closed from the open sidebar (Close Tab on the current tab's row): the
             // tab after it is shown, but nothing was chosen, and the sidebar stays open with focus on
             // the next row (DESIGN.md, The sidebar). It closed with the toolbar, focus to the page
@@ -985,10 +995,11 @@ final class BrowserViewController: UIViewController {
             observedTab = tab
             cancelGrab()
             clearLinkFocus()
-            needsFirstHighlight = true
+            needsFirstHighlight = kept == nil
             refreshSitePointer()
             // Each tab keeps what a held Select did on its page (`BrowserTab.pagePointer`).
-            applyLinkMode()
+            applyLinkMode(placeRing: kept == nil)
+            if let kept { restoreLinkFocus(kept.candidate, url: kept.url, in: tab) }
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
             tabObservation?.cancel()
@@ -1122,6 +1133,11 @@ final class BrowserViewController: UIViewController {
                 onAllow: { [weak self] in
                     guard let self, let tab = self.currentTab else { return }
                     self.allowBlockedSite(in: tab)
+                },
+                onUp: { [weak self] in
+                    guard let self, self.presentedViewController == nil, !self.toolbar.state.isExpanded else { return }
+                    PressLog.note("Up on the error screen: the toolbar")
+                    self.applyToolbar(self.toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
                 }))
     }
 
@@ -2579,6 +2595,26 @@ final class BrowserViewController: UIViewController {
             } else {
                 linkRing.hide()
             }
+        }
+    }
+
+    /// A tab shown again: the highlight goes back on the element it was on when the tab was left
+    /// (`BrowserTab.leftLinkFocus`), as it does after the toolbar or the sidebar. An element that
+    /// is gone, or a page that cannot say, gets the first highlight instead, as a page that opens.
+    private func restoreLinkFocus(_ candidate: BrowserTab.LinkCandidate, url: URL?, in tab: BrowserTab) {
+        linkFocus = (tab, url, candidate)
+        linkFocusSerial += 1
+        let serial = linkFocusSerial
+        Task {
+            let now = await tab.linkRect(of: candidate)
+            guard tab === currentTab, serial == linkFocusSerial else { return }
+            guard now != nil else {
+                clearLinkFocus()
+                needsFirstHighlight = true
+                syncContent()
+                return
+            }
+            refreshLinkRing()
         }
     }
 
