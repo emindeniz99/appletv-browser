@@ -3836,7 +3836,13 @@ the same extension installs over it, and it has no Check for Update.
   host permission for the page, or `activeTab` there (a press on its
   toolbar button or menu item in This Site gives it until the tab loads
   another document); else Chrome's "Cannot access contents of the page"
-  error. Code runs in the extension's world, with the shim put there first,
+  error. The page checked is the document the code would run in, as that
+  frame reports its own address, and a load waiting to replace the tab's
+  page must be one the extension reaches too (`ExtensionScripting.mayInject`);
+  each frame is checked again right before its code runs. The tab's address
+  alone (`WKWebView.url`) is the one being loaded, so an extension could
+  load a slow host it may reach and script the page still on screen (second
+  security review, 2026-11-16). Code runs in the extension's world, with the shim put there first,
   so it reaches pages the manifest's scripts do not cover and tabs open
   before the install (Dark Reader's case); `world: "MAIN"` runs it in the
   page's, without API, and a promise there answers null. CSS goes in as a

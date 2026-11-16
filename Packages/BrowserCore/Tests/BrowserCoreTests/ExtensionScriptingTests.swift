@@ -535,3 +535,54 @@ import Testing
         #expect(!module.contains("importScripts") && module.contains("type=\"module\""))
     }
 }
+
+/// `executeScript` checked `view.url`, which during a load is the address being loaded, not the
+/// page on screen: an extension could start a load to a slow host it may reach and script the
+/// page still shown, one it may not reach (second security review, finding 8). The address that
+/// counts is the document the script runs in, read from that document, and a load waiting to
+/// replace it must be one the extension may reach too.
+@Suite struct ExtensionInjectionTargetTests {
+    private let allowed: (URL) -> Bool = { $0.host() == "allowed.example" }
+    private func url(_ text: String) -> URL { URL(string: text)! }
+
+    @Test("A load on its way to an allowed host does not open the page still shown")
+    func pendingLoadDoesNotCount() {
+        #expect(
+            !ExtensionScripting.mayInject(
+                document: url("https://bank.example/account"), loading: url("https://allowed.example/slow"),
+                reaches: allowed))
+        #expect(
+            !ExtensionScripting.mayInject(
+                document: url("https://allowed.example/a"), loading: url("https://bank.example/next"),
+                reaches: allowed), "a page about to be replaced by one it may not reach")
+        #expect(
+            ExtensionScripting.mayInject(
+                document: url("https://allowed.example/a"), loading: url("https://allowed.example/b"),
+                reaches: allowed))
+        #expect(
+            ExtensionScripting.mayInject(document: url("https://allowed.example/a"), loading: nil, reaches: allowed))
+    }
+
+    @Test("Only web pages: no document, or one that is not http or https, is refused")
+    func onlyWebPages() {
+        #expect(!ExtensionScripting.mayInject(document: nil, loading: nil, reaches: { _ in true }))
+        #expect(
+            !ExtensionScripting.mayInject(
+                document: url("wbext://abc/page.html"), loading: nil, reaches: { _ in true }))
+        #expect(
+            !ExtensionScripting.mayInject(
+                document: url("https://allowed.example/"), loading: url("file:///etc/hosts"), reaches: { _ in true }))
+    }
+
+    @Test("A frame's own address is read from it; an about: frame counts as the origin it inherits")
+    func documentAddress() {
+        #expect(
+            ExtensionScripting.documentURL(fromJSON: #"["https://allowed.example/a?b","https://allowed.example"]"#)
+                == url("https://allowed.example/a?b"))
+        #expect(
+            ExtensionScripting.documentURL(fromJSON: #"["about:srcdoc","https://allowed.example"]"#)
+                == url("https://allowed.example/"))
+        #expect(ExtensionScripting.documentURL(fromJSON: #"["about:blank","null"]"#) == nil)
+        #expect(ExtensionScripting.documentURL(fromJSON: "null") == nil)
+    }
+}

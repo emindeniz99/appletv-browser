@@ -145,6 +145,33 @@ public enum ExtensionScripting {
         """
     }
 
+    /// What a frame answers for its own address: `[location.href, location.origin]`, read in the
+    /// frame just before a script runs there (`documentURL(fromJSON:)`).
+    public static let documentAddressScript = "[location.href, location.origin]"
+
+    /// The address of the document that answered `documentAddressScript`: its own, or for an
+    /// `about:blank` or `about:srcdoc` frame the origin it inherits. Nil for anything else.
+    public static func documentURL(fromJSON json: String) -> URL? {
+        guard let pair = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String], pair.count == 2,
+            let href = URL(string: pair[0])
+        else { return nil }
+        guard href.scheme?.lowercased() == "about" else { return href }
+        guard let origin = URL(string: pair[1] + "/"), ["http", "https"].contains(origin.scheme?.lowercased())
+        else { return nil }
+        return origin
+    }
+
+    /// Whether `executeScript`, `insertCSS` or `removeCSS` may run in a frame: the document there
+    /// (read from it, `documentURL`) is a web page the extension reaches, and so is the load
+    /// waiting to replace the tab's page (`WKWebView.url` while it loads). The address being
+    /// loaded is never enough on its own: until it commits, the page on screen is the old one
+    /// (the second security review, finding 8, 2026-11-16).
+    public static func mayInject(document: URL?, loading: URL?, reaches: (URL) -> Bool) -> Bool {
+        func web(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased()) && reaches(url) }
+        guard let document, web(document) else { return false }
+        return loading.map(web) ?? true
+    }
+
     /// The value a script left as its completion value, as Chrome's `InjectionResult.result`:
     /// anything JSON can carry, else null.
     public static func resultJSON(_ value: Any?) -> String {
