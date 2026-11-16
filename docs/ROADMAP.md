@@ -675,6 +675,48 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   launch argument from a Mac with the TV paired as a device sets them.
   They stay for the owner's own builds; a build handed to anyone else
   (TestFlight, the App Store, a shared build) compiles them out first.
+- **A README with screenshots** (owner, 2026-11-16). One line on what the
+  app is, a picture of it, then each feature with its own picture: the
+  start page, the toolbar and sidebar, smart focus and the pointer, Reader
+  with Read Aloud, the native player's skip buttons, the phone remote,
+  profiles and the PIN, blocking and userscripts, Save for Later; building
+  from source, privacy, Webby's credit, the licence. The pictures come
+  from a script (`mise run screenshots`) that drives the simulator in
+  Light and Dark over the test server's own pages, so no third-party site
+  appears and a changed screen is one run away. WebP at 1280 x 720, about
+  100 KB each: what goes into history stays there. After the design
+  review's fixes and the rename, before the history rewrite.
+- **The design review of the finished app** (Next 6, 2026-11-16): every
+  focus move against tvOS's rule (the nearest item in the pressed
+  direction, back to the opener on close), after the owner found Left
+  from the toolbar landing in the sidebar's middle
+  (`fix/sidebar-entry-focus`); and every screen in Light and Dark against
+  Apple's guidelines and its TV, Music and Settings apps. Their must-fix
+  findings land before going public.
+
+## After the repository goes public
+
+Proposed by the coordinator on 2026-11-16, for the owner to order:
+
+- **CI on GitHub.** A workflow on a macOS runner for `mise run lint`, the
+  package tests and a Debug simulator build on every pull request, with
+  the Actions rules the release workflow already follows (nothing granted
+  at the top, actions pinned by SHA, `zizmor` clean,
+  `persist-credentials: false`). macOS minutes are free for a public
+  repository. Today only release-please runs there, so a contributor's
+  change is checked by nothing until the merge gate on this Mac.
+- **A build for other people.** A configuration that compiles out the
+  `-WB…` test flags and agent access (above, Testing flags in Release
+  builds), with a lint that fails if one reaches it, before any build is
+  handed to someone else.
+- **The merge gate keeps a failing run's e2e log** under its own name: on
+  2026-11-16 a rerun overwrote the only log of the agent-access flake
+  ([`bugs/2026-11-16-e2e-quick-agent-access-no-answer.md`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md)).
+- **Siri and the new name.** If the app is renamed, try "open <name>" on
+  the TV (device checklist 34); Siri matches the display name.
+- **Candidates worth a decision:** passkeys (C54, a spike first),
+  fingerprinting protection (C57), bookmarks hidden behind the PIN (C56),
+  Send Feedback (C50).
 
 ## Later
 
