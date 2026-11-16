@@ -3816,8 +3816,14 @@ def subtitle_delay(handler, query):
     return page(
         "Subtitles 2 s late",
         "<video id=v controls playsinline width=960 src=\"/test.mp4?subs=late\">"
-        '<track kind=subtitles label="Late English" srclang=en src="/late.vtt" default></video>'
-        f"<script>var v = document.getElementById('v'); v.addEventListener('loadedmetadata', function() {{ v.currentTime = {start}; }});</script>"
+        '<track id=t kind=subtitles label="Late English" srclang=en src="/late.vtt" default></video>'
+        f"<script>var v = document.getElementById('v'); v.addEventListener('loadedmetadata', function() {{ v.currentTime = {start}; }});"
+        # The native player starts with the track the page shows; whether WebKit shows a `default`
+        # track depends on the device's caption settings, so the page shows it itself. It reports
+        # the track's state for the UI test to wait on (PlaybackHardening).
+        "var t = document.getElementById('t'); t.track.mode = 'showing';"
+        "setInterval(function() { fetch('/subtitle-delay/report?ready=' + t.readyState + '&mode=' + t.track.mode); }, 1000);"
+        "</script>"
         "<p>Expect: Play Video shows \"At N s\" 2 s after the picture's counter reads N. Subtitle Delay in "
         "the player's transport bar, Earlier four times (-2.0 sec), puts each line on its second; the "
         "delay comes back for this video next time, and Reset sets it to 0.0 sec.</p>",
@@ -4299,6 +4305,7 @@ class Handler(BaseHTTPRequestHandler):
             "/click-catcher/report",
             "/visibility/report",
             "/script-cues/report",
+            "/subtitle-delay/report",
             "/play-native/report",
             "/redirects/report",
             "/blocked-page/report",

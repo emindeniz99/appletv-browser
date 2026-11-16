@@ -328,6 +328,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     @MainActor
     func testSubtitleDelayMovesTheShownCue() throws {
         let app = launch(page: "/subtitle-delay")
+        waitForShownLateTrack()
         openNativePlayer(app)
         try pauseOnCue(app)
         // A delay left by an earlier run of this test is remembered too: start from 0.
@@ -362,12 +363,14 @@ nonisolated final class PlaybackHardening: XCTestCase {
     @MainActor
     func testSubtitleDelayInAPrivateTabIsNotStored() throws {
         var app = launch(page: "/subtitle-delay")
+        waitForShownLateTrack()
         openNativePlayer(app)
         try pauseOnCue(app)
         chooseSubtitleDelay(app, "Reset")
         app.terminate()
 
         app = launch(page: "/subtitle-delay", arguments: ["-WBTestPrivate", "YES"])
+        waitForShownLateTrack()
         openNativePlayer(app)
         try pauseOnCue(app)
         chooseSubtitleDelay(app, "Earlier")
@@ -379,6 +382,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         app.terminate()
 
         app = launch(page: "/subtitle-delay")
+        waitForShownLateTrack()
         openNativePlayer(app)
         try pauseOnCue(app)
         openSubtitleDelayMenu(app)
@@ -708,6 +712,16 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let now = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Now '")).firstMatch
         XCTAssertTrue(now.waitForExistence(timeout: 2), "the menu does not show the delay")
         return now.label
+    }
+
+    /// `/subtitle-delay`'s track loaded and shown in the page: the native player starts with the
+    /// track the page shows, and with subtitles off when the page shows none, which is what "no
+    /// subtitle line" would look like (docs/bugs/2026-11-15-ui-subtitle-delay-no-cue.md).
+    @MainActor
+    private func waitForShownLateTrack() {
+        XCTAssertNotNil(
+            waitForReport("subtitle-delay") { $0["ready"] == "2" && $0["mode"] == "showing" },
+            "WebKit did not load and show the page's subtitle track: \(report("subtitle-delay") ?? [:])")
     }
 
     /// Pauses the native player once a cue of `/subtitle-delay` shows; the transport bar stays.
