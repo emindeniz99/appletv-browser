@@ -101,7 +101,7 @@ public enum LinkActions {
         /// What the hold does away from a link (`HeldSelect`), so the switch stays one hold and one
         /// press away while the highlight sits on a link: smart focus to the pointer (or Click
         /// Only), the pointer back to smart focus.
-        case usePointerMode(SitePointerMode)
+        case usePointerMode(PointerMode)
     }
 
     /// Whether the hold looks for a link at all. Drag mode's hold drops the grab, and with VoiceOver
@@ -114,7 +114,7 @@ public enum LinkActions {
     }
 
     /// The mode the hold switches the page to when it is not over a link: the menu's last row.
-    public static func switchTarget(of hold: HeldSelect) -> SitePointerMode? {
+    public static func switchTarget(of hold: HeldSelect) -> PointerMode? {
         switch hold {
         case .showPointer(let pointer): pointer
         case .grabElseSmartFocus: .smartFocus

@@ -259,7 +259,7 @@ Record the tvOS build (Settings > General > About) with every result.
     (`scripts/device/crashes.sh`) and any `Hover failed` line in the
     diagnostics log. Turn Hover off with a menu open: back on the page the
     menu is closed, and nothing opens. Put the setting back.
-    In link mode (Touch Surface > Links), the ring on the navigation link
+    In smart focus (Pointer Mode > Smart Focus), the ring on the navigation link
     opens its menu and Down moves into it.
 22b. **Tap to Click.** Turn on Settings > Siri Remote > Tap to Click, then
     on test page 16 (`/dblclick`) in Pointer mode: a light tap with the
@@ -491,7 +491,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     [`remote.md`](remote.md#settings-on-the-phone).
 48. **Settings from the phone take effect on the TV.** From the phone,
     with the TV showing a page: Pointer Speed Very Fast (the next swipe on
-    the Siri Remote is faster), Touch Surface Links (the link ring
+    the Siri Remote is faster), Pointer Mode Smart Focus (the ring
     replaces the pointer), Accent Color (the pointer's ring and the
     progress bar change colour), Block Ads & Trackers off and on again
     (Settings > Advanced shows the lists compiling) and one block list

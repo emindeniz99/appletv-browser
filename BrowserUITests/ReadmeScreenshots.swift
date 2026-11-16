@@ -88,7 +88,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
     @MainActor
     func test05Pointer() {
         for appearance in Self.appearances {
-            launch(page: home("trails"), appearance: appearance, arguments: ["-settings.touchSurface", "movePointer"])
+            launch(page: home("trails"), appearance: appearance, arguments: ["-settings.pointerMode", "pointer"])
             settle()
             shoot("pointer", appearance)
         }

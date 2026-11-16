@@ -286,9 +286,9 @@ struct SiteSettingsForm: View {
             + VideoStart.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
-    private var pointerChoices: [(String, SitePointerMode?)] {
+    private var pointerChoices: [(String, PointerMode?)] {
         [(String(localized: "Default (\(model.pointerFallback.localizedName))"), nil)]
-            + SitePointerMode.allCases.map { ($0.localizedName, Optional($0)) }
+            + PointerMode.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
     private var autoplayChoices: [(String, Bool?)] {

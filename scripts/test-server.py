@@ -129,7 +129,7 @@ def index(handler, query):
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
-            ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
+            ("/links", "Smart focus: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin; gap, hidden-menu, player, modal: the 2026-11-14 trial's page shapes)"),
             ("/link-actions", "The link menu (held Select): a relative link, a link round a web component's shadow text, a javascript: link and a button; /link-actions-target?n=: where they go"),
             ("/link-carousel", "A carousel of linked cards dragged with the mouse, grab cursor (held Select with the pointer: move to drag, let go for the link menu)"),
             ("/vision?kind=canvas", "Targets smart focus cannot read: a game menu on a canvas (?kind=image: pictures of text; webgl: a WebGL player's controls; small: the menu at a third of the size)"),
@@ -1996,7 +1996,7 @@ LINKS_REPORT = (
 
 @route("/links")
 def links(handler, query):
-    # Link mode (Settings > Siri Remote > Touch Surface > Links): the arrows move a ring between
+    # Smart focus (Settings > Siri Remote > Pointer Mode > Smart Focus): the arrows move a ring between
     # links. ?kind=grid (default): a sticky bar of three links over a 3 x 3 grid of links, then a
     # long page with a link every twelve paragraphs. ?kind=list: forty links in a panel that scrolls
     # on its own. ?kind=form: a field, a select, a checkbox, a button, and a link covered by a box
@@ -2187,7 +2187,7 @@ def links(handler, query):
             '<a href="#" data-id="help">Help</a></div>'
             f'<div class="grid">{cells}</div>' + "".join(filler)
         )
-    return page("Link mode", body + LINKS_REPORT)
+    return page("Smart focus", body + LINKS_REPORT)
 
 
 @route("/link-actions")
@@ -4149,7 +4149,7 @@ def hover(handler, query):
     #   js      (560, 200)-(920, 280): a menu that a mouseenter handler opens and mouseleave closes
     #   tip     (1020, 200)-(1380, 280): a tooltip that mouseover shows and mouseout hides
     #   nav     (560, 400)-(920, 480): a link whose wrapper's :hover shows a list of links below it,
-    #           as site navigation bars do (the one a link mode ring can reach)
+    #           as site navigation bars do (the one a smart focus ring can reach)
     #   player  (100, 600)-(920, 980): controls that each mousemove shows and 2 s without one hide
     #   frame   (1020, 600)-(1820, 980): a frame from the server's other name (another origin)
     #           with a CSS menu at its (40, 40)-(400, 120) and a mouseenter menu at (440, 40)-(760, 120)

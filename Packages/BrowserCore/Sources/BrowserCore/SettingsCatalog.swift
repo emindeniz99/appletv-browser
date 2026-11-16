@@ -44,7 +44,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case clickThroughLayers, blockRedirects, answerCookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds
-    case cursorSpeed, scrollSpeed, arrowButtons, touchSurface, edgeScrolling, snapToLinks, pageHover
+    case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
     case tapToClick, trustedClicks, pictureText
     case clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
 
@@ -57,7 +57,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .minimumFontSize, .textSize, .defaultZoom, .readAloudSpeed: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
             .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed,
-            .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface:
+            .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode:
             .choice
         default: .toggle
         }
@@ -74,7 +74,7 @@ public enum SettingID: String, Sendable, CaseIterable {
             .general
         case .restoreTabs, .tabSwitchMedia: .tabs
         case .blockAds: .adBlocking
-        case .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .edgeScrolling, .snapToLinks, .pageHover,
+        case .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode, .edgeScrolling, .snapToLinks, .pageHover,
             .tapToClick, .trustedClicks, .pictureText:
             .siriRemote
         case .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies: .privacy

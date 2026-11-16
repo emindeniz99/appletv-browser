@@ -26,7 +26,7 @@ enum StoreStepTemplate {
     static let newSetting = "settings.exampleNew"
 
     static let migrate = StoreStep(
-        from: 2, why: "the bookmarks moved to another key, a setting was renamed",
+        from: 3, why: "the bookmarks moved to another key, a setting was renamed",
         suites: { scope, bundleID in
             guard case .profile(let id) = scope else { return [] }
             return [ProfilePaths(id: id).keepSuiteName(bundleID: bundleID)]
@@ -50,7 +50,7 @@ enum StoreStepTemplate {
     /// The drop the same change could make instead: history, the tabs and the hot pages go, the
     /// keep suite stays.
     static let drop = StoreStep(
-        from: 2, why: "the churn lists changed shape; not kept",
+        from: 3, why: "the churn lists changed shape; not kept",
         suites: { scope, bundleID in
             guard case .profile(let id) = scope else { return [] }
             let paths = ProfilePaths(id: id)

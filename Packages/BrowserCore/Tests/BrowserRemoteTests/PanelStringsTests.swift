@@ -87,6 +87,20 @@ import Testing
             String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
     }
 
+    /// The tables hold settings and values under one name each. Pointer Mode's "pointer" is also the
+    /// setting's own name, so looked up as itself it reads "Pointer Mode" in the choice list and in
+    /// the Library's Websites (found when "cursor" became "pointer", 2026-11-16).
+    @Test("A value that is also a setting's name has a word of its own, in This Site and in the Library")
+    func valuesDoNotBorrowASettingsWord() throws {
+        let settings = Set(SiteSetting.allCases.map(\.rawValue))
+        let shared = Set(SiteSetting.allCases.flatMap(\.choices)).intersection(settings)
+        #expect(!shared.isEmpty, "no value shares a setting's name; this test no longer guards anything")
+        let sheets = try Self.map("VALUE_WORDS", in: try Self.read("Sheets.tsx"))
+        let library = try Self.map("VALUE_NAMES", in: try Self.read("LibraryWebsites.tsx"))
+        #expect(shared.subtracting(sheets).isEmpty, "This Site names \(shared.subtracting(sheets)) as a setting")
+        #expect(shared.subtracting(library).isEmpty, "Websites names \(shared.subtracting(library)) as a setting")
+    }
+
     @Test("Websites in the Library names every kind of setting the TV lists, and every value it sends")
     func everyWebsiteSettingHasWords() throws {
         let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
@@ -100,7 +114,7 @@ import Testing
         // Every word `WebsiteSettingsIndex.Kind.value(in:)` can send; numbers are drawn as numbers.
         let words = Set(
             ["on", "off", "allow", "block"] + UserAgentMode.allCases.map(\.rawValue)
-                + SitePointerMode.allCases.map(\.rawValue)
+                + PointerMode.allCases.map(\.rawValue)
                 + SitePopups.allCases.map(\.rawValue) + SiteReferrer.allCases.map(\.rawValue)
                 + TabSwitchMedia.allCases.map(\.rawValue) + FullScreenPlayer.allCases.map(\.rawValue)
                 + VideoStart.allCases.map(\.rawValue) + SiteRedirects.allCases.map(\.rawValue))

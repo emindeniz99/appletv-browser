@@ -138,13 +138,16 @@ import Testing
             {"entries":[
               {"s":"a.test","d":true,"u":"iPhone"},
               {"s":"b.test","p":"scroll","w":"block","j":false},
-              {"s":"c.test","p":"cursor","r":"someday","m":"keepPlaying","v":"hologram"},
+              {"s":"c.test","p":"pointer","r":"someday","m":"keepPlaying","v":"hologram"},
               {"d":true},
-              {"s":"d.test","u":"desktop"}
+              {"s":"d.test","u":"desktop"},
+              {"s":"e.test","p":"cursor","t":150}
             ]}
             """#
         let list = try JSONDecoder().decode(SitePreferenceList.self, from: Data(stored.utf8))
-        #expect(list.sites == ["a.test", "b.test", "c.test", "d.test"], "a record without a site is left out alone")
+        #expect(
+            list.sites == ["a.test", "b.test", "c.test", "d.test", "e.test"],
+            "a record without a site is left out alone")
         #expect(list.preferences(forSite: "a.test") == SitePreferences(site: "a.test", requestAs: .iPhone, dark: .on))
         #expect(
             list.preferences(forSite: "b.test") == SitePreferences(site: "b.test", popups: .block, javaScript: false),
@@ -152,8 +155,13 @@ import Testing
         #expect(
             list.preferences(forSite: "c.test")
                 == SitePreferences(site: "c.test", pointer: .pointer, tabSwitch: .keepPlaying),
-            "the old \"cursor\" reads as Pointer; an unknown referrer and player read as Default")
+            "an unknown referrer and player read as Default")
         #expect(list.preferences(forSite: "d.test").requestAs == .desktop)
+        // "cursor" is what Pointer was stored as before 2026-11-16. The suites were migrated
+        // (`StoreStep.pointerModeRenamed`); in a backup or an iCloud value it is dropped.
+        #expect(
+            list.preferences(forSite: "e.test") == SitePreferences(site: "e.test", textSize: 150),
+            "the old \"cursor\" reads as Default; Text Size keeps its choice")
     }
 
     @Test("A stored list reads back the same")

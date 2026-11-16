@@ -42,7 +42,7 @@ public struct TapToClick: Sendable {
     public enum Screen: Equatable, Sendable {
         /// A web page with nothing over it, focus on its surface (in-page full screen too).
         /// `isMediaPlaying`: the page's own video or audio plays, by its media reports.
-        case page(SitePointerMode, isDragging: Bool, isMediaPlaying: Bool)
+        case page(PointerMode, isDragging: Bool, isMediaPlaying: Bool)
         /// A screen of the system's focus engine: the toolbar, the sidebar, the start page, the
         /// error screen, the page menu, Share and other menus, alerts, Settings and the other
         /// panels, All Tabs, the profile picker and the PIN pad.

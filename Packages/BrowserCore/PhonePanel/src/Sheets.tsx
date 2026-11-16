@@ -16,18 +16,20 @@ import { PageOnPhone, SentList } from './SendToPhone';
 
 /** The values the panel knows; Minimum Font Size and Text Size come with the state. */
 const CHOICES: Record<string, string[]> = {
-  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['off', 'on', 'automatic'], pointer: ['smartFocus', 'cursor', 'clicksOnly'],
+  requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['off', 'on', 'automatic'], pointer: ['smartFocus', 'pointer', 'clicksOnly'],
   autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off'], boldText: ['on', 'off'], hideStickyBars: ['on', 'off'],
 };
 /** The TV sends the rows in This Site's order; a heading goes before each of its sections. */
 const GROUPS: Record<string, Key> = { pointer: 'pageGroup', minimumFontSize: 'readingGroup', cookieBanners: 'privacyGroup' };
 
 const word = (key: string) => (known(key) ? t(key) : key);
+/** Values whose word is not under their own name: "pointer" is also the setting's, Pointer Mode. */
+const VALUE_WORDS: Record<string, Key> = { pointer: 'pointerChoice' };
 
 function valueLabel(key: string, value: string): string {
   if (key === 'textSize') return `${value}%`;
   if (key === 'minimumFontSize') return value === '0' ? t('off') : `${value} px`;
-  return word(value);
+  return word(VALUE_WORDS[value] ?? value);
 }
 
 function defaultLabel(setting: Setting): string {

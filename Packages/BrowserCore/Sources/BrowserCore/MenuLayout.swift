@@ -68,7 +68,7 @@ public enum PageMenuRow: String, CaseIterable, Sendable {
         case .topAndBottom: [.scrollToTop, .scrollToBottom]
         case .blockAds: [.toggleSiteBlocking]
         case .requestDesktop: [.siteRequestDesktop]
-        case .pointerMode: SitePointerMode.allCases.map(BrowserAction.sitePointerMode)
+        case .pointerMode: PointerMode.allCases.map(BrowserAction.sitePointerMode)
         case .websiteSettings: [.siteSettings]
         }
     }

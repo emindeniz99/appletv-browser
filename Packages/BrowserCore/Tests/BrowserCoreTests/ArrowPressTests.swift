@@ -37,17 +37,17 @@ import Testing
                 == .scroll)
     }
 
-    @Test("Link mode: the arrows move the ring, whatever Arrow Buttons says; Drag mode keeps its own")
-    func linkMode() {
+    @Test("Smart focus: the arrows move the ring, whatever Arrow Buttons says; Drag mode keeps its own")
+    func smartFocus() {
         for arrows in [true, false] {
             #expect(
                 ArrowPress.action(
                     isDragging: false, arrowsMovePointer: arrows, touchMovesPointer: false,
-                    linkMode: true) == .moveRing)
+                    smartFocus: true) == .moveRing)
         }
         #expect(
             ArrowPress.action(
-                isDragging: true, arrowsMovePointer: true, touchMovesPointer: false, linkMode: true
+                isDragging: true, arrowsMovePointer: true, touchMovesPointer: false, smartFocus: true
             )
                 == .movePointer)
     }

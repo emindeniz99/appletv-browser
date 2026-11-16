@@ -744,7 +744,7 @@ enum PageScripts {
         """
     }
 
-    // MARK: Link mode
+    // MARK: Smart focus
 
     /// Every element the link ring can reach in this frame (`PageFunctions.linkTargets`), as
     /// `LinkTargets` JSON with the frame's scroll position, the ring's element's index (`cur`),

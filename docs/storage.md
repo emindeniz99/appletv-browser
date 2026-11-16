@@ -176,7 +176,7 @@ lives in memory only, as before, and so does each tab's scroll position (`Scroll
 Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings
-(Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
+(Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
 
@@ -1523,7 +1523,7 @@ a step. Four places carry a format:
 
 | Place | Number | Older data | Newer data |
 | --- | --- | --- | --- |
-| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 2 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
+| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 3 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
 | A backup file | `version`, now 1 | the steps run on the file before it is read | refused: "made by a newer version of Web Browser" |
 | An iCloud value | `v`, now 1 | the steps run on the value before it is read | kept in iCloud, never applied or written over |
 | A PIN record | `v`, not written in version 1 | the steps run on the record as it is read | does not read: the profile stays locked, and nothing writes over it |
@@ -1657,6 +1657,24 @@ is read.
 
 A new optional field, a new key, or a new enum value that reads as a
 fallback ([Blobs](#blobs)) is not a change of format and needs no step.
+
+**Pointer Mode (2026-11-16): step 2 to 3, migrated.** The profile's
+Pointer Mode was stored as Touch Surface, `settings.touchSurface` with
+`links`, `movePointer` and `clicksOnly`, and a site's Pointer as `"cursor"`
+in `settings.sitePreferences`. They are `settings.pointerMode` with
+`smartFocus`, `pointer` and `clicksOnly`, and `"pointer"`, the names of
+`PointerMode`. `StoreStep.pointerModeRenamed` rewrites each profile's keep
+suite: the old key goes and its value moves under the new one (a value
+Touch Surface never had goes with it, as it read as the default), and the
+site list is opened, its `"cursor"` values renamed and sealed again; a
+list that does not open stays as it is. It is migrated because it is a
+rename: dropping would put the owner's choices back to the defaults.
+Backup files and iCloud values are not stepped, and `BackupFile` and
+`ICloudRecords` stay at version 1: a JSON step would make every older
+build refuse every newer backup and stop syncing with this TV, for one
+setting. From an older backup or iCloud value, `settings.touchSurface` is
+ignored as any key this build does not have, and a site's `"cursor"` reads
+as Default (`ProfileBackupTests.touchSurfaceIsDropped`).
 
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup

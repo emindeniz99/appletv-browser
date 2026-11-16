@@ -3,7 +3,7 @@ import Foundation
 import JavaScriptCore
 import Testing
 
-/// Link mode's page side runs in WebKit, but what it lists and what it leaves out are plain
+/// Smart focus's page side runs in WebKit, but what it lists and what it leaves out are plain
 /// JavaScript rules. These tests run them in JavaScriptCore against a small stand-in DOM: elements
 /// with fixed boxes, computed styles, attributes, shadow roots and frames, a hit test that returns
 /// the last element in document order under a point, and scroll boxes that move their children.

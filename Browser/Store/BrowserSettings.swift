@@ -99,7 +99,7 @@ final class BrowserSettings {
     /// The profile's Pointer Mode (Settings > Siri Remote): smart focus (the default since stage
     /// 6c, owner 2026-11-13), the pointer moving with the thumb, or Clicks Only. A site's own
     /// Pointer Mode and a held Select on a page go over it (`PageMode`).
-    var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
+    var pointerMode: PointerMode { didSet { defaults.set(pointerMode.rawValue, forKey: Keys.pointerMode) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     /// Fit Narrow Pages: a page with a centred column much narrower than the screen is zoomed to
     /// fill its width when it loads, unless its site has a zoom of its own (`FitToWidth`). A page
@@ -284,7 +284,7 @@ final class BrowserSettings {
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
-        static let touchSurface = "settings.touchSurface"
+        static let pointerMode = "settings.pointerMode"
         static let snapToLinks = "settings.snapToLinks"
         static let tapToClick = "settings.tapToClick"
         static let defaultZoom = "settings.defaultZoom"
@@ -355,7 +355,7 @@ final class BrowserSettings {
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
             // Smart focus is what a new profile gets (DESIGN.md, "Smart focus and the pointer").
             // Putting the pointer back as the default is this one line.
-            Keys.touchSurface: TouchSurface.links.rawValue,
+            Keys.pointerMode: PointerMode.smartFocus.rawValue,
             Keys.snapToLinks: true,
             Keys.tapToClick: false,
             Keys.defaultZoom: ZoomSteps.defaultPageZoom,
@@ -406,7 +406,7 @@ final class BrowserSettings {
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         tapToClick = defaults.bool(forKey: Keys.tapToClick)
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
-        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .links
+        pointerMode = PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "") ?? .smartFocus
         // A value from a build with other lists becomes the nearest choice, so no row shows blank.
         defaultZoom = ZoomSteps.defaultPageZoom(stored: defaults.object(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
@@ -512,7 +512,7 @@ final class BrowserSettings {
         take(\.snapToLinks)
         take(\.tapToClick)
         take(\.arrowButtons)
-        take(\.touchSurface)
+        take(\.pointerMode)
         take(\.defaultZoom)
         take(\.fitNarrowPages)
         take(\.showHints)
@@ -764,33 +764,7 @@ enum ArrowButtons: String, CaseIterable {
     }
 }
 
-/// The profile's Pointer Mode, stored under its old name, Touch Surface (`settings.touchSurface`),
-/// with its old values. The same three choices, in the same order and with the same names, as a
-/// site's Pointer Mode in the page menu (`SitePointerMode`).
-enum TouchSurface: String, CaseIterable {
-    /// Smart focus (the code's link mode): no pointer; the arrows and swipes move a highlight
-    /// between the page's links, buttons and fields, and a click opens what it holds
-    /// (`LinkNavigation`).
-    case links
-    /// A swipe moves the pointer.
-    case movePointer
-    /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
-    /// move the pointer. For a thumb that brushes the surface while pressing the edges.
-    case clicksOnly
-
-    var localizedName: String { pointerMode.localizedName }
-
-    /// The Pointer Mode this setting is.
-    var pointerMode: SitePointerMode {
-        switch self {
-        case .links: .smartFocus
-        case .movePointer: .pointer
-        case .clicksOnly: .clicksOnly
-        }
-    }
-}
-
-extension SitePointerMode {
+extension PointerMode {
     var localizedName: String {
         switch self {
         case .smartFocus: String(localized: "Smart Focus", comment: "Pointer Mode: the arrows move between links")

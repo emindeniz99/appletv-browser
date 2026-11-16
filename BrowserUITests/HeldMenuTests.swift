@@ -6,7 +6,7 @@
 //  (docs/bugs/2026-11-14-select-lost-after-held-menu.md). The sidebar's tab rows and All Tabs'
 //  cards have a held menu (SwiftUI's `contextMenu`); after it closed with Back, the next Select
 //  was lost and only the one after it opened the tab. The link menu's own check is in
-//  `LinkModeTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`.
+//  `SmartFocusTests.testSelectAfterTheLinkMenuClosesFollowsTheLink`.
 //
 //  Each test waits until the menu is gone and focus is back on the row or card before it presses
 //  Select, so a press lost to the menu's closing animation is not what it measures.

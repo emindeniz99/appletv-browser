@@ -441,7 +441,7 @@ the other seven by hand, and `StorageSurvivalTests` failed in a path the
 three never took
 ([`2026-11-15-ui-storage-survival-play-pause-address.md`](bugs/2026-11-15-ui-storage-survival-play-pause-address.md)).
 From that day's logs, the ten classes take about 58 minutes of test time
-(`FocusTransitions` 1,908 s, `LinkModeTests` 407 s, `PlaybackHardening`
+(`FocusTransitions` 1,908 s, `SmartFocusTests` 407 s, `PlaybackHardening`
 390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
 `PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
 `TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
@@ -1459,7 +1459,7 @@ mise run wb -- vision --width 960   # the page's text read by Vision, with its t
 
 ```text
 screen: BrowserViewController
-page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode cursor
+page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode normal
 focus: [toolbar.address] button "127.0.0.1, Not Secure" @660,78 546x54
 elements (9):
   [toolbar.sidebar] button "Sidebar" @350,72 66x66
