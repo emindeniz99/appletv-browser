@@ -136,6 +136,38 @@ import Testing
         #expect(MediaSeek.target(liveEdge, by: 10) == nil)
     }
 
+    @Test("Siri's and Control Center's commands are read from the media session handler's details")
+    func remoteSeekFromHandler() {
+        // "Skip forward 30 seconds", "go back 10 seconds", "skip to 5 minutes".
+        #expect(MediaSeek.RemoteSeek(action: "seekforward", offset: 30, time: nil) == .skip(30))
+        #expect(MediaSeek.RemoteSeek(action: "seekbackward", offset: 10, time: nil) == .skip(-10))
+        #expect(MediaSeek.RemoteSeek(action: "seekto", offset: nil, time: 300) == .seekTo(300))
+        // No interval named: the 15 s WebKit offers MediaRemote, so the TV's labels stay true.
+        #expect(MediaSeek.RemoteSeek(action: "seekforward", offset: nil, time: nil) == .skip(15))
+        #expect(MediaSeek.RemoteSeek(action: "seekbackward", offset: 0, time: nil) == .skip(-15))
+        // A seek with no time, and the browser's play and pause handlers, are not seeks.
+        #expect(MediaSeek.RemoteSeek(action: "seekto", offset: nil, time: nil) == nil)
+        #expect(MediaSeek.RemoteSeek(action: "seekto", offset: nil, time: .nan) == nil)
+        #expect(MediaSeek.RemoteSeek(action: "pause", offset: 10, time: nil) == nil)
+    }
+
+    @Test("A command lands where a skip on the remote would: inside the video, inside a live stream's range")
+    func remoteSeekLands() {
+        let video = MediaSeek.State(time: 100, duration: 600)
+        #expect(MediaSeek.target(video, for: .skip(30)) == 130)
+        #expect(MediaSeek.target(video, for: .skip(-10)) == 90)
+        #expect(MediaSeek.target(video, for: .seekTo(300)) == 300)
+        // "Skip to 5 minutes" in a 3-minute video ends it; before 0 starts it; where it is, nothing.
+        #expect(MediaSeek.target(MediaSeek.State(time: 20, duration: 180), for: .seekTo(300)) == 180)
+        #expect(MediaSeek.target(video, for: .seekTo(-5)) == 0)
+        #expect(MediaSeek.target(video, for: .seekTo(100)) == nil)
+        // A live stream holding 1000 s to 1120 s of its clock.
+        let live = MediaSeek.State(time: 1100, duration: nil, seekable: [MediaSeek.Range(start: 1000, end: 1120)])
+        #expect(MediaSeek.target(live, for: .skip(30)) == 1120)
+        #expect(MediaSeek.target(live, for: .seekTo(300)) == 1000)
+        #expect(MediaSeek.target(MediaSeek.State(time: 500, duration: nil), for: .skip(-10)) == nil)
+    }
+
     @Test("Positions read as the TV writes them")
     func clock() {
         #expect(MediaSeek.clock(42.9) == "0:42")

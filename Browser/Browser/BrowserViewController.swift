@@ -5176,11 +5176,23 @@ extension BrowserViewController: BrowserTabDelegate {
         }
         guard await tab.seekScreenVideo(to: target, in: found.frame), tab === currentTab else { return }
         Diagnostics.log(.video, "Skip \(Int(seconds)) s in full screen")
+        showMediaPosition(target, in: found.state)
+    }
+
+    /// Siri or Control Center moved the page's media (C18): the same position toast as a skip in
+    /// full screen, as the TV app shows where its video went. Only over the shown tab.
+    func tab(_ tab: BrowserTab, remoteSought time: Double, in state: MediaSeek.State) {
+        guard tab === currentTab else { return }
+        showMediaPosition(time, in: state)
+    }
+
+    /// "0:52 / 3:00", or for a live stream how far behind live, or "Live".
+    private func showMediaPosition(_ target: Double, in state: MediaSeek.State) {
         let position = MediaSeek.clock(target)
-        if let duration = found.state.duration {
+        if let duration = state.duration {
             // The TV's own way to write it, the same in every language.
             toast.show("\(position) / \(MediaSeek.clock(duration))")
-        } else if let edge = MediaSeek.liveEdge(found.state), edge - target >= 1 {
+        } else if let edge = MediaSeek.liveEdge(state), edge - target >= 1 {
             toast.show(
                 String(localized: "\(MediaSeek.clock(edge - target)) behind live", comment: "A live stream's position"))
         } else {
