@@ -633,8 +633,13 @@ struct PanelLayout<Content: View, Accessory: View>: View {
             .focusSection()
             if let column = width.points {
                 // A focused row grows past the column on both sides, with its shadow; the list
-                // must not cut its trailing end at the column's edge.
+                // must not cut its trailing end at the column's edge. The column sits on the
+                // leading side and the header's buttons on the trailing one, so the content is a
+                // focus section the full width: Down from a header button finds the list under it.
+                // Without it nothing lay under History's Clear History, and Down did nothing.
                 content().frame(maxWidth: column, alignment: .topLeading).scrollClipDisabled()
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .focusSection()
             } else {
                 content()
             }
