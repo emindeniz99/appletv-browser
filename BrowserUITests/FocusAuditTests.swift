@@ -332,3 +332,34 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 6a. The PIN pad: Down from 7 reaches 0
+
+extension FocusAuditTests {
+    /// The PIN pad: Down from 7 reaches 0, the nearest key below; it did nothing, since the cell
+    /// under 7 is empty. 0 stays under 8.
+    @MainActor
+    func testPINPadDownFromSevenReachesZero() {
+        let beta = "aaaaaaa2"
+        // The first launch after an install deletes the Keychain items of profiles.
+        launch(page: nil, arguments: ["-WBProfile", beta, "-WBProfilePIN", "none"]).terminate()
+        let app = launch(page: "/find", arguments: ["-WBProfile", beta])
+        ToolbarPath.openSettings(app)
+        openSettingsPage(app, "Profiles")
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(beta)'")
+        XCTAssertTrue(press(.down, app, until: row, presses: 40), "the beta profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let setPIN = NSPredicate(format: "hasFocus == true AND label == 'Set PIN'")
+        XCTAssertTrue(press(.down, app, until: setPIN, presses: 30), "Edit Profile has no Set PIN")
+        XCUIRemote.shared.press(.select)
+        let seven = app.buttons["pin.key.7"].firstMatch
+        XCTAssertTrue(seven.waitForExistence(timeout: 5), "no PIN pad")
+        moveFocus(app, to: seven)
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: "pin.key.0", "Down from 7")
+        XCTAssertEqual(
+            app.buttons["pin.key.0"].frame.midX, app.buttons["pin.key.8"].frame.midX, accuracy: 2, "0 is not under 8")
+        // Back cancels Set PIN: the profile gets no lock.
+        XCUIRemote.shared.press(.menu)
+    }
+}
+

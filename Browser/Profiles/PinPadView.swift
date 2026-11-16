@@ -369,7 +369,9 @@ struct PinPadView: View {
     }
 
     /// The keys on one grid, the bottom row included: 0 under 8 and ⌫ under 9, so Up and Down go
-    /// straight between them (DESIGN.md, Profiles).
+    /// straight between them (DESIGN.md, Profiles). The bottom row is one focus section the grid's
+    /// width, with a hidden key in the empty place under 7: Down from 7 reaches 0, the nearest key
+    /// below. With nothing under it, Down from 7 did nothing (focus audit, 2026-11-16).
     private var keys: some View {
         Grid(horizontalSpacing: 30, verticalSpacing: typeSize.isAccessibilitySize ? CGFloat(SpacingToken.md.value) : 22)
         {
@@ -378,9 +380,19 @@ struct PinPadView: View {
                     ForEach(row, id: \.self) { digitKey($0) }
                 }
             }
-            GridRow {
-                Color.clear.frame(
-                    width: PinKeyLabel<EmptyView>.side(typeSize), height: PinKeyLabel<EmptyView>.side(typeSize))
+            // Outside a GridRow a view spans the grid; the row's spacing is the grid's, so each key
+            // stays under its column.
+            HStack(spacing: 30) {
+                // The same size as a key, so 0 and ⌫ stay under 8 and 9; never drawn or focused.
+                Button {
+                } label: {
+                    PinKeyLabel(content: Text(verbatim: "0"))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .disabled(true)
+                .hidden()
+                .accessibilityHidden(true)
                 digitKey(0)
                 Button {
                     model.deleteLast()
@@ -398,6 +410,7 @@ struct PinPadView: View {
                 )
                 .accessibilityIdentifier("pin.key.delete")
             }
+            .focusSection()
         }
         .disabled(model.isFinished)
     }
