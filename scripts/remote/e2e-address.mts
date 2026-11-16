@@ -43,15 +43,35 @@ export async function checkEditAddress({ page, watcher, check, origin }: {
   check('after sending, the field is empty again', (await page.until(`!${field}.value`, 3000)) !== null);
 
   // Over a private tab the TV sends no page (RemoteState.make), and the field has nothing to fill.
-  // The panel is handed that state as the TV would send it, then the real one again.
+  // The panel is handed that state as the TV would send it, then the real one again. The TV is
+  // still sending states for the load Open just made (its title, its icon), and one of those
+  // replaced the handed one before the focus once, which filled the field with the edited address
+  // (docs/bugs/2026-11-16-e2e-address-private-state-replaced.md). So until the check is over, every
+  // state the TV sends reaches the panel as a private tab's, and the last real one is kept.
   const real = watcher.state;
-  const site = real?.site ? { ...real.site, isPrivate: true, name: null } : null;
-  await page.run(`${field}.blur(); tvRemote.onmessage(${JSON.stringify({ ...real, t: 'state', page: null, site })}); return true;`);
-  await page.until(`!${field}.placeholder.includes(${JSON.stringify(new URL(onTV).host)})`, 3000);
+  const asPrivate = `(m) => ({ ...m, page: null, site: m.site ? { ...m.site, isPrivate: true, name: null } : null })`;
+  await page.run(`${field}.blur();
+    const panel = tvRemote.onmessage, asPrivate = ${asPrivate};
+    window.wbAddressCheck = { panel, last: null };
+    tvRemote.onmessage = (m) => {
+      if (m.t !== 'state') return panel(m);
+      window.wbAddressCheck.last = m;
+      panel(asPrivate(m));
+    };
+    panel(asPrivate(${JSON.stringify({ ...real, t: 'state' })}));
+    return true;`);
+  const host = JSON.stringify(new URL(onTV).host);
+  const hidden = await page.until(`!${field}.placeholder.includes(${host})`, 3000);
   await page.run(`${field}.focus(); await new Promise((done) => setTimeout(done, 100)); return true;`);
+  const value = await page.run(`return ${field}.value;`);
   check('over a private tab the field starts empty: the phone never gets its address',
-    (await page.run(`return ${field}.value;`)) === '', await page.run(`return ${field}.value;`));
-  await page.run(`${field}.blur(); tvRemote.onmessage(${JSON.stringify({ ...real, t: 'state' })}); return true;`);
+    hidden !== null && value === '', `${await page.run(`return ${field}.placeholder;`)} | ${value}`);
+  await page.run(`${field}.blur();
+    const { panel, last } = window.wbAddressCheck;
+    tvRemote.onmessage = panel;
+    panel(last ?? ${JSON.stringify({ ...real, t: 'state' })});
+    delete window.wbAddressCheck;
+    return true;`);
 
   if (tvTab) watcher.send({ t: 'tab', op: 'close', id: tvTab });
   await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
