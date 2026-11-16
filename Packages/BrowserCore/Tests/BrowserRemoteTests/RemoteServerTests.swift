@@ -1070,6 +1070,20 @@ private final class Received: Sendable {
                 == 2)
     }
 
+    /// The app keeps a previewed backup per session until Restore; it learns that a session ended
+    /// only from this event, and drops what the session left (`PendingPreviews`).
+    @Test("A session that ends tells the app its id, the one its commands came with")
+    func sessionEnded() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "c"], challenge: challenge, counter: 1, key: pairing.key))
+        #expect(await waitFor(received, count: 1) == [.click])
+        let session = try #require(received.clients.withLock { $0.first })
+        client.close()
+        #expect(await waitForEvent(received) { $0 == .sessionEnded(session) })
+    }
+
     @Test("The bundled panel files are all there")
     func bundledFiles() {
         let files = RemoteServer.panelFiles()

@@ -1013,8 +1013,9 @@ whole file (`BookmarkFile` in BrowserCore) and answers with a preview of
 what it would add, changing nothing: `{"t":"import","op":"preview","id",
 "favorites","bookmarks","duplicates","skipped","full"}`. Add sends `op:
 add`; the TV merges the file again against the bookmarks as they are then
-and answers `done` with the same counts. A preview waits five minutes, and
-a profile switch drops it (`import-gone`).
+and answers `done` with the same counts. A preview waits five minutes, one
+per session and two on the TV in all (the newest), and goes when its
+session ends or the profile switches (`import-gone`, `PendingPreviews`).
 
 - The TV keeps no folders. The links directly in the browser's bar folder
   become favourites: the folder marked `PERSONAL_TOOLBAR_FOLDER="true"`
@@ -1243,8 +1244,11 @@ sections into Kids and opens it again. Its private tabs close.") and sends
 `{"t":"restore","op":"apply","id","sections","mode"}`; the TV restores,
 shows "Restored from a backup", and answers `{"t":"restore","op":"done",
 "id","mode","sections":[{"id","report"}]}`, which the sheet lists. A
-preview waits ten minutes, and a profile switch drops it
-(`restore-gone`). Userscripts and extensions restored with their code then
+preview waits ten minutes, one per session and two on the TV in all (the
+newest), and goes when its session ends or the profile switches
+(`restore-gone`, `PendingPreviews`): a decoded file is up to 24 MB, and a
+phone that reconnected in a loop could otherwise leave one per session.
+Userscripts and extensions restored, with their code or without it, then
 wait for the TV's Restored Add-ons question, as any code install waits for
 the install sheet, and only the TV's remote answers either: the phone
 lists neither's buttons ([`privacy.md`](privacy.md#userscripts-and-extensions)).
@@ -1381,8 +1385,9 @@ fetched it (`fetched`, seconds since 1970) or what stopped it
 (`problem`), and Remove in its menu; Add a List by Address asks for the
 address and a name. `{"t":"filters","op":"add","url","name"}` (512 and
 60 characters at most) answers `list-added` or `list-<refusal>`
-(`address`, `credentials`, `name`, `duplicate`, `full`, `gone`, BrowserCore's
-`CustomBlocklists.Refusal`; a test holds the two lists together);
+(`address`, also for an address that is not https, `credentials`, `name`,
+`duplicate`, `full`, `gone`, BrowserCore's `CustomBlocklists.Refusal`; a
+test holds the two lists together);
 `{"t":"filters","op":"list","id","value"}` turns one on or off and
 `{"t":"filters","op":"remove","id"}` removes it. The same lists are in the
 Settings page's block lists, under Added by Address. A list with `trusted-`

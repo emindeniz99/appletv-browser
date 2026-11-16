@@ -7,6 +7,9 @@
 //  that differs from what the user approved is installed without the sheet: files whose digests
 //  match their record go back silently; any other answer shows the install sheet, as for new
 //  code; an address that does not answer leaves the add-on Needs Reinstalling, as before.
+//  A record that came from outside this TV (a restore, a profile copy, iCloud) is held
+//  (`RestoredAddOns`): its files go back the same way, and it stays off until the TV's Restored
+//  Add-ons question says Install, since its address and digests came with it.
 //
 
 import BrowserCore

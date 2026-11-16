@@ -874,9 +874,15 @@ holds, and what Merge and Replace would do; nothing is written yet.
   nowhere until the TV's Restored Add-ons question is answered Install
   (`RestoredAddOns`). Don't Install removes them as Delete does. While one
   is held its switch refuses to turn on. Built-in scripts (the app's own
-  code) take their switches from the file as before; an add-on written
-  without its code is Needs Reinstalling, which only the install sheet
-  brings back.
+  code) take their switches from the file as before. An add-on written
+  without its code is held too, and Needs Reinstalling: a later launch
+  fetches its code from the record's address as after a purge
+  (`AddOnRefetch`), and the address and the digests it is checked against
+  both came from the file, so a match proves nothing. Once the code is in,
+  the Restored Add-ons question lists it, as for one from iCloud. Every
+  way a record arrives holds it: a backup from the phone, a copy between
+  profiles, and iCloud
+  ([bug](bugs/2026-11-16-restored-code-less-add-on-installs-silently.md)).
 - A userscript never comes back with Run Among the Page's Scripts on, in
   Merge or Replace, whatever the file says (`RestoredAddOns.arriving`): the
   switch hands the page the script's grants, and a file can be written by

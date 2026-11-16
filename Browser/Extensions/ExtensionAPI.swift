@@ -285,13 +285,22 @@ extension ExtensionHost {
         guard let (tab, view) = target else {
             return .failure(Failure("No tab with id: \(injection.tabId ?? -1)."))
         }
-        guard let url = view.url, url.scheme == "http" || url.scheme == "https", mayReach(loaded, url: url, tab: tab)
-        else {
-            return .failure(
-                Failure(
-                    "Cannot access contents of the page. Extension manifest must request permission to access the respective host."
-                ))
+        let noAccess = Failure(
+            "Cannot access contents of the page. Extension manifest must request permission to access the respective host."
+        )
+        let styleWorld = ExtensionLibrary.worldName(id)
+        // The document the code would run in, read from that frame, and the load waiting to
+        // replace the tab's page: `view.url` alone is the address being loaded, while the old page
+        // is still the one on screen (`ExtensionScripting.mayInject`). Asked before anything runs
+        // and again right before each frame runs, after every wait.
+        func mayRun(in frame: WebKitFrameInfo?) async -> Bool {
+            let answer = await view.evaluateJSON(
+                ExtensionScripting.documentAddressScript, in: frame, worldNamed: styleWorld)
+            return ExtensionScripting.mayInject(
+                document: answer.failed ? nil : ExtensionScripting.documentURL(fromJSON: answer.json),
+                loading: view.url, reaches: { mayReach(loaded, url: $0, tab: tab) })
         }
+        guard await mayRun(in: nil) else { return .failure(noAccess) }
         // The frames: the top one, or those named; a subframe is reachable once the extension's
         // content script has run in it (its hello names it).
         let known = frames[id]?[tab] ?? [:]
@@ -331,13 +340,17 @@ extension ExtensionHost {
             return .success(texts)
         }
         let worldName = injection.mainWorld ? nil : ExtensionLibrary.worldName(id)
-        let styleWorld = ExtensionLibrary.worldName(id)
+        for frame in targets where frame.info != nil {
+            guard await mayRun(in: frame.info) else { return .failure(noAccess) }
+        }
         if worldName != nil || injection.action != .executeScript {
             view.addExtensionHandler(library.handlerName(id), world: styleWorld)
         }
         let shim = library.contentShim(loaded, isPrivate: view.isPrivate)
         var results: [String] = []
         for frame in targets {
+            // Each earlier frame was a wait: the tab may have loaded another page since.
+            guard await mayRun(in: frame.info) else { return .failure(noAccess) }
             // The shim first, so injected code has the extension's API (it does nothing where it ran).
             if worldName != nil || injection.action != .executeScript {
                 _ = await view.evaluateJSON(shim + ";0", in: frame.info, worldNamed: styleWorld)

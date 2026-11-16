@@ -200,7 +200,7 @@ import Testing
 
     // MARK: Lists added by address
 
-    @Test("An address is http or https with a host and no credentials; a name is one line of 60 at most")
+    @Test("An address is https with a host and no credentials; a name is one line of 60 at most")
     func customValidation() {
         var lists = CustomBlocklists()
         #expect(lists.add(address: "ftp://lists.example/a.txt", name: "").failure == .address)
@@ -212,10 +212,10 @@ import Testing
         #expect(lists.add(address: "https://lists.example/a.txt", name: "Bad\u{7}name").failure == .name)
         #expect(lists.lists.isEmpty)
 
-        let added = lists.add(address: "  HTTP://Lists.Example/a.txt#top ", name: "")
-        #expect(added.success?.url.absoluteString == "http://lists.example/a.txt")
+        let added = lists.add(address: "  HTTPS://Lists.Example/a.txt#top ", name: "")
+        #expect(added.success?.url.absoluteString == "https://lists.example/a.txt")
         #expect(added.success?.name == "lists.example", "an empty name names it after its host")
-        #expect(lists.add(address: "http://lists.example/a.txt", name: "Again").failure == .duplicate)
+        #expect(lists.add(address: "https://lists.example/a.txt", name: "Again").failure == .duplicate)
         let catalog = [
             Blocklist(
                 id: "easylist", title: "EasyList", url: URL(string: "https://easylist.to/easylist/easylist.txt")!,
@@ -224,6 +224,34 @@ import Testing
         #expect(
             lists.add(address: "https://easylist.to/easylist/easylist.txt", name: "", catalog: catalog).failure
                 == .duplicate)
+    }
+
+    /// A list's rules run in every page, its `trusted-` scriptlets as page code once the TV allowed
+    /// them, so whoever can change the list in transit writes into every site. Over plain http that
+    /// is anyone on the network path. Safari's content blockers come from signed apps; the closest
+    /// rule here is https, with plain http only to the device's own loopback, which never leaves
+    /// it (the test server in the simulator), as for the update feed (docs/engine.md, Lists added
+    /// by address).
+    @Test("A list is added only over https, or plain http to the device's own loopback")
+    func customListsNeedHTTPS() throws {
+        var lists = CustomBlocklists()
+        for address in [
+            "http://lists.example/a.txt", "HTTP://lists.example/a.txt", "http://192.168.1.20/a.txt",
+            "http://127.0.0.1.example.com/a.txt", "http://128.0.0.1/a.txt",
+        ] {
+            #expect(lists.add(address: address, name: "").failure == .address, "\(address)")
+        }
+        #expect(lists.lists.isEmpty)
+        #expect(lists.add(address: "http://127.0.0.1:8000/filters/custom.txt", name: "").success != nil)
+        #expect(lists.add(address: "http://localhost:8000/filters/b.txt", name: "").success != nil)
+        #expect(CustomBlocklists.isSecure(try #require(URL(string: "https://lists.example/a.txt"))))
+        #expect(!CustomBlocklists.isSecure(try #require(URL(string: "http://lists.example/inc.txt"))))
+
+        // One stored before this rule, or in a backup, is not loaded: it would be fetched in clear.
+        let stored: [[String: Any]] = [["u": "http://lists.example/a.txt", "n": "Old", "on": true]]
+        let loaded = try JSONDecoder().decode(
+            CustomBlocklists.self, from: JSONSerialization.data(withJSONObject: stored))
+        #expect(loaded.lists.isEmpty)
     }
 
     @Test("At most ten lists, and never past the share")

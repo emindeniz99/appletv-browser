@@ -887,18 +887,52 @@ private let every = Set(BackupSection.allCases)
         #expect(builtIn.held == nil && builtIn.isEnabled, "a built-in script is the app's own code")
     }
 
-    @Test("A record whose code the file lacks is not held: it cannot run, and only the install sheet brings the code")
-    func noCodeIsNotHeld() throws {
-        let source = MemoryProfile()
-        source.set([addScript(to: source)], BackupKeys.userscripts)
+    /// A record without its code is not harmless: the next launch fetches the code from the
+    /// record's address and writes it silently when it matches the record's digests
+    /// (`AddOnRefetch`). In a file both come from whoever wrote the file, so the match proves
+    /// nothing, and only the hold leaves the TV's Install as the one way the code runs (the
+    /// second security review's finding 1, 2026-11-16).
+    @Test("A record that arrives without its code waits for the TV's Install too, in Merge and Replace")
+    func noCodeIsHeld() throws {
+        let source = fullProfile()
         var file = try backUp(source, [.addOns])
-        file.sections.addOns?.userscripts[0].files = [:]
-        file.sections.addOns?.userscripts[0].record.held = true
+        for index in try #require(file.sections.addOns?.userscripts.indices) {
+            file.sections.addOns?.userscripts[index].files = [:]
+            file.sections.addOns?.userscripts[index].record.held = nil
+        }
+        for index in try #require(file.sections.addOns?.extensions.indices) {
+            file.sections.addOns?.extensions[index].file = nil
+            file.sections.addOns?.extensions[index].record.held = nil
+        }
+        for mode in [RestoreMode.merge, .replace] {
+            let target = MemoryProfile()
+            let plan = restore(file, into: target, [.addOns], mode: mode)
+            #expect(plan.report[.addOns]?.needsReinstall == 2, "\(mode)")
+            #expect(target.files.isEmpty, "\(mode): no code came with the file")
+            let scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target)
+                .filter { !$0.isBuiltIn }
+            let extensions = try stored([InstalledExtension].self, BackupKeys.extensions, in: target)
+            #expect(scripts.count == 1 && extensions.count == 1, "\(mode)")
+            #expect(scripts.allSatisfy { $0.held == true && !$0.isEnabled && $0.canBeFetchedAgain }, "\(mode)")
+            #expect(extensions.allSatisfy { $0.held == true && !$0.isEnabled && $0.canBeFetchedAgain }, "\(mode)")
+            #expect(!RestoredAddOns.allowsSwitch(to: true, held: scripts.first?.held), "\(mode): a switch turns it on")
+        }
+    }
+
+    @Test("A profile copy holds a record whose code was purged here, as a restore does")
+    func copyHoldsCodeLessRecords() throws {
+        let source = fullProfile()
+        source.files = [:]
         let target = MemoryProfile()
-        _ = restore(file, into: target, [.addOns])
-        let record = try #require(try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target).first)
-        #expect(record.held == nil)
-        #expect(target.files.isEmpty)
+        let plan = ProfileCopy.plan(from: source, into: target, sections: [.addOns], mode: .merge)
+        ProfileBackup.write(plan, to: target)
+        #expect(plan.report[.addOns]?.needsReinstall == 2)
+        let scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target).filter {
+            !$0.isBuiltIn
+        }
+        #expect(scripts.count == 1 && scripts.allSatisfy { $0.held == true && !$0.isEnabled })
+        let extensions = try stored([InstalledExtension].self, BackupKeys.extensions, in: target)
+        #expect(extensions.count == 1 && extensions.allSatisfy { $0.held == true && !$0.isEnabled })
     }
 
     @Test("A profile copy holds the code it copies, as a restore does")

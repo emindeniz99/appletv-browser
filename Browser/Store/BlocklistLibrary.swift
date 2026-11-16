@@ -590,7 +590,7 @@ final class BlocklistLibrary {
             let start = clock.now
             let response = await fetch(
                 list.url, ifNoneMatch: etag, ifModifiedSince: modified, maxBytes: BlocklistRefresh.maxListBytes,
-                allowsHTTP: list.kind == .custom)
+                isCustom: list.kind == .custom)
             let (fetchState, result) = BlocklistRefresh.apply(
                 response, to: state.fetchStates[list.id], cachedDigest: cached.map(RuleListIdentifier.sha256),
                 now: Date())
@@ -712,13 +712,14 @@ final class BlocklistLibrary {
         for list in try GroupConversion.lists(for: group, in: knownLists(otherProfiles())) {
             raws.append((list, try await rawText(of: list, in: listsFolder)))
         }
-        // Lists added by address may be on plain HTTP, and their includes with them.
-        let allowsHTTP = BlocklistGrouping.isCustom(group.name)
+        // Lists added by address may be on the device's loopback over plain HTTP, and their
+        // includes with them (`CustomBlocklists.isSecure`).
+        let isCustom = BlocklistGrouping.isCustom(group.name)
         let covered =
             raws.contains { $0.list.group == HostPruning.group }
             ? await coveredHosts(by: group.prunedAgainst, listsFolder: listsFolder) : []
         let (text, dropped) = try await GroupConversion.prepare(raws, covered: covered) { url in
-            switch await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes, allowsHTTP: allowsHTTP) {
+            switch await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes, isCustom: isCustom) {
             case .ok(let body, _, _):
                 guard let text = String(data: body, encoding: .utf8) else { throw FetchFailure("not UTF-8") }
                 return text
@@ -727,7 +728,7 @@ final class BlocklistLibrary {
             case .oldTLS: throw FetchFailure(TLSFloor.reason)
             }
         }
-        if allowsHTTP { noteTrustedRules(in: group, dropped: dropped) }
+        if isCustom { noteTrustedRules(in: group, dropped: dropped) }
         Diagnostics.log(
             .storage,
             "Converting block list group \(group.name): lists \(group.listIDs.joined(separator: ", ")); "
@@ -778,7 +779,7 @@ final class BlocklistLibrary {
     private func rawText(of list: Blocklist, in listsFolder: URL) async throws(ConversionFailure) -> String {
         let file = listsFolder.appending(path: "\(list.id).txt")
         if let data = try? Data(contentsOf: file) { return String(decoding: data, as: UTF8.self) }
-        switch await fetch(list.url, maxBytes: BlocklistRefresh.maxListBytes, allowsHTTP: list.kind == .custom) {
+        switch await fetch(list.url, maxBytes: BlocklistRefresh.maxListBytes, isCustom: list.kind == .custom) {
         case .ok(let body, _, _):
             guard let raw = String(data: body, encoding: .utf8) else {
                 throw .noText(list: list.id, reason: "its text is not UTF-8")
@@ -818,10 +819,11 @@ final class BlocklistLibrary {
     /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), stopped
     /// at `maxBytes` (`CappedFetch`, which reads the network's chunks: an async byte sequence read
     /// one byte at a time took 39 s for EasyList's 2 MB on the TV). HTTPS only, but for a list
-    /// added by address (`allowsHTTP`), which the owner may host on plain HTTP.
+    /// added by address (`isCustom`), which may also be plain HTTP to the device's own loopback
+    /// (`CustomBlocklists.isSecure`).
     private func fetch(
         _ url: URL, ifNoneMatch: String? = nil, ifModifiedSince: String? = nil, maxBytes: Int,
-        allowsHTTP: Bool = false
+        isCustom: Bool = false
     ) async -> BlocklistRefresh.Response {
         var request = URLRequest(url: url, timeoutInterval: 30)
         request.networkServiceType = lane.networkServiceType
@@ -830,9 +832,9 @@ final class BlocklistLibrary {
         do {
             let (body, response) = try await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
             guard let http = response as? HTTPURLResponse,
-                url.scheme == "https" || (allowsHTTP && url.scheme == "http")
+                url.scheme == "https" || (isCustom && CustomBlocklists.isSecure(url))
             else {
-                return .failed(allowsHTTP ? "not an HTTP response" : "not an HTTPS response")
+                return .failed(isCustom ? "not an HTTPS or loopback HTTP response" : "not an HTTPS response")
             }
             if http.statusCode == 304 { return .notModified }
             guard http.statusCode == 200 else { return .failed("HTTP \(http.statusCode)") }

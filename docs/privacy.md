@@ -184,9 +184,13 @@ sheet's kind of question, the TV's alone: no paired phone lists or presses
 its buttons (`tvOnly.restoredAddOns.*`), and phones' commands answer
 `busy` while it is up. While one waits its switch cannot be turned on,
 from the TV or the phone. Built-in scripts are
-the app's own code, so a restore takes their switches as before, and an
-add-on whose code the file did not carry comes back as Needs Reinstalling,
-which is the install sheet again ([`storage.md`](storage.md#backup)).
+the app's own code, so a restore takes their switches as before. An
+add-on whose code the file did not carry comes back held and Needs
+Reinstalling: its code may be fetched again from the record's address, but
+the file chose that address and the digests, so the code waits for the
+same question once it is here. That holds for every way a record arrives:
+a backup from the phone, a copy between profiles, and iCloud
+([`storage.md`](storage.md#backup)).
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory

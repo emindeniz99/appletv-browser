@@ -3218,9 +3218,9 @@ do: they are one of the compiled lists a tab attaches and detaches.
 ### Lists added by address
 
 Under Ad Blocking's Added by Address section on the TV, and Library > My
-Filters on the phone, a filter list can be added by its http or https
-address and a name (`CustomBlocklists`, `blocking.customLists` in the
-profile's suite, ten lists, 4 KB). An address with a user name or
+Filters on the phone, a filter list can be added by its https address
+and a name (`CustomBlocklists`, `blocking.customLists` in the profile's
+suite, ten lists, 4 KB). An address with a user name or
 password is refused: lists are fetched without credentials, and one in
 the address would sit in the settings and their backups. So is one a
 catalog already has (that list has its own switch).
@@ -3230,12 +3230,26 @@ that added it, and from there it is a catalog list: fetched, refreshed by
 its own `! Expires:` line, checked (size, not HTML, has rules) and
 converted on the TV with the same failure handling
 ([Refreshing](#refreshing)). Its `trusted-` scriptlets run only after the
-TV asked ([below](#trusted-rules-from-a-list-added-by-address)). Plain HTTP
-is allowed for these lists and their includes only. They form a group of
-their own, `custom`, with uBlock Unbreak as every group, so adding one
-converts only that group; the hosts group is not pruned against them, so
-the bundled hosts group still matches. The same address in two profiles is
-one list on the device. Settings shows when each was fetched, or what
+TV asked ([below](#trusted-rules-from-a-list-added-by-address)).
+
+Only https, for the list and every list it includes; plain http only to
+the device's own loopback (`127.0.0.0/8`, `::1`, `localhost`), which
+never leaves it, as for the update feed (`CustomBlocklists.isSecure`). A
+list's rules reach every page, and its `trusted-` scriptlets run as page
+code once the TV allowed them, so over plain http anyone on the network
+path could write them: an ordinary scriptlet or a hiding rule at once, a
+script on any site after one Allow, and the Allow question cannot tell a
+list fetched in clear from one that was not. Safari takes content
+blockers only from signed apps; https is the nearest rule for a list
+named by an address. An http address is refused when it is typed on the
+TV or the phone, when a backup brings one, and when the profile's lists
+are read, so one stored before the rule (2026-11-16) is dropped, not
+fetched in clear. The second security review found it.
+
+They form a group of their own, `custom`, with uBlock Unbreak as every
+group, so adding one converts only that group; the hosts group is not
+pruned against them, so the bundled hosts group still matches. The same
+address in two profiles is one list on the device. Settings shows when each was fetched, or what
 stopped it (`customListProblem`; a server with only TLS 1.0 or 1.1 is named
 as such, on the TV and the phone), and holding Select on one offers Remove.
 
@@ -3822,7 +3836,13 @@ the same extension installs over it, and it has no Check for Update.
   host permission for the page, or `activeTab` there (a press on its
   toolbar button or menu item in This Site gives it until the tab loads
   another document); else Chrome's "Cannot access contents of the page"
-  error. Code runs in the extension's world, with the shim put there first,
+  error. The page checked is the document the code would run in, as that
+  frame reports its own address, and a load waiting to replace the tab's
+  page must be one the extension reaches too (`ExtensionScripting.mayInject`);
+  each frame is checked again right before its code runs. The tab's address
+  alone (`WKWebView.url`) is the one being loaded, so an extension could
+  load a slow host it may reach and script the page still on screen (second
+  security review, 2026-11-16). Code runs in the extension's world, with the shim put there first,
   so it reaches pages the manifest's scripts do not cover and tabs open
   before the install (Dark Reader's case); `world: "MAIN"` runs it in the
   page's, without API, and a promise there answers null. CSS goes in as a

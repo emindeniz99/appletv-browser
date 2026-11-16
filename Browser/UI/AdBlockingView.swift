@@ -339,7 +339,7 @@ extension BlocklistGroup {
 extension CustomBlocklists.Refusal {
     var localizedDescription: String {
         switch self {
-        case .address: String(localized: "Type the list’s whole address, starting with https:// or http://.")
+        case .address: String(localized: "Type the list’s whole address, starting with https://.")
         case .credentials: String(localized: "An address with a user name or password is not allowed.")
         case .name: String(localized: "The name is too long.")
         case .duplicate: String(localized: "That list is already here.")
