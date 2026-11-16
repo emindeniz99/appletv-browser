@@ -428,3 +428,44 @@ extension FocusAuditTests {
         XCUIRemote.shared.press(.menu)
     }
 }
+
+// MARK: 5b. The start page: Down from a short shelf reaches the lazy one under it
+
+extension FocusAuditTests {
+    /// One Frequently Visited tile (every test page is one host) over a Save for Later shelf of
+    /// three pages: Down from the tile lands on the shelf under it. The shelf's grid makes its
+    /// cells only once it scrolls into view, so with nothing made under the tile Down went
+    /// nowhere (screenshot agent, 2026-11-16). With a new profile's one row of favourites the shelf
+    /// is on screen at once, and this passed on main too: it guards the shelves' focus section, and
+    /// does not reproduce a shelf that starts below the screen.
+    @MainActor
+    func testStartPageDownFromAShortShelfReachesSaveForLater() {
+        // A test profile of its own: the pool simulator's default profile keeps nothing.
+        let profile = ["-WBProfile", "5a5a5f02"]
+        for page in ["one", "two", "three"] {
+            let app = launch(page: "/hop?p=\(page)", arguments: profile)
+            ToolbarPath.raise(app)
+            choose(app, "toolbar.share")
+            choose(app, "share.saveForLater")
+            Thread.sleep(forTimeInterval: 1)
+            app.terminate()
+        }
+        let app = launch(page: "/find", arguments: profile)
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        // Frequently Visited's tiles carry no name of their own; Save for Later's cells do.
+        let notSaved = NSPredicate(format: "label CONTAINS '127.0.0.1' AND identifier != 'start.saved'")
+        let tile = app.buttons.matching(notSaved).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Frequently Visited has no tile for the test server")
+        XCTAssertEqual(
+            app.buttons.matching(notSaved).count, 1,
+            "Frequently Visited has more than the one tile this test needs")
+        moveFocus(app, to: tile)
+        XCUIRemote.shared.press(.down)
+        expectFocusedLabel(app, "the Save for Later shelf after Down from the one tile", timeout: 5) {
+            $0.contains("Hop")
+        }
+        XCTAssertEqual(FocusLook.focused(app)?.identifier, "start.saved", "Down did not land on a Save for Later cell")
+    }
+}
