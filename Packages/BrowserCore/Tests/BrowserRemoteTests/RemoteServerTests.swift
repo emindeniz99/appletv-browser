@@ -143,8 +143,11 @@ private final class Received: Sendable {
         keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
         approvalTimeout: Double = RemoteServer.approvalTimeout,
         typedGuessBudget: Double = RemoteServer.typedGuessBudget,
-        deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = { block in
-            DispatchQueue.global().async(execute: block)
+        // A serial queue of its own, as the app's main queue is. Each delivery takes whatever commands
+        // are waiting, so on a concurrent queue two of them could run at once and a later command
+        // reach the app first (a busy Mac saw ui, click, press for ui, press, click).
+        deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = {
+            [queue = DispatchQueue(label: "RemoteServerTests.deliver")] block in queue.async(execute: block)
         }
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
