@@ -694,9 +694,10 @@ last eight it retired) means the phone's TLS may have ended at someone
 else, who relays the TV's challenge: a failed pairing, closed with 4409,
 and the loader keeps its pairing and asks for a new scan. A token the TV
 does not know, or a v1 `auth`, counts as a failed pairing at step 1; the TV
-answers `{"t":"close","code":4401}`, ends the stream, and closes the
-session half a second later (WebKit drops unread stream bytes when a
-session closes), and the loader forgets the pairing. A used code ends the
+answers `{"t":"close","code":4401}`, and half a second later ends the
+stream and closes the session (WebKit drops unread stream bytes when a
+session closes, and dropped the message when the stream's end came with
+it after an earlier message), and the loader forgets the pairing. A used code ends the
 same way with 4410, and a refused enrolment with 4429. After an accepted
 proof the TV answers `{"t":"hello","v":2,"certs":[in use, next]}`, with
 `"enrol": true` for a code's, and the loader stores those hashes and when

@@ -1324,8 +1324,13 @@ public final class RemoteServer: @unchecked Sendable {
         if [Self.closeForgotten, Self.closeFull, Self.closeUsed, Self.closeMismatch].contains(code),
             let stream = client.stream
         {
-            stream.send(StreamMessages.encode(LoaderProtocol.closing(Int(code))), fin: true)
+            // The stream's FIN goes with the session's close, not with the message: sent together
+            // on a stream that had already carried a message (the challenge), WebKit dropped the
+            // message and failed the read, so the loader took a refusal for a lost connection and
+            // retried (e2e-secure on tvOS 27.2, 2026-11-16; without the challenge the code was read).
+            stream.send(StreamMessages.encode(LoaderProtocol.closing(Int(code))))
             queue.asyncAfter(deadline: .now() + 0.5) {
+                stream.send([], fin: true)
                 connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")
             }
             queue.asyncAfter(deadline: .now() + 2) { connection.close() }

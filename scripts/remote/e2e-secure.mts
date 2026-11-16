@@ -1377,28 +1377,29 @@ timing.section('refusals: the token alone');
 //    WebSocket shows in the clear (the watcher sends it as a protocol name). Last, so the two failed
 //    pairings it counts cannot lock out a later check. A page at the loader's origin runs its own
 //    WebTransport client: with the right proof it gets a hello (so the client works), with only the
-//    token 4401, and with the right proof over a pinned hash that is not the TV's 4409.
+//    token no session. Then the loader, from a link that pins a hash that is not the TV's, gets 4409.
 {
-  const probe = (wrongMac: boolean, extra: string | null) => `
+  const probe = (wrongMac: boolean) => `
     const b = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
     const u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
     const enc = new TextEncoder();
     const join = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out; };
     const secret = b(${JSON.stringify(b64url(secret))});
     const token = u(new Uint8Array(await crypto.subtle.digest('SHA-512', join(enc.encode('tvremote/v1/token'), secret))).slice(0, 18));
-    const certs = ${JSON.stringify(secure!.certs)}.concat(${JSON.stringify(extra ? [extra] : [])});
+    const certs = ${JSON.stringify(secure!.certs)};
     const wt = new WebTransport('https://127.0.0.1:${secure!.port}/tvremote/v1', { serverCertificateHashes: certs.map((h) => ({ algorithm: 'sha-256', value: b(h) })) });
     await wt.ready;
     const stream = await wt.createBidirectionalStream();
     const writer = stream.writable.getWriter();
     const frame = (m) => { const body = enc.encode(JSON.stringify(m)); const out = new Uint8Array(4 + body.length); new DataView(out.buffer).setUint32(0, body.length); out.set(body, 4); return out; };
+    wt.closed.catch(() => {});
     await writer.write(frame({ t: 'auth', v: 2, token }));
     const reader = stream.readable.getReader();
     let buffer = new Uint8Array();
     const seen = [];
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
-      const { value, done } = await Promise.race([reader.read(), new Promise((r) => setTimeout(() => r({ done: true }), Math.max(0, deadline - Date.now())))]);
+      const { value, done } = await Promise.race([reader.read().catch((e) => { seen.push('read error ' + (e && (e.message || e.name))); return { done: true }; }), new Promise((r) => setTimeout(() => r({ done: true }), Math.max(0, deadline - Date.now())))]);
       if (done) break;
       buffer = join(buffer, value);
       while (buffer.length >= 4) {
@@ -1415,24 +1416,38 @@ timing.section('refusals: the token alone');
         if (m.t === 'hello') { try { wt.close(); } catch {} return seen; }
       }
     }
+    const closed = await Promise.race([wt.closed.then((info) => info.closeCode ?? 0, (e) => 'rejected ' + (e && (e.message || e.name)) + ' ' + (e && e.streamErrorCode)), new Promise((r) => setTimeout(() => r(-2), 3000))]);
+    seen.push('session ' + closed);
     try { wt.close(); } catch {}
     return seen;`;
+  /** A challenge, then the refusal: the TV's last message on the stream, or the session's close code,
+   *  which is what the loader reads when WebKit drops the stream's last bytes. No hello either way. */
+  const refusedWith = (seen: unknown, code: number) => Array.isArray(seen) && seen[0] === 'challenge'
+    && !seen.includes('hello') && seen.includes(`close ${code}`);
   const page = new Page(`${loaderOrigin}/`);
   await page.until("document.getElementById('boot')");
-  const right = await page.run(probe(false, null)).catch(String);
+  const right = await page.run(probe(false)).catch(String);
   check('the secure transport opens for a proof made with the secret (the probe works)',
     JSON.stringify(right) === '["challenge","hello"]', JSON.stringify(right));
   let mark = tvLog().length;
-  const tokenOnly = await page.run(probe(true, null)).catch(String);
+  const tokenOnly = await page.run(probe(true)).catch(String);
+  // The refusal's code must reach the page on the stream: with the FIN sent alongside it, WebKit
+  // dropped it after a challenge and the loader took the refusal for a lost connection.
   check('the token a Home-mode WebSocket shows opens no secure session (4401)',
-    JSON.stringify(tokenOnly) === '["challenge","close 4401"]' && await logged(mark, 'secure session with a wrong proof'),
+    refusedWith(tokenOnly, 4401) && await logged(mark, 'secure session with a wrong proof'),
     `${JSON.stringify(tokenOnly)}; TV: ${since(mark).join(' | ')}`);
-  mark = tvLog().length;
-  const foreign = await page.run(probe(false, b64url(new Uint8Array(randomBytes(32))))).catch(String);
-  check('a right proof over a pinned hash that is not the TV\'s is refused (4409)',
-    JSON.stringify(foreign) === '["challenge","close 4409"]' && await logged(mark, 'not the TV\'s'),
-    `${JSON.stringify(foreign)}; TV: ${since(mark).join(' | ')}`);
   page.close();
+  // The loader itself, opened from a link that pins a hash next to the TV's (a crafted link): the
+  // TV refuses its right proof with 4409, and the loader keeps the pairing and asks for a new scan.
+  mark = tvLog().length;
+  const fake = b64url(new Uint8Array(randomBytes(32)));
+  const crafted = new Page(`${loaderOrigin}/#${fragment({ ...pairing, c: [...secure!.certs, fake].join(','), s: b64url(secret) })}`);
+  const told = await crafted.until("/match the TV's certificate/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
+  const kept = await crafted.run("return Object.keys(JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}')).length;");
+  check('a right proof over a pinned hash that is not the TV\'s is refused (4409); the loader keeps the pairing and asks for a scan',
+    told !== null && kept === 1 && !(await crafted.run('return !!window.tvRemote;')) && await logged(mark, 'not the TV\'s'),
+    `${await crafted.run(bootText)}; ${kept} kept; TV: ${since(mark).join(' | ')}`);
+  crafted.close();
 }
 
 timing.section('offline');
