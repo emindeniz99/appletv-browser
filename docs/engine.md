@@ -2973,9 +2973,10 @@ back first):
   AdGuard's scriptlet library (`ScriptletLibrary`, from
   `scriptlets.corelibs.json`, 2.5.1) as its own `invoke` writes it, each in
   its own `try`;
-- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world,
-  which the page cannot see or undo; the Extended CSS library goes in only
-  for a page with an extended rule.
+- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world;
+  the Extended CSS library goes in only for a page with an extended rule.
+  The page shares the DOM, so it can read the style sheet and remove it
+  (docs/bugs/2026-11-16-page-sees-advanced-css.md).
 
 Only that host's rules go in: 221 KB for `m.youtube.com` (10 scriptlets,
 2 CSS, 1 extended CSS; the scriptlets' library code is most of it), 57 KB
