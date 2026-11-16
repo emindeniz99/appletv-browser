@@ -1,6 +1,6 @@
 # The open page could read every address and search typed over it
 
-Status: open
+Status: fixed (2751a149)
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM and the page's world

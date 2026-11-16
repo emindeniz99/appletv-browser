@@ -1,6 +1,6 @@
 # A page can see and remove the style element with its site's hidden elements
 
-Status: open
+Status: fixed (c6cb7cd4)
 
 Found on 2026-11-16 while checking Hide an Element against uBlock
 Origin's advisory
