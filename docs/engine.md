@@ -5987,7 +5987,7 @@ BrowserCore holds the rules, each applied where its work starts:
 The header does not say what turns it on for an Apple TV, and the tvOS 27.2
 simulator reported it off. `-WBReducedResourceUsage YES` holds it on for a
 launch; the log says `System prefers reduced resource usage: on
-(-WBReducedResourceUsage)`. In the simulator (2026-11-15) with the flag,
+(held on for testing)`. In the simulator (2026-11-15) with the flag,
 two pages opened left no file in the profile's `TabSnapshots` (three
 without it), and a forced refresh (`-WBBlocklistExpiry 1`) fetched
 EasyPrivacy's new text and left the privacy group for later; the next

@@ -40,7 +40,7 @@ enum SystemResources {
         Diagnostics.log(
             .memory,
             "System prefers reduced resource usage: \(reduced ? "on" : "off")"
-                + (TestMode.reducedResourceUsage ? " (-WBReducedResourceUsage)" : ""))
+                + (TestMode.reducedResourceUsage ? " (held on for testing)" : ""))
         BlocklistLibrary.shared.resourcePreferenceChanged()
     }
 }

@@ -1,0 +1,14 @@
+// The build for other people (docs/testing.md, The distribution build): Release with every testing
+// hook compiled out. Not part of the project: scripts/xcodebuild.sh passes it with -xcconfig in place
+// of CompileCache.xcconfig when WB_DISTRIBUTION is YES (mise run build:distribution), because a
+// command-line xcconfig reaches the package targets too, and BrowserCore and BrowserRemote hold
+// hooks of their own. A build from the Xcode app never uses it.
+
+#include "CompileCache.xcconfig"
+
+// `#if DISTRIBUTION` in the app and the packages.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DISTRIBUTION
+
+// The testing flags are read only in TestMode.swift (scripts/lint/launch-flags.py) and the storage
+// probes', and TestModeDistribution.swift stands in for both with each flag's normal value.
+EXCLUDED_SOURCE_FILE_NAMES = TestMode.swift StorageProbe.swift
