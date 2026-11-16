@@ -89,6 +89,37 @@ These are choices or platform limits, not planned work:
 - Left and Right on a Settings choice row stop at the first and last
   choice; they do not wrap round.
 
+## In progress
+
+Started on 2026-11-16 while the owner picks the name and the icon, one
+branch each, merged through the gate as they finish:
+
+- **The phone loader's two transport findings** (`fix/loader-transport`):
+  per-transport tokens or a key-proving challenge, and the panel bundle
+  pinned by hash with credentials kept per TV, so the public HTTPS loader
+  can be turned on (below, after item 14). Home mode's `.local` spoofing
+  is checked too.
+- **A page can read and remove its site's hidden elements**
+  (`fix/site-rules-style`,
+  [`bugs/2026-11-16-page-sees-site-rules-style.md`](bugs/2026-11-16-page-sees-site-rules-style.md)),
+  with every other element the app puts into a page checked the same way.
+- **The renames left from the old input modes** (`refactor/input-renames`,
+  item 6). Merged first, since it touches the most files.
+- **Dark Pages on Dark Reader** (`feat/dark-reader`), first in the owner's
+  later list: the code read before it comes in, cross-origin stylesheets
+  decided, speed and memory measured. Stops with the numbers if it does not
+  pay off.
+- **Gate logs, flakes and test chores** (`chore/gate-and-flakes`): the gate
+  keeps a failing run's logs, the agent-access e2e flake, the three
+  FocusTransitions failures of the last milestone check, the screenshot
+  script's repeated adds, test page 13k's `cursor` value, and a hint that
+  ignores `-settings.showHints NO`.
+- **Translating pages on the TV, research** (`docs/translate-research`):
+  Firefox's Bergamot in the web view, Turkish and English, measured in the
+  simulator.
+
+Then a full check of main with all of them in.
+
 ## Next
 
 In this order (owner, 2026-11-07). Each step is built, checked on the
