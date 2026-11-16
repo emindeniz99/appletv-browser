@@ -280,6 +280,43 @@ tvOS 27.2 simulator on 2026-11-15 with the test server's `/agent` page
   `UpdateCheckTests/testAnEqualVersionShowsNothing` (the update check's
   agent).
 
+### Languages
+
+Settings > General has Website Language and App Language, which do not
+affect each other ([research](research/2026-11-16-language-settings.md)).
+
+- **Website Language** is what sites are told (`Accept-Language`,
+  `navigator.language` and `navigator.languages`, in pages, frames and
+  workers, private tabs too). Automatic is the TV's languages, read from the
+  global domain (`CFPreferencesCopyAppValue` with any application), because
+  the app's own `AppleLanguages` may hold App Language. At launch, before
+  WebKit starts any process, `LanguageSettings.applyAtLaunch` hands the list
+  to WebKit's C SPI `WKContextConfigurationSetOverrideLanguages`
+  (`WebsiteLanguages.swift`). WebKit gives it to every helper process it
+  starts and sends only its first language (`tr-TR,tr;q=0.9`), so the
+  setting is one language: the TV's or one of 26 (`WebsiteLanguage.choices`).
+  A running network process keeps the list it started with, so a change
+  waits for the next launch. Without the function the row is dimmed and
+  sites get the app's language; the launch line says so.
+- **App Language** is Automatic, English or Türkçe. A choice writes the
+  app's `AppleLanguages` (the standard suite), which the system reads at the
+  next launch; Automatic removes it.
+- **Quit Now** shows under the two rows while either differs from what the
+  running app uses (`Languages.needsRelaunch`): choosing what Automatic
+  already gives shows nothing. It sends the app to the Home screen through
+  UIKit's `-[UIApplication suspend]`, which runs the whole background path
+  (the tabs, bookmarks and store are saved, the crash marker is removed),
+  waits for the cookie backup at most 3 s, and ends the process
+  (`QuitToApply`). The next launch is an ordinary one. Without `suspend` the
+  row's note says how to quit from the app switcher.
+- Extensions' `i18n.getAcceptLanguages` answers what sites are told in this
+  run; `getUILanguage` the menus' language.
+- **Checked by** `LanguagesTests` (BrowserCore), `ExtensionTests`
+  (`getAcceptLanguages`) and the UI tests `LanguageTests`: `/languages`
+  (test page 16l) names the chosen website language in every request and
+  scope while Settings stays English, and the reverse through Quit Now, with
+  the tab back and no crash line after the quit.
+
 ### Idle tabs
 
 A tab nobody has looked at for five minutes gives up its web view too, as

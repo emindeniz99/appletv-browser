@@ -171,7 +171,7 @@ import Testing
         var messages: [[String: Any]] = []
     }
 
-    private func shim(background: Bool) throws -> (JSContext, Posted) {
+    private func shim(background: Bool, acceptLanguages: [String] = []) throws -> (JSContext, Posted) {
         let context = try #require(JSContext())
         let posted = Posted()
         let post: @convention(block) ([String: Any]) -> Void = { posted.messages.append($0) }
@@ -194,8 +194,23 @@ import Testing
                     messages: messages,
                     uiLanguage: "tr-TR", handlerName: "h", replyName: "r", isBackground: background,
                     isFirefoxBuild: false,
-                    isPrivateTab: false)))
+                    isPrivateTab: false, acceptLanguages: acceptLanguages)))
         return (context, posted)
+    }
+
+    /// Website Language and App Language are separate settings (docs/research/2026-11-16-language-settings.md):
+    /// an extension that asks which languages the user reads must hear what sites are told, not
+    /// the menus' language.
+    @Test("getAcceptLanguages answers the websites' language; getUILanguage the menus'")
+    func acceptLanguages() throws {
+        let (context, _) = try shim(background: false, acceptLanguages: ["en-GB", "en"])
+        context.evaluateScript("chrome.i18n.getAcceptLanguages(function (list) { window.langs = list.join(','); });")
+        #expect(context.objectForKeyedSubscript("langs").toString() == "en-GB,en")
+        #expect(context.evaluateScript("chrome.i18n.getUILanguage()").toString() == "tr-TR")
+        // A context made without the list keeps the old answer, the UI language.
+        let (old, _) = try shim(background: false)
+        old.evaluateScript("chrome.i18n.getAcceptLanguages(function (list) { window.langs = list.join(','); });")
+        #expect(old.objectForKeyedSubscript("langs").toString() == "tr-TR")
     }
 
     @Test("Synchronous parts answer without the app: getURL, getManifest, getMessage, the UI language")

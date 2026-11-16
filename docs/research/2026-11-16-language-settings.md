@@ -10,13 +10,20 @@ settings that do not affect each other:
 2. **App Language:** the language of the browser's own menus. Automatic
    follows the TV; otherwise English or Türkçe.
 
-No app code changed. This note compares the ways to do each, measures what
-a site receives under each, and recommends one.
+No app code changed for this note. It compares the ways to do each,
+measures what a site receives under each, and recommends one.
+
+**The owner's decision (2026-11-16):** option 1 below, with one website
+language rather than a list, both applied at the next launch, and a Quit
+Now button in Settings ([Quitting to apply](#quitting-to-apply) compares
+the ways to quit). Built as
+[`2026-11-16-language-settings.md`](../roadmap/done/2026-11-16-language-settings.md).
 
 **Verdict: the two can be separated completely, but only with one WebKit
 SPI**, a C function Playwright relies on. Every way without SPI is partial
 (it misses requests, or the menus follow the website language). By the
-brief that is the owner's call, so nothing is built yet. A second finding
+brief that was the owner's call, so nothing was built before the
+owner chose. A second finding
 changes the first setting: **WebKit tells sites only the first language of
 any list**, so an ordered list has no effect past its first entry.
 
@@ -218,6 +225,28 @@ Brave sends one language on purpose, as WebKit does anyway.
   test catches it.
 - Playwright's WebKit depends on this function, so upstream has a reason
   to keep it working.
+
+## Quitting to apply
+
+Both settings apply when the app opens, and tvOS has no API for an app to
+quit or relaunch itself. The ways to get there, compared after the owner
+asked for a Quit Now button:
+
+| Way | What the viewer sees | Saved | Risk |
+| --- | --- | --- | --- |
+| `-[UIApplication suspend]`, then `exit(0)` once in the background (chosen) | the app goes to the Home screen as with the TV button | everything the background path saves: tabs, bookmarks, the store's lists, the add-on copy, the cookie backup, the crash marker removed | private UIKit selector; checked with `responds(to:)`, and without it Settings shows the app switcher steps instead |
+| `exit(0)` in the foreground after saving by hand | the picture is cut off as by a crash | only what the quit code remembers to call; each new thing the background path saves would need adding here too, the lost-favourites class of bug | none in API terms |
+| The app switcher (TV button twice, swipe up) | three steps of the viewer's own | everything, as any quit | none; it is the fallback note |
+| `requestSceneSessionDestruction` | not tried: Apple documents it for closing one of several windows, and a tvOS app has one scene | — | — |
+| Relaunching itself | no tvOS API | — | — |
+
+The suspend path reuses exactly what runs when the viewer presses the TV
+button, so it cannot save less than a normal trip to the Home screen. The
+next launch is an ordinary one: On Launch decides what opens, and the
+diagnostics log has no "ended unexpectedly" line, because the crash marker
+was removed on the way out. `LanguageTests` checks both in the simulator.
+There the process ended about 2 s after Select, most of it the wait for
+the cookie backup (the diagnostics log's two `Quit Now` lines).
 
 ## Not verified
 

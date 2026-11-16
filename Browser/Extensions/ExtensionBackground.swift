@@ -119,7 +119,7 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
             id: id, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
             uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: Self.handlerName,
             replyName: library.replyName(id), isBackground: true, isFirefoxBuild: loaded.manifest.isFirefoxBuild,
-            isPrivateTab: false)
+            isPrivateTab: false, acceptLanguages: LanguageSettings.shared.acceptLanguages)
         let controller = configuration.userContentController
         controller.addUserScript(
             userScriptClass.init(source: ExtensionRuntime.shim(context), injectionTime: 0, forMainFrameOnly: true))
