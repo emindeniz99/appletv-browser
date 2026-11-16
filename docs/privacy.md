@@ -189,7 +189,7 @@ add-on whose code the file did not carry comes back held and Needs
 Reinstalling: its code may be fetched again from the record's address, but
 the file chose that address and the digests, so the code waits for the
 same question once it is here. That holds for every way a record arrives:
-a file from the phone or the TV, a copy between profiles, and iCloud
+a backup from the phone, a copy between profiles, and iCloud
 ([`storage.md`](storage.md#backup)).
 
 - Private tabs run no userscript or extension until you turn it on for that

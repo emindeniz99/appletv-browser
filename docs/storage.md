@@ -880,8 +880,9 @@ holds, and what Merge and Replace would do; nothing is written yet.
   (`AddOnRefetch`), and the address and the digests it is checked against
   both came from the file, so a match proves nothing. Once the code is in,
   the Restored Add-ons question lists it, as for one from iCloud. Every
-  way a record arrives holds it: a file from the phone or the TV, a copy
-  between profiles, and iCloud.
+  way a record arrives holds it: a backup from the phone, a copy between
+  profiles, and iCloud
+  ([bug](bugs/2026-11-16-restored-code-less-add-on-installs-silently.md)).
 - A userscript never comes back with Run Among the Page's Scripts on, in
   Merge or Replace, whatever the file says (`RestoredAddOns.arriving`): the
   switch hands the page the script's grants, and a file can be written by
