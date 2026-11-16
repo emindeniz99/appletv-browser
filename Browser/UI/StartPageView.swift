@@ -124,6 +124,26 @@ struct StartPageView: View {
                     }
                 }
             }
+            // Shelves scrolled up end at the toolbar's foot and fade out over the 40 points under
+            // it: tiles used to slide half under the toolbar and show through its glass (design
+            // review, 2026-11-16). The system's scroll edge effect would do this, but SwiftUI's
+            // (`safeAreaBar` with `scrollEdgeEffectStyle`) drew nothing here on tvOS 27.2, where the
+            // toolbar is another host's view. The mask reaches past the sides and the bottom, so a
+            // focused cell's lift and shadow are not cut there.
+            .mask {
+                // A mask reads only alpha: any opaque colour.
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: CGFloat(SpacingToken.toolbarHeight.value))
+                    LinearGradient(
+                        colors: [Theme.color(.primary).opacity(0), Theme.color(.primary)], startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: StartPageGrid.gutter)
+                    Rectangle()
+                }
+                .padding(.horizontal, -StartPageGrid.safeSide)
+                .padding(.bottom, -StartPageGrid.shelfGap)
+            }
         }
         // With the search field gone the first item is the page's own first focusable, and the
         // browser asks for this page first (`preferredFocusEnvironments`); `defaultFocus` names it.

@@ -281,7 +281,9 @@ struct FaviconView: View {
 
 /// A site on the grid (DESIGN.md, Layout): the icon at 132 points with its title under it, then
 /// the host. A cell is as wide as its column (260 on the start page); the system lifts the icon on
-/// focus. One tile for the start page and Bookmarks.
+/// focus. One tile for the start page and Bookmarks. The icon and its lines start on the cell's
+/// leading edge, so a shelf's first tile stands under the shelf's title, as the TV app aligns a
+/// shelf to its title: centred in the cell it started 64 points in (design review, 2026-11-16).
 struct SiteTile: View {
     let title: String
     let url: URL
@@ -322,7 +324,7 @@ struct SiteTile: View {
     }
 
     private var label: some View {
-        VStack(spacing: StartPageGrid.tileTitleGap) {
+        VStack(alignment: .leading, spacing: StartPageGrid.tileTitleGap) {
             FaviconView(
                 url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
                 smallIconsGiveWay: true
@@ -362,12 +364,12 @@ struct SiteTile: View {
                         .offset(x: 10, y: -10)
                 }
             }
-            VStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 // Two lines at the accessibility sizes, where one held only a few letters.
                 Text(title)
                     .font(.caption)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption2)
@@ -376,9 +378,9 @@ struct SiteTile: View {
                         .truncationMode(.middle)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

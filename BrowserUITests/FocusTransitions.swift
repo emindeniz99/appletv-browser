@@ -198,6 +198,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(tile.hasFocus, "focus did not open on the first tile")
         XCTAssertGreaterThanOrEqual(tile.frame.width, 132, "the tile is narrower than the shared 132 pt icon")
         XCTAssertLessThanOrEqual(tile.frame.width, 260 + 4, "the tile is wider than the shared 260 pt cell")
+        // The first tile stands under its section's title, on the safe area's edge: centred in its
+        // cell the icon began at x 144 (design review, 2026-11-16).
+        XCTAssertEqual(tile.frame.minX, 80, accuracy: 4, "the first tile does not start on the safe area's edge")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(ToolbarPath.waitForSidebar(app), "Back in Bookmarks did not return to the sidebar")
     }
