@@ -126,6 +126,14 @@ branch each, merged through the gate as they finish:
 
 Then a full check of main with all of them in.
 
+Queued after `fix/site-rules-style` merges (owner, 2026-11-16): compare Hide
+an Element with ready-made pickers that could be used or patched (uBlock
+Origin's picker, AdGuard Assistant, the selector generators) to see if one
+can replace ours. The pointer is a mouse to a page, so a mouse picker may
+need only an adapter. Also compared: where each puts its UI (the page's
+DOM, an extension frame or the app's own sheet), how upstream fixes would
+reach us, and the licence.
+
 ## Next
 
 In this order (owner, 2026-11-07). Each step is built, checked on the
