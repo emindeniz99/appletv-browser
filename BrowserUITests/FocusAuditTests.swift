@@ -290,3 +290,45 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 5. Up then Down comes back to the item left
+
+extension FocusAuditTests {
+    /// All Tabs: Up from the first card reaches the header; Down comes back to that card, not to
+    /// the current tab's, as a tvOS shelf remembers the item you left.
+    @MainActor
+    func testAllTabsUpThenDownReturnsToTheCardLeft() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.allTabs")
+        let cards = app.buttons.matching(identifier: "tabs.card")
+        XCTAssertTrue(cards.element(boundBy: 1).waitForExistence(timeout: 5), "All Tabs shows no second card")
+        let first = cards.element(boundBy: 0)
+        moveFocus(app, to: first)
+        XCUIRemote.shared.press(.up)
+        FocusLook.wait(app, "the header after Up from the first card", timeout: 5) { $0 != "tabs.card" }
+        XCUIRemote.shared.press(.down)
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: first)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [back], timeout: 5), .completed,
+            "Down from the header did not return to the card left: \(FocusLook.focused(app)?.label ?? "nothing")")
+    }
+
+    /// The start page: Up from the first favourite reaches the toolbar's address; Down comes back
+    /// to that favourite. It landed on the one nearest the address's middle.
+    @MainActor
+    func testStartPageUpThenDownReturnsToTheItemLeft() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.newTab")
+        expectFocus(app, on: "start.first", "the new tab's start page")
+        let label = FocusLook.focused(app)?.label ?? ""
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, on: "toolbar.address", "the address after Up from the first favourite")
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: "start.first", "the favourite left (\(label)) after Down from the address")
+    }
+}
+
