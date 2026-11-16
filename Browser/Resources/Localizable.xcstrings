@@ -8375,26 +8375,6 @@
         }
       }
     },
-    "Skip Back 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye Geri Atla"
-          }
-        }
-      }
-    },
-    "Skip Forward 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye İleri Atla"
-          }
-        }
-      }
-    },
     "Skip Intro" : {
       "localizations" : {
         "tr" : {

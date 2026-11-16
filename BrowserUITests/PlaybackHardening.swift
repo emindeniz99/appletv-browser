@@ -469,32 +469,32 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertEqual(waitForReport("skip-controls") { _ in true }?["pressed"], "intro", "Skip Intro was not pressed")
     }
 
-    // MARK: Skip buttons (C12)
+    // MARK: Skipping in the native player (C12)
 
-    /// The native player's transport bar has Skip Forward 10 Seconds, which AVKit draws beside
-    /// Subtitles: a skip someone can see and press, besides the clickpad's edge. Pressed once on a
-    /// paused video it moves it 10 s, and the page gets that position back when the player closes
-    /// (the page writes each seek's time into its title).
+    /// The native player skips with AVKit's own click on the clickpad's right edge (Right), as the
+    /// TV app does, and has no skip buttons of ours: the owner had them removed (2026-11-16), since
+    /// the edge click already skips 10 s and the TV app shows none. Right once while the video
+    /// plays moves it 10 s, and the page gets that position back when the player closes (the page
+    /// writes each seek's time into its title). It skips while playing: paused, Right only moves
+    /// AVKit's scrub preview until Select confirms it (simulator, tvOS 27.2).
     @MainActor
-    func testSkipForwardButtonMovesTheVideo() throws {
+    func testRightClickSkipsTheNativePlayer() throws {
         let app = launch(page: "/fullscreen?time=1")
         openNativePlayer(app)
         Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.right)
+        Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.playPause)
-        Thread.sleep(forTimeInterval: 1.5)
-        let forward = app.cells["Skip Forward 10 Seconds"].firstMatch
+        Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.up)
         Thread.sleep(forTimeInterval: 0.6)
-        XCTAssertTrue(forward.exists, "no Skip Forward 10 Seconds in the transport bar")
-        XCTAssertTrue(app.cells["Skip Back 10 Seconds"].firstMatch.exists, "no Skip Back 10 Seconds")
-        moveFocus(app, to: forward)
-        XCUIRemote.shared.press(.select)
-        Thread.sleep(forTimeInterval: 1)
+        let buttons = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'Skip '"))
+        XCTAssertEqual(buttons.count, 0, "the transport bar still has skip buttons")
         pressMenu(app, until: [Self.surface])
         let title = ToolbarPath.pageTitle(app)
         let seconds = title.components(separatedBy: " at ").last.flatMap { Int($0) } ?? -1
-        // Paused within about 2 s of the start, so without the skip the page would be back near 2.
-        XCTAssertTrue((10...15).contains(seconds), "the page did not get the skipped position back: \(title)")
+        // Paused about 3 s after the start, so without the skip the page would be back near 4.
+        XCTAssertTrue((11...19).contains(seconds), "the page did not get the skipped position back: \(title)")
     }
 
     // MARK: Remembered player choices (C15)

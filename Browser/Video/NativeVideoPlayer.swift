@@ -105,8 +105,6 @@ final class NativeVideoPlayer: NSObject {
     private var timeObserver: Any?
     private var subtitles: [Subtitles]
     private var selectedSubtitles: Int?
-    /// The item can seek, so the transport bar shows Skip Back and Skip Forward (C12).
-    private var skipButtonsShown = false
     /// Seconds the page's cues are shown later (negative: earlier), from the Subtitle Delay menu.
     private var subtitleDelay: Double
     private var subtitleTask: Task<Void, Never>?
@@ -230,11 +228,6 @@ final class NativeVideoPlayer: NSObject {
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
                 self.startPlayback(at: start, autoplays: autoplays)
-                // A live stream learns what it can seek in only once ready; with nothing, no buttons.
-                self.skipButtonsShown =
-                    MediaSeek.target(self.seekState(of: item), by: -MediaSeek.step) != nil
-                    || MediaSeek.target(self.seekState(of: item), by: MediaSeek.step) != nil
-                self.updateTransportBarMenus()
                 await self.applyRememberedTracks(of: item)
                 self.keepGeneratedSubtitlesOff()
                 if isResuming { self.offerStartOver() }
@@ -672,27 +665,11 @@ extension NativeVideoPlayer {
         }
     }
 
-    /// The Subtitles and Subtitle Delay menus for a video with page subtitles, then Skip Back and
-    /// Skip Forward 10 seconds once the item can seek (C12). Subtitles stays first, where Up from
-    /// the progress bar lands.
+    /// The Subtitles and Subtitle Delay menus, for a video with page subtitles; none without. No
+    /// skip buttons: a click on the clickpad's left or right edge already skips 10 s, as in Apple's
+    /// TV app, which has none (owner, 2026-11-16).
     private func updateTransportBarMenus() {
-        controller.transportBarCustomMenuItems =
-            (subtitles.isEmpty ? [] : [subtitleMenu(), subtitleDelayMenu()]) + (skipButtonsShown ? skipActions() : [])
-    }
-
-    /// AVKit's own controls first: a click on the clickpad's left or right edge already skips 10 s,
-    /// and its scrubbing stays. tvOS 27.2's AVKit has no visible skip buttons to turn on
-    /// (`skippingBehavior` and `isSkipForwardEnabled` only change what those clicks do), so these two
-    /// are transport bar items, which AVKit draws as its own buttons after Subtitles.
-    private func skipActions() -> [UIAction] {
-        [
-            UIAction(
-                title: String(localized: "Skip Back 10 Seconds"), image: UIImage(systemName: "gobackward.10")
-            ) { [weak self] _ in self?.skip(by: -MediaSeek.step) },
-            UIAction(
-                title: String(localized: "Skip Forward 10 Seconds"), image: UIImage(systemName: "goforward.10")
-            ) { [weak self] _ in self?.skip(by: MediaSeek.step) },
-        ]
+        controller.transportBarCustomMenuItems = subtitles.isEmpty ? [] : [subtitleMenu(), subtitleDelayMenu()]
     }
 
     /// Where the item stands for `MediaSeek`: its time, its duration (none while indefinite, a
