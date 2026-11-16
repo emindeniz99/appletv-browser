@@ -4,9 +4,10 @@
 //
 //  The scripts a page gets beyond the browser's base ones, decided at each main-frame
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
-//  advanced rules, the user's site CSS and hidden elements, the reading choices, userscripts,
-//  extensions' content scripts and Let Clicks Through. Each names its world;
-//  none ever runs in a world other than the one it names.
+//  advanced rules, the reading choices, userscripts, extensions' content scripts and Let Clicks
+//  Through. Each names its world; none ever runs in a world other than the one it names. The
+//  user's site CSS and hidden elements are no script: WebKit applies them as user style sheets,
+//  out of the page's DOM (`styleSheets`).
 //
 
 import BrowserCore
@@ -18,7 +19,7 @@ struct PageScript: Equatable {
         /// The page's own world.
         case page
         /// WebKit's default client world: the browser's own isolated scripts (click, fill,
-        /// sign-in), the advanced rules' CSS and the site CSS. Never a third party's code.
+        /// sign-in) and the advanced rules' CSS. Never a third party's code.
         case client
         /// A world of its own: one per userscript or extension.
         case named(String)
@@ -61,6 +62,12 @@ enum PageAddOns {
         PrivateSession.choices.rules(for: page, saved: siteRules, isPrivate: isPrivate)
     }
 
+    /// Every site's hidden elements and CSS as style sheets for a web view's pages (normal or
+    /// private), each gated by WebKit to its own site (`SiteStyleRules.styleSheets`).
+    static func styleSheets(isPrivate: Bool) -> [PageStyleSheet] {
+        SiteStyleRules.styleSheets(PrivateSession.choices.allRules(saved: siteRules, isPrivate: isPrivate))
+    }
+
     /// Hide an Element: kept in UserDefaults, or from a private tab in memory for private tabs.
     static func hide(_ rule: SiteStyleRule, isPrivate: Bool) -> SiteStyleRules.AddResult {
         guard isPrivate else { return siteRules.add(rule) }
@@ -97,9 +104,6 @@ enum PageAddOns {
             if let source = advanced.client {
                 scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
             }
-        }
-        if let source = SiteStyleRules.clientScript(rules: rules(for: page, isPrivate: isPrivate)) {
-            scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
         }
         // Reading (Settings and This Site): text size, bolder text and sticky bars, in the main frame.
         var options = reading(for: page, isPrivate: isPrivate)

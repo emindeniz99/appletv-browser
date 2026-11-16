@@ -856,6 +856,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluateIsolated(script) }
     }
 
+    /// Runs `script` in the main frame's client world and nowhere else: nil on a WebKit without
+    /// content worlds, where `evaluateIsolated(_:)` would fall back to the page's world. For a
+    /// script that carries what the user typed (Find on Page, the search screen's count), which
+    /// the page must not read by replacing what the script calls
+    /// (docs/bugs/2026-11-16-page-reads-typed-address.md).
+    func evaluateClientWorld(_ script: String) async -> String? {
+        await webView?.evaluateIsolated(script, in: nil)
+    }
+
     /// Runs one of Hide an Element's scripts (`ElementPicker`) in the main frame's client world and
     /// nowhere else. `evaluateIsolated(_:)` falls back to the page's own world in a WebKit without
     /// content worlds; there the page could write the picker's answer, so the picker gets nil

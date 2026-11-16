@@ -29,23 +29,22 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
     /// first and push the favourites down.
     @MainActor
     func test01Library() {
-        // A fresh install converts its block lists in its first minute, and four of six favourites
-        // added then were lost to the next launch's kill (2026-11-16). So each page's Share menu is
-        // read again on a later pass, and the add repeated where it did not stay.
-        var pending = Self.sites.reversed().map { home($0) }
-        for _ in 0..<3 where !pending.isEmpty {
-            pending = pending.filter { share($0, "share.addToFavorites", done: "share.removeFromFavorites") }
-        }
-        XCTAssertTrue(pending.isEmpty, "not favourites after three tries: \(pending)")
+        // Each add is written before Share says it is done (545500bc), so the next launch's kill
+        // keeps it. A second pass reads each Share menu again and fails on one that did not stay,
+        // rather than adding it again: that hid the lost favourites
+        // (docs/bugs/2026-11-16-favourites-lost-on-a-kill.md).
+        let favourites = Self.sites.reversed().map { home($0) }
+        for page in favourites { share(page, "share.addToFavorites", done: "share.removeFromFavorites") }
+        let lost = favourites.filter { share($0, "share.addToFavorites", done: "share.removeFromFavorites") }
+        XCTAssertTrue(lost.isEmpty, "favourites lost to the next launch: \(lost)")
         for (site, n) in [("garden", 1), ("kitchen", 0), ("trails", 2), ("garden", 1)] {
             launch(page: article(site, n))
             Thread.sleep(forTimeInterval: 2)
         }
-        var saved = [article("kitchen", 1), article("trails", 0), article("weather", 3)]
-        for _ in 0..<3 where !saved.isEmpty {
-            saved = saved.filter { share($0, "share.saveForLater", done: "share.removeFromSaveForLater") }
-        }
-        XCTAssertTrue(saved.isEmpty, "not saved for later after three tries: \(saved)")
+        let saved = [article("kitchen", 1), article("trails", 0), article("weather", 3)]
+        for page in saved { share(page, "share.saveForLater", done: "share.removeFromSaveForLater") }
+        let unsaved = saved.filter { share($0, "share.saveForLater", done: "share.removeFromSaveForLater") }
+        XCTAssertTrue(unsaved.isEmpty, "Save for Later lost to the next launch: \(unsaved)")
     }
 
     // MARK: Screens
@@ -67,9 +66,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
         for appearance in Self.appearances {
             let app = launch(page: home("sky"), appearance: appearance)
             ToolbarPath.openSidebar(app)
-            // The sidebar's first opening shows a hint ("Hold Select to close a tab") for a few
-            // seconds.
-            Thread.sleep(forTimeInterval: 6)
+            settle()
             shoot("toolbar-sidebar", appearance)
         }
     }
@@ -252,10 +249,10 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
     private func home(_ site: String) -> String { origin(site) + "/demo/home?site=\(site)" }
 
     /// Opens `page` and its Share menu. When the menu offers `done`, the page already has it, and
-    /// nothing is pressed; otherwise presses `action` and returns true, so a later pass checks it
-    /// stayed. Home then sends the app to the background, after the second the library waits
-    /// before it writes a change (and the favourite's icon is fetched).
+    /// nothing is pressed; otherwise presses `action` and returns true. The wait after it lets a
+    /// favourite's icon arrive before the next launch ends this one.
     @MainActor
+    @discardableResult
     private func share(_ page: String, _ action: String, done: String) -> Bool {
         let app = launch(page: page)
         ToolbarPath.raise(app)
@@ -266,9 +263,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
             return false
         }
         choose(app, action)
-        Thread.sleep(forTimeInterval: 4)
-        XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 2)
+        Thread.sleep(forTimeInterval: 3)
         return true
     }
 

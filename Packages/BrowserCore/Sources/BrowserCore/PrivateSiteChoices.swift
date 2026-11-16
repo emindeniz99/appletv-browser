@@ -108,6 +108,13 @@ public struct PrivateSiteChoices: Equatable, Sendable {
             + saved.rules(for: url).filter { !shownRules.contains($0.id) }
     }
 
+    /// Every site's rules, as `rules(for:saved:isPrivate:)` gives each page its own: in a private
+    /// tab, the elements hidden there, then the saved rules it has not shown again.
+    public func allRules(saved: SiteStyleRules, isPrivate: Bool) -> [SiteStyleRule] {
+        guard isPrivate else { return saved.rules }
+        return hiddenElements + saved.rules.filter { !shownRules.contains($0.id) }
+    }
+
     /// Hide an Element in a private tab, checked as a saved rule is.
     public mutating func hide(_ rule: SiteStyleRule) -> SiteStyleRules.AddResult {
         var list = SiteStyleRules(rules: hiddenElements)

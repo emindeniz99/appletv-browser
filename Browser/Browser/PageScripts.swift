@@ -1257,6 +1257,10 @@ enum PageScripts {
     }
 
     /// Highlights every match of `query` on the page and scrolls to the first. Returns the count.
+    /// This, `findCount`, `findStep` and `findClear` run in the client world only
+    /// (`BrowserTab.evaluateClientWorld`): the query is what the user typed, and in the page's
+    /// world the page would read it by replacing `toLowerCase`
+    /// (docs/bugs/2026-11-16-page-reads-typed-address.md).
     static func find(_ query: String) -> String {
         """
         (function(q){

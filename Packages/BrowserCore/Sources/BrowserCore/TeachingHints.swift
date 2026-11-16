@@ -43,9 +43,14 @@ public struct SeenHints: Equatable, Sendable {
         names = Set(stored ?? [])
     }
 
-    /// True the first time it is asked for `hint`, and marks it shown; false every time after.
-    public mutating func takeFirstTime(_ hint: TeachingHint) -> Bool {
-        names.insert(hint.rawValue).inserted
+    /// True the first time it is asked for `hint` with the profile's hints on, and marks it shown;
+    /// false every time after. With hints off (Settings' `settings.showHints`, which the UI tests and
+    /// the README screenshots turn off) no hint is due and none is marked, so turning them on later
+    /// still teaches each one. Every hint asks here, so none can ignore the setting: only the
+    /// first page's hint read it until 2026-11-16, and the sidebar's showed in the screenshots.
+    public mutating func takeFirstTime(_ hint: TeachingHint, hintsOn: Bool) -> Bool {
+        guard hintsOn else { return false }
+        return names.insert(hint.rawValue).inserted
     }
 
     /// What to keep in the defaults, in a stable order.

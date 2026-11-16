@@ -3932,7 +3932,7 @@ final class BrowserViewController: UIViewController {
         if address == nil, let tab = currentTab, tab.url != nil, tab.webView != nil, !isPageCovered {
             page = FindOnPage(
                 countMatches: { [weak self] words in
-                    Int(await self?.currentTab?.evaluate(PageScripts.findCount(words)) ?? "") ?? 0
+                    Int(await self?.currentTab?.evaluateClientWorld(PageScripts.findCount(words)) ?? "") ?? 0
                 },
                 find: { [weak self] words in
                     self?.dismiss(animated: true) { self?.presentFind(starting: words) }
@@ -4457,13 +4457,13 @@ final class BrowserViewController: UIViewController {
             FindBarView(
                 initialText: words,
                 onFind: { [weak self] query in
-                    Int(await self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0
+                    Int(await self?.currentTab?.evaluateClientWorld(PageScripts.find(query)) ?? "") ?? 0
                 },
                 onStep: { [weak self] delta in
-                    await self?.currentTab?.evaluate(PageScripts.findStep(delta)) ?? "0/0"
+                    await self?.currentTab?.evaluateClientWorld(PageScripts.findStep(delta)) ?? "0/0"
                 },
                 dismiss: { [weak self] in
-                    self?.currentTab?.run(PageScripts.findClear)
+                    Task { _ = await self?.currentTab?.evaluateClientWorld(PageScripts.findClear) }
                     self?.dismiss(animated: true)
                 }
             ))
@@ -4969,8 +4969,8 @@ final class BrowserViewController: UIViewController {
             SiteStyleRule(site: site, kind: .hide, text: selection.selector), isPrivate: tab.isPrivate)
         {
         case .added, .exists:
+            // The page's style sheets follow the rule at once (`BrowserWebView.applyStyleSheets`).
             stopElementPicker(in: tab)
-            Task { _ = await tab.evaluatePicker(ElementPicker.hideNow(selection.selector)) }
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(

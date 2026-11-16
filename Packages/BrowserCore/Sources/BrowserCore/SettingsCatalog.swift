@@ -118,7 +118,7 @@ public enum SettingsCatalog {
         "settings.designToolbar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designSidebar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designGlass": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
-        "settings.showHints": "Not on the Settings screen: the first page's Play/Pause hint (UI tests turn it off).",
+        "settings.showHints": "Not on the Settings screen: the one-time hints (UI tests turn them off).",
         "settings.privateBrowsing": "Webby's old switch, read once at launch and removed.",
         "settings.iCloudSync": "A removed switch, deleted at launch.",
         "settings.siteZooms": "The old per-site zoom list, read once and removed.",

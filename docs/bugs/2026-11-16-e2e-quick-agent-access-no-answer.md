@@ -26,3 +26,27 @@ Now e2e.mts prints `NOTE  relaunch: tvOS asked for no Home screen…` when
 the launch went ahead without one. The first agent-access check's detail
 now says whether the socket was still open. The next failure will tell
 the two causes apart.
+
+**Not reproduced** on 2026-11-16: ten runs of `mise run e2e:quick` in a
+row on `WB-Pool-tv2`, each on a fresh install of a Release build of main
+`a3d3b4b2`, as the merge gate runs it. `e2e.mts` passed 62 of 62 in all
+ten, at one-minute load averages from 25 to 337, and every relaunch saw
+tvOS's Home screen request before the launch (no `NOTE  relaunch:` line).
+Two of the ten `e2e-secure` runs failed other checks at loads of 69 and
+333, the load failures of
+`docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md`.
+
+So the next failure must carry its own evidence. When "with agent
+access, ui describes the screen" gets no answer, e2e.mts now prints:
+
+- the relaunch: how it went (`home`, `not running`, `no home request`),
+  when the terminate began and the launch returned, and when the request
+  went, in UTC like the app's log;
+- the app's diagnostics log since the relaunch (the last 40 lines of
+  `wb.log`): "Server listening", "App in the background", "Server
+  stopped" and what the server refused tell a stopped server from an app
+  that never answered.
+
+The gate also keeps a failed step's log now
+(`merge-logs/failed/<time>-<branch>-e2e.log`, `scripts/gate/keep-log.sh`),
+so a rerun no longer overwrites it.
