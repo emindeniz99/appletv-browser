@@ -19,6 +19,28 @@ const pair = q.get("pair") || "entr";
 const state = document.getElementById("state");
 const out = document.getElementById("out");
 const send = (o) => fetch("/result", { method: "POST", body: JSON.stringify({ run: q.get("run"), ...o }) });
+
+// JIT check: time a JS loop and a wasm loop of 1e7 iterations, best of 3.
+// With a JIT both run near 0.5 ns per iteration on recent Apple chips; an
+// interpreter takes 10 to 50 ns (2026-11-15-web-platform-support.md).
+function jitCheck() {
+  const n = 1e7;
+  const best = (fn) => {
+    let b = Infinity;
+    for (let k = 0; k < 3; k++) { const t = performance.now(); fn(); b = Math.min(b, performance.now() - t); }
+    return (b * 1e6) / n; // ns per iteration
+  };
+  const js = best(() => { let s = 0; for (let i = 0; i < n; i++) s = (s ^ i) + 1; return s; });
+  // (func (param i32) (result i32): sum of i*i for i < n), hand-assembled.
+  const bytes = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, 1, 6, 1, 0x60, 1, 0x7f, 1, 0x7f,
+    3, 2, 1, 0, 7, 5, 1, 1, 0x66, 0, 0, 0x0a, 0x21, 1, 0x1f, 1, 2, 0x7f, 3, 0x40, 0x20, 2,
+    0x20, 1, 0x20, 1, 0x6c, 0x6a, 0x21, 2, 0x20, 1, 0x41, 1, 0x6a, 0x22, 1, 0x20, 0, 0x48,
+    0x0d, 0, 0x0b, 0x20, 2, 0x0b]);
+  const f = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports.f;
+  const wasm = best(() => f(n));
+  return { jsNsPerIter: +js.toFixed(2), wasmNsPerIter: +wasm.toFixed(2), userAgent: navigator.userAgent };
+}
+if (q.get("jit") !== "0") send({ jit: jitCheck() });
 const w = engine === "bergamot"
   ? new Worker("/probe/bergamot-worker.js")
   : new Worker("/probe/opusmt-worker.mjs", { type: "module" });

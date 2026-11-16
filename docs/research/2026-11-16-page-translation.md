@@ -23,10 +23,18 @@ which one fits?
   Chrome's and Edge's built-in Translator API is not in WebKit; Apple's
   Translation framework is unavailable on tvOS. Cloud services translate
   better but send the page's text off the TV.
-- **Recommendation: build it with Bergamot**, after one measurement on the
-  Apple TV (below) confirms the speed. Runner-up: a cloud service as an
-  opt-in "better quality" mode, not as the default. See
-  [Recommendation](#recommendation).
+- **On the Apple TV the web view has no JIT, and that makes it slow.**
+  Measured on the owner's Apple TV 4K (2nd generation): a plain loop takes
+  18 to 19 ns per iteration in JavaScript and in WebAssembly, against 0.3 to
+  1 ns in the simulator, which is the speed of an interpreter. Bergamot then
+  translates 12 to 17 words a second: 2.3 to 2.5 s for the first sentence,
+  29 to 31 s for the 525-word article. It works, and the page stays usable,
+  but a screenful of text takes 10 to 20 s.
+- **Recommendation, revised after the TV run: close call, the owner
+  decides.** Either Bergamot built as native code in the app (same engine
+  and models, no JIT needed, more work; not measured), or a cloud service as
+  an opt-in mode. Bergamot in the web view as it is works today, slowly, as
+  a fallback. See [Recommendation](#recommendation).
 
 ## The options compared
 
@@ -39,7 +47,7 @@ the source is cited.
 | tr→en quality (FLORES, BLEU / COMET) | 33.2 / 86.55 | tc-big: 37.6 BLEU (model card); base: 31.6 / 87.00 | 25.9 / 79.63 | 23.9 / 78.80 | Not published | Not published | Google 42.6 / 90.19, Microsoft 42.8 / 90.07 |
 | en→tr quality | 30.2 / 87.51 | tc-big: 31.4 BLEU (model card) | 21.5 / 86.38 | 18.7 / 78.28 | Not published | Not published | Google 27.4 / 90.90, Microsoft 36.8 / 90.89 |
 | Files per direction | 21 MB, plus a 5 MB engine | 236 to 531 MB (int8 ONNX), plus a 14 MB engine | About 900 MB for all languages (int8 ONNX) | 121 to 125 MB per direction | Chrome downloads a pack on first use | Apple downloads, on the phone | None |
-| Speed (Mac CPU, simulator) | 590 to 970 words/s | Not comparable: output was nonsense | Not measured | Not measured | – | – | Network round trip |
+| Speed | 590 to 970 words/s in the simulator; 12 to 17 on the Apple TV (no JIT) | Not comparable: output was nonsense | Not measured | Not measured | – | – | Network round trip |
 | Memory | +190 to 220 MB in a web content process | 1.5 to 2.8 GB peak | Not measured | – | – | On the phone | None |
 | Privacy | Nothing leaves the TV after the model download | Same | Same | Same | Local in Chrome / Edge | Page text goes to the phone over the LAN | Page text goes to the vendor |
 | Code licence | MPL-2.0 | Apache-2.0 (transformers.js), MIT (ONNX Runtime) | Apache-2.0 / MIT | MIT | Closed (TranslateKit) | Apple's SDK | Commercial service |
@@ -311,6 +319,84 @@ To repeat: first check that the TV can load a page from the Mac
 page itself), then run the loop above. The TV was left as found: the app was
 not running before and was quit after, which closed the private tab.
 
+### Apple TV results (2026-11-16, 23:23 to 23:50)
+
+Same TV, build and private tab as above, after the Mac's network was back.
+The probe page now starts with a **JIT check**: it times a JavaScript loop
+and a hand-written WebAssembly loop of 10 million iterations, best of three,
+and reports nanoseconds per iteration. With a JIT both run under about 1 ns
+on Apple's chips; an interpreter takes 10 to 50 ns
+([`2026-11-15-web-platform-support.md`](2026-11-15-web-platform-support.md)).
+
+The LAN path still lost data (the page's reports reached the Mac 5 to 50 s
+late, and a 26 MB download took 65 s), so the main runs avoided it:
+`make-tv-probe.py` builds a `-WBPageProbe` expression that runs the same
+worker on `https://example.com` in a private tab, downloads the engine and
+models from the places the app would use (Mozilla's CDN, the glue from
+GitHub, both with `Access-Control-Allow-Origin: *`), and opens
+`https://example.org/#r=<numbers>` when done; the result stays in the
+fragment, which no server sees, and the app's diagnostics log records it
+(`Probe on example.org: …`). It was checked in the simulator first:
+
+```bash
+probe=docs/research/2026-11-16-page-translation-probe
+python3 -I $probe/make-tv-probe.py > expr.txt
+scripts/lock.sh run appletv "translation probe" 900 -- \
+  xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing \
+    --payload-url "appletvbrowser://open?url=https%3A%2F%2Fexample.com%2F%3Fpair%3Dentr" \
+    "$(scripts/bundle-id.sh)" -- -WBTestPrivate YES -WBPageProbe "$(cat expr.txt)"
+WB_ATV_UDID=<apple-tv-udid> scripts/device/log.sh | grep "Probe on example"
+```
+
+As written, the lock covers only the launch. Put the launch and a wait
+for the `example.org` line (about 90 s per direction) in one `bash -c`
+under the lock, as the loop for the table above did.
+
+| | en→tr, LAN page (http, by IP) | en→tr, example.com (https) | tr→en, example.com (https) | Simulator, same check |
+|---|---|---|---|---|
+| Web content process | `WebContent.EnhancedSecurity` | `WebContent` | `WebContent` | `WebContent` |
+| JS loop, ns per iteration | 19.0 | 19.3 | 19.1 | 0.6 to 1.0 |
+| Wasm loop, ns per iteration | 18.9 | 19.1 | 18.0 | 0.3 |
+| Download, 26 MB | 65 s (the Mac, over the LAN) | 0.7 s (CDN) | 1.6 s (CDN) | – |
+| Engine start | 116 ms | 69 ms | 96 ms | 18 to 60 ms |
+| Model load | 763 ms | 720 ms | 727 ms | 58 to 90 ms |
+| First sentence | 2,470 ms | 2,426 ms | 2,339 ms | 119 to 147 ms |
+| A later sentence | 2,331 ms | 2,287 ms | 2,270 ms | 49 to 61 ms |
+| Paragraph with markup | 781 ms | 781 ms | 768 ms | 16 to 19 ms |
+| Article, a paragraph at a time | 30.9 s (525 words) | 31.0 s (525 words) | 29.2 s (363 words) | 0.46 to 0.62 s |
+| Words per second | 17 | 17 | 12 | 590 to 970 |
+| Article in one batch | 38.2 s | 38.3 s | 41.4 s | 0.58 to 0.67 s |
+
+The en→tr translations matched the simulator's word for word (first
+sentence and markup paragraph of the LAN run compared).
+
+- **No JIT, in either process.** 19 ns per iteration is the interpreter.
+  An A12 is slower than the Mac per core, but by a small factor, not 20 to
+  60 times. The LAN page (plain http, an IP address) ran in WebKit's
+  `EnhancedSecurity` process and the https page in the normal one; both were
+  equally slow, so the hardened process is not the cause. The web content
+  process on this tvOS does not get a JIT, as far as these pages show.
+- **Memory:** Instruments gave one sample before its recording stopped
+  again (after 1.2 s, as in the first attempt): the web content process at
+  216 to 225 MiB physical footprint, 13 s into the en→tr run, at 99.6% CPU
+  while translating. That matches the simulator (peaks 269 to 304 MB with
+  the page). A full curve was not recorded.
+- **The screen saver stops a run.** The fifth run (en→tr again) started at
+  23:42:53; the TV's screen saver came on a second later (the app logged its
+  privacy cover, and a screenshot showed the aerial), the app went to the
+  background and the run never finished. Runs longer than a minute or so
+  need the screen saver off or a key press. A real translation of a long
+  page would stop the same way if the screen saver starts; it starts only
+  after the remote is left alone, so a reader is unlikely to hit it.
+- **One run was outside the lock.** The single LAN launch held the lock
+  only from 23:28:51 to 23:28:52, while it started the app; the page then
+  ran until about 23:35 with the lock free. No one else took the lock
+  meanwhile (`devlock log appletv`). The first loop at 23:23 failed to
+  launch while an Instruments recording of all processes was starting; the
+  later loop started Instruments only after the launch.
+- The TV was left as found: the app was not running at 23:23 and was quit
+  at 23:50, which closed the private tab. No setting was changed.
+
 ## 4. Where models live, and privacy
 
 - **Bundle Turkish, fetch the rest.** The owner reads Turkish and English,
@@ -388,8 +474,38 @@ not running before and was quit after, which closed the private tab.
 
 ## Recommendation
 
-**Build it with Bergamot**, if the TV measurement shows the JIT on (words
-per second above about 100).
+Revised after the Apple TV run. The web view on the TV has no JIT, so
+Bergamot in WebAssembly runs at 12 to 17 words a second: the first sentence
+in about 2.4 s, a screenful of text in 10 to 20 s, a 525-word article in
+31 s. It works and the page stays usable (the engine has its own worker),
+but it is slow enough that the owner would wait on every page. That makes
+it a **close call between two options, and the owner decides**:
+
+**A. Bergamot as native code in the app.** The same engine and the same
+21 MB models, compiled from `bergamot-translator` (C++, MPL-2.0, on
+Marian, MIT) into the app instead of into wasm, so no JIT is needed.
+Upstream builds natively on Arm (translateLocally ships a macOS build; on
+macOS it uses Apple's Accelerate, which tvOS has; Arm needs a `ruy` build
+fix script). Not tried for tvOS and not measured: native code on the A12
+should run at roughly the simulator's wasm speed or better, tens of times
+the TV's wasm speed, but that is an estimate. Cost: a C++ build of
+bergamot-translator and Marian for tvOS (CMake into an Xcode target or an
+XCFramework), a small Swift bridge, then the same page walker, language
+detection and models as below. About three weeks, the first week of it
+the build, which may fail; the app grows by the engine's native code
+(a few MB, not measured) plus the models. Its source files are MPL-2.0
+like the wasm path, so the same notice rules apply.
+
+**B. A cloud service, opt-in.** Fast on any TV and better for Turkish
+(about 3.5 COMET points), but every translated page's text goes to Google,
+Microsoft or DeepL, it needs an account and a key in the app, costs money
+past the free allowance, and fails offline. It fits as a per-page choice
+the owner turns on, never in private tabs unless the owner allows it.
+
+**Bergamot in the web view, as measured, is the fallback**: everything in
+it except the engine host is shared with A (walker, language detection,
+models, menu), so it can be built first and swapped for the native engine
+later. Its plan:
 
 1. Engine host: a hidden web view loading a `translations://` page through
    a scheme handler, serving the wasm, the glue and the models, with the
@@ -404,14 +520,12 @@ per second above about 100).
    ("Translate to Türkçe" / "to English"), and tests. About 2 days.
 
 In all about two weeks, 49 MB of app size for Turkish ↔ English, and about
-200 MB of memory while a page is translated.
+200 to 225 MB of memory while a page is translated (225 MiB measured on the
+TV).
 
-**Runner-up: a cloud service, opt-in.** It is clearly better for Turkish
-(about 3.5 COMET points), but it sends every page's text to a company, needs
-a paid account and a key in the app, and fails offline. It fits as a
-per-page "better translation" choice the owner turns on, not as the
-default. If the TV turns out to have no JIT for the web view, it is the only
-practical option, and the choice is then between it and waiting.
+My lean, if the owner wants one: try A's build for a few days first (it
+keeps everything on the TV, which the cloud cannot), with B as the answer
+if the native build does not work on tvOS.
 
 Neither Apple's framework through the phone nor OPUS-MT is close: the first
 needs a second app and a phone at hand, the second does not fit in the TV's
@@ -419,9 +533,10 @@ memory.
 
 ## Not measured
 
-- Speed and memory on the Apple TV, and whether its web content process has
-  a JIT (the command is above; the first attempt failed on the Mac's
-  network, see above).
+- A full memory curve on the Apple TV: Instruments stopped after about a
+  second each time; one sample (225 MiB) was taken.
+- Bergamot as native code, on the TV or anywhere: the speed of option A is
+  an estimate.
 - OPUS-MT's quality and speed in a working setup: all three ONNX ports gave
   nonsense, in WebKit and in Chromium.
 - Apple Translation's and Chrome's on-device quality for Turkish (nothing
@@ -445,6 +560,9 @@ memory.
   `firefox-ios/Client/Assets/CC_Script/` (`bergamot-translator.js`,
   `translations-engine.worker.js`, `translations-document.sys.mjs`,
   `TranslationsHelpers.mjs`), `ASTranslationModelsFetcher.swift`.
+- `XapaJIaMnu/translateLocally` README (native builds of bergamot-translator,
+  Accelerate on macOS, the Arm `ruy` fix); browser.mt "Bergamot C++
+  Library" docs (native build flags).
 - Firefox source docs, "Translations" overview (pivoting through English,
   platforms); `toolkit/components/translations/bergamot-translator/moz.yaml`
   (upstream `mozilla/translations`, v0.6.0, MPL-2.0).
