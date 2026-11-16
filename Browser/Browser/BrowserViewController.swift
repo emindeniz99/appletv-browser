@@ -1101,6 +1101,11 @@ final class BrowserViewController: UIViewController {
                 onAllow: { [weak self] in
                     guard let self, let tab = self.currentTab else { return }
                     self.allowBlockedSite(in: tab)
+                },
+                onUp: { [weak self] in
+                    guard let self, self.presentedViewController == nil, !self.toolbar.state.isExpanded else { return }
+                    PressLog.note("Up on the error screen: the toolbar")
+                    self.applyToolbar(self.toolbar.handle(.upAtTop, now: CACurrentMediaTime()))
                 }))
     }
 

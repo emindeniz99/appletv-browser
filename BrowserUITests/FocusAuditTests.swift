@@ -382,3 +382,18 @@ extension FocusAuditTests {
     }
 }
 
+// MARK: 6c. The error screen: Up raises the toolbar
+
+extension FocusAuditTests {
+    /// The error screen: Up from Reload raises the toolbar, as Up at a page's top does. It did
+    /// nothing.
+    @MainActor
+    func testErrorScreenUpRaisesTheToolbar() {
+        // Nothing listens on this port of the Mac: the load fails with "cannot connect".
+        let app = launch(page: nil, arguments: ["-WBOpenURL", "http://127.0.0.1:8399/"])
+        expectFocus(app, on: "error.reload", "the error screen's Reload", timeout: 15)
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, on: "toolbar.address", "the toolbar after Up from Reload")
+    }
+}
+
