@@ -252,10 +252,11 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// The first time All Tabs opens, a hint teaches the hold; the launch argument clears the memory
-    /// of it (`-hints.seen ""`), so a fresh simulator and a used one see the same.
+    /// of it (`-hints.seen ""`), so a fresh simulator and a used one see the same. Hints on: with them
+    /// off no hint shows (SidebarTests.testTeachesTheHoldOnlyWithHintsOn).
     @MainActor
     func testAllTabsTeachesTheHold() {
-        let app = launch(page: "/find", arguments: ["-hints.seen", ""])
+        let app = launch(page: "/find", hints: true, arguments: ["-hints.seen", ""])
         openAllTabs(app)
         let hint = app.descendants(matching: .any)["hint.toast"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "All Tabs did not teach Hold Select to close a tab")
