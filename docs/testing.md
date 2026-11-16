@@ -1633,6 +1633,36 @@ default one turned it around. WebKit's
 `_nowPlayingMediaTitleAndArtist:` answered an empty title in every case
 on tvOS, so it cannot stand in for this log.
 
+## Media commands
+
+Siri cannot be driven in the simulator, but the MediaRemote commands it
+and Control Center send can. `scripts/sim/media-command.py` builds
+`scripts/sim/media-command.c` for the tvOS simulator (once, into
+`build/media-command/`) and runs it there with `simctl spawn`. The
+command goes to WebKit's Now Playing player, the one a page's media
+publishes; `--now-playing` sends it to whatever `mediaremoted` takes as
+the now playing app, as a sender that names no player does. `commands`
+lists what WebKit's player last told `mediaremoted` it supports:
+
+```bash
+/usr/bin/python3 -I scripts/sim/media-command.py --sim <sim-udid> skip-forward 30
+/usr/bin/python3 -I scripts/sim/media-command.py --sim <sim-udid> skip-backward 10
+/usr/bin/python3 -I scripts/sim/media-command.py --sim <sim-udid> seek 300
+/usr/bin/python3 -I scripts/sim/media-command.py --sim <sim-udid> play
+/usr/bin/python3 -I scripts/sim/media-command.py --sim <sim-udid> commands
+```
+
+`/audio?autoplay=1&seeks=1` reports each seek to the test server's log
+(`/beacon?audio=seeked&t=…`) besides its position every 2 s. Two traps:
+`mediaremoted` drops a command from a sender without
+`com.apple.mediaremote.send-commands`, which the script embeds as the
+simulator's simulated entitlements (a signature that carries it makes
+`simctl spawn` refuse the binary); and `simctl launch
+--terminate-running-process` leaves tvOS's Home screen over the app, so
+the page runs in the background ([`relaunch.mts`](../scripts/sim/relaunch.mts)).
+Terminate, wait a few seconds, then launch. What the commands do:
+[`engine.md`](engine.md#siris-skip-and-seek-over-page-media).
+
 ## Profile tests in the simulator
 
 `BrowserUITests/ProfileTests` opens profiles with `-WBProfile` and through
