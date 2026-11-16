@@ -421,8 +421,12 @@ struct BookmarksView: View {
             columns: StartPageGrid.columns(.siteTile, typeSize).count,
             title: { id in library.bookmarks.first { $0.id == id }?.tileTitle ?? "" },
             place: { id, place in
-                _ = favorites ? library.moveFavorite(id, to: place) : library.moveBookmark(id, to: place)
-            })
+                _ =
+                    favorites
+                    ? library.moveFavorite(id, to: place, carrying: true)
+                    : library.moveBookmark(id, to: place, carrying: true)
+            },
+            dropped: { library.dropped() })
     }
 
     /// A titled grid of bookmarks; nothing when there are none.

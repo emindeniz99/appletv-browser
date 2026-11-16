@@ -67,7 +67,10 @@ final class LibraryStore {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: BrowserStore
-    @ObservationIgnored private var saveWorkItem: DispatchWorkItem?
+    /// What follows a write a quiet second later (`followUp`).
+    @ObservationIgnored private var followUpItem: DispatchWorkItem?
+    /// The write of Move's steps not yet dropped (`writeMove`).
+    @ObservationIgnored private var carriedWrite: DispatchWorkItem?
     /// The bookmarks as last written: what a refused write goes back to.
     @ObservationIgnored private var stored: [Bookmark] = []
 
@@ -114,21 +117,21 @@ final class LibraryStore {
         return bookmarks.contains { $0.url.normalizedForComparison == url.normalizedForComparison }
     }
 
-    enum BookmarkChange { case added, removed, full }
+    /// `notSaved`: the keep suite refused the write, the list is as stored, and its `writeRefused`
+    /// made the TV say it could not save, so the caller says nothing more.
+    enum BookmarkChange { case added, removed, full, notSaved }
 
     /// Adds the page as a favourite, or removes it when it is one. A new bookmark is refused
     /// once the list has used its share of the defaults budget (`DefaultsBudget.bookmarks`).
     func toggleBookmark(title: String, url: URL) -> BookmarkChange {
         if let index = bookmarks.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
             bookmarks.remove(at: index)
-            scheduleSave()
-            return .removed
+            return commit() ? .removed : .notSaved
         }
         let bookmark = Bookmark(title: title.isEmpty ? URLResolver.displayHost(url) : title, url: url, isFavorite: true)
         guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
         bookmarks.insert(bookmark, at: 0)
-        scheduleSave()
-        return .added
+        return commit() ? .added : .notSaved
     }
 
     /// Adds the page as a bookmark that is not a favourite (Share's Add Bookmark); nothing when it is
@@ -139,14 +142,13 @@ final class LibraryStore {
             title: title.isEmpty ? URLResolver.displayHost(url) : title, url: url, isFavorite: false)
         guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
         bookmarks.insert(bookmark, at: 0)
-        scheduleSave()
-        return .added
+        return commit() ? .added : .notSaved
     }
 
     func toggleFavorite(_ bookmark: Bookmark) {
         guard let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else { return }
         bookmarks[index].isFavorite.toggle()
-        scheduleSave()
+        commit()
     }
 
     /// Gives `icon` to every bookmark on `page`'s origin (`FavoriteIcon.applies`). Returns false
@@ -161,30 +163,52 @@ final class LibraryStore {
         guard changed != bookmarks else { return true }
         guard DefaultsBudget.fits(changed, in: DefaultsBudget.bookmarks) else { return false }
         bookmarks = changed
-        scheduleSave()
-        return true
+        return commit()
     }
 
     func remove(_ bookmark: Bookmark) {
         bookmarks.removeAll { $0.id == bookmark.id }
-        scheduleSave()
+        commit()
     }
 
     /// Moves a bookmark that is not a favourite to place `to` among those (Bookmarks' own section);
     /// the favourites keep their places (`FavoriteOrder`). False when it is gone or a favourite.
-    func moveBookmark(_ id: UUID, to place: Int) -> Bool {
+    /// `carrying`: a step of the TV's Move, written when the tile is dropped (`dropped`).
+    func moveBookmark(_ id: UUID, to place: Int, carrying: Bool = false) -> Bool {
         guard let moved = FavoriteOrder.moved(bookmarks, isFavorite: { !$0.isFavorite }, id: id, to: place) else {
             return false
         }
         bookmarks = moved
-        scheduleSave()
+        writeMove(carrying: carrying)
         return true
+    }
+
+    /// A move is written at once, as every change is, except a step of the TV's Move: each step
+    /// would compress the whole list again (50 ms for 1,500 bookmarks, 480 ms for 10,000 on a Mac,
+    /// 2026-11-16), and the move is done only when the tile is dropped. The steps are then written
+    /// by `dropped`, or a quiet second after the last one if no drop comes, and when the app
+    /// leaves the front (`saveNow`).
+    private func writeMove(carrying: Bool) {
+        guard carrying else {
+            commit()
+            return
+        }
+        carriedWrite?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.dropped() }
+        carriedWrite = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: item)
+    }
+
+    /// Move dropped its tile (`TileCarry`): the steps it carried are written now.
+    func dropped() {
+        guard carriedWrite != nil else { return }
+        commit()
     }
 
     // MARK: From the phone (PhoneBookmarks)
 
-    enum FavoriteAdd { case added, madeFavorite, exists, full }
-    enum FavoriteChange { case done, gone, full }
+    enum FavoriteAdd { case added, madeFavorite, exists, full, notSaved }
+    enum FavoriteChange { case done, gone, full, notSaved }
 
     /// The page as a favourite, put first as the TV's own Favorite does: a new bookmark, or the
     /// page's bookmark marked as a favourite. Refused past the bookmarks' share.
@@ -192,14 +216,12 @@ final class LibraryStore {
         if let index = bookmarks.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
             guard !bookmarks[index].isFavorite else { return .exists }
             bookmarks[index].isFavorite = true
-            scheduleSave()
-            return .madeFavorite
+            return commit() ? .madeFavorite : .notSaved
         }
         let bookmark = Bookmark(title: BookmarkFile.cleanTitle(title, url: url), url: url, isFavorite: true)
         guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
         bookmarks.insert(bookmark, at: 0)
-        scheduleSave()
-        return .added
+        return commit() ? .added : .notSaved
     }
 
     /// A favourite's new title. The tile showed the site's short name over the title; it shows
@@ -215,17 +237,17 @@ final class LibraryStore {
             return .full
         }
         bookmarks = changed
-        scheduleSave()
-        return .done
+        return commit() ? .done : .notSaved
     }
 
     /// Moves a favourite to place `to` among the favourites (`FavoriteOrder`); false when it is gone.
-    func moveFavorite(_ id: UUID, to place: Int) -> Bool {
+    /// `carrying`: a step of the TV's Move, written when the tile is dropped (`dropped`).
+    func moveFavorite(_ id: UUID, to place: Int, carrying: Bool = false) -> Bool {
         guard let moved = FavoriteOrder.moved(bookmarks, isFavorite: \.isFavorite, id: id, to: place) else {
             return false
         }
         bookmarks = moved
-        scheduleSave()
+        writeMove(carrying: carrying)
         return true
     }
 
@@ -233,7 +255,7 @@ final class LibraryStore {
     func deleteFavorite(_ id: UUID) -> Bool {
         guard bookmarks.contains(where: { $0.id == id && $0.isFavorite }) else { return false }
         bookmarks.removeAll { $0.id == id }
-        scheduleSave()
+        commit()
         return true
     }
 
@@ -441,20 +463,36 @@ final class LibraryStore {
 
     // MARK: Persistence
 
-    private func scheduleSave() {
-        saveWorkItem?.cancel()
-        let item = DispatchWorkItem { [weak self] in self?.saveNow() }
-        saveWorkItem = item
+    /// Writes the bookmarks at once, before the caller reports the change: a kill right after
+    /// (tvOS ending the app in the background, a crash, a test's relaunch) must not take a bookmark
+    /// the TV said was added, as Safari writes one at once. They waited a second here until
+    /// 2026-11-16, longer while the main thread was busy, and a kill in that second lost them
+    /// (docs/bugs/2026-11-16-favourites-lost-on-a-kill.md). What only follows the bookmarks waits a
+    /// quiet second (`followUp`), so a Move's steps do not redo it at each step. False when the
+    /// keep suite refused the write: the list is then as stored.
+    @discardableResult
+    private func commit() -> Bool {
+        guard write() else { return false }
+        followUpItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.followUp() }
+        followUpItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: item)
+        return true
     }
 
-    /// Writes the bookmarks now. False when the keep suite refused them (its cap, or a stored list
-    /// this build cannot read): the list then goes back to what is stored, and the suite's
-    /// `writeRefused` makes the TV say it could not save.
+    /// Writes the bookmarks now, and what follows them. False when the keep suite refused them (its
+    /// cap, or a stored list this build cannot read): the list then goes back to what is stored,
+    /// and the suite's `writeRefused` makes the TV say it could not save.
     @discardableResult
     func saveNow() -> Bool {
-        saveWorkItem?.cancel()
-        saveWorkItem = nil
+        guard write() else { return false }
+        followUp()
+        return true
+    }
+
+    private func write() -> Bool {
+        carriedWrite?.cancel()
+        carriedWrite = nil
         // Bookmarks are written whole: a new one is refused at the budget (`toggleBookmark`),
         // and none the user saved is ever dropped, even from a list an older build let grow.
         // History is saved by the store as it changes.
@@ -464,11 +502,16 @@ final class LibraryStore {
             return false
         }
         stored = bookmarks
+        return true
+    }
+
+    private func followUp() {
+        followUpItem?.cancel()
+        followUpItem = nil
         // Icon files of removed favourites, or replaced icons, go with them.
         FavoriteIconStore.shared.prune(keeping: Set(bookmarks.compactMap(\.icon?.file)))
         // Siri listens for favourites' names (`FavoriteEntity`) and must learn changed ones.
         BrowserShortcuts.updateAppShortcutParameters()
-        return true
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data?) -> T? {

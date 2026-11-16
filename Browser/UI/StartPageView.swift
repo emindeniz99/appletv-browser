@@ -203,7 +203,8 @@ struct StartPageView: View {
             ids: { library.favorites.prefix(limit).map(\.id) },
             columns: StartPageGrid.columns(.siteTile, typeSize).count,
             title: { id in library.favorites.first { $0.id == id }?.tileTitle ?? "" },
-            place: { id, place in _ = library.moveFavorite(id, to: place) })
+            place: { id, place in _ = library.moveFavorite(id, to: place, carrying: true) },
+            dropped: { library.dropped() })
     }
 
     private var favoritesShelf: some View {

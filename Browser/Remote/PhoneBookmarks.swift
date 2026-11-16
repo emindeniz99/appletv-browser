@@ -55,12 +55,15 @@ final class PhoneBookmarks {
             case .added, .madeFavorite: return BookmarkNotice.added
             case .exists: return BookmarkNotice.exists
             case .full: return BookmarkNotice.full
+            // The TV says it could not save, as for the Library's batch edits (`apply`).
+            case .notSaved: return nil
             }
         case .rename(let id, let title):
             switch library.renameFavorite(id, to: title) {
             case .done: return nil
             case .gone: return "favorite-gone"
             case .full: return BookmarkNotice.full
+            case .notSaved: return nil
             }
         case .move(let id, let place):
             return library.moveFavorite(id, to: place) ? nil : "favorite-gone"

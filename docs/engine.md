@@ -1126,12 +1126,16 @@ reaches and `TileJiggle` how a tile shakes, both tested there.
   (`TileCarry.focusRequests`). The start page's first-item binding stays on
   the favourite that was first when the page showed: bound to whichever tile
   was first, it pulled focus onto the tile a step had just put there.
-- **Each step is written.** `LibraryStore.moveFavorite` (the favourites'
-  places among the bookmarks, `FavoriteOrder`) or `moveBookmark` (the other
-  bookmarks' places) writes the new order, so the others slide to their places
-  under the step's animation, the save goes to the keep suite a second later
-  with the rest of the profile's iCloud copy, and the phone's Library sees it.
-  Back therefore has nothing to undo: it drops the tile where it is.
+- **Each step moves the bookmarks; the drop writes them.**
+  `LibraryStore.moveFavorite` (the favourites' places among the bookmarks,
+  `FavoriteOrder`) or `moveBookmark` (the other bookmarks' places) puts the
+  new order in memory, so the others slide to their places under the step's
+  animation and the phone's Library sees it. Dropping the tile writes it to
+  the keep suite (`LibraryStore.dropped`), and so does a second without a
+  step or the app leaving the front; the profile's iCloud copy follows the
+  write. A step does not write: each write compresses the whole list again
+  ([`storage.md`](storage.md#the-keep-suites-shares)). Back therefore has
+  nothing to undo: it drops the tile where it is.
 - **The jiggle** is the carried tile's alone, as on tvOS (owner, 2026-11-15;
   the whole grid jiggled at first): a `TimelineView` in the tile, paused
   unless it is lifted and under Reduce Motion. Nothing is published for

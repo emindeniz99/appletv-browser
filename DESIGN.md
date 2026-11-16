@@ -1209,8 +1209,8 @@ ROADMAP's Later list.
   keeps an app where it was carried and as the sidebar's Move does;
   nothing puts it back. Play/Pause
   does nothing special: focus goes to the toolbar and the tile stays
-  where it was. Each step is saved, so iCloud and the phone see the new
-  order.
+  where it was. The new order is saved when the tile is dropped, so
+  iCloud and the phone see it.
 - **Only the carried tile jiggles**, as on tvOS, where Apple's guide
   says the app being moved jiggles (owner, 2026-11-15): about 1° either
   way and a 0.5 pt shake, twice a second. tvOS publishes no numbers
