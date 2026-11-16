@@ -827,19 +827,8 @@ extension ReaderTheme {
         case .automatic: String(localized: "Automatic")
         case .light: String(localized: "Light")
         case .sepia: String(localized: "Sepia")
-        case .grey: String(localized: "Grey")
+        case .grey: String(localized: "Gray", comment: "A Reader theme: light text on dark gray")
         case .dark: String(localized: "Dark")
-        }
-    }
-
-    /// Automatic's symbol is the half-filled circle tvOS draws for Appearance's Automatic, as Dark's is.
-    var systemImage: String {
-        switch self {
-        case .automatic: "circle.lefthalf.filled"
-        case .light: "sun.max"
-        case .sepia: "book"
-        case .grey: "cloud"
-        case .dark: "moon.fill"
         }
     }
 }

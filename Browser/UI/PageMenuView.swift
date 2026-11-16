@@ -388,6 +388,10 @@ struct PageMenuView: View {
 
     private func zoomButton(_ action: BrowserAction, _ systemImage: String, label: LocalizedStringKey) -> some View {
         let step = action == .zoomIn ? 1 : -1
+        let isAvailable =
+            state.isReaderActive
+            ? ReaderTextSize.step(from: state.readerTextSize, direction: step) != nil
+            : ZoomSteps.step(from: state.zoom.zoom, direction: step) != nil
         return Button {
             onAction(action)
         } label: {
@@ -396,12 +400,8 @@ struct PageMenuView: View {
                 .frame(width: 120)
                 .frame(minHeight: SpacingToken.rowHeight.value)
         }
-        .buttonStyle(PageMenuRowStyle())
-        .disabled(
-            state.isReaderActive
-                ? ReaderTextSize.step(from: state.readerTextSize, direction: step) == nil
-                : ZoomSteps.step(from: state.zoom.zoom, direction: step) == nil
-        )
+        .buttonStyle(PageMenuRowStyle(isAvailable: isAvailable))
+        .disabled(!isAvailable)
         .focused($focus, equals: .action(action))
         .accessibilityLabel(label)
         .accessibilityIdentifier("page.\(action.identifier)")
@@ -498,13 +498,16 @@ struct PageMenuView: View {
         case .readerTheme:
             // Automatic names what it gives: Dark with Dark Pages or the Apple TV in Dark, else Light.
             ForEach(ReaderTheme.allCases, id: \.self) { theme in
+                // A look is shown by its own colour, as Safari's Reader shows its themes; Automatic
+                // keeps the half-filled circle tvOS draws for Appearance's Automatic.
                 row(
                     .readerTheme(theme),
                     LocalizedStringKey(
                         theme == .automatic
                             ? String(localized: "Automatic (\(state.readerThemeShown.localizedName))")
                             : theme.localizedName),
-                    theme.systemImage, isOn: theme == state.readerTheme)
+                    "circle.lefthalf.filled", isOn: theme == state.readerTheme,
+                    swatch: theme == .automatic ? nil : theme.palette.background.color)
             }
             submenuNote(
                 state.isPrivate
@@ -538,14 +541,14 @@ struct PageMenuView: View {
 
     private func row(
         _ action: BrowserAction, _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil,
-        subtitle: String? = nil, isEnabled: Bool = true, disclosure: Bool = false
+        subtitle: String? = nil, isEnabled: Bool = true, disclosure: Bool = false, swatch: Color? = nil
     ) -> some View {
         Button {
             onAction(action)
         } label: {
-            rowLabel(title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure)
+            rowLabel(title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure, swatch: swatch)
         }
-        .buttonStyle(PageMenuRowStyle())
+        .buttonStyle(PageMenuRowStyle(isAvailable: isEnabled))
         .disabled(!isEnabled)
         .focused($focus, equals: .action(action))
         .accessibilityValue(
@@ -557,7 +560,7 @@ struct PageMenuView: View {
 
     private func rowLabel(
         _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil, value: String? = nil,
-        subtitle: String? = nil, disclosure: Bool = false
+        subtitle: String? = nil, disclosure: Bool = false, swatch: Color? = nil
     ) -> some View {
         // As tvOS 27's own menus draw a row: a checkmark column, the symbol, the name, and a
         // chevron for a row that opens more (probe, docs/engine.md, The page menu).
@@ -567,10 +570,14 @@ struct PageMenuView: View {
                 .opacity(isOn == true ? 1 : 0)
                 .frame(width: checkColumn)
                 .accessibilityHidden(true)
-            Image(systemName: systemImage)
-                .font(.body)
-                .frame(width: symbolColumn)
-                .accessibilityHidden(true)
+            if let swatch {
+                ColorDot(color: swatch).frame(width: symbolColumn)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.body)
+                    .frame(width: symbolColumn)
+                    .accessibilityHidden(true)
+            }
             // A count goes under the name, as a system menu's subtitle: beside it, a long name
             // (Turkish) was cut short. At the accessibility sizes a value goes there too.
             VStack(alignment: .leading, spacing: 0) {
@@ -613,14 +620,19 @@ struct PageMenuView: View {
 struct PageMenuRowStyle: ButtonStyle {
     /// The row's choices are open beside the menu.
     var isOpen = false
+    /// False for a row that does not apply here (Find while Reader shows). Behind an open submenu
+    /// every row is disabled, so the row says itself whether it is dimmed: there the rows Reader
+    /// dims were drawn as available (design review, 2026-11-16).
+    var isAvailable = true
 
     func makeBody(configuration: Configuration) -> some View {
-        RowBody(configuration: configuration, isOpen: isOpen)
+        RowBody(configuration: configuration, isOpen: isOpen, isAvailable: isAvailable)
     }
 
     private struct RowBody: View {
         let configuration: ButtonStyleConfiguration
         let isOpen: Bool
+        let isAvailable: Bool
         @Environment(\.isFocused) private var isFocused
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.pageMenuBehindSubmenu) private var isBehindSubmenu
@@ -634,8 +646,8 @@ struct PageMenuRowStyle: ButtonStyle {
                     Capsule().fill(Theme.color(.hairlineContrast)).opacity(isOpen && !isFocused ? 0.4 : 0)
                 }
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
-                // Behind an open submenu the rows take no focus but keep their look.
-                .opacity(isEnabled || isBehindSubmenu ? 1 : FocusToken.disabledOpacity.value)
+                // Behind an open submenu the rows take no focus but keep their look, dimmed or not.
+                .opacity(isAvailable && (isEnabled || isBehindSubmenu) ? 1 : FocusToken.disabledOpacity.value)
                 .animation(.easeOut(duration: 0.12), value: isFocused)
                 .contentShape(Capsule())
         }

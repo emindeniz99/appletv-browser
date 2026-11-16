@@ -462,7 +462,7 @@ final class BrowserWebView: UIView {
     /// How this view draws a page zoom (`ZoomStyle`): reflow where WebKit has its view scale,
     /// else CSS zoom. `-WBScaleZoom YES` forces CSS zoom, for testing the fallback.
     let zoomStyle = ZoomStyle.style(
-        hasViewScale: WebKitRuntime.hasViewScale, forceScale: LaunchArguments.current.bool("WBScaleZoom"))
+        hasViewScale: WebKitRuntime.hasViewScale, forceScale: TestMode.scaleZoom)
 
     /// WebKit's view scale (`ZoomStyle.reflow`): the page lays out for the viewport over it and is
     /// drawn at it. Stays on the view across loads. 1 and unchanged under `ZoomStyle.scale`.
@@ -563,7 +563,7 @@ final class BrowserWebView: UIView {
     /// players in frames from another origin keep playing. The `WBScriptMediaPause` launch
     /// argument takes the script path on a WebKit that has the call, for testing.
     func pauseAllMedia() {
-        if let pause = engine.pauseAllMediaPlayback, !LaunchArguments.current.bool("WBScriptMediaPause") {
+        if let pause = engine.pauseAllMediaPlayback, !TestMode.scriptMediaPause {
             pause(nil)
         } else {
             Task {

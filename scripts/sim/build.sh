@@ -12,7 +12,7 @@ derived="$work/DerivedData/$(basename "$root")"
 [ $# -ge 1 ] || { echo "usage: mise run build:sim -- <sim-udid> [xcodebuild arguments]" >&2; exit 2; }
 sim=$1
 shift
-devlock run xcode-build "Debug build for a simulator ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
+"$root/scripts/lock.sh" run xcode-build "Debug build for a simulator ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
     "$root/scripts/xcodebuild.sh" -project "$root/Browser.xcodeproj" -scheme Browser -configuration Debug \
     -destination "platform=tvOS Simulator,id=$sim" -derivedDataPath "$derived" "$@" build -quiet
 echo "$derived/Build/Products/Debug-appletvsimulator/Browser.app"

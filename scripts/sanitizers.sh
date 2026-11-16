@@ -16,8 +16,8 @@
 # sanitizer report once, by the first frame in the app's code. Simulator only.
 # Environment: WB_DERIVED_DATA (default build/DerivedData/sanitizers), WB_SCRATCH (swift test's
 # scratch path, default build/swiftpm-sanitizers), WB_PORT (test server, default 8200).
-# On a Mac shared with other agents, devlock (when installed) holds xcode-build for the build and
-# native-tests for each test run, and kills what a run leaves behind.
+# The build holds the xcode-build lock and each test run native-tests, through scripts/lock.sh:
+# with devlock installed it waits for a slot and kills what a run leaves behind.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 bundle=$("$root/scripts/bundle-id.sh")
@@ -36,15 +36,11 @@ port=${WB_PORT:-8200}
 out=$root/build/sanitizers/$sanitizer-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$out"
 
-# lock <name> <reason> <ttl> -- <command>: under devlock when it is installed.
+# lock <name> <reason> <ttl> -- <command>: under that lock (scripts/lock.sh), stopped after <ttl>.
 lock() {
     local name=$1 reason=$2 ttl=$3
     shift 4
-    if command -v devlock >/dev/null; then
-        devlock run "$name" "$reason" "$ttl" -- timeout "$ttl" "$@"
-    else
-        "$@"
-    fi
+    "$root/scripts/lock.sh" run "$name" "$reason" "$ttl" -- timeout "$ttl" "$@"
 }
 
 echo "== build ($sanitizer) into $derived"

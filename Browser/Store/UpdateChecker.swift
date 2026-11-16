@@ -41,7 +41,7 @@ final class UpdateChecker {
             let allowsHTTP = false
         #endif
         return UpdateCheck.feed(
-            LaunchArguments.current.string("WBUpdateFeedURL") ?? AppInfo.updateFeedURL ?? "",
+            TestMode.updateFeedURL ?? AppInfo.updateFeedURL ?? "",
             allowsHTTP: allowsHTTP)
     }()
 

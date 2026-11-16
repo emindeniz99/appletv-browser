@@ -50,7 +50,7 @@ xcode=(-project "$root/Browser.xcodeproj" -scheme Browser -configuration "$confi
     -derivedDataPath "$derived")
 
 if [ "$build" = 1 ] || [ ! -d "$derived/Build/Products/$config-appletvsimulator/BrowserUITests-Runner.app" ]; then
-    devlock run xcode-build "ui:only build-for-testing ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
+    "$root/scripts/lock.sh" run xcode-build "ui:only build-for-testing ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
         "$root/scripts/xcodebuild.sh" "${xcode[@]}" build-for-testing -quiet
 fi
 
@@ -90,7 +90,7 @@ limit=${WB_UI_TIMEOUT:-1800}
 run_tests() {
     local args=() name
     for name in "$@"; do args+=("-only-testing:BrowserUITests/$name"); done
-    devlock run native-tests "ui:only $* ($(basename "$root"))" "$limit" -- \
+    "$root/scripts/lock.sh" run native-tests "ui:only $* ($(basename "$root"))" "$limit" -- \
         timeout "$limit" xcodebuild "${xcode[@]}" test-without-building "${args[@]}"
 }
 

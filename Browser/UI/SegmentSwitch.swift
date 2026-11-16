@@ -39,6 +39,8 @@ struct SegmentSwitch<ID: Hashable>: View {
     /// as its title (All Tabs' header).
     var fillsWidth = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The segment with focus, for entering the switch on the selected one.
+    @FocusState private var focused: ID?
 
     /// At the accessibility sizes a switch that shares a narrow width stacks its segments: side by
     /// side in the sidebar's 560 points, "Private 2" was cut to "Priv…" (stage 7 audit, T4).
@@ -62,6 +64,7 @@ struct SegmentSwitch<ID: Hashable>: View {
                     }
                 }
                 .buttonStyle(SegmentButtonStyle(isSelected: isSelected, fillsWidth: fillsWidth || stacks))
+                .focused($focused, equals: segment.id)
                 .accessibilityLabel(Text(segment.title))
                 .accessibilityIdentifier(segment.identifier ?? "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -72,6 +75,11 @@ struct SegmentSwitch<ID: Hashable>: View {
         // The track's edge in Light and under Increase Contrast, as a card's (`surfaceEdge`).
         .surfaceEdge(track)
         .focusSection()
+        // Focus enters on the selected segment, as tvOS enters a segmented control, from any side:
+        // Up from New Private Tab landed on Tabs, the nearer one, where a stray Select switched
+        // sides (focus audit, 2026-11-16). `userInitiated` applies it to a press, not only to the
+        // screen's first focus.
+        .defaultFocus($focused, selection, priority: .userInitiated)
     }
 
     /// The track is a row high and each segment a control inset in it (66 and 54 pt).

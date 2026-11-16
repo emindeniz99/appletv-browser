@@ -16,6 +16,9 @@ together). A value typed into a view would drift from it and would not change wh
   `secondary`, `warning`, `positive` and `destructive`. `.primary` and `.clear` stay: the system's
   primary label is the `primary` token's black and white.
 
+`.buttonStyle(.card)` fails as well: the system's card focus is a grey lift, 1.72:1 on the Dark
+backdrop, where a row or a text cell takes `RowCardStyle`, the light platter.
+
 A `Form` section's `header:` or `footer:` must wrap its content in `FormNote`, which draws it in
 `secondary`: the system's grey there is 2.6:1 in Dark (design stage 7 review). A section titled by a
 string (`Section("Runs On")`) fails too: its title is drawn in the same grey.
@@ -57,6 +60,9 @@ SYSTEM_COLOR = re.compile(
 # system draws in its grey.
 FORM_NOTE = re.compile(r"\b(?:header|footer):\s*\{(?!\s*FormNote\s*\{)|\bSection\(\s*(?:\"|String\()")
 FORM_NOTE_WHY = "a Form header or footer in the system's grey: wrap it in `FormNote { … }` (secondary, DESIGN.md, Colors)"
+# The system's card button: its focus is a grey lift, 1.72:1 on the Dark backdrop (design check of
+# stage 7 part B; again on the start page's text cells, design review, 2026-11-16).
+CARD_STYLE = re.compile(r"\.buttonStyle\(\s*\.card\s*\)")
 # A token read: `Theme.color(.secondary)`, or a row's `onFocusPlatter(.secondary)`, which reads the token too.
 TOKEN_READ = re.compile(r"\b(?:Theme\.(?:color|uiColor|cgColor)|onFocusPlatter)\((?:[^()]|\([^()]*\))*\)")
 
@@ -67,6 +73,8 @@ WHY = (
     (RADIUS_LITERAL, "a corner radius typed as a number: use `RadiusToken` or `PointerToken` (DESIGN.md, Shapes)"),
     (SYSTEM_COLOR, "a system colour: use `Theme.color(.secondary)`, `.warning`, `.positive`, `.destructive` or another "
      "token, which hold their contrast in Light and Dark (DESIGN.md, Colors)"),
+    (CARD_STYLE, "the system's card focus, a grey lift at 1.72:1 in Dark: use `RowCardStyle`, the light platter "
+     "(DESIGN.md, The search screen)"),
 )
 
 

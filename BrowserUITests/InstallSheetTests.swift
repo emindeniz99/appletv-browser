@@ -93,6 +93,38 @@ nonisolated final class InstallSheetTests: XCTestCase {
         page.terminate()
     }
 
+    /// What Run Among the Page's Scripts hands the page is on screen the moment the switch is turned
+    /// on. It used to start under the screen's bottom edge, two rows further down, so the switch was
+    /// flipped without its warning (design review, 2026-11-16).
+    @MainActor
+    func testTurningTheSwitchOnShowsItsWarning() {
+        let sheet = launch(["-WBProfile", "5a5a0004", "-WBOpenURL", server + "/userscripts/unsafe.user.js"])
+        let pageWorld = sheet.switches["tvOnly.installSheet.pageWorld"]
+        XCTAssertTrue(pageWorld.waitForExistence(timeout: 15), "no install sheet with the switch")
+        Thread.sleep(forTimeInterval: 2)
+        // From Cancel: the pattern, When, Frames, Private Tabs, the two grants, Runs In, the switch.
+        for _ in 0..<8 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: pageWorld)],
+                timeout: 5) == .completed, "Select did not turn the switch on: focus was not on it")
+        Thread.sleep(forTimeInterval: 1.5)
+        // The safe area: 60 pt at the top and the bottom (DESIGN.md, Layout).
+        let screen = sheet.windows.firstMatch.frame.insetBy(dx: 0, dy: 60)
+        for line in ["With the switch on", "Turn it on only for a script you need"] {
+            let text = sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", line)).firstMatch
+            XCTAssertTrue(text.exists, "the warning has no line “\(line)”")
+            XCTAssertTrue(
+                screen.contains(text.frame), "“\(line)” is outside the safe area at \(text.frame) with the switch just turned on")
+        }
+        XCTAssertTrue(screen.contains(pageWorld.frame), "the switch left the safe area")
+        sheet.terminate()
+    }
+
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }

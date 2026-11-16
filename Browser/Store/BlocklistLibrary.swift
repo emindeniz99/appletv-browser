@@ -496,10 +496,7 @@ final class BlocklistLibrary {
         refreshIfDue()
     }
 
-    private var expiryOverride: TimeInterval? {
-        let seconds = LaunchArguments.current.double("WBBlocklistExpiry")
-        return seconds > 0 ? seconds : nil
-    }
+    private var expiryOverride: TimeInterval? { TestMode.blocklistExpiry }
 
     private func refreshCatalogs() async {
         guard let folder = Self.folder else { return }

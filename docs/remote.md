@@ -1312,7 +1312,7 @@ property the Settings screen binds to (`settings.cursorSpeed = 2.2`), so
 the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
 Request Websites As reloads the agents, Touch Surface switches link mode,
-Cursor Speed takes effect with the next move. A block list's switch goes
+Pointer Speed takes effect with the next move. A block list's switch goes
 through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
 **Staying in step.** The state carries `settings`, a hash of the
@@ -1612,8 +1612,8 @@ the pointer or the highlighted one, out of shadow roots, in the main frame,
 a same-origin frame or, since 2026-11-16, a frame from another origin,
 asked in that frame (before, the page went there, and with the highlight
 in such a frame the main frame's last highlighted link could go). In smart
-focus with no highlight on screen the page goes. The link menu's own Send
-to Phone sends its link the same way. Only an `http` or `https` address with a host, at
+focus with no highlight on screen the page goes. The link menu's Share…
+opens Share for the link, and its Send to Phone sends the link the same way. Only an `http` or `https` address with a host, at
 most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
 can be sent to a phone". The toast names the phone ("Sent to iPhone ·
 Safari") or the count, and Share's row says the same before it is

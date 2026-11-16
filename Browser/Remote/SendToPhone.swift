@@ -37,7 +37,7 @@ enum SendToPhone {
         }
     }
 
-    /// Sends `link`, or with nil the page on screen; the link menu's Send to Phone sends its link.
+    /// Sends `link`, or with nil the page on screen; Share opened from the link menu sends its link.
     static func send(_ link: LinkActions.Link?, from tab: BrowserTab, in browser: BrowserViewController) {
         Task {
             guard let url = link?.url ?? tab.url,

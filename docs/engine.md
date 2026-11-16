@@ -407,7 +407,7 @@ remote input against every screen, with the free slots.
 - **Touch surface** (`TouchPointer`). The gain depends on the swipe's speed,
   smoothed over a few events: 0.35 below 200 touch points per second (a
   precision zone, after Eugene's `BrowserCursorSpeedScale`), rising to 1 at
-  900 and to 1.7 at 3,900 and above. Cursor Speed multiplies it (Normal is
+  900 and to 1.7 at 3,900 and above. Pointer Speed multiplies it (Normal is
   1.6). The first 8 touch points after the thumb lands move nothing, so
   pressing the clickpad does not nudge the pointer. The old curve was 1 to 2.6
   with no dead zone. On the Apple TV, a pyatv swipe of 100 units in 1 s moved
@@ -421,7 +421,7 @@ remote input against every screen, with the free slots.
   With Click Only they are the only way to move the pointer and move it
   while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
-  crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
+  crosses a 1920-point screen in about 1.9 s; Pointer Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
   diagonally at the same speed. A keyboard's Page Up and Page Down jump the
   page; Scroll Page in the setting makes the arrows jump it in Cursor mode
@@ -1672,9 +1672,10 @@ pushes it in the navigation too (Restore's PIN pad): a
 `navigationDestination` inside a Form's section made the whole section
 one cell.
 
-A choice row (Search Engine, Cursor Speed, Default Page Zoom and the
-others) shows its value between ‹ › while it has focus: Left and Right
-step it in place, one choice per press, stopping at the first and the
+A choice row (Search Engine, Pointer Speed, Default Page Zoom and the
+others) shows its value and the system's chevron (the ‹ › it showed round
+the value while focused went on 2026-11-16: two signs on one row). Left
+and Right step it in place, one choice per press, stopping at the first and the
 last (`ChoiceStep`; the choices are often a scale, where wrapping from
 Very Fast to Slow would surprise). Select still opens the list. The Form
 takes the move command, not the row, so the focused row hands the Form
@@ -2154,6 +2155,15 @@ History and Settings pinned at the bottom.
   ([bug](bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md)): the list
   scrolls to the current row first (`ScrollViewReader`), then focus moves to
   it, as All Tabs does; `SidebarTests` checks it with 20 tabs on both sides.
+  A Left instead lands on the row nearest, by height, to where it came
+  from (owner, 2026-11-16): the toolbar's control, a start page tile, the
+  page's highlight or pointer, the PDF reader; on the switch, its selected
+  segment. The
+  browser finds the rows that take focus and show
+  (`BrowserViewController.sidebarRow(nearestTo:)`, the rule in
+  `SidebarEntry`) and makes that row its preferred focus for the one update
+  that opens the sidebar, and the sidebar moves focus nowhere itself, so
+  focus lands once. `SidebarTests` samples focus right after the press.
   After a close it goes
   to the row that took the tab's place, the last row when it was last, and
   New Tab when the side is empty (`SidebarRows.focusAfterClose`); the
@@ -4086,8 +4096,10 @@ This Site > Hide an Element (the menu's LIBRARY and PAGE rows already have
 eight buttons each) starts the picker: the element under the pointer gets
 a red outline, Up selects its parent (never `body`), Down goes back toward
 the element first pointed at, a click asks, Menu stops. The scripts
-(`ElementPicker`) run in the client world, so the page cannot read or steer
-the selection. The selector is the shortest path from the element up that
+(`ElementPicker`) run in the main frame's client world, so the page cannot
+read or change the picker's state or its answer
+([what a page can do to the picker](#what-a-page-can-do-to-the-picker)).
+The selector is the shortest path from the element up that
 matches only it, at most six parts, using an id or classes unless they look
 generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `:nth-of-type`. An element inside a frame counts as its frame. The rule
@@ -4129,6 +4141,82 @@ offers), and a modal `<dialog>`, whose `::backdrop` and box sit in the top
 layer above the picker's outline; hiding the dialog with `display: none`
 would also leave it modal, the rest of the page inert. Clear Overlays
 handles both.
+
+#### What a page can do to the picker
+
+Checked on 2026-11-16 because of uBlock Origin's advisory
+[GHSA-cmqw-9r2w-6wv2](https://github.com/gorhill/uBlock/security/advisories/GHSA-cmqw-9r2w-6wv2)
+([write-up](https://iter.ca/post/ubo-uxss/)): on Firefox a page learned
+the extension's address, sent the element picker forged `postMessage`
+messages, and got a line break into the filter the picker wrote, so one
+filter became two and the second ran script on other sites. Step by step
+here, tried with the test server's `/picker-attack`
+([`test-pages.md`](test-pages.md), row 12c):
+
+- **Messages.** The picker has no message handler and listens to no
+  `message` event. The app runs each of its scripts with
+  `evaluateJavaScript` in the main frame's client world and reads the
+  value that call returns (`BrowserTab.evaluatePicker`). A page has
+  nothing to post to: its forged messages and its own `__wbPicker`,
+  `CSS.escape` and `querySelectorAll` are never read. In a WebKit without
+  the client world the picker does not start; it used to fall back to the
+  page's own world, where the page could have written the whole answer.
+- **The text of the rule.** The page writes every name the selector is
+  made of. The tag, the id and each class go through `CSS.escape` (a line
+  break becomes `\a `, a comma `\,`), read through the element's
+  prototype, so a form control named `id` or `tagName` cannot stand in for
+  them. The app then checks the answer itself (`ElementPicker.isSelector`):
+  one line, at most six parts joined by ` > `, each `#id` or
+  `tag.class:nth-of-type(n)`, names made of letters, digits, `_`, `-`,
+  characters past ASCII and CSS escapes. A comma, a brace, `@`, `;`, a
+  quote, a bracket, `##`, `+js(`, a line break (`\n`, `\r`, form feed,
+  U+0085, U+2028, U+2029) or an invisible format character refuses the
+  answer whole, and no question is asked. The same check runs when a rule
+  is kept (`SiteStyleRules.add`) and again when the style sheet is made
+  (`styleSheetRules`), so a rule from a backup file or kept before the
+  check reaches no page unless it is one plain selector. The check allows
+  only what the picker writes, so an attribute selector
+  (`a[href*="ad"]`), `:has()` or a descendant space is refused for a
+  hidden element. Nothing the user could do is lost: no screen takes a
+  hidden element's selector as typed text, My Filters' cosmetic rules
+  (`example.com##a[href*="ad"]`) go through the list converter and are not
+  touched by this check, and a site's own CSS (Settings > General >
+  Userscripts, the phone's Add-ons) is still any style sheet. Before this, the
+  tag went in as written, so an element named `x,*` gave the rule `x,*`
+  and hid the whole site, and the app refused only `{` and `}`
+  (docs/bugs/2026-11-16-picker-selector-from-page.md).
+- **Which site the rule is for.** The answer carries the address of the
+  document the picker read (`location.href` in the client world), and the
+  rule is kept only when the tab's address is on that site
+  (`Selection.site(inTabAt:)`). The tab's address alone is not enough: it
+  moves to a load's target before the new document is there, so a page
+  under the picker could start a slow load of another site and have its
+  own element kept as a rule for that site
+  (docs/bugs/2026-11-16-picker-rule-for-pending-site.md).
+- **What the rule can do.** A hidden element is never a line of My
+  Filters and never reaches the list converter: it is one selector with
+  `{ display: none !important; }` after it, in the site rules' style
+  sheet. It cannot be a scriptlet, a network rule or an exception, so the
+  trusted-rules question does not arise. Nothing a page writes reaches My
+  Filters: its only writers are the TV's keyboard and
+  a paired phone, whose `trusted-` rules wait for the TV's question.
+  Allow This Website on the blocked page flips the site's blocking switch
+  by host and writes no rule text.
+- **The question.** The label is the page's text, so it is cut to one
+  line of 100 characters; it cannot push the selector or the site's name
+  out of the alert.
+- **What a page can still do.** It shares the DOM with the client world,
+  so it can see the picker's red outline (a `div` under `html`) and the
+  style element that holds its site's rules, read that element's text
+  (its own site's selectors and CSS, nobody else's), and remove it, which
+  shows the hidden elements again
+  ([`privacy.md`](privacy.md#what-a-page-can-see-of-hidden-elements);
+  docs/bugs/2026-11-16-page-sees-site-rules-style.md). It can also change
+  its own markup while the picker is up; that changes only a rule for its
+  own site, and the question shows the selector.
+
+Tests: `SiteStyleRulesTests` (the selectors the picker writes, 41 that
+are refused, a stored rule that is not injected, the label, the site).
 
 ### Clear Overlays
 
@@ -4499,17 +4587,16 @@ own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
-- The transport bar has Skip Back 10 Seconds and Skip Forward 10 Seconds
-  (C12), two `transportBarCustomMenuItems` actions after Subtitles and
-  Subtitle Delay (so Up from the progress bar still lands on Subtitles),
-  which AVKit draws as its own buttons. tvOS 27.2's SDK has no visible skip
-  control to switch on: `skippingBehavior` (`.default` or `.skipItem`)
-  and `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what a
-  click on the clickpad's edge does and its indicator, and AVKit already
-  skips 10 s on those clicks. The buttons seek exactly (zero tolerance, as
-  the phone's seek) within `MediaSeek`'s rule, and are added once the item
-  is ready only when it can seek: a live stream with no seekable range gets
-  none.
+- The transport bar has no skip buttons of ours. AVKit already skips
+  10 s on a click on the clickpad's left or right edge; tvOS 27.2's SDK has
+  no visible skip control to switch on (`skippingBehavior` and
+  `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what those
+  clicks do and their indicator). Skip Back and Skip Forward 10 Seconds
+  were two `transportBarCustomMenuItems` actions from 2026-11-15 (C12)
+  until the owner had them removed on 2026-11-16: the edge click does the
+  same, and Apple's TV app has no such buttons. The phone remote's skip
+  still seeks exactly (zero tolerance) within `MediaSeek`'s rule
+  (`NativeVideoPlayer.skip(by:)`).
 - When AVPlayer cannot play the video (the item fails, or fails to play
   to the end), the player shows "Can't Play This Video" with the error's
   own description and the video's host; OK closes the player. A failure
@@ -5817,7 +5904,7 @@ the page can neither see it nor forge its answers.
   tab, as Safari keeps, would have meant moving smart focus, scrolling and
   the pointer between two views.
 - **Its look.** Settings keeps Reader's look (`settings.readerTheme`:
-  Automatic, Light, Sepia, Grey, Dark) and text size
+  Automatic, Light, Sepia, Gray, Dark) and text size
   (`settings.readerTextSize`, 70% to 200%) for the profile; private tabs
   keep theirs in memory (`PrivateSession.readerAppearance`). Automatic is
   Dark where Dark Pages would darken the page or the app is drawn Dark, else
@@ -5835,7 +5922,7 @@ the page can neither see it nor forge its answers.
   alone (`ReaderTests`).
 - **The page menu in Reader.** Zoom steps Reader's text size (the level
   reads "Reader"), Read Aloud joins under Reader, Theme takes Dark's place
-  with Automatic (naming what it gives), Light, Sepia, Grey and Dark, and
+  with Automatic (naming what it gives), Light, Sepia, Gray and Dark, and
   Hide Distracting Items, Clear Overlays and Find are dimmed: they act on
   the page under the article (`PageMenu.rows(inReader:)`). Identifiers:
   `page.readAloud`, `page.readerTheme`, `page.readerTheme.<theme>`.
@@ -5979,7 +6066,7 @@ BrowserCore holds the rules, each applied where its work starts:
 The header does not say what turns it on for an Apple TV, and the tvOS 27.2
 simulator reported it off. `-WBReducedResourceUsage YES` holds it on for a
 launch; the log says `System prefers reduced resource usage: on
-(-WBReducedResourceUsage)`. In the simulator (2026-11-15) with the flag,
+(held on for testing)`. In the simulator (2026-11-15) with the flag,
 two pages opened left no file in the profile's `TabSnapshots` (three
 without it), and a forced refresh (`-WBBlocklistExpiry 1`) fetched
 EasyPrivacy's new text and left the privacy group for later; the next

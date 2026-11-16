@@ -106,7 +106,39 @@ extension BrowserViewController {
                 if action == .tabs { presentAllTabs() } else { run(action) }
             },
             onSave: { [weak self] title, url in self?.saveForLater(title: title, url: url) },
-            onBack: { [weak self] in self?.handleToolbar(.back) })
+            onBack: { [weak self] in self?.handleToolbar(.back) },
+            focusesOpeningRow: sidebarEntryHeight == nil)
+    }
+
+    /// The open sidebar's row nearest, by height, to `height` (`SidebarEntry`): of the rows that take
+    /// focus, each at least half on screen, the list cells and the switch's segments alike, the
+    /// switch entered on the side it opened on. A Left from the toolbar lands on the top row this
+    /// way, from a start page tile on the row at its height, and from a page's leading edge on the
+    /// row level with the highlight or the pointer (owner, 2026-11-16).
+    func sidebarRow(nearestTo height: CGFloat) -> UIFocusItem? {
+        guard let host = sidebarHost else { return nil }
+        var rows: [(item: UIFocusItem, frame: CGRect)] = []
+        var seen = Set<ObjectIdentifier>()
+        // A list is a container of its own, its cells inside it: look in each, within what shows.
+        func collect(in container: UIFocusItemContainer, visible: CGRect) {
+            for item in container.focusItems(in: view.convert(visible, to: container.coordinateSpace)) {
+                guard seen.insert(ObjectIdentifier(item)).inserted, let frame = frame(of: item) else { continue }
+                let shown = frame.intersection(visible)
+                guard !shown.isNull, shown.height >= frame.height / 2 else { continue }
+                if item.canBecomeFocused {
+                    rows.append((item, frame))
+                } else if let inner = item.focusItemContainer, inner !== container {
+                    collect(in: inner, visible: shown)
+                }
+            }
+        }
+        collect(in: host.view, visible: host.view.convert(host.view.bounds, to: view))
+        let entries = rows.map {
+            SidebarEntry.Row(minY: $0.frame.minY, maxY: $0.frame.maxY, minX: $0.frame.minX)
+        }
+        // The side the sidebar opened on (`SidebarView`), whose segment is the selected one.
+        let side = SidebarRows.opening(order: tabManager.order, current: tabManager.selectedTab?.id).side
+        return SidebarEntry.nearest(to: height, among: entries, side: side).map { rows[$0].item }
     }
 
     // MARK: Share
@@ -114,28 +146,32 @@ extension BrowserViewController {
     /// The toolbar's Share menu, hanging from the Share button; the button shows it open. Open in
     /// Infuse takes asking the page for its video, so it joins the Open In group a moment after the
     /// menu opens, with focus left where it is.
-    func presentShareMenu() {
-        guard let tab = currentTab, tab.url != nil else { return }
+    ///
+    /// With `link`, the link menu's Share… (owner, 2026-11-16): the same menu for the link's address
+    /// instead of the page's, every row acting on the link, with the tab's private rules. Infuse is
+    /// not offered: it would ask the page for its own video, not the link's.
+    func presentShareMenu(for link: LinkActions.Link? = nil) {
+        guard let tab = currentTab, let url = link?.url ?? tab.url else { return }
         let library = LibraryStore.shared
-        let saved = library.bookmarks.filter { $0.url.normalizedForComparison == tab.url?.normalizedForComparison }
+        let saved = library.bookmarks.filter { $0.url.normalizedForComparison == url.normalizedForComparison }
         let model = ShareMenuModel(
             isPrivate: tab.isPrivate,
             context: ShareMenu.Context(
                 isGuest: ProfileContext.current.isGuest, isBookmarked: !saved.isEmpty,
-                isFavorite: saved.contains(where: \.isFavorite), isSaved: library.isSaved(tab.url),
-                hasAddress: PageQRCode.payload(for: tab.url) != nil,
+                isFavorite: saved.contains(where: \.isFavorite), isSaved: library.isSaved(url),
+                hasAddress: PageQRCode.payload(for: url) != nil,
                 phones: PhoneRemote.shared.connectedPhoneNames,
-                youTube: YouTubeLink.videoID(onPage: tab.url) != nil && AppOpener.canOpen(YouTubeLink.probe)))
+                youTube: YouTubeLink.videoID(onPage: url) != nil && AppOpener.canOpen(YouTubeLink.probe)))
         let frame = toolbarModel.frame
         let menu = ShareMenuView(
             model: model,
             trailing: ToolbarLayout.shareTrailing(toolbarLeading: frame.leading, width: frame.width),
-            onAction: { [weak self] row in self?.dismiss(animated: true) { self?.share(row) } },
+            onAction: { [weak self] row in self?.dismiss(animated: true) { self?.share(row, link: link) } },
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu)
         toolbarModel.openControl = .share
         // Share offers no Infuse where it offers YouTube (`ShareMenu.groups`), so the page is not asked.
-        guard !model.context.youTube, AppOpener.canOpen(InfuseLink.probe) else { return }
+        guard link == nil, !model.context.youTube, AppOpener.canOpen(InfuseLink.probe) else { return }
         Task { [weak self, weak model, weak tab] in
             guard let self, let tab, await infuseLink(for: tab) != nil, tab === currentTab else { return }
             model?.context.infuse = true
@@ -158,12 +194,14 @@ extension BrowserViewController {
         }
     }
 
-    private func share(_ row: ShareRow) {
-        guard let tab = currentTab, let url = tab.url else { return }
+    /// Runs Share's `row` for the page, or for `link` when the link menu opened Share.
+    private func share(_ row: ShareRow, link: LinkActions.Link?) {
+        guard let tab = currentTab, let url = link?.url ?? tab.url else { return }
+        let title = link?.name ?? tab.displayTitle
         let library = LibraryStore.shared
         switch row {
         case .addBookmark:
-            switch library.addBookmark(title: tab.displayTitle, url: url) {
+            switch library.addBookmark(title: title, url: url) {
             case .added?: toast.show(String(localized: "Added to Bookmarks"))
             case .full?: toast.show(String(localized: "Bookmarks are full. Remove one to add another."))
             case .removed?, nil: break
@@ -185,24 +223,27 @@ extension BrowserViewController {
             }
             toast.show(String(localized: "Removed from Favorites"))
         case .addToFavorites:
-            switch library.addFavorite(title: tab.displayTitle, url: url) {
+            switch library.addFavorite(title: title, url: url) {
             case .added, .madeFavorite:
                 toast.show(String(localized: "★ Added to Favorites"))
-                tab.pageBecameFavorite()
+                // The icon is read from the page on screen, so only for the page itself.
+                if link == nil { tab.pageBecameFavorite() }
             case .exists: break
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."))
             }
-        case .saveForLater: saveForLater(title: tab.displayTitle, url: url)
+        case .saveForLater: saveForLater(title: title, url: url)
         case .removeFromSaveForLater:
             library.removeFromSaved(url)
             toast.show(String(localized: "Removed from Save for Later"))
-        case .sendToPhone: run(.sendToPhone)
-        case .qrCode: run(.showQRCode)
+        case .sendToPhone:
+            if let link { SendToPhone.send(link, from: tab, in: self) } else { run(.sendToPhone) }
+        case .qrCode: presentQRCode(for: url, in: tab)
         case .openInYouTube:
             guard let id = YouTubeLink.videoID(onPage: url), let app = YouTubeLink.app(videoID: id) else { return }
             tab.pauseMedia()
             openApp(app, failure: String(localized: "YouTube didn't open"))
         case .openInInfuse:
+            guard link == nil else { return }
             Task {
                 guard let link = await infuseLink(for: tab) else {
                     toast.show(String(localized: "This video has no address Infuse can open"))

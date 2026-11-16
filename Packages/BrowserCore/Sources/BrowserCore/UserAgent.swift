@@ -16,7 +16,7 @@ public enum UserAgentMode: String, CaseIterable, Identifiable, Codable, Sendable
 
     public var name: String {
         switch self {
-        case .desktop: return "Desktop (Mac Safari)"
+        case .desktop: return "Desktop (Mac)"
         case .iPad: return "iPad"
         case .iPhone: return "iPhone"
         case .appleTV: return "Apple TV (default)"

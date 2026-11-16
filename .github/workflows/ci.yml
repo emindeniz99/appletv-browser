@@ -1,0 +1,102 @@
+# CI (CONTRIBUTING.md, Continuous integration): on each pull request and push to main, the checks
+# that need no device and no simulator: the lints, the scripts' tests, the package tests and a
+# Debug build for the tvOS simulator with signing off. It is a second look, not the gate: a branch
+# still reaches main only through `mise run gate` on the owner's Mac, which also builds Release
+# for the device.
+#
+# It does not run while the repository is private, where macOS minutes are billed at ten times
+# the Linux rate; a manual run (workflow_dispatch) still does, for trying a change to this file.
+#
+# The runner: Xcode 27.2, the version .xcode-version pins, is on the xcode-27 image only (the
+# macos-26 image stops at Xcode 26.6). The image's default Xcode is another version, so the first
+# step points DEVELOPER_DIR at the one .xcode-version names and fails if the image lacks it.
+#
+# Hardening (zizmor .github/workflows/ checks it): the plain pull_request trigger, never
+# pull_request_target; the workflow grants nothing and the job reads contents only; every action
+# is pinned to a full commit SHA with its tag in a comment; the checkout keeps no credential; no
+# event field reaches a `run:`. The block-list cache is restored here only: a cache never feeds a
+# release or publish job.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Lint, tests and simulator build
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      # The whole history: lint:docs checks that each bug's fixing commit exists.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select the Xcode in .xcode-version
+        run: |
+          version=$(cat .xcode-version)
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::.xcode-version does not hold a version: $version"
+            exit 1
+          fi
+          xcode="/Applications/Xcode_${version}.app"
+          if [ ! -d "$xcode" ]; then
+            echo "::error::Xcode $version is not on this runner image; it has:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >>"$GITHUB_ENV"
+          DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
+
+      # Bun, uv and Python at the versions mise.toml and .python-version pin. mise itself is
+      # pinned too, to a release at least seven days old (AGENTS.md, Dependencies).
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          version: 2026.10.24
+
+      - name: Lint
+        run: mise run lint
+
+      - name: Scripts' tests
+        run: mise run test:scripts
+
+      - name: Package tests
+        run: mise run test
+
+      # The block lists are fetched from the publishers and converted (about two minutes). The
+      # key is what decides the output: the builder, the converter BrowserCore pins and vendors,
+      # the default lists and the scriptlet library. A hit keeps the lists as they were when the
+      # entry was saved; GitHub drops an entry unused for seven days.
+      - name: Restore the block lists
+        id: blocklists
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Browser/Resources/Blocklists
+          key: blocklists-${{ runner.os }}-${{ hashFiles('scripts/blocklists/**', 'Packages/BrowserCore/Package.swift', 'Packages/BrowserCore/Package.resolved', 'Vendor/SafariConverterLib/**', 'Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift', 'Browser/Resources/AdGuard/scriptlets/**') }}
+
+      - name: Build the block lists
+        if: steps.blocklists.outputs.cache-hit != 'true'
+        run: mise run blocklists
+
+      - name: PDF.js
+        run: mise run pdfjs
+
+      - name: Debug simulator build
+        run: >-
+          mise exec -- scripts/xcodebuild.sh -project Browser.xcodeproj -scheme Browser
+          -configuration Debug -destination 'generic/platform=tvOS Simulator' ARCHS=arm64
+          -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build -quiet

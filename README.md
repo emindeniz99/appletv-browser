@@ -77,6 +77,14 @@ membership, the App Group and iCloud) with your team. The project uses
 synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`, so
 a file added to one of them is in the build without editing the project.
 
+Nothing here needs devlock. The scripts and `mise run` tasks take their
+locks (one build at a time, a limit on test runs) through `scripts/lock.sh`.
+devlock (link once published) is recommended for a Mac that runs several
+builds or agents at once, and optional otherwise; without it, the scripts
+run without locks. `mise run fresh-clone-check` checks that a new clone
+installs, lints, tests and builds this way
+([`docs/testing.md`](docs/testing.md#locks)).
+
 Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
@@ -121,6 +129,26 @@ QR code of the release page. To install a new version:
 Read the release's notes first: the app is below 1.0, and a release may
 change how it keeps settings or data without moving the old ones over.
 
+### Building for someone else
+
+The Release build from [Steps](#steps) keeps the testing flags (`-WB…`,
+[`docs/testing.md`](docs/testing.md#launch-flags-in-release-builds)). From
+a Mac paired with the TV, a launch with them can turn on a test phone that
+reads and presses what is on screen, Safari's page inspector and other test
+hooks. That is fine on your own TV. For an Apple TV that is not yours, make
+the distribution build, which compiles all of them out:
+
+```bash
+mise run build:distribution
+xcrun devicectl device install app --device <apple-tv-udid> <the path it prints>
+```
+
+It is the Release build with `Config/Distribution.xcconfig` added, so it
+needs the same `Config/Local.xcconfig`. After building, it reads the
+binaries and fails if a flag's name is still in them
+([`docs/testing.md`](docs/testing.md#the-distribution-build)). A build
+from the Xcode app is never a distribution build.
+
 ## Toolchain
 
 Xcode is pinned in `.xcode-version`, Bun and uv in `mise.toml`, Python in
@@ -145,7 +173,7 @@ Logic that needs no UIKit lives in the local package `Packages/BrowserCore`,
 and its Swift Testing tests run on the Mac:
 
 ```bash
-mise run test        # swift test --package-path Packages/BrowserCore, under devlock's native-tests lock
+mise run test        # swift test --package-path Packages/BrowserCore, under the native-tests lock
 ```
 
 They also run in a tvOS simulator: from `Packages/BrowserCore`, run

@@ -5,10 +5,48 @@
 - Build: [`README.md`](README.md#install).
 - Tests, the simulator, the Apple TV and diagnosing a site:
   [`docs/testing.md`](docs/testing.md).
+- devlock, a lock tool (link once published), is recommended for a Mac
+  that runs several builds or agents at once, and optional otherwise.
+  Without it, the scripts and tasks run without locks
+  ([Locks](docs/testing.md#locks)); only the simulator pool needs it, and
+  `build:sim` and `ui:only` take a simulator's UDID directly.
+  `mise run fresh-clone-check` shows that a new clone builds and tests
+  without it.
 - Before a commit: the package tests pass, the Release build succeeds, and
   both lints print nothing (`xcrun swift-format lint --recursive` over
   `Browser TopShelf Packages scripts BrowserUITests`, and
   `scripts/lint/concurrency-callbacks.py`).
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on each pull request and each push to
+`main`, on GitHub's `xcode-27` macOS runner with the Xcode that
+`.xcode-version` names (the job fails if the image does not have it):
+
+1. `mise run lint`
+2. `mise run test:scripts`
+3. `mise run test` (the package tests)
+4. `mise run blocklists`, skipped when the cache holds lists built from
+   the same builder, converter, default lists and scriptlet library
+5. `mise run pdfjs`
+6. a Debug build for `generic/platform=tvOS Simulator` with
+   `CODE_SIGNING_ALLOWED=NO`, through `scripts/xcodebuild.sh`
+
+The runner has no devlock, so the locks fall back as on any Mac without
+it ([Locks](docs/testing.md#locks)). The workflow does not run while the
+repository is private, except when started by hand.
+
+CI is a second look, not the gate. It runs no UI test, no e2e, no
+Release build and nothing on a device. A branch reaches `main` only
+through `mise run gate` on the owner's Mac, which runs those, and a green
+run on GitHub does not replace it.
+
+The workflow follows the same Actions rules as the release workflow
+([Releases](#releases)): the plain `pull_request` trigger, nothing
+granted at the top and `contents: read` for the job, every action pinned
+to a full commit SHA with its tag in a comment, `persist-credentials:
+false` on the checkout, and no event field in a `run:` step. Check a
+change with `zizmor .github/workflows/`.
 
 ## Rules
 
@@ -48,6 +86,9 @@ PDF.js, the PDF reader's engine, is an npm package the build installs from
 `Vendor/pdfjs/bun.lock` ([`Vendor/pdfjs/README.md`](Vendor/pdfjs/README.md)).
 Dependabot (`.github/dependabot.yml`) checks it daily and opens a pull
 request for a new release once the release is seven days old (`cooldown`).
+It does the same for the actions the workflows pin, all in one pull
+request. The mise version `ci.yml` passes to `jdx/mise-action` is moved by
+hand.
 
 - **A dependency PR merges through the gate like any branch:**
   `mise run gate -- origin/<the PR's branch>` (the gate fetches first). The

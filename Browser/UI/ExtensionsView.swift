@@ -115,7 +115,7 @@ struct ExtensionInstallView: View {
                     }
                     .infoRow()
                 }
-                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
+                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on")).infoRow()
             } header: {
                 FormNote {
                     Text("Runs On")
@@ -123,7 +123,7 @@ struct ExtensionInstallView: View {
             }
 
             Section {
-                LabeledContent("Background", value: backgroundText(manifest.background))
+                LabeledContent("Background", value: backgroundText(manifest.background)).infoRow()
                 if prepared.networkRules.total > 0 {
                     LabeledContent(
                         "Network Rules",
@@ -135,6 +135,7 @@ struct ExtensionInstallView: View {
                             )
                     )
                     .foregroundStyle(Theme.color(prepared.networkRules.skipped == 0 ? .primary : .warning))
+                    .infoRow()
                 }
                 if manifest.popupPage != nil || manifest.optionsPage != nil {
                     LabeledContent(
@@ -142,7 +143,9 @@ struct ExtensionInstallView: View {
                         value: [
                             manifest.popupPage.map { _ in String(localized: "Popup") },
                             manifest.optionsPage.map { _ in String(localized: "Options") },
-                        ].compactMap { $0 }.joined(separator: ", ") + String(localized: ", in Settings > Extensions"))
+                        ].compactMap { $0 }.joined(separator: ", ") + String(localized: ", in Settings > Extensions")
+                    )
+                    .infoRow()
                 }
                 ForEach(manifest.hostPermissions, id: \.self) { host in
                     Text(host == "<all_urls>" ? String(localized: "Can read and send requests to every website") : host)
@@ -153,18 +156,23 @@ struct ExtensionInstallView: View {
                 // (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
                 ForEach(ExtensionPermissions.optional(in: manifest), id: \.self) { item in
                     LabeledContent(
-                        optionalAccessName(item), value: String(localized: "Optional: off until you turn it on"))
+                        optionalAccessName(item), value: String(localized: "Optional: off until you turn it on")
+                    )
+                    .infoRow()
                 }
                 ForEach(support, id: \.permission) { item in
                     // A blocker built on webRequest blocks nothing here, though it runs.
                     let warns = item.support == .missing || item.permission.hasPrefix("webRequest")
                     LabeledContent(item.permission, value: supportText(item.support))
                         .foregroundStyle(Theme.color(warns ? .warning : .primary))
+                        .infoRow()
                 }
                 ForEach(prepared.missingNamespaces, id: \.self) { name in
                     if !support.contains(where: { $0.permission == name }) {
                         LabeledContent("chrome.\(name)", value: supportText(.missing)).foregroundStyle(
-                            Theme.color(.warning))
+                            Theme.color(.warning)
+                        )
+                        .infoRow()
                     }
                 }
             } header: {
@@ -183,10 +191,13 @@ struct ExtensionInstallView: View {
                 LabeledContent(
                     "From",
                     value: prepared.sourceURL.map { $0.host() ?? $0.absoluteString }
-                        ?? String(localized: "A file from the phone: \(prepared.fileName ?? "")"))
-                LabeledContent("Size", value: prepared.data.count.formatted(.byteCount(style: .file)))
+                        ?? String(localized: "A file from the phone: \(prepared.fileName ?? "")")
+                )
+                .infoRow()
+                LabeledContent("Size", value: prepared.data.count.formatted(.byteCount(style: .file))).infoRow()
                 LabeledContent("Unpacked", value: prepared.unpackedBytes.formatted(.byteCount(style: .file)))
-                LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
+                    .infoRow()
+                LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…").infoRow()
             } header: {
                 FormNote {
                     Text("File")
@@ -197,6 +208,8 @@ struct ExtensionInstallView: View {
                 }
             }
         }
+        // Headline, as a list panel's rows are (DESIGN.md, Panels and Settings).
+        .font(.headline)
         .defaultFocus($choice, .cancel)
     }
 

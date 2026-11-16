@@ -118,6 +118,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
+            ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
@@ -1319,6 +1320,87 @@ def trusted_rules(handler, query):
         " document.getElementById('result').textContent = r; document.title = r;"
         " fetch('/beacon?trusted-rules=' + encodeURIComponent(r)); }, 500);</script>",
     )
+
+
+@route("/picker-attack")
+def picker_attack(handler, query):
+    # Works against Hide an Element as a page worked against uBlock Origin's element picker
+    # (GHSA-cmqw-9r2w-6wv2): every name the picker's selector is made of carries filter syntax or a
+    # line break, the page's own world holds a forged picker and a forged CSS.escape, and forged
+    # messages go to the window. The title and /beacon?picker-attack= say what the page could see
+    # and do: `box` (the picker's outline in the DOM), `rules` (the browser's style element with
+    # the site's rules), `forged` (the picker read the page's forged state), `msg` (a message the
+    # page did not send itself). With ?nav=1 the page starts a load of /picker-attack/hang on the
+    # server's other name as soon as the outline shows, so the tab's address is another site's
+    # while this document is still under the picker.
+    port = handler.server.server_port
+    hang = f"//{other_host(handler)}:{port}/picker-attack/hang"
+    box = "margin:10px 0;padding:14px 50px;font-size:28px;color:#fff"
+    return page(
+        "Picker attack",
+        "<p id=state>waiting</p>"
+        # An id with a line break and a second filter after it; classes with a selector list, a
+        # block and a scriptlet filter; a class with U+2028, which CSS.escape leaves as it is.
+        f'<div id="ad&#10;127.0.0.1##+js(alert)"'
+        f' style="{box};background:#a33">1: id with a line break and a scriptlet filter</div>'
+        f'<div class="x,*{{color:red}} #%#//scriptlet(&#39;trusted-click-element&#39;) @import;x"'
+        f' style="{box};background:#a63">2: classes with a list, a block and a scriptlet filter</div>'
+        f'<div class="a&#x2028;b" style="{box};background:#863">2b: a class with U+2028</div>'
+        # A tag is the page's text too: the parser takes any character up to a space, / or >.
+        f'<x,*,html style="display:block;{box};background:#36a">3: an element named x,*,html</x,*,html>'
+        # Controls named after the properties the picker reads replace them on the form.
+        f'<form class=clobber style="{box};background:#3a6">4: a form whose controls are named after what'
+        " the picker reads"
+        + "".join(
+            f"<input type=hidden name={name}>"
+            for name in ["id", "tagName", "classList", "parentElement", "children", "ownerDocument", "getRootNode",
+                         "isConnected", "getBoundingClientRect", "innerText", "textContent"]
+        )
+        + "</form>"
+        f'<div id=plain style="{box};background:#555">5: a plain element, id plain</div>'
+        "<script>"
+        "var seen = {box: 0, rules: 0, forged: 0, msg: 0};"
+        "function report() { var r = 'box=' + seen.box + ' rules=' + seen.rules + ' forged=' + seen.forged + ' msg=' + seen.msg;"
+        " document.getElementById('state').textContent = r; document.title = r;"
+        " fetch('/beacon?picker-attack=' + encodeURIComponent(r)); }"
+        # The page's own picker state: if the picker's scripts ran in the page's world they would
+        # find it and answer with its selector.
+        "var forgedAnswer = {selector: '@import url(//evil.example/x.css);\\nx,*', count: 1, label: 'div', page: location.href};"
+        "window.__wbPicker = {target: document.body, pointed: null, trail: [], box: null,"
+        " describe: function () { seen.forged++; return forgedAnswer; },"
+        " show: function () { seen.forged++; return JSON.stringify(forgedAnswer); },"
+        " hide: function () { seen.forged++; } };"
+        "CSS.escape = function (s) { seen.forged++; return String(s); };"
+        "var realQSA = Document.prototype.querySelectorAll;"
+        "Document.prototype.querySelectorAll = function (q) { if (/^x|plain|ad/.test(q)) { seen.forged++; }"
+        " return realQSA.call(this, q); };"
+        # Forged messages, in the shapes an extension's picker takes them, to this window and to
+        # any handler name a page could guess.
+        "var mine = 0;"
+        "window.addEventListener('message', function (e) { if (e.data && e.data.wbTest) { mine++; } else { seen.msg++; } });"
+        "['__wbPicker', '__wbBridge', 'picker', 'epicker'].forEach(function (name) {"
+        " window.postMessage({wbTest: 1, what: 'dialogCreate', filter: forgedAnswer.selector, name: name}, '*');"
+        " try { window.webkit.messageHandlers[name].postMessage({cmd: 'hide', value: forgedAnswer.selector,"
+        " selector: forgedAnswer.selector, what: 'dialogCreate'}); } catch (err) {} });"
+        "var left = false;"
+        "new MutationObserver(function () {"
+        " var boxes = document.querySelectorAll('html > div[style*=\"2147483647\"]').length;"
+        " var rules = document.querySelectorAll('style[data-wb-site-rules]').length;"
+        " if (boxes !== seen.box || rules !== seen.rules) { seen.box = boxes; seen.rules = rules; report();"
+        " var sheet = document.querySelector('style[data-wb-site-rules]');"
+        " if (sheet) { fetch('/beacon?picker-attack-rules=' + encodeURIComponent(sheet.textContent)); } }"
+        + (f" if (boxes && !left) {{ left = true; location.href = '{hang}'; }}" if query.get("nav", [""])[0] == "1" else "")
+        + "}).observe(document.documentElement, {childList: true, subtree: true, attributes: true});"
+        "setTimeout(report, 300);"
+        "</script>",
+    )
+
+
+@route("/picker-attack/hang")
+def picker_attack_hang(handler, query):
+    # Answers after 25 s, so the load /picker-attack?nav=1 starts stays undecided that long.
+    time.sleep(25)
+    return page("Picker attack: the other site", "<main id=plain>The page the attack went to.</main>")
 
 
 @route("/cookie-banner")

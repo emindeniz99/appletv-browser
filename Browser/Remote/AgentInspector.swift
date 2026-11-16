@@ -282,53 +282,56 @@ enum AgentInspector {
         return AgentSnapshot.Frame(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
     }
 
-    // MARK: Press
+    // Agent access only: not in the distribution build (docs/testing.md, The distribution build).
+    #if !DISTRIBUTION
+        // MARK: Press
 
-    /// Activates the element `target` names; what was pressed, or why nothing was.
-    static func press(_ target: AgentTarget, index: Int, in browser: BrowserViewController) -> (
-        result: String?, error: String?
-    ) {
-        let capture = capture(browser)
-        let found: Int
-        switch capture.snapshot.match(target, index: index) {
-        case .notFound(let count):
-            let what =
-                switch target {
-                case .identifier(let id): "identifier \(id)"
-                case .label(let label): "label \"\(label)\""
-                }
-            return (nil, count == 0 ? "nothing on screen has \(what)" : "only \(count) match \(what)")
-        case .found(let index, _):
-            found = index
+        /// Activates the element `target` names; what was pressed, or why nothing was.
+        static func press(_ target: AgentTarget, index: Int, in browser: BrowserViewController) -> (
+            result: String?, error: String?
+        ) {
+            let capture = capture(browser)
+            let found: Int
+            switch capture.snapshot.match(target, index: index) {
+            case .notFound(let count):
+                let what =
+                    switch target {
+                    case .identifier(let id): "identifier \(id)"
+                    case .label(let label): "label \"\(label)\""
+                    }
+                return (nil, count == 0 ? "nothing on screen has \(what)" : "only \(count) match \(what)")
+            case .found(let index, _):
+                found = index
+            }
+            let element = capture.snapshot.elements[found]
+            let description = AgentSnapshot.describe(element)
+            guard !element.traits.contains(.disabled) else { return (nil, "disabled: \(description)") }
+            guard !element.isTVOnly else { return (nil, "only the Siri Remote answers this: \(description)") }
+
+            let refused = activate(found, of: capture)
+            Diagnostics.log(.remote, "Agent pressed \(element.identifier ?? "an element without identifier")")
+            if let refused { return (nil, "could not activate \(description) (\(refused))") }
+            return ("pressed " + description, nil)
         }
-        let element = capture.snapshot.elements[found]
-        let description = AgentSnapshot.describe(element)
-        guard !element.traits.contains(.disabled) else { return (nil, "disabled: \(description)") }
-        guard !element.isTVOnly else { return (nil, "only the Siri Remote answers this: \(description)") }
 
-        let refused = activate(found, of: capture)
-        Diagnostics.log(.remote, "Agent pressed \(element.identifier ?? "an element without identifier")")
-        if let refused { return (nil, "could not activate \(description) (\(refused))") }
-        return ("pressed " + description, nil)
-    }
+        // MARK: Keys
 
-    // MARK: Keys
-
-    /// What `key` does for the buttons it stands in for; nil, or why it did nothing.
-    static func key(_ key: AgentKey, in browser: BrowserViewController) -> String? {
-        switch key {
-        case .playPause:
-            guard browser.presentedViewController == nil else { return "something is on screen over the page" }
-            browser.handlePlayPause()
-            return nil
-        case .menu:
-            var top: UIViewController = browser
-            while let presented = top.presentedViewController { top = presented }
-            guard top !== browser else { return "nothing to close: Menu on a page goes back, use pyatv for that" }
-            top.presentingViewController?.dismiss(animated: true)
-            return nil
-        case .tap:
-            return TapToClickInput.testTap()
+        /// What `key` does for the buttons it stands in for; nil, or why it did nothing.
+        static func key(_ key: AgentKey, in browser: BrowserViewController) -> String? {
+            switch key {
+            case .playPause:
+                guard browser.presentedViewController == nil else { return "something is on screen over the page" }
+                browser.handlePlayPause()
+                return nil
+            case .menu:
+                var top: UIViewController = browser
+                while let presented = top.presentedViewController { top = presented }
+                guard top !== browser else { return "nothing to close: Menu on a page goes back, use pyatv for that" }
+                top.presentingViewController?.dismiss(animated: true)
+                return nil
+            case .tap:
+                return TapToClickInput.testTap()
+            }
         }
-    }
+    #endif
 }

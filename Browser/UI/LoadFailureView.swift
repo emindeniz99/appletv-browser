@@ -3,8 +3,8 @@
 //  Browser
 //
 //  The native screen that replaces the blank page when a page cannot load or has stopped working
-//  (DESIGN.md, Dialogs, toasts, errors): a symbol, the reason in Title 3, the address in secondary,
-//  and Reload and Edit Address. It covers the page the way the start page does
+//  (DESIGN.md, Dialogs, toasts, errors): a symbol, the reason in Title 3, a sentence about it, the
+//  address in secondary, and Reload and Edit Address. It covers the page the way the start page does
 //  (`BrowserViewController.syncContent`), on the same solid backdrop, and Back goes back one page.
 //  A page a block list stopped says so and names the list (`PageBlocker`, C25): Go Back, Allow
 //  This Website and Edit Address take Reload's place, since a reload would only be blocked again.
@@ -51,6 +51,11 @@ struct LoadFailureView: View {
                         .font(.body)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("error.blockedBy")
+                } else if let explanation = failure.reason.explanation {
+                    Text(explanation)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("error.reason")
                 }
                 if let address = failure.address {
                     Text(address.absoluteString)
@@ -143,6 +148,23 @@ extension PageFailure.Reason {
         case .stopped: "This Page Stopped Working"
         case .blocked: "This Website Was Blocked"
         case .other: "Can't Open the Page"
+        }
+    }
+
+    /// One sentence under the title: what happened, or what to try (DESIGN.md, Dialogs, toasts,
+    /// errors). A blocked page names what blocked it instead (`PageBlocker.sentence`).
+    var explanation: LocalizedStringKey? {
+        switch self {
+        case .offline: "Check the network in the Apple TV's Settings, then reload."
+        case .serverNotFound: "No server has this name. Check the address for typing mistakes."
+        case .cannotConnect: "The server did not answer. It may be down, or the address may be wrong."
+        case .timedOut: "The server took too long to answer. Reload to try again."
+        case .connectionLost: "The connection dropped while the page was loading. Reload to try again."
+        case .secureConnection: "The server and the browser could not agree on a secure connection."
+        case .badAddress: "Check the address for typing mistakes."
+        case .stopped: "It stopped several times in a row. Reload to try once more."
+        case .blocked: nil
+        case .other: "Something went wrong while the page loaded. Reload to try again."
         }
     }
 

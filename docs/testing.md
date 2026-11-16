@@ -16,7 +16,7 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
 | ffmpeg | renders the test video on the server's first run; reads the video `menu-flash` records | `brew install ffmpeg` |
 | `/usr/bin/python3` | the test server and the crash report reader (standard library only) | ships with macOS |
-| devlock | the shared `native-tests`, `xcode-build` and `appletv` locks | on the owner's Mac |
+| devlock (optional) | the shared `native-tests`, `xcode-build`, `remote-e2e` and `appletv` locks, and the simulator pool ([Locks](#locks)) | recommended for a Mac that runs several builds or agents at once (link once published) |
 
 ## Toolchain
 
@@ -29,17 +29,19 @@ The common commands are mise tasks (`mise tasks` lists them):
 
 | Task | What it runs |
 | --- | --- |
-| `mise run test` | every BrowserCore package test, under `devlock run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
+| `mise run test` | every BrowserCore package test, under `scripts/lock.sh run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
 | `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
 | `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
+| `mise run build:distribution [-- --unsigned]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
+| `mise run fresh-clone-check [-- --keep]` | clones HEAD and, with devlock hidden, installs, builds, lints and tests it as a new contributor would ([The fresh-clone check](#the-fresh-clone-check)) |
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every catalog string has Turkish), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run pdfjs` | installs PDF.js from `Vendor/pdfjs/bun.lock` and copies what the PDF reader loads into `Browser/Resources/PDFjs.bundle` (git ignores it); `scripts/xcodebuild.sh` runs it before every build, and the app target's "Check PDF.js" phase stops a build without it ([`engine.md`](engine.md#pdfs)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
-| `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under `devlock run remote-e2e` |
+| `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under the `remote-e2e` lock |
 | `mise run e2e:quick -- --sim <udid>` | the core paths of both phone remote suites, about a minute ([Two tiers](#two-tiers-and-how-long-the-checks-take)) |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
@@ -53,6 +55,21 @@ The common commands are mise tasks (`mise tasks` lists them):
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
+
+### Locks
+
+Builds, test runs, the phone remote's e2e runs and every Apple TV step take
+a named lock through `scripts/lock.sh run <name> "<reason>" <ttl_s> -- <command>`:
+`xcode-build`, `native-tests`, `remote-e2e`, `appletv` and the merge gate's
+`merge-gate`. With devlock installed (link once published), that is exactly
+`devlock run`: the command waits for a free slot, and when it ends devlock
+stops whatever it left running, a test host included. devlock is
+recommended for a Mac that runs several builds or agents at once, and
+optional otherwise. Without it, `scripts/lock.sh` runs the command directly
+and says once on stderr that no lock is held; nothing then stops two runs
+from overlapping. `mise run lint` (`lint:devlock`) fails on a direct
+`devlock run` anywhere else. The [simulator pool](#the-simulator-pool) is
+the one part that needs devlock.
 
 **TypeScript scripts.** `scripts/remote/*.mts` and `scripts/monkey/run.mts`
 are TypeScript run by Bun. At run time they depend on nothing: Node's
@@ -138,7 +155,7 @@ gate and `scripts/device/install.sh` build through it. Use it for your own
 builds too, under the `xcode-build` lock:
 
 ```bash
-devlock run xcode-build "<who>: <what>" 1800 -- \
+scripts/lock.sh run xcode-build "<who>: <what>" 1800 -- \
   scripts/xcodebuild.sh -project Browser.xcodeproj -scheme Browser \
   -destination 'platform=tvOS Simulator,id=<sim-udid>' -derivedDataPath <dir> build
 ```
@@ -388,7 +405,8 @@ on 2026-11-08.
 
 `mise run full-check` (`scripts/full-check.sh`) runs everything the
 repository can test without the Apple TV: `mise run lint`, every package
-test, a Release build of the app and the UI tests for a pool simulator,
+test, the distribution build and its binary check (`lint:distribution`,
+[The distribution build](#the-distribution-build)), a Release build of the app and the UI tests for a pool simulator,
 every UI test class but `Monkey` and `RemotePresses`, each on a fresh
 install (`ui:only`, below), then the phone remote's full `e2e` and
 `e2e-secure` on that build. The script reads the classes from
@@ -423,6 +441,38 @@ From that day's logs, the ten classes take about 58 minutes of test time
 `TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
 a reinstall and an xcodebuild start for each class. `WB_UI_TIMEOUT=2700`
 bounds each class's run.
+
+### The fresh-clone check
+
+`mise run fresh-clone-check` (`scripts/fresh-clone-check.sh`) checks what
+someone who has just cloned the repository gets. It clones this checkout's
+HEAD with `git clone --no-local` into `$WB_WORK_ROOT/fresh-clone-<time>/repo`
+(default `build/`), so the clone has no `Config/Local.xcconfig`, no
+`mise.local.toml` and no block lists, and runs in it, each step only after
+the one before passed:
+
+1. `mise trust && mise install`
+2. `mise run blocklists`
+3. `mise run pdfjs`
+4. `mise run lint`
+5. `mise run test`
+6. a Debug build for the tvOS simulator with signing off
+   (`CODE_SIGNING_ALLOWED=NO`, `generic/platform=tvOS Simulator`, arm64)
+
+Every step runs with devlock hidden from `PATH` and without `WB_WORK_ROOT`,
+so the locks fall back ([Locks](#locks)) and every build lands inside the
+clone, starting cold. It prints each step's result and time, keeps the logs
+in `fresh-clone-<time>/logs/` and deletes the clone at the end, passed or
+not, unless `-- --keep`. Only committed work is checked.
+
+```bash
+mise run fresh-clone-check
+```
+
+The package tests run without the `native-tests` lock there, so run nothing
+else heavy at the same time. Run it before the repository goes public and
+after a change to the toolchain, the setup steps or the locks, next to the
+milestone check.
 
 ### String Catalog merges
 
@@ -645,6 +695,12 @@ udid=$(mise run sim -- claim tv "<task>: <what for>")  # or ios; prints the UDID
 mise run sim -- status                                  # each simulator's state and holder
 mise run sim -- release "$udid"                         # when done; --erase wipes it
 ```
+
+The pool needs devlock: only its locks say which simulator is free. Without
+devlock, `mise run sim` fails and says so. Use a simulator of your own then
+(`xcrun simctl list devices tvOS` lists them) and pass its UDID to
+`mise run build:sim -- <udid>` and `mise run ui:only -- --sim <udid> <Class>`.
+`mise run full-check` claims from the pool, so it needs devlock too.
 
 - **One holder each.** Each simulator has its own devlock lock,
   `sim-<name>`, taken with `devlock acquire`, so it outlives the command (ttl
@@ -950,9 +1006,9 @@ needs a normal one (cookies that must survive, Continue Watching, the
 session); then close the tabs you opened and remove what the test left on
 the start page (Play/Pause on a Continue Watching card). Never close or
 change the owner's tabs or settings, and put back any setting a test
-changed. Hold the `appletv` lock for every TV step, through `devlock run
-appletv "<reason>" <ttl> -- <command>`: it waits while someone else holds
-the TV and runs nothing until it is free. A bare `devlock acquire` whose
+changed. Hold the `appletv` lock for every TV step, through
+`scripts/lock.sh run appletv "<reason>" <ttl> -- <command>`: with devlock it
+waits while someone else holds the TV and runs nothing until it is free. A bare `devlock acquire` whose
 exit status is not checked once let an agent install its build and a test
 script while the owner was testing (2026-11-07). The owner may be
 watching. A branch build stays on the TV only while you test it: before
@@ -1117,7 +1173,7 @@ Read the TV's crash reports of the app after every run on it, under the
 same lock:
 
 ```bash
-devlock run appletv "<who>: crash reports" 300 -- env WB_ATV_UDID=<udid> scripts/device/crashes.sh
+scripts/lock.sh run appletv "<who>: crash reports" 300 -- env WB_ATV_UDID=<udid> scripts/device/crashes.sh
 ```
 
 It copies the TV's crash log folder (about 30 s), keeps the app's
@@ -1227,11 +1283,81 @@ argument comes only from a Mac that can launch the app there: Xcode or
 screen has none, and the next one ends them. The one exception is
 `-WBRemotePortBase`, which the simulator pool also writes into each pool
 simulator's global defaults (`RemotePorts.key`); it only moves the phone
-remote's ports. `mise run lint:launch-flags` fails on a flag read any other
-way, or one missing from this table. A build handed to anyone else should compile them out
-(the roadmap's "Before the repository goes public"). For now they stay in
-Release (owner, 2026-11-15): with source distribution each person builds
-their own app, and only their own paired Mac can pass a launch argument.
+remote's ports. Every flag is read in `Browser/App/TestMode.swift` (the
+storage probes' in `StorageProbe.swift`), and nowhere else.
+`mise run lint:launch-flags` fails on a flag read any other way or in any
+other file, and on one missing from this table.
+
+They stay in the Release build (owner, 2026-11-15): with source distribution
+each person builds their own app, and only their own paired Mac can pass a
+launch argument. A build handed to anyone else is the distribution build,
+which has none of them.
+
+## The distribution build
+
+`mise run build:distribution` (`scripts/distribution/build.sh`) builds
+Release for the Apple TV with every testing hook compiled out, for a build
+that goes to someone else. It passes `Config/Distribution.xcconfig` to
+`xcodebuild` (through `scripts/xcodebuild.sh` with `WB_DISTRIBUTION=YES`),
+which reaches the package targets too, and builds into
+`$WB_WORK_ROOT/DerivedData/<checkout folder>-distribution`. It signs with
+`-allowProvisioningUpdates`, so it needs your team and bundle id in
+`Config/Local.xcconfig`; `-- --unsigned` builds without signing (not
+installable). A build from the Xcode app is never a distribution build.
+
+What the configuration removes:
+
+| What | How |
+| --- | --- |
+| Every flag in the table above | `TestMode.swift` and `StorageProbe.swift` are left out (`EXCLUDED_SOURCE_FILE_NAMES`) and `TestModeDistribution.swift` stands in: each flag a constant at its normal value, so no launch argument changes anything and the code behind a flag never runs. Every other build leaves the stand-in out (`Config/App.xcconfig`) |
+| Reading the launch arguments at all | `LaunchArguments` (BrowserCore) is under `#if !DISTRIBUTION`, so a read added outside `TestMode.swift` stops the build |
+| Agent access | `AgentRequest`, `AgentTarget`, `AgentKey`, `RemoteCommand.agent` and `AgentSnapshot.match` (BrowserRemote), `AgentInspector.press` and `key` and `PhoneRemote`'s answers to an agent are under `#if !DISTRIBUTION`: the server reads no agent message, whatever the phone sends |
+| The test phone | `-WBPhoneRemoteSecret` and the flags that need it are gone: no unlisted phone, no auto-answers, no time scale |
+| `-WBInspectable` | `TestMode.inspectable` is false: Safari's Develop menu cannot inspect the pages |
+| The pool simulators' port base | `RemotePorts.key` is gone: the remote always listens on 47801 to 47803 |
+| The storage probes and the benchmark | `StorageProbe` is a stand-in that does nothing |
+
+No flag is kept: every one in the table is for testing. What a user can
+change stays in the build settings (`UPDATE_FEED_URL`,
+`PHONE_REMOTE_LOADER_URL`, `OPEN_ON_TV_SHORTCUT_URL` in `Config/App.xcconfig`,
+read from Info.plist) and in Settings. The `appletvbrowser://open` scheme
+and Siri are not launch flags and work as in every build. The Debug-only
+hooks (`#if DEBUG`) are absent from every Release build already.
+
+After the build, `scripts/lint/distribution-build.py` reads every Mach-O
+file in the app and fails when it finds any of these, which is the proof
+that nothing reached the build:
+
+- a flag's name from the table, with and without its `-`, as bytes in the
+  file or, for a name of 15 bytes or fewer, as the first eight bytes of a
+  Swift small string built in registers (`movz`/`movk`). A flag whose name
+  is also an Info.plist key (`WBUpdateFeedURL`, `WBRemoteLoaderURL`,
+  `WBOpenOnTVShortcutURL`) is checked only with its `-`, since the build's
+  setting is read by that key;
+- the name of a type the configuration removes (`LaunchArguments`,
+  `AgentRequest`, `AgentTarget`, `AgentKey`), which Swift's type metadata
+  would carry. The check fails too when the sources no longer declare one,
+  so the list cannot go stale.
+
+`mise run lint:distribution` is the unsigned build and the check, a few
+minutes, so it is not part of `mise run lint`; the milestone check runs it.
+
+Run on the normal Release build (2026-11-16), the check found 49 of the 52
+flags the app reads, and all four types: 27 flags as bytes and 22 only as
+small strings built in registers, which a plain `strings` search misses.
+The three it cannot see there are the ones named like an Info.plist key;
+the normal build reads them through `LaunchArguments`, whose absence the
+type check proves. (The table also names `-WBDefaultsLimitProbe`, which
+nothing reads any more.) On the distribution build it finds nothing in the
+app's two binaries, the app and Top Shelf.
+
+A flag added to `TestMode` needs its normal value in
+`TestModeDistribution.swift`, or the distribution build stops at that
+name. `mise run lint:launch-flags` catches, before any build, a read
+outside the two files and a flag's name in a string the distribution build
+compiles, such as a log line: code that never runs still carries its
+strings (a log line naming `-WBTestAdvancedRules` was the first thing the
+check found).
 
 ## Diagnosing a site
 
@@ -1825,7 +1951,7 @@ Guard rails:
 - Simulator only. A UI test puts an Apple TV in Automation Mode, and the
   monkey would change the owner's settings and tabs.
 - On a Mac shared with other agents, hold `native-tests` for the whole run
-  (`devlock run native-tests "<what>" <ttl> -- timeout <ttl> mise run monkey -- ...`).
+  (`scripts/lock.sh run native-tests "<what>" <ttl> -- timeout <ttl> mise run monkey -- ...`).
   For an hour, run four quarters with seeds `S`, `S+1`, `S+2` and `S+3`, and
   let others' tests through in between.
 
@@ -1900,7 +2026,7 @@ Run them as two commands: whether the TV keeps the Companion connection
 while it sleeps has not been checked. Neither step had been run against the
 TV when it was added (2026-11-15); its logic is tested without one
 (`scripts/touch/test_atv_power.py`, in `mise run test:scripts`). Like every
-TV step, both run inside `devlock run appletv`, and never while the owner
+TV step, both run under the `appletv` lock, and never while the owner
 holds the TV.
 
 With Arrow Buttons on Move Pointer, `key:left` and the others move the
@@ -2124,7 +2250,7 @@ Things that misled checks on 2026-11-07:
   at once locked each other out (2026-11-08, "Refused: locked out after
   failed pairings" in the diagnostics log, then sockets closed with 1006
   or 4401). The `e2e`, `e2e-secure` and `e2e:quick` tasks therefore run
-  one at a time under `devlock run remote-e2e`. `wb -- launch` and the
+  one at a time under the `remote-e2e` lock. `wb -- launch` and the
   monkey's phone search the same way and take no lock.
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`mise run atv -- steps key:menu`) and relaunch.

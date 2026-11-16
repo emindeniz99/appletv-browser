@@ -2484,12 +2484,42 @@
         }
       }
     },
+    "Check the address for typing mistakes." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adreste yazım hatası olup olmadığına bakın."
+          }
+        }
+      }
+    },
+    "Check the network in the Apple TV's Settings, then reload." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV'nin Ayarlar'ında ağı denetleyin, sonra sayfayı yenileyin."
+          }
+        }
+      }
+    },
     "Checking…" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Denetleniyor…"
+          }
+        }
+      }
+    },
+    "Choose Add Bookmark in Share to keep a page here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sayfayı burada saklamak için Paylaş'tan Yer İmi Ekle'yi seçin."
           }
         }
       }
@@ -3086,16 +3116,6 @@
         }
       }
     },
-    "Cursor Speed" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "İmleç Hızı"
-          }
-        }
-      }
-    },
     "Dark" : {
       "localizations" : {
         "tr" : {
@@ -3371,12 +3391,12 @@
         }
       }
     },
-    "Desktop (Mac Safari)" : {
+    "Desktop (Mac)" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Masaüstü (Mac Safari)"
+            "value" : "Masaüstü (Mac)"
           }
         }
       }
@@ -4211,7 +4231,8 @@
         }
       }
     },
-    "Grey" : {
+    "Gray" : {
+      "comment" : "A Reader theme: light text on dark gray",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4783,6 +4804,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İstediği gibi sayfanın betikleri arasında çalışır: sayfanın işlevlerini çağırabilir ve değiştirebilir."
+          }
+        }
+      }
+    },
+    "It stopped several times in a row. Reload to try once more." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art arda birkaç kez durdu. Bir kez daha denemek için sayfayı yenileyin."
           }
         }
       }
@@ -5470,6 +5501,46 @@
         }
       }
     },
+    "No Bookmarks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yer İmi Yok"
+          }
+        }
+      }
+    },
+    "No History" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçmiş Yok"
+          }
+        }
+      }
+    },
+    "No Saved Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı Sayfa Yok"
+          }
+        }
+      }
+    },
+    "No Unread Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunmamış Sayfa Yok"
+          }
+        }
+      }
+    },
     "No Update" : {
       "localizations" : {
         "tr" : {
@@ -5606,6 +5677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud'da yer yok: %@."
+          }
+        }
+      }
+    },
+    "No server has this name. Check the address for typing mistakes." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu adda bir sunucu yok. Adreste yazım hatası olup olmadığına bakın."
           }
         }
       }
@@ -6784,6 +6865,16 @@
         }
       }
     },
+    "Pointer Speed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç Hızı"
+          }
+        }
+      }
+    },
     "Pop-ups" : {
       "localizations" : {
         "tr" : {
@@ -6831,16 +6922,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir dilin sesini dinlemek için o dilde Oynat/Duraklat'a basın. Yalnızca bu Apple TV'deki sesler listelenir."
-          }
-        }
-      }
-    },
-    "Press Play/Pause on any page and choose Favorite to save it here." : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir sayfayı buraya kaydetmek için Oynat/Duraklat'a basıp Favori'yi seçin."
           }
         }
       }
@@ -8103,6 +8184,17 @@
         }
       }
     },
+    "Share…" : {
+      "comment" : "The link menu's row that opens the Share menu for the link",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaş…"
+          }
+        }
+      }
+    },
     "Show All" : {
       "localizations" : {
         "tr" : {
@@ -8375,26 +8467,6 @@
         }
       }
     },
-    "Skip Back 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye Geri Atla"
-          }
-        }
-      }
-    },
-    "Skip Forward 10 Seconds" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "10 Saniye İleri Atla"
-          }
-        }
-      }
-    },
     "Skip Intro" : {
       "localizations" : {
         "tr" : {
@@ -8515,6 +8587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık listelerin bazıları henüz derlenmiş listelerde değil. Apple TV onları şimdi ya da bir sonraki yenilemede dönüştürür."
+          }
+        }
+      }
+    },
+    "Something went wrong while the page loaded. Reload to try again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa yüklenirken bir sorun oluştu. Yeniden denemek için sayfayı yenileyin."
           }
         }
       }
@@ -8763,6 +8845,16 @@
         }
       }
     },
+    "Tells websites which device this is, so they send the page made for it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web sitelerine bu cihazın ne olduğunu söyler; siteler de ona göre yapılmış sayfayı gönderir."
+          }
+        }
+      }
+    },
     "Temporary: drawings of the toolbar, the sidebar and the glass to compare on this TV. The lighter glass is for the toolbar, the menus and the sidebar. They go once one is chosen." : {
       "comment" : "TEMPORARY: Settings > Advanced > Design Options (design stage 7 part B)",
       "localizations" : {
@@ -8994,12 +9086,12 @@
         }
       }
     },
-    "The device sites are told this is. They send a page made for it." : {
+    "The connection dropped while the page was loading. Reload to try again." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sitelere bu cihazın ne olduğu söylenir. Siteler ona göre yapılmış sayfayı gönderir."
+            "value" : "Sayfa yüklenirken bağlantı koptu. Yeniden denemek için sayfayı yenileyin."
           }
         }
       }
@@ -9210,6 +9302,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Betik kaydedilemedi."
+          }
+        }
+      }
+    },
+    "The server and the browser could not agree on a secure connection." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu ile tarayıcı güvenli bir bağlantı üzerinde anlaşamadı."
+          }
+        }
+      }
+    },
+    "The server did not answer. It may be down, or the address may be wrong." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu yanıt vermedi. Kapalı olabilir ya da adres yanlış olabilir."
+          }
+        }
+      }
+    },
+    "The server took too long to answer. Reload to try again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucunun yanıt vermesi çok uzun sürdü. Yeniden denemek için sayfayı yenileyin."
           }
         }
       }

@@ -1,8 +1,9 @@
-# Dependabot version updates (CONTRIBUTING.md, Dependencies). Only PDF.js, the PDF reader's engine,
-# which the app bundles from Vendor/pdfjs/bun.lock (docs/engine.md, PDFs). The cooldown holds a new
-# release back until it is seven days old, the repository's rule for every dependency (AGENTS.md);
-# checking daily makes the pull request come about a week after the release. A pull request merges
-# through `mise run gate`, never GitHub's merge button.
+# Dependabot version updates (CONTRIBUTING.md, Dependencies). PDF.js, the PDF reader's engine,
+# which the app bundles from Vendor/pdfjs/bun.lock (docs/engine.md, PDFs), and the actions the
+# workflows pin by commit SHA (Dependabot moves the SHA and its tag comment together). The
+# cooldown holds a new release back until it is seven days old, the repository's rule for every
+# dependency (AGENTS.md); checking daily makes the pull request come about a week after the
+# release. A pull request merges through `mise run gate`, never GitHub's merge button.
 version: 2
 updates:
   - package-ecosystem: "bun"
@@ -16,4 +17,19 @@ updates:
     open-pull-requests-limit: 1
     commit-message:
       prefix: "build(pdf)"
+    labels: []
+  # The workflows' actions, all in one pull request. The mise version ci.yml passes to
+  # jdx/mise-action is not an action and is moved by hand.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "ci(github)"
     labels: []

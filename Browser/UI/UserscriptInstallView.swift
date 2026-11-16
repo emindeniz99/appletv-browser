@@ -66,6 +66,7 @@ struct UserscriptInstallView: View {
     /// one press of Select must not install what it sent (docs/bugs/2026-11-15-install-sheet-focus.md).
     private enum Choice { case install, cancel }
     @FocusState private var choice: Choice?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -142,7 +143,30 @@ struct UserscriptInstallView: View {
         let metadata = prepared.metadata
         let matcher = ScriptMatcher(userscript: metadata)
         let languages = Locale.preferredLanguages
-        return Form {
+        return ScrollViewReader { proxy in
+            form(prepared, metadata: metadata, matcher: matcher, languages: languages)
+                .onChange(of: amongPageScripts) { _, isOn in
+                    guard isOn else { return }
+                    // Once the warning has its new lines and height: asked in the same pass, the
+                    // list sometimes stopped 14 pt short (UI test, tvOS 27.2 simulator). The
+                    // anchor puts the warning in the lower part of the screen, inside the safe
+                    // area, with the switch still above it.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(150))
+                        withAnimation(MotionPolicy(reduceMotion: reduceMotion).animation(.default)) {
+                            proxy.scrollTo(Self.warningID, anchor: UnitPoint(x: 0.5, y: 0.8))
+                        }
+                    }
+                }
+        }
+    }
+
+    private static let warningID = "installSheet.pageWorldWarning"
+
+    private func form(
+        _ prepared: PreparedUserscript, metadata: UserscriptMetadata, matcher: ScriptMatcher, languages: [String]
+    ) -> some View {
+        Form {
             Section {
                 Button(
                     prepared.replaces == nil
@@ -208,12 +232,14 @@ struct UserscriptInstallView: View {
                 ForEach(matcher.invalid, id: \.self) { pattern in
                     Text("Ignored, not a valid pattern: \(pattern)").foregroundStyle(Theme.color(.warning)).infoRow()
                 }
-                LabeledContent("When", value: runAtText(metadata.runAt))
+                LabeledContent("When", value: runAtText(metadata.runAt)).infoRow()
                 LabeledContent(
                     "Frames",
                     value: metadata.noframes
-                        ? String(localized: "Top page only") : String(localized: "Page and its frames"))
-                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
+                        ? String(localized: "Top page only") : String(localized: "Page and its frames")
+                )
+                .infoRow()
+                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on")).infoRow()
             } header: {
                 FormNote {
                     Text("Runs On")
@@ -221,11 +247,6 @@ struct UserscriptInstallView: View {
             }
 
             Section {
-                LabeledContent("Runs In", value: worldText(metadata))
-                if UserscriptRuntime.offersPageWorldChoice(metadata) {
-                    Toggle("Run Among the Page's Scripts", isOn: $amongPageScripts)
-                        .accessibilityIdentifier("tvOnly.installSheet.pageWorld")
-                }
                 if metadata.grantsNone {
                     Text("No special permissions").infoRow()
                 } else {
@@ -249,6 +270,21 @@ struct UserscriptInstallView: View {
                         }
                     }
                 }
+                LabeledContent("Runs In", value: worldText(metadata)).infoRow()
+                // The switch is the section's last control and what it hands the page comes directly
+                // under it; turning it on brings the warning into view (`form`'s caller). It used to
+                // start off screen, two rows further down (design review, 2026-11-16). The warning is
+                // a row drawn as a footer, not the section's footer: a list scrolls to a row, and
+                // asking it for a footer ended the app (`UITableView` raised, tvOS 27.2 simulator).
+                if UserscriptRuntime.offersPageWorldChoice(metadata) {
+                    Toggle("Run Among the Page's Scripts", isOn: $amongPageScripts)
+                        .accessibilityIdentifier("tvOnly.installSheet.pageWorld")
+                    PageWorldWarning(metadata: metadata, isOn: amongPageScripts)
+                        .font(.caption)
+                        .foregroundStyle(Theme.color(.secondary))
+                        .listRowBackground(Color.clear)
+                        .id(Self.warningID)
+                }
             } header: {
                 FormNote {
                     Text("Permissions")
@@ -256,7 +292,7 @@ struct UserscriptInstallView: View {
             } footer: {
                 FormNote {
                     if UserscriptRuntime.offersPageWorldChoice(metadata) {
-                        PageWorldWarning(metadata: metadata, isOn: amongPageScripts)
+                        // Said under the switch (above).
                     } else if metadata.grantsUnsafeWindow, !UserscriptRuntime.runsInPageWorld(metadata) {
                         Text(
                             "It asks for its own space: it sees the page's elements, not the page's own variables."
@@ -296,18 +332,22 @@ struct UserscriptInstallView: View {
             }
 
             Section {
-                LabeledContent("From", value: fromText(prepared))
-                LabeledContent("Size", value: prepared.totalBytes.formatted(.byteCount(style: .file)))
-                LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
+                LabeledContent("From", value: fromText(prepared)).infoRow()
+                LabeledContent("Size", value: prepared.totalBytes.formatted(.byteCount(style: .file))).infoRow()
+                LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…").infoRow()
                 ForEach(prepared.requires, id: \.pin.url) { file in
                     LabeledContent(
                         "@require \(URL(string: file.pin.url)?.host() ?? file.pin.url)",
-                        value: file.data.count.formatted(.byteCount(style: .file)))
+                        value: file.data.count.formatted(.byteCount(style: .file))
+                    )
+                    .infoRow()
                 }
                 ForEach(prepared.resources, id: \.name) { resource in
                     LabeledContent(
                         "@resource \(resource.name)",
-                        value: resource.file.data.count.formatted(.byteCount(style: .file)))
+                        value: resource.file.data.count.formatted(.byteCount(style: .file))
+                    )
+                    .infoRow()
                 }
                 ForEach(prepared.missingResources, id: \.self) { name in
                     Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(
@@ -339,6 +379,8 @@ struct UserscriptInstallView: View {
                 }
             }
         }
+        // Headline, as a list panel's rows are (DESIGN.md, Panels and Settings).
+        .font(.headline)
         .defaultFocus($choice, .cancel)
     }
 
@@ -446,10 +488,38 @@ struct PageWorldWarning: View {
     }
 }
 
-extension View {
-    /// An information row in a Form on tvOS: focusable, so the remote can reach and scroll to
-    /// every row of a long sheet (the Form scrolls only to what can take focus).
-    func infoRow() -> some View {
-        focusable()
+/// An information row of an install sheet: a line that says something and does nothing. It takes
+/// focus, so the remote can reach and scroll to every row of a long sheet (the Form scrolls only to
+/// what can take focus), as the rows of tvOS Settings > General > About do. At rest it has no fill, so
+/// it does not read as a button; focused, it is the light platter with dark content, so something
+/// visible always has focus (DESIGN.md, Focus). It used to keep a button's fill and show nothing
+/// when focused (design review, 2026-11-16).
+private struct InfoRow: ViewModifier {
+    @FocusState private var isFocused: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The platter is white in both appearances, so the row's text and colours take their
+            // Light values on it.
+            .environment(\.colorScheme, isFocused ? .light : scheme)
+            // Drawn behind the content, out to the row's own edges (a row keeps its content 20 pt
+            // inside them): a row background did not follow focus on tvOS 27.2.
+            .background {
+                if isFocused {
+                    FocusPlatter(shape: RadiusToken.lg.shape)
+                        .padding(.horizontal, -SpacingToken.lg.value + SpacingToken.xs.value)
+                        .padding(.vertical, -SpacingToken.sm.value)
+                }
+            }
+            .focusable()
+            .focused($isFocused)
+            .listRowBackground(Color.clear)
     }
+}
+
+extension View {
+    /// See `InfoRow`.
+    func infoRow() -> some View { modifier(InfoRow()) }
 }

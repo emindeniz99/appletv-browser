@@ -26,12 +26,12 @@ import UIKit
 
 final class AppNowPlaying {
     /// The trial switch: `-WBAppNowPlaying YES`.
-    static var isEnabled: Bool { LaunchArguments.current.bool("WBAppNowPlaying") }
+    static var isEnabled: Bool { TestMode.appNowPlaying }
     /// Third variant (`-WBNowPlayingSession YES`, with the first): publish through an
     /// `MPNowPlayingSession`, tvOS's own Now Playing API, around a silent `AVPlayer` with no item,
     /// made the active session, and call `beginReceivingRemoteControlEvents`. Music on the TV shows
     /// a tile in Control Center; this tries what a tvOS media app has that the first two lack.
-    static var usesSession: Bool { LaunchArguments.current.bool("WBNowPlayingSession") }
+    static var usesSession: Bool { TestMode.nowPlayingSession }
 
     /// The session of the third variant, made once.
     private lazy var session: MPNowPlayingSession = {

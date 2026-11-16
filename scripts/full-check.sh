@@ -7,10 +7,11 @@
 # when any failed:
 #   1. mise run lint
 #   2. every BrowserCore package test (mise run test)
-#   3. a Release build of the app and the UI tests for a pool simulator, then every UI test class
+#   3. the distribution build and its binary check (mise run lint:distribution)
+#   4. a Release build of the app and the UI tests for a pool simulator, then every UI test class
 #      but Monkey and RemotePresses, each on a fresh install (scripts/ui/only.sh --release); the
 #      classes are read from BrowserUITests/, so a new class joins the check by itself
-#   4. the phone remote's full suites, e2e and e2e-secure, on that build
+#   5. the phone remote's full suites, e2e and e2e-secure, on that build
 # The simulator comes from the pool (mise run sim) and is released at the end. The monkey test and
 # RemotePresses (the Apple TV's presses) are not part of it. Logs: $WB_WORK_ROOT/full-check/.
 set -uo pipefail
@@ -41,6 +42,7 @@ step() {
 
 step lint mise run lint
 step package-tests mise run test
+step distribution mise run lint:distribution
 
 sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no simulator from the pool" >&2; exit 1; }
 trap 'mise run sim -- release "$sim"' EXIT

@@ -62,6 +62,50 @@ public enum SidebarRows {
     }
 }
 
+/// Where focus lands when a Left press opens the sidebar (owner, 2026-11-16): on the row nearest, by
+/// height, to the control the press came from, as tvOS's focus engine moves toward where you
+/// pressed. From the toolbar, at the top of the screen, that is the top row; from a start page
+/// tile, the row at the tile's height; from a page's leading edge, the row level with the highlight
+/// or the pointer. The current tab's row in the middle was a jump. Select on the toolbar's Sidebar
+/// button and the Play/Pause cycle still open on the current tab's row (`SidebarRows.opening`), as
+/// the TV app opens its sidebar on the section you are in.
+public enum SidebarEntry {
+    /// A row that takes focus, as it lies on screen: its top, its bottom and its leading edge.
+    public struct Row: Equatable, Sendable {
+        public let minY: Double
+        public let maxY: Double
+        public let minX: Double
+
+        public init(minY: Double, maxY: Double, minX: Double) {
+            self.minY = minY
+            self.maxY = maxY
+            self.minX = minX
+        }
+
+        var midY: Double { (minY + maxY) / 2 }
+    }
+
+    /// The index of the row in `rows` whose middle is nearest to `height`, the middle of the control
+    /// the press came from. Rows level with each other are the switch's segments, Tabs then Private:
+    /// focus enters on the selected one, `side`, as tvOS enters a segmented control on its selected
+    /// segment. Nil when there is none.
+    public static func nearest(to height: Double, among rows: [Row], side: TabSide) -> Int? {
+        guard let best = rows.map({ abs($0.midY - height) }).min() else { return nil }
+        // Level within a few points: the segments' frames differ by half a point (simulator), and
+        // two rows one above the other are 80 apart.
+        let level = rows.indices.filter { abs(abs(rows[$0].midY - height) - best) <= 4 }
+            .sorted { rows[$0].minX < rows[$1].minX }
+        return side == .private ? level.last : level.first
+    }
+
+    /// The height a Left at a page's leading edge comes from: the highlight's middle in smart focus,
+    /// the pointer's with the pointer. Smart focus with no highlight on screen comes from no
+    /// control, and the sidebar opens on the current tab's row (nil).
+    public static func pageHeight(isSmartFocus: Bool, highlightMidY: Double?, pointerY: Double) -> Double? {
+        isSmartFocus ? highlightMidY : pointerY
+    }
+}
+
 /// The sidebar's two widths (DESIGN.md, Layout): the wide one by default, the narrow one to compare
 /// on the TV in stage 7. In both the panel sits a gutter in from the screen's leading edge, and its
 /// content starts on the safe area.

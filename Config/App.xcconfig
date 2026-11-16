@@ -20,5 +20,10 @@ OPEN_ON_TV_SHORTCUT_URL =
 UPDATE_FEED_URL =
 UPDATE_FEED_URL[config=Debug] = http:/$()/127.0.0.1:8000/repos/example/web-browser/releases/latest
 
+// The distribution build's stand-in for the testing flags (docs/testing.md, The distribution
+// build), which Config/Distribution.xcconfig swaps in for TestMode.swift. Every other build leaves
+// it out.
+EXCLUDED_SOURCE_FILE_NAMES = TestModeDistribution.swift
+
 #include "Version.xcconfig"
 #include "Signing.xcconfig"
