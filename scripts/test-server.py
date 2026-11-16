@@ -2828,12 +2828,16 @@ def dark_mix(handler, query):
     # a dark logo on a transparent background, pictures (?images=N of them, 6 by default), a CSS
     # background picture, boxes coloured by inline styles, a canvas, a video, and a card styled
     # by a stylesheet from the server's other name (another origin), sent without CORS headers
-    # unless ?cors=1. The ids are what the comparison samples.
+    # unless ?cors=1. ?slow=N adds a picture that answers after N seconds, as a slow advert
+    # does, which holds the page's load event back that long. The ids are what the comparison
+    # samples.
     try:
         count = max(0, min(200, int(query.get("images", ["6"])[0])))
     except ValueError:
         count = 6
     cors = "1" if query.get("cors", [""])[0] == "1" else "0"
+    slow = query.get("slow", [""])[0]
+    slow = f'<img src="/hang?s={int(slow)}" width=1 height=1 alt="">' if slow.isdigit() else ""
     other = f"//{other_host(handler)}:{handler.server.server_port}"
     pictures = "".join(
         f'<img src="/demo/picture.svg?site=sky&n={n}" width=208 height=117 alt="" style="margin:2px">'
@@ -2855,7 +2859,7 @@ def dark_mix(handler, query):
         '<canvas id=canvas width=480 height=120 style="width:100%"></canvas>'
         '<video id=video src="/demo/film.mp4" muted autoplay loop playsinline style="width:100%"></video>'
         "</div>"
-        f"<div id=pictures>{pictures}</div>"
+        f"<div id=pictures>{pictures}</div>{slow}"
         "<script>var c=document.getElementById('canvas').getContext('2d');"
         "var g=c.createLinearGradient(0,0,480,0);g.addColorStop(0,'#ff5f5f');g.addColorStop(1,'#5f8fff');"
         "c.fillStyle='#fff';c.fillRect(0,0,480,120);c.fillStyle=g;c.fillRect(0,60,480,60);"
