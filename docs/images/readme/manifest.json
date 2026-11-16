@@ -5,7 +5,7 @@
     "avifenc": "Version: 1.4.2 (dav1d [dec]:1.5.4, aom [enc/dec]:3.15.3)",
     "ssimulacra2": "cjxl v0.13.0 0.13.0 [_NEON_BF16_,NEON] {AppleClang 21.0.0.21000401}"
   },
-  "totalBytes": 471879,
+  "totalBytes": 472806,
   "images": [
     {
       "file": "ad-blocking-dark.avif",
@@ -52,16 +52,16 @@
     {
       "file": "phone-remote-dark.avif",
       "format": "avif",
-      "quality": 62,
-      "score": 85.02,
-      "bytes": 28282
+      "quality": 63,
+      "score": 85.81,
+      "bytes": 29004
     },
     {
       "file": "phone-remote-light.avif",
       "format": "avif",
       "quality": 60,
-      "score": 85.24,
-      "bytes": 27476
+      "score": 85.25,
+      "bytes": 27409
     },
     {
       "file": "pin-dark.avif",
@@ -80,16 +80,16 @@
     {
       "file": "player-dark.avif",
       "format": "avif",
-      "quality": 73,
-      "score": 85.03,
-      "bytes": 18640
+      "quality": 74,
+      "score": 85.09,
+      "bytes": 19241
     },
     {
       "file": "player-light.avif",
       "format": "avif",
-      "quality": 74,
+      "quality": 73,
       "score": 85.11,
-      "bytes": 19227
+      "bytes": 18552
     },
     {
       "file": "pointer-dark.avif",
@@ -165,22 +165,22 @@
       "file": "start-page-dark.avif",
       "format": "avif",
       "quality": 45,
-      "score": 85.53,
-      "bytes": 12410
+      "score": 85.27,
+      "bytes": 12402
     },
     {
       "file": "start-page-light.avif",
       "format": "avif",
-      "quality": 57,
-      "score": 85.03,
-      "bytes": 15592
+      "quality": 59,
+      "score": 85.3,
+      "bytes": 16282
     },
     {
       "file": "toolbar-sidebar-dark.avif",
       "format": "avif",
       "quality": 62,
-      "score": 85.41,
-      "bytes": 20774
+      "score": 85.48,
+      "bytes": 20438
     },
     {
       "file": "toolbar-sidebar-light.avif",
