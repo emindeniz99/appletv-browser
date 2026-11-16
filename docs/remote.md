@@ -1381,8 +1381,9 @@ fetched it (`fetched`, seconds since 1970) or what stopped it
 (`problem`), and Remove in its menu; Add a List by Address asks for the
 address and a name. `{"t":"filters","op":"add","url","name"}` (512 and
 60 characters at most) answers `list-added` or `list-<refusal>`
-(`address`, `credentials`, `name`, `duplicate`, `full`, `gone`, BrowserCore's
-`CustomBlocklists.Refusal`; a test holds the two lists together);
+(`address`, also for an address that is not https, `credentials`, `name`,
+`duplicate`, `full`, `gone`, BrowserCore's `CustomBlocklists.Refusal`; a
+test holds the two lists together);
 `{"t":"filters","op":"list","id","value"}` turns one on or off and
 `{"t":"filters","op":"remove","id"}` removes it. The same lists are in the
 Settings page's block lists, under Added by Address. A list with `trusted-`

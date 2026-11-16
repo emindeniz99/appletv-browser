@@ -9987,12 +9987,12 @@
         }
       }
     },
-    "Type the list’s whole address, starting with https:// or http://." : {
+    "Type the list’s whole address, starting with https://." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listenin https:// ya da http:// ile başlayan tam adresini yaz."
+            "value" : "Listenin https:// ile başlayan tam adresini yaz."
           }
         }
       }

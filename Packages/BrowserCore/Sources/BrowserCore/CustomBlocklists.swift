@@ -111,7 +111,8 @@ public struct CustomBlocklists: Codable, Equatable, Sendable {
         return nil
     }
 
-    /// The address the owner typed, checked: trimmed, http or https, a host, no credentials.
+    /// The address the owner typed, checked: trimmed, https (or plain http to the device's own
+    /// loopback, `isSecure`), a host, no credentials.
     public static func address(_ text: String) -> Result<URL, Refusal> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.utf8.count <= maxAddress,
@@ -124,8 +125,20 @@ public struct CustomBlocklists: Codable, Equatable, Sendable {
         clean.scheme = scheme
         clean.host = host.lowercased()
         clean.fragment = nil
-        guard let url = clean.url else { return .failure(.address) }
+        guard let url = clean.url, isSecure(url) else { return .failure(.address) }
         return .success(url)
+    }
+
+    /// Whether a list added by address, or a list it includes, may be fetched from `url`: https,
+    /// or plain http to the device's own loopback, which never leaves it. A list's rules reach
+    /// every page and its trusted scriptlets run as page code, so nobody on the network path may
+    /// write them (docs/engine.md, Lists added by address).
+    public static func isSecure(_ url: URL) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "https": true
+        case "http": UpdateCheck.isLoopback(url)
+        default: false
+        }
     }
 
     /// A name the owner gave, checked: trimmed, one line; empty names the list after its host.
