@@ -43,7 +43,7 @@ struct SettingsView: View {
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
-    /// Cursor Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
+    /// Pointer Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
     static let speeds: [(String, Double)] = [
         (String(localized: "Slow", comment: "Pointer or scroll speed"), 1.0),
         (String(localized: "Normal", comment: "Pointer or scroll speed"), 1.6),
@@ -297,7 +297,7 @@ struct SettingsView: View {
             ChoiceRow(
                 "Request Websites As", selection: $settings.userAgentMode,
                 choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
-                about: "The device sites are told this is. They send a page made for it."
+                about: "Tells websites which device this is, so they send the page made for it."
             )
             .accessibilityIdentifier("settings.userAgent")
             ChoiceRow(
@@ -583,7 +583,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var siriRemotePage: some View {
         Section {
-            ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
+            ChoiceRow("Pointer Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
                 .accessibilityIdentifier("settings.cursorSpeed")
             ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: Self.speeds)
                 .accessibilityIdentifier("settings.scrollSpeed")
@@ -1045,17 +1045,17 @@ final class ChoiceStepper {
     }
 }
 
-/// A choice row's label: the title, and the value between ‹ › while the row has focus, the hint
-/// that Left and Right change it. Title and value share one line when they fit; when they do not
+/// A choice row's label: the title and the value, with the system's chevron after it, as tvOS's own
+/// Settings draws a row that opens a list. Left and Right still change the value in place; the
+/// ‹ › that hinted at it while the row had focus stood beside the chevron, two signs for one row
+/// (design review, 2026-11-16). Title and value share one line when they fit; when they do not
 /// (a long Turkish label in a list panel's 780 pt), the value goes under the title and the row is
-/// taller (DESIGN.md, Panels and Settings, Long labels). The ‹ › are always laid out, hidden at
-/// rest, so a row keeps its height when focus arrives.
+/// taller (DESIGN.md, Panels and Settings, Long labels).
 private struct ChoiceRowLabel: View {
     let title: LocalizedStringKey
     let about: LocalizedStringKey?
     let value: String
     let dot: Color?
-    @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -1066,11 +1066,9 @@ private struct ChoiceRowLabel: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 RowTitle(title: title, about: about)
-                // Under the label, aligned with it: the ‹ › come only with focus here, which
-                // does not change the row's height.
-                Text(verbatim: isFocused ? "‹ \(value) ›" : value)
+                // Under the label, aligned with it.
+                Text(verbatim: value)
                     .foregroundStyle(Theme.color(.secondary))
-                    .accessibilityLabel(value)
             }
         }
     }
@@ -1078,15 +1076,9 @@ private struct ChoiceRowLabel: View {
     private var valueLine: some View {
         HStack(spacing: 14) {
             if let dot { ColorDot(color: dot) }
-            HStack(spacing: 0) {
-                Text(verbatim: "‹ ").opacity(isFocused ? 1 : 0)
-                Text(verbatim: value)
-                Text(verbatim: " ›").opacity(isFocused ? 1 : 0)
-            }
-            .foregroundStyle(Theme.color(.secondary))
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(value)
+            Text(verbatim: value)
+                .foregroundStyle(Theme.color(.secondary))
+                .fixedSize()
         }
     }
 }
@@ -1202,7 +1194,8 @@ struct ChoiceList<Value: Hashable>: View {
     }
 }
 
-private struct ColorDot: View {
+/// A colour's swatch in a row: an accent in Settings, a Reader theme's page colour in the page menu.
+struct ColorDot: View {
     let color: Color
 
     var body: some View {

@@ -25,7 +25,9 @@ final class ToolbarModel {
     var isPrivate = false
     var isLoading = false
     var progress = 0.0
-    /// Where focus should go; `focusRequest` changes each time it is asked for.
+    /// Where focus should go; `focusRequest` changes each time it is asked for. Anything but the
+    /// address (the Sidebar button, after Back from a sidebar it opened) holds for that one request:
+    /// the toolbar's default stays the address.
     var focusTarget: ToolbarControl = .address
     var focusRequest = 0
     /// The sidebar is open beside the toolbar, at this width: the toolbar moves into the width that
@@ -95,7 +97,10 @@ struct ToolbarView: View {
         .defaultFocus($focus, model.focusTarget)
         .onChange(of: model.focusRequest) {
             // Asked once focus has entered the host: a request made as it lands elsewhere is dropped.
-            Task { @MainActor in focus = model.focusTarget }
+            Task { @MainActor in
+                focus = model.focusTarget
+                model.focusTarget = .address
+            }
         }
         .onChange(of: focus) { old, new in
             if old == nil, new != nil { heldForHistory = false }

@@ -31,6 +31,14 @@ run = "scripts/lock.sh run native-tests \"BrowserCore tests matching a filter ($
 description = "The build to iterate with: Debug for one simulator, through the compile cache: mise run build:sim -- <sim-udid> (scripts/sim/build.sh)"
 run = "scripts/sim/build.sh"
 
+[tasks."build:distribution"]
+description = "The build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then the binary check: mise run build:distribution [-- --unsigned] (scripts/distribution/build.sh)"
+run = "scripts/distribution/build.sh"
+
+[tasks."lint:distribution"]
+description = "The unsigned distribution build and its binary check: no testing flag's name or agent access type in it (a few minutes, so not in lint; the milestone check runs it)"
+run = "scripts/distribution/build.sh --unsigned"
+
 [tasks."ui:only"]
 description = "Only the named UI test classes or tests in your simulator, each class on a fresh install: mise run ui:only -- --sim <udid> [--build] [--release] [--keep-install] <Class>[/<test>] (scripts/ui/only.sh)"
 run = "scripts/ui/only.sh"

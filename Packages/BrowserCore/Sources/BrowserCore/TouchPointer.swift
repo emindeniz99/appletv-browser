@@ -49,7 +49,7 @@ public struct TouchPointer: Sendable {
     }
 
     /// The pointer's move for one touch step of (`dx`, `dy`) touch points over `dt` seconds,
-    /// with `multiplier` the Cursor Speed setting. Zero until the thumb has left the dead zone;
+    /// with `multiplier` the Pointer Speed setting. Zero until the thumb has left the dead zone;
     /// the dead zone's own travel is dropped. The speed is smoothed over a few steps, so one
     /// uneven event does not jolt the gain.
     public mutating func move(dx: Double, dy: Double, dt: Double, multiplier: Double) -> CGVector {

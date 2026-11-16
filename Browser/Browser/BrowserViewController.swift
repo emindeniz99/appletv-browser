@@ -119,6 +119,19 @@ final class BrowserViewController: UIViewController {
     var sidebarHost: UIHostingController<SidebarView>?
     /// For one focus update: the sidebar, as it opens.
     var prefersSidebarFocus = false
+    /// While a Left press opens the sidebar: the middle, on screen, of the control it came from
+    /// (the toolbar's leading control, a start page tile, the PDF reader) or the height of the
+    /// page's highlight or pointer. Focus lands on the row nearest to it (`SidebarEntry`); nil
+    /// opens on the current tab's row.
+    var sidebarEntryHeight: CGFloat?
+    /// For one focus update: the row that height chose.
+    weak var sidebarEntryRow: UIFocusItem?
+    /// The start page tile a Left opened the sidebar from, and its tab: Back and Right from the
+    /// sidebar return there, not to the first tile (focus audit, 2026-11-16).
+    private weak var sidebarShelfItem: UIFocusItem?
+    private weak var sidebarShelfTab: BrowserTab?
+    /// For one focus update: that tile.
+    private weak var shelfFocusTarget: UIFocusItem?
     /// Along the open sidebar's trailing edge, below its top row: Right from a lower row lands here
     /// and closes the sidebar (`SidebarRightCatcher`).
     let sidebarRightCatcher = SidebarRightCatcher()
@@ -647,24 +660,35 @@ final class BrowserViewController: UIViewController {
                 ?? false)
         if shelvesToAddress.isEnabled != inShelves { shelvesToAddress.isEnabled = inShelves }
         startPageLeftCatcher.isActive = inShelves && toolbar.state == .expanded && presentedViewController == nil
-        // Left from a shelf's first item reached the strip at the leading edge: the sidebar.
+        // Left from a shelf's first item reached the strip at the leading edge: the sidebar, focus
+        // on the row at that item's height (`SidebarEntry`).
         if context.nextFocusedItem === startPageLeftCatcher {
+            let tile = context.previouslyFocusedItem
+            let entryHeight = tile.flatMap { frame(of: $0) }?.midY
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.isStartPageVisible, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the start page's leading edge: the sidebar")
+                self.sidebarShelfItem = tile
+                self.sidebarShelfTab = self.currentTab
+                self.sidebarEntryHeight = entryHeight
                 self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                self.sidebarEntryHeight = nil
             }
         }
         // The strip before the toolbar only while focus is in it and the sidebar is closed.
         toolbarLeftCatcher.isActive =
             toolbar.state == .expanded && presentedViewController == nil
             && (context.nextFocusedItem.map { Self.environment($0, isInside: toolbarHost.view) } ?? false)
-        // Left from the toolbar's leading control reached the strip before it: the sidebar.
+        // Left from the toolbar's leading control reached the strip before it: the sidebar, focus
+        // on its top row, level with the control.
         if context.nextFocusedItem === toolbarLeftCatcher {
+            let entryHeight = context.previouslyFocusedItem.flatMap { frame(of: $0) }?.midY
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.toolbar.state == .expanded else { return }
                 PressLog.note("Left at the toolbar's leading control: the sidebar")
+                self.sidebarEntryHeight = entryHeight
                 self.handleToolbar(.leftAtToolbarStart)
+                self.sidebarEntryHeight = nil
             }
         }
         // A swipe down from the toolbar over a page reached the strip under it: the same as Down.
@@ -700,7 +724,8 @@ final class BrowserViewController: UIViewController {
     /// then the toolbar when it has no shelf (DESIGN.md: a new tab starts on the first item of the
     /// first shelf, with none on the address); the error screen; else the page's surface.
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebar.view] }
+        if prefersSidebarFocus, let sidebar = sidebarHost { return [sidebarEntryRow ?? sidebar.view] }
+        if let tile = shelfFocusTarget { return [tile] }
         if toolbar.state == .expandedWithSidebar, let sidebar = sidebarHost {
             return [sidebar.view, toolbarHost.view]
         }
@@ -771,7 +796,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// A focus item's frame in the browser's view; SwiftUI's items are not views.
-    private func frame(of item: UIFocusItem) -> CGRect? {
+    func frame(of item: UIFocusItem) -> CGRect? {
         if let itemView = item as? UIView { return itemView.convert(itemView.bounds, to: view) }
         return item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace.convert(item.frame, to: view)
     }
@@ -950,6 +975,13 @@ final class BrowserViewController: UIViewController {
             if readAloud.tab != nil, readAloud.tab !== tab { readAloud.stop() }
             // A page left full screen goes back into its tab.
             observedTab?.webView?.exitFullscreen()
+            // The shown tab was closed from the open sidebar (Close Tab on the current tab's row): the
+            // tab after it is shown, but nothing was chosen, and the sidebar stays open with focus on
+            // the next row (DESIGN.md, The sidebar). It closed with the toolbar, focus to the page
+            // (focus audit, 2026-11-16).
+            let closedFromSidebar =
+                toolbar.state == .expandedWithSidebar
+                && observedTab.map { old in !tabManager.tabs.contains { $0 === old } } ?? false
             observedTab = tab
             cancelGrab()
             clearLinkFocus()
@@ -970,7 +1002,7 @@ final class BrowserViewController: UIViewController {
             pillSite = nil
             pillSawLoading = false
             toolbarModel.context.offer = nil
-            applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+            if !closedFromSidebar { applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime())) }
             // Another page is under the pointer now.
             hoverNeedsCheck = true
             // Moving between two start pages keeps the host; give it the new tab's look.
@@ -1110,7 +1142,11 @@ final class BrowserViewController: UIViewController {
                 openSidebar: { [weak self] in
                     guard let self, self.presentedViewController == nil else { return }
                     PressLog.note("Left at the PDF's first page: the sidebar")
+                    // The reader is the control the press came from: the row level with its middle.
+                    let reader = UIFocusSystem.focusSystem(for: self.view)?.focusedItem
+                    self.sidebarEntryHeight = reader.flatMap { self.frame(of: $0) }?.midY
                     self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                    self.sidebarEntryHeight = nil
                 },
                 failed: { [weak tab] failure, detail in tab?.documentFailedToOpen(failure, detail: detail) }))
     }
@@ -1699,7 +1735,7 @@ final class BrowserViewController: UIViewController {
                 toast.show(String(localized: "Hide an Element stopped"))
                 return true
             case .upArrow, .downArrow:
-                Task { _ = await tab.evaluateIsolated(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
+                Task { _ = await tab.evaluatePicker(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
                 return true
             default:
                 break
@@ -1929,7 +1965,7 @@ final class BrowserViewController: UIViewController {
     /// which gets smart focus.
     private var touchMovesPointer: Bool { pageMode == .pointer }
 
-    /// Cursor Speed, with Normal (1.6) as 1.
+    /// Pointer Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
 
     private var arrowDirection: CGVector {
@@ -3002,7 +3038,7 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab, let webView = tab.webView else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         if isPicking {
-            Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
+            Task { _ = await tab.evaluatePicker(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
         }
         hoverTask = Task { [weak self] in
             let result = await tab.evaluatePointer(
@@ -3349,9 +3385,10 @@ final class BrowserViewController: UIViewController {
         pill.setShown(toolbar.state == .pill && !isPageCovered)
         schedulePillTimeout()
         switch focus {
-        case .address?:
+        case .address?, .sidebarButton?:
             refreshOffer()
-            toolbarModel.focusTarget = .address
+            // The Sidebar button after Back from a sidebar it opened, a Left from it included.
+            toolbarModel.focusTarget = focus == .sidebarButton ? .sidebar : .address
             // Focus is inside the browser, so its own update moves it: to the toolbar, which it
             // prefers while the toolbar is raised over a page, and here for this update on the
             // start page. (A request for the toolbar's controller from outside it moved nothing.)
@@ -3369,15 +3406,27 @@ final class BrowserViewController: UIViewController {
                 updateFocusIfNeeded()
             }
         case .sidebar?:
+            // Opened from anything but a tile: no tile to come back to.
+            if toolbar.sidebarOpener != .startPageItem { sidebarShelfItem = nil }
             // As for the address: the browser's own focus update, which prefers the sidebar for it.
             // Its view was just added; SwiftUI has its rows only after a layout pass, and an update
             // made before then put focus on the toolbar beside it (simulator, 2026-11-15).
             sidebarHost?.view.layoutIfNeeded()
             prefersSidebarFocus = true
+            // Opened by a Left: the row nearest, by height, to where the press came from, found
+            // once the list has laid out its scroll to the current tab.
+            let entryHeight = sidebarEntryHeight
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                defer { prefersSidebarFocus = false }
+                defer {
+                    prefersSidebarFocus = false
+                    sidebarEntryRow = nil
+                }
                 guard toolbar.state == .expandedWithSidebar else { return }
+                if let entryHeight {
+                    sidebarHost?.view.layoutIfNeeded()
+                    sidebarEntryRow = sidebarRow(nearestTo: entryHeight)
+                }
                 setNeedsFocusUpdate()
                 updateFocusIfNeeded()
             }
@@ -3410,10 +3459,19 @@ final class BrowserViewController: UIViewController {
     /// remembers, as `takeFocusBack` found for page full screen), so the toolbar sits out of one
     /// update; nothing is drawn in between.
     private func focusShelves() {
+        // Closing a sidebar a tile's Left opened, onto the same start page: back to that tile. The
+        // default, the first tile, scrolled the page back up (focus audit, 2026-11-16).
+        if toolbar.sidebarOpener == .startPageItem, sidebarShelfTab === currentTab, let tile = sidebarShelfItem,
+            let cover = coverHost, Self.environment(tile, isInside: cover.view)
+        {
+            shelfFocusTarget = tile
+        }
+        sidebarShelfItem = nil
         toolbarHost.view.isHidden = true
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
         toolbarHost.view.isHidden = false
+        shelfFocusTarget = nil
     }
 
     /// The pill's 4 s: a deadline the state machine keeps, checked when it is due.
@@ -3515,12 +3573,18 @@ final class BrowserViewController: UIViewController {
         return scrollView.contentOffset.x <= range.min.x + 0.5
     }
 
-    /// Left at the page's leading edge: the sidebar, the toolbar beside it.
+    /// Left at the page's leading edge: the sidebar, the toolbar beside it, focus on the row level
+    /// with the highlight in smart focus or with the pointer (`SidebarEntry.pageHeight`).
     private func openSidebarFromLeftEdge() {
         guard presentedViewController == nil, !isPageCovered else { return }
         isTouching = false
         PressLog.note("Left at the leading edge: the sidebar")
+        sidebarEntryHeight = SidebarEntry.pageHeight(
+            isSmartFocus: isLinkMode, highlightMidY: linkRing.isShown ? Double(linkRing.frame.midY) : nil,
+            pointerY: Double(cursor.center.y)
+        ).map { CGFloat($0) }
         applyToolbar(toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+        sidebarEntryHeight = nil
     }
 
     /// The page's own scroll view is at its top.
@@ -4619,7 +4683,7 @@ final class BrowserViewController: UIViewController {
         // Now Playing trial (docs/bugs/2026-11-08-control-center-no-audio.md):
         // `-WBNativeSessionActive YES` activates the session here, not mixable, instead of leaving
         // it to AVPlayer; the log says what the session is either way.
-        if LaunchArguments.current.bool("WBNativeSessionActive") {
+        if TestMode.nativeSessionActive {
             do { try session.setActive(true) } catch {
                 Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
             }
@@ -4806,6 +4870,12 @@ final class BrowserViewController: UIViewController {
     /// Starts the picker on the page on screen, in Cursor mode.
     private func startElementPicker() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
+        // The picker's scripts run only in the client world, where the page cannot write their
+        // answer (`BrowserTab.evaluatePicker`); a WebKit without it has no picker.
+        guard WebKitRuntime.contentWorld?.defaultClientWorld != nil else {
+            toast.show(String(localized: "That element can't be hidden with a rule"))
+            return
+        }
         // The picker takes the page: the toolbar that led to it (page menu, Website Settings) goes
         // down, or the pointer stays hidden under it and every move goes to the toolbar
         // (docs/bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md).
@@ -4820,16 +4890,16 @@ final class BrowserViewController: UIViewController {
     private func stopElementPicker(in tab: BrowserTab? = nil) {
         isPicking = false
         guard let tab = tab ?? currentTab else { return }
-        Task { _ = await tab.evaluateIsolated(ElementPicker.stop) }
+        Task { _ = await tab.evaluatePicker(ElementPicker.stop) }
     }
 
     /// Click while picking: asks before keeping the rule; Cancel goes on picking.
     private func confirmPickedElement(in tab: BrowserTab) {
         Task { [weak self] in
-            let answer = await tab.evaluateIsolated(ElementPicker.selection)
+            let answer = await tab.evaluatePicker(ElementPicker.selection)
             guard let self else { return }
-            guard let selection = ElementPicker.Selection(json: answer), let url = tab.url,
-                let site = BlockingOffSites.site(of: url), tab === self.currentTab, self.isPicking
+            guard let selection = ElementPicker.Selection(json: answer),
+                let site = selection.site(inTabAt: tab.url), tab === self.currentTab, self.isPicking
             else {
                 self.toast.show(String(localized: "Point at an element first"))
                 return
@@ -4861,7 +4931,7 @@ final class BrowserViewController: UIViewController {
         {
         case .added, .exists:
             stopElementPicker(in: tab)
-            tab.runIsolated(ElementPicker.hideNow(selection.selector))
+            Task { _ = await tab.evaluatePicker(ElementPicker.hideNow(selection.selector)) }
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(

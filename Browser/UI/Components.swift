@@ -157,7 +157,7 @@ extension UserAgentMode {
     /// product names and stay as they are.
     var localizedName: String {
         switch self {
-        case .desktop: String(localized: "Desktop (Mac Safari)")
+        case .desktop: String(localized: "Desktop (Mac)")
         case .iPad, .iPhone: name
         case .appleTV: String(localized: "Apple TV (default)")
         }
@@ -281,7 +281,9 @@ struct FaviconView: View {
 
 /// A site on the grid (DESIGN.md, Layout): the icon at 132 points with its title under it, then
 /// the host. A cell is as wide as its column (260 on the start page); the system lifts the icon on
-/// focus. One tile for the start page and Bookmarks.
+/// focus. One tile for the start page and Bookmarks. The icon and its lines start on the cell's
+/// leading edge, so a shelf's first tile stands under the shelf's title, as the TV app aligns a
+/// shelf to its title: centred in the cell it started 64 points in (design review, 2026-11-16).
 struct SiteTile: View {
     let title: String
     let url: URL
@@ -322,7 +324,7 @@ struct SiteTile: View {
     }
 
     private var label: some View {
-        VStack(spacing: StartPageGrid.tileTitleGap) {
+        VStack(alignment: .leading, spacing: StartPageGrid.tileTitleGap) {
             FaviconView(
                 url: url, size: Self.iconSize, allowsNetwork: allowsNetwork, favoriteIcon: icon,
                 smallIconsGiveWay: true
@@ -362,12 +364,12 @@ struct SiteTile: View {
                         .offset(x: 10, y: -10)
                 }
             }
-            VStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 // Two lines at the accessibility sizes, where one held only a few letters.
                 Text(title)
                     .font(.caption)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption2)
@@ -376,9 +378,9 @@ struct SiteTile: View {
                         .truncationMode(.middle)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1090,16 +1092,24 @@ struct SiteRowCard<Trailing: View>: View {
     }
 }
 
-/// A row on a card in a list of the app's own (History, the search screen): `surface-raised` at rest,
+/// A row on a card in a list of the app's own (History, the search screen) and a text cell on the
+/// start page (Save for Later, Recently Closed): `surface-raised` at rest,
 /// with its edge in Light, and the light platter with dark content when focused, as tvOS Settings
 /// draws its rows (DESIGN.md, Focus). The system's `.card` focus was a grey lift in Dark: 1.72:1
 /// on the backdrop (design check of stage 7 part B). Text that is not `primary` takes its colour with
 /// `onFocusPlatter`.
 struct RowCardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+    /// The card's corner: `lg` for a row in a list, `md` for the start page's text cells (DESIGN.md,
+    /// Shapes).
+    var radius = RadiusToken.lg
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, shape: radius.shape)
+    }
 
     private struct Face: View {
         let configuration: ButtonStyleConfiguration
+        let shape: RoundedRectangle
         @Environment(\.isFocused) private var isFocused
 
         var body: some View {
@@ -1107,14 +1117,14 @@ struct RowCardStyle: ButtonStyle {
                 .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
                 .background {
                     if isFocused {
-                        FocusPlatter(shape: RadiusToken.lg.shape)
+                        FocusPlatter(shape: shape)
                     } else {
-                        RadiusToken.lg.shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(RadiusToken.lg.shape)
+                        shape.fill(Theme.color(.surfaceRaised)).surfaceEdge(shape)
                     }
                 }
                 .scaleEffect(configuration.isPressed ? 0.98 : 1)
                 .animation(.easeOut(duration: 0.12), value: isFocused)
-                .contentShape(RadiusToken.lg.shape)
+                .contentShape(shape)
         }
     }
 }

@@ -831,9 +831,13 @@ public final class RemoteServer: @unchecked Sendable {
                     onEvent(.refused("shared link that is not an address"))
                     return reply(["t": "notice", "code": ShareNotice.invalid, "warn": true], to: link)
                 }
-                let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
-                return onEvent(
-                    .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
+                #if DISTRIBUTION
+                    return onEvent(.refused("unknown command"))
+                #else
+                    let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
+                    return onEvent(
+                        .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
+                #endif
             }
             // A session to a profile with a PIN waits for it: only its own PIN keys get through.
             if locks.withLock({ $0.isLocked(link.id, phone: id) }) {

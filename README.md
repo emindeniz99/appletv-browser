@@ -129,6 +129,26 @@ QR code of the release page. To install a new version:
 Read the release's notes first: the app is below 1.0, and a release may
 change how it keeps settings or data without moving the old ones over.
 
+### Building for someone else
+
+The Release build from [Steps](#steps) keeps the testing flags (`-WB…`,
+[`docs/testing.md`](docs/testing.md#launch-flags-in-release-builds)). From
+a Mac paired with the TV, a launch with them can turn on a test phone that
+reads and presses what is on screen, Safari's page inspector and other test
+hooks. That is fine on your own TV. For an Apple TV that is not yours, make
+the distribution build, which compiles all of them out:
+
+```bash
+mise run build:distribution
+xcrun devicectl device install app --device <apple-tv-udid> <the path it prints>
+```
+
+It is the Release build with `Config/Distribution.xcconfig` added, so it
+needs the same `Config/Local.xcconfig`. After building, it reads the
+binaries and fails if a flag's name is still in them
+([`docs/testing.md`](docs/testing.md#the-distribution-build)). A build
+from the Xcode app is never a distribution build.
+
 ## Toolchain
 
 Xcode is pinned in `.xcode-version`, Bun and uv in `mise.toml`, Python in

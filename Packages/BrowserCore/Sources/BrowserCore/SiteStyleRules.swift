@@ -4,8 +4,9 @@
 //
 //  The user's own CSS for a site: whole style sheets added by hand in Settings, and elements
 //  hidden with the element picker (a cosmetic `site##selector` rule). Both go into the page as one
-//  style sheet in WebKit's client world at document start, where the page cannot see or remove
-//  it. Kept in UserDefaults within their share of the defaults budget, newest first.
+//  style sheet in WebKit's client world at document start. The page shares the DOM, so it can see
+//  and remove that style element (docs/bugs/2026-11-16-page-sees-site-rules-style.md). Kept in
+//  UserDefaults within their share of the defaults budget, newest first.
 //
 
 import Foundation
@@ -62,8 +63,9 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
     public mutating func add(_ rule: SiteStyleRule) -> AddResult {
         let text = rule.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !rule.site.isEmpty else { return .invalid }
-        // A selector must not close its block and start a rule of its own.
-        if rule.kind == .hide, text.contains("{") || text.contains("}") { return .invalid }
+        // A hidden element is one selector on one line, as the picker writes it. The page chose
+        // its tag, id and classes, so nothing else passes: no second selector, rule or line.
+        if rule.kind == .hide, !ElementPicker.isSelector(text) { return .invalid }
         var clean = rule
         clean.text = text
         guard !rules.contains(where: { $0.site == clean.site && $0.kind == clean.kind && $0.text == clean.text })
@@ -166,9 +168,12 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         Self.styleSheetRules(rules(for: url))
     }
 
+    /// A hidden element that is not one plain selector (kept before 2026-11-16, or from a backup
+    /// file written by hand) is left out: its text would be read as CSS of its own.
     public static func styleSheetRules(_ rules: [SiteStyleRule]) -> [String] {
-        rules.map { rule in
-            rule.kind == .hide ? "\(rule.text) { display: none !important; }" : rule.text
+        rules.compactMap { rule in
+            guard rule.kind == .hide else { return rule.text }
+            return ElementPicker.isSelector(rule.text) ? "\(rule.text) { display: none !important; }" : nil
         }
     }
 

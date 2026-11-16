@@ -682,7 +682,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// tested); the caller then pauses instead, as before.
     @discardableResult
     func suspendMedia(_ suspended: Bool, for reason: MediaSuspension) -> Bool {
-        guard WebKitRuntime.canSuspendMedia, !LaunchArguments.current.bool("WBScriptMediaPause") else {
+        guard WebKitRuntime.canSuspendMedia, !TestMode.scriptMediaPause else {
             return false
         }
         if suspended { mediaSuspensions.insert(reason) } else { mediaSuspensions.remove(reason) }
@@ -847,6 +847,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Runs `script` in the client world without waiting for its result.
     func runIsolated(_ script: String) {
         Task { await evaluateIsolated(script) }
+    }
+
+    /// Runs one of Hide an Element's scripts (`ElementPicker`) in the main frame's client world and
+    /// nowhere else. `evaluateIsolated(_:)` falls back to the page's own world in a WebKit without
+    /// content worlds; there the page could write the picker's answer, so the picker gets nil
+    /// (docs/bugs/2026-11-16-picker-selector-from-page.md).
+    func evaluatePicker(_ script: String) async -> String? {
+        await webView?.evaluateIsolated(script, in: nil)
     }
 
     /// Runs a pointer script (`BrowserWebView.evaluatePointer`): where closed shadow roots are
@@ -1696,14 +1704,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         // Testing: `-WBPageProbe '<expression>'` logs the expression's value, evaluated in the
         // page's world `-WBPageProbeDelay` seconds after a normal tab (or, with `-WBTestPrivate`,
-        // a private one) finishes loading a page (docs/testing.md). Read from the arguments, not
-        // UserDefaults, which parses a value starting with "(" as a plist.
-        let arguments = ProcessInfo.processInfo.arguments
-        if !isReaderActive, let url, !isPrivate || TestMode.privateTabs,
-            let index = arguments.firstIndex(of: "-WBPageProbe"), index + 1 < arguments.count
-        {
-            let probe = arguments[index + 1]
-            let delay = LaunchArguments.current.double("WBPageProbeDelay")
+        // a private one) finishes loading a page (docs/testing.md).
+        if !isReaderActive, let url, !isPrivate || TestMode.privateTabs, let probe = TestMode.pageProbe {
+            let delay = TestMode.pageProbeDelay
             Task { [weak webView] in
                 if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
                 guard let webView else { return }

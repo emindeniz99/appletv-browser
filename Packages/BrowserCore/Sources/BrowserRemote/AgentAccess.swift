@@ -13,99 +13,103 @@
 
 import Foundation
 
-public enum AgentRequest: Sendable, Equatable {
-    /// What is on screen. `all` adds the elements that cannot be pressed (plain text, images).
-    case ui(all: Bool)
-    /// Activates the element; `index` picks among several that match. The answer describes the
-    /// screen `settle` seconds later.
-    case press(AgentTarget, index: Int, settle: Double = AgentRequest.settle)
-    case key(AgentKey, settle: Double = AgentRequest.settle)
-    /// Reads the text on a snapshot of the current page with Vision and answers what it found and
-    /// what it cost (docs/research/2026-11-16-vision-smart-focus.md): `fast` or accurate
-    /// recognition, on a snapshot `width` points wide (nil: the page's own width). Refused in a
-    /// private tab.
-    case vision(fast: Bool, width: Int?)
+// The distribution build has no agent access (docs/testing.md, The distribution build): no
+// request, target or key, so no message can become one.
+#if !DISTRIBUTION
+    public enum AgentRequest: Sendable, Equatable {
+        /// What is on screen. `all` adds the elements that cannot be pressed (plain text, images).
+        case ui(all: Bool)
+        /// Activates the element; `index` picks among several that match. The answer describes the
+        /// screen `settle` seconds later.
+        case press(AgentTarget, index: Int, settle: Double = AgentRequest.settle)
+        case key(AgentKey, settle: Double = AgentRequest.settle)
+        /// Reads the text on a snapshot of the current page with Vision and answers what it found and
+        /// what it cost (docs/research/2026-11-16-vision-smart-focus.md): `fast` or accurate
+        /// recognition, on a snapshot `width` points wide (nil: the page's own width). Refused in a
+        /// private tab.
+        case vision(fast: Bool, width: Int?)
 
-    /// The message kinds (`t`) that are agent requests.
-    public static let kinds: Set<String> = ["ui", "press", "key", "vision"]
-    /// How long the answer to a press or key waits for the screen to settle, unless the request
-    /// asks for less (`settle`, 0 to this): 0.8 s after opening Settings, focus still sat on the
-    /// field it passes on the way in (simulator, 2026-11-07). A script that waits for what it
-    /// expects with `ui` asks for 0 and is not held up by a screen that settled sooner.
-    public static let settle = 1.5
+        /// The message kinds (`t`) that are agent requests.
+        public static let kinds: Set<String> = ["ui", "press", "key", "vision"]
+        /// How long the answer to a press or key waits for the screen to settle, unless the request
+        /// asks for less (`settle`, 0 to this): 0.8 s after opening Settings, focus still sat on the
+        /// field it passes on the way in (simulator, 2026-11-07). A script that waits for what it
+        /// expects with `ui` asks for 0 and is not held up by a screen that settled sooner.
+        public static let settle = 1.5
 
-    /// Whether the request runs while the active profile waits for its PIN (`ProfileLockState`,
-    /// the picker over its pages). Reading the screen and pressing what it lists (the picker's
-    /// cards) do; `vision` would read the page behind the picker, so it answers `locked`.
-    public var worksWhileProfileLocked: Bool {
-        switch self {
-        case .ui, .press, .key: true
-        case .vision: false
-        }
-    }
-
-    public init?(_ message: [String: Any]) {
-        let settle: Double
-        switch message["settle"] {
-        case nil: settle = Self.settle
-        case let value as NSNumber where value.doubleValue >= 0 && value.doubleValue <= Self.settle:
-            settle = value.doubleValue
-        default: return nil
-        }
-        switch message["t"] as? String {
-        case "ui":
-            self = .ui(all: message["all"] as? Bool ?? false)
-        case "press":
-            let index = (message["index"] as? NSNumber).map(\.intValue) ?? 0
-            guard (0..<1_000).contains(index) else { return nil }
-            if let id = RemoteCommand.text(message["id"]), !id.isEmpty {
-                self = .press(.identifier(id), index: index, settle: settle)
-            } else if let label = RemoteCommand.text(message["label"]), !label.isEmpty {
-                self = .press(.label(label), index: index, settle: settle)
-            } else {
-                return nil
+        /// Whether the request runs while the active profile waits for its PIN (`ProfileLockState`,
+        /// the picker over its pages). Reading the screen and pressing what it lists (the picker's
+        /// cards) do; `vision` would read the page behind the picker, so it answers `locked`.
+        public var worksWhileProfileLocked: Bool {
+            switch self {
+            case .ui, .press, .key: true
+            case .vision: false
             }
-        case "key":
-            guard let key = (message["key"] as? String).flatMap(AgentKey.init(rawValue:)) else { return nil }
-            self = .key(key, settle: settle)
-        case "vision":
-            let fast: Bool
-            switch message["level"] as? String {
-            case nil, "accurate": fast = false
-            case "fast": fast = true
+        }
+
+        public init?(_ message: [String: Any]) {
+            let settle: Double
+            switch message["settle"] {
+            case nil: settle = Self.settle
+            case let value as NSNumber where value.doubleValue >= 0 && value.doubleValue <= Self.settle:
+                settle = value.doubleValue
             default: return nil
             }
-            var width: Int?
-            if let value = message["width"] {
-                guard let number = value as? NSNumber, (64...3_840).contains(number.intValue) else { return nil }
-                width = number.intValue
+            switch message["t"] as? String {
+            case "ui":
+                self = .ui(all: message["all"] as? Bool ?? false)
+            case "press":
+                let index = (message["index"] as? NSNumber).map(\.intValue) ?? 0
+                guard (0..<1_000).contains(index) else { return nil }
+                if let id = RemoteCommand.text(message["id"]), !id.isEmpty {
+                    self = .press(.identifier(id), index: index, settle: settle)
+                } else if let label = RemoteCommand.text(message["label"]), !label.isEmpty {
+                    self = .press(.label(label), index: index, settle: settle)
+                } else {
+                    return nil
+                }
+            case "key":
+                guard let key = (message["key"] as? String).flatMap(AgentKey.init(rawValue:)) else { return nil }
+                self = .key(key, settle: settle)
+            case "vision":
+                let fast: Bool
+                switch message["level"] as? String {
+                case nil, "accurate": fast = false
+                case "fast": fast = true
+                default: return nil
+                }
+                var width: Int?
+                if let value = message["width"] {
+                    guard let number = value as? NSNumber, (64...3_840).contains(number.intValue) else { return nil }
+                    width = number.intValue
+                }
+                self = .vision(fast: fast, width: width)
+            default:
+                return nil
             }
-            self = .vision(fast: fast, width: width)
-        default:
-            return nil
         }
     }
-}
 
-public enum AgentTarget: Sendable, Equatable {
-    /// An exact `accessibilityIdentifier`.
-    case identifier(String)
-    /// A label: exact (ignoring case) first, then one that contains it.
-    case label(String)
-}
+    public enum AgentTarget: Sendable, Equatable {
+        /// An exact `accessibilityIdentifier`.
+        case identifier(String)
+        /// A label: exact (ignoring case) first, then one that contains it.
+        case label(String)
+    }
 
-/// The remote buttons an agent can stand in for. Arrows and Select have no public way in; use
-/// `press`, or pyatv (`scripts/touch/atv.py`) for real presses.
-public enum AgentKey: String, Sendable, CaseIterable {
-    /// What Play/Pause does with nothing on screen over the page: opens the menu.
-    case playPause = "playpause"
-    /// Closes the panel on top (the whole panel, not one level of it).
-    case menu
-    /// A light tap on the clickpad, as Settings > Siri Remote > Tap to Click takes it: through the
-    /// same timing rule, so it does nothing within half a second of a press. For UI tests, since
-    /// the simulator sends no clickpad touches.
-    case tap
-}
+    /// The remote buttons an agent can stand in for. Arrows and Select have no public way in; use
+    /// `press`, or pyatv (`scripts/touch/atv.py`) for real presses.
+    public enum AgentKey: String, Sendable, CaseIterable {
+        /// What Play/Pause does with nothing on screen over the page: opens the menu.
+        case playPause = "playpause"
+        /// Closes the panel on top (the whole panel, not one level of it).
+        case menu
+        /// A light tap on the clickpad, as Settings > Siri Remote > Tap to Click takes it: through the
+        /// same timing rule, so it does nothing within half a second of a press. For UI tests, since
+        /// the simulator sends no clickpad touches.
+        case tap
+    }
+#endif
 
 /// What is on screen, as the app's views and SwiftUI's accessibility elements describe it.
 public struct AgentSnapshot: Sendable, Equatable {
@@ -397,32 +401,35 @@ public struct AgentSnapshot: Sendable, Equatable {
         return "\"" + short + "\""
     }
 
-    public enum Match: Sendable, Equatable {
-        /// The element's index in `elements`, and how many matched.
-        case found(Int, of: Int)
-        /// Fewer than `index + 1` matched; `count` did.
-        case notFound(count: Int)
-    }
-
-    /// The element a press means. By identifier: exact. By label: exact ignoring case, else every
-    /// label that contains it. Elements a press can act on come first, so a button wins over its
-    /// own text.
-    public func match(_ target: AgentTarget, index: Int = 0) -> Match {
-        let indices = Array(elements.indices)
-        let candidates: [Int]
-        switch target {
-        case .identifier(let id):
-            candidates = indices.filter { elements[$0].identifier == id }
-        case .label(let label):
-            let exact = indices.filter { elements[$0].label?.caseInsensitiveCompare(label) == .orderedSame }
-            candidates =
-                exact.isEmpty
-                ? indices.filter { elements[$0].label?.range(of: label, options: .caseInsensitive) != nil } : exact
+    #if !DISTRIBUTION
+        public enum Match: Sendable, Equatable {
+            /// The element's index in `elements`, and how many matched.
+            case found(Int, of: Int)
+            /// Fewer than `index + 1` matched; `count` did.
+            case notFound(count: Int)
         }
-        let ordered = candidates.filter { elements[$0].isPressable } + candidates.filter { !elements[$0].isPressable }
-        guard index < ordered.count else { return .notFound(count: ordered.count) }
-        return .found(ordered[index], of: ordered.count)
-    }
+
+        /// The element a press means. By identifier: exact. By label: exact ignoring case, else every
+        /// label that contains it. Elements a press can act on come first, so a button wins over its
+        /// own text.
+        public func match(_ target: AgentTarget, index: Int = 0) -> Match {
+            let indices = Array(elements.indices)
+            let candidates: [Int]
+            switch target {
+            case .identifier(let id):
+                candidates = indices.filter { elements[$0].identifier == id }
+            case .label(let label):
+                let exact = indices.filter { elements[$0].label?.caseInsensitiveCompare(label) == .orderedSame }
+                candidates =
+                    exact.isEmpty
+                    ? indices.filter { elements[$0].label?.range(of: label, options: .caseInsensitive) != nil } : exact
+            }
+            let ordered =
+                candidates.filter { elements[$0].isPressable } + candidates.filter { !elements[$0].isPressable }
+            guard index < ordered.count else { return .notFound(count: ordered.count) }
+            return .found(ordered[index], of: ordered.count)
+        }
+    #endif
 
     /// The element whose frame matches `frame` best (intersection over union, at least a quarter),
     /// for telling which element holds focus when focus sits on an item that is not itself an

@@ -618,6 +618,11 @@ The canvas is 1920 × 1080 points.
 - **One object, one cell.** A site is the same tile on the start page, in
   Bookmarks and on the address screen; a page is the same card in the tab
   overview and in Continue Watching. Today a site has four sizes.
+- **A cell's content starts on the cell's leading edge**, so a shelf's
+  first item stands under the shelf's title, as the TV app aligns every
+  shelf to its title. A site tile's 132 pt icon and its two lines start at
+  x 80, not centred in the 260 pt cell, where the icon began at x 144
+  (design review, 2026-11-16).
 - **Art is drawn at the focused size** and scaled down at rest, so a
   focused card is never soft.
 - **A cut-off item at the trailing edge says "this shelf scrolls".** A
@@ -951,8 +956,11 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   size (the level reads "Reader"), Read Aloud joins under Reader (Pause
   Reading and Resume Reading while it reads), and Theme takes Dark's place
   (Dark Pages does not reach the article), opening Automatic, Light, Sepia,
-  Grey and Dark beside the menu as Dark does. Hide Distracting Items, Clear
-  Overlays and Find are dimmed there; every other row keeps its place.
+  Gray and Dark beside the menu as Dark does. Each look shows a swatch of
+  its own page colour where a row has its symbol, as Safari's Reader shows
+  its themes; Automatic keeps the half-filled circle. Hide Distracting
+  Items, Clear Overlays and Find are dimmed there, and stay dimmed behind
+  the open choices; every other row keeps its place.
   Turkish: Okuyucuyu Göster, Okuyucuyu Gizle, Sesli Oku, Okumayı Duraklat,
   Okumayı Sürdür, Tema, Açık, Sepya, Gri, Koyu, Okuyucuyu Otomatik Kullan.
 - **Reader's page.** The article in the app's type (the text styles of
@@ -961,7 +969,7 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
   32 ems (about 70 letters) centred on the screen, pictures as wide as the
   column with the `md` corner. Its four looks are the article page's own
   colours, like a web page's, not the app's tokens: Light white with
-  `#1D1D1F` text, Sepia `#F6EEDB` with `#3A2A1A`, Grey `#3A3A3C` with
+  `#1D1D1F` text, Sepia `#F6EEDB` with `#3A2A1A`, Gray `#3A3A3C` with
   `#EEEEF0`, Dark `neutral`'s `#0B0B0D` with `#E6E6EB`, each text at 7:1 or
   more and its byline and links at 4.5:1 (`ReaderTheme`). Automatic, the
   default, is Dark when Dark Pages would darken the page or the Apple TV is
@@ -1021,7 +1029,9 @@ Top to bottom:
 1. The profile: its picture and name. Select opens the profile menu.
    Hidden until a second profile exists (owner, 2026-11-14).
 2. A segmented switch, "7 Tabs | Private 2": the same control as All
-   Tabs' header, built so tab groups can join it later.
+   Tabs' header, built so tab groups can join it later. Focus enters it
+   on the selected segment, from any side, as tvOS enters a segmented
+   control (focus audit, 2026-11-16).
 3. New Tab ("New Private Tab" on the Private side). It never scrolls
    away.
 4. The tab rows, scrolling.
@@ -1042,8 +1052,19 @@ Top to bottom:
   (arithmetic on 960 pt of safe height; one fewer since Save for Later
   joined the pinned rows, 2026-11-15). A row cut off at the pinned block
   says the list scrolls.
-- **Focus lands on the current tab's row**, and VoiceOver starts there
-  too (`accessibilityDefaultFocus`). It carries the accent wash while focus
+- **Focus lands on the current tab's row** when the Sidebar button or
+  Play/Pause opens it, as the TV app opens its sidebar on the section you
+  are in, and VoiceOver starts there too (`accessibilityDefaultFocus`).
+- **A Left lands on the row nearest, by height, to where it came from**,
+  as tvOS moves focus toward where you pressed (owner, 2026-11-16;
+  `SidebarEntry`): from the toolbar the top row, from a start page tile
+  the row at its height, from a page's leading edge the row level with
+  the highlight (smart focus) or the pointer, from the PDF reader the row
+  at its middle. Level with the switch, focus enters on its selected
+  segment, as tvOS enters a segmented control. It lands there at once,
+  with no stop on another row: landing on the current tab's row in the
+  middle read as a jump.
+- **The current tab's row carries the accent wash** while focus
   is elsewhere; focused, it has the focus look alone: the wash under the
   system's platter tinted it pale blue (design check of stage 6b).
 - **At the accessibility text sizes** the rows grow with their line, and
@@ -1076,16 +1097,22 @@ Top to bottom:
 - **Left at the leading edge opens the sidebar**, as in the TV app: a Left
   with nothing further left, pressed or swiped with the page at its
   leading edge. A Left that moved on the way stops there, as Up does at
-  the top. Back from the sidebar goes to the toolbar. The owner tries it
-  on the TV in stage 7.
+  the top. Back from the sidebar returns to the page in one press: the
+  toolbar was never up (focus audit, 2026-11-16). The owner tries it on
+  the TV in stage 7.
 - **On the start page too** (owner, 2026-11-15): Left from a shelf's
   first item, or wherever Left has nowhere else to go, opens the sidebar
-  beside the toolbar, which stays. While a favourite is carried (Edit in
-  place), Left carries it and never opens the sidebar.
+  beside the toolbar, which stays, with focus on the row at that item's
+  height (owner, 2026-11-16). Back, or Right from a lower row, returns to
+  that item, and the page stays where it was scrolled. While a
+  favourite is carried (Edit in place), Left carries it and never opens
+  the sidebar.
 - **From the toolbar too** (owner, 2026-11-15): Left again from the
   toolbar's first control (Sidebar), pressed or swiped, opens the sidebar
-  beside the toolbar, over a page and on the start page. Back from it
-  returns to the toolbar.
+  beside the toolbar, over a page and on the start page, with focus on its
+  top row, which sits on the toolbar's line (owner, 2026-11-16). Back from
+  it returns to the Sidebar button, as it does when the button opened it.
+  After Play/Pause, Back steps back along the cycle, to the address.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1148,7 +1175,9 @@ address. Top to bottom:
   (`SiteRowCard`), the same card History lists its visits on. Focused, it
   is the light platter with dark content (`RowCardStyle`), as tvOS's
   Settings draws its rows: the system's card focus was a grey lift in
-  Dark, 1.72:1 (design check of stage 7 part B).
+  Dark, 1.72:1 (design check of stage 7 part B). The start page's text
+  cells take the same style, and `lint:tokens` fails on the system's card
+  style (design review, 2026-11-16).
 - **In a private tab** the screen is on `surface-private`, says
   "Private", and shows no Recent.
 
@@ -1216,7 +1245,14 @@ ROADMAP's Later list.
   what is left to read: Select opens the page and marks it read, so it
   leaves the shelf; hold Select for Mark as Read and Remove from Save for
   Later. Text cells, as Recently Closed's: a saved page has no picture,
-  since nothing of it is kept but its address and title.
+  since nothing of it is kept but its address and title. A focused text
+  cell is the light platter, as the same page's row in the Save for Later
+  list: one object, one focus look.
+- **Shelves scrolled up end under the toolbar.** They fade out over the
+  40 pt below its foot and nothing shows through its glass. This is a mask
+  on the shelves, not the system's scroll edge effect: SwiftUI's drew
+  nothing under a toolbar that lives in another host (tvOS 27.2 simulator,
+  2026-11-16). Try the system's again with each SDK.
 - **Shelves that are empty are not drawn.**
 
 ### Panels and Settings
@@ -1238,7 +1274,9 @@ Profiles and the profile editor. They follow tvOS's own Settings (owner,
   top of the screen. Only the list scrolls; the title and the leading
   half stay where they are.
 - **Rows are the system's** (`Form`), 66 pt or taller, the value in
-  `secondary`, footnotes in Caption 1. Their labels and values are in
+  `secondary`, footnotes in Caption 1. A row that opens a list of choices
+  shows its value and the system's chevron, nothing more; Left and Right
+  still step the value in place. Their labels and values are in
   Headline (38 pt), as tvOS's own Settings sets them; the system's row
   is 31 pt otherwise. The row's inset stays the system's (about 20 pt;
   tvOS's own is 30): a `Form` sets it per row, and we do not restyle
@@ -1336,7 +1374,19 @@ Guide, the Phone Remote code and the install sheets.
   at its trailing end, as Safari marks an unread Reading List item. Show
   Unread in the header hides the read ones (Show All brings them back).
   Select opens the page and marks it read; hold Select for Mark as Read
-  or Mark as Unread, and Delete.
+  or Mark as Unread, and Remove from Save for Later: the words Share and
+  the start page's shelf use, since the page leaves a list and nothing of
+  it is deleted (the TV app says Remove from Up Next the same way).
+- **An empty panel says what is missing and how it fills**: a symbol, a
+  title in Title 3 ("No History") and one description in Subtitle 1, as
+  the system's own empty screens do.
+- **The install sheets** (a userscript, an extension) set their rows in
+  Headline, as a list panel does. A row that only says something has no
+  fill, so it does not read as a button; it still takes focus, as the rows
+  of tvOS Settings > General > About do, because a list scrolls only to
+  what takes focus, and focused it is the light platter. What Run Among
+  the Page's Scripts hands the page stands directly under the switch and
+  comes into view when the switch is turned on.
 
 In both layouts, a destructive row or button has a `destructive` glyph and
 label ("Forget All Phones" too) and asks first.
@@ -1383,8 +1433,9 @@ Where focus starts, and where it returns:
 | A page finishes opening | The page: smart focus's highlight, or the pointer |
 | The toolbar expands on a page | The address |
 | Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
-| The sidebar opens | The current tab's row |
-| Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves |
+| The sidebar opens (Sidebar button, Play/Pause) | The current tab's row: the TV app opens its sidebar on the section you are in, and the owner's complaint was the jump after a Left, not this (2026-11-16) |
+| Left opens the sidebar (from the toolbar, a tile, a page's edge, the PDF reader) | The row nearest, by height, to where the Left came from: from the toolbar the top row; on the switch, its selected segment |
+| Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves, on the tile a Left opened the sidebar from |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |
 | The search screen opens | The keyboard |
@@ -1402,7 +1453,7 @@ Where focus starts, and where it returns:
 | Hold Select | On a link, the link's menu; elsewhere switches this page to the pointer, again back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
 | Play/Pause | To the toolbar, focus on the address | To the sidebar | To the toolbar | To the page | To the page | To the page |
 | Hold Play/Pause | The focused video in the native player (as today) | | | | | |
-| Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To the toolbar | Closes it | One level back |
+| Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To what opened it: the Sidebar button, the page, the tile; after Play/Pause the address | Closes it | One level back |
 | Down | Next link below, or scrolls | Back to the page | Into the shelves | Moves focus | Moves focus | Moves focus |
 | Siri button | System | System | System | System | System | Dictates into the search field |
 | TV button | System (Picture in Picture's options while a small window plays) | System | System | System | System | System |
@@ -1641,8 +1692,8 @@ gets.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
   count, previous and next.
 - **A page that cannot load gets a native error screen**: a symbol, the
-  reason in Title 3, the address in `secondary`, and Reload and Edit
-  Address. Today it is a blank white page.
+  reason in Title 3, one Body sentence that says what happened or what to
+  try, the address in `secondary`, and Reload and Edit Address.
 - **A page a block list stopped says so** (C25): the same screen with a
   raised hand, "This Website Was Blocked", one Body sentence naming the
   list or the owner's rule, and Go Back, Allow This Website and Edit
@@ -1664,8 +1715,12 @@ AVKit's `AVPlayerViewController`, unchanged: the system's transport bar,
 content tabs, subtitles, audio and Picture in Picture. The app adds menus
 only through AVKit's own extension points (Subtitles, Subtitle Delay,
 Speed). It adds no skip buttons: a click on the clickpad's edge skips
-10 s, and Apple's TV app shows none (owner, 2026-11-16). Nothing of ours
-is drawn over the video, and the toolbar and pill are hidden.
+10 s, and Apple's TV app shows none (owner, 2026-11-16). One thing of ours
+is drawn over the video: the subtitle line, for a page's own subtitles
+(its WebVTT tracks, or a file sent from the phone). AVKit shows only the
+subtitles inside the stream it plays, so the app draws these itself, in
+the viewer's system caption style and above the transport bar while it
+shows. Nothing else is drawn there, and the toolbar and pill are hidden.
 
 **A page's video in full screen** (its own, or enlarged in the page) skips
 10 s with Left and Right, as a click on the clickpad's edge does in the TV
@@ -1834,6 +1889,15 @@ tints it reports 0 errors, 87 warnings and 1 info (2026-11-15).
 Its nine runtime
 dependencies are installed with it, but its bundled `dist/index.js` imports
 only Node's built-in modules, so none of them is loaded.
+
+## Open items
+
+- **Motion tokens.** Animation durations are typed where they are used
+  (0.12 s for a row's focus, 0.15 s for a submenu, 0.2 s for the
+  explanation's cross-fade, 0.25 and 0.4 s for toasts and the pill). They
+  should be `motion` tokens in the front matter, read through
+  `MotionPolicy`, with a lint as for colours (design review, 2026-11-16).
+- **The system's scroll edge effect on the start page** (The start page).
 
 ## Do's and Don'ts
 

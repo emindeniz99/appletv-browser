@@ -160,8 +160,7 @@ enum AdvancedBlocker {
             ).advanced
             lines += converted.split(separator: "\n").filter { seen.insert($0).inserted }
             Diagnostics.log(
-                .engine, "Advanced rules from -WBTestAdvancedRules: \(TestMode.advancedRules.count) given, \(converted)"
-            )
+                .engine, "Advanced rules from the launch: \(TestMode.advancedRules.count) given, \(converted)")
         }
         let rules = lines.joined(separator: "\n")
         let clock = ContinuousClock()

@@ -43,7 +43,7 @@ import Testing
         #expect(t >= 1.2 && t <= 2.5)
     }
 
-    @Test("Cursor Speed scales the step and the glide")
+    @Test("Pointer Speed scales the step and the glide")
     func scaleMultiplies() {
         #expect(PointerKeys.distance(heldFor: 0, scale: 2) == 2 * PointerKeys.tapStep)
         #expect(PointerKeys.distance(heldFor: 1, scale: 0.5) == 0.5 * PointerKeys.distance(heldFor: 1))

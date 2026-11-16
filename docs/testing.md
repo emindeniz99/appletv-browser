@@ -33,6 +33,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test` | every BrowserCore package test, under `scripts/lock.sh run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
 | `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
 | `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
+| `mise run build:distribution [-- --unsigned]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
@@ -405,7 +406,8 @@ on 2026-11-08.
 
 `mise run full-check` (`scripts/full-check.sh`) runs everything the
 repository can test without the Apple TV: `mise run lint`, every package
-test, a Release build of the app and the UI tests for a pool simulator,
+test, the distribution build and its binary check (`lint:distribution`,
+[The distribution build](#the-distribution-build)), a Release build of the app and the UI tests for a pool simulator,
 every UI test class but `Monkey` and `RemotePresses`, each on a fresh
 install (`ui:only`, below), then the phone remote's full `e2e` and
 `e2e-secure` on that build. The script reads the classes from
@@ -1282,11 +1284,81 @@ argument comes only from a Mac that can launch the app there: Xcode or
 screen has none, and the next one ends them. The one exception is
 `-WBRemotePortBase`, which the simulator pool also writes into each pool
 simulator's global defaults (`RemotePorts.key`); it only moves the phone
-remote's ports. `mise run lint:launch-flags` fails on a flag read any other
-way, or one missing from this table. A build handed to anyone else should compile them out
-(the roadmap's "Before the repository goes public"). For now they stay in
-Release (owner, 2026-11-15): with source distribution each person builds
-their own app, and only their own paired Mac can pass a launch argument.
+remote's ports. Every flag is read in `Browser/App/TestMode.swift` (the
+storage probes' in `StorageProbe.swift`), and nowhere else.
+`mise run lint:launch-flags` fails on a flag read any other way or in any
+other file, and on one missing from this table.
+
+They stay in the Release build (owner, 2026-11-15): with source distribution
+each person builds their own app, and only their own paired Mac can pass a
+launch argument. A build handed to anyone else is the distribution build,
+which has none of them.
+
+## The distribution build
+
+`mise run build:distribution` (`scripts/distribution/build.sh`) builds
+Release for the Apple TV with every testing hook compiled out, for a build
+that goes to someone else. It passes `Config/Distribution.xcconfig` to
+`xcodebuild` (through `scripts/xcodebuild.sh` with `WB_DISTRIBUTION=YES`),
+which reaches the package targets too, and builds into
+`$WB_WORK_ROOT/DerivedData/<checkout folder>-distribution`. It signs with
+`-allowProvisioningUpdates`, so it needs your team and bundle id in
+`Config/Local.xcconfig`; `-- --unsigned` builds without signing (not
+installable). A build from the Xcode app is never a distribution build.
+
+What the configuration removes:
+
+| What | How |
+| --- | --- |
+| Every flag in the table above | `TestMode.swift` and `StorageProbe.swift` are left out (`EXCLUDED_SOURCE_FILE_NAMES`) and `TestModeDistribution.swift` stands in: each flag a constant at its normal value, so no launch argument changes anything and the code behind a flag never runs. Every other build leaves the stand-in out (`Config/App.xcconfig`) |
+| Reading the launch arguments at all | `LaunchArguments` (BrowserCore) is under `#if !DISTRIBUTION`, so a read added outside `TestMode.swift` stops the build |
+| Agent access | `AgentRequest`, `AgentTarget`, `AgentKey`, `RemoteCommand.agent` and `AgentSnapshot.match` (BrowserRemote), `AgentInspector.press` and `key` and `PhoneRemote`'s answers to an agent are under `#if !DISTRIBUTION`: the server reads no agent message, whatever the phone sends |
+| The test phone | `-WBPhoneRemoteSecret` and the flags that need it are gone: no unlisted phone, no auto-answers, no time scale |
+| `-WBInspectable` | `TestMode.inspectable` is false: Safari's Develop menu cannot inspect the pages |
+| The pool simulators' port base | `RemotePorts.key` is gone: the remote always listens on 47801 to 47803 |
+| The storage probes and the benchmark | `StorageProbe` is a stand-in that does nothing |
+
+No flag is kept: every one in the table is for testing. What a user can
+change stays in the build settings (`UPDATE_FEED_URL`,
+`PHONE_REMOTE_LOADER_URL`, `OPEN_ON_TV_SHORTCUT_URL` in `Config/App.xcconfig`,
+read from Info.plist) and in Settings. The `appletvbrowser://open` scheme
+and Siri are not launch flags and work as in every build. The Debug-only
+hooks (`#if DEBUG`) are absent from every Release build already.
+
+After the build, `scripts/lint/distribution-build.py` reads every Mach-O
+file in the app and fails when it finds any of these, which is the proof
+that nothing reached the build:
+
+- a flag's name from the table, with and without its `-`, as bytes in the
+  file or, for a name of 15 bytes or fewer, as the first eight bytes of a
+  Swift small string built in registers (`movz`/`movk`). A flag whose name
+  is also an Info.plist key (`WBUpdateFeedURL`, `WBRemoteLoaderURL`,
+  `WBOpenOnTVShortcutURL`) is checked only with its `-`, since the build's
+  setting is read by that key;
+- the name of a type the configuration removes (`LaunchArguments`,
+  `AgentRequest`, `AgentTarget`, `AgentKey`), which Swift's type metadata
+  would carry. The check fails too when the sources no longer declare one,
+  so the list cannot go stale.
+
+`mise run lint:distribution` is the unsigned build and the check, a few
+minutes, so it is not part of `mise run lint`; the milestone check runs it.
+
+Run on the normal Release build (2026-11-16), the check found 49 of the 52
+flags the app reads, and all four types: 27 flags as bytes and 22 only as
+small strings built in registers, which a plain `strings` search misses.
+The three it cannot see there are the ones named like an Info.plist key;
+the normal build reads them through `LaunchArguments`, whose absence the
+type check proves. (The table also names `-WBDefaultsLimitProbe`, which
+nothing reads any more.) On the distribution build it finds nothing in the
+app's two binaries, the app and Top Shelf.
+
+A flag added to `TestMode` needs its normal value in
+`TestModeDistribution.swift`, or the distribution build stops at that
+name. `mise run lint:launch-flags` catches, before any build, a read
+outside the two files and a flag's name in a string the distribution build
+compiles, such as a log line: code that never runs still carries its
+strings (a log line naming `-WBTestAdvancedRules` was the first thing the
+check found).
 
 ## Diagnosing a site
 

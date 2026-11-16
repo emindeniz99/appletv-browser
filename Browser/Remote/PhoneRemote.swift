@@ -84,20 +84,11 @@ final class PhoneRemote {
     /// The Open on TV Shortcut's iCloud link for the panel: `-WBOpenOnTVShortcutURL` for this
     /// launch, else the build's (`OPEN_ON_TV_SHORTCUT_URL`); nil when neither names one.
     static let shortcutLink: String? = ShortcutLink.of(
-        PhoneRemote.argument("-WBOpenOnTVShortcutURL") ?? AppInfo.shortcutURL)
-
-    /// `-WBRemotePortBase <n>`, or the same key in a pool simulator's global defaults: the
-    /// remote's ports start at n (`RemotePorts`). Nil on the TV.
-    static var portBase: Int? { RemotePorts.base(UserDefaults.standard.object(forKey: RemotePorts.key)) }
+        TestMode.shortcutURL ?? AppInfo.shortcutURL)
 
     /// The public loader: `-WBRemoteLoaderURL` for this launch, else the build's.
     static let loaderURL: String? = {
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-WBRemoteLoaderURL"), index + 1 < arguments.count,
-            LoaderOrigin.of(arguments[index + 1]) != nil
-        {
-            return arguments[index + 1]
-        }
+        if let test = TestMode.remoteLoaderURL, LoaderOrigin.of(test) != nil { return test }
         return AppInfo.remoteLoaderURL.flatMap { LoaderOrigin.of($0) == nil ? nil : $0 }
     }()
 
@@ -192,17 +183,10 @@ final class PhoneRemote {
     @ObservationIgnored private var attachedProfile: String?
 
     private init() {
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
-            let bytes = Base64URL.decode(arguments[index + 1]), let test = RemotePairing(secret: bytes)
-        {
-            testPairing = test
-        } else {
-            testPairing = nil
-        }
+        testPairing = Self.testSecret
         if let testPairing {
             code =
-                Self.argument("-WBPhoneRemoteCode").flatMap(Base64URL.decode).flatMap { RemotePairing(secret: $0) }
+                TestMode.phoneRemoteCode.flatMap(Base64URL.decode).flatMap { RemotePairing(secret: $0) }
                 ?? RemotePairing.generate()
             credentials = [Self.testPhone: testPairing]
         } else {
@@ -212,47 +196,23 @@ final class PhoneRemote {
             phoneList = PairedPhoneList.decoded(ProfileStorage.device.data(forKey: Self.listKey))
                 .matching(Set(credentials.keys), now: Date())
         }
-        agentAccess = testPairing != nil && Self.isAgentAccessRequested
+        agentAccess = testPairing != nil && TestMode.agentAccess
         screen.onChange = { [weak self] in self?.schedulePublish() }
     }
 
-    private static func argument(_ name: String) -> String? {
-        let arguments = ProcessInfo.processInfo.arguments
-        return arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+    /// The test phone's credential from a valid `-WBPhoneRemoteSecret` (`TestMode`), or nil.
+    private static var testSecret: RemotePairing? {
+        TestMode.phoneRemoteSecret.flatMap(Base64URL.decode).flatMap { RemotePairing(secret: $0) }
     }
 
     /// Whether this launch should start the accessibility runtime before the first view: the
     /// remote is on in Settings, or a test secret turns it on (`AgentInspector`).
     static var wantsScreenList: Bool {
-        let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
-            let bytes = Base64URL.decode(arguments[index + 1]), RemotePairing(secret: bytes) != nil
-        {
-            return true
-        }
-        return BrowserSettings.shared.phoneRemote
+        hasTestSecret || BrowserSettings.shared.phoneRemote
     }
 
     /// A valid `-WBPhoneRemoteSecret`: this launch is a test launch (`TestMode.timeScale`).
-    static var hasTestSecret: Bool {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
-            let bytes = Base64URL.decode(arguments[index + 1])
-        else { return false }
-        return RemotePairing(secret: bytes) != nil
-    }
-
-    /// `-WBAgentAccess YES` with a valid `-WBPhoneRemoteSecret`: this launch is for a test agent.
-    static var isAgentAccessRequested: Bool {
-        let arguments = ProcessInfo.processInfo.arguments
-        func value(_ name: String) -> String? {
-            arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
-        }
-        guard let secret = value("-WBPhoneRemoteSecret"), let bytes = Base64URL.decode(secret),
-            RemotePairing(secret: bytes) != nil
-        else { return false }
-        return ["YES", "1", "true"].contains(value("-WBAgentAccess") ?? "")
-    }
+    static var hasTestSecret: Bool { testSecret != nil }
 
     /// Called once by the browser; from then on the server follows the setting and the app's state.
     func attach(to browser: BrowserViewController) {
@@ -362,8 +322,9 @@ final class PhoneRemote {
     /// How long a transfer secret for Add to Home Screen lasts: ten minutes, or a test launch's
     /// `-WBPhoneRemoteTransferSeconds`.
     private var transferLifetime: Double {
-        guard testPairing != nil, let seconds = Self.argument("-WBPhoneRemoteTransferSeconds").flatMap(Double.init)
-        else { return RemoteKeys.transferLifetime }
+        guard testPairing != nil, let seconds = TestMode.phoneRemoteTransferSeconds else {
+            return RemoteKeys.transferLifetime
+        }
         return seconds
     }
 
@@ -454,8 +415,8 @@ final class PhoneRemote {
                 : "Server starting with the test secret\(agentAccess ? " and agent access" : "")"
                     + (TestMode.timeScale == 1 ? "" : " at time scale \(TestMode.timeScale)"))
         // A simulator's own range (`RemotePorts`): simulators share the Mac's ports.
-        let ports = RemotePorts.ports(base: Self.portBase)
-        if ports != RemotePorts.defaults { Diagnostics.log(.remote, "Ports from \(ports[0]) (\(RemotePorts.key))") }
+        let ports = RemotePorts.ports(base: TestMode.remotePortBase)
+        if ports != RemotePorts.defaults { Diagnostics.log(.remote, "Ports from \(ports[0]) (the launch's port base)") }
         let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
             RemoteServer.SecureOptions(ports: ports, origins: [origin]) {
                 RemoteCertificates.current { Diagnostics.log(.remote, $0) }
@@ -476,7 +437,7 @@ final class PhoneRemote {
             shortcutLink: Self.shortcutLink)
         self.server = server
         server.start()
-        if testPairing != nil, Self.argument("-WBPhoneRemoteSessionUnlocked") == "YES" {
+        if testPairing != nil, TestMode.phoneRemoteSessionUnlocked {
             server.exemptFromSessionLocks(phone: Self.testPhone)
         }
         updateSessionLocks(relock: true)
@@ -639,7 +600,7 @@ final class PhoneRemote {
     /// `-WBPhoneRemoteAutoApprove allow,deny,…` in a test launch: the answers to give, in order,
     /// five seconds after each question (scripts/remote/e2e-secure.mts).
     @ObservationIgnored private lazy var autoAnswers: [Bool] =
-        (Self.argument("-WBPhoneRemoteAutoApprove") ?? "").split(separator: ",").map { $0 == "allow" }
+        TestMode.phoneRemoteAutoApprove.split(separator: ",").map { $0 == "allow" }
 
     // MARK: Shared links
 
@@ -808,7 +769,7 @@ final class PhoneRemote {
     /// `-WBPhoneRemoteAutoShare once,day,reject,remove` in a test launch: the answers to give, in
     /// order, five seconds after each question.
     @ObservationIgnored private lazy var autoShareAnswers: [ShareAnswer] =
-        (Self.argument("-WBPhoneRemoteAutoShare") ?? "").split(separator: ",").compactMap {
+        TestMode.phoneRemoteAutoShare.split(separator: ",").compactMap {
             ShareAnswer(rawValue: String($0))
         }
 
@@ -829,10 +790,15 @@ final class PhoneRemote {
             // Reading the add-ons' list and My Filters changes nothing either. The phone asks for
             // them when the TV's answer changed them, which can be while the question or sheet is
             // still closing; refused then, the phone showed the old list.
-            case .keepAlive, .agent(.ui), .addOns(.list), .filters(.read):
-                break
-            case .agent(let request):
-                return answer(request, in: browser, client: client)
+            #if DISTRIBUTION
+                case .keepAlive, .addOns(.list), .filters(.read):
+                    break
+            #else
+                case .keepAlive, .agent(.ui), .addOns(.list), .filters(.read):
+                    break
+                case .agent(let request):
+                    return answer(request, in: browser, client: client)
+            #endif
             default:
                 return notice("busy", to: client)
             }
@@ -936,8 +902,10 @@ final class PhoneRemote {
             profileManager.perform(command, from: client, in: browser)
         case .keepAlive:
             break
-        case .agent(let request):
-            return answer(request, in: browser, client: client)
+        #if !DISTRIBUTION
+            case .agent(let request):
+                return answer(request, in: browser, client: client)
+        #endif
         }
         schedulePublish()
     }
@@ -946,7 +914,9 @@ final class PhoneRemote {
     private static func worksWhileLocked(_ command: RemoteCommand) -> Bool {
         switch command {
         case .keepAlive, .pin, .profile, .control, .button(.select): true
-        case .agent(let request): request.worksWhileProfileLocked
+        #if !DISTRIBUTION
+            case .agent(let request): request.worksWhileProfileLocked
+        #endif
         // Back cancels a PIN pad (`press`); without one it would close the picker.
         case .button(.back): PinPadModel.active != nil
         default: false
@@ -1163,52 +1133,55 @@ final class PhoneRemote {
 
     // MARK: Agent access
 
-    /// Answers an agent with what is on screen, after a press or key when it asked for one. The
-    /// answer waits for the screen to settle (`AgentRequest.settle`, or what the request asked).
-    private func answer(_ request: AgentRequest, in browser: BrowserViewController, client: Int) {
-        let reply: (String?, String?, Bool, Double) -> Void = { [weak self] result, error, all, wait in
-            let settle = result == nil ? 0 : wait
-            DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
-                guard let self, let browser = self.browser else { return }
-                var message: [String: any Sendable] = [
-                    "t": "ui", "text": AgentInspector.capture(browser).snapshot.text(all: all),
-                ]
-                if let result { message["result"] = result }
-                if let error { message["error"] = error }
-                self.server?.send(message, to: client)
+    // Not in the distribution build (docs/testing.md, The distribution build).
+    #if !DISTRIBUTION
+        /// Answers an agent with what is on screen, after a press or key when it asked for one. The
+        /// answer waits for the screen to settle (`AgentRequest.settle`, or what the request asked).
+        private func answer(_ request: AgentRequest, in browser: BrowserViewController, client: Int) {
+            let reply: (String?, String?, Bool, Double) -> Void = { [weak self] result, error, all, wait in
+                let settle = result == nil ? 0 : wait
+                DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
+                    guard let self, let browser = self.browser else { return }
+                    var message: [String: any Sendable] = [
+                        "t": "ui", "text": AgentInspector.capture(browser).snapshot.text(all: all),
+                    ]
+                    if let result { message["result"] = result }
+                    if let error { message["error"] = error }
+                    self.server?.send(message, to: client)
+                }
             }
-        }
-        if isAsking, request != .ui(all: true), request != .ui(all: false) {
-            return reply(nil, "the TV asks a question that only the Siri Remote answers", false, 0)
-        }
-        switch request {
-        case .ui(let all):
-            reply(nil, nil, all, 0)
-        case .press(let target, let index, let settle):
-            let pressed = AgentInspector.press(target, index: index, in: browser)
-            reply(pressed.result, pressed.error, false, settle)
-        case .key(let key, let settle):
-            if let error = AgentInspector.key(key, in: browser) {
-                reply(nil, error, false, 0)
-            } else {
-                reply("key \(key.rawValue)", nil, false, settle)
+            if isAsking, request != .ui(all: true), request != .ui(all: false) {
+                return reply(nil, "the TV asks a question that only the Siri Remote answers", false, 0)
             }
-        case .vision(let fast, let width):
-            // A private tab's text never leaves the TV, not even to a test agent.
-            guard let tab = browser.currentTab, let webView = tab.webView, tab.url != nil else {
-                return reply(nil, "no page on screen", false, 0)
-            }
-            if tab.isPrivate { return reply(nil, "a private tab's page is not read", false, 0) }
-            Task {
-                let report = await PageTextRecognizer.run(webView, fast: fast, width: width.map { CGFloat($0) })
-                if let report {
-                    reply(report.text, nil, false, 0)
+            switch request {
+            case .ui(let all):
+                reply(nil, nil, all, 0)
+            case .press(let target, let index, let settle):
+                let pressed = AgentInspector.press(target, index: index, in: browser)
+                reply(pressed.result, pressed.error, false, settle)
+            case .key(let key, let settle):
+                if let error = AgentInspector.key(key, in: browser) {
+                    reply(nil, error, false, 0)
                 } else {
-                    reply(nil, "WebKit gave no snapshot", false, 0)
+                    reply("key \(key.rawValue)", nil, false, settle)
+                }
+            case .vision(let fast, let width):
+                // A private tab's text never leaves the TV, not even to a test agent.
+                guard let tab = browser.currentTab, let webView = tab.webView, tab.url != nil else {
+                    return reply(nil, "no page on screen", false, 0)
+                }
+                if tab.isPrivate { return reply(nil, "a private tab's page is not read", false, 0) }
+                Task {
+                    let report = await PageTextRecognizer.run(webView, fast: fast, width: width.map { CGFloat($0) })
+                    if let report {
+                        reply(report.text, nil, false, 0)
+                    } else {
+                        reply(nil, "WebKit gave no snapshot", false, 0)
+                    }
                 }
             }
         }
-    }
+    #endif
 
     /// The pointer only moves over a page with nothing presented over it, as with the Siri Remote.
     private func canTakePointer(_ browser: BrowserViewController) -> Bool {

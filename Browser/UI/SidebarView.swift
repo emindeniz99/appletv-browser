@@ -54,14 +54,18 @@ struct SidebarView: View {
     /// The row Move lifted, while it is carried.
     @State private var moving: TabMove?
     @State private var hintShown = false
-    /// Where focus starts.
+    /// Where focus starts when the sidebar puts it there itself.
     private let openingFocus: SidebarRow
+    /// False when a Left press opened the sidebar: the browser then puts focus on the row nearest,
+    /// by height, to where the press came from (`SidebarEntry`), and the sidebar moves it nowhere,
+    /// so it lands once, with no stop on the current tab's row first.
+    private let focusesOpeningRow: Bool
 
     init(
         tabManager: TabManager, library: LibraryStore, width: SidebarWidth, profile: Profile?, showsProfile: Bool,
         onSelect: @escaping (BrowserTab) -> Void, onNewTab: @escaping (_ isPrivate: Bool) -> Void,
         onOpen: @escaping (BrowserAction) -> Void, onSave: @escaping (String, URL) -> Void,
-        onBack: @escaping () -> Void
+        onBack: @escaping () -> Void, focusesOpeningRow: Bool = true
     ) {
         self.tabManager = tabManager
         self.library = library
@@ -73,6 +77,7 @@ struct SidebarView: View {
         self.onOpen = onOpen
         self.onSave = onSave
         self.onBack = onBack
+        self.focusesOpeningRow = focusesOpeningRow
         let opening = SidebarRows.opening(order: tabManager.order, current: tabManager.selectedTab?.id)
         _side = State(initialValue: opening.side)
         openingFocus = opening.focus
@@ -112,7 +117,7 @@ struct SidebarView: View {
             // A tab row takes focus once the list has scrolled to it (`tabList`).
             switch openingFocus {
             case .tab: break
-            default: focus = openingFocus
+            default: if focusesOpeningRow { focus = openingFocus }
             }
             if TeachingHintStore.takeFirstTime(.holdToCloseInSidebar) { withAnimation { hintShown = true } }
             // `-WBTestMove sidebar`: Move on the current tab's row, as its held menu would; the UI
@@ -291,6 +296,7 @@ struct SidebarView: View {
                 .onAppear {
                     guard case .tab(let id) = openingFocus else { return }
                     scroller.scrollTo(id, anchor: .center)
+                    guard focusesOpeningRow else { return }
                     DispatchQueue.main.async { focus = openingFocus }
                 }
         }
@@ -316,8 +322,26 @@ struct SidebarView: View {
         .focusSection()
         .defaultFocus($focus, openingFocus)
         .accessibilityDefaultFocus($spokenFocus, openingFocus)
+        // Room under the last row for the focused platter's shadow, down to the divider, so the rows
+        // stay where they are, and the shadow fades out over that room: the list cut it off in a
+        // hard band at the pinned block, plain to see in Light (design review, 2026-11-16).
+        .contentMargins(.bottom, Self.shadowRoom, for: .scrollContent)
         .frame(maxHeight: .infinity)
+        .mask {
+            // A mask reads only alpha: any opaque colour.
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(
+                    colors: [Theme.color(.primary), Theme.color(.primary).opacity(0)], startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: Self.shadowRoom)
+            }
+        }
+        .padding(.bottom, -Self.shadowRoom)
     }
+
+    private static var shadowRoom: CGFloat { CGFloat(SpacingToken.md.value) }
 
     private func tabRow(_ tab: BrowserTab) -> some View {
         let isLifted = moving?.id == tab.id

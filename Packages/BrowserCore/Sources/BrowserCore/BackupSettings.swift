@@ -61,7 +61,7 @@ public enum BackupSettings {
         case darkPages
     }
 
-    /// Settings > Cursor Speed and Scroll Speed's choices (`SettingsView.speeds` in the app).
+    /// Settings > Pointer Speed and Scroll Speed's choices (`SettingsView.speeds` in the app).
     public static let pointerSpeeds: [Double] = [1.0, 1.6, 2.2, 3.0]
 
     /// Every setting a backup carries, by its key in the profile's suite (`BrowserSettings.Keys`).

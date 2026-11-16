@@ -384,7 +384,8 @@ struct BookmarksView: View {
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
             if library.bookmarks.isEmpty {
-                emptyState(icon: "star", text: "Press Play/Pause on any page and choose Favorite to save it here.")
+                emptyState(
+                    icon: "book", title: "No Bookmarks", text: "Choose Add Bookmark in Share to keep a page here.")
             } else {
                 ScrollView {
                     // Favorites, the bookmarks the start page shows, in a section of their own rather
@@ -492,7 +493,7 @@ struct BookmarksView: View {
 /// saved first, on the search screen's cards in the leading 1160 pt column, as History lists its
 /// visits. An unread page has the accent dot; Show Unread hides the read ones, as Safari's
 /// Reading List does. Select opens the page and marks it read; holding Select offers Mark as Read
-/// or Mark as Unread, and Delete, which VoiceOver and the phone get as actions.
+/// or Mark as Unread, and Remove from Save for Later, which VoiceOver and the phone get as actions.
 struct SavedForLaterView: View {
     let library: LibraryStore
     let onOpen: (URL) -> Void
@@ -530,10 +531,10 @@ struct SavedForLaterView: View {
         .overlay {
             if library.savedPages.pages.isEmpty {
                 emptyState(
-                    icon: "eyeglasses",
+                    icon: "eyeglasses", title: "No Saved Pages",
                     text: "Choose Save for Later in Share to keep a page here to read or watch later.")
             } else if shown.isEmpty {
-                emptyState(icon: "eyeglasses", text: "You have read every page you saved.")
+                emptyState(icon: "eyeglasses", title: "No Unread Pages", text: "You have read every page you saved.")
             }
         }
     }
@@ -555,15 +556,18 @@ struct SavedForLaterView: View {
                     page.isRead ? "Mark as Unread" : "Mark as Read",
                     systemImage: page.isRead ? "circle.fill" : "circle")
             }
+            // The words Share and the start page's shelf use for the same act (design review,
+            // 2026-11-16): the page leaves a list, nothing of it is deleted, and the TV app says
+            // Remove from Up Next the same way.
             Button(role: .destructive) {
                 library.removeSaved(ids: [page.id])
             } label: {
-                Label("Delete", systemImage: "trash")
+                Label("Remove from Save for Later", systemImage: "eyeglasses.slash")
             }
         }
         // The same items for VoiceOver and the phone, which cannot hold Select; declared backwards,
         // as SwiftUI lists the last one first.
-        .accessibilityAction(named: Text("Delete")) { library.removeSaved(ids: [page.id]) }
+        .accessibilityAction(named: Text("Remove from Save for Later")) { library.removeSaved(ids: [page.id]) }
         .accessibilityAction(named: Text(page.isRead ? "Mark as Unread" : "Mark as Read")) {
             library.setSavedRead(!page.isRead, id: page.id)
         }
@@ -648,7 +652,7 @@ struct HistoryView: View {
         }
         .overlay {
             if entries.isEmpty {
-                emptyState(icon: "clock", text: "Pages you visit will appear here.")
+                emptyState(icon: "clock", title: "No History", text: "Pages you visit will appear here.")
             }
         }
         .onAppear(perform: reload)
@@ -707,12 +711,21 @@ struct HistoryView: View {
     }
 }
 
+/// A screen with nothing to list, centred on the screen: a symbol, a title that says what is
+/// missing and a description that says how it fills, as the system's own empty screens have
+/// (`ContentUnavailableView`, drawn here with the tokens' colours). The title is Title 3, as the
+/// error screen's; the description is Subtitle 1 (DESIGN.md, Typography: Headline at Regular).
 @ViewBuilder
-func emptyState(icon: String, text: LocalizedStringKey) -> some View {
-    VStack(spacing: 26) {
+func emptyState(icon: String, title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
+    VStack(spacing: SpacingToken.lg.value) {
         Spacer()
         Image(systemName: icon).font(.title).imageScale(.large).foregroundStyle(Theme.color(.secondary))
-        Text(text).font(.callout).foregroundStyle(Theme.color(.secondary)).multilineTextAlignment(.center)
+            .accessibilityHidden(true)
+        Text(title).font(.title3).foregroundStyle(Theme.color(.primary)).multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+        Text(text).font(.headline.weight(.regular)).foregroundStyle(Theme.color(.secondary))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: SpacingToken.listColumn.value)
         Spacer()
     }
     .frame(maxWidth: .infinity)

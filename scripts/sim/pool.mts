@@ -24,7 +24,7 @@
 // presses Down (then Up) in the Settings app, which needs none of ours, and reboots the simulator
 // when the screen did not change.
 
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 
 export type Kind = 'tv' | 'ios';
 export const pool: Record<Kind, string[]> = {
@@ -73,6 +73,19 @@ export type Tools = {
 type Simulator = { name: string; udid: string; state: string };
 
 export class PoolError extends Error {}
+
+/** A finished command as the pool reads it. A command that was killed (bun test kills every child a
+ * timed-out test starts) or never started has no exit status. It must not read as status 1, which
+ * `devlock acquire` uses for "held by another task": a claim would then wait for a free simulator
+ * forever, and with the tests' instant sleep it spun until it was killed by hand. */
+export function resultOf(r: SpawnSyncReturns<string>): Result {
+  const failure = r.signal ? `killed by ${r.signal}` : r.error ? String(r.error) : '';
+  return {
+    status: r.status ?? -1,
+    stdout: r.stdout ?? '',
+    stderr: r.status === null ? [r.stderr, failure].filter(Boolean).join('\n') : (r.stderr ?? ''),
+  };
+}
 
 const lock = (name: string) => `sim-${name}`;
 
@@ -335,13 +348,14 @@ if (import.meta.main) {
   const [command, ...args] = process.argv.slice(2);
   const tools: Tools = {
     run: (cmd, cmdArgs, options) => {
-      const r = spawnSync(cmd, cmdArgs, {
-        input: options?.input,
-        encoding: 'utf8',
-        env: { ...process.env, ...options?.env },
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error) : '') };
+      return resultOf(
+        spawnSync(cmd, cmdArgs, {
+          input: options?.input,
+          encoding: 'utf8',
+          env: { ...process.env, ...options?.env },
+          maxBuffer: 64 * 1024 * 1024,
+        }),
+      );
     },
     log: (line) => console.error(line),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

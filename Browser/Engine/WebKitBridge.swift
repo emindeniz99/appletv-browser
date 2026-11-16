@@ -128,10 +128,10 @@ enum WebKitRuntime {
             feature: "Hide What's Playing: turning a page's Media Session metadata off"),
         .init(
             className: "WKPreferences", proto: WebKitPreferenceFeatures.self, isRequired: false,
-            feature: "the WebGPU probe (-WBWebGPU)"),
+            feature: "the WebGPU probe"),
         .init(
             className: "_WKFeature", proto: WebKitFeature.self, isRequired: false,
-            feature: "the WebGPU probe (-WBWebGPU)"),
+            feature: "the WebGPU probe"),
         .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
         .init(

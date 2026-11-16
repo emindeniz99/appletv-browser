@@ -10,6 +10,9 @@
 #   (scripts/lock.sh) like any build.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/): the cache is
 # $WB_WORK_ROOT/xcode-cas, so checkouts share it only when they share WB_WORK_ROOT.
+# WB_DISTRIBUTION=YES passes Config/Distribution.xcconfig instead, which includes
+# CompileCache.xcconfig and compiles out every testing hook (docs/testing.md, The distribution
+# build; scripts/distribution/build.sh).
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 cas=${WB_WORK_ROOT:-$root/build}/xcode-cas
@@ -31,7 +34,11 @@ if ! mise -C "$root" run pdfjs >/dev/null; then
     echo "error: mise run pdfjs failed: PDF.js could not be installed from Vendor/pdfjs/bun.lock" >&2
     exit 1
 fi
-xcodebuild -xcconfig "$root/Config/CompileCache.xcconfig" COMPILATION_CACHE_CAS_PATH="$cas" "$@"
+xcconfig="$root/Config/CompileCache.xcconfig"
+if [ "${WB_DISTRIBUTION:-NO}" = YES ]; then
+    xcconfig="$root/Config/Distribution.xcconfig"
+fi
+xcodebuild -xcconfig "$xcconfig" COMPILATION_CACHE_CAS_PATH="$cas" "$@"
 status=$?
 if [ -d "$cas/builtin" ]; then
     xcrun llvm-cas --cas "$cas/builtin" --prune || echo "warning: could not prune $cas" >&2
