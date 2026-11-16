@@ -530,7 +530,7 @@ final class BrowserViewController: UIViewController {
                 for tab in self?.tabManager.tabs ?? [] { tab.restyleReader() }
             })
         observe(
-            { [settings] in settings.touchSurface }, skipFirst: true,
+            { [settings] in settings.pointerMode }, skipFirst: true,
             onChange: { [weak self] _ in self?.applySmartFocus() })
         observe(
             { [settings] in settings.pageMargins }, skipFirst: true,
@@ -1377,7 +1377,7 @@ final class BrowserViewController: UIViewController {
         pointerFreeze.release()
         let hold = HeldSelect.action(
             mode: pageMode, isDragging: mode == .drag, site: sitePointer,
-            profile: settings.touchSurface.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
+            profile: settings.pointerMode, voiceOver: UIAccessibility.isVoiceOverRunning)
         guard LinkActions.looksForLink(hold), let target = sendToPhoneTarget else { return performHold(hold, in: tab) }
         let url = tab.url
         let start = cursor.hotspot
@@ -2002,7 +2002,7 @@ final class BrowserViewController: UIViewController {
     private var pageMode: PointerMode {
         PageMode.resolve(
             voiceOver: UIAccessibility.isVoiceOverRunning, page: currentTab?.pagePointer, site: sitePointer,
-            profile: settings.touchSurface.pointerMode)
+            profile: settings.pointerMode)
     }
 
     /// The Pointer Mode of the page's site, nil when it has none (`refreshSitePointer`).
@@ -2675,7 +2675,7 @@ final class BrowserViewController: UIViewController {
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
-        // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
+        // one pressing Select (until its click is sent). With Pointer Mode on Click Only, touch
         // never moves it.
         let now = CACurrentMediaTime()
         // Smart focus: a swipe of a fifth of the surface moves the ring once (`LinkSwipe`); not
@@ -3836,7 +3836,7 @@ final class BrowserViewController: UIViewController {
             siteBlocking: !ContentBlocker.isEnabled || !ContentBlocker.isSupported
                 ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             requestsDesktop: agent == .desktop,
-            pointer: model?.pointer ?? settings.touchSurface.pointerMode,
+            pointer: model?.pointer ?? settings.pointerMode,
             offers: tab.document == nil ? pageOfferRows(for: tab) : [],
             isDocument: tab.document != nil)
     }

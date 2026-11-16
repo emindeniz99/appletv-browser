@@ -51,7 +51,7 @@ nonisolated final class TrustedClickTests: XCTestCase {
         let app = XCUIApplication()
         // The page's button sits where the pointer starts; smart focus has its own tests.
         app.launchArguments = [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer",
+            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
             "-settings.trustedClicks", trustedClicks ? "YES" : "NO",
             "-WBOpenURL", server + "/trusted-click?center=1&open=0",
         ]

@@ -54,8 +54,8 @@ struct SiteSettingsModel {
     /// What Default means for this site: Settings, or a parent site's own choice.
     var inherited: SitePreferences { settings.sitePreferences(for: url, skipping: site, isPrivate: isPrivate) }
 
-    /// The Pointer Mode Default gives: a parent site's choice, else Settings > Touch Surface.
-    var pointerFallback: PointerMode { inherited.pointer ?? settings.touchSurface.pointerMode }
+    /// The Pointer Mode Default gives: a parent site's choice, else the profile's.
+    var pointerFallback: PointerMode { inherited.pointer ?? settings.pointerMode }
 
     /// The Pointer Mode the site's pages get.
     var pointer: PointerMode { preferences.pointer ?? pointerFallback }

@@ -196,7 +196,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
     func testSelectOnThePlayerInSmartFocusOpensTheNativePlayer() throws {
         resetState()
         let app = launch(
-            page: playNativePage(), arguments: siteChoosesNativePlayer() + ["-settings.touchSurface", "links"])
+            page: playNativePage(), arguments: siteChoosesNativePlayer() + ["-settings.pointerMode", "smartFocus"])
         let ring = app.descendants(matching: .any)["browser.linkRing"]
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "the page opened without smart focus's highlight")
         let pressed = Date()
@@ -790,8 +790,8 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let app = XCUIApplication()
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
         // the default since stage 6c, has its own tests (SmartFocusTests), and a test here that
-        // needs it passes its own Touch Surface.
-        let surface = arguments.contains("-settings.touchSurface") ? [] : ["-settings.touchSurface", "movePointer"]
+        // needs it passes its own Pointer Mode.
+        let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
             ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + ["-WBOpenURL", server + page]
             + arguments

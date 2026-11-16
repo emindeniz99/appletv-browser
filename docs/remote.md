@@ -1318,7 +1318,7 @@ through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's doe
 **Staying in step.** The state carries `settings`, a hash of the
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
 the screen, another phone or the Siri Remote's shortcuts (Dark Pages,
-Touch Surface), changes it and an open page asks again, as the Library's
+Pointer Mode), changes it and an open page asks again, as the Library's
 pages do. It is absent while the profile is locked.
 
 **Search Engines** is a row of Search that opens its own page: every
@@ -1716,9 +1716,9 @@ reload, as This Site's do. The TV sends the allowed values of the two
 numbers (Minimum Font Size, Text Size) in each setting's `choices`, so the
 panel holds no list of them; a command with a number the TV does not offer
 is refused (`dimmed`). Pointer Mode offers Smart Focus, Pointer and Clicks
-Only (the wire values `smartFocus`, `cursor` and `clicksOnly`), the page
-menu's three, and its Default names what Settings > Siri Remote > Touch
-Surface, or a parent site, gives; it applies to the page on screen at once
+Only (the wire values `smartFocus`, `pointer` and `clicksOnly`; `pointer` was
+`cursor` before 2026-11-16), the page menu's three, and its Default names
+what Settings > Siri Remote > Pointer Mode, or a parent site, gives; it applies to the page on screen at once
 (2026-11-14; Cursor and Scroll before).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects

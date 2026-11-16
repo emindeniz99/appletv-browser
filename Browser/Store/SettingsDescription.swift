@@ -304,10 +304,10 @@ enum SettingsDescription {
                     "With Click Only, step the pointer or jump the page. With Pointer, the arrows scroll."
             )
             return item
-        case .touchSurface:
+        case .pointerMode:
             var item = choice(
-                id, String(localized: "Pointer Mode"), s, \.touchSurface,
-                TouchSurface.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+                id, String(localized: "Pointer Mode"), s, \.pointerMode,
+                PointerMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."

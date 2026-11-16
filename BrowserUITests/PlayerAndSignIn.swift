@@ -156,7 +156,7 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
         // the default since stage 6c, has its own tests (SmartFocusTests).
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer"]
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer"]
             + PhoneClient.portArguments + arguments
         if let target = address ?? page.map({ server + $0 }) { app.launchArguments += ["-WBOpenURL", target] }
         app.launchEnvironment = Monkey.appEnvironment()

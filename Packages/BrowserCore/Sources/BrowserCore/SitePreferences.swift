@@ -15,18 +15,17 @@
 
 import Foundation
 
-/// Pointer Mode for one site, chosen in the page menu (owner, 2026-11-13): how the remote works
-/// on its pages, each one a Touch Surface choice. A site with none follows the profile's Touch
-/// Surface.
+/// Pointer Mode: how the remote works on a page. The profile has one (Settings > Siri Remote >
+/// Pointer Mode, `settings.pointerMode`), and a site may have its own, chosen in the page menu
+/// (owner, 2026-11-13); a site with none follows the profile's. Before 2026-11-16 the profile's
+/// was Touch Surface (`settings.touchSurface`: `links`, `movePointer`, `clicksOnly`) and the
+/// pointer was stored as "cursor"; `StoreStep.pointerModeRenamed` moved both.
 public enum PointerMode: String, Codable, CaseIterable, Sendable {
-    /// The arrows and swipes move a highlight between links, buttons and fields (Touch Surface:
-    /// Links).
+    /// Smart focus: the arrows and swipes move a highlight between links, buttons and fields.
     case smartFocus
-    /// The pointer moves with the thumb (Touch Surface: Move Pointer). Stored as "cursor", the
-    /// name it had before.
-    case pointer = "cursor"
-    /// The pointer shows, the surface only clicks and the arrows move it (Touch Surface: Clicks
-    /// Only).
+    /// The pointer moves with the thumb.
+    case pointer
+    /// The pointer shows, the surface only clicks and the arrows move it.
     case clicksOnly
 }
 
@@ -69,7 +68,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var requestAs: UserAgentMode?
     /// Dark Pages: Off, On or Automatic; nil follows Settings.
     public var dark: DarkPages?
-    /// Pointer Mode: how the remote works on the site's pages; nil follows Touch Surface.
+    /// Pointer Mode: how the remote works on the site's pages; nil follows the profile's.
     public var pointer: PointerMode?
     /// False blocks media that starts without a click; nil allows it, as the browser always has.
     public var autoplay: Bool?
@@ -156,7 +155,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     }
 
     /// Reads a stored record. A choice whose value this version does not know (a Pointer Mode
-    /// stored as "scroll" before 2026-11-14, or a value a later version adds) reads as Default
+    /// stored as "scroll" or "cursor" by an older build, or a value a later version adds) reads as Default
     /// for that field alone: one unknown value would otherwise fail the whole list, and every
     /// site would lose its choices. The site and the other fields read as stored. Dark Pages
     /// stored as a switch (before Automatic, 2026-11-15) reads as On or Off.

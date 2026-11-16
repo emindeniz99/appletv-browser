@@ -402,7 +402,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// (Scroll mode tested the chain until it was removed, ROADMAP 6i.)
     @MainActor
     func testArrowsScrollWhenTheTouchSurfaceMovesThePointer() {
-        let app = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "movePointer"])
+        let app = launch(page: "/scrollers", arguments: ["-settings.pointerMode", "pointer"])
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1.5)
         let moved = scrollPositions(app)
@@ -418,7 +418,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(
             chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
 
-        let clicksOnly = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "clicksOnly"])
+        let clicksOnly = launch(page: "/scrollers", arguments: ["-settings.pointerMode", "clicksOnly"])
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1.5)
         let still = scrollPositions(clicksOnly)
@@ -713,7 +713,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// player's buttons instead.
     @MainActor
     func testLeftAndRightSkipTheFullScreenVideoInSmartFocus() {
-        skipInFullScreen(arguments: ["-settings.touchSurface", "links"])
+        skipInFullScreen(arguments: ["-settings.pointerMode", "smartFocus"])
     }
 
     /// A held Left or Right skips again about every half second while held (owner, 2026-11-16),
@@ -780,7 +780,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     @MainActor
     func testHoldSelectSwitchesThisPageToThePointerAndBack() {
         // Smart focus, what a new profile gets (`launch` gives the other tests the pointer).
-        let app = launch(page: "/links", arguments: ["-settings.touchSurface", "links"])
+        let app = launch(page: "/links", arguments: ["-settings.pointerMode", "smartFocus"])
         let surface = app.descendants(matching: .any)[Self.surface]
         let ring = app.descendants(matching: .any)["browser.linkRing"]
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "the page opened without smart focus's highlight")
@@ -1102,7 +1102,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// the thumb moves the pointer (`ArrowPress`).
     @MainActor
     func testUpRaisesTheToolbarOnlyFromTheTop() {
-        let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
+        let app = launch(page: "/find", arguments: ["-settings.pointerMode", "pointer"])
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.up)
@@ -1117,7 +1117,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// `/find` has no link, so each Up there either scrolls or raises.
     @MainActor
     func testSmartFocusUpRaisesTheToolbarOnlyFromTheTop() {
-        let app = launch(page: "/find", arguments: ["-settings.touchSurface", "links"])
+        let app = launch(page: "/find", arguments: ["-settings.pointerMode", "smartFocus"])
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1)
         XCUIRemote.shared.press(.up)
@@ -1207,7 +1207,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// gives forgets the site's choice, which is how the test leaves the host clean.
     @MainActor
     func testPageMenuPointerModeChoices() {
-        let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
+        let app = launch(page: "/find", arguments: ["-settings.pointerMode", "pointer"])
         openPageMenu(app)
         let row = app.buttons["page.pointerMode"]
         XCTAssertEqual(row.value as? String, "Pointer")
@@ -1797,7 +1797,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = XCUIApplication()
         // Most of these tests aim with the pointer, which starts in the middle of the screen. A
         // test of smart focus, the default since stage 6c, passes its own Pointer Mode.
-        let surface = arguments.contains("-settings.touchSurface") ? [] : ["-settings.touchSurface", "movePointer"]
+        let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
             ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + surface
             + PhoneClient.portArguments + arguments

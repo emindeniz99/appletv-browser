@@ -146,7 +146,7 @@ nonisolated final class TapToClickUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments =
             [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "movePointer",
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
                 "-settings.tapToClick", tapToClick ? "YES" : "NO", "-WBPhoneRemoteSecret",
                 Base64URL.encode(secret.secret), "-WBAgentAccess", "YES", "-WBOpenURL", server + page,
             ] + PhoneClient.portArguments

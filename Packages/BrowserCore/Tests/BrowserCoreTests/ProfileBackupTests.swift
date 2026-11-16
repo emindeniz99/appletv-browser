@@ -90,7 +90,7 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
     profile.stored["settings.cursorSpeed"] = NSNumber(value: 2.2)
     profile.stored["settings.textSize"] = NSNumber(value: 125)
     profile.stored["settings.homePage"] = "https://home.example/"
-    profile.stored["settings.touchSurface"] = "links"
+    profile.stored["settings.pointerMode"] = "pointer"
     profile.set(
         [
             BackupBookmark(
@@ -382,6 +382,30 @@ private let every = Set(BackupSection.allCases)
         #expect(target.stored["settings.modeSwitch"] == nil)
         #expect(plan.report[.settings]?.skipped.isEmpty == true, "an old key is not an invalid value")
         #expect(BackupSettings.rules["settings.modeSwitch"] == nil)
+    }
+
+    @Test("A backup from before Pointer Mode's rename imports; its Touch Surface and \"cursor\" sites are dropped")
+    func touchSurfaceIsDropped() throws {
+        // Touch Surface became `settings.pointerMode` and a site's "cursor" became "pointer" on
+        // 2026-11-16. The suites were migrated (`StoreStep.pointerModeRenamed`); a backup was not,
+        // because a JSON step would make every older build refuse every newer backup, for one
+        // setting of an unreleased app. The file must still import, every other value with it.
+        let json = """
+            {"format":"web-browser-profile-backup","version":1,"sections":{
+              "settings":{"settings.touchSurface":"movePointer","settings.boldText":true},
+              "website":{"preferences":[{"s":"old.example","p":"cursor","t":150},
+                                        {"s":"new.example","p":"pointer"}]}}}
+            """
+        let file = try ProfileBackup.decode(Data(json.utf8)).get()
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.settings, .website])
+        let after = ProfileBackup.contents(of: target, sections: [.settings, .website])
+        #expect(after.settings == ["settings.boldText": .flag(true)])
+        #expect(target.stored["settings.touchSurface"] == nil)
+        #expect(plan.report[.settings]?.skipped.isEmpty == true, "an old key is not an invalid value")
+        let sites = after.website?.preferences ?? []
+        #expect(sites.first { $0.site == "old.example" } == SitePreferences(site: "old.example", textSize: 150))
+        #expect(sites.first { $0.site == "new.example" }?.pointer == .pointer)
     }
 
     @Test("Each value goes through a normal load's checks: out-of-range numbers and unknown choices are skipped")

@@ -491,7 +491,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     [`remote.md`](remote.md#settings-on-the-phone).
 48. **Settings from the phone take effect on the TV.** From the phone,
     with the TV showing a page: Pointer Speed Very Fast (the next swipe on
-    the Siri Remote is faster), Touch Surface Links (the link ring
+    the Siri Remote is faster), Pointer Mode Smart Focus (the ring
     replaces the pointer), Accent Color (the pointer's ring and the
     progress bar change colour), Block Ads & Trackers off and on again
     (Settings > Advanced shows the lists compiling) and one block list

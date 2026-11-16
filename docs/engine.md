@@ -661,9 +661,9 @@ toast says it. While VoiceOver runs, every page is in smart focus.
 
 - **Which mode a page is in** (`PageMode.resolve`, BrowserCore): what a
   held Select switched this page to, else the site's Pointer Mode (the page
-  menu), else the profile's, Settings > Siri Remote > Pointer Mode (stored
-  under its old key, `settings.touchSurface`, with its old values: `links`
-  is Smart Focus). Its default is Smart Focus; putting the pointer back as
+  menu), else the profile's, Settings > Siri Remote > Pointer Mode
+  (`settings.pointerMode`; Touch Surface, `settings.touchSurface`, before
+  2026-11-16). Its default is Smart Focus; putting the pointer back as
   the default is the one line in `BrowserSettings.register`.
 - **Held Select over a link opens the link menu** (`LinkActions`, C5,
   [`remote-controls.md`](remote-controls.md#link-actions)): the browser asks
@@ -2310,8 +2310,10 @@ What each does:
   (`refreshSitePointer`: when the tab commits a page, when the tab is
   shown, when a choice changes); a new page leaves Drag mode alone. A held Select switches only the page on screen and
   writes nothing ([Smart focus](#smart-focus)); choosing in the page menu
-  also undoes that switch. A record stored as "cursor" reads as Pointer; "scroll"
-  reads as Default. Any choice whose value the app does not know reads as
+  also undoes that switch. A record stored as "cursor" (Pointer before 2026-11-16) reads as Pointer
+  once the suite's step has run, and as Default from an older backup or
+  iCloud value ([`storage.md`](storage.md#migrations)); "scroll" reads as
+  Default. Any choice whose value the app does not know reads as
   Default for that field alone, and a record that cannot be read is left
   out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,
   one such value emptied every site's choices. Minimum Font Size, Text

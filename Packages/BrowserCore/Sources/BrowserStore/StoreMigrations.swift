@@ -118,8 +118,8 @@ public struct StoreFormat: Sendable {
     }
 
     /// The app's. 1 is the SwiftData builds, which wrote no number; 2 the plain structs of
-    /// 2026-11-12.
-    public static let app = StoreFormat(current: 2, steps: [.swiftDataStoreDropped])
+    /// 2026-11-12; 3 Pointer Mode under its own name, 2026-11-16.
+    public static let app = StoreFormat(current: 3, steps: [.swiftDataStoreDropped, .pointerModeRenamed])
 }
 
 extension StoreStep {
@@ -134,6 +134,65 @@ extension StoreStep {
             case .profile(let id): ProfilePaths(id: id).swiftDataSuiteNames(bundleID: bundleID)
             }
         }, change: .drop)
+}
+
+extension StoreStep {
+    /// 2 to 3: the profile's Pointer Mode was stored as Touch Surface, under its old key and values
+    /// (`settings.touchSurface`: `links`, `movePointer`, `clicksOnly`), and a site's Pointer was
+    /// stored as "cursor". Both now use `PointerMode`'s names (`settings.pointerMode`: `smartFocus`,
+    /// `pointer`, `clicksOnly`). Migrated, not dropped: it is a rename, and dropping would put the
+    /// owner's choices back to Default. Backups and iCloud values keep the old names and are not
+    /// stepped: the setting and those sites read as Default from them (`ProfileBackupTests`).
+    public static let pointerModeRenamed = StoreStep(
+        from: 2, why: "Touch Surface became Pointer Mode, and a site's \"cursor\" became \"pointer\"",
+        suites: { scope, bundleID in
+            guard case .profile(let id) = scope else { return [] }
+            return [ProfilePaths(id: id).keepSuiteName(bundleID: bundleID)]
+        },
+        change: .migrate { suites in
+            for (suite, var domain) in suites {
+                PointerModeRename.apply(to: &domain)
+                suites[suite] = domain
+            }
+        })
+}
+
+/// What `StoreStep.pointerModeRenamed` changes in one keep suite, run once or again on its own
+/// result or on a halfway state with the same result.
+enum PointerModeRename {
+    static let oldSetting = "settings.touchSurface"
+    static let newSetting = "settings.pointerMode"
+    static let sites = BackupKeys.sitePreferences
+    /// Touch Surface's values, by the Pointer Mode each one is.
+    static let values = ["links": "smartFocus", "movePointer": "pointer", "clicksOnly": "clicksOnly"]
+
+    static func apply(to domain: inout [String: Any]) {
+        // A Pointer Mode already there (a halfway run, or set by this build after a failed run) is
+        // kept. A value Touch Surface never had reads as the default anyway, so it goes with the key.
+        if let old = domain[oldSetting] {
+            if domain[newSetting] == nil, let value = (old as? String).flatMap({ values[$0] }) {
+                domain[newSetting] = value
+            }
+            domain[oldSetting] = nil
+        }
+        // A list that does not open stays as it is, for the stores to keep read-only.
+        guard let blob = domain[sites] as? Data, let json = try? CompactBlob.decode(blob, key: sites),
+            var list = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any],
+            var entries = list["entries"] as? [[String: Any]]
+        else { return }
+        var changed = false
+        for index in entries.indices where entries[index]["p"] as? String == "cursor" {
+            entries[index]["p"] = "pointer"
+            changed = true
+        }
+        guard changed else { return }
+        list["entries"] = entries
+        guard
+            let rewritten = try? JSONSerialization.data(
+                withJSONObject: list, options: [.sortedKeys, .withoutEscapingSlashes])
+        else { return }
+        domain[sites] = CompactBlob.encode(rewritten, codec: .lzma, key: sites)
+    }
 }
 
 /// Where the runner reads and writes: the suites' domains and the standard suite's numbers.
