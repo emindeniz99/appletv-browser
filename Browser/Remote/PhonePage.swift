@@ -88,7 +88,7 @@ enum PhonePage {
             switch setting {
             case .requestAs: changed = model.set(\.requestAs, to: value.flatMap(UserAgentMode.init(rawValue:)))
             case .dark: changed = model.set(\.dark, to: value.flatMap(DarkPages.init(rawValue:)))
-            case .pointer: changed = model.set(\.pointer, to: value.flatMap(SitePointerMode.init(rawValue:)))
+            case .pointer: changed = model.set(\.pointer, to: value.flatMap(PointerMode.init(rawValue:)))
             case .autoplay: changed = model.set(\.autoplay, to: value == "block" ? false : nil)
             // The reading choices change the page on screen without a reload, as This Site's do.
             case .minimumFontSize: changed = model.set(\.minimumFontSize, to: value.flatMap { Int($0) })

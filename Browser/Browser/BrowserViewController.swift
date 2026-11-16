@@ -1650,7 +1650,7 @@ final class BrowserViewController: UIViewController {
     /// Held Select's switch: this page only, in its tab (`BrowserTab.pagePointer`); the site's
     /// Pointer Mode and the profile's setting stay as they are, and the tab's next page forgets
     /// it. The pointer starts where the highlight was. Smart focus, the default, has no toast.
-    private func switchPage(_ tab: BrowserTab, to target: SitePointerMode) {
+    private func switchPage(_ tab: BrowserTab, to target: PointerMode) {
         guard tab === currentTab, !isPageCovered else { return }
         tab.pagePointer = target
         if mode == .normal { applySmartFocus() } else { setMode(.normal, announce: false) }
@@ -1999,14 +1999,14 @@ final class BrowserViewController: UIViewController {
     /// The page's mode (`PageMode.resolve`): smart focus under VoiceOver; else what a held Select
     /// switched this page to, its site's Pointer Mode, or the profile's (Settings > Siri Remote >
     /// Pointer Mode, smart focus unless changed).
-    private var pageMode: SitePointerMode {
+    private var pageMode: PointerMode {
         PageMode.resolve(
             voiceOver: UIAccessibility.isVoiceOverRunning, page: currentTab?.pagePointer, site: sitePointer,
             profile: settings.touchSurface.pointerMode)
     }
 
     /// The Pointer Mode of the page's site, nil when it has none (`refreshSitePointer`).
-    private var sitePointer: SitePointerMode?
+    private var sitePointer: PointerMode?
 
     /// The mode VoiceOver hears with the page (the pill draws none): nothing for smart focus, the
     /// default (DESIGN.md: no mode is shown), else the same names as Pointer Mode's, and Drag.
@@ -3861,7 +3861,7 @@ final class BrowserViewController: UIViewController {
 
     /// The page menu's Pointer Mode: the site's choice, through Website Settings' model, so a
     /// private tab's stays in `PrivateSession`. It applies to the page on screen at once.
-    private func chooseSitePointer(_ mode: SitePointerMode, in tab: BrowserTab) {
+    private func chooseSitePointer(_ mode: PointerMode, in tab: BrowserTab) {
         guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
         model.set(\.pointer, to: SiteSwitches.chosen(pointer: mode, fallback: model.pointerFallback))
         // The page menu's choice applies at once, over what a held Select did on this page.

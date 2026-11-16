@@ -766,7 +766,7 @@ enum ArrowButtons: String, CaseIterable {
 
 /// The profile's Pointer Mode, stored under its old name, Touch Surface (`settings.touchSurface`),
 /// with its old values. The same three choices, in the same order and with the same names, as a
-/// site's Pointer Mode in the page menu (`SitePointerMode`).
+/// site's Pointer Mode in the page menu (`PointerMode`).
 enum TouchSurface: String, CaseIterable {
     /// Smart focus: no pointer; the arrows and swipes move a highlight
     /// between the page's links, buttons and fields, and a click opens what it holds
@@ -781,7 +781,7 @@ enum TouchSurface: String, CaseIterable {
     var localizedName: String { pointerMode.localizedName }
 
     /// The Pointer Mode this setting is.
-    var pointerMode: SitePointerMode {
+    var pointerMode: PointerMode {
         switch self {
         case .links: .smartFocus
         case .movePointer: .pointer
@@ -790,7 +790,7 @@ enum TouchSurface: String, CaseIterable {
     }
 }
 
-extension SitePointerMode {
+extension PointerMode {
     var localizedName: String {
         switch self {
         case .smartFocus: String(localized: "Smart Focus", comment: "Pointer Mode: the arrows move between links")

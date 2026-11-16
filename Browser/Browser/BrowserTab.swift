@@ -147,7 +147,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What a held Select switched this page to (smart focus or a pointer), over its site's
     /// Pointer Mode; nil follows the site. A new document forgets it (DESIGN.md, "Hold Select for
     /// the pointer": a new page starts in smart focus again, unless the site says otherwise).
-    @ObservationIgnored var pagePointer: SitePointerMode?
+    @ObservationIgnored var pagePointer: PointerMode?
     /// Where smart focus's highlight was on this tab's page when another tab was shown: it comes
     /// back there when this tab does, if the page is the same (`BrowserViewController`,
     /// `displaySelectedTab`). In memory only.

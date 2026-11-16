@@ -100,7 +100,7 @@ import Testing
         // Every word `WebsiteSettingsIndex.Kind.value(in:)` can send; numbers are drawn as numbers.
         let words = Set(
             ["on", "off", "allow", "block"] + UserAgentMode.allCases.map(\.rawValue)
-                + SitePointerMode.allCases.map(\.rawValue)
+                + PointerMode.allCases.map(\.rawValue)
                 + SitePopups.allCases.map(\.rawValue) + SiteReferrer.allCases.map(\.rawValue)
                 + TabSwitchMedia.allCases.map(\.rawValue) + FullScreenPlayer.allCases.map(\.rawValue)
                 + VideoStart.allCases.map(\.rawValue) + SiteRedirects.allCases.map(\.rawValue))

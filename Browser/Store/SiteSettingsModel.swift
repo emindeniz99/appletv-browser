@@ -55,10 +55,10 @@ struct SiteSettingsModel {
     var inherited: SitePreferences { settings.sitePreferences(for: url, skipping: site, isPrivate: isPrivate) }
 
     /// The Pointer Mode Default gives: a parent site's choice, else Settings > Touch Surface.
-    var pointerFallback: SitePointerMode { inherited.pointer ?? settings.touchSurface.pointerMode }
+    var pointerFallback: PointerMode { inherited.pointer ?? settings.touchSurface.pointerMode }
 
     /// The Pointer Mode the site's pages get.
-    var pointer: SitePointerMode { preferences.pointer ?? pointerFallback }
+    var pointer: PointerMode { preferences.pointer ?? pointerFallback }
 
     // MARK: What is dimmed
 

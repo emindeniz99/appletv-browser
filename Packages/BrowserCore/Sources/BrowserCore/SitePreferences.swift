@@ -18,7 +18,7 @@ import Foundation
 /// Pointer Mode for one site, chosen in the page menu (owner, 2026-11-13): how the remote works
 /// on its pages, each one a Touch Surface choice. A site with none follows the profile's Touch
 /// Surface.
-public enum SitePointerMode: String, Codable, CaseIterable, Sendable {
+public enum PointerMode: String, Codable, CaseIterable, Sendable {
     /// The arrows and swipes move a highlight between links, buttons and fields (Touch Surface:
     /// Links).
     case smartFocus
@@ -70,7 +70,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     /// Dark Pages: Off, On or Automatic; nil follows Settings.
     public var dark: DarkPages?
     /// Pointer Mode: how the remote works on the site's pages; nil follows Touch Surface.
-    public var pointer: SitePointerMode?
+    public var pointer: PointerMode?
     /// False blocks media that starts without a click; nil allows it, as the browser always has.
     public var autoplay: Bool?
     /// Nil follows the browser's rule.
@@ -105,7 +105,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var reader: Bool?
 
     public init(
-        site: String, requestAs: UserAgentMode? = nil, dark: DarkPages? = nil, pointer: SitePointerMode? = nil,
+        site: String, requestAs: UserAgentMode? = nil, dark: DarkPages? = nil, pointer: PointerMode? = nil,
         autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil, fullScreen: FullScreenPlayer? = nil,

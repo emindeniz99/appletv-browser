@@ -46,7 +46,7 @@ public enum ControlsGuide {
 
     /// The modes a held Select goes between on a page, from the default: smart focus, then the
     /// pointer it shows (`HeldSelect`), until a hold leads back to smart focus.
-    public static var holdSelectModes: [SitePointerMode] {
+    public static var holdSelectModes: [PointerMode] {
         let hold = HeldSelect.action(
             mode: .smartFocus, isDragging: false, site: nil, profile: .smartFocus, voiceOver: false)
         guard case .showPointer(let pointer) = hold else { return [.smartFocus] }
