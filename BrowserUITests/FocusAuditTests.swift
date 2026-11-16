@@ -160,3 +160,34 @@ nonisolated final class FocusAuditTests: XCTestCase {
     }
 }
 
+// MARK: 2. Toolbar: focus leaves a control that just dimmed
+
+extension FocusAuditTests {
+    /// Back until the first page dims Back, and Forward until the last dims Forward. Focus stayed
+    /// on the dimmed button, where Select does nothing; it moves to the nearest control that
+    /// applies (DESIGN.md, Focus: never on something dimmed).
+    @MainActor
+    func testToolbarFocusLeavesBackAndForwardWhenTheyDim() {
+        let app = launch(page: "/link-actions", smartFocus: true)
+        expectRing(app, "Target one", "the ring starts on the first link")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Link target one"), "the link did not open")
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.back")
+        expectEnabledControl(app, notOn: "toolbar.back", "the toolbar after Back reached the first page")
+        choose(app, "toolbar.forward")
+        expectEnabledControl(app, notOn: "toolbar.forward", "the toolbar after Forward reached the last page")
+    }
+
+    /// Focus is on a toolbar control other than `dimmed`, and that control applies.
+    @MainActor
+    private func expectEnabledControl(
+        _ app: XCUIApplication, notOn dimmed: String, _ what: String, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        FocusLook.wait(app, what, timeout: 5, file: file, line: line) { $0.hasPrefix("toolbar.") && $0 != dimmed }
+        XCTAssertEqual(
+            FocusLook.focused(app)?.isEnabled, true, "\(what): focus is on a dimmed control", file: file, line: line)
+    }
+}
+

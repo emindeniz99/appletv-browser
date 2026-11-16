@@ -100,9 +100,11 @@ struct ToolbarView: View {
         .onChange(of: focus) { old, new in
             if old == nil, new != nil { heldForHistory = false }
         }
-        .onChange(of: model.context.isStartPage) {
-            // A control that has just been dimmed takes no focus; the address always can.
-            if let focus, !ToolbarLayout.isEnabled(focus, in: model.context) { self.focus = .address }
+        .onChange(of: model.context) {
+            // A control that has just been dimmed keeps no focus: Back on the first page, Forward
+            // on the last, the page's controls on the start page. It goes to the nearest control
+            // that applies. Only the start page was checked before, and Back kept focus dimmed.
+            if let focus { self.focus = ToolbarLayout.focus(after: focus, in: model.context) }
         }
     }
 
