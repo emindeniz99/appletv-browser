@@ -1047,13 +1047,11 @@ extension ProfileBackup {
             }
             record.sourceURL = record.sourceURL.flatMap { BookmarkFile.webURL($0)?.absoluteString }
             record.fileName = record.fileName.map(cleanFileName)
-            // Its code waits for the TV's Install; a record without its code cannot run anyway,
-            // and only the install sheet brings the code back.
-            if code == .ok {
-                record = RestoredAddOns.hold(record)
-            } else {
-                record.held = nil
-            }
+            // Its code waits for the TV's Install, and so does a record without its code: the next
+            // launch fetches that code from the record's address and writes it when it matches the
+            // record's digests (`AddOnRefetch`), and both came from the file, so the match proves
+            // nothing. Held, the code is asked about on the TV once it is here.
+            record = RestoredAddOns.hold(record)
             guard addOnsFit(scripts + [record], extensions) else {
                 report.skip(.full)
                 continue
@@ -1084,11 +1082,8 @@ extension ProfileBackup {
                 report.skip(.digest)
                 continue
             }
-            if item.file != nil {
-                record = RestoredAddOns.hold(record)
-            } else {
-                record.held = nil
-            }
+            // Held with or without its file, as a userscript is.
+            record = RestoredAddOns.hold(record)
             guard addOnsFit(scripts, extensions + [record]) else {
                 report.skip(.full)
                 continue
