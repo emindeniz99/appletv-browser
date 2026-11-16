@@ -92,55 +92,80 @@ These are choices or platform limits, not planned work:
 ## In progress
 
 Started on 2026-11-16 while the owner picks the name and the icon, one
-branch each, merged through the gate as they finish:
+branch each, merged through the gate as they finish.
+
+Merged:
+
+- **A page can no longer read or undo its site's hidden elements**
+  (`febc0d4`): they and the site's CSS are WebKit user style sheets. The
+  sweep of everything the app puts into a page also fixed a page reading
+  what is typed in the address field and moved Find on Page out of the
+  page's world.
+- **Gate logs, flakes and test chores** (`c9d11a8`): the gate keeps a
+  failing step's log, every hint obeys `-settings.showHints NO`, a lint
+  checks launch arguments' setting values, the screenshot script lost its
+  repeated adds. The agent-access e2e flake did not come back in 10 runs
+  and logs more when it does; the FocusTransitions failures were the
+  simulator's HeadBoard watchdog under load.
+- **Translating pages, research**
+  ([`research/2026-11-16-page-translation.md`](research/2026-11-16-page-translation.md),
+  `fe56cfe`): Bergamot is the best engine that runs locally, but the
+  Apple TV's web content has no JIT (about 19 ns a loop step against
+  0.3 to 1 ns in the simulator, http and https alike), so it translates 12
+  to 17 words a second there: a 525-word article in 31 s. The owner
+  noted that this is still three to four times reading speed, so
+  translating the visible part first may be enough. Choosing between that,
+  Bergamot built as native code, and an opt-in cloud service waits for the
+  JIT question below.
+- **Dark Pages engines compared**
+  ([`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md),
+  `dc37d2e`): WebKit's colour filter, the one Apple Mail uses, beat Dark
+  Reader. The owner picked it; Dark Reader stays out.
+
+Running:
 
 - **The phone loader's two transport findings** (`fix/loader-transport`):
   per-transport tokens or a key-proving challenge, and the panel bundle
   pinned by hash with credentials kept per TV, so the public HTTPS loader
   can be turned on (below, after item 14). Home mode's `.local` spoofing
   is checked too.
-- **A page can read and remove its site's hidden elements**
-  (`fix/site-rules-style`,
-  [`bugs/2026-11-16-page-sees-site-rules-style.md`](bugs/2026-11-16-page-sees-site-rules-style.md)),
-  with every other element the app puts into a page checked the same way.
 - **The renames left from the old input modes** (`refactor/input-renames`,
-  item 6). Merged first, since it touches the most files.
-- **Dark Pages on Dark Reader** (`feat/dark-reader`), first in the owner's
-  later list: the code read before it comes in, cross-origin stylesheets
-  decided, speed and memory measured. Stops with the numbers if it does not
-  pay off.
-- **Gate logs, flakes and test chores** (`chore/gate-and-flakes`): the gate
-  keeps a failing run's logs, the agent-access e2e flake, the three
-  FocusTransitions failures of the last milestone check, the screenshot
-  script's repeated adds, test page 13k's `cursor` value, and a hint that
-  ignores `-settings.showHints NO`.
-- **Translating pages on the TV, research** (`docs/translate-research`):
-  merged
-  ([`research/2026-11-16-page-translation.md`](research/2026-11-16-page-translation.md)).
-  Bergamot, Firefox's local translator, is the pick (about 0.5 s for a
-  525-word article and 49 MB for Turkish both ways, in the simulator); a
-  cloud service, opt-in, is the runner-up. The TV's measurement decides:
-  without a JIT in the web content process it is too slow.
-- **Website Language and App Language** (`feat/languages`, owner,
-  2026-11-16): two separate settings, each Automatic (the TV's language)
-  or chosen. The research
-  ([`research/2026-11-16-language-settings.md`](research/2026-11-16-language-settings.md))
-  found no public API, so the owner accepted WebKit's
-  `WKContextConfigurationSetOverrideLanguages` for websites, with
-  `AppleLanguages` for the menus. Website Language is one language,
-  because WebKit tells sites only the first of a list. Both apply the next
-  time the browser opens, with a note under each and a Quit Browser Now
-  button.
+  item 6, storage format 3): built, back for a conflict with the chores
+  branch.
+- **Website Language and App Language** (`feat/languages`): built, in the
+  gate. Two separate settings, each Automatic (the TV's language) or
+  chosen, through WebKit's `WKContextConfigurationSetOverrideLanguages` and
+  the app's `AppleLanguages` (owner: private API accepted). Website
+  Language is one language, because WebKit tells sites only the first of
+  a list. Both apply the next time the browser opens, with a note under
+  each and Quit Web Browser Now, which saves everything first
+  ([`research/2026-11-16-language-settings.md`](research/2026-11-16-language-settings.md)).
+- **Dark Pages on WebKit's colour filter** (`feat/dark-reader`): the
+  filter in a user style sheet the page cannot read, today's invert moved
+  to document start as the fallback when a WebKit lacks the filter, with
+  its two bugs fixed (a `background:` picture and film thumbnails shown as
+  negatives).
+- **Why the TV's web view has no JIT** (`spike/tv-jit`, owner: first): the
+  ways to get it back compared and tried on the TV (the security
+  restriction mode left unset, WebKit's JIT switches, the WebContent
+  service's entitlements). Every heavy page would gain, not only
+  translation. Building a switch into the app is the owner's call.
+- **Ready-made element pickers against ours** (`docs/picker-compare`,
+  owner): uBlock Origin's picker, AdGuard Assistant, Brave's and Adblock
+  Plus's, and selector generators behind our own sheet. The pointer is a
+  mouse to a page, so a mouse picker may need only an adapter. Also
+  compared: where each puts its UI, how upstream fixes would reach us,
+  the licence.
+
+Open bugs from the page sweep (2026-11-16), each a bigger change:
+[`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md),
+[`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md),
+[`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md),
+[`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md),
+[`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md),
+[`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md).
 
 Then a full check of main with all of them in.
-
-Queued after `fix/site-rules-style` merges (owner, 2026-11-16): compare Hide
-an Element with ready-made pickers that could be used or patched (uBlock
-Origin's picker, AdGuard Assistant, the selector generators) to see if one
-can replace ours. The pointer is a mouse to a page, so a mouse picker may
-need only an adapter. Also compared: where each puts its UI (the page's
-DOM, an extension frame or the app's own sheet), how upstream fixes would
-reach us, and the licence.
 
 ## Next
 
