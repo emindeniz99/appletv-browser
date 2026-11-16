@@ -113,7 +113,11 @@ function launch(extra: string[] = []) {
     // an interrupted run left as the last one would open on the picker, where the remote does not
     // run yet. relaunch() keeps tvOS's Home screen from opening over the new copy.
     const profile = extra.includes('-WBProfile') ? [] : ['-WBProfile', 'default'];
-    relaunch(sim, bundle, [...appArgs, ...profile]);
+    // A launch with no Home screen request before it may still be covered by one a moment later,
+    // which sends the app to the background and stops its server: say so, as the failing checks
+    // after it only say "no answer".
+    const outcome = relaunch(sim, bundle, [...appArgs, ...profile]);
+    if (outcome === 'no home request') console.log('NOTE  relaunch: tvOS asked for no Home screen within 10 s of the terminate');
   } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
     // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
@@ -709,7 +713,8 @@ const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
-  reply.text.split('\n')[0]);
+  reply.error ? `${reply.error}${agent.closed === null ? ', socket open' : `, socket closed with ${agent.closed}`}`
+    : reply.text.split('\n')[0]);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
 // check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
 // sidebar and both checks failed whenever an earlier run had left only a start page open
@@ -785,19 +790,34 @@ const secretURL = pageURL.replace('/test', '/secret');
 const tabsBefore = agent.state?.tabs.length;
 const privatePage = (text: string) => /^page: .*\(private\)/m.test(text);
 /** Presses a held Select's item that the phone lists as a row under its control (docs/remote.md,
- *  The screen list): `label` under the control named `under`. */
+ *  The screen list): `label` under the control named `under`. The list the phone has can be the
+ *  one from before the last screen change (All Tabs closing onto the toolbar reaches the phone a
+ *  moment later): the TV refuses a press on it with `screen-changed` and sends the new list, so
+ *  the press is made again on that one (docs/bugs/2026-11-16-e2e-held-press-on-stale-list.md). */
+let staleLists = 0;
 async function pressHeldItem(label: string, under: string): Promise<boolean> {
   const rows = () => (agent.state?.screen?.sections || []).flatMap((section) => section.controls);
   const index = () => rows().findIndex((c) => c.l === label && c.h === under);
-  if (!(await agent.until(() => index() >= 0, 8000))) return false;
-  agent.send({ t: 'ctl', id: agent.state!.screen!.id, i: index() });
-  return true;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!(await agent.until(() => index() >= 0, 8000))) return false;
+    const list = agent.state!.screen!.id;
+    // A refusal comes back at once, before the new list; a press that landed gets no answer of
+    // its own, only the screen it opened (no list over a page).
+    const refused = agent.next((m) => m.t === 'notice' && m.code === 'screen-changed', 3000);
+    agent.send({ t: 'ctl', id: list, i: index() });
+    const moved = agent.until((s) => s.screen?.id !== list, 3000).then(() => null);
+    if (!(await Promise.race([refused, moved]))) return true;
+    staleLists++;
+    await agent.until((s) => !!s.screen && s.screen.id !== list, 3000);
+  }
+  return false;
 }
 // New Private Tab: New Tab held in the toolbar (the old menu's Private Tab went in stage 6d).
 await raiseToolbar();
 check('the phone lists New Tab\'s held item New Private Tab, and pressing it opens a private tab',
   await pressHeldItem('New Private Tab', 'New Tab')
-    && privatePage((await act({ t: 'ui' }, privatePage)).text), agent.state?.screen ? 'listed' : 'no screen list');
+    && privatePage((await act({ t: 'ui' }, privatePage)).text),
+  `${agent.state?.screen ? 'listed' : 'no screen list'}, ${staleLists} presses refused as screen-changed`);
 agent.send({ t: 'open', text: secretURL, newTab: false });
 reply = await ask({ t: 'ui' });
 for (const start = Date.now(); !reply.text.includes(secretTitle) && Date.now() - start < 15000;) {

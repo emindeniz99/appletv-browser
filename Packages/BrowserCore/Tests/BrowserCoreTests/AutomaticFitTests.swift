@@ -29,7 +29,7 @@ import Testing
     ) -> Double? {
         FitToWidth.afterLoad(
             layout, measuredAt: zoom, loadedAt: zoom, current: zoom,
-            siteHasZoom: zooms.zoom(for: host) != nil, fitNarrowPages: fitNarrowPages)
+            siteHasZoom: zooms.zoom(for: host) != nil, ownerZoomed: false, fitNarrowPages: fitNarrowPages)
     }
 
     @Test("A profile that never changed Default Page Zoom gets 175%; a chosen one is kept")
@@ -115,6 +115,25 @@ import Testing
         // The page loaded at 175% and the owner pressed Zoom In before the fit measured it.
         let fit = FitToWidth.afterLoad(
             page(scrollWidth: 1_400), measuredAt: 2, loadedAt: 1.75, current: 2, siteHasZoom: false,
+            ownerZoomed: true, fitNarrowPages: false)
+        #expect(fit == nil)
+    }
+
+    /// The phone remote's e2e check pressed Zoom In and then Default right after a load, and once
+    /// found the page at 150% (docs/bugs/2026-11-16-fit-after-zoom-and-default.md). Default had put
+    /// the zoom back to the level the page loaded at, and the fit measured while the view went
+    /// from 200% back to 175%: the viewport still 960 px wide, the page already laid out 1,097 px
+    /// wide. Comparing levels cannot tell that from a page nobody zoomed; what the owner did can.
+    @Test("Zoom In then Default before the fit measured: the fit leaves the page alone")
+    func ownerZoomedAndBackToDefault() {
+        let mixed = FitToWidth.Layout(viewportWidth: 960, viewportHeight: 540, scrollWidth: 1_097, boxes: [])
+        // The same layout with no owner zoom is fitted to 150%: what the e2e check saw.
+        let unzoomed = FitToWidth.afterLoad(
+            mixed, measuredAt: 1.75, loadedAt: 1.75, current: 1.75, siteHasZoom: false, ownerZoomed: false,
+            fitNarrowPages: false)
+        #expect(unzoomed == 1.5)
+        let fit = FitToWidth.afterLoad(
+            mixed, measuredAt: 1.75, loadedAt: 1.75, current: 1.75, siteHasZoom: false, ownerZoomed: true,
             fitNarrowPages: false)
         #expect(fit == nil)
     }
@@ -128,7 +147,7 @@ import Testing
         let fit = FitToWidth.afterLoad(
             wide, measuredAt: 2, loadedAt: 2, current: 2,
             siteHasZoom: choices.zoom(forHost: host, saved: saved.zoom(for: host), isPrivate: true) != nil,
-            fitNarrowPages: false)
+            ownerZoomed: false, fitNarrowPages: false)
         #expect(fit == nil)
         #expect(saved.entries.isEmpty)
         // Private tabs keep their per-site choices in a type that cannot be encoded, so no code

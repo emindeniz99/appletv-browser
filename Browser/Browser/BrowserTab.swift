@@ -122,6 +122,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
     /// reflows), else CSS zoom on the root after every load (`ZoomStyle`).
     var zoom: Double
+    /// How many zooms the owner chose in this tab (`applyZoom`): the automatic fit leaves a load
+    /// alone once this moved, even when Default put the level back to the one the page loaded at.
+    @ObservationIgnored private var ownerZooms = 0
 
     @ObservationIgnored weak var delegate: BrowserTabDelegate?
 
@@ -1190,6 +1193,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Zooms the page and keeps the zoom for the site; nil is Default, which forgets the site's
     /// zoom and shows Default Page Zoom.
     func applyZoom(_ value: Double?) {
+        ownerZooms += 1
         zoom = ZoomSteps.clamped(value ?? settings.defaultZoom)
         showZoom(cssEvenAt100: true)
         settings.setZoom(value == nil ? nil : zoom, for: url, isPrivate: isPrivate)
@@ -1227,6 +1231,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private func fitAfterLoad(in webView: BrowserWebView) {
         let loaded = webView.url
         let loadedZoom = zoom
+        let zoomsAtLoad = ownerZooms
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
             Task { @MainActor in
                 // Under Reader the page is hidden, and measures nothing.
@@ -1236,7 +1241,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                         measured.layout, measuredAt: measured.measuredAt, loadedAt: loadedZoom,
                         current: self.zoom,
                         siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate),
-                        fitNarrowPages: self.settings.fitNarrowPages)
+                        ownerZoomed: self.ownerZooms != zoomsAtLoad, fitNarrowPages: self.settings.fitNarrowPages)
                 else { return }
                 self.zoom = fit
                 self.showZoom(cssEvenAt100: false)
