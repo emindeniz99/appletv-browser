@@ -15,7 +15,8 @@
 #   5. the phone remote's full suites, e2e and e2e-secure, on that build
 # The simulator comes from the pool (mise run sim) and is released at the end. The monkey test,
 # RemotePresses (the Apple TV's presses) and ReadmeScreenshots (mise run screenshots) are not part
-# of it. Logs: $WB_WORK_ROOT/full-check/.
+# of it. Logs: $WB_WORK_ROOT/full-check/<checkout folder>/<step>.log, written again by every run; a
+# failed step's log is also kept as failed/<time>-<commit>-<step>.log there (scripts/gate/keep-log.sh).
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -31,13 +32,15 @@ scripts/worktree-inputs.sh "$root" || { echo "full-check: this checkout cannot b
 summary=()
 failed=0
 step() {
-    local name=$1 log="$logs/$1.log" started
+    local name=$1 log="$logs/$1.log" started kept
     shift
     started=$(date +%s)
     if "$@" >"$log" 2>&1; then
         summary+=("ok      $name ($(($(date +%s) - started)) s)")
     else
-        summary+=("FAILED  $name ($(($(date +%s) - started)) s, log: $log)")
+        # The next run writes the same file: keep this one under its own name.
+        kept=$(scripts/gate/keep-log.sh "$log" "$(git rev-parse --short HEAD)")
+        summary+=("FAILED  $name ($(($(date +%s) - started)) s, log: $kept)")
         failed=1
     fi
 }
