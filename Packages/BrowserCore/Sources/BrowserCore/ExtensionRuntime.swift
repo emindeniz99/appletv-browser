@@ -36,6 +36,9 @@ public enum ExtensionRuntime {
         public var manifestJSON: String
         public var messages: ExtensionMessages
         public var uiLanguage: String
+        /// What `i18n.getAcceptLanguages` answers: the language WebKit tells sites, as it sends it
+        /// (`WebsiteLanguage.acceptLanguages`); empty answers the UI language.
+        public var acceptLanguages: [String]
         /// The handler the shim posts to, in its world.
         public var handlerName: String
         /// The function the app calls to answer, and to deliver messages and storage changes.
@@ -50,12 +53,13 @@ public enum ExtensionRuntime {
         public init(
             id: String, manifestJSON: String, messages: ExtensionMessages, uiLanguage: String, handlerName: String,
             replyName: String, isBackground: Bool, isFirefoxBuild: Bool, isPrivateTab: Bool,
-            isExtensionPage: Bool = false
+            isExtensionPage: Bool = false, acceptLanguages: [String] = []
         ) {
             self.id = id
             self.manifestJSON = manifestJSON
             self.messages = messages
             self.uiLanguage = uiLanguage
+            self.acceptLanguages = acceptLanguages
             self.handlerName = handlerName
             self.replyName = replyName
             self.isBackground = isBackground
@@ -74,6 +78,8 @@ public enum ExtensionRuntime {
     public static func shim(_ context: Context) -> String {
         let messages = context.messages.messages.mapValues { ["message": $0.message, "placeholders": $0.placeholders] }
         let messagesJSON = UserscriptRuntime.json(messages)
+        let acceptJSON = UserscriptRuntime.json(
+            context.acceptLanguages.isEmpty ? [context.uiLanguage] : context.acceptLanguages)
         return """
             (function () {
             if (window.chrome && window.chrome.runtime && window.chrome.runtime.__wb) { return; }
@@ -86,6 +92,7 @@ public enum ExtensionRuntime {
             var manifest = \(context.manifestJSON);
             var messages = \(messagesJSON);
             var uiLanguage = \(JavaScript.stringLiteral(context.uiLanguage));
+            var acceptLanguages = \(acceptJSON);
             var frame = Math.random().toString(36).slice(2) + Date.now().toString(36);
             var post = function (message) {
               message.frame = frame;
@@ -310,7 +317,7 @@ public enum ExtensionRuntime {
             var i18n = {
               getMessage: getMessage,
               getUILanguage: function () { return uiLanguage; },
-              getAcceptLanguages: api(function () { return [uiLanguage]; }),
+              getAcceptLanguages: api(function () { return acceptLanguages.slice(); }),
               detectLanguage: api(function () { throw unsupported('i18n.detectLanguage'); })
             };
             var tabs = {

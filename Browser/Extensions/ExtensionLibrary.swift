@@ -204,7 +204,8 @@ final class ExtensionLibrary {
                 id: loaded.record.id, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
                 uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: handlerName(loaded.record.id),
                 replyName: replyName(loaded.record.id), isBackground: false,
-                isFirefoxBuild: loaded.manifest.isFirefoxBuild, isPrivateTab: isPrivate))
+                isFirefoxBuild: loaded.manifest.isFirefoxBuild, isPrivateTab: isPrivate,
+                acceptLanguages: LanguageSettings.shared.acceptLanguages))
     }
 
     /// The content scripts of every extension that runs on `page`: the shim, then each entry's
