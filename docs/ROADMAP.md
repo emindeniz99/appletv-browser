@@ -117,6 +117,12 @@ branch each, merged through the gate as they finish:
 - **Translating pages on the TV, research** (`docs/translate-research`):
   Firefox's Bergamot in the web view, Turkish and English, measured in the
   simulator.
+- **Website Languages and App Language** (`feat/languages`, owner,
+  2026-11-16): two separate settings, each Automatic (the TV's languages)
+  or chosen: the languages websites are told, in order, and the language
+  of the app's menus. WebKit derives what sites see from the app's
+  languages, so the ways to keep the two apart are compared first; if it
+  needs WebKit SPI or a partial fix, the owner decides.
 
 Then a full check of main with all of them in.
 
