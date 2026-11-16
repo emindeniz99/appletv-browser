@@ -141,6 +141,7 @@ def index(handler, query):
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/agent", "What the browser says it is: navigator.userAgent, platform, maxTouchPoints, userAgentData and the User-Agent and Client Hints headers, in the page and in another origin's frame"),
+            ("/languages", "Which languages the browser tells sites: Accept-Language on the page, another origin's frame, an image, a fetch and a worker's fetch, and navigator.languages in each"),
             ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
             ("/hover", "Hover: a CSS menu, a mouseenter menu, a tooltip, a player whose controls show on mousemove, and another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
@@ -3974,6 +3975,54 @@ def agent(handler, query):
     )
 
 
+LANGUAGES_SCRIPT = """
+var where = WHERE, scope = typeof document === 'undefined' ? 'worker' : where;
+var nav = (navigator.language || '') + '|' + (navigator.languages || []).join(',');
+fetch('/languages/report?where=' + scope + '&nav=' + encodeURIComponent(nav));
+"""
+
+
+def languages_record(handler, kind):
+    STATE.setdefault("languages", {})[kind] = handler.headers.get("Accept-Language") or "(none)"
+
+
+@route("/languages")
+def languages(handler, query):
+    # Which languages the browser tells sites (docs/research/2026-11-16-language-settings.md).
+    # Every request on this page keeps its Accept-Language in /test-state's "languages": the page
+    # (main), a frame from the server's other name (frame), an image (image), the page's report
+    # fetch (fetch) and a worker's (worker-fetch); each scope's navigator.language and
+    # navigator.languages arrive as nav-main, nav-frame and nav-worker ("language|list"). The page
+    # shows what the server has after a second. /test-state?reset=1 empties it.
+    STATE["languages"] = {}
+    languages_record(handler, "main")
+    port = handler.server.server_port
+    script = LANGUAGES_SCRIPT.replace("WHERE", json.dumps("main"))
+    return page(
+        "Languages",
+        f"<p>Accept-Language: <code id=main>{html.escape(STATE['languages']['main'])}</code></p>"
+        "<p>navigator: <code id=nav></code></p><pre id=out></pre>"
+        '<img src="/languages/pixel.gif" width=1 height=1 alt="">'
+        f'<iframe src="//{other_host(handler)}:{port}/languages/frame" style="width:1200px;height:120px"></iframe>'
+        f"<script>{script}"
+        "document.getElementById('nav').textContent = nav;"
+        "new Worker('/languages/worker.js');"
+        "setTimeout(function() { fetch('/languages/state').then(function(r) { return r.json(); })"
+        ".then(function(s) { document.getElementById('out').textContent = JSON.stringify(s, null, 1); }); }, 1500);"
+        "</script>",
+    )
+
+
+@route("/languages/frame")
+def languages_frame(handler, query):
+    languages_record(handler, "frame")
+    return (
+        "<!doctype html><html><head><meta charset=utf-8></head><body style='font:20px sans-serif'>"
+        f"Frame from another origin: <code>{html.escape(STATE['languages']['frame'])}</code>"
+        f"<script>{LANGUAGES_SCRIPT.replace('WHERE', json.dumps('frame'))}</script></body></html>"
+    )
+
+
 @route("/agent-frame")
 def agent_frame(handler, query):
     return (
@@ -4849,6 +4898,22 @@ class Handler(BaseHTTPRequestHandler):
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)
             return self.send(204, "")
+        if url.path == "/languages/report":
+            # A /languages scope's navigator values, and the Accept-Language its fetch carried.
+            query = parse_qs(url.query)
+            where = query.get("where", ["?"])[0]
+            languages_record(self, f"{where}-fetch")
+            STATE.setdefault("languages", {})[f"nav-{where}"] = query.get("nav", [""])[0]
+            return self.send(204, "")
+        if url.path == "/languages/pixel.gif":
+            languages_record(self, "image")
+            gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+            return self.send(200, gif, "image/gif")
+        if url.path == "/languages/worker.js":
+            languages_record(self, "worker-script")
+            return self.send(200, LANGUAGES_SCRIPT.replace("WHERE", '"worker"'), "text/javascript")
+        if url.path == "/languages/state":
+            return self.send(200, json.dumps(STATE.get("languages", {})), "application/json")
         if url.path == "/agent/state":
             if "reset" in parse_qs(url.query):
                 STATE.pop("agent", None)
