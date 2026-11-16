@@ -724,10 +724,13 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     once more: focus lands on the sidebar's top row (the profile row, or
     the switch with one profile), level with the toolbar, and stops on no
     other row first. On the start page, Left from the first tile of each
-    shelf: focus lands on the row at that tile's height. Note whether that
-    feels like the TV app's sidebar, and whether Select on the Sidebar
-    button, which still opens on the current tab's row, now feels out of
-    step with it.
+    shelf: focus lands on the row at that tile's height. On a page in
+    smart focus, walk the highlight to the lower half of the screen and
+    press Left at the leading edge: focus lands on the row level with it.
+    Note whether that feels like the TV app's sidebar. Select on the
+    Sidebar button still opens on the current tab's row, as the TV app
+    opens on the section you are in: confirm that does not feel out of
+    step.
 
 ## Results
 

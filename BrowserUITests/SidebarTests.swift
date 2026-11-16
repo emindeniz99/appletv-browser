@@ -146,18 +146,31 @@ nonisolated final class SidebarTests: XCTestCase {
     }
 
     /// Left with nothing further left, pressed at the page's leading edge, opens the sidebar, as in
-    /// the TV app (DESIGN.md, The sidebar). `/find` has no link left of its highlight.
+    /// the TV app (DESIGN.md, The sidebar), with focus on the row level with the highlight: it came
+    /// from there (owner, 2026-11-16). The list page's links have nothing left of them; the
+    /// highlight is walked down the screen first, so the row level with it is a pinned one and not
+    /// the current tab's row, where the sidebar opened before.
     @MainActor
-    func testLeftAtTheLeadingEdgeOpensTheSidebar() {
-        let app = launch(page: "/find")
+    func testLeftAtTheLeadingEdgeLandsLevelWithTheHighlight() {
+        let app = launch(page: "/links?kind=list")
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "no highlight on the page")
+        for _ in 0..<12 where ring.frame.midY < 700 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        let highlight = ring.frame
+        XCTAssertGreaterThan(highlight.midY, 600, "the highlight did not reach the lower screen")
         let row = app.buttons["sidebar.newTab"]
         for _ in 0..<3 where !row.exists {
             XCUIRemote.shared.press(.left)
             Thread.sleep(forTimeInterval: 1)
         }
-        expectFocus(app, on: "sidebar.tab", "the sidebar after Left at the leading edge")
+        let landed = expectLanded(app, levelWith: highlight.midY, within: nil, "the sidebar after Left at the leading edge")
+        let current = app.buttons.matching(identifier: "sidebar.tab")
+            .matching(NSPredicate(format: "selected == true")).firstMatch.frame
+        XCTAssertNotEqual(landed.midY, current.midY, "the test needs the current tab's row elsewhere: \(current)")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
     }
 
     /// On the start page, Left from the first item of the first shelf opens the sidebar too, with
@@ -170,25 +183,30 @@ nonisolated final class SidebarTests: XCTestCase {
         let app = launch(tabs: 5)
         let tile = app.descendants(matching: .any)["start.first"].firstMatch.frame
         XCUIRemote.shared.press(.left)
-        let path = focusPath(app, "the sidebar after Left from the start page's first item") {
-            $0.hasPrefix("sidebar.")
-        }
-        guard let landed = FocusLook.focusedCell(app)?.frame ?? FocusLook.focusedSwitchSegment(app)?.frame else {
-            return XCTFail("no sidebar row has focus: \(path)")
-        }
-        let rows = sidebarRowFrames(app)
-        let nearest = rows.min { abs($0.midY - tile.midY) < abs($1.midY - tile.midY) }
-        XCTAssertEqual(
-            Double(landed.midY), Double(nearest?.midY ?? 0), accuracy: 1,
-            "focus landed at y \(landed.midY), not on the row nearest the tile's middle \(tile.midY): \(rows)")
-        XCTAssertLessThan(
-            abs(landed.midY - tile.midY), 40, "the row focus landed on is not at the tile's height \(tile)")
+        let landed = expectLanded(app, levelWith: tile.midY, within: 40, "the sidebar after Left from the start page's first item")
         let current = app.buttons.matching(identifier: "sidebar.tab")
             .matching(NSPredicate(format: "selected == true")).firstMatch.frame
         XCTAssertNotEqual(landed.midY, current.midY, "the test needs the current tab's row elsewhere: \(current)")
-        XCTAssertEqual(path.count, 1, "focus stopped on another row before the one at the tile's height: \(path)")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+
+        // A tile lower on the page: before, one at y 771 landed on the row at y 310 (focus audit).
+        XCUIRemote.shared.press(.down)
+        var lower = CGRect.zero
+        for _ in 0..<6 {
+            Thread.sleep(forTimeInterval: 0.5)
+            lower = FocusLook.focused(app)?.frame ?? .zero
+            if lower.midY > 600 { break }
+            XCUIRemote.shared.press(.down)
+        }
+        XCTAssertGreaterThan(lower.midY, 600, "no lower shelf to press Left from: \(lower)")
+        // Along the shelf to its first item, on the same line, and once more from there.
+        for _ in 0..<8 where !app.buttons["sidebar.newTab"].exists {
+            lower = FocusLook.focused(app)?.frame ?? lower
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        expectLanded(app, levelWith: lower.midY, within: nil, "the sidebar after Left from a lower shelf")
     }
 
     /// Left again from the toolbar's leading control, where nothing lies further left, opens the
@@ -233,6 +251,23 @@ nonisolated final class SidebarTests: XCTestCase {
         moveFocus(app, .left, toAnyOf: ["toolbar.sidebar"])
         XCUIRemote.shared.press(.select)
         expectFocus(app, on: "sidebar.tab", "the current tab's row after Select on the Sidebar button")
+    }
+
+    /// With one profile the top row is the switch, level with the toolbar: Left from the toolbar
+    /// enters it on its selected segment, Tabs on the normal side, as tvOS enters a segmented
+    /// control (owner, 2026-11-16), not on Private, the nearer one. From the second profile on the
+    /// profile row is the top row. A pool simulator may keep ProfileTests' profiles, so the test
+    /// checks whichever top row the sidebar has.
+    @MainActor
+    func testLeftFromTheToolbarEntersTheTopRowsSelectedPart() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        moveFocus(app, .left, toAnyOf: ["toolbar.sidebar"])
+        XCUIRemote.shared.press(.left)
+        let path = focusPath(app, "the top row after Left from the toolbar") { $0.hasPrefix("sidebar.") }
+        let top = app.buttons["sidebar.profile"].exists ? "sidebar.profile" : "sidebar.side.normal"
+        print("WB-ENTRY the top row from the toolbar: \(path), expected \(top)")
+        XCTAssertEqual(path, [top], "Left from the toolbar did not enter the top row on its selected part")
     }
 
     /// Back drops a carried row where it is now, as Select does, and the sidebar stays: Back while
@@ -574,6 +609,36 @@ nonisolated final class SidebarTests: XCTestCase {
             XCTFail("focus never reached \(what): \(path)", file: file, line: line)
         }
         return path
+    }
+
+    /// Focus came to rest, with no stop on another row first, on the sidebar row nearest by height
+    /// to `height`, the middle of what the Left came from, and within `distance` of it where a row
+    /// lies at that height. Returns its frame.
+    @MainActor
+    @discardableResult
+    private func expectLanded(
+        _ app: XCUIApplication, levelWith height: CGFloat, within distance: CGFloat?, _ what: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) -> CGRect {
+        let path = focusPath(app, what, file: file, line: line) { $0.hasPrefix("sidebar.") }
+        guard let landed = FocusLook.focusedCell(app)?.frame ?? FocusLook.focusedSwitchSegment(app)?.frame else {
+            XCTFail("no sidebar row has focus on \(what): \(path)", file: file, line: line)
+            return .zero
+        }
+        let rows = sidebarRowFrames(app)
+        let nearest = rows.min { abs($0.midY - height) < abs($1.midY - height) }
+        XCTAssertEqual(
+            Double(landed.midY), Double(nearest?.midY ?? 0), accuracy: 4,
+            "focus landed at y \(landed.midY), not on the row nearest \(height) on \(what): \(rows)", file: file,
+            line: line)
+        if let distance {
+            XCTAssertLessThan(
+                abs(landed.midY - height), distance, "the row is not at the height \(height) on \(what)", file: file,
+                line: line)
+        }
+        XCTAssertEqual(path.count, 1, "focus stopped on another row first on \(what): \(path)", file: file, line: line)
+        print("WB-ENTRY \(what): from y \(height), landed \(landed), path \(path)")
+        return landed
     }
 
     /// The frames of the open sidebar's rows that take focus: its list cells and the switch's two

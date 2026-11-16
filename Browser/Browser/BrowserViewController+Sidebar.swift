@@ -111,9 +111,10 @@ extension BrowserViewController {
     }
 
     /// The open sidebar's row nearest, by height, to `height` (`SidebarEntry`): of the rows that take
-    /// focus, each at least half on screen, the list cells and the switch's segments alike. A Left
-    /// from the toolbar lands on the top row this way, and from a start page tile on the row at its
-    /// height (owner, 2026-11-16).
+    /// focus, each at least half on screen, the list cells and the switch's segments alike, the
+    /// switch entered on the side it opened on. A Left from the toolbar lands on the top row this
+    /// way, from a start page tile on the row at its height, and from a page's leading edge on the
+    /// row level with the highlight or the pointer (owner, 2026-11-16).
     func sidebarRow(nearestTo height: CGFloat) -> UIFocusItem? {
         guard let host = sidebarHost else { return nil }
         var rows: [(item: UIFocusItem, frame: CGRect)] = []
@@ -133,9 +134,11 @@ extension BrowserViewController {
         }
         collect(in: host.view, visible: host.view.convert(host.view.bounds, to: view))
         let entries = rows.map {
-            SidebarEntry.Row(minY: $0.frame.minY, maxY: $0.frame.maxY, maxX: $0.frame.maxX)
+            SidebarEntry.Row(minY: $0.frame.minY, maxY: $0.frame.maxY, minX: $0.frame.minX)
         }
-        return SidebarEntry.nearest(to: height, among: entries).map { rows[$0].item }
+        // The side the sidebar opened on (`SidebarView`), whose segment is the selected one.
+        let side = SidebarRows.opening(order: tabManager.order, current: tabManager.selectedTab?.id).side
+        return SidebarEntry.nearest(to: height, among: entries, side: side).map { rows[$0].item }
     }
 
     // MARK: Share

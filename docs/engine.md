@@ -2154,8 +2154,10 @@ History and Settings pinned at the bottom.
   ([bug](bugs/2026-11-15-sidebar-focus-misses-far-current-tab.md)): the list
   scrolls to the current row first (`ScrollViewReader`), then focus moves to
   it, as All Tabs does; `SidebarTests` checks it with 20 tabs on both sides.
-  A Left from the toolbar or a start page tile instead lands on the row
-  nearest, by height, to where it came from (owner, 2026-11-16): the
+  A Left instead lands on the row nearest, by height, to where it came
+  from (owner, 2026-11-16): the toolbar's control, a start page tile, the
+  page's highlight or pointer, the PDF reader; on the switch, its selected
+  segment. The
   browser finds the rows that take focus and show
   (`BrowserViewController.sidebarRow(nearestTo:)`, the rule in
   `SidebarEntry`) and makes that row its preferred focus for the one update

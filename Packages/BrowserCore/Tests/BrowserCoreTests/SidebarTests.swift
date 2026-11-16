@@ -74,34 +74,47 @@ import Testing
     /// The sidebar as it lies with a second profile (66 pt rows from y 72, as the simulator draws
     /// it): the profile row, the switch's two segments, New Tab, two tab rows, Settings at the foot.
     private static let entryRows: [SidebarEntry.Row] = [
-        .init(minY: 72, maxY: 138, maxX: 660),  // 0 profile
-        .init(minY: 162, maxY: 216, maxX: 370),  // 1 "2 Tabs"
-        .init(minY: 162, maxY: 216, maxX: 640),  // 2 "Private"
-        .init(minY: 240, maxY: 306, maxX: 660),  // 3 New Tab
-        .init(minY: 320, maxY: 386, maxX: 660),  // 4 first tab
-        .init(minY: 400, maxY: 466, maxX: 660),  // 5 second tab, the current one
-        .init(minY: 954, maxY: 1020, maxX: 660),  // 6 Settings
+        .init(minY: 72, maxY: 138, minX: 60),  // 0 profile
+        .init(minY: 162, maxY: 216, minX: 70),  // 1 "2 Tabs"
+        .init(minY: 162, maxY: 216, minX: 360),  // 2 "Private"
+        .init(minY: 240, maxY: 306, minX: 60),  // 3 New Tab
+        .init(minY: 320, maxY: 386, minX: 60),  // 4 first tab
+        .init(minY: 400, maxY: 466, minX: 60),  // 5 second tab, the current one
+        .init(minY: 954, maxY: 1020, minX: 60),  // 6 Settings
     ]
 
     @Test("Left from the toolbar lands on the top row, not on the current tab's row in the middle")
     func leftFromTheToolbarLandsOnTheTopRow() {
         // The toolbar's controls are 66 pt from y 72: their middle is 105.
-        #expect(SidebarEntry.nearest(to: 105, among: Self.entryRows) == 0)
+        #expect(SidebarEntry.nearest(to: 105, among: Self.entryRows, side: .normal) == 0)
     }
 
-    @Test("Left from a tile lands on the row at the tile's height")
-    func leftFromATileLandsAtItsHeight() {
-        #expect(SidebarEntry.nearest(to: 350, among: Self.entryRows) == 4)
-        #expect(SidebarEntry.nearest(to: 440, among: Self.entryRows) == 5)
+    @Test("Left from a tile or a highlight lands on the row at its height")
+    func leftLandsAtItsHeight() {
+        #expect(SidebarEntry.nearest(to: 350, among: Self.entryRows, side: .normal) == 4)
+        #expect(SidebarEntry.nearest(to: 440, among: Self.entryRows, side: .normal) == 5)
         // Far below the tab rows, the pinned row there, not the last tab.
-        #expect(SidebarEntry.nearest(to: 1000, among: Self.entryRows) == 6)
+        #expect(SidebarEntry.nearest(to: 1000, among: Self.entryRows, side: .normal) == 6)
+        #expect(SidebarEntry.nearest(to: 189, among: [], side: .normal) == nil)
     }
 
-    @Test("Of the switch's two segments, a Left from the right lands on the trailing one, the nearer")
-    func switchSegmentsTieToTheTrailingOne() {
-        #expect(SidebarEntry.nearest(to: 189, among: Self.entryRows) == 2)
-        #expect(SidebarEntry.nearest(to: 189, among: Array(Self.entryRows.reversed())) == 4)
-        #expect(SidebarEntry.nearest(to: 189, among: []) == nil)
+    @Test("Level with the switch, focus enters on the selected segment, whatever the rows' order")
+    func switchEntersOnTheSelectedSegment() {
+        // With one profile the switch is the top row, level with the toolbar.
+        let rows = Array(Self.entryRows.dropFirst())
+        #expect(SidebarEntry.nearest(to: 189, among: rows, side: .normal) == 0)
+        #expect(SidebarEntry.nearest(to: 189, among: rows, side: .private) == 1)
+        let reversed = Array(rows.reversed())
+        #expect(SidebarEntry.nearest(to: 189, among: reversed, side: .normal) == reversed.count - 1)
+        #expect(SidebarEntry.nearest(to: 189, among: reversed, side: .private) == reversed.count - 2)
+    }
+
+    @Test("A Left at a page's edge comes from the highlight in smart focus and the pointer otherwise")
+    func pageLeftComesFromTheHighlightOrThePointer() {
+        #expect(SidebarEntry.pageHeight(isSmartFocus: true, highlightMidY: 300, pointerY: 540) == 300)
+        #expect(SidebarEntry.pageHeight(isSmartFocus: false, highlightMidY: 300, pointerY: 540) == 540)
+        // No highlight on screen: no control, so the current tab's row.
+        #expect(SidebarEntry.pageHeight(isSmartFocus: true, highlightMidY: nil, pointerY: 540) == nil)
     }
 
     @Test("After a close focus goes to the next row, the last when it was last, New Tab when none is left")

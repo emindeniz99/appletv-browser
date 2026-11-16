@@ -1037,14 +1037,18 @@ Top to bottom:
   (arithmetic on 960 pt of safe height; one fewer since Save for Later
   joined the pinned rows, 2026-11-15). A row cut off at the pinned block
   says the list scrolls.
-- **Focus lands on the current tab's row** when the Sidebar button,
-  Play/Pause or a Left at a page's leading edge opens it, and VoiceOver
-  starts there too (`accessibilityDefaultFocus`). A Left from the toolbar
-  or the start page lands on the row nearest, by height, to the control it
-  came from, as tvOS moves focus toward where you pressed (owner,
-  2026-11-16; `SidebarEntry`): from the toolbar the top row, from a tile
-  the row at its height. It lands there at once, with no stop on another
-  row: landing on the current tab's row in the middle read as a jump.
+- **Focus lands on the current tab's row** when the Sidebar button or
+  Play/Pause opens it, as the TV app opens its sidebar on the section you
+  are in, and VoiceOver starts there too (`accessibilityDefaultFocus`).
+- **A Left lands on the row nearest, by height, to where it came from**,
+  as tvOS moves focus toward where you pressed (owner, 2026-11-16;
+  `SidebarEntry`): from the toolbar the top row, from a start page tile
+  the row at its height, from a page's leading edge the row level with
+  the highlight (smart focus) or the pointer, from the PDF reader the row
+  at its middle. Level with the switch, focus enters on its selected
+  segment, as tvOS enters a segmented control. It lands there at once,
+  with no stop on another row: landing on the current tab's row in the
+  middle read as a jump.
 - **The current tab's row carries the accent wash** while focus
   is elsewhere; focused, it has the focus look alone: the wash under the
   system's platter tinted it pale blue (design check of stage 6b).
@@ -1387,8 +1391,8 @@ Where focus starts, and where it returns:
 | A page finishes opening | The page: smart focus's highlight, or the pointer |
 | The toolbar expands on a page | The address |
 | Up from the start page's first shelf | The address (design check, stage 6b): what a new tab is for, whatever is straight above |
-| The sidebar opens (Sidebar button, Play/Pause, Left at a page's edge) | The current tab's row |
-| Left opens the sidebar from the toolbar or the start page | The row nearest, by height, to the control it came from: from the toolbar the top row |
+| The sidebar opens (Sidebar button, Play/Pause) | The current tab's row: the TV app opens its sidebar on the section you are in, and the owner's complaint was the jump after a Left, not this (2026-11-16) |
+| Left opens the sidebar (from the toolbar, a tile, a page's edge, the PDF reader) | The row nearest, by height, to where the Left came from: from the toolbar the top row; on the switch, its selected segment |
 | Right from a sidebar row below the top one | The page, where the highlight was; on the start page, the shelves |
 | All Tabs opens | The current tab's card |
 | The page menu opens | Zoom, or the row last adjusted (five minutes, same page) |

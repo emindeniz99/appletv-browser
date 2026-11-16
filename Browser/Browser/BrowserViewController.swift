@@ -120,8 +120,9 @@ final class BrowserViewController: UIViewController {
     /// For one focus update: the sidebar, as it opens.
     var prefersSidebarFocus = false
     /// While a Left press opens the sidebar: the middle, on screen, of the control it came from
-    /// (the toolbar's leading control, a start page tile). Focus lands on the row nearest to it
-    /// (`SidebarEntry`); nil opens on the current tab's row.
+    /// (the toolbar's leading control, a start page tile, the PDF reader) or the height of the
+    /// page's highlight or pointer. Focus lands on the row nearest to it (`SidebarEntry`); nil
+    /// opens on the current tab's row.
     var sidebarEntryHeight: CGFloat?
     /// For one focus update: the row that height chose.
     weak var sidebarEntryRow: UIFocusItem?
@@ -1124,7 +1125,11 @@ final class BrowserViewController: UIViewController {
                 openSidebar: { [weak self] in
                     guard let self, self.presentedViewController == nil else { return }
                     PressLog.note("Left at the PDF's first page: the sidebar")
+                    // The reader is the control the press came from: the row level with its middle.
+                    let reader = UIFocusSystem.focusSystem(for: self.view)?.focusedItem
+                    self.sidebarEntryHeight = reader.flatMap { self.frame(of: $0) }?.midY
                     self.applyToolbar(self.toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+                    self.sidebarEntryHeight = nil
                 },
                 failed: { [weak tab] failure, detail in tab?.documentFailedToOpen(failure, detail: detail) }))
     }
@@ -3535,12 +3540,18 @@ final class BrowserViewController: UIViewController {
         return scrollView.contentOffset.x <= range.min.x + 0.5
     }
 
-    /// Left at the page's leading edge: the sidebar, the toolbar beside it.
+    /// Left at the page's leading edge: the sidebar, the toolbar beside it, focus on the row level
+    /// with the highlight in smart focus or with the pointer (`SidebarEntry.pageHeight`).
     private func openSidebarFromLeftEdge() {
         guard presentedViewController == nil, !isPageCovered else { return }
         isTouching = false
         PressLog.note("Left at the leading edge: the sidebar")
+        sidebarEntryHeight = SidebarEntry.pageHeight(
+            isSmartFocus: isLinkMode, highlightMidY: linkRing.isShown ? Double(linkRing.frame.midY) : nil,
+            pointerY: Double(cursor.center.y)
+        ).map { CGFloat($0) }
         applyToolbar(toolbar.handle(.leftAtEdge, now: CACurrentMediaTime()))
+        sidebarEntryHeight = nil
     }
 
     /// The page's own scroll view is at its top.
