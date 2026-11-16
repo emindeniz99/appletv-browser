@@ -126,6 +126,12 @@ class DesignTokensLintTests(unittest.TestCase):
         self.assertEqual(len(check('Section("Runs On") {\n}\n')), 1)
         self.assertEqual(len(check('Section(String(localized: "x")) {\n}\n')), 1)
 
+    def test_the_system_card_style_fails(self):
+        # Its focus is a grey lift, 1.72:1 in Dark: the search rows had it, then the start page's
+        # text cells (design review, 2026-11-16).
+        self.assertEqual(len(check("        .buttonStyle(.card)\n")), 1)
+        self.assertEqual(check("        .buttonStyle(RowCardStyle(radius: .md))\n"), [])
+
     def test_a_comment_naming_the_pattern_passes(self):
         self.assertEqual(check("let x = 1  // never .system(size: 24) or Color(red: 1)\n"), [])
 

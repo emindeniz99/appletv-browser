@@ -124,6 +124,26 @@ struct StartPageView: View {
                     }
                 }
             }
+            // Shelves scrolled up end at the toolbar's foot and fade out over the 40 points under
+            // it: tiles used to slide half under the toolbar and show through its glass (design
+            // review, 2026-11-16). The system's scroll edge effect would do this, but SwiftUI's
+            // (`safeAreaBar` with `scrollEdgeEffectStyle`) drew nothing here on tvOS 27.2, where the
+            // toolbar is another host's view. The mask reaches past the sides and the bottom, so a
+            // focused cell's lift and shadow are not cut there.
+            .mask {
+                // A mask reads only alpha: any opaque colour.
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: CGFloat(SpacingToken.toolbarHeight.value))
+                    LinearGradient(
+                        colors: [Theme.color(.primary).opacity(0), Theme.color(.primary)], startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: StartPageGrid.gutter)
+                    Rectangle()
+                }
+                .padding(.horizontal, -StartPageGrid.safeSide)
+                .padding(.bottom, -StartPageGrid.shelfGap)
+            }
         }
         // With the search field gone the first item is the page's own first focusable, and the
         // browser asks for this page first (`preferredFocusEnvironments`); `defaultFocus` names it.
@@ -342,7 +362,8 @@ struct StartPageView: View {
     }
 }
 
-/// A text cell (DESIGN.md, Layout): a title and the host under it, 560 × 96, solid.
+/// A text cell (DESIGN.md, Layout): a title and the host under it, 560 × 96, solid, with the list
+/// rows' focus look: one object, one focus look.
 private struct TextCell: View {
     let title: String
     let detail: String
@@ -360,7 +381,7 @@ private struct TextCell: View {
                     .lineLimit(1)
                 Text(detail)
                     .font(.caption2)
-                    .foregroundStyle(Theme.color(.secondary))
+                    .onFocusPlatter(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -371,8 +392,10 @@ private struct TextCell: View {
             )
             .frame(minHeight: StartPageGrid.textCellHeight)
         }
-        .buttonStyle(.card)
-        .buttonBorderShape(.roundedRectangle(radius: RadiusToken.md.radius))
+        // The light platter when focused, as the same page's row in the Save for Later list has
+        // (`SiteRowCard`): the system's card focus was a grey lift, 1.72:1 on the private backdrop
+        // (design review, 2026-11-16).
+        .buttonStyle(RowCardStyle(radius: .md))
         .startFocus(focus, otherwise: identifier)
         .accessibilityElement(children: .combine)
     }

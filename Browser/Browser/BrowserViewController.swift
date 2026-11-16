@@ -1965,7 +1965,7 @@ final class BrowserViewController: UIViewController {
     /// which gets smart focus.
     private var touchMovesPointer: Bool { pageMode == .pointer }
 
-    /// Cursor Speed, with Normal (1.6) as 1.
+    /// Pointer Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
 
     private var arrowDirection: CGVector {

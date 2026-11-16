@@ -198,6 +198,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(tile.hasFocus, "focus did not open on the first tile")
         XCTAssertGreaterThanOrEqual(tile.frame.width, 132, "the tile is narrower than the shared 132 pt icon")
         XCTAssertLessThanOrEqual(tile.frame.width, 260 + 4, "the tile is wider than the shared 260 pt cell")
+        // The first tile stands under its section's title, on the safe area's edge: centred in its
+        // cell the icon began at x 144 (design review, 2026-11-16).
+        XCTAssertEqual(tile.frame.minX, 80, accuracy: 4, "the first tile does not start on the safe area's edge")
         XCUIRemote.shared.press(.menu)
         XCTAssertTrue(ToolbarPath.waitForSidebar(app), "Back in Bookmarks did not return to the sidebar")
     }
@@ -223,12 +226,18 @@ nonisolated final class FocusTransitions: XCTestCase {
         let confirm = app.alerts.buttons["Clear"].firstMatch
         moveFocus(app, to: confirm)
         XCUIRemote.shared.press(.select)
+        // A title that says what is missing, then how it fills (design review, 2026-11-16).
+        let title = app.staticTexts["No History"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "an empty History has no title")
         let empty = app.staticTexts["Pages you visit will appear here."].firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: 5), "an empty History says nothing")
+        XCTAssertTrue(empty.exists, "an empty History does not say how it fills")
+        XCTAssertEqual(title.frame.midX, 960, accuracy: 40, "the empty title is not centred on the screen")
         XCTAssertEqual(empty.frame.midX, 960, accuracy: 40, "the empty message is not centred on the screen")
-        // The icon and message together centre on the screen (540), so the message sits 70 below it.
+        // The icon, the title and the message together centre on the screen (540): the title sits
+        // about on the middle and the message under it.
         XCTAssertEqual(
-            empty.frame.midY, 610, accuracy: 20, "the empty message is centred under the header, not on the screen")
+            title.frame.midY, 560, accuracy: 40, "the empty state is centred under the header, not on the screen")
+        XCTAssertGreaterThan(empty.frame.minY, title.frame.maxY - 1, "the message is not under its title")
     }
 
     /// New Tab opens the start page, not the search screen, with focus on the first item of the first

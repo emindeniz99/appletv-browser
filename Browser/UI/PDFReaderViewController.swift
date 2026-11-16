@@ -116,10 +116,14 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         badge.addSubview(badgeLabel)
         surface.addSubview(badge)
         let side = CGFloat(SpacingToken.gutter.value)
-        let edge = CGFloat(SpacingToken.md.value)
+        // The capsule is as tall as a toast (`ToastView`: 22 pt above and below its Callout line), and
+        // its bottom is on the safe area's edge: at 40 pt it sat 20 pt outside it (design review,
+        // 2026-11-16).
+        let edge: CGFloat = 22
         NSLayoutConstraint.activate([
             badge.centerXAnchor.constraint(equalTo: surface.centerXAnchor),
-            badge.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -side),
+            badge.bottomAnchor.constraint(
+                equalTo: surface.bottomAnchor, constant: -CGFloat(SpacingToken.safeTop.value)),
             badge.widthAnchor.constraint(lessThanOrEqualTo: surface.widthAnchor, multiplier: 0.7),
             badgeLabel.leadingAnchor.constraint(equalTo: badge.leadingAnchor, constant: side),
             badgeLabel.trailingAnchor.constraint(equalTo: badge.trailingAnchor, constant: -side),
