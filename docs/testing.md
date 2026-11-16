@@ -14,7 +14,8 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | [mise](https://mise.jdx.dev) | Bun, uv and Python at the versions the repository pins, and the `mise run` tasks | `brew install mise`, then `mise trust && mise install` in the checkout |
 | tvOS simulator runtime | the simulator | Xcode > Settings > Components |
 | [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
-| ffmpeg | renders the test video on the server's first run; reads the video `menu-flash` records | `brew install ffmpeg` |
+| ffmpeg | renders the test video on the server's first run; reads the video `menu-flash` records; scales the README screenshots | `brew install ffmpeg` |
+| cwebp, avifenc, ssimulacra2 | the README screenshots: WebP and AVIF encoders and the score that picks their quality ([README screenshots](#readme-screenshots)) | `brew install webp libavif jpeg-xl` |
 | `/usr/bin/python3` | the test server and the crash report reader (standard library only) | ships with macOS |
 | devlock (optional) | the shared `native-tests`, `xcode-build`, `remote-e2e` and `appletv` locks, and the simulator pool ([Locks](#locks)) | recommended for a Mac that runs several builds or agents at once (link once published) |
 
@@ -1669,6 +1670,103 @@ simulator `uninstall` fails, and the old profiles stay): the first launch of a f
 code that a flag then skipped on every later launch (docs/bugs/2026-11-08-first-launch-crash.md). After a run,
 the diagnostics log in the app's container must name no profile: grep it
 for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
+
+## README screenshots
+
+`mise run screenshots` makes the README's pictures in one run: each screen
+in Dark and Light, 1280 × 720, in `docs/images/readme/`, with
+`manifest.json` beside them.
+
+```bash
+DEVLOCK_TOKEN=<your-task> mise run screenshots
+mise run screenshots -- --build              # build the app and the tests even if nothing changed
+mise run screenshots -- --sim <tv-udid> --phone <iphone-udid>   # your own simulators, no pool
+mise run screenshots -- --no-phone           # leave out the phone remote panel
+```
+
+`scripts/screenshots/run.mts` does four things:
+
+1. **The pages.** It starts this checkout's test server with six more
+   ports (`--also-port`), one per demo site
+   ([`test-pages.md`](test-pages.md), rows 48 to 50). A favourite takes
+   its icon from its origin's manifest, so each site needs an origin of its
+   own; on one origin all six tiles would share an icon, and a tile for
+   `127.0.0.1` without one shows a grey globe.
+2. **The TV's screens.** It claims a pool Apple TV and runs
+   `BrowserUITests/ReadmeScreenshots` through `scripts/ui/only.sh` (a fresh
+   install, the `native-tests` lock). The class's first test fills the
+   library the later screens show: the six sites as favourites, three
+   articles read and three saved for later. Each add is checked on a
+   second pass through the Share menu and repeated if it did not stay: a
+   fresh install converts its block lists in its first minute, and four
+   of six favourites added then were lost to the next launch. No film is
+   watched, since a Continue Watching shelf would come first and push the
+   favourites down. Every launch passes `-library.seeded YES`, so the
+   starter favourites (public sites) never appear, and `-AppleLanguages
+   (en) -AppleLocale en_US`, so numbers read "10,763" whatever the Mac's
+   region. Each screen test then launches the app with `-WBAppearance dark`
+   and `light`, drives it there with `XCUIRemote`, and writes
+   `XCUIScreen`'s PNG to `$WB_WORK_ROOT/screenshots/<checkout folder>/png`.
+   The app and the tests are built again only when `HEAD`, or the
+   uncommitted changes outside `docs/`, differ from the last build the
+   script made (`screenshots-source.txt` in the DerivedData folder), or
+   with `--build`.
+3. **The phone remote panel.** It claims `WB-Pool-ios1`, launches the app
+   with a one-time code (`wb -- launch … -WBPhoneRemoteCode`), opens the
+   pairing link in the iPhone's Safari, in the same appearance, and puts
+   the two screens side by side.
+4. **Compression.** Each capture is scaled to 1280 × 720 (ffmpeg,
+   Lanczos), then encoded as WebP (`cwebp -m 6 -sharp_yuv`) and AVIF
+   (`avifenc -s 4`) at quality 95, 90, 85 and so on until the SSIMULACRA2
+   score against the scaled PNG falls under 85, then one step at a time
+   below the last quality that passed. The smallest file that scored 85 or
+   more is kept, in whichever format; 85 is "very high quality" on
+   SSIMULACRA2's scale. The run fails when an image reaches 85 at no
+   quality. `manifest.json` lists each file's format, quality, score and
+   bytes, and the tools' versions. `scripts/screenshots/compress.test.mts`
+   checks the search (`mise run test:scripts`).
+
+The images:
+
+| Name | Screen |
+| --- | --- |
+| `start-page` | the start page: favourites, then the shelves |
+| `toolbar-sidebar` | a page with the toolbar raised and the sidebar beside it |
+| `smart-focus` | smart focus's highlight on a card |
+| `pointer` | the pointer on a page |
+| `reader` | Reader, reading aloud |
+| `player` | the native player with subtitles |
+| `all-tabs` | All Tabs |
+| `profiles`, `pin` | the profile picker, and a profile's PIN pad with two digits typed |
+| `ad-blocking` | Settings > General > Ad Blocking |
+| `save-for-later` | the Save for Later list, from the sidebar (not the start page's shelf: Down does not reach it under a one-tile Frequently Visited shelf) |
+| `link-menu` | the link menu, Select held on a highlighted link |
+| `phone-remote` | the TV beside the iPhone's Safari showing the panel |
+
+Each name has a `-dark` and a `-light` file; the extension is the one the
+manifest gives. The same name in both appearances lets the README pick
+one with `<picture>`:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/start-page-dark.avif">
+  <img src="docs/images/readme/start-page-light.avif" alt="The start page">
+</picture>
+```
+
+Measured on 2026-11-16 (tvOS 27.2 and iOS 27.2 simulators, a Debug build
+made first): the whole run took 1,466 s, about 20 minutes of it the build
+and the UI test class (the library alone, 438 s: each launch takes about
+15 s, and every favourite and saved page is checked on a second pass),
+under a minute the phone, and 4 minutes the compression (about 10 s an
+image). AVIF won every one of the 26 images, at quality 39 to 74 with
+scores from 85.0 to 86.0 (on one start page capture tried first, WebP
+reached 85 at 22.6 KB where AVIF did at 16.0 KB). They came to 472 KB in all, 5 to 33 KB each.
+
+The encoders and the scorer come from Homebrew (`webp`, `libavif`,
+`jpeg-xl`, which ships `ssimulacra2`), not mise; the script stops and
+names any that is missing. The sample profiles are "Kids" (PIN 1234) and
+"Family", added in Settings by the class.
 
 ## Menu buttons flashing white
 
