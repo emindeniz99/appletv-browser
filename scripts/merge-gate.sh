@@ -117,7 +117,7 @@ echo "lint ok ($(($(date +%s) - started)) s)"
 if [ "$docs_only" = 0 ] && printf '%s\n' "$changed" | grep -qE '^(scripts/blocklists/|Packages/BrowserCore/)'; then
     started=$(date +%s)
     if ! mise -C "$tree" run build:tools >"$logs/tools.log" 2>&1; then
-        grep -E 'error:' "$logs/tools.log" | head -20; echo "TOOLS BUILD FAILED (log: $(kept tools))"; exit 1
+        grep -E 'error:' "$logs/tools.log" | head -20 || true; echo "TOOLS BUILD FAILED (log: $(kept tools))"; exit 1
     fi
     echo "tools ok ($(($(date +%s) - started)) s)"
 fi
@@ -155,23 +155,23 @@ if [ "$docs_only" = 0 ]; then
         sleep 1
         if [ -n "$build" ] && ! kill -0 "$build" 2>/dev/null; then
             if ! wait "$build"; then
-                grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $(kept build))"; exit 1
+                grep -E 'error:' "$logs/build.log" | head -20 || true; echo "BUILD FAILED (log: $(kept build))"; exit 1
             fi
             echo "build ok ($(($(date +%s) - started)) s, lock wait included)"; build=""
         fi
         if [ -n "$uitests" ] && ! kill -0 "$uitests" 2>/dev/null; then
             if ! wait "$uitests"; then
-                grep -E 'error:' "$logs/uitests.log" | sort -u | head -20
+                grep -E 'error:' "$logs/uitests.log" | sort -u | head -20 || true
                 echo "UI TESTS DO NOT COMPILE (log: $(kept uitests))"; exit 1
             fi
             echo "UI tests compile ($(($(date +%s) - started)) s, lock wait included)"; uitests=""
         fi
         if [ -n "$tests" ] && ! kill -0 "$tests" 2>/dev/null; then
             if ! wait "$tests"; then
-                grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $(kept test))"; exit 1
+                grep -E '✘|error:|failed' "$logs/test.log" | head -30 || true; echo "TESTS FAILED (log: $(kept test))"; exit 1
             fi
             echo "tests ok ($(($(date +%s) - started)) s, lock wait included)"; tests=""
-            grep -E 'Test run with' "$logs/test.log"
+            grep -E 'Test run with' "$logs/test.log" || true
         fi
     done
     trap - EXIT
@@ -184,7 +184,7 @@ if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
         "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$derived-sim" build-for-testing \
         >"$logs/sim-build.log" 2>&1; then
-        grep -E 'error:' "$logs/sim-build.log" | sort -u | head -20
+        grep -E 'error:' "$logs/sim-build.log" | sort -u | head -20 || true
         echo "SIMULATOR BUILD FAILED, app or UI tests (log: $(kept sim-build))"; exit 1
     fi
     echo "simulator build ok, UI tests included"
@@ -201,12 +201,12 @@ if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
     bun "$tree/scripts/gate/wait-for-quiet.mts" || loaded=1
     echo "e2e starts at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
     if ! mise -C "$tree" run e2e:quick -- --sim "$sim" >"$logs/e2e.log" 2>&1; then
-        grep -E '^FAIL|checks passed' "$logs/e2e.log"
+        grep -E '^FAIL|checks passed' "$logs/e2e.log" || true
         echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
         [ "$loaded" = 0 ] || echo "WARNING: the e2e ran on a busy Mac (see the [load] lines): run the gate again before trusting this failure"
         echo "E2E FAILED (log: $(kept e2e))"; exit 1
     fi
-    grep -E 'checks passed' "$logs/e2e.log"
+    grep -E 'checks passed' "$logs/e2e.log" || true
     echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
 fi
 
