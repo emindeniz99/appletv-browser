@@ -988,9 +988,16 @@ nonisolated final class FocusTransitions: XCTestCase {
                 safe.contains(control.frame), "\(control.identifier) is outside the safe area: \(control.frame)")
         }
         XCTAssertTrue(app.buttons["toolbar.sidebar"].isEnabled, "the sidebar is a stop since stage 6b")
-        // Walk to the leading end, then count every stop to the trailing one.
-        for _ in 0..<12 { XCUIRemote.shared.press(.left) }
-        Thread.sleep(forTimeInterval: 0.5)
+        // Walk to the leading end, then count every stop to the trailing one. One Left at a time,
+        // stopping on the first control: a Left from there opens the sidebar (DESIGN.md, The
+        // sidebar), and twelve presses sent at once ran past it whenever the simulator took them
+        // slowly (docs/bugs/2026-11-16-ui-toolbar-stops-left-opens-sidebar.md).
+        let first = app.buttons["toolbar.sidebar"]
+        for _ in 0..<12 where !first.hasFocus {
+            XCUIRemote.shared.press(.left)
+            _ = ToolbarPath.waitForFocus(on: first, timeout: 0.6)
+        }
+        XCTAssertTrue(first.hasFocus, "Left did not reach the toolbar's first control")
         var stops: [String] = [ToolbarPath.focusedControl(app).identifier]
         for _ in 0..<12 {
             XCUIRemote.shared.press(.right)
