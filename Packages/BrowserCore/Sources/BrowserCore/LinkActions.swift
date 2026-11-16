@@ -94,10 +94,10 @@ public enum LinkActions {
         /// never for Guest, which keeps no pages.
         case saveForLater
         case removeFromSaveForLater
-        /// To every connected phone (`SendToPhone`); with none, the Phone Remote screen.
-        case sendToPhone
-        /// The address as a QR code on screen.
-        case qrCode
+        /// The toolbar's Share menu (`ShareMenu`) for the link's address instead of the page's: Send
+        /// to Phone and QR Code live there, not in this menu (owner, 2026-11-16), so the sheet stays
+        /// short. Guest too: Share dims what Guest cannot keep, and sends and shows the rest.
+        case share
         /// What the hold does away from a link (`HeldSelect`), so the switch stays one hold and one
         /// press away while the highlight sits on a link: smart focus to the pointer (or Click
         /// Only), the pointer back to smart focus.
@@ -148,7 +148,7 @@ public enum LinkActions {
         if !isGuest, !isBookmarked { rows.append(.addBookmark) }
         // Share dims its row for Guest; an action sheet cannot dim a row, so it is left out.
         if !isGuest { rows.append(isSaved ? .removeFromSaveForLater : .saveForLater) }
-        rows += [.sendToPhone, .qrCode]
+        rows.append(.share)
         if let target = switchTarget(of: hold) { rows.append(.usePointerMode(target)) }
         return rows
     }

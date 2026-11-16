@@ -19,8 +19,9 @@ The inputs are in [`remote-controls.md`](../../remote-controls.md#link-actions).
 - **The menu** is tvOS's action sheet: the link's name as its title, its
   address under it. Rows (`LinkActions.rows`): Open in New Tab, Open in New
   Private Tab, Add Bookmark, Save for Later (Remove from Save for Later on a
-  saved link), Send to Phone, QR Code, then Use Pointer (Use
-  Click Only) in smart focus or Use Smart Focus with the pointer. A private
+  saved link), Share…, then Use Pointer (Use Click Only) in smart focus or
+  Use Smart Focus with the pointer, and Cancel. Send to Phone and QR Code
+  were rows of their own until 2026-11-16 (below). A private
   tab and Guest offer only Open in New Private Tab, so a private tab's link
   never reaches History; Guest and a saved link get no Add Bookmark. A new
   tab opens after this one and is shown, and Back on its first page returns
@@ -59,8 +60,23 @@ Share's rule: offered in a private tab, never for Guest (an action sheet
 cannot dim a row, so it is left out), Remove from Save for Later when the
 link is saved.
 
+**Share… in place of Send to Phone and QR Code** (owner, 2026-11-16,
+`fix/owner-picks-1116`): the design review cited the HIG's preference for
+short action sheets, and seven actions plus Cancel was long; the owner
+agreed to put the two under Share. Share… opens the toolbar's Share menu,
+the same code (`presentShareMenu(for:)`), for the link's address instead
+of the page's: Add Bookmark, Add to Favorites, Save for Later, Send to
+Phone, QR Code and Open in YouTube act on the link, with the private-tab
+rules Share already has (the private platter, the private mark on what is
+sent, the QR screen's pill). Open in Infuse is not offered, since it asks
+the page for its own video. Guest gets Share… too: Share dims what Guest
+cannot keep. Tests: `LinkActionsTests.shareHoldsTheSendRows` (the rows in
+order, for a normal tab and for Guest) and
+`LinkModeTests.testLinkMenuShareActsOnTheLink` (no Send to Phone or QR
+Code row; Share… opens Share, whose QR Code shows the link's address).
+
 Not built: Add to Favourites and Play in Native Player from the
-comparison's row.
+comparison's row (Add to Favorites is now in the link's Share menu).
 
 The owner's answers, made through the coordinator on 2026-11-16:
 

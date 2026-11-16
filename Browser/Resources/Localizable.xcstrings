@@ -8103,6 +8103,17 @@
         }
       }
     },
+    "Share…" : {
+      "comment" : "The link menu's row that opens the Share menu for the link",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaş…"
+          }
+        }
+      }
+    },
     "Show All" : {
       "localizations" : {
         "tr" : {

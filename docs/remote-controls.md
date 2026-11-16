@@ -347,11 +347,17 @@ Back or Cancel closes it.
   client world, never the page's own, so the page cannot change the answer.
 - **The rows** (`LinkActions.rows`): Open in New Tab, Open in New Private
   Tab, Add Bookmark, Save for Later (Remove from Save for Later when the
-  link is saved), Send to Phone, QR Code, then the hold's own switch:
-  Use Pointer (or Use Click Only) in smart focus, Use Smart Focus with the
-  pointer. Both new tabs open after this tab and are shown; Back on their
-  first page closes them and returns here, as for a link the page opens in
-  a new tab.
+  link is saved), Share…, then the hold's own switch: Use Pointer (or Use
+  Click Only) in smart focus, Use Smart Focus with the pointer, and Cancel.
+  Both new tabs open after this tab and are shown; Back on their first
+  page closes them and returns here, as for a link the page opens in a new
+  tab.
+- **Share…** opens the toolbar's Share menu for the link's address instead
+  of the page's (`presentShareMenu(for:)`): Send to Phone, QR Code and the
+  rest act on the link, with the private tab's rules Share already has.
+  Open in Infuse is left out, since it asks the page for its video. Send to
+  Phone and QR Code were rows of their own until 2026-11-16, when the owner
+  moved them under Share to keep the sheet short.
 - **A private tab** offers only Open in New Private Tab: a normal tab would
   put the link in History. Guest, whose tabs are all private, gets the same
   and no Add Bookmark. A link saved already has no Add Bookmark. Save for

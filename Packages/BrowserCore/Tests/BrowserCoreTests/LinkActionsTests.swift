@@ -181,6 +181,22 @@ import Testing
         #expect(!guest.contains(.removeFromSaveForLater))
     }
 
+    @Test("The menu is short: Send to Phone and QR Code are under one Share row, after Save for Later")
+    func shareHoldsTheSendRows() {
+        // The owner's order (2026-11-16): an action sheet of seven actions was too long, and the
+        // HIG prefers short ones. Share opens the toolbar's Share menu for the link.
+        let normal = LinkActions.rows(
+            isPrivate: false, isGuest: false, isBookmarked: false, isSaved: false, hold: .showPointer(.pointer))
+        let expected: [LinkActions.Row] = [
+            .openInNewTab, .openInNewPrivateTab, .addBookmark, .saveForLater, .share, .usePointerMode(.pointer),
+        ]
+        #expect(normal == expected)
+        // Guest cannot keep the link, but can still send it or show its code: Share stays.
+        let guest = LinkActions.rows(
+            isPrivate: true, isGuest: true, isBookmarked: false, isSaved: false, hold: .grabElseSmartFocus)
+        #expect(guest == [.openInNewPrivateTab, .share, .usePointerMode(.smartFocus)])
+    }
+
     @Test("The last row is what the hold does off a link, so the pointer stays one hold and one press away")
     func switchRowFollowsTheHold() {
         let fromFocus = LinkActions.rows(
