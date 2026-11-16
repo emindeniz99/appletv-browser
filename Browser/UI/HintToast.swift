@@ -15,13 +15,13 @@ enum TeachingHintStore {
     /// (`-hints.seen ""`) overrides it, which is how the UI tests see the hint again.
     static let key = "hints.seen"
 
-    /// True the first time it is asked for `hint` in this profile, and remembers it.
+    /// True the first time it is asked for `hint` in this profile with its hints on, and remembers it.
     @MainActor
     static func takeFirstTime(_ hint: TeachingHint) -> Bool {
         let defaults = ProfileStorage.current.defaults
         let stored = defaults.string(forKey: key)?.split(separator: ",").map(String.init)
         var seen = SeenHints(stored: stored)
-        guard seen.takeFirstTime(hint) else { return false }
+        guard seen.takeFirstTime(hint, hintsOn: BrowserSettings.shared.showHints) else { return false }
         defaults.set(seen.stored.joined(separator: ","), forKey: key)
         return true
     }

@@ -376,7 +376,10 @@ A release-please PR merges through the gate too
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
 logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
-time (lock waits included). Run it in the background.
+time (lock waits included). Every run writes the same log files, so a failed
+step's log is also kept as `merge-logs/failed/<time>-<branch>-<step>.log`,
+and the failure message names that copy (`scripts/gate/keep-log.sh`). Run it
+in the background.
 
 Measured on 2026-11-08 in a throwaway clone with a local origin, on
 branches that each changed one line of BrowserCore (so both the Release
@@ -414,7 +417,9 @@ install (`ui:only`, below), then the phone remote's full `e2e` and
 `BrowserUITests/`, so a new class joins the check without an edit. Each step
 runs under its own lock, every step runs even after one failed, and it ends
 with one line per step and its time; the exit status is non-zero when any
-failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`.
+failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`; a failed step's
+log is also kept in its `failed/` folder under the time and commit, so the
+next run cannot overwrite it.
 
 ```bash
 DEVLOCK_TOKEN=<your-task> mise run full-check

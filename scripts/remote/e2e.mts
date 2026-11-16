@@ -105,6 +105,10 @@ const code = new Uint8Array(randomBytes(32));
 // ---- Launch ----------------------------------------------------------------------------------
 
 timing.section('launch');
+/** The last simulator relaunch: when it began (the terminate), when the launch returned, and how
+ *  it went. A failure after a relaunch prints it with the app's own log (`appLogSince`). */
+let lastLaunch: { began: number; done: number; outcome: string } | null = null;
+const iso = (ms: number) => new Date(ms).toISOString();
 function launch(extra: string[] = []) {
   const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code),
     '-WBPhoneRemoteTransferSeconds', '4', ...portArgs, ...extra];
@@ -116,7 +120,9 @@ function launch(extra: string[] = []) {
     // A launch with no Home screen request before it may still be covered by one a moment later,
     // which sends the app to the background and stops its server: say so, as the failing checks
     // after it only say "no answer".
+    const began = Date.now();
     const outcome = relaunch(sim, bundle, [...appArgs, ...profile]);
+    lastLaunch = { began, done: Date.now(), outcome };
     if (outcome === 'no home request') console.log('NOTE  relaunch: tvOS asked for no Home screen within 10 s of the terminate');
   } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
@@ -139,6 +145,32 @@ function launch(extra: string[] = []) {
   }
 }
 launch();
+
+/** In a simulator, the app's diagnostics log (Library/Caches/Diagnostics/wb.log) from the second of
+ *  `since` on: the remote's lines say when its server listened and stopped, when the app went to
+ *  the background and what it refused. Empty when there is no log to read. */
+function appLogSince(since: number): string[] {
+  if (!sim) return [];
+  try {
+    const data = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
+    const from = iso(Math.floor(since / 1000) * 1000).replace(/\.\d+Z$/, 'Z');
+    return readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8').split('\n')
+      .filter((line) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /.test(line) && line.slice(0, 20) >= from);
+  } catch {
+    return [];
+  }
+}
+
+/** After a failure that followed a relaunch: when the relaunch ran, and what the app logged since. */
+function explainRelaunch(asked: number) {
+  if (!lastLaunch) return;
+  const { began, done, outcome } = lastLaunch;
+  console.log(`NOTE  relaunch (${outcome}): terminate at ${iso(began)}, launch returned at ${iso(done)}, `
+    + `${((done - began) / 1000).toFixed(1)} s; the request went at ${iso(asked)}`);
+  const lines = appLogSince(began);
+  console.log(`NOTE  the app's log since the relaunch, ${lines.length} line${lines.length === 1 ? '' : 's'}${lines.length > 40 ? ' (the last 40)' : ''}:`);
+  for (const line of lines.slice(-40)) console.log(`        ${line}`);
+}
 
 // ---- Raw HTTP, for requests a browser would never let a page make ------------------------------
 
@@ -711,10 +743,14 @@ async function openAllTabs(): Promise<Message> {
 }
 const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
+const asked = Date.now();
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.error ? `${reply.error}${agent.closed === null ? ', socket open' : `, socket closed with ${agent.closed}`}`
     : reply.text.split('\n')[0]);
+// The quick tier once failed every check from here on with no answer and the log was lost
+// (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md): say what the app saw.
+if (reply.error) explainRelaunch(asked);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
 // check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
 // sidebar and both checks failed whenever an earlier run had left only a start page open

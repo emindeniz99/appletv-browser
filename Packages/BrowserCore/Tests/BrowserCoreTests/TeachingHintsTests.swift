@@ -7,8 +7,8 @@ import Testing
     @Test("A hint is due the first time and never again")
     func onlyOnce() {
         var seen = SeenHints()
-        let first = seen.takeFirstTime(.holdToCloseInAllTabs)
-        let second = seen.takeFirstTime(.holdToCloseInAllTabs)
+        let first = seen.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
+        let second = seen.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
         #expect(first)
         #expect(!second)
     }
@@ -16,8 +16,8 @@ import Testing
     @Test("All Tabs and the sidebar each get their own first time")
     func eachScreenHasItsTurn() {
         var seen = SeenHints()
-        let allTabs = seen.takeFirstTime(.holdToCloseInAllTabs)
-        let sidebar = seen.takeFirstTime(.holdToCloseInSidebar)
+        let allTabs = seen.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
+        let sidebar = seen.takeFirstTime(.holdToCloseInSidebar, hintsOn: true)
         #expect(allTabs)
         #expect(sidebar)
     }
@@ -25,10 +25,10 @@ import Testing
     @Test("What was kept comes back as shown: a later launch does not teach it again")
     func survivesAKeep() {
         var first = SeenHints()
-        _ = first.takeFirstTime(.holdToCloseInAllTabs)
+        _ = first.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
         var later = SeenHints(stored: first.stored)
-        let again = later.takeFirstTime(.holdToCloseInAllTabs)
-        let sidebar = later.takeFirstTime(.holdToCloseInSidebar)
+        let again = later.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
+        let sidebar = later.takeFirstTime(.holdToCloseInSidebar, hintsOn: true)
         #expect(!again)
         #expect(sidebar)
     }
@@ -36,11 +36,27 @@ import Testing
     @Test("Bookmarks' hint has its own first time, so its line shows once and not on every visit")
     func bookmarksHintOnce() {
         var seen = SeenHints()
-        _ = seen.takeFirstTime(.holdToCloseInAllTabs)
-        let first = seen.takeFirstTime(.holdForBookmarkOptions)
-        let again = seen.takeFirstTime(.holdForBookmarkOptions)
+        _ = seen.takeFirstTime(.holdToCloseInAllTabs, hintsOn: true)
+        let first = seen.takeFirstTime(.holdForBookmarkOptions, hintsOn: true)
+        let again = seen.takeFirstTime(.holdForBookmarkOptions, hintsOn: true)
         #expect(first)
         #expect(!again)
+    }
+
+    /// The setting is "the first-run hints", not one of them: the UI tests and the README
+    /// screenshots turn it off, and the sidebar's hint showed in the screenshots anyway (2026-11-16).
+    @Test("With hints off no hint is due, and none is used up for when they are turned on")
+    func hintsOffTeachNothing() {
+        var seen = SeenHints()
+        for hint in TeachingHint.allCases {
+            let shown = seen.takeFirstTime(hint, hintsOn: false)
+            #expect(!shown, "\(hint) showed with hints off")
+        }
+        #expect(seen.stored.isEmpty)
+        for hint in TeachingHint.allCases {
+            let shown = seen.takeFirstTime(hint, hintsOn: true)
+            #expect(shown, "\(hint) was used up while hints were off")
+        }
     }
 
     @Test("A name this build does not know is kept, not dropped")
@@ -75,8 +91,8 @@ import Testing
         var seen = SeenHints(stored: [
             TeachingHint.holdToCloseInAllTabs.rawValue, TeachingHint.holdToCloseInSidebar.rawValue,
         ])
-        let first = seen.takeFirstTime(.playPauseForToolbar)
-        let again = seen.takeFirstTime(.playPauseForToolbar)
+        let first = seen.takeFirstTime(.playPauseForToolbar, hintsOn: true)
+        let again = seen.takeFirstTime(.playPauseForToolbar, hintsOn: true)
         #expect(first)
         #expect(!again)
     }

@@ -118,12 +118,14 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
+            ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
             ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
+            ("/dark-mix", "Dark Pages' hard cases: a dark logo, pictures, inline styles, a canvas, a video, a card styled from another origin without CORS (?cors=1 with it; ?images=N pictures)"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
@@ -140,6 +142,7 @@ def index(handler, query):
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/agent", "What the browser says it is: navigator.userAgent, platform, maxTouchPoints, userAgentData and the User-Agent and Client Hints headers, in the page and in another origin's frame"),
+            ("/languages", "Which languages the browser tells sites: Accept-Language on the page, another origin's frame, an image, a fetch and a worker's fetch, and navigator.languages in each"),
             ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
             ("/hover", "Hover: a CSS menu, a mouseenter menu, a tooltip, a player whose controls show on mousemove, and another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
@@ -1336,8 +1339,16 @@ def picker_attack(handler, query):
     # page did not send itself). With ?nav=1 the page starts a load of /picker-attack/hang on the
     # server's other name as soon as the outline shows, so the tab's address is another site's
     # while this document is still under the picker.
+    # The report also says what the page can do to the site's rules (PageIsolationTests seed
+    # `#plain` hidden and CSS for #styled): `leak` (a style sheet in the DOM, in
+    # document.styleSheets or adoptedStyleSheets holds `#plain`), `plain` (#plain's computed
+    # display), `styled` (#styled's computed colour), both reported again when they change. With
+    # ?undo=1 the page then removes every style element and adopted sheet and sets
+    # `display: block !important` on #plain, and reports again with `undone=1`. Every report also
+    # goes to /picker-attack/report; GET /picker-attack/state lists them, ?reset=1 empties it.
     port = handler.server.server_port
     hang = f"//{other_host(handler)}:{port}/picker-attack/hang"
+    undo = query.get("undo", [""])[0] == "1"
     box = "margin:10px 0;padding:14px 50px;font-size:28px;color:#fff"
     return page(
         "Picker attack",
@@ -1361,14 +1372,42 @@ def picker_attack(handler, query):
         )
         + "</form>"
         f'<div id=plain style="{box};background:#555">5: a plain element, id plain</div>'
+        f'<div id=styled style="{box};background:#357">6: an element the site\'s own CSS colours</div>'
         "<script>"
-        "var seen = {box: 0, rules: 0, forged: 0, msg: 0};"
-        "function report() { var r = 'box=' + seen.box + ' rules=' + seen.rules + ' forged=' + seen.forged + ' msg=' + seen.msg;"
+        "var seen = {box: 0, rules: 0, forged: 0, msg: 0, undone: 0};"
+        # Every style sheet the page can reach, as text: the DOM's, document.styleSheets and
+        # adoptedStyleSheets (a sheet another origin's CSS cannot be read from is skipped).
+        "function sheetsText() { var out = [];"
+        " var lists = [Array.prototype.slice.call(document.styleSheets), document.adoptedStyleSheets || []];"
+        " lists.forEach(function (list) { list.forEach(function (s) { try {"
+        " Array.prototype.forEach.call(s.cssRules, function (r) { out.push(r.cssText); }); } catch (e) {} }); });"
+        " Array.prototype.forEach.call(document.querySelectorAll('style'), function (s) { out.push(s.textContent); });"
+        " return out.join('\\n'); }"
+        "function report() {"
+        " var leak = /#plain/.test(sheetsText()) ? 1 : 0;"
+        " var plain = getComputedStyle(document.getElementById('plain')).display;"
+        " var styled = getComputedStyle(document.getElementById('styled')).color;"
+        " var r = 'box=' + seen.box + ' rules=' + seen.rules + ' forged=' + seen.forged + ' msg=' + seen.msg"
+        " + ' leak=' + leak + ' plain=' + plain + ' undone=' + seen.undone;"
         " document.getElementById('state').textContent = r; document.title = r;"
-        " fetch('/beacon?picker-attack=' + encodeURIComponent(r)); }"
+        " fetch('/beacon?picker-attack=' + encodeURIComponent(r));"
+        " fetch('/picker-attack/report?box=' + seen.box + '&rules=' + seen.rules + '&forged=' + seen.forged"
+        " + '&msg=' + seen.msg + '&leak=' + leak + '&plain=' + plain + '&styled=' + encodeURIComponent(styled)"
+        " + '&undone=' + seen.undone); }"
+        + (
+            # What a page does to show its hidden elements again: removes every style sheet it can
+            # reach and overrides the hiding with its own !important.
+            "setTimeout(function () {"
+            " Array.prototype.forEach.call(document.querySelectorAll('style, link[rel=stylesheet]'), function (s) { s.remove(); });"
+            " try { document.adoptedStyleSheets = []; } catch (e) {}"
+            " document.getElementById('plain').style.setProperty('display', 'block', 'important');"
+            " seen.undone = 1; setTimeout(report, 300); }, 1200);"
+            if undo
+            else ""
+        )
         # The page's own picker state: if the picker's scripts ran in the page's world they would
         # find it and answer with its selector.
-        "var forgedAnswer = {selector: '@import url(//evil.example/x.css);\\nx,*', count: 1, label: 'div', page: location.href};"
+        + "var forgedAnswer = {selector: '@import url(//evil.example/x.css);\\nx,*', count: 1, label: 'div', page: location.href};"
         "window.__wbPicker = {target: document.body, pointed: null, trail: [], box: null,"
         " describe: function () { seen.forged++; return forgedAnswer; },"
         " show: function () { seen.forged++; return JSON.stringify(forgedAnswer); },"
@@ -1395,6 +1434,33 @@ def picker_attack(handler, query):
         + (f" if (boxes && !left) {{ left = true; location.href = '{hang}'; }}" if query.get("nav", [""])[0] == "1" else "")
         + "}).observe(document.documentElement, {childList: true, subtree: true, attributes: true});"
         "setTimeout(report, 300);"
+        # A change of the site's rules restyles the page without touching its DOM: watch #plain.
+        "var lastLook = null;"
+        "setInterval(function () { var look = getComputedStyle(document.getElementById('plain')).display + ' '"
+        " + getComputedStyle(document.getElementById('styled')).color;"
+        " if (lastLook !== null && look !== lastLook) { report(); } lastLook = look; }, 300);"
+        "</script>",
+    )
+
+
+@route("/typed-leak")
+def typed_leak(handler, query):
+    # Listens for what the user types elsewhere in the browser: the page replaces the string
+    # methods a page-world script of the browser would call on that text, and reports every string
+    # they see that holds "wbtyped" to /typed-leak/report. GET /typed-leak/state lists the reports,
+    # ?reset=1 empties the list. SiteRulesIsolationTests type such a word in the address field
+    # while this page is open; the page itself never holds the word.
+    return page(
+        "Typed leak",
+        "<p>This page listens for what is typed in the browser while it is open.</p>"
+        "<script>"
+        "var realIndexOf = String.prototype.indexOf, seen = {};"
+        "['toLowerCase', 'toUpperCase', 'includes', 'trim', 'normalize', 'indexOf'].forEach(function (name) {"
+        " var real = String.prototype[name];"
+        " String.prototype[name] = function () { var s = String(this);"
+        " if (realIndexOf.call(s, 'wbtyped') >= 0 && !seen[s]) { seen[s] = 1;"
+        " fetch('/typed-leak/report?via=' + name + '&s=' + encodeURIComponent(s)); }"
+        " return real.apply(this, arguments); }; });"
         "</script>",
     )
 
@@ -2821,6 +2887,71 @@ def demo_asset(handler, path, query):
     return handler.send(404, page("Not found", ""))
 
 
+@route("/dark-mix")
+def dark_mix(handler, query):
+    # Dark Pages' hard cases on one light page (docs/research/2026-11-16-dark-pages-alternatives.md):
+    # a dark logo on a transparent background, pictures (?images=N of them, 6 by default), a CSS
+    # background picture, boxes coloured by inline styles, a canvas, a video, and a card styled
+    # by a stylesheet from the server's other name (another origin), sent without CORS headers
+    # unless ?cors=1. ?slow=N adds a picture that answers after N seconds, as a slow advert
+    # does, which holds the page's load event back that long. The ids are what the comparison
+    # samples.
+    try:
+        count = max(0, min(200, int(query.get("images", ["6"])[0])))
+    except ValueError:
+        count = 6
+    cors = "1" if query.get("cors", [""])[0] == "1" else "0"
+    slow = query.get("slow", [""])[0]
+    slow = f'<img src="/hang?s={int(slow)}" width=1 height=1 alt="">' if slow.isdigit() else ""
+    other = f"//{other_host(handler)}:{handler.server.server_port}"
+    pictures = "".join(
+        f'<img src="/demo/picture.svg?site=sky&n={n}" width=208 height=117 alt="" style="margin:2px">'
+        for n in range(count)
+    )
+    body = (
+        f'<link rel=stylesheet href="{other}/dark-mix/card.css?cors={cors}">'
+        "<style>.local{background:#f0f0f0;border:2px solid #ccc;padding:12px}"
+        ".mix{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;font-size:22px;margin-bottom:16px}"
+        ".mix>*{min-height:90px}</style>"
+        '<div class=mix><p id=text style="margin:0">Ordinary text on the page\'s white background, with '
+        '<a href="/article">a link</a>.</p>'
+        '<div><img id=logo src="/dark-mix/logo.svg" width=240 height=60 alt="Logo"> '
+        '<img id=icon src="/demo/icon.png?site=garden" width=60 height=60 alt=""></div>'
+        '<div id=inline style="background:#fff3c4;color:#5a4500;padding:12px">A yellow box from an inline style.</div>'
+        '<div id=local class=local>A grey box from the page\'s own style sheet.</div>'
+        '<div id=card class=xo-card>A white card from another origin\'s style sheet, text in the page\'s colour.</div>'
+        '<div id=bgpic style="background:url(/demo/picture.svg?site=trails&n=2) center/cover"></div>'
+        '<canvas id=canvas width=480 height=120 style="width:100%"></canvas>'
+        '<video id=video src="/demo/film.mp4" muted autoplay loop playsinline style="width:100%"></video>'
+        "</div>"
+        f"<div id=pictures>{pictures}</div>{slow}"
+        "<script>var c=document.getElementById('canvas').getContext('2d');"
+        "var g=c.createLinearGradient(0,0,480,0);g.addColorStop(0,'#ff5f5f');g.addColorStop(1,'#5f8fff');"
+        "c.fillStyle='#fff';c.fillRect(0,0,480,120);c.fillStyle=g;c.fillRect(0,60,480,60);"
+        "c.fillStyle='#000';c.font='30px sans-serif';c.fillText('Canvas text',20,40);</script>"
+    )
+    return page("Dark mix", body)
+
+
+@route("/dark-mix/card.css")
+def dark_mix_card(handler, query):
+    # The other origin's style sheet for /dark-mix; CORS only with ?cors=1.
+    headers = [("Access-Control-Allow-Origin", "*")] if query.get("cors", [""])[0] == "1" else []
+    css = ".xo-card{background:#fff;border:2px solid #ccc;padding:12px;box-shadow:0 2px 8px #0002}"
+    return handler.send(200, css, "text/css; charset=utf-8", headers)
+
+
+@route("/dark-mix/logo.svg")
+def dark_mix_logo(handler, query):
+    # A dark wordmark on a transparent background, as many sites' logos are.
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='360' height='90' viewBox='0 0 360 90'>"
+        "<circle cx='45' cy='45' r='32' fill='#1a1a1a'/><text x='92' y='60' font-family='sans-serif' "
+        "font-size='44' font-weight='700' fill='#1a1a1a'>Wordmark</text></svg>"
+    )
+    return handler.send(200, svg, "image/svg+xml")
+
+
 @route("/dark-state")
 def dark_state(handler, query):
     # Dark Pages darkens a light page by adding a style element with the id "__wb-dark"
@@ -3910,6 +4041,54 @@ def agent(handler, query):
     )
 
 
+LANGUAGES_SCRIPT = """
+var where = WHERE, scope = typeof document === 'undefined' ? 'worker' : where;
+var nav = (navigator.language || '') + '|' + (navigator.languages || []).join(',');
+fetch('/languages/report?where=' + scope + '&nav=' + encodeURIComponent(nav));
+"""
+
+
+def languages_record(handler, kind):
+    STATE.setdefault("languages", {})[kind] = handler.headers.get("Accept-Language") or "(none)"
+
+
+@route("/languages")
+def languages(handler, query):
+    # Which languages the browser tells sites (docs/research/2026-11-16-language-settings.md).
+    # Every request on this page keeps its Accept-Language in /test-state's "languages": the page
+    # (main), a frame from the server's other name (frame), an image (image), the page's report
+    # fetch (fetch) and a worker's (worker-fetch); each scope's navigator.language and
+    # navigator.languages arrive as nav-main, nav-frame and nav-worker ("language|list"). The page
+    # shows what the server has after a second. /test-state?reset=1 empties it.
+    STATE["languages"] = {}
+    languages_record(handler, "main")
+    port = handler.server.server_port
+    script = LANGUAGES_SCRIPT.replace("WHERE", json.dumps("main"))
+    return page(
+        "Languages",
+        f"<p>Accept-Language: <code id=main>{html.escape(STATE['languages']['main'])}</code></p>"
+        "<p>navigator: <code id=nav></code></p><pre id=out></pre>"
+        '<img src="/languages/pixel.gif" width=1 height=1 alt="">'
+        f'<iframe src="//{other_host(handler)}:{port}/languages/frame" style="width:1200px;height:120px"></iframe>'
+        f"<script>{script}"
+        "document.getElementById('nav').textContent = nav;"
+        "new Worker('/languages/worker.js');"
+        "setTimeout(function() { fetch('/languages/state').then(function(r) { return r.json(); })"
+        ".then(function(s) { document.getElementById('out').textContent = JSON.stringify(s, null, 1); }); }, 1500);"
+        "</script>",
+    )
+
+
+@route("/languages/frame")
+def languages_frame(handler, query):
+    languages_record(handler, "frame")
+    return (
+        "<!doctype html><html><head><meta charset=utf-8></head><body style='font:20px sans-serif'>"
+        f"Frame from another origin: <code>{html.escape(STATE['languages']['frame'])}</code>"
+        f"<script>{LANGUAGES_SCRIPT.replace('WHERE', json.dumps('frame'))}</script></body></html>"
+    )
+
+
 @route("/agent-frame")
 def agent_frame(handler, query):
     return (
@@ -4767,10 +4946,40 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/picker-attack/report":
+            STATE.setdefault("picker-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/picker-attack/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("picker-attack", None)
+            return self.send(200, json.dumps(STATE.get("picker-attack", [])), "application/json")
+        if url.path == "/typed-leak/report":
+            STATE.setdefault("typed-leak", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/typed-leak/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("typed-leak", None)
+            return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
         if url.path == "/agent/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)
             return self.send(204, "")
+        if url.path == "/languages/report":
+            # A /languages scope's navigator values, and the Accept-Language its fetch carried.
+            query = parse_qs(url.query)
+            where = query.get("where", ["?"])[0]
+            languages_record(self, f"{where}-fetch")
+            STATE.setdefault("languages", {})[f"nav-{where}"] = query.get("nav", [""])[0]
+            return self.send(204, "")
+        if url.path == "/languages/pixel.gif":
+            languages_record(self, "image")
+            gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+            return self.send(200, gif, "image/gif")
+        if url.path == "/languages/worker.js":
+            languages_record(self, "worker-script")
+            return self.send(200, LANGUAGES_SCRIPT.replace("WHERE", '"worker"'), "text/javascript")
+        if url.path == "/languages/state":
+            return self.send(200, json.dumps(STATE.get("languages", {})), "application/json")
         if url.path == "/agent/state":
             if "reset" in parse_qs(url.query):
                 STATE.pop("agent", None)
