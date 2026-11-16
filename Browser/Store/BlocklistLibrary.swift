@@ -591,9 +591,15 @@ final class BlocklistLibrary {
             let response = await fetch(
                 list.url, ifNoneMatch: etag, ifModifiedSince: modified, maxBytes: BlocklistRefresh.maxListBytes,
                 isCustom: list.kind == .custom)
-            let (fetchState, result) = BlocklistRefresh.apply(
-                response, to: state.fetchStates[list.id], cachedDigest: cached.map(RuleListIdentifier.sha256),
-                now: Date())
+            // Off the main actor: `apply` reads the whole text (its rules, its header), a few
+            // hundred milliseconds for a list of megabytes. On the main actor that held up the
+            // remote's presses on the first launch, when every list is new: a held Select acted as
+            // a click (docs/bugs/2026-11-16-first-launch-hold-acts-as-click.md).
+            let prior = state.fetchStates[list.id]
+            let (fetchState, result) = await Task.detached(priority: .utility) {
+                BlocklistRefresh.apply(
+                    response, to: prior, cachedDigest: cached.map(RuleListIdentifier.sha256), now: Date())
+            }.value
             state.fetchStates[list.id] = fetchState
             Diagnostics.log(
                 .storage, "Block list \(list.id): \(Self.describe(result)) in \(Self.seconds(clock.now - start)) s")
