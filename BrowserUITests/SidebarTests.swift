@@ -98,12 +98,15 @@ nonisolated final class SidebarTests: XCTestCase {
         let ringed = ring.label
         openSidebar(app)
         expectFocus(app, on: "sidebar.tab", "the current tab's row")
-        // Moving in the sidebar, past its last row too, leaves the page's highlight alone.
-        for button in [XCUIRemote.Button.down, .down, .down, .down, .up, .up, .up] {
-            XCUIRemote.shared.press(button)
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        expectFocus(app, on: "sidebar.tab", "the tab row again")
+        // Moving in the sidebar, past its last row too, leaves the page's highlight alone. Down to
+        // the last row and once past it, then Up back to the tab row, by what has focus: a fixed
+        // count of presses ended on Bookmarks once Save for Later added a fourth pinned row
+        // (docs/bugs/2026-11-16-ui-sidebar-right-test-counts-pinned-rows.md).
+        moveFocus(app, .down, toAnyOf: ["sidebar.settings"])
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 0.4)
+        expectFocus(app, on: "sidebar.settings", "the last row after a Down past it")
+        moveFocus(app, .up, toAnyOf: ["sidebar.tab"])
         XCUIRemote.shared.press(.right)
         expectFocus(app, on: Self.surface, "the page after Right from a tab row")
         XCTAssertEqual(ring.label, ringed, "the highlight moved while the sidebar was open")
