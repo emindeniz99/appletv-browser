@@ -22,8 +22,14 @@ GitHub and the Internet Archive.
 
 ## The recommendation
 
-Dark Reader's dynamic theme is not the best candidate, so nothing is built
-until the owner chooses.
+**Decided (owner, 2026-11-16): the colour filter, with today's inversion
+from document start where WebKit has no filter; no Dark Reader.** Built on
+`feat/dark-reader` ([`engine.md`](../engine.md#dark-pages)). With the
+browser's default colours in place, BBC News's logo (black blocks, white
+letters) turns light with dark letters and reads, where the spike below drew
+it dark on dark.
+
+As handed to the owner, before the decision:
 
 1. **WebKit's colour filter**, the way Apple Mail darkens light mail:
    `:root{-apple-color-filter: apple-invert-lightness() contrast(1.25)}` from

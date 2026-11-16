@@ -53,7 +53,8 @@ Only a class that passes adopts its protocol.
   default store, whose site storage does not survive a relaunch on the TV),
   `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
-  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails),
+  scripts in frames), `WKWebViewConfiguration`'s `_setColorFilterEnabled:`
+  (Dark Pages inverts pages instead of filtering their colours), `WKSnapshotConfiguration` (no tab thumbnails),
   `WKPreferences` and the configuration's `preferences` (the reading
   script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
@@ -104,6 +105,7 @@ with the selector spelled out:
 | `WebKitHTTPCookieStore` | `WKHTTPCookieStore` | the tab's cookies for the native video player |
 | `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame; named worlds for userscripts and extensions |
 | `WebKitURLSchemeHandlers`, `WebKitURLSchemeTask`, `WebKitURLSchemeHandler` | `WKWebViewConfiguration`'s `setURLSchemeHandler:forURLScheme:`, `WKURLSchemeTaskImpl` (`WKURLSchemeTask`), `WKURLSchemeHandler` | extensions' `wbext:` files |
+| `WebKitColorFilterSwitch` | `WKWebViewConfiguration`'s `_setColorFilterEnabled:` (private) | Dark Pages' colour filter |
 | `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block lists |
 | `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
 | `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
@@ -382,8 +384,9 @@ the page's DOM but not its JavaScript, so a page cannot replace
 writes into. A WebKit without content worlds runs them in the page world.
 On tvOS 27 they, the hover test and Snap to Links run in the pointer world
 instead, which shares the page's DOM the same way and reaches closed shadow
-roots ([What the pointer reaches](#what-the-pointer-reaches)). Find, zoom,
-Dark Pages and the video scripts stay in the page world.
+roots ([What the pointer reaches](#what-the-pointer-reaches)). Dark Pages'
+script runs in the client world too; zoom and the video scripts stay in the
+page world.
 
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
@@ -2222,10 +2225,51 @@ History and Settings pinned at the bottom.
 
 ### Dark Pages
 
-Dark Pages inverts a light page so it reads light on dark, and inverts
-pictures and video back; a page already dark is left alone
-(`PageScripts.darkPages`, `BrowserTab.applyDarkPages`). It has three
-values (`DarkPages` in BrowserCore; owner, 2026-11-15):
+Dark Pages darkens a light page with WebKit's colour filter, the way Apple
+Mail darkens light mail (`DarkPagesStyle` in BrowserCore; chosen on
+2026-11-16 over Dark Reader's dynamic theme and today's inversion, compared
+in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md)):
+
+- **The filter.** `-apple-color-filter: apple-invert-lightness()
+  contrast(1.25)` on the root: WebKit inverts the lightness of every CSS
+  colour as it paints and keeps its hue, so white becomes `#202020` and
+  black text light, while pictures, video and canvases are painted as they
+  are. WebKit parses the property only in a web view made with the private
+  `-[WKWebViewConfiguration _setColorFilterEnabled:]` on
+  (`WebKitColorFilterSwitch`), which every tab's web view gets; on tvOS
+  27.2 `WKPreferences`' own switch is not enough.
+- **Out of the page's reach.** The rule is a WebKit user style sheet
+  (`_WKUserStyleSheet`, as the sites' rules are; [Hide an
+  Element](#hide-an-element)) at the user level, in no element of the page.
+  A second one, at the author level and with no specificity, gives the
+  root a white background, black text and blue links where the page sets
+  none: the filter leaves system colours alone, so the canvas's own white
+  stayed white under light text (BBC News did).
+- **Which page.** Both apply only while the root carries
+  `data-wb-dark="on"`. A script in the browser's isolated world sets it
+  from document start on a page Dark Pages darkens (`PageAddOns`), so the
+  page is never drawn light first; when the document is parsed it tests the
+  page as before (a body or root background darker than 40% luminance) and
+  turns it to `own` for a page dark by itself, which is then left alone.
+  `BrowserTab.applyDarkPages` sets or removes it on the page on screen,
+  with no reload. The page can see the attribute, and so learn that Dark
+  Pages is on, but not the rule; and since every web view parses
+  `-apple-color-filter`, a page can tell this browser from Safari with
+  `CSS.supports`.
+- **Left alone.** Reader (a root showing `wb-reader`) draws its own
+  colours; the find highlight keeps its own (`-apple-color-filter: none`).
+  Frames keep their colours, like pictures: only the main frame is
+  darkened, as before. A dark logo drawn as a picture stays dark.
+- **Without the filter** (a WebKit without the switch or user style
+  sheets, or `-WBTestNoColorFilter`): the old inversion, from document
+  start, in a `style` element of the page gated by the same attribute.
+  Pictures, media, frames, inline styles with a picture (the `background:`
+  shorthand too) and the find highlight are inverted back, also inside
+  open shadow roots (a sweep at `DOMContentLoaded`, at the load and 1, 3
+  and 6 s after it); a picture from a style sheet cannot be told apart and
+  comes out as a negative.
+
+It has three values (`DarkPages` in BrowserCore; owner, 2026-11-15):
 
 - **Off** and **On**, as before.
 - **Automatic**: the page is dark while the app is drawn Dark and normal
