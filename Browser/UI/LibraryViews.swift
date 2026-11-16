@@ -384,7 +384,8 @@ struct BookmarksView: View {
     var body: some View {
         PanelContainer(title: "Bookmarks", dismiss: dismiss) {
             if library.bookmarks.isEmpty {
-                emptyState(icon: "star", text: "Press Play/Pause on any page and choose Favorite to save it here.")
+                emptyState(
+                    icon: "book", title: "No Bookmarks", text: "Choose Add Bookmark in Share to keep a page here.")
             } else {
                 ScrollView {
                     // Favorites, the bookmarks the start page shows, in a section of their own rather
@@ -530,10 +531,10 @@ struct SavedForLaterView: View {
         .overlay {
             if library.savedPages.pages.isEmpty {
                 emptyState(
-                    icon: "eyeglasses",
+                    icon: "eyeglasses", title: "No Saved Pages",
                     text: "Choose Save for Later in Share to keep a page here to read or watch later.")
             } else if shown.isEmpty {
-                emptyState(icon: "eyeglasses", text: "You have read every page you saved.")
+                emptyState(icon: "eyeglasses", title: "No Unread Pages", text: "You have read every page you saved.")
             }
         }
     }
@@ -651,7 +652,7 @@ struct HistoryView: View {
         }
         .overlay {
             if entries.isEmpty {
-                emptyState(icon: "clock", text: "Pages you visit will appear here.")
+                emptyState(icon: "clock", title: "No History", text: "Pages you visit will appear here.")
             }
         }
         .onAppear(perform: reload)
@@ -710,12 +711,21 @@ struct HistoryView: View {
     }
 }
 
+/// A screen with nothing to list, centred on the screen: a symbol, a title that says what is
+/// missing and a description that says how it fills, as the system's own empty screens have
+/// (`ContentUnavailableView`, drawn here with the tokens' colours). The title is Title 3, as the
+/// error screen's; the description is Subtitle 1 (DESIGN.md, Typography: Headline at Regular).
 @ViewBuilder
-func emptyState(icon: String, text: LocalizedStringKey) -> some View {
-    VStack(spacing: 26) {
+func emptyState(icon: String, title: LocalizedStringKey, text: LocalizedStringKey) -> some View {
+    VStack(spacing: SpacingToken.lg.value) {
         Spacer()
         Image(systemName: icon).font(.title).imageScale(.large).foregroundStyle(Theme.color(.secondary))
-        Text(text).font(.callout).foregroundStyle(Theme.color(.secondary)).multilineTextAlignment(.center)
+            .accessibilityHidden(true)
+        Text(title).font(.title3).foregroundStyle(Theme.color(.primary)).multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+        Text(text).font(.headline.weight(.regular)).foregroundStyle(Theme.color(.secondary))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: SpacingToken.listColumn.value)
         Spacer()
     }
     .frame(maxWidth: .infinity)

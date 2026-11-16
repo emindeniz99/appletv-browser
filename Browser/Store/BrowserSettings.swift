@@ -831,17 +831,6 @@ extension ReaderTheme {
         case .dark: String(localized: "Dark")
         }
     }
-
-    /// Automatic's symbol is the half-filled circle tvOS draws for Appearance's Automatic, as Dark's is.
-    var systemImage: String {
-        switch self {
-        case .automatic: "circle.lefthalf.filled"
-        case .light: "sun.max"
-        case .sepia: "book"
-        case .grey: "cloud"
-        case .dark: "moon.fill"
-        }
-    }
 }
 
 extension TabSwitchMedia {

@@ -1672,9 +1672,10 @@ pushes it in the navigation too (Restore's PIN pad): a
 `navigationDestination` inside a Form's section made the whole section
 one cell.
 
-A choice row (Search Engine, Cursor Speed, Default Page Zoom and the
-others) shows its value between ‹ › while it has focus: Left and Right
-step it in place, one choice per press, stopping at the first and the
+A choice row (Search Engine, Pointer Speed, Default Page Zoom and the
+others) shows its value and the system's chevron (the ‹ › it showed round
+the value while focused went on 2026-11-16: two signs on one row). Left
+and Right step it in place, one choice per press, stopping at the first and the
 last (`ChoiceStep`; the choices are often a scale, where wrapping from
 Very Fast to Slow would surprise). Select still opens the list. The Form
 takes the move command, not the row, so the focused row hands the Form
