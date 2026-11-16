@@ -270,6 +270,21 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertEqual(path, [top], "Left from the toolbar did not enter the top row on its selected part")
     }
 
+    /// Up from New Private Tab enters the switch on its selected segment, Private, as tvOS enters a
+    /// segmented control: it landed on Tabs, where a stray Select switched sides (focus audit,
+    /// 2026-11-16). The sidebar opens on the Private side, on the current private tab's row, so
+    /// focus has not been on the switch: a segment it was on before is the one tvOS goes back to.
+    @MainActor
+    func testUpFromNewPrivateTabLandsOnTheSelectedSegment() {
+        let app = launch(tabs: 2, arguments: ["-WBTestPrivate", "YES"])
+        openSidebarFromStartPage(app)
+        XCTAssertTrue(app.buttons["sidebar.side.private"].isSelected, "the sidebar did not open on the Private side")
+        moveFocus(app, .up, toAnyOf: ["sidebar.newTab"])
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        expectFocus(app, on: "sidebar.side.private", "the selected segment after Up from New Private Tab")
+    }
+
     /// Back drops a carried row where it is now, as Select does, and the sidebar stays: Back while
     /// carrying keeps the item where it was carried, everywhere (owner, 2026-11-15). XCUIRemote
     /// cannot open the held menu, so `-WBTestMove sidebar` lifts the current tab's row, the last.

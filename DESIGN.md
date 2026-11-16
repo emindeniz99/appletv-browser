@@ -1016,7 +1016,9 @@ Top to bottom:
 1. The profile: its picture and name. Select opens the profile menu.
    Hidden until a second profile exists (owner, 2026-11-14).
 2. A segmented switch, "7 Tabs | Private 2": the same control as All
-   Tabs' header, built so tab groups can join it later.
+   Tabs' header, built so tab groups can join it later. Focus enters it
+   on the selected segment, from any side, as tvOS enters a segmented
+   control (focus audit, 2026-11-16).
 3. New Tab ("New Private Tab" on the Private side). It never scrolls
    away.
 4. The tab rows, scrolling.
