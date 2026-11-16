@@ -100,6 +100,12 @@ enum WebKitRuntime {
             className: "WKUserContentController", proto: WebKitUserScriptRemoval.self, isRequired: false,
             feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
         .init(
+            className: "_WKUserStyleSheet", proto: WebKitUserStyleSheet.self, isRequired: false,
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserStyleSheets.self, isRequired: false,
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+        .init(
             className: "WKWebViewConfiguration", proto: WebKitURLSchemeHandlers.self, isRequired: false,
             feature: "extensions (their files, background pages and web-accessible resources) and the PDF reader"),
         .init(
@@ -318,6 +324,14 @@ enum WebKitRuntime {
 
     /// Whether a web view's content controller can take the block list.
     static var canAttachRuleLists: Bool { passes("WKUserContentController", WebKitUserContentRuleLists.self) }
+
+    /// The user style sheet class, when a controller can also add and drop such sheets: what the
+    /// sites' hidden elements and CSS need (`PageStyleSheet`). Nil on a WebKit without them; the
+    /// rules then do not apply, rather than going into the page's DOM, where the page reads them.
+    static var userStyleSheet: WebKitUserStyleSheet.Type? {
+        guard passes("WKUserContentController", WebKitUserStyleSheets.self) else { return nil }
+        return webKitClass("_WKUserStyleSheet", adopting: WebKitUserStyleSheet.self) as? WebKitUserStyleSheet.Type
+    }
 
     /// Whether a controller can drop its user scripts, so each page can get its own.
     static var canReplaceUserScripts: Bool { passes("WKUserContentController", WebKitUserScriptRemoval.self) }
@@ -753,6 +767,27 @@ enum WebKitRuntime {
     @objc(didReceiveData:) func didReceive(_ data: Data)
     @objc(didFinish) func didFinish()
     @objc(didFailWithError:) func didFailWithError(_ error: any Error)
+}
+
+/// `_WKUserStyleSheet`, private WebKit API (_WKUserStyleSheet.h in WebKit's open source): a style
+/// sheet WebKit applies to the documents whose address matches one of the include patterns, in no
+/// element of the page (`PageStyleSheet`). `level` is `_WKUserStyleLevel`: 0 user, 1 author. A nil
+/// web view applies it in every web view of the controller; a nil world is the page world, which
+/// for a style sheet only groups it. The selector was found in the tvOS 27.2 simulator's WebKit.
+@objc protocol WebKitUserStyleSheet: NSObjectProtocol {
+    // The selector is one token, longer than a line.
+    // swift-format-ignore
+    @objc(initWithSource:forWKWebView:forMainFrameOnly:includeMatchPatternStrings:excludeMatchPatternStrings:baseURL:level:contentWorld:)
+    init(
+        source: String, webView: AnyObject?, forMainFrameOnly: Bool, includeMatchPatternStrings: [String]?,
+        excludeMatchPatternStrings: [String]?, baseURL: URL?, level: Int, contentWorld: WebKitContentWorld?)
+}
+
+/// `WKUserContentController`'s user style sheets (WKUserContentControllerPrivate.h), checked on
+/// their own. WebKit applies an added or removed sheet to the pages already open, at once.
+@objc protocol WebKitUserStyleSheets: NSObjectProtocol {
+    @objc(_addUserStyleSheet:) func addUserStyleSheet(_ userStyleSheet: WebKitUserStyleSheet)
+    @objc(_removeAllUserStyleSheets) func removeAllUserStyleSheets()
 }
 
 /// `WKUserContentController`'s `removeAllUserScripts` (WKUserContentController.h), checked on its

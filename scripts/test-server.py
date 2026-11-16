@@ -1337,13 +1337,13 @@ def picker_attack(handler, query):
     # page did not send itself). With ?nav=1 the page starts a load of /picker-attack/hang on the
     # server's other name as soon as the outline shows, so the tab's address is another site's
     # while this document is still under the picker.
-    # The report also says what the page can do to the site's rules (SiteRulesIsolationTests seed
-    # `127.0.0.1##div#plain` and CSS for #styled): `leak` (a style sheet in the DOM, in
+    # The report also says what the page can do to the site's rules (PageIsolationTests seed
+    # `#plain` hidden and CSS for #styled): `leak` (a style sheet in the DOM, in
     # document.styleSheets or adoptedStyleSheets holds `#plain`), `plain` (#plain's computed
-    # display), `styled` (#styled's computed colour). With ?undo=1 the page then removes every
-    # style element and adopted sheet and sets `display: block !important` on #plain, and reports
-    # again with `undone=1`. Every report also goes to /picker-attack/report; GET
-    # /picker-attack/state lists them, ?reset=1 empties the list.
+    # display), `styled` (#styled's computed colour), both reported again when they change. With
+    # ?undo=1 the page then removes every style element and adopted sheet and sets
+    # `display: block !important` on #plain, and reports again with `undone=1`. Every report also
+    # goes to /picker-attack/report; GET /picker-attack/state lists them, ?reset=1 empties it.
     port = handler.server.server_port
     hang = f"//{other_host(handler)}:{port}/picker-attack/hang"
     undo = query.get("undo", [""])[0] == "1"
@@ -1432,6 +1432,11 @@ def picker_attack(handler, query):
         + (f" if (boxes && !left) {{ left = true; location.href = '{hang}'; }}" if query.get("nav", [""])[0] == "1" else "")
         + "}).observe(document.documentElement, {childList: true, subtree: true, attributes: true});"
         "setTimeout(report, 300);"
+        # A change of the site's rules restyles the page without touching its DOM: watch #plain.
+        "var lastLook = null;"
+        "setInterval(function () { var look = getComputedStyle(document.getElementById('plain')).display + ' '"
+        " + getComputedStyle(document.getElementById('styled')).color;"
+        " if (lastLook !== null && look !== lastLook) { report(); } lastLook = look; }, 300);"
         "</script>",
     )
 

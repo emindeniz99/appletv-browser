@@ -21,6 +21,7 @@
 //  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only.
 //
 
+import BrowserRemote
 import XCTest
 
 nonisolated final class PageIsolationTests: XCTestCase {
@@ -34,20 +35,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
     func testThePageCannotReadOrUndoItsSiteRules() throws {
         XCTAssertNotNil(reports("picker-attack", reset: true), "No test server answers at \(server)")
         let host = try XCTUnwrap(URL(string: server)?.host())
-        let rules = [
-            "rules": [
-                ["id": UUID().uuidString, "site": host, "kind": "hide", "text": "#plain"],
-                [
-                    "id": UUID().uuidString, "site": host, "kind": "css",
-                    "text": "#styled { color: rgb(1, 2, 3) !important; }",
-                ],
-            ]
-        ]
-        let data = try JSONSerialization.data(withJSONObject: rules)
-        // UserDefaults reads `<hex>` in the argument domain as data, as the app stores the rules.
-        launch(
-            page: "/picker-attack?undo=1",
-            extra: ["-addOns.siteRules", "<" + data.map { String(format: "%02x", $0) }.joined() + ">"])
+        launch(page: "/picker-attack?undo=1", extra: try seededRules(host: host))
 
         let undone = waitForReport("picker-attack") { $0["undone"] == "1" }
         let all = reports("picker-attack") ?? []
@@ -63,6 +51,46 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(after["plain"], "none", "the page showed its hidden element again: \(after)")
         XCTAssertEqual(after["styled"], "rgb(1, 2, 3)", "the page removed the site's CSS: \(after)")
         XCTAssertEqual(after["leak"], "0", "\(after)")
+    }
+
+    /// The rules reach an open page as soon as they change, with no script in the page: Unhide
+    /// All on the phone shows `#plain` again on the page already open, saving the site's CSS
+    /// empty takes its colour off `#styled`, and saving new CSS gives it another.
+    @MainActor
+    func testAChangeFromThePhoneReachesTheOpenPageAtOnce() async throws {
+        XCTAssertNotNil(reports("picker-attack", reset: true), "No test server answers at \(server)")
+        let host = try XCTUnwrap(URL(string: server)?.host())
+        let secret = RemotePairing.generate()
+        let app = launch(
+            page: "/picker-attack",
+            extra: try seededRules(host: host) + ["-WBPhoneRemoteSecret", Base64URL.encode(secret.secret)]
+                + PhoneClient.portArguments)
+        let surface = app.descendants(matching: .any)["browser.surface"].firstMatch
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: surface, timeout: 10), "the page did not open")
+        let hidden = waitForReport("picker-attack") { $0["plain"] == "none" && $0["styled"] == "rgb(1, 2, 3)" }
+        XCTAssertNotNil(hidden, "the rules did not apply: \(reports("picker-attack") ?? [])")
+        var phone: PhoneClient?
+        for _ in 0..<10 where phone == nil {
+            phone = await PhoneClient.connect(secret)
+            if phone == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        let client = try XCTUnwrap(phone, "the test phone could not connect")
+        defer { client.close() }
+        await client.send(["t": "addons", "op": "unhide", "site": host, "all": true])
+        let unhidden = await client.next("notice", timeout: 10)
+        XCTAssertEqual(unhidden?["code"] as? String, "unhidden", "Unhide All: \(unhidden ?? [:])")
+        await client.send(["t": "addons", "op": "css", "site": host, "css": ""])
+        let removed = await client.next("notice", timeout: 10)
+        XCTAssertEqual(removed?["code"] as? String, "site-css-removed", "the empty CSS: \(removed ?? [:])")
+        let shown = waitForReport("picker-attack") { $0["plain"] == "block" && $0["styled"] != "rgb(1, 2, 3)" }
+        XCTAssertNotNil(shown, "the open page kept the old rules: \(reports("picker-attack") ?? [])")
+        // A new rule reaches the open page the same way (the picker's Hide goes this path too).
+        await client.send(["t": "addons", "op": "css", "site": host, "css": "#styled { color: rgb(4, 5, 6) !important; }"])
+        let saved = await client.next("notice", timeout: 10)
+        XCTAssertEqual(saved?["code"] as? String, "site-css-saved", "the new CSS: \(saved ?? [:])")
+        let restyled = waitForReport("picker-attack") { $0["styled"] == "rgb(4, 5, 6)" }
+        XCTAssertNotNil(restyled, "the open page did not take the new CSS: \(reports("picker-attack") ?? [])")
+        XCTAssertTrue((reports("picker-attack") ?? []).allSatisfy { $0["leak"] == "0" && $0["rules"] == "0" })
     }
 
     /// While the search screen is open over a page, the page sees nothing of what is typed.
@@ -84,6 +112,23 @@ nonisolated final class PageIsolationTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Launch arguments that give `host` the rules the attack page looks for: `#plain` hidden and
+    /// a colour for `#styled`. UserDefaults reads `<hex>` in the argument domain as data, as the
+    /// app stores the rules.
+    private func seededRules(host: String) throws -> [String] {
+        let rules = [
+            "rules": [
+                ["id": UUID().uuidString, "site": host, "kind": "hide", "text": "#plain"],
+                [
+                    "id": UUID().uuidString, "site": host, "kind": "css",
+                    "text": "#styled { color: rgb(1, 2, 3) !important; }",
+                ],
+            ]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: rules)
+        return ["-addOns.siteRules", "<" + data.map { String(format: "%02x", $0) }.joined() + ">"]
+    }
 
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"

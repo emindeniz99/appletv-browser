@@ -4967,8 +4967,8 @@ final class BrowserViewController: UIViewController {
             SiteStyleRule(site: site, kind: .hide, text: selection.selector), isPrivate: tab.isPrivate)
         {
         case .added, .exists:
+            // The page's style sheets follow the rule at once (`BrowserWebView.applyStyleSheets`).
             stopElementPicker(in: tab)
-            Task { _ = await tab.evaluatePicker(ElementPicker.hideNow(selection.selector)) }
             toast.show(String(localized: "Hidden on \(site)"))
         case .full:
             toast.show(
