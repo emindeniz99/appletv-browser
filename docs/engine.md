@@ -4508,17 +4508,16 @@ own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
-- The transport bar has Skip Back 10 Seconds and Skip Forward 10 Seconds
-  (C12), two `transportBarCustomMenuItems` actions after Subtitles and
-  Subtitle Delay (so Up from the progress bar still lands on Subtitles),
-  which AVKit draws as its own buttons. tvOS 27.2's SDK has no visible skip
-  control to switch on: `skippingBehavior` (`.default` or `.skipItem`)
-  and `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what a
-  click on the clickpad's edge does and its indicator, and AVKit already
-  skips 10 s on those clicks. The buttons seek exactly (zero tolerance, as
-  the phone's seek) within `MediaSeek`'s rule, and are added once the item
-  is ready only when it can seek: a live stream with no seekable range gets
-  none.
+- The transport bar has no skip buttons of ours. AVKit already skips
+  10 s on a click on the clickpad's left or right edge; tvOS 27.2's SDK has
+  no visible skip control to switch on (`skippingBehavior` and
+  `isSkipForwardEnabled`/`isSkipBackwardEnabled` change only what those
+  clicks do and their indicator). Skip Back and Skip Forward 10 Seconds
+  were two `transportBarCustomMenuItems` actions from 2026-11-15 (C12)
+  until the owner had them removed on 2026-11-16: the edge click does the
+  same, and Apple's TV app has no such buttons. The phone remote's skip
+  still seeks exactly (zero tolerance) within `MediaSeek`'s rule
+  (`NativeVideoPlayer.skip(by:)`).
 - When AVPlayer cannot play the video (the item fails, or fails to play
   to the end), the player shows "Can't Play This Video" with the error's
   own description and the video's host; OK closes the player. A failure

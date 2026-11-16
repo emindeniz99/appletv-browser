@@ -34,7 +34,7 @@ Once per clone: the String Catalog merge driver
   docs lint (`lint:docs`).
 - `mise run bugs [-- --open]`, `mise run roadmap [-- done|candidates]`: the
   bugs, and the finished roadmap items and candidates, one file each.
-- `mise run test`: every package test, through `devlock run native-tests`;
+- `mise run test`: every package test, under the `native-tests` lock;
   `mise run test:only -- <Suite>` runs only the matching ones.
 - `mise run build:sim -- <udid>`: the Debug build for one simulator.
 - `mise run ui:only -- --sim <udid> <Class>[/<test>]`: only those UI tests,
@@ -43,6 +43,8 @@ Once per clone: the String Catalog merge driver
   simulator pool.
 - `mise run full-check`: the milestone check, everything but the TV
   ([Iterating](#iterating)).
+- `mise run fresh-clone-check`: a new clone, with devlock hidden, installs,
+  lints, tests and builds ([`testing.md`](docs/testing.md#the-fresh-clone-check)).
 - `mise run gate -- <branch> [--install] [--e2e]`: the only way a branch
   reaches main; merges, then lints, builds and tests before it pushes
   (`--e2e`: also the phone remote's quick tier, for remote and profile work).
@@ -127,8 +129,13 @@ merge gate and in the milestone check. Commands and timings:
 - **The Apple TV belongs to someone.** Test in a private tab unless the check
   needs a normal one. Never close or change their tabs or settings; put back
   any setting a test changed; remove what a test left on the start page.
-- **One user of the TV at a time.** On a machine with the `devlock` tool,
-  every TV step runs inside `devlock run appletv "<reason>" <ttl> -- <cmd>`
+- **Locks go through `scripts/lock.sh run <name> "<reason>" <ttl> -- <cmd>`**,
+  never a bare `devlock run` (`lint:devlock`). On a machine with devlock,
+  such as the owner's Mac, it is `devlock run` and waits for the lock;
+  without devlock it runs the command with no lock
+  ([`testing.md`](docs/testing.md#locks)).
+- **One user of the TV at a time.** On a machine with devlock, every TV
+  step runs inside `scripts/lock.sh run appletv "<reason>" <ttl> -- <cmd>`
   (it waits for the device); a bare `devlock acquire` whose result is not
   checked once let a test run while the owner was using the TV.
 - **When the owner holds the TV** (lock reason "owner is using the TV"),
@@ -146,9 +153,12 @@ merge gate and in the milestone check. Commands and timings:
   `DEVLOCK_TOKEN=<your-task> mise run sim -- claim tv "<reason>"` prints the
   UDID; `mise run sim -- release <udid>` when done. Use only the simulator
   you claimed; never touch another one, claimed or not. Create one of your
-  own only when the pool has no such device, and delete it when done.
-- **Native tests:** only through `devlock run native-tests`, which holds
-  runs to the machine's limit (`devlock limit`, set by the owner).
+  own only when the pool has no such device, and delete it when done. The
+  pool needs devlock; without it, pass your own simulator's UDID to
+  `build:sim` and `ui:only`.
+- **Native tests:** only under the `native-tests` lock (`mise run test`,
+  `test:only` and `ui:only` take it). With devlock it holds runs to the
+  machine's limit (`devlock limit`, set by the owner).
   After a run that timed out, kill the test host (`pkill -x xctest`); a hang
   is a finding, not a reason to rerun.
 

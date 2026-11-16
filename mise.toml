@@ -16,8 +16,8 @@ UV_PYTHON_DOWNLOADS = "never"
 # The package tests build into $WB_WORK_ROOT/swiftpm/<checkout folder>, which test and test:only
 # share; a later --scratch-path in the extra arguments wins (the merge gate passes its own).
 [tasks.test]
-description = "BrowserCore package tests on the Mac, under the native-tests lock (extra arguments go to swift test)"
-run = "devlock run native-tests \"BrowserCore package tests ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\""
+description = "BrowserCore package tests on the Mac, under the native-tests lock, scripts/lock.sh (extra arguments go to swift test)"
+run = "scripts/lock.sh run native-tests \"BrowserCore package tests ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\""
 
 [tasks."build:tools"]
 description = "Compile the Swift tools in scripts/blocklists (blocklist-builder, rule-dump), which neither the app build nor the package tests compile"
@@ -25,7 +25,7 @@ run = "swift build --package-path scripts/blocklists --scratch-path \"${WB_WORK_
 
 [tasks."test:only"]
 description = "Only the BrowserCore tests whose name matches: mise run test:only -- <Suite, test or regex> (native-tests lock)"
-run = "devlock run native-tests \"BrowserCore tests matching a filter ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\" --filter"
+run = "scripts/lock.sh run native-tests \"BrowserCore tests matching a filter ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\" --filter"
 
 [tasks."build:sim"]
 description = "The build to iterate with: Debug for one simulator, through the compile cache: mise run build:sim -- <sim-udid> (scripts/sim/build.sh)"
@@ -43,9 +43,13 @@ run = "bun scripts/sim/pool.mts"
 description = "The milestone check: lint, every package test, the UI test classes, e2e and e2e-secure in a pool simulator (scripts/full-check.sh)"
 run = "scripts/full-check.sh"
 
+[tasks.fresh-clone-check]
+description = "Clone HEAD into the work folder and, with devlock hidden, install, fetch the block lists and PDF.js, lint, test and build Debug for the simulator (scripts/fresh-clone-check.sh; -- --keep keeps the clone)"
+run = "scripts/fresh-clone-check.sh"
+
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:launch-flags", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:launch-flags", "lint:devlock", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -54,6 +58,10 @@ run = "xcrun swift-format lint --strict --recursive Browser TopShelf Packages sc
 [tasks."lint:launch-flags"]
 description = "Testing flags read only from the launch arguments, and each one listed in docs/testing.md, Launch flags in Release builds (scripts/lint/launch-flags.py)"
 run = "python -I scripts/lint/launch-flags.py"
+
+[tasks."lint:devlock"]
+description = "Every lock goes through scripts/lock.sh, which runs without devlock too: no direct call of it elsewhere (scripts/lint/devlock-run.py)"
+run = "python -I scripts/lint/devlock-run.py"
 
 [tasks."lint:concurrency"]
 description = "Code that can stop the app (scripts/lint/concurrency-callbacks.py)"
@@ -164,20 +172,20 @@ run = "/usr/bin/python3 scripts/test-server.py"
 description = "Agent access: read the screen as text and press controls (docs/testing.md)"
 run = "bun scripts/remote/wb.mts"
 
-# The e2e runs take the devlock "remote-e2e" one at a time: simulators share the Mac's loopback, and a
+# The e2e runs take the "remote-e2e" lock (scripts/lock.sh) one at a time: simulators share the Mac's loopback, and a
 # run that looks for its app on ports 47801-47803 counts as failed pairings on another run's app,
 # which then locks it out (docs/testing.md#phone-remote).
 [tasks.e2e]
-description = "The phone remote's end-to-end checks against the running app (devlock remote-e2e)"
-run = "devlock run remote-e2e 'phone remote e2e' 900 -- bun scripts/remote/e2e.mts"
+description = "The phone remote's end-to-end checks against the running app (remote-e2e lock, scripts/lock.sh)"
+run = "scripts/lock.sh run remote-e2e 'phone remote e2e' 900 -- bun scripts/remote/e2e.mts"
 
 [tasks.e2e-secure]
-description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket (devlock remote-e2e)"
-run = "devlock run remote-e2e 'phone remote e2e-secure' 900 -- bun scripts/remote/e2e-secure.mts"
+description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket (remote-e2e lock, scripts/lock.sh)"
+run = "scripts/lock.sh run remote-e2e 'phone remote e2e-secure' 900 -- bun scripts/remote/e2e-secure.mts"
 
 [tasks."e2e:quick"]
-description = "The core paths of e2e and e2e-secure in a simulator, about a minute (devlock remote-e2e)"
-run = "devlock run remote-e2e 'phone remote e2e, quick tier' 600 -- scripts/remote/e2e-quick.sh"
+description = "The core paths of e2e and e2e-secure in a simulator, about a minute (remote-e2e lock, scripts/lock.sh)"
+run = "scripts/lock.sh run remote-e2e 'phone remote e2e, quick tier' 600 -- scripts/remote/e2e-quick.sh"
 
 [tasks.monkey]
 description = "The monkey test in a simulator (docs/testing.md, Monkey test)"
@@ -222,7 +230,7 @@ run = "uv run --locked --script scripts/device/owner-hold.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/lock.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

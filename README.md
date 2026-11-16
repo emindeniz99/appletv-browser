@@ -77,6 +77,14 @@ membership, the App Group and iCloud) with your team. The project uses
 synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`, so
 a file added to one of them is in the build without editing the project.
 
+Nothing here needs devlock. The scripts and `mise run` tasks take their
+locks (one build at a time, a limit on test runs) through `scripts/lock.sh`.
+devlock (link once published) is recommended for a Mac that runs several
+builds or agents at once, and optional otherwise; without it, the scripts
+run without locks. `mise run fresh-clone-check` checks that a new clone
+installs, lints, tests and builds this way
+([`docs/testing.md`](docs/testing.md#locks)).
+
 Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
@@ -145,7 +153,7 @@ Logic that needs no UIKit lives in the local package `Packages/BrowserCore`,
 and its Swift Testing tests run on the Mac:
 
 ```bash
-mise run test        # swift test --package-path Packages/BrowserCore, under devlock's native-tests lock
+mise run test        # swift test --package-path Packages/BrowserCore, under the native-tests lock
 ```
 
 They also run in a tvOS simulator: from `Packages/BrowserCore`, run

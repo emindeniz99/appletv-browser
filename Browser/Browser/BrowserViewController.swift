@@ -1455,8 +1455,8 @@ final class BrowserViewController: UIViewController {
         case .addBookmark: String(localized: "Add Bookmark")
         case .saveForLater: String(localized: "Save for Later")
         case .removeFromSaveForLater: String(localized: "Remove from Save for Later")
-        case .sendToPhone: String(localized: "Send to Phone")
-        case .qrCode: String(localized: "QR Code")
+        case .share:
+            String(localized: "Share…", comment: "The link menu's row that opens the Share menu for the link")
         case .usePointerMode(.smartFocus):
             String(
                 localized: "Use Smart Focus", comment: "The link menu's row that switches this page back to smart focus"
@@ -1489,20 +1489,24 @@ final class BrowserViewController: UIViewController {
         case .removeFromSaveForLater:
             library.removeFromSaved(link.url)
             toast.show(String(localized: "Removed from Save for Later"))
-        case .sendToPhone:
-            SendToPhone.send(link, from: tab, in: self)
-        case .qrCode:
-            // As Share's QR Code: drawn on the TV, nothing sent or kept, a private tab's included.
-            guard let address = PageQRCode.payload(for: link.url), let code = PageQRCode.image(for: address) else {
-                return toast.show(String(localized: "This page has no address to share"))
-            }
-            presentPanel(
-                PageQRCodeView(
-                    address: address, code: code, isPrivate: tab.isPrivate,
-                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
+        case .share:
+            presentShareMenu(for: link)
         case .usePointerMode(let target):
             switchPage(tab, to: target)
         }
+    }
+
+    /// `url` as a QR code on screen: Share's QR Code, for the page or for a link from the link menu.
+    /// Allowed in a private tab too: the code holds only an address already on screen, drawn on the
+    /// TV, nothing sent or kept.
+    func presentQRCode(for url: URL?, in tab: BrowserTab) {
+        guard let address = PageQRCode.payload(for: url), let code = PageQRCode.image(for: address) else {
+            return toast.show(String(localized: "This page has no address to share"))
+        }
+        presentPanel(
+            PageQRCodeView(
+                address: address, code: code, isPrivate: tab.isPrivate,
+                dismiss: { [weak self] in self?.dismiss(animated: true) }))
     }
 
     /// Also what agent access's `key playpause` and the phone's Menu call (`AgentInspector`,
@@ -4132,15 +4136,7 @@ final class BrowserViewController: UIViewController {
         case .clearOverlays:
             clearOverlays(in: tab)
         case .showQRCode:
-            // Allowed in a private tab too: the code holds only the address already on screen.
-            guard let address = PageQRCode.payload(for: tab.url), let code = PageQRCode.image(for: address) else {
-                toast.show(String(localized: "This page has no address to share"))
-                return
-            }
-            presentPanel(
-                PageQRCodeView(
-                    address: address, code: code, isPrivate: tab.isPrivate,
-                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
+            presentQRCode(for: tab.url, in: tab)
         case .sendEnter:
             // A form Enter submits, and where it goes, is the user's (`RedirectGuard`).
             tab.noteUserNavigation()

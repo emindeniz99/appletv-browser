@@ -20,7 +20,7 @@
 # Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
 # (with --agent), WB_AGENT_REMOTE (the connection file; wb.mts's default otherwise), WB_WORK_ROOT
 # (the compile cache's folder, through scripts/xcodebuild.sh).
-# Hold the devlock "appletv" slot around it, and run the build under "xcode-build".
+# Hold the "appletv" lock around it, and run the build under "xcode-build" (scripts/lock.sh).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 udid=${WB_ATV_UDID:?Set WB_ATV_UDID to the Apple TV UDID}
