@@ -40,7 +40,7 @@
 // see each press land. Exit status 0 when every check passed.
 
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1151,8 +1151,16 @@ async function checkBackupRestore() {
   const big = await upload(large, 'large.json', 60000) as { ms: number; phase?: string };
   check('a large file goes in parts within the message rate and is read', big.phase === 'preview',
     `8 MB in ${(big.ms / 1000).toFixed(1)} s, ${(8 / (big.ms / 1000)).toFixed(2)} MB/s`);
+  // A userscript record with no code, switched on, its address and digest the file's own: the
+  // TV fetches such code again at a later launch, so the record must wait for the TV's Restored
+  // Add-ons question as code that came with the file does (docs/storage.md, Backup).
+  const heldID = randomUUID().toUpperCase();
+  const withHeld = JSON.parse(text);
+  withHeld.sections.addOns.userscripts.push({ files: {}, record: { id: heldID, name: 'e2e held', namespace: 'e2e.example',
+    version: '1', sourceURL: 'https://scripts.example/held.user.js', sha256: 'a'.repeat(64), bytes: 10, requires: [],
+    isEnabled: true, runsInPrivateTabs: false, isBuiltIn: false } });
   const mark = tvLog().length;
-  const preview = await upload(text, name) as { phase?: string };
+  const preview = await upload(JSON.stringify(withHeld), name) as { phase?: string };
   const listed = await page.run("return [...document.querySelectorAll('#restoreSections [data-section]')].map((row) => row.dataset.section);");
   check('the preview lists each section of the file, Merge chosen, and changes nothing on the TV yet',
     preview.phase === 'preview' && JSON.stringify(listed) === JSON.stringify(['settings', 'bookmarks', 'website', 'blockLists', 'addOns', 'tabs'])
@@ -1172,6 +1180,13 @@ async function checkBackupRestore() {
     `${tv.state?.favorites.length} favorites, ${tv.state?.tabs.length} tabs; ${since(mark).filter((l) => l.includes('backup')).join(' | ')}`);
   check('the phone that restored is still connected and unlocked',
     (await page.run(`return ${isOpen} && !document.getElementById('lockScreen');`)) === true);
+  const addOns = tv.next((m) => m.t === 'addons' && m.op === 'list', 8000);
+  tv.send({ t: 'addons', op: 'list' });
+  const scripts = ((await addOns) as { scripts?: { id: string; on: boolean }[] } | null)?.scripts ?? [];
+  const held = scripts.find((script) => script.id === heldID);
+  check('a restored userscript without its code is there switched off, waiting for the TV',
+    !!held && held.on === false, JSON.stringify(held ?? scripts.map((script) => script.id)));
+  if (held) tv.send({ t: 'addons', op: 'delete', kind: 'script', id: heldID });
   page.close();
   tv.close();
   launch('default');
