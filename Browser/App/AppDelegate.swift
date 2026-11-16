@@ -32,6 +32,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Before any store or suite is opened, the device's included: the stored data reaches this
         // build's format (docs/storage.md, Migrations).
         ProfileStorage.migrateStoredData()
+        // Before anything asks WebKit for a store or a web view, which launches its processes:
+        // each takes the website language when it starts, never later (`WebsiteLanguages.swift`).
+        LanguageSettings.applyAtLaunch()
         // Before any store is made: nothing of a deleted profile or of the probe is open yet.
         Profiles.shared.deletePending()
         ProfileStorage.removeOldLayout()

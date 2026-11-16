@@ -133,7 +133,8 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
             id: extensionID, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
             uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: Self.handlerName,
             replyName: ExtensionLibrary.shared.replyName(extensionID), isBackground: false,
-            isFirefoxBuild: loaded.manifest.isFirefoxBuild, isPrivateTab: false, isExtensionPage: true)
+            isFirefoxBuild: loaded.manifest.isFirefoxBuild, isPrivateTab: false, isExtensionPage: true,
+            acceptLanguages: LanguageSettings.shared.acceptLanguages)
         let controller = configuration.userContentController
         controller.addUserScript(
             userScriptClass.init(source: ExtensionRuntime.shim(context), injectionTime: 0, forMainFrameOnly: true))

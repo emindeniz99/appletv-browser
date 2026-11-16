@@ -88,7 +88,7 @@ import Testing
         screens: ["BrowserViewController", "PageMenuView"],
         page: .init(
             title: "Example", url: "https://example.com/", isPrivate: true, isStartPage: false, pointer: (960, 540),
-            mode: "cursor"),
+            mode: "normal"),
         elements: [
             Element(label: "TABS", traits: [.header, .staticText], frame: frame(10, 10)),
             Element(identifier: "toolbar.newTab", label: "New Tab", traits: [.button], frame: frame(200, 10)),
@@ -108,7 +108,7 @@ import Testing
     func text() {
         let lines = menu.text().split(separator: "\n").map(String.init)
         #expect(lines[0] == "screen: BrowserViewController > PageMenuView")
-        #expect(lines[1] == "page: \"Example\" https://example.com/ (private) pointer 960,540 mode cursor")
+        #expect(lines[1] == "page: \"Example\" https://example.com/ (private) pointer 960,540 mode normal")
         #expect(lines[2] == "focus: [toolbar.allTabs] button \"All Tabs\" @560,10 100x50")
         #expect(lines.contains("* [toolbar.allTabs] button \"All Tabs\" @560,10 100x50"))
         #expect(lines.contains("  [toolbar.back] button,disabled \"Back\" @320,11 100x50"), "frames are rounded")

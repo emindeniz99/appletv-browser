@@ -82,15 +82,19 @@ import Testing
         return [ProfilePaths(id: id).keepSuiteName(bundleID: bundle)]
     }
 
-    /// A format of a later build: today's 2, then `step` from 2 to 3.
+    /// This build's number, which the template and the made-up steps below start from.
+    private let today = StoreFormat.app.current
+
+    /// A format of a later build: today's steps, then `step` from today's number to the next.
     private func later(_ step: StoreStep) -> StoreFormat {
-        StoreFormat(current: 3, steps: StoreFormat.app.steps + [step])
+        StoreFormat(current: today + 1, steps: StoreFormat.app.steps + [step])
     }
 
     @Test("The app's format has a step for every number up to its current one")
     func appFormatIsWhole() {
         #expect(StoreFormat.app.isWhole)
-        #expect(!StoreFormat(current: 3, steps: StoreFormat.app.steps).isWhole, "2 to 3 would be missing")
+        #expect(
+            !StoreFormat(current: today + 1, steps: StoreFormat.app.steps).isWhole, "the next step would be missing")
     }
 
     @Test("The scopes are the device and each profile with a suite, by id; nothing else is taken for one")
@@ -129,7 +133,8 @@ import Testing
             place.access.setDomain(["segment": Data([1, 2, 3])], forSuite: suite)
         }
         let outcomes = place.launch()
-        #expect(outcomes == [.device: .migrated(from: 1, to: 2), .profile("default"): .migrated(from: 1, to: 2)])
+        #expect(
+            outcomes == [.device: .migrated(from: 1, to: today), .profile("default"): .migrated(from: 1, to: today)])
         for suite in place.profile.swiftDataSuiteNames(bundleID: place.bundleID)
             + ProfilePaths.swiftDataDeviceSuiteNames(bundleID: place.bundleID)
         {
@@ -138,21 +143,95 @@ import Testing
         #expect((place.domain(place.keep) as NSDictionary?)?.isEqual(to: keepBefore) == true, "a drop names its suites")
         let reopened = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
         #expect(reopened.storedList(forKey: StoreStepTemplate.oldList, decode: BookmarkRows.decode) == bookmarks)
-        #expect(place.access.format(forKey: "storage.format.p.default") == 2)
+        #expect(place.access.format(forKey: "storage.format.p.default") == today)
         #expect(place.lines.contains { $0.contains("format 1 to 2, dropped, starting empty") })
     }
 
-    @Test("Today's install (the device at 2, profiles without a number) only records each profile's number")
+    @Test("An install at today's number on the device, profiles without one, only records each profile's number")
     func todaysInstall() throws {
         let place = Place()
         _ = try place.writeKeep()
         place.writeChurn()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         let before = place.all.map { place.domain($0) as NSDictionary? }
         #expect(place.launch() == [.device: .current, .profile("default"): .current])
-        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == 2)
+        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == today)
         #expect(place.all.map { place.domain($0) as NSDictionary? } == before, "nothing of the data changes")
         #expect(place.lines.isEmpty)
+    }
+
+    /// What a build before 2026-11-16 wrote: Touch Surface set to Move Pointer, and two sites, one
+    /// with Pointer stored as "cursor". Today's code can no longer write either, so the old JSON is
+    /// written as it was, through today's `KeepDefaults`.
+    private func writeOldPointerChoices(_ place: Place) throws {
+        let keep = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
+        #expect(keep.save("movePointer", forKey: "settings.touchSurface"))
+        let sites = #"{"entries":[{"p":"cursor","s":"a.example","t":150},{"p":"smartFocus","s":"b.example"}]}"#
+        #expect(keep.save(Data(sites.utf8), forKey: "settings.sitePreferences"))
+        #expect(keep.save(false, forKey: "settings.blockAds"))
+    }
+
+    @Test("Pointer Mode's rename (2 to 3) keeps the profile's choice and each site's; the new code reads them")
+    func pointerModeRenamed() throws {
+        let place = Place()
+        try writeOldPointerChoices(place)
+        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        #expect(place.launch()[.profile("default")] == .migrated(from: 2, to: 3))
+        let reopened = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
+        #expect(reopened.string(forKey: "settings.pointerMode") == PointerMode.pointer.rawValue)
+        #expect(reopened.object(forKey: "settings.touchSurface") == nil)
+        let sites = try #require(
+            reopened.storedList(forKey: "settings.sitePreferences") {
+                ListJSON.decode(SitePreferenceList.self, from: $0)
+            })
+        #expect(
+            sites.preferences(forSite: "a.example")
+                == SitePreferences(site: "a.example", pointer: .pointer, textSize: 150))
+        #expect(sites.preferences(forSite: "b.example").pointer == .smartFocus)
+        #expect(reopened.object(forKey: "settings.blockAds") as? Bool == false, "what the step does not name stays")
+        #expect(reopened.findings.isEmpty, "the rewritten list passes its checksum")
+        #expect(place.lines.contains { $0.contains("profile default: format 2 to 3, migrated") })
+    }
+
+    @Test("Pointer Mode's rename maps each Touch Surface value, keeps a Pointer Mode already set, drops an unknown one")
+    func pointerModeValues() {
+        func renamed(_ domain: [String: Any]) -> [String: Any] {
+            var domain = domain
+            PointerModeRename.apply(to: &domain)
+            return domain
+        }
+        for (old, new) in ["links": "smartFocus", "movePointer": "pointer", "clicksOnly": "clicksOnly"] {
+            #expect(renamed(["settings.touchSurface": old]) as NSDictionary == ["settings.pointerMode": new])
+            #expect(PointerMode(rawValue: new) != nil, "\(new) is a Pointer Mode this build reads")
+        }
+        #expect(
+            renamed(["settings.touchSurface": "links", "settings.pointerMode": "clicksOnly"]) as NSDictionary
+                == ["settings.pointerMode": "clicksOnly"], "a halfway run's value, or a newer choice, stays")
+        #expect(renamed(["settings.touchSurface": "scroll"]).isEmpty, "unknown: the default, as it read before")
+        #expect(renamed(["settings.blockAds": true]) as NSDictionary == ["settings.blockAds": true])
+    }
+
+    @Test("Pointer Mode's rename gives the same result run again, halfway, and leaves a damaged list alone")
+    func pointerModeRenameIsIdempotent() throws {
+        let place = Place()
+        try writeOldPointerChoices(place)
+        let original = try #require(place.domain(place.keep))
+        var once = original
+        PointerModeRename.apply(to: &once)
+        #expect(once["settings.sitePreferences"] as? Data != original["settings.sitePreferences"] as? Data)
+        var twice = once
+        PointerModeRename.apply(to: &twice)
+        #expect(twice as NSDictionary == once as NSDictionary)
+        var halfway = original.merging(once) { old, _ in old }
+        PointerModeRename.apply(to: &halfway)
+        #expect(halfway as NSDictionary == once as NSDictionary)
+        var damaged = try #require(original["settings.sitePreferences"] as? Data)
+        damaged[damaged.count - 1] ^= 0xFF
+        var broken = original
+        broken["settings.sitePreferences"] = damaged
+        PointerModeRename.apply(to: &broken)
+        #expect(broken["settings.sitePreferences"] as? Data == damaged, "never replaced by an empty or partial list")
+        #expect(broken["settings.pointerMode"] as? String == "pointer")
     }
 
     // MARK: The template
@@ -162,12 +241,13 @@ import Testing
         let place = Place()
         let bookmarks = try place.writeKeep()
         place.writeChurn()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         let churnBefore = place.domain(place.churn) as NSDictionary?
         let format = later(StoreStepTemplate.migrate)
         #expect(
             place.launch(format) == [
-                .device: .migrated(from: 2, to: 3), .profile("default"): .migrated(from: 2, to: 3),
+                .device: .migrated(from: today, to: today + 1),
+                .profile("default"): .migrated(from: today, to: today + 1),
             ])
         let reopened = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
         #expect(reopened.storedList(forKey: StoreStepTemplate.newList, decode: BookmarkRows.decode) == bookmarks)
@@ -178,8 +258,8 @@ import Testing
         #expect(reopened.findings.isEmpty, "the moved blob passes its checksum under its new key")
         #expect(
             place.domain(place.churn) as NSDictionary? == churnBefore, "a suite the step does not name is not touched")
-        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == 3)
-        #expect(place.lines.contains { $0.contains("profile default: format 2 to 3, migrated") })
+        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == today + 1)
+        #expect(place.lines.contains { $0.contains("profile default: format \(today) to \(today + 1), migrated") })
     }
 
     @Test("Template: the step gives the same result run again on its own result and on a halfway state")
@@ -206,13 +286,15 @@ import Testing
     func templateKeepsDamaged() throws {
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         var domain = try #require(place.domain(place.keep))
         var damaged = try #require(domain[StoreStepTemplate.oldList] as? Data)
         damaged[damaged.count - 1] ^= 0xFF
         domain[StoreStepTemplate.oldList] = damaged
         place.access.setDomain(domain, forSuite: place.keep)
-        #expect(place.launch(later(StoreStepTemplate.migrate))[.profile("default")] == .migrated(from: 2, to: 3))
+        #expect(
+            place.launch(later(StoreStepTemplate.migrate))[.profile("default")] == .migrated(from: today, to: today + 1)
+        )
         let after = try #require(place.domain(place.keep))
         #expect(after[StoreStepTemplate.oldList] as? Data == damaged, "never replaced by an empty or partial list")
         #expect(after[StoreStepTemplate.newList] == nil)
@@ -224,8 +306,9 @@ import Testing
         let place = Place()
         let bookmarks = try place.writeKeep()
         place.writeChurn()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
-        #expect(place.launch(later(StoreStepTemplate.drop))[.profile("default")] == .migrated(from: 2, to: 3))
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
+        #expect(
+            place.launch(later(StoreStepTemplate.drop))[.profile("default")] == .migrated(from: today, to: today + 1))
         #expect(place.isGone(place.churn))
         #expect(place.isGone(place.hot))
         let store = BrowserStore.open(suites: .init(churn: place.churn, hot: place.hot, addOnData: place.addOnData))
@@ -247,16 +330,16 @@ import Testing
     func runsOnce() throws {
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         let count = Count()
         let step = StoreStep(
-            from: 2, why: "counted",
+            from: today, why: "counted",
             suites: keepOfProfile,
             change: .migrate { suites in
                 count.value.withLock { $0 += 1 }
                 for name in suites.keys { suites[name]?["settings.counted"] = true }
             })
-        #expect(place.launch(later(step))[.profile("default")] == .migrated(from: 2, to: 3))
+        #expect(place.launch(later(step))[.profile("default")] == .migrated(from: today, to: today + 1))
         #expect(place.launch(later(step)) == [.device: .current, .profile("default"): .current])
         #expect(count.value.withLock { $0 } == 1)
     }
@@ -266,38 +349,40 @@ import Testing
         struct Unreadable: Error {}
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
-        place.access.setFormat(2, forKey: StoreScope.profile("default").formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.profile("default").formatKey)
         let before = try #require(place.domain(place.keep))
         let step = StoreStep(
-            from: 2, why: "throws",
+            from: today, why: "throws",
             suites: keepOfProfile,
             change: .migrate { suites in
                 suites.removeAll()
                 throw Unreadable()
             })
-        guard case .failed(at: 2, _) = place.launch(later(step))[.profile("default")] else {
+        guard case .failed(at: today, _) = place.launch(later(step))[.profile("default")] else {
             Issue.record("the step did not finish")
             return
         }
         #expect((place.domain(place.keep) as NSDictionary?)?.isEqual(to: before) == true)
-        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == 2)
+        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == today)
         #expect(place.lines.contains { $0.contains("did not finish") && $0.contains("data and number stay") })
         // Fixed in the next build: the same data migrates.
-        #expect(place.launch(later(StoreStepTemplate.migrate))[.profile("default")] == .migrated(from: 2, to: 3))
+        #expect(
+            place.launch(later(StoreStepTemplate.migrate))[.profile("default")] == .migrated(from: today, to: today + 1)
+        )
     }
 
     @Test("A write that does not read back puts the old data back and leaves the number")
     func writeNotReadBack() throws {
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         let before = try #require(place.domain(place.keep))
         // The keep suite's write is lost; a suite the step adds lands.
         place.access.losesWrites = [place.keep]
         let moved = place.profile.suiteName(bundleID: place.bundleID)
         let step = StoreStep(
-            from: 2, why: "split",
+            from: today, why: "split",
             suites: { scope, bundle in
                 guard case .profile(let id) = scope else { return [] }
                 let paths = ProfilePaths(id: id)
@@ -308,25 +393,25 @@ import Testing
                 suites[moved] = ["settings.blockAds": suites[keep]?["settings.blockAds"] ?? true]
                 suites[keep]?["settings.blockAds"] = nil
             })
-        guard case .failed(at: 2, let reason) = place.launch(later(step))[.profile("default")] else {
+        guard case .failed(at: today, let reason) = place.launch(later(step))[.profile("default")] else {
             Issue.record("the step did not finish")
             return
         }
         #expect(reason.contains("read back"))
         #expect((place.domain(place.keep) as NSDictionary?)?.isEqual(to: before) == true)
         #expect(place.isGone(moved), "what the step had written goes again")
-        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == 2)
+        #expect(place.access.format(forKey: StoreScope.profile("default").formatKey) == today)
     }
 
     @Test("A step's result past a suite's cap is not written; a step may not write a suite it does not name")
     func capAndStrays() throws {
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         let before = try #require(place.domain(place.keep))
         let keepOnly = keepOfProfile
         let large = StoreStep(
-            from: 2, why: "too large", suites: keepOnly,
+            from: today, why: "too large", suites: keepOnly,
             change: .migrate { suites in
                 for name in suites.keys { suites[name]?["blob"] = Data(count: StoreMigrations.maxSuiteBytes) }
             })
@@ -336,7 +421,7 @@ import Testing
         }
         #expect(reason.contains("cap"))
         let stray = StoreStep(
-            from: 2, why: "stray", suites: keepOnly,
+            from: today, why: "stray", suites: keepOnly,
             change: .migrate { suites in suites["elsewhere"] = ["x": 1] })
         guard case .failed(_, let why) = place.launch(later(stray))[.profile("default")] else {
             Issue.record("a step must stay inside the suites it names")
@@ -351,7 +436,7 @@ import Testing
     func newerLeftAlone() throws {
         let place = Place()
         _ = try place.writeKeep()
-        place.access.setFormat(2, forKey: StoreScope.device.formatKey)
+        place.access.setFormat(today, forKey: StoreScope.device.formatKey)
         place.access.setFormat(5, forKey: StoreScope.profile("default").formatKey)
         let before = try #require(place.domain(place.keep))
         #expect(place.launch()[.profile("default")] == .newer(5))

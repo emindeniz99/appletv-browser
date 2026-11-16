@@ -14,23 +14,27 @@ spec.loader.exec_module(setting_values)
 SETTINGS = """
 final class BrowserSettings {
     init() {
-        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .links
+        pointerMode = PointerMode(rawValue: defaults.string(forKey: Keys.pointerMode) ?? "") ?? .smartFocus
     }
     enum Keys {
-        static let touchSurface = "settings.touchSurface"
+        static let pointerMode = "settings.pointerMode"
         static let showHints = "settings.showHints"
     }
 }
+"""
 
-enum TouchSurface: String, CaseIterable {
-    case links
-    case movePointer, clicksOnly
+# The setting's enum lives in BrowserCore, as `PointerMode` does.
+POINTER_MODE = """
+public enum PointerMode: String, Codable, CaseIterable, Sendable {
+    /// Smart focus.
+    case smartFocus
+    case pointer, clicksOnly
 
-    var pointerMode: SitePointerMode {
+    var systemImage: String {
         switch self {
-        case .links: .smartFocus
-        case .movePointer: .pointer
-        case .clicksOnly: .clicksOnly
+        case .smartFocus: "square.dashed"
+        case .pointer: "cursorarrow"
+        case .clicksOnly: "hand.tap"
         }
     }
 }
@@ -39,7 +43,11 @@ enum TouchSurface: String, CaseIterable {
 
 def checkout(files: dict[str, str]) -> pathlib.Path:
     root = pathlib.Path(tempfile.mkdtemp())
-    for name, text in {"Browser/Store/BrowserSettings.swift": SETTINGS, **files}.items():
+    base = {
+        "Browser/Store/BrowserSettings.swift": SETTINGS,
+        "Packages/BrowserCore/Sources/BrowserCore/SitePreferences.swift": POINTER_MODE,
+    }
+    for name, text in {**base, **files}.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -49,29 +57,29 @@ def checkout(files: dict[str, str]) -> pathlib.Path:
 class SettingValuesTests(unittest.TestCase):
     def test_reads_the_enum_cases_not_the_switch_inside_it(self):
         found = setting_values.choices(checkout({}))
-        self.assertEqual(found, {"settings.touchSurface": ("TouchSurface", {"links", "movePointer", "clicksOnly"})})
+        self.assertEqual(found, {"settings.pointerMode": ("PointerMode", {"smartFocus", "pointer", "clicksOnly"})})
 
     def test_an_unknown_value_in_a_doc_fails(self):
-        root = checkout({"docs/test-pages.md": "| 13k | Pointer Mode > Pointer (`-settings.touchSurface cursor`) |\n"})
+        root = checkout({"docs/test-pages.md": "| 13k | Pointer Mode > Pointer (`-settings.pointerMode cursor`) |\n"})
         found = setting_values.findings(root)
         self.assertEqual(len(found), 1)
         self.assertIn("docs/test-pages.md:1", found[0])
         self.assertIn("cursor", found[0])
 
     def test_an_unknown_value_in_a_ui_test_fails(self):
-        swift = 'app.launchArguments = ["-settings.touchSurface", "pointer"]\n'
+        swift = 'app.launchArguments = ["-settings.pointerMode", "movePointer"]\n'
         found = setting_values.findings(checkout({"BrowserUITests/Pointer.swift": swift}))
         self.assertEqual(len(found), 1)
 
     def test_known_values_variables_and_other_settings_pass(self):
         root = checkout(
             {
-                "docs/a.md": "`-settings.touchSurface movePointer`, and `-settings.touchSurface` alone in prose\n",
+                "docs/a.md": "`-settings.pointerMode pointer`, and `-settings.pointerMode` alone in prose\n",
                 "BrowserUITests/A.swift": (
-                    '["-settings.touchSurface", "clicksOnly", "-settings.touchSurface", mode,'
+                    '["-settings.pointerMode", "clicksOnly", "-settings.pointerMode", mode,'
                     ' "-settings.showHints", "NO"]\n'
                 ),
-                "scripts/a.mts": "['-settings.touchSurface', 'links']\n",
+                "scripts/a.mts": "['-settings.pointerMode', 'smartFocus']\n",
             }
         )
         self.assertEqual(setting_values.findings(root), [])

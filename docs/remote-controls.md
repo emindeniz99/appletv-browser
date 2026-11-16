@@ -302,7 +302,8 @@ Built 2026-11-09 as link mode (candidate C1), the default since stage 6c
 (owner, 2026-11-13). How it works: [`engine.md`](engine.md#smart-focus).
 
 - **A Pointer Mode choice, not a new switch.** Settings > Siri Remote >
-  Pointer Mode (Touch Surface until stage 6c, the same key) says what the
+  Pointer Mode (Touch Surface until stage 6c, `settings.pointerMode` since
+  2026-11-16) says what the
   thumb and the arrows do: Smart Focus, Pointer or Click Only, the same
   three as a site's Pointer Mode in the page menu. Drag mode stays what it
   is and comes back to the page's mode when it ends (a drop).

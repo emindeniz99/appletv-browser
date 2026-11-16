@@ -441,7 +441,7 @@ the other seven by hand, and `StorageSurvivalTests` failed in a path the
 three never took
 ([`2026-11-15-ui-storage-survival-play-pause-address.md`](bugs/2026-11-15-ui-storage-survival-play-pause-address.md)).
 From that day's logs, the ten classes take about 58 minutes of test time
-(`FocusTransitions` 1,908 s, `LinkModeTests` 407 s, `PlaybackHardening`
+(`FocusTransitions` 1,908 s, `SmartFocusTests` 407 s, `PlaybackHardening`
 390 s, `ProfileTests` 192 s, `SidebarTests` 167 s, `TabHistoryTests` 164 s,
 `PlayerAndSignIn` 105 s, `StorageSurvivalTests` 86 s, `AllTabsTests` 22 s,
 `TrustedClickTests` 14 s), the seven added classes about 21 of them, plus
@@ -1270,6 +1270,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScrollEdgeEffect YES` | the scroll edge effect under the toolbar and the reading pill, a probe left off by default ([`engine.md`](engine.md#the-scroll-edge-effect-under-the-toolbar)) |
 | `-WBIdleTabSeconds <n>` | a tab unseen `n` seconds gives up its web view, instead of five minutes; the check runs every quarter of `n` (at least every second, at most every 30 s) ([`engine.md`](engine.md#idle-tabs), `IdleTabsTests`) |
 | `-WBWebGPU YES` | WebKit's WebGPU feature on in every web view of the launch, a probe left off by default; logs `WebGPU probe: …` once ([`engine.md`](engine.md#webgpu-a-probe), test page 45) |
+| `-WBTestNoColorFilter YES` | Dark Pages acts as on a WebKit without the colour filter and inverts pages instead, so the fallback can be tested where the filter is (`DarkPagesTests`; [`engine.md`](engine.md#dark-pages)) |
 | `-WBReducedResourceUsage YES` | the app behaves as while tvOS 27 prefers reduced resource usage: no tab snapshots, idle extension pages stop sooner, a slower Let Clicks Through sweep, block-list conversions held ([`engine.md`](engine.md#doing-less-when-the-system-asks)) |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 | `-WBTestAppOpener YES` | a fake stands in for opening another app (Infuse, YouTube): every app counts as installed, nothing opens, and the address goes to a toast and the diagnostics log, scheme only (`AppOpener`; `PlaybackHardening`) |
@@ -1459,7 +1460,7 @@ mise run wb -- vision --width 960   # the page's text read by Vision, with its t
 
 ```text
 screen: BrowserViewController
-page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode cursor
+page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode normal
 focus: [toolbar.address] button "127.0.0.1, Not Secure" @660,78 546x54
 elements (9):
   [toolbar.sidebar] button "Sidebar" @350,72 66x66

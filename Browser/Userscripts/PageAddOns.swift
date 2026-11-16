@@ -105,6 +105,16 @@ enum PageAddOns {
                 scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
             }
         }
+        // Dark Pages: the page is marked dark from document start, so it is never drawn light first;
+        // the colour filter's rule is a user style sheet (`BrowserWebView.applyStyleSheets`), or
+        // the script inverts the page where WebKit has no filter (`DarkPagesStyle`).
+        if BrowserSettings.shared.isDarkPages(for: page, isPrivate: isPrivate) {
+            scripts.append(
+                PageScript(
+                    source: DarkPagesStyle.script(
+                        on: true, fallback: !BrowserWebView.filtersColors, atDocumentStart: true),
+                    injectionTime: 0, mainFrameOnly: true, world: .client))
+        }
         // Reading (Settings and This Site): text size, bolder text and sticky bars, in the main frame.
         var options = reading(for: page, isPrivate: isPrivate)
         if WebKitRuntime.canSetMinimumFontSize { options.minimumFontSize = 0 }

@@ -65,8 +65,8 @@ public enum BackupSettings {
     public static let pointerSpeeds: [Double] = [1.0, 1.6, 2.2, 3.0]
 
     /// Every setting a backup carries, by its key in the profile's suite (`BrowserSettings.Keys`).
-    /// The three lists of raw values below copy enums of the app target (`ArrowButtons`,
-    /// `TouchSurface`, `PageMargins`); the app checks them against those enums in debug builds
+    /// The two lists of raw values below copy enums of the app target (`ArrowButtons`,
+    /// `PageMargins`); the app checks them against those enums in debug builds
     /// (`ProfileBackupStore`).
     public static let rules: [String: Rule] = [
         "settings.searchEngine": .searchEngine,
@@ -86,7 +86,7 @@ public enum BackupSettings {
         "settings.scrollSpeed": .number(pointerSpeeds),
         "settings.edgeScrolling": .flag,
         "settings.arrowButtons": .choice(appChoices["settings.arrowButtons"] ?? []),
-        "settings.touchSurface": .choice(appChoices["settings.touchSurface"] ?? []),
+        "settings.pointerMode": .choice(PointerMode.allCases.map(\.rawValue)),
         "settings.snapToLinks": .flag,
         "settings.tapToClick": .flag,
         "settings.defaultZoom": .number(ZoomSteps.levels),
@@ -122,7 +122,6 @@ public enum BackupSettings {
     /// The raw values of the app target's setting enums, which this library cannot see.
     public static let appChoices: [String: [String]] = [
         "settings.arrowButtons": ["movePointer", "scrollPage"],
-        "settings.touchSurface": ["links", "movePointer", "clicksOnly"],
         "settings.pageMargins": ["fullScreen", "safeArea"],
     ]
 

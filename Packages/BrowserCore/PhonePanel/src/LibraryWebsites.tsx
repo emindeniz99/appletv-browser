@@ -25,7 +25,7 @@ const KIND_NAMES: Record<string, Key> = {
 /** Values whose word differs from This Site's. */
 const VALUE_NAMES: Record<string, Key> = {
   keepPlaying: 'libValueKeepPlaying', pause: 'libValuePause', native: 'libValueNative', site: 'libValueSitePlayer',
-  page: 'libValuePage', origin: 'libValueOrigin', none: 'libValueNone',
+  page: 'libValuePage', origin: 'libValueOrigin', none: 'libValueNone', pointer: 'pointerChoice',
 };
 
 export function kindName(kind: string): string {

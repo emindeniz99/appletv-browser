@@ -51,7 +51,7 @@ struct PageMenuState {
     var siteBlocking: Bool?
     var requestsDesktop: Bool
     /// The Pointer Mode the site's pages get: its own, else what Default gives.
-    var pointer: SitePointerMode
+    var pointer: PointerMode
     /// What the page offers right now, above Zoom (`PageOffer`): the site's Skip Intro and Next
     /// Episode, a stopped redirect, Open in YouTube, Open in Infuse.
     var offers: [PageOfferRow] = []
@@ -474,7 +474,7 @@ struct PageMenuView: View {
     @ViewBuilder private func choices(of submenu: PageMenuSubmenu) -> some View {
         switch submenu {
         case .pointerMode:
-            ForEach(SitePointerMode.allCases, id: \.self) { mode in
+            ForEach(PointerMode.allCases, id: \.self) { mode in
                 row(
                     .sitePointerMode(mode), LocalizedStringKey(mode.localizedName), mode.systemImage,
                     isOn: mode == state.pointer)

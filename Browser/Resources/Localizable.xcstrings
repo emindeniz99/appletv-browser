@@ -1767,6 +1767,16 @@
         }
       }
     },
+    "App Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Dili"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "tr" : {
@@ -1915,6 +1925,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otomatik, devam edilecek bir video varken büyük bir karusel, yoksa favorilerinizi satırlar halinde gösterir. PIN'li profiller ve Misafir orada hiçbir şey göstermez."
+          }
+        }
+      }
+    },
+    "Automatic: %@" : {
+      "comment" : "App Language: the TV's\nWebsite Language: the TV's language",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik: %@"
           }
         }
       }
@@ -7129,6 +7150,26 @@
         }
       }
     },
+    "Quit %@ Now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Uygulamasını Şimdi Kapat"
+          }
+        }
+      }
+    },
+    "Quitting saves your tabs. Open %@ again to use the new language." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapatırken sekmeleriniz kaydedilir. Yeni dili kullanmak için %@ uygulamasını yeniden açın."
+          }
+        }
+      }
+    },
     "Read Aloud" : {
       "localizations" : {
         "tr" : {
@@ -9136,6 +9177,32 @@
         }
       }
     },
+    "The language of %@'s own menus. Takes effect the next time %@ opens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The language of %1$@'s own menus. Takes effect the next time %2$@ opens."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ uygulamasının kendi menülerinin dili. %2$@ bir sonraki açılışında geçerli olur."
+          }
+        }
+      }
+    },
+    "The language websites are told to show their pages in. Takes effect the next time %@ opens." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web sitelerinden sayfalarını göstermeleri istenen dil. %@ bir sonraki açılışında geçerli olur."
+          }
+        }
+      }
+    },
     "The last fetch failed; the list keeps its last good copy." : {
       "localizations" : {
         "tr" : {
@@ -9817,6 +9884,16 @@
         }
       }
     },
+    "This version of tvOS doesn't let %@ choose the websites' language: they get the language of its menus." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tvOS'in bu sürümü %@ uygulamasının web sitelerinin dilini seçmesine izin vermiyor: siteler menülerin dilini alır."
+          }
+        }
+      }
+    },
     "This version of tvOS has no content blocker." : {
       "localizations" : {
         "tr" : {
@@ -9905,6 +9982,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeniden bağlanmak için bu telefonun TV’deki kodu okutması gerekir."
+          }
+        }
+      }
+    },
+    "To use the new language, press the TV button twice and swipe %@ up, then open it again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni dili kullanmak için TV düğmesine iki kez basın, %@ uygulamasını yukarı kaydırın ve yeniden açın."
           }
         }
       }
@@ -10413,6 +10500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Web Motoru Kullanılamıyor"
+          }
+        }
+      }
+    },
+    "Website Language" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Sitesi Dili"
           }
         }
       }

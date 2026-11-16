@@ -25,7 +25,6 @@ import Foundation
             // BackupSettings copies the raw values of these app enums, which BrowserCore cannot see.
             let enums: [String: [String]] = [
                 "settings.arrowButtons": ArrowButtons.allCases.map(\.rawValue),
-                "settings.touchSurface": TouchSurface.allCases.map(\.rawValue),
                 "settings.pageMargins": PageMargins.allCases.map(\.rawValue),
             ]
             assert(enums == BackupSettings.appChoices, "BackupSettings.appChoices no longer matches the app's enums")

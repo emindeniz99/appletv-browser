@@ -147,7 +147,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What a held Select switched this page to (smart focus or a pointer), over its site's
     /// Pointer Mode; nil follows the site. A new document forgets it (DESIGN.md, "Hold Select for
     /// the pointer": a new page starts in smart focus again, unless the site says otherwise).
-    @ObservationIgnored var pagePointer: SitePointerMode?
+    @ObservationIgnored var pagePointer: PointerMode?
     /// Where smart focus's highlight was on this tab's page when another tab was shown: it comes
     /// back there when this tab does, if the page is the same (`BrowserViewController`,
     /// `displaySelectedTab`). In memory only.
@@ -977,7 +977,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    // MARK: Link mode
+    // MARK: Smart focus
 
     /// Where an element the link ring can reach lives, and so where its scripts run.
     enum LinkOwner {
@@ -1273,13 +1273,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
-    /// page, e.g. in the overscan area) follows, so a darkened page has no white edges.
+    /// Turns Dark Pages on or off for the page on screen, at once, in the browser's isolated world
+    /// (`DarkPagesStyle`); a page dark by itself is left alone. The engine's own background (seen
+    /// around the page, e.g. in the overscan area) follows, so a darkened page has no white edges.
     func applyDarkPages(_ on: Bool) {
-        guard webView != nil, !isReaderActive else { return }
+        guard let webView, !isReaderActive else { return }
         Task {
-            let darkened = await evaluate(PageScripts.darkPages(on)) == "1"
-            webView?.pageBackgroundColor = darkened ? .black : .white
+            let state = await webView.evaluateIsolated(
+                DarkPagesStyle.script(on: on, fallback: !BrowserWebView.filtersColors, atDocumentStart: false))
+            webView.pageBackgroundColor = state == "on" ? .black : .white
         }
     }
 

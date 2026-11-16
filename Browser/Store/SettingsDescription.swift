@@ -11,7 +11,7 @@
 //
 //  A change from the phone is written through the same property the Settings screen binds to,
 //  so it runs the same `didSet` and the same observers (block lists recompiling, cookie policy,
-//  the browser's agent, Dark Pages, link mode), and is held to the same values the screen offers.
+//  the browser's agent, Dark Pages, smart focus), and is held to the same values the screen offers.
 //
 //  Settings > Ad Blocking's list switches are items too (`blocklist.<id>`), set through
 //  `BlocklistLibrary.setEnabled`, as that page does. The phone remote's own security, profiles,
@@ -304,10 +304,10 @@ enum SettingsDescription {
                     "With Click Only, step the pointer or jump the page. With Pointer, the arrows scroll."
             )
             return item
-        case .touchSurface:
+        case .pointerMode:
             var item = choice(
-                id, String(localized: "Pointer Mode"), s, \.touchSurface,
-                TouchSurface.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+                id, String(localized: "Pointer Mode"), s, \.pointerMode,
+                PointerMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(
                 localized:
                     "Smart Focus moves a highlight between links, buttons and fields; Pointer moves a pointer with your thumb, and Click Only with the arrows. Hold Select on a page to switch it to the pointer and back."

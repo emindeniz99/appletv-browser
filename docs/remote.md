@@ -1359,14 +1359,14 @@ id the description lacks (TV only, hidden, not one of Guest's)
 property the Settings screen binds to (`settings.cursorSpeed = 2.2`), so
 the same `didSet` and the browser's observers run: Block Ads recompiles
 or drops the block lists, Block All Cookies sets the cookie policy,
-Request Websites As reloads the agents, Touch Surface switches link mode,
+Request Websites As reloads the agents, Pointer Mode switches smart focus,
 Pointer Speed takes effect with the next move. A block list's switch goes
 through `BlocklistLibrary.setEnabled`, as Settings > General > Ad Blocking's does.
 
 **Staying in step.** The state carries `settings`, a hash of the
 description (FNV-1a over its JSON, sorted keys): any change on the TV, from
 the screen, another phone or the Siri Remote's shortcuts (Dark Pages,
-Touch Surface), changes it and an open page asks again, as the Library's
+Pointer Mode), changes it and an open page asks again, as the Library's
 pages do. It is absent while the profile is locked.
 
 **Search Engines** is a row of Search that opens its own page: every
@@ -1651,7 +1651,7 @@ copied or shared on the phone.
 
 **From the TV.** The toolbar's Share menu has Send to Phone (Share is
 dimmed on the start page). It sends the link under the pointer when the pointer is on
-one (in link mode, the ring's element), else the page on screen, to every
+one (in smart focus, the ring's element), else the page on screen, to every
 connected phone whose session may see the active profile
 (`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
 `{"t":"sent","url","title","private"}`. The link is found by the link
@@ -1765,9 +1765,9 @@ reload, as This Site's do. The TV sends the allowed values of the two
 numbers (Minimum Font Size, Text Size) in each setting's `choices`, so the
 panel holds no list of them; a command with a number the TV does not offer
 is refused (`dimmed`). Pointer Mode offers Smart Focus, Pointer and Clicks
-Only (the wire values `smartFocus`, `cursor` and `clicksOnly`), the page
-menu's three, and its Default names what Settings > Siri Remote > Touch
-Surface, or a parent site, gives; it applies to the page on screen at once
+Only (the wire values `smartFocus`, `pointer` and `clicksOnly`; `pointer` was
+`cursor` before 2026-11-16), the page menu's three, and its Default names
+what Settings > Siri Remote > Pointer Mode, or a parent site, gives; it applies to the page on screen at once
 (2026-11-14; Cursor and Scroll before).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects

@@ -165,7 +165,7 @@ import Testing
         #expect(touch(&rule, at: 10.2, for: 0.05) == .tooSoon)
     }
 
-    private func onPage(_ mode: SitePointerMode, dragging: Bool = false, mediaPlaying: Bool = false)
+    private func onPage(_ mode: PointerMode, dragging: Bool = false, mediaPlaying: Bool = false)
         -> TapToClick.Action
     {
         TapToClick.action(on: .page(mode, isDragging: dragging, isMediaPlaying: mediaPlaying))
@@ -184,7 +184,7 @@ import Testing
     /// pointer or in smart focus; once it is paused, taps click again (owner, 2026-11-15).
     @Test("No tap clicks the page while its media plays; paused media takes taps again")
     func playingMedia() {
-        for mode in [SitePointerMode.pointer, .smartFocus] {
+        for mode in [PointerMode.pointer, .smartFocus] {
             #expect(onPage(mode, mediaPlaying: true) == .nothing, "\(mode) over playing media")
             #expect(onPage(mode, mediaPlaying: false) == .pageSelect, "\(mode) over paused media")
         }

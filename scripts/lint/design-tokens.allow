@@ -28,7 +28,7 @@ Browser/UI/Components.swift | .background(.white, in: RadiusToken.lg.shape)
 # A web page's own background before it paints: white, or black with Dark Pages on. It is the page's
 # colour, not the app's, and stays so in both appearances (DESIGN.md, Colors: the web page keeps its
 # own colours).
-Browser/Browser/BrowserTab.swift | webView?.pageBackgroundColor = darkened ? .black : .white
+Browser/Browser/BrowserTab.swift | webView.pageBackgroundColor = state == "on" ? .black : .white
 Browser/Engine/BrowserWebView.swift | backgroundColor = .black
 Browser/Engine/BrowserWebView.swift | engineView.backgroundColor = .white
 Browser/Extensions/ExtensionPageController.swift | engineView.backgroundColor = .white

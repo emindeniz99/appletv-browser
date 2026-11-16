@@ -19,8 +19,8 @@ public enum PageMode {
     /// a new page forgets); else the site's Pointer Mode (`site`); else the profile's own choice
     /// (`profile`, Settings > Siri Remote > Pointer Mode).
     public static func resolve(
-        voiceOver: Bool, page: SitePointerMode?, site: SitePointerMode?, profile: SitePointerMode
-    ) -> SitePointerMode {
+        voiceOver: Bool, page: PointerMode?, site: PointerMode?, profile: PointerMode
+    ) -> PointerMode {
         if voiceOver { return .smartFocus }
         return page ?? site ?? profile
     }
@@ -28,7 +28,7 @@ public enum PageMode {
     /// The pointer a held Select brings to a smart-focus page: Clicks Only when the site or the
     /// profile chose it (a thumb that brushes the surface brushes it on this page too), else the
     /// pointer that moves with the thumb.
-    public static func pointer(site: SitePointerMode?, profile: SitePointerMode) -> SitePointerMode {
+    public static func pointer(site: PointerMode?, profile: PointerMode) -> PointerMode {
         site == .clicksOnly || (site == nil && profile == .clicksOnly) ? .clicksOnly : .pointer
     }
 }
@@ -37,7 +37,7 @@ public enum PageMode {
 public enum HeldSelect: Equatable, Sendable {
     /// Smart focus: this page switches to the pointer (`mode`, Pointer or Clicks Only), which
     /// starts where the highlight was.
-    case showPointer(SitePointerMode)
+    case showPointer(PointerMode)
     /// The pointer shows: something that can be dragged under it (a slider, a map) is grabbed;
     /// anywhere else the page goes back to smart focus.
     case grabElseSmartFocus
@@ -49,7 +49,7 @@ public enum HeldSelect: Equatable, Sendable {
     /// The hold's action. `mode` is the page's (`PageMode.resolve`); `isDragging` is Drag mode,
     /// which sits on top of it.
     public static func action(
-        mode: SitePointerMode, isDragging: Bool, site: SitePointerMode?, profile: SitePointerMode, voiceOver: Bool
+        mode: PointerMode, isDragging: Bool, site: PointerMode?, profile: PointerMode, voiceOver: Bool
     ) -> HeldSelect {
         if isDragging { return .drop }
         if voiceOver { return .nothing }

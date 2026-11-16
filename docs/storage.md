@@ -158,6 +158,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | device, `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)), with the hashes of the last eight certificates (`certificate-history`, [`remote.md`](remote.md#the-tvs-certificate)); the one-time code's secret is kept in memory only |
+| Website Language and App Language, the TV's and not a profile's, read at launch ([`engine.md`](engine.md#languages)) | device, `settings.websiteLanguage` and `settings.appLanguage`, a language tag each, no key for Automatic; App Language also as `AppleLanguages` in the standard suite, where the system reads it |
 | The update check: Check for Updates, and one JSON value of a few hundred bytes with when it last asked and GitHub last answered, the ETag, the latest release, the retry time, the notice shown and the version skipped; the device's, not per profile and not in iCloud ([`engine.md`](engine.md#updates)) | device, `updates.check` and `updates.state`, in the settings' room |
 | A copy of each profile's keep data (settings, bookmarks, website settings, block lists, add-on records), profiles with a PIN left out | the TV user's iCloud key-value store, under `webbrowser.` ([iCloud](#icloud)); what the copy last agreed on and Sync with iCloud in the device's suite (`icloud.state`, `icloud.sync`) |
 
@@ -176,7 +177,7 @@ lives in memory only, as before, and so does each tab's scroll position (`Scroll
 Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings
-(Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
+(Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
 
@@ -960,7 +961,10 @@ install marker (it decides at launch whether every Keychain item of the app
 is an earlier install's, so a damaged suite must never look like a new
 install), the store format numbers ([Migrations](#migrations)), the
 pool simulator's remote port base (`RemotePorts.key`, which `simctl` writes
-from outside) and the probes' throwaway suites (`StorageProbe`). Launch
+from outside), the probes' throwaway suites (`StorageProbe`) and
+`AppleLanguages` when App Language is not Automatic (the system picks the
+app's localization from it at launch; `LanguageSettings` writes it with the
+device's `settings.appLanguage`). Launch
 arguments (the test flags and `-settings.*` overrides) come from the
 argument domain and are never stored. Guest has none of the profile
 suites: its settings are `VolatileDefaults` in memory and its store keeps
@@ -1523,7 +1527,7 @@ a step. Four places carry a format:
 
 | Place | Number | Older data | Newer data |
 | --- | --- | --- | --- |
-| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 2 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
+| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 3 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
 | A backup file | `version`, now 1 | the steps run on the file before it is read | refused: "made by a newer version of Web Browser" |
 | An iCloud value | `v`, now 1 | the steps run on the value before it is read | kept in iCloud, never applied or written over |
 | A PIN record | `v`, not written in version 1 | the steps run on the record as it is read | does not read: the profile stays locked, and nothing writes over it |
@@ -1657,6 +1661,24 @@ is read.
 
 A new optional field, a new key, or a new enum value that reads as a
 fallback ([Blobs](#blobs)) is not a change of format and needs no step.
+
+**Pointer Mode (2026-11-16): step 2 to 3, migrated.** The profile's
+Pointer Mode was stored as Touch Surface, `settings.touchSurface` with
+`links`, `movePointer` and `clicksOnly`, and a site's Pointer as `"cursor"`
+in `settings.sitePreferences`. They are `settings.pointerMode` with
+`smartFocus`, `pointer` and `clicksOnly`, and `"pointer"`, the names of
+`PointerMode`. `StoreStep.pointerModeRenamed` rewrites each profile's keep
+suite: the old key goes and its value moves under the new one (a value
+Touch Surface never had goes with it, as it read as the default), and the
+site list is opened, its `"cursor"` values renamed and sealed again; a
+list that does not open stays as it is. It is migrated because it is a
+rename: dropping would put the owner's choices back to the defaults.
+Backup files and iCloud values are not stepped, and `BackupFile` and
+`ICloudRecords` stay at version 1: a JSON step would make every older
+build refuse every newer backup and stop syncing with this TV, for one
+setting. From an older backup or iCloud value, `settings.touchSurface` is
+ignored as any key this build does not have, and a site's `"cursor"` reads
+as Default (`ProfileBackupTests.touchSurfaceIsDropped`).
 
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup

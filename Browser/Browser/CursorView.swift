@@ -135,7 +135,7 @@ final class CursorView: UIView {
     }
 }
 
-/// Link mode's ring: a thick rounded frame in the accent colour around the element the arrows
+/// Smart focus's ring: a thick rounded frame in the accent colour around the element the arrows
 /// moved to, with a dark outline and shadow so it shows on light and dark pages alike. It sits
 /// over the page as a view of the browser, not in the page, so no page style can hide or restyle
 /// it, and it reaches elements in frames from other origins. Its accessibility label is the

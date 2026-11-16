@@ -61,4 +61,18 @@ describe('the scripts that keep their logs', () => {
       expect(pointsAtReused).toEqual([]);
     });
   }
+
+  // Under `set -e` and `pipefail`, a grep that finds nothing ends the script. On 2026-11-17 an e2e
+  // step failed at once on a lock and wrote no FAIL line, so the gate's grep for one ended it:
+  // "[gate] ERROR task failed", no kept log and no reason. A grep that only shows lines from a log
+  // must not decide the gate.
+  test('merge-gate.sh: a grep that shows lines from a log cannot end the gate', () => {
+    const text = readFileSync(join(here, '..', 'merge-gate.sh'), 'utf8');
+    expect(text).toMatch(/^set -[a-z]*e/m);
+    const unguarded = text
+      .split('\n')
+      .filter((line) => /^\s*grep -E\b.*"\$logs\//.test(line))
+      .filter((line) => !/\|\| true\b/.test(line));
+    expect(unguarded).toEqual([]);
+  });
 });

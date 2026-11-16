@@ -259,7 +259,7 @@ Record the tvOS build (Settings > General > About) with every result.
     (`scripts/device/crashes.sh`) and any `Hover failed` line in the
     diagnostics log. Turn Hover off with a menu open: back on the page the
     menu is closed, and nothing opens. Put the setting back.
-    In link mode (Touch Surface > Links), the ring on the navigation link
+    In smart focus (Pointer Mode > Smart Focus), the ring on the navigation link
     opens its menu and Down moves into it.
 22b. **Tap to Click.** Turn on Settings > Siri Remote > Tap to Click, then
     on test page 16 (`/dblclick`) in Pointer mode: a light tap with the
@@ -329,6 +329,26 @@ Record the tvOS build (Settings > General > About) with every result.
     sign-in prompt are solid.
 24. **Turkish.** Set the TV's language to Türkçe and relaunch: the menu,
     Settings, toasts and the start page are Turkish; switch back.
+24a. **Dark Pages uses the colour filter.** In a private tab with Dark
+    Pages On for it, open test page 13l (`/dark-mix`): the page is dark
+    grey with light text, the pictures and the video keep their colours,
+    and the white card from the other origin is dark. No `engine` line in
+    the diagnostics log names `WebKitColorFilterSwitch`. A line naming it,
+    or a black page with pictures in shifted colours, means the TV has no
+    colour filter and Dark Pages inverts instead
+    ([`engine.md`](engine.md#dark-pages)). Set the site back to Default.
+24b. **Dark Pages while scrolling.** Test page 11 (`/heavy`) and a long
+    Wikipedia article, Dark Pages Off, then On: scroll with the arrows and
+    compare the page's own "Longest frame" line and how smooth it looks.
+24c. **Dark Pages' memory.** Open `/dark-mix?images=40` and a large news
+    site with Dark Pages Off, then On, a few minutes each: no "Web content
+    process ended" line in the log with it On that Off did not have.
+24d. **Dark Pages on a slow page.** Over the network, open
+    `/dark-mix?slow=4` and a news site with Dark Pages On: the page is never
+    drawn light before it turns dark. A plain white screen before anything
+    of the page is drawn is the web view's own background
+    ([`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md#measured)),
+    not Dark Pages.
 
 ## Privacy
 
@@ -491,7 +511,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     [`remote.md`](remote.md#settings-on-the-phone).
 48. **Settings from the phone take effect on the TV.** From the phone,
     with the TV showing a page: Pointer Speed Very Fast (the next swipe on
-    the Siri Remote is faster), Touch Surface Links (the link ring
+    the Siri Remote is faster), Pointer Mode Smart Focus (the ring
     replaces the pointer), Accent Color (the pointer's ring and the
     progress bar change colour), Block Ads & Trackers off and on again
     (Settings > Advanced shows the lists compiling) and one block list
@@ -744,6 +764,28 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     and the iPhone's remote: whether they show skip buttons and whether
     those move the media. If nothing reaches the page, note what Siri said;
     the simulator could not show how Siri picks its player.
+75. **Website Language and App Language on the TV**
+    ([research](research/2026-11-16-language-settings.md)). In a private
+    tab, test page 16l (`/languages`):
+    - Both on Automatic: every request and `nav-` entry names the TV's
+      language (`en-GB,en;q=0.9` and `en-GB|en-GB` on an English UK TV),
+      and the diagnostics log's launch says `Languages: websites en-GB,
+      menus en`.
+    - Settings > General > Website Language Türkçe, then Quit Web Browser
+      Now: the app goes to the Home screen. Open it again: the tabs are
+      back, 16l says `tr-TR,tr;q=0.9` everywhere, the menus are English,
+      and the log has `Quit Now: everything saved` and no `ended
+      unexpectedly`. This is the check that the TV starts WebKit's
+      processes after the app's launch call, which the simulator could not
+      prove.
+    - Website Language back to Automatic, App Language Türkçe, Quit Now,
+      open again: the menus are Turkish and 16l names the TV's language.
+    - With Apple TV Languages set to English then Türkçe and Website
+      Language on Automatic: note whether 16l ever names a second language
+      (the simulator sent only the first).
+
+    Put both back on Automatic and Quit Now, and the TV's languages as they
+    were.
 
 ## Results
 

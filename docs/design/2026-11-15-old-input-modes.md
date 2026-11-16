@@ -9,7 +9,9 @@ item 6i schedules the work.
 **Items 1 to 6 were removed in `05891e6`** (2026-11-15, branch
 `chore/remove-old-input-modes`,
 [done record](../roadmap/done/2026-11-15-old-input-modes-removed.md)); item 7's
-stale doc comment was fixed with them. Items 8 to 10 wait. The file and line
+stale doc comment was fixed with them. **Items 8 to 10 were renamed on
+2026-11-16** (branch `refactor/input-renames`,
+[done record](../roadmap/done/2026-11-16-input-renames.md)). The file and line
 numbers below are main `7af21b4`'s.
 
 ## Dead now: nothing reachable uses it

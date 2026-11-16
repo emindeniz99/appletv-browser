@@ -53,7 +53,8 @@ Only a class that passes adopts its protocol.
   default store, whose site storage does not survive a relaunch on the TV),
   `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
-  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails),
+  scripts in frames), `WKWebViewConfiguration`'s `_setColorFilterEnabled:`
+  (Dark Pages inverts pages instead of filtering their colours), `WKSnapshotConfiguration` (no tab thumbnails),
   `WKPreferences` and the configuration's `preferences` (the reading
   script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
@@ -104,6 +105,7 @@ with the selector spelled out:
 | `WebKitHTTPCookieStore` | `WKHTTPCookieStore` | the tab's cookies for the native video player |
 | `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame; named worlds for userscripts and extensions |
 | `WebKitURLSchemeHandlers`, `WebKitURLSchemeTask`, `WebKitURLSchemeHandler` | `WKWebViewConfiguration`'s `setURLSchemeHandler:forURLScheme:`, `WKURLSchemeTaskImpl` (`WKURLSchemeTask`), `WKURLSchemeHandler` | extensions' `wbext:` files |
+| `WebKitColorFilterSwitch` | `WKWebViewConfiguration`'s `_setColorFilterEnabled:` (private) | Dark Pages' colour filter |
 | `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block lists |
 | `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
 | `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
@@ -278,6 +280,43 @@ tvOS 27.2 simulator on 2026-11-15 with the test server's `/agent` page
   `UpdateCheckTests/testAnEqualVersionShowsNothing` (the update check's
   agent).
 
+### Languages
+
+Settings > General has Website Language and App Language, which do not
+affect each other ([research](research/2026-11-16-language-settings.md)).
+
+- **Website Language** is what sites are told (`Accept-Language`,
+  `navigator.language` and `navigator.languages`, in pages, frames and
+  workers, private tabs too). Automatic is the TV's languages, read from the
+  global domain (`CFPreferencesCopyAppValue` with any application), because
+  the app's own `AppleLanguages` may hold App Language. At launch, before
+  WebKit starts any process, `LanguageSettings.applyAtLaunch` hands the list
+  to WebKit's C SPI `WKContextConfigurationSetOverrideLanguages`
+  (`WebsiteLanguages.swift`). WebKit gives it to every helper process it
+  starts and sends only its first language (`tr-TR,tr;q=0.9`), so the
+  setting is one language: the TV's or one of 26 (`WebsiteLanguage.choices`).
+  A running network process keeps the list it started with, so a change
+  waits for the next launch. Without the function the row is dimmed and
+  sites get the app's language; the launch line says so.
+- **App Language** is Automatic, English or Türkçe. A choice writes the
+  app's `AppleLanguages` (the standard suite), which the system reads at the
+  next launch; Automatic removes it.
+- **Quit Now** shows under the two rows while either differs from what the
+  running app uses (`Languages.needsRelaunch`): choosing what Automatic
+  already gives shows nothing. It sends the app to the Home screen through
+  UIKit's `-[UIApplication suspend]`, which runs the whole background path
+  (the tabs, bookmarks and store are saved, the crash marker is removed),
+  waits for the cookie backup at most 3 s, and ends the process
+  (`QuitToApply`). The next launch is an ordinary one. Without `suspend` the
+  row's note says how to quit from the app switcher.
+- Extensions' `i18n.getAcceptLanguages` answers what sites are told in this
+  run; `getUILanguage` the menus' language.
+- **Checked by** `LanguagesTests` (BrowserCore), `ExtensionTests`
+  (`getAcceptLanguages`) and the UI tests `LanguageTests`: `/languages`
+  (test page 16l) names the chosen website language in every request and
+  scope while Settings stays English, and the reverse through Quit Now, with
+  the tab back and no crash line after the quit.
+
 ### Idle tabs
 
 A tab nobody has looked at for five minutes gives up its web view too, as
@@ -382,8 +421,9 @@ the page's DOM but not its JavaScript, so a page cannot replace
 writes into. A WebKit without content worlds runs them in the page world.
 On tvOS 27 they, the hover test and Snap to Links run in the pointer world
 instead, which shares the page's DOM the same way and reaches closed shadow
-roots ([What the pointer reaches](#what-the-pointer-reaches)). Find, zoom,
-Dark Pages and the video scripts stay in the page world.
+roots ([What the pointer reaches](#what-the-pointer-reaches)). Dark Pages'
+script runs in the client world too; zoom and the video scripts stay in the
+page world.
 
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
@@ -650,9 +690,9 @@ this is how it is wired (`TapToClickInput`, `TapToClick` in BrowserCore).
 ### Smart focus
 
 What a new profile gets since stage 6c (owner, 2026-11-13; DESIGN.md,
-"Smart focus and the pointer"). It is the link mode built on 2026-11-09
-(candidate C1), made the default; the code still calls it link mode
-(`isLinkMode`, `LinkNavigation`). The pointer is hidden; the arrows, and
+"Smart focus and the pointer"). It was built on 2026-11-09 as link mode
+(candidate C1) and made the default; in the code it is `isSmartFocus` and
+`LinkNavigation`. The pointer is hidden; the arrows, and
 swipes on the touch surface, move a highlight from one link, button, field
 or player to the next in that direction, as tvOS moves focus. Where nothing
 lies that way the page scrolls. Select clicks what the highlight holds. No
@@ -661,9 +701,9 @@ toast says it. While VoiceOver runs, every page is in smart focus.
 
 - **Which mode a page is in** (`PageMode.resolve`, BrowserCore): what a
   held Select switched this page to, else the site's Pointer Mode (the page
-  menu), else the profile's, Settings > Siri Remote > Pointer Mode (stored
-  under its old key, `settings.touchSurface`, with its old values: `links`
-  is Smart Focus). Its default is Smart Focus; putting the pointer back as
+  menu), else the profile's, Settings > Siri Remote > Pointer Mode
+  (`settings.pointerMode`; Touch Surface, `settings.touchSurface`, before
+  2026-11-16). Its default is Smart Focus; putting the pointer back as
   the default is the one line in `BrowserSettings.register`.
 - **Held Select over a link opens the link menu** (`LinkActions`, C5,
   [`remote-controls.md`](remote-controls.md#link-actions)): the browser asks
@@ -874,7 +914,7 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   stays on the element until the ring moves. WebKit on iOS does the same
   for a tap on an element whose hover changes the page. The cost is the
   wait: Select on a plain link clicks about 0.23 s later than before
-  (median of 8 Selects in `LinkModeTests`, 229 to 246 ms, tvOS 27.2
+  (median of 8 Selects in `SmartFocusTests`, 229 to 246 ms, tvOS 27.2
   simulator, the test server's small pages: the wait 210 ms, the hover
   call 10 to 28 ms, each scan 1 to 9 ms; a large page's scans take
   longer). Not yet measured on the TV. A hover that brings out a target for another
@@ -1006,7 +1046,7 @@ there with no button down, as for a real mouse.
   every touch crashed on tvOS 27. A call took 17 ms (median; 22 ms at the
   95th percentile) in the simulator.
 - **Leaving.** When the pointer goes (the start page, the
-  setting turned off, the ring hidden or moved in link mode) the mouse moves to a
+  setting turned off, the ring hidden or moved in smart focus) the mouse moves to a
   point outside the web view (`PointerHover.outside`), where nothing is hit:
   everything loses `:hover` and gets its out and leave events. A new page or
   another tab under a resting pointer is told where it is. Drag mode sends
@@ -2223,10 +2263,51 @@ History and Settings pinned at the bottom.
 
 ### Dark Pages
 
-Dark Pages inverts a light page so it reads light on dark, and inverts
-pictures and video back; a page already dark is left alone
-(`PageScripts.darkPages`, `BrowserTab.applyDarkPages`). It has three
-values (`DarkPages` in BrowserCore; owner, 2026-11-15):
+Dark Pages darkens a light page with WebKit's colour filter, the way Apple
+Mail darkens light mail (`DarkPagesStyle` in BrowserCore; chosen on
+2026-11-16 over Dark Reader's dynamic theme and today's inversion, compared
+in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md)):
+
+- **The filter.** `-apple-color-filter: apple-invert-lightness()
+  contrast(1.25)` on the root: WebKit inverts the lightness of every CSS
+  colour as it paints and keeps its hue, so white becomes `#202020` and
+  black text light, while pictures, video and canvases are painted as they
+  are. WebKit parses the property only in a web view made with the private
+  `-[WKWebViewConfiguration _setColorFilterEnabled:]` on
+  (`WebKitColorFilterSwitch`), which every tab's web view gets; on tvOS
+  27.2 `WKPreferences`' own switch is not enough.
+- **Out of the page's reach.** The rule is a WebKit user style sheet
+  (`_WKUserStyleSheet`, as the sites' rules are; [Hide an
+  Element](#hide-an-element)) at the user level, in no element of the page.
+  A second one, at the author level and with no specificity, gives the
+  root a white background, black text and blue links where the page sets
+  none: the filter leaves system colours alone, so the canvas's own white
+  stayed white under light text (BBC News did).
+- **Which page.** Both apply only while the root carries
+  `data-wb-dark="on"`. A script in the browser's isolated world sets it
+  from document start on a page Dark Pages darkens (`PageAddOns`), so the
+  page is never drawn light first; when the document is parsed it tests the
+  page as before (a body or root background darker than 40% luminance) and
+  turns it to `own` for a page dark by itself, which is then left alone.
+  `BrowserTab.applyDarkPages` sets or removes it on the page on screen,
+  with no reload. The page can see the attribute, and so learn that Dark
+  Pages is on, but not the rule; and since every web view parses
+  `-apple-color-filter`, a page can tell this browser from Safari with
+  `CSS.supports`.
+- **Left alone.** Reader (a root showing `wb-reader`) draws its own
+  colours; the find highlight keeps its own (`-apple-color-filter: none`).
+  Frames keep their colours, like pictures: only the main frame is
+  darkened, as before. A dark logo drawn as a picture stays dark.
+- **Without the filter** (a WebKit without the switch or user style
+  sheets, or `-WBTestNoColorFilter`): the old inversion, from document
+  start, in a `style` element of the page gated by the same attribute.
+  Pictures, media, frames, inline styles with a picture (the `background:`
+  shorthand too) and the find highlight are inverted back, also inside
+  open shadow roots (a sweep at `DOMContentLoaded`, at the load and 1, 3
+  and 6 s after it); a picture from a style sheet cannot be told apart and
+  comes out as a negative.
+
+It has three values (`DarkPages` in BrowserCore; owner, 2026-11-15):
 
 - **Off** and **On**, as before.
 - **Automatic**: the page is dark while the app is drawn Dark and normal
@@ -2311,8 +2392,10 @@ What each does:
   (`refreshSitePointer`: when the tab commits a page, when the tab is
   shown, when a choice changes); a new page leaves Drag mode alone. A held Select switches only the page on screen and
   writes nothing ([Smart focus](#smart-focus)); choosing in the page menu
-  also undoes that switch. A record stored as "cursor" reads as Pointer; "scroll"
-  reads as Default. Any choice whose value the app does not know reads as
+  also undoes that switch. A record stored as "cursor" (Pointer before 2026-11-16) reads as Pointer
+  once the suite's step has run, and as Default from an older backup or
+  iCloud value ([`storage.md`](storage.md#migrations)); "scroll" reads as
+  Default. Any choice whose value the app does not know reads as
   Default for that field alone, and a record that cannot be read is left
   out alone (`SitePreferences.init(from:)`, `SitePreferenceList`): before,
   one such value emptied every site's choices. Minimum Font Size, Text

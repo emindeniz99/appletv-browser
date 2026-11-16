@@ -34,7 +34,7 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     /// The page menu's Request Desktop Website for the site (`SiteSwitches`).
     case siteRequestDesktop
     /// The page menu's Pointer Mode: one of the three for the site (`SiteSwitches.chosen`).
-    case sitePointerMode(SitePointerMode)
+    case sitePointerMode(PointerMode)
     /// The page menu's Dark: Default (nil), Off, On or Automatic for the site.
     case siteDarkPages(DarkPages?)
     /// The current tab's history as a tree (`NavigationTree`).

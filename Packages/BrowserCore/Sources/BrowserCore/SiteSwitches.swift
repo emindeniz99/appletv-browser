@@ -22,9 +22,9 @@ public enum SiteSwitches {
     }
 
     /// Pointer Mode in the page menu: `choice` for the site, or Default when Default already gives
-    /// it (`fallback`, Touch Surface or a parent site's choice), so the site follows Settings
+    /// it (`fallback`, the profile's or a parent site's choice), so the site follows Settings
     /// again. Lighting the mode the site has already is how a choice is undone.
-    public static func chosen(pointer choice: SitePointerMode, fallback: SitePointerMode) -> SitePointerMode? {
+    public static func chosen(pointer choice: PointerMode, fallback: PointerMode) -> PointerMode? {
         choice == fallback ? nil : choice
     }
 }

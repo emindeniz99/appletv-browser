@@ -2,7 +2,7 @@ import BrowserCore
 import CoreGraphics
 import Testing
 
-/// Link mode's rules: which element the ring moves to, when the page scrolls instead, where it
+/// Smart focus's rules: which element the ring moves to, when the page scrolls instead, where it
 /// scrolls to, and how swipes become moves. A wrong pick here is the ring jumping somewhere the
 /// user did not point, which on a TV means pressing back and forth to undo it.
 @Suite struct LinkNavigationTests {

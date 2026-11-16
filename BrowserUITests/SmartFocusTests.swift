@@ -1,8 +1,8 @@
 //
-//  LinkModeTests.swift
+//  SmartFocusTests.swift
 //  BrowserUITests
 //
-//  Smart focus (the code's link mode), what a new profile gets since stage 6c: the arrows move a
+//  Smart focus, what a new profile gets since stage 6c: the arrows move a
 //  highlight between the page's links, buttons and fields, and Select clicks what it holds. The
 //  tests launch with no Pointer Mode setting, so they check the default itself. The ring is a view of the
 //  browser whose accessibility label is its element's name (`browser.linkRing`), so these tests
@@ -15,7 +15,7 @@
 
 import XCTest
 
-nonisolated final class LinkModeTests: XCTestCase {
+nonisolated final class SmartFocusTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
@@ -572,7 +572,7 @@ nonisolated final class LinkModeTests: XCTestCase {
             if labels.contains(label) { return true }
             seen.append(label)
         }
-        print("LinkModeTests: \(button) never reached \(labels); the ring went \(seen)")
+        print("SmartFocusTests: \(button) never reached \(labels); the ring went \(seen)")
         return false
     }
 

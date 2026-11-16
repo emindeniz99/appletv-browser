@@ -34,7 +34,7 @@ nonisolated final class FocusAuditTests: XCTestCase {
     @discardableResult
     private func launch(page: String?, smartFocus: Bool = false, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        let surface = smartFocus ? [] : ["-settings.touchSurface", "movePointer"]
+        let surface = smartFocus ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
             ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + PhoneClient.portArguments
             + arguments

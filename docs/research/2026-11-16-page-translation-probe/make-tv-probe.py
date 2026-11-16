@@ -60,9 +60,24 @@ expr = """(function () {
           "articleMs", "articleWords", "wordsPerSecond", "articleBatchMs"].forEach(function (k) {
           if (typeof r[k] === "number") keep[k] = Math.round(r[k]);
         });
+        // The page's timer intervals while the worker ran (20 ms asked for):
+        // what the engine's busy core does to the page on the TV.
+        frames.sort(function (x, y) { return x - y; });
+        keep.frames = frames.length;
+        keep.frameP50 = Math.round(frames[Math.floor(frames.length / 2)] || 0);
+        keep.frameP95 = Math.round(frames[Math.floor(frames.length * 0.95)] || 0);
+        keep.framesOver50 = frames.filter(function (x) { return x > 50; }).length;
+        sampling = false;
         done(keep);
       }
     };
+    // rAF did not run in the simulator here, so a 20 ms timer: its interval
+    // shows how long the page's main thread was kept from running.
+    var frames = [], sampling = true, last = performance.now();
+    var timer = setInterval(function () {
+      var t = performance.now(); frames.push(t - last); last = t;
+      if (!sampling) clearInterval(timer);
+    }, 20);
     w.postMessage({ pair: pair, pause: 0 });
   }).catch(function (e) { done({ jit: j, error: String(e) }); });
   return JSON.stringify({ jit: j, started: pair });

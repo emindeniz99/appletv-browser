@@ -2,7 +2,7 @@
 //  PageLinks.swift
 //  BrowserCore
 //
-//  JavaScript functions for link mode (`LinkNavigation`): what the ring can reach on a page, and
+//  JavaScript functions for smart focus (`LinkNavigation`): what the ring can reach on a page, and
 //  bringing the element it moved onto into view inside the page's own scrolling boxes. Like
 //  `PageFunctions`, each is the source of one function expression, and the tests run them in
 //  JavaScriptCore against stand-in elements.
