@@ -43,6 +43,10 @@ run = "bun scripts/sim/pool.mts"
 description = "The milestone check: lint, every package test, the UI test classes, e2e and e2e-secure in a pool simulator (scripts/full-check.sh)"
 run = "scripts/full-check.sh"
 
+[tasks.fresh-clone-check]
+description = "Clone HEAD into the work folder and, with devlock hidden, install, fetch the block lists and PDF.js, lint, test and build Debug for the simulator (scripts/fresh-clone-check.sh; -- --keep keeps the clone)"
+run = "scripts/fresh-clone-check.sh"
+
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
 depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:launch-flags", "lint:devlock", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
