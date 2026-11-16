@@ -719,7 +719,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Up from All test pages: note how long the highlight takes to reach
     Quit, then Up and Select (the title reads `clicked=High Scores`). Turn
     the setting off again.
-73. **Siri's skip and seek over page media** (C18,
+73. **Where Left lands in the sidebar.** With a few private tabs open,
+    raise the toolbar and press Left along it to Sidebar, then Left
+    once more: focus lands on the sidebar's top row (the profile row, or
+    the switch with one profile), level with the toolbar, and stops on no
+    other row first. On the start page, Left from the first tile of each
+    shelf: focus lands on the row at that tile's height. On a page in
+    smart focus, walk the highlight to the lower half of the screen and
+    press Left at the leading edge: focus lands on the row level with it.
+    Note whether that feels like the TV app's sidebar. Select on the
+    Sidebar button still opens on the current tab's row, as the TV app
+    opens on the section you are in: confirm that does not feel out of
+    step.
+74. **Siri's skip and seek over page media** (C18,
     [engine](engine.md#siris-skip-and-seek-over-page-media)). In a private
     tab, `/audio?autoplay=1&seeks=1`, the app in front: hold the Siri
     button and say "skip forward 10 seconds", "go back 5 seconds", "skip to
