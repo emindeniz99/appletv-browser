@@ -122,40 +122,44 @@ Merged:
   `dc37d2e`): WebKit's colour filter, the one Apple Mail uses, beat Dark
   Reader. The owner picked it; Dark Reader stays out.
 
-Running:
-
-- **The phone loader's two transport findings** (`fix/loader-transport`):
-  per-transport tokens or a key-proving challenge, and the panel bundle
-  pinned by hash with credentials kept per TV, so the public HTTPS loader
-  can be turned on (below, after item 14). Home mode's `.local` spoofing
-  is checked too.
-- **The renames left from the old input modes** (`refactor/input-renames`,
-  item 6, storage format 3): built, back for a conflict with the chores
-  branch.
-- **Website Language and App Language** (`feat/languages`): built, in the
-  gate. Two separate settings, each Automatic (the TV's language) or
-  chosen, through WebKit's `WKContextConfigurationSetOverrideLanguages` and
-  the app's `AppleLanguages` (owner: private API accepted). Website
-  Language is one language, because WebKit tells sites only the first of
-  a list. Both apply the next time the browser opens, with a note under
-  each and Quit Web Browser Now, which saves everything first
-  ([`research/2026-11-16-language-settings.md`](research/2026-11-16-language-settings.md)).
-- **Dark Pages on WebKit's colour filter** (`feat/dark-reader`): the
-  filter in a user style sheet the page cannot read, today's invert moved
-  to document start as the fallback when a WebKit lacks the filter, with
-  its two bugs fixed (a `background:` picture and film thumbnails shown as
-  negatives).
-- **Why the TV's web view has no JIT** (`spike/tv-jit`, owner: first): the
-  ways to get it back compared and tried on the TV (the security
-  restriction mode left unset, WebKit's JIT switches, the WebContent
-  service's entitlements). Every heavy page would gain, not only
-  translation. Building a switch into the app is the owner's call.
-- **Ready-made element pickers against ours** (`docs/picker-compare`,
-  owner): uBlock Origin's picker, AdGuard Assistant, Brave's and Adblock
-  Plus's, and selector generators behind our own sheet. The pointer is a
-  mouse to a page, so a mouse picker may need only an adapter. Also
-  compared: where each puts its UI, how upstream fixes would reach us,
-  the licence.
+- **The phone loader's transport findings** (`f692052`,
+  [`design/2026-11-16-loader-transport-security.md`](design/2026-11-16-loader-transport-security.md)):
+  a secure session needs a key-proving answer to a one-time challenge, so a
+  token taken from Home mode no longer opens one, and the loader runs only
+  the panel it was built with (a SHA-512 pin), asking before it pairs with
+  a second TV. A changed panel now needs `mise run loader` before its
+  branch merges (`lint:loader`). Hosting the loader waits for the owner: it
+  needs an origin of its own. Home mode's `.local` spoofing stays open on
+  purpose ([`bugs/2026-11-16-home-mode-mdns-spoof.md`](bugs/2026-11-16-home-mode-mdns-spoof.md)).
+- **The input renames** (`0b7d378`, item 6): `normal`, smart focus and
+  Pointer Mode, with storage format 3 moving the stored setting.
+- **Website Language and App Language** (`830abdf`): two separate
+  settings, each Automatic (the TV's language) or chosen, through WebKit's
+  `WKContextConfigurationSetOverrideLanguages` and the app's
+  `AppleLanguages` (owner: private API accepted). Website Language is one
+  language, because WebKit tells sites only the first of a list. Both
+  apply the next time the browser opens, with a note under each and Quit
+  Web Browser Now, which saves everything first. TV checks: device
+  checklist 75.
+- **Dark Pages on WebKit's colour filter** (`9d07851`): the filter in a
+  user style sheet the page cannot read; today's invert, from document
+  start and with two bugs fixed, only where a WebKit lacks the filter. TV
+  checks: device checklist 24a to 24d.
+- **No JIT on the TV, by design**
+  ([`research/2026-11-17-tv-jit.md`](research/2026-11-17-tv-jit.md),
+  `293b854`): WebKit gives tvOS's web content process no JIT entitlement,
+  and no switch in the app brings it back. Translating as you read keeps
+  ahead of the reader at 12 to 17 words a second without slowing the page.
+  The translation choice is the owner's: Bergamot as you read (about two
+  weeks), native Bergamot, or an opt-in cloud service.
+- **Element pickers compared**
+  ([`research/2026-11-16-element-pickers.md`](research/2026-11-16-element-pickers.md),
+  `254de8c`): keep ours; watch the uBlock Origin, Brave and AdGuard picker
+  fixes and turn each into a test. Two possible holes upstream (uBlock
+  Origin Lite, Adblock Plus) were found by reading only; checking and
+  reporting them is the owner's call.
+- **The merge gate** (`6891aa7`): a grep that finds nothing no longer ends
+  it without its kept log.
 
 Open bugs from the page sweep (2026-11-16), each a bigger change:
 [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md),
@@ -165,7 +169,7 @@ Open bugs from the page sweep (2026-11-16), each a bigger change:
 [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md),
 [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md).
 
-Then a full check of main with all of them in.
+Then a full check of main with all of them in (running on `f692052`).
 
 ## Next
 
