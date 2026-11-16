@@ -117,8 +117,22 @@ branch each, merged through the gate as they finish:
 - **Translating pages on the TV, research** (`docs/translate-research`):
   Firefox's Bergamot in the web view, Turkish and English, measured in the
   simulator.
+- **Website Languages and App Language** (`feat/languages`, owner,
+  2026-11-16): two separate settings, each Automatic (the TV's languages)
+  or chosen: the languages websites are told, in order, and the language
+  of the app's menus. WebKit derives what sites see from the app's
+  languages, so the ways to keep the two apart are compared first; if it
+  needs WebKit SPI or a partial fix, the owner decides.
 
 Then a full check of main with all of them in.
+
+Queued after `fix/site-rules-style` merges (owner, 2026-11-16): compare Hide
+an Element with ready-made pickers that could be used or patched (uBlock
+Origin's picker, AdGuard Assistant, the selector generators) to see if one
+can replace ours. The pointer is a mouse to a page, so a mouse picker may
+need only an adapter. Also compared: where each puts its UI (the page's
+DOM, an extension frame or the app's own sheet), how upstream fixes would
+reach us, and the licence.
 
 ## Next
 
