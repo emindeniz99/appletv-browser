@@ -1084,18 +1084,21 @@ Top to bottom:
 - **Left at the leading edge opens the sidebar**, as in the TV app: a Left
   with nothing further left, pressed or swiped with the page at its
   leading edge. A Left that moved on the way stops there, as Up does at
-  the top. Back from the sidebar goes to the toolbar. The owner tries it
-  on the TV in stage 7.
+  the top. Back from the sidebar returns to the page in one press: the
+  toolbar was never up (focus audit, 2026-11-16). The owner tries it on
+  the TV in stage 7.
 - **On the start page too** (owner, 2026-11-15): Left from a shelf's
   first item, or wherever Left has nowhere else to go, opens the sidebar
   beside the toolbar, which stays, with focus on the row at that item's
-  height (owner, 2026-11-16). While a favourite is carried (Edit in
-  place), Left carries it and never opens the sidebar.
+  height (owner, 2026-11-16). Back returns to that item. While a
+  favourite is carried (Edit in place), Left carries it and never opens
+  the sidebar.
 - **From the toolbar too** (owner, 2026-11-15): Left again from the
   toolbar's first control (Sidebar), pressed or swiped, opens the sidebar
   beside the toolbar, over a page and on the start page, with focus on its
   top row, which sits on the toolbar's line (owner, 2026-11-16). Back from
-  it returns to the toolbar.
+  it returns to the Sidebar button, as it does when the button opened it.
+  After Play/Pause, Back steps back along the cycle, to the address.
 - **Right closes it, as in the TV app** (owner, 2026-11-15): Right from
   a row below the top one, pressed or swiped, on either side of the
   switch, closes the sidebar and the toolbar raised with it, and focus
@@ -1413,7 +1416,7 @@ Where focus starts, and where it returns:
 | Hold Select | On a link, the link's menu; elsewhere switches this page to the pointer, again back to smart focus | The control's menu | The tile's menu | The tab's menu | The card's menu | A row's menu where it has one |
 | Play/Pause | To the toolbar, focus on the address | To the sidebar | To the toolbar | To the page | To the page | To the page |
 | Hold Play/Pause | The focused video in the native player (as today) | | | | | |
-| Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To the toolbar | Closes it | One level back |
+| Back | Back a page; on a tab's first page see below | Collapses it; see below | See below | To what opened it: the Sidebar button, the page, the tile; after Play/Pause the address | Closes it | One level back |
 | Down | Next link below, or scrolls | Back to the page | Into the shelves | Moves focus | Moves focus | Moves focus |
 | Siri button | System | System | System | System | System | Dictates into the search field |
 | TV button | System (Picture in Picture's options while a small window plays) | System | System | System | System | System |

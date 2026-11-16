@@ -188,7 +188,7 @@ nonisolated final class SidebarTests: XCTestCase {
             .matching(NSPredicate(format: "selected == true")).firstMatch.frame
         XCTAssertNotEqual(landed.midY, current.midY, "the test needs the current tab's row elsewhere: \(current)")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+        expectFocus(app, on: "start.first", "the tile after Back: it opened the sidebar")
 
         // A tile lower on the page: before, one at y 771 landed on the row at y 310 (focus audit).
         XCUIRemote.shared.press(.down)
@@ -227,7 +227,7 @@ nonisolated final class SidebarTests: XCTestCase {
         }
         XCTAssertEqual(path, ["sidebar.profile"], "Left from the toolbar did not land on the top row alone")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: "toolbar.address", "the toolbar after Back")
+        expectFocus(app, on: "toolbar.sidebar", "the Sidebar button after Back: a Left from it opened the sidebar")
 
         openNewTab(app)
         XCUIRemote.shared.press(.up)
@@ -239,7 +239,7 @@ nonisolated final class SidebarTests: XCTestCase {
         }
         XCTAssertEqual(path, ["sidebar.profile"], "Left from the start page's toolbar did not land on the top row alone")
         XCUIRemote.shared.press(.menu)
-        expectFocus(app, on: "toolbar.address", "the start page's toolbar after Back")
+        expectFocus(app, on: "toolbar.sidebar", "the start page's Sidebar button after Back")
     }
 
     /// Select on the toolbar's Sidebar button still opens on the current tab's row: the rule for a
@@ -293,6 +293,46 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Close Tab on the current row closed the sidebar")
         XCTAssertEqual(rows.count, 1, "Close Tab closed more than the one tab")
         expectFocus(app, on: "sidebar.tab", "the row that took the closed tab's place")
+    }
+
+    /// Back from the sidebar returns to what opened it (DESIGN.md, Focus: "the control that opened
+    /// it"): the Sidebar button when it or a Left from it opened the sidebar; the page when a Left at
+    /// its leading edge did, since the toolbar was never up; the tile a Left on the start page came
+    /// from. Play/Pause steps back along its cycle, to the address (`testPlayPauseCycleAndBack`).
+    /// Before, every Back went to the address, and one Left from a page took two Backs to undo
+    /// (focus audit, 2026-11-16).
+    @MainActor
+    func testBackReturnsToWhatOpenedTheSidebar() {
+        let app = launch(page: "/find")
+        ToolbarPath.raise(app)
+        moveFocus(app, .left, toAnyOf: ["toolbar.sidebar"])
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: "sidebar.tab", "the sidebar after Select on the Sidebar button")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.sidebar", "the Sidebar button after Back, when it opened the sidebar")
+        XCUIRemote.shared.press(.left)
+        _ = focusPath(app, "the sidebar after Left from the Sidebar button") { $0.hasPrefix("sidebar.") }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "toolbar.sidebar", "the Sidebar button after Back, when a Left from it opened it")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Back from the toolbar")
+
+        Thread.sleep(forTimeInterval: 1)
+        let row = app.buttons["sidebar.newTab"]
+        for _ in 0..<3 where !row.exists {
+            XCUIRemote.shared.press(.left)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        _ = focusPath(app, "the sidebar after Left at the page's edge") { $0.hasPrefix("sidebar.") }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after one Back, when a Left at its edge opened the sidebar")
+        XCTAssertFalse(app.buttons["toolbar.address"].exists, "Back left the toolbar up over the page")
+
+        openNewTab(app)
+        XCUIRemote.shared.press(.left)
+        _ = focusPath(app, "the sidebar after Left from the start page's first item") { $0.hasPrefix("sidebar.") }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "start.first", "the tile after Back, when a Left from it opened the sidebar")
     }
 
     /// Up from New Private Tab enters the switch on its selected segment, Private, as tvOS enters a

@@ -38,6 +38,19 @@ public enum ToolbarRaise: Equatable, Sendable {
     case leftAtEdge
 }
 
+/// What opened the sidebar; Back from it returns there (DESIGN.md, Focus: "the control that
+/// opened it").
+public enum SidebarOpener: Equatable, Sendable {
+    /// The Play/Pause cycle: Back steps back along it, to the toolbar's address.
+    case playPause
+    /// The toolbar's Sidebar button, pressed or with a Left from it.
+    case sidebarButton
+    /// A Left at a page's leading edge, with the toolbar down: Back returns to the page.
+    case pageEdge
+    /// A Left from a start page tile: Back returns to that tile.
+    case startPageItem
+}
+
 /// Where focus goes after an event.
 public enum ToolbarFocus: Equatable, Sendable {
     /// The address field, where the expanded toolbar starts (DESIGN.md, Focus table).
@@ -46,6 +59,8 @@ public enum ToolbarFocus: Equatable, Sendable {
     case page
     /// The current tab's row in the sidebar (stage 6b).
     case sidebar
+    /// The toolbar's Sidebar button, when Back closes the sidebar it opened.
+    case sidebarButton
 }
 
 public enum ToolbarEvent: Equatable, Sendable {
@@ -94,6 +109,8 @@ public struct ToolbarMachine: Equatable, Sendable {
 
     public private(set) var state: ToolbarState = .hidden
     public private(set) var raisedBy: ToolbarRaise?
+    /// What opened the sidebar, while it is open or last was.
+    public private(set) var sidebarOpener: SidebarOpener?
     /// When the pill may go, while it shows for a finished load or a site change.
     public private(set) var pillDeadline: TimeInterval?
     public private(set) var isStartPage = false
@@ -125,6 +142,7 @@ public struct ToolbarMachine: Equatable, Sendable {
             case .expanded:
                 if hasSidebar {
                     state = .expandedWithSidebar
+                    sidebarOpener = .playPause
                     return .sidebar
                 }
                 return endCycle(now: now)
@@ -138,6 +156,7 @@ public struct ToolbarMachine: Equatable, Sendable {
             switch state {
             case .expanded where hasSidebar:
                 state = .expandedWithSidebar
+                sidebarOpener = .sidebarButton
                 return .sidebar
             case .expandedWithSidebar:
                 state = .expanded
@@ -151,17 +170,20 @@ public struct ToolbarMachine: Equatable, Sendable {
             if isStartPage {
                 guard hasSidebar, state == .expanded else { return nil }
                 state = .expandedWithSidebar
+                sidebarOpener = .startPageItem
                 return .sidebar
             }
             guard hasSidebar, !state.isExpanded else { return nil }
             state = .expandedWithSidebar
             raisedBy = .leftAtEdge
+            sidebarOpener = .pageEdge
             return .sidebar
         case .leftAtToolbarStart:
             // The toolbar is up already, over a page or on the start page, and stays up beside the
             // sidebar; what raised it is kept, so the sidebar's Back returns to it.
             guard hasSidebar, state == .expanded else { return nil }
             state = .expandedWithSidebar
+            sidebarOpener = .sidebarButton
             return .sidebar
         case .rightFromSidebar:
             guard state == .expandedWithSidebar else { return nil }
@@ -172,8 +194,21 @@ public struct ToolbarMachine: Equatable, Sendable {
         case .back:
             switch state {
             case .expandedWithSidebar:
-                state = .expanded
-                return .address
+                // Back to what opened it (focus audit, 2026-11-16: every Back went to the address,
+                // and a Left at a page's edge took two Backs to undo).
+                switch sidebarOpener {
+                case .pageEdge? where !isStartPage:
+                    return collapse(now: now)
+                case .sidebarButton?:
+                    state = .expanded
+                    return .sidebarButton
+                case .startPageItem? where isStartPage:
+                    state = .expanded
+                    return .page
+                default:
+                    state = .expanded
+                    return .address
+                }
             case .expanded where !isStartPage:
                 return collapse(now: now)
             default:

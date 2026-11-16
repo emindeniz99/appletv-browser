@@ -3371,9 +3371,10 @@ final class BrowserViewController: UIViewController {
         pill.setShown(toolbar.state == .pill && !isPageCovered)
         schedulePillTimeout()
         switch focus {
-        case .address?:
+        case .address?, .sidebarButton?:
             refreshOffer()
-            toolbarModel.focusTarget = .address
+            // The Sidebar button after Back from a sidebar it opened, a Left from it included.
+            toolbarModel.focusTarget = focus == .sidebarButton ? .sidebar : .address
             // Focus is inside the browser, so its own update moves it: to the toolbar, which it
             // prefers while the toolbar is raised over a page, and here for this update on the
             // start page. (A request for the toolbar's controller from outside it moved nothing.)
