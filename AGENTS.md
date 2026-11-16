@@ -86,6 +86,15 @@ merge gate and in the milestone check. Commands and timings:
 
 ## How to work
 
+- **Compare the alternatives before choosing** (owner, 2026-11-16). Before
+  you adopt a library, an engine, a protocol or an approach, list the other
+  ways: other projects, what other browsers do, the platform's own answer.
+  Compare them on the same criteria (quality, speed and memory on the TV,
+  security, licence, size, maintenance), measure the ones that can run, and
+  write it in `docs/research/` or the design note with a recommendation and
+  a runner-up. When two are close, the owner decides. A brief that names a
+  tool is no exception: Dark Pages had been aimed at Dark Reader only
+  because the extension host was tested with it.
 - **Fix the class, not only the bug.** With each fix, add what would have
   caught it: a test, a lint rule, a check in a script.
 - **A bug gets a test that reproduces it before its fix**, and its own file,
