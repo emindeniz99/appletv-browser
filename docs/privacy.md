@@ -328,11 +328,13 @@ has every step and what holds here).
   WebKit's client world, and they have no message handler and no name in
   the page's world.
 - While the picker is up, the page can see its red outline, a `div`
-  added under `html`. After Hide, and on later visits, it can see a
-  `style` element marked `data-wb-site-rules` with its own site's hidden
-  selectors and CSS, and it can remove it. So a site can learn that this
-  browser hides something on it and what, and can show it again. It
-  learns nothing about another site's rules
+  added under `html`.
+- The hidden elements and the site's CSS are WebKit user style sheets, in
+  no element of the page: the page cannot read the selectors or the CSS,
+  nor remove them, and its own `!important` does not show a hidden element
+  again. It can tell that one of its elements is hidden, by testing it, as
+  with any blocker. Before 2026-11-16 they were a `style` element the page
+  could read and remove
   (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
 - A page cannot choose what the rule says beyond one plain selector for
   its own site, cannot have a rule kept for another site, and cannot put

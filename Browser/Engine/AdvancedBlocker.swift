@@ -13,7 +13,8 @@
 //
 //  - scriptlets, from AdGuard's scriptlet library, in the page's world at document start, where
 //    they can patch the page's own `JSON.parse` or `fetch`;
-//  - CSS and extended CSS in WebKit's client world, which the page cannot see or undo.
+//  - CSS and extended CSS in WebKit's client world. The page shares the DOM, so it can read the
+//    CSS's style element and remove it (docs/bugs/2026-11-16-page-sees-advanced-css.md).
 //
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //

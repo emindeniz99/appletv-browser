@@ -276,6 +276,41 @@ recommendation falls to "wait". A private tab leaves nothing behind; the
 page writes nothing to storage. Afterwards, close the probe tab only if the
 relaunch did not drop it (`--terminate-existing` does).
 
+### First attempt on the Apple TV (2026-11-16): no numbers
+
+Run at 22:27 to 22:36 local time on the owner's Apple TV 4K (2nd
+generation, tvOS 27.2.1, 3.16 GB of memory as Instruments reports it), with
+the installed main build `a3d3b4b`, under the `appletv` lock, the probe in
+a private tab (`-WBTestPrivate YES`). It gave no timings and no memory, so
+the JIT question is still open:
+
+- The first launch opened the probe and its worker started (the page showed
+  "start", screenshot at 22:28). One of the page's reports reached the
+  server (the second run's "start" mark, 22:30). No later step was
+  reported: no "fetched", no result, in five runs of two minutes each. The
+  page did not finish loading on the later launches.
+- From 22:26 on, the Mac's network did not carry the traffic. Instruments
+  stopped after 1.7 s with "Device got disconnected, ending recording". By
+  22:34, no HTTP server on the Mac answered on its LAN address, not even to
+  a request from the Mac itself: the probe server, a fresh copy of it, a
+  one-line Bun server and three other local servers on other ports all
+  accepted the connection and never answered, while every one of them
+  answered on 127.0.0.1. Nothing on the Mac's side was changed to work
+  around it (its firewall allows the Python used).
+- So the attempt says nothing about the TV's speed. The cause is on the
+  Mac's network path, not in the probe or the app.
+- One observation to check next time: on the first launch the TV ran its
+  web content process as `com.apple.WebKit.WebContent.EnhancedSecurity`;
+  on a later launch it was the plain `com.apple.WebKit.WebContent`. Which
+  page the first one served was not found. WebKit's Enhanced Security
+  variant is a hardened process, and whether it has a JIT is not known
+  here; if pages land in it, translation speed depends on it.
+
+To repeat: first check that the TV can load a page from the Mac
+(`curl http://<mac-lan-ip>:8466/probe/` from another machine, or the probe
+page itself), then run the loop above. The TV was left as found: the app was
+not running before and was quit after, which closed the private tab.
+
 ## 4. Where models live, and privacy
 
 - **Bundle Turkish, fetch the rest.** The owner reads Turkish and English,
@@ -385,7 +420,8 @@ memory.
 ## Not measured
 
 - Speed and memory on the Apple TV, and whether its web content process has
-  a JIT (the command is above).
+  a JIT (the command is above; the first attempt failed on the Mac's
+  network, see above).
 - OPUS-MT's quality and speed in a working setup: all three ONNX ports gave
   nonsense, in WebKit and in Chromium.
 - Apple Translation's and Chrome's on-device quality for Turkish (nothing

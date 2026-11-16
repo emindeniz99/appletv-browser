@@ -3010,9 +3010,10 @@ back first):
   AdGuard's scriptlet library (`ScriptletLibrary`, from
   `scriptlets.corelibs.json`, 2.5.1) as its own `invoke` writes it, each in
   its own `try`;
-- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world,
-  which the page cannot see or undo; the Extended CSS library goes in only
-  for a page with an extended rule.
+- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world;
+  the Extended CSS library goes in only for a page with an extended rule.
+  The page shares the DOM, so it can read the style sheet and remove it
+  (docs/bugs/2026-11-16-page-sees-advanced-css.md).
 
 Only that host's rules go in: 221 KB for `m.youtube.com` (10 scriptlets,
 2 CSS, 1 extended CSS; the scriptlets' library code is most of it), 57 KB
@@ -3492,7 +3493,7 @@ names its world and is never moved to another:
 | What | World | Handler |
 | --- | --- | --- |
 | Advanced rules: scriptlets | page | none |
-| Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
+| Advanced rules: CSS, extended CSS | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
 | Userscript with only page-safe grants (`unsafeWindow` or not, `@inject-into page` or `auto`) | page | `__wbUS_<launch token>_<id>`, page world |
@@ -3508,6 +3509,11 @@ handlers are added only there or in the page world as before. A WebKit
 without `+[WKContentWorld worldWithName:]` runs no script that needs its
 own world. Settings changes reach pages from their next load
 (`.addOnsDidChange`).
+
+The user's site CSS and hidden elements are not a script: every web view
+holds them as WebKit user style sheets, which are in no element of the
+page, and a change reaches its open pages at once
+([Hide an Element](#hide-an-element)).
 
 ### Userscripts
 
@@ -4146,15 +4152,30 @@ generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `:nth-of-type`. An element inside a frame counts as its frame. The rule
 (`site##selector`) joins the site CSS (`SiteStyleRules`, 3 KB in
 `UserDefaults`), applies to the site and its subdomains in normal and
-private tabs, and is injected as `selector { display: none !important; }`
-from the next load and at once on the page. This Site shows the count and
+private tabs, and hides the element at once on the page and on every later
+load. This Site shows the count and
 Show Hidden Elements Again; Settings > General > Userscripts lists every rule, and
 the phone's Add-ons page lists them by site with Unhide and Unhide All,
-beside the site's CSS ([`remote.md`](remote.md#add-ons-on-the-phone)). A
-change from the phone reaches open pages of the site at once: the style
-element the page got at its load and the ones Hide an Element added are
-all marked `data-wb-site-rules`, and `SiteStyleRules.liveScript` replaces
-them with the site's rules as they are now. The
+beside the site's CSS ([`remote.md`](remote.md#add-ons-on-the-phone)).
+
+The rules reach the page as WebKit user style sheets
+(`_WKUserStyleSheet`, private API; `PageStyleSheet`,
+`SiteStyleRules.styleSheets`, `BrowserWebView.applyStyleSheets`), which
+are in no element, in neither `document.styleSheets` nor
+`adoptedStyleSheets`: the page can neither read nor remove them. Each site
+gets up to two, with WebKit's match patterns for the site and its
+subdomains (`*://site/*`, `*://*.site/*`), so WebKit gives them only to
+documents of that site: its hidden elements at the user level, where the
+page's own `!important`, inline included, cannot show them, and its own
+CSS at the author level, where it cascades as page CSS (it wins by
+specificity or `!important`, and loses a tie to the page's sheets). Every
+web view holds every site's sheets (a private one, the private tabs'
+choices) and replaces them when the rules change, and WebKit restyles the
+pages already open, so Hide an Element and a change from the phone show at
+once without a script in the page. A WebKit without the private API
+applies no site rules, rather than putting them in the page's DOM. How
+this was chosen over a content rule list, adopted style sheets or a
+shadow root: docs/bugs/2026-11-16-page-sees-site-rules-style.md. The
 picker starts over only when the pointer reaches another element: its own
 outline is a DOM change that makes the browser check the pointer again, and
 on the TV that first undid every Up.
@@ -4247,17 +4268,21 @@ here, tried with the test server's `/picker-attack`
   line of 100 characters; it cannot push the selector or the site's name
   out of the alert.
 - **What a page can still do.** It shares the DOM with the client world,
-  so it can see the picker's red outline (a `div` under `html`) and the
-  style element that holds its site's rules, read that element's text
-  (its own site's selectors and CSS, nobody else's), and remove it, which
-  shows the hidden elements again
+  so it can see the picker's red outline (a `div` under `html`) while the
+  picker is up, and change its own markup under it; that changes only a
+  rule for its own site, and the question shows the selector. It can tell
+  that one of its elements is hidden (`getComputedStyle`), as with any
+  blocker, but not read the rules or remove them: they are user style
+  sheets, in no element
   ([`privacy.md`](privacy.md#what-a-page-can-see-of-hidden-elements);
-  docs/bugs/2026-11-16-page-sees-site-rules-style.md). It can also change
-  its own markup while the picker is up; that changes only a rule for its
-  own site, and the question shows the selector.
+  docs/bugs/2026-11-16-page-sees-site-rules-style.md).
 
 Tests: `SiteStyleRulesTests` (the selectors the picker writes, 41 that
-are refused, a stored rule that is not injected, the label, the site).
+are refused, a stored rule that is not injected, the label, the site, each
+site's style sheets and their patterns); `PageIsolationTests` in the
+simulator (`/picker-attack?undo=1`: the page finds no trace of the rules
+and cannot show the element again; a change from the phone reaches the open
+page at once).
 
 ### Clear Overlays
 
