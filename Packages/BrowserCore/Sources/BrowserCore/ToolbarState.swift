@@ -194,6 +194,14 @@ public struct ToolbarMachine: Equatable, Sendable {
         case .startPage(let shown):
             guard shown != isStartPage else { return nil }
             isStartPage = shown
+            // Closing the current tab from the sidebar shows another, a page or a start page; the
+            // sidebar stays open with focus on the next row (DESIGN.md, The sidebar). It closed with
+            // the toolbar and focus went to the page (focus audit, 2026-11-16).
+            if state == .expandedWithSidebar {
+                raisedBy = shown ? .startPage : nil
+                pillDeadline = nil
+                return nil
+            }
             if shown {
                 state = .expanded
                 raisedBy = .startPage

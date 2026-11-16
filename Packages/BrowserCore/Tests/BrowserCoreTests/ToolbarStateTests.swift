@@ -115,6 +115,26 @@ import Testing
         #expect(plain.state == .expanded)
     }
 
+    @Test("Closing the current tab from the sidebar keeps it open, whichever kind of tab is shown next")
+    func closingTheCurrentTabKeepsTheSidebar() {
+        // The start page's tab closed, a page's tab shown: the sidebar and its toolbar stay.
+        var start = ToolbarMachine(hasSidebar: true)
+        start.handle(.startPage(true), now: 0)
+        start.handle(.sidebarButton, now: 1)
+        #expect(start.handle(.startPage(false), now: 2) == nil)
+        #expect(start.state == .expandedWithSidebar)
+        // A page's tab closed, a start page shown.
+        var page = ToolbarMachine(hasSidebar: true)
+        page.handle(.startPage(false), now: 0)
+        page.handle(.playPause(focusInToolbar: false), now: 1)
+        page.handle(.playPause(focusInToolbar: true), now: 2)
+        #expect(page.handle(.startPage(true), now: 3) == nil)
+        #expect(page.state == .expandedWithSidebar)
+        // Closed later, the sidebar's last step leaves the toolbar up on the start page.
+        #expect(page.handle(.playPause(focusInToolbar: false), now: 4) == .page)
+        #expect(page.state == .expanded)
+    }
+
     @Test("A tab chosen in the sidebar closes it: on a page with the toolbar, on the start page to the shelves")
     func tabChosenClosesSidebar() {
         var machine = ToolbarMachine(hasSidebar: true)

@@ -270,6 +270,31 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertEqual(path, [top], "Left from the toolbar did not enter the top row on its selected part")
     }
 
+    /// Close Tab on the current tab's row, from its held menu, closes that tab and nothing else: the
+    /// sidebar stays open with focus on the row that took its place (DESIGN.md, The sidebar), as for
+    /// any other row. The current tab was the start page and the one left a page, so the tab shown
+    /// changes kind; that change closed the sidebar and the toolbar and sent focus to the page
+    /// (focus audit, 2026-11-16).
+    @MainActor
+    func testCloseTabOnTheCurrentRowKeepsTheSidebarOpen() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        openSidebar(app)
+        expectFocusOnCurrentRow(app, "the new tab's row")
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        let closeTab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Close Tab"))
+            .firstMatch
+        XCTAssertTrue(closeTab.waitForExistence(timeout: 5), "holding Select opened no menu")
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+        let rows = app.buttons.matching(identifier: "sidebar.tab")
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count < 2"), object: rows)], timeout: 5)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["sidebar.newTab"].exists, "Close Tab on the current row closed the sidebar")
+        XCTAssertEqual(rows.count, 1, "Close Tab closed more than the one tab")
+        expectFocus(app, on: "sidebar.tab", "the row that took the closed tab's place")
+    }
+
     /// Up from New Private Tab enters the switch on its selected segment, Private, as tvOS enters a
     /// segmented control: it landed on Tabs, where a stray Select switched sides (focus audit,
     /// 2026-11-16). The sidebar opens on the Private side, on the current private tab's row, so

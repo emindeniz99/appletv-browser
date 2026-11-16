@@ -965,6 +965,13 @@ final class BrowserViewController: UIViewController {
             if readAloud.tab != nil, readAloud.tab !== tab { readAloud.stop() }
             // A page left full screen goes back into its tab.
             observedTab?.webView?.exitFullscreen()
+            // The shown tab was closed from the open sidebar (Close Tab on the current tab's row): the
+            // tab after it is shown, but nothing was chosen, and the sidebar stays open with focus on
+            // the next row (DESIGN.md, The sidebar). It closed with the toolbar, focus to the page
+            // (focus audit, 2026-11-16).
+            let closedFromSidebar =
+                toolbar.state == .expandedWithSidebar
+                && observedTab.map { old in !tabManager.tabs.contains { $0 === old } } ?? false
             observedTab = tab
             cancelGrab()
             clearLinkFocus()
@@ -985,7 +992,7 @@ final class BrowserViewController: UIViewController {
             pillSite = nil
             pillSawLoading = false
             toolbarModel.context.offer = nil
-            applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime()))
+            if !closedFromSidebar { applyToolbar(toolbar.handle(.pageChosen, now: CACurrentMediaTime())) }
             // Another page is under the pointer now.
             hoverNeedsCheck = true
             // Moving between two start pages keeps the host; give it the new tab's look.
