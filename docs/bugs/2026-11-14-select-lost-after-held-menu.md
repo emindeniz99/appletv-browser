@@ -77,3 +77,23 @@ Next: the TV check above, with the Siri Remote, in All Tabs, the sidebar
 and the link menu (now in `device-checklist.md`, item 22f). If the remote
 keeps the press, close this as a simulator effect.
 
+
+New evidence from the focus audit (2026-11-16, main `50b06fed`, tvOS 27.2
+simulator, `axe` presses): one loss in about six tries. The toolbar's All
+Tabs held menu, Close This Tab, then Play/Pause, four Rights, and Select
+on All Tabs did nothing, about 10 s and five presses after the menu
+closed. So the loss is not only a timing window right after a held menu
+closes: presses in between worked, and a later Select was lost.
+
+A cause found the same day may be part of it: on the first launch after
+an install the block-list refresh kept the main thread busy for a few
+hundred milliseconds at a time, and a held Select then acted as a click
+([`2026-11-16-first-launch-hold-acts-as-click.md`](2026-11-16-first-launch-hold-acts-as-click.md),
+fixed). Every `axe` loss above came within about a minute of a fresh
+launch, when that refresh runs; whether the audit's loss did is not
+known. A busy main thread explains a press handled late, not a press
+lost, so this stays open.
+
+Next, besides the TV check: repeat the `axe` tries above within a minute
+of a fresh install on a build with that fix. If no Select is lost, close
+this with it.
