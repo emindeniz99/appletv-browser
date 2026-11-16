@@ -113,7 +113,11 @@ function launch(extra: string[] = []) {
     // an interrupted run left as the last one would open on the picker, where the remote does not
     // run yet. relaunch() keeps tvOS's Home screen from opening over the new copy.
     const profile = extra.includes('-WBProfile') ? [] : ['-WBProfile', 'default'];
-    relaunch(sim, bundle, [...appArgs, ...profile]);
+    // A launch with no Home screen request before it may still be covered by one a moment later,
+    // which sends the app to the background and stops its server: say so, as the failing checks
+    // after it only say "no answer".
+    const outcome = relaunch(sim, bundle, [...appArgs, ...profile]);
+    if (outcome === 'no home request') console.log('NOTE  relaunch: tvOS asked for no Home screen within 10 s of the terminate');
   } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
     // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
@@ -709,7 +713,8 @@ const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
-  reply.text.split('\n')[0]);
+  reply.error ? `${reply.error}${agent.closed === null ? ', socket open' : `, socket closed with ${agent.closed}`}`
+    : reply.text.split('\n')[0]);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
 // check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
 // sidebar and both checks failed whenever an earlier run had left only a start page open
