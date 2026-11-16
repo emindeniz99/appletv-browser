@@ -1,6 +1,6 @@
 # The e2e private-tab address check is undone by the TV's next state
 
-Status: open
+Status: fixed (64666633)
 
 `e2e-address.mts`'s "over a private tab the field starts empty: the phone
 never gets its address" failed once in e2e-secure on 2026-11-15 with the
@@ -21,3 +21,7 @@ handler so every state the TV sends reaches the panel as a private tab's,
 and keeps the last real one. Afterwards it puts the handler back and hands
 the panel that last real state. The check now also fails when the
 placeholder still names the site, and its detail shows the placeholder.
+
+Checked on 2026-11-16 in a tvOS 27.2 simulator (Release): `e2e:quick` passed
+5 times in a row (62 and 71 checks), then the full `e2e` (104) and
+`e2e-secure` (205).

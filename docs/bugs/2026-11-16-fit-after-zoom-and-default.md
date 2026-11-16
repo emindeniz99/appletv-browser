@@ -1,6 +1,6 @@
 # Zoom In then Default right after a load can leave the page at 150%
 
-Status: open
+Status: fixed (61349450)
 
 The phone remote's quick tier failed once with "the zoom level resets to
 Default (175%)": after Zoom In and Default from the phone, the page was at
@@ -27,3 +27,7 @@ leaves the load alone once that count moved since the load, whatever the
 level is now (`FitToWidth.afterLoad`'s `ownerZoomed`). The package test
 `AutomaticFitTests.ownerZoomedAndBackToDefault` feeds it the mixed layout:
 150% without the owner's zoom, nothing with it.
+
+Checked on 2026-11-16 in a tvOS 27.2 simulator (Release): `e2e:quick` passed
+5 times in a row (62 and 71 checks), then the full `e2e` (104) and
+`e2e-secure` (205).

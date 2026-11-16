@@ -1,6 +1,6 @@
 # The e2e New Private Tab check presses a screen list the TV has replaced
 
-Status: open
+Status: fixed (ea9257c3)
 
 `e2e.mts`'s "the phone lists New Tab's held item New Private Tab, and
 pressing it opens a private tab" failed once in the quick tier on
@@ -25,3 +25,8 @@ Fix: `pressHeldItem` waits for the first of a `screen-changed` notice or a
 new screen. On a refusal it waits for the new list and presses again, up to
 three times. The check's detail now counts the refused presses, so the next
 failure says whether this was the cause.
+
+Checked on 2026-11-16 in a tvOS 27.2 simulator (Release): `e2e:quick` passed
+5 times in a row (62 and 71 checks), then the full `e2e` (104) and
+`e2e-secure` (205).
+No press was refused in those runs, so the new retry path has not run yet.

@@ -1,6 +1,6 @@
 # The toolbar stop count test loses focus to the sidebar
 
-Status: open
+Status: fixed (d0535f8b)
 
 `FocusTransitions.testToolbarFitsTheSafeAreaWithAtMostTenStops` failed in
 the milestone check on `603e148` with no focused `toolbar.` element, and
@@ -19,3 +19,5 @@ the toolbar moved right beside it.
 
 The app does what DESIGN.md says. The fix is in the test: it presses Left
 one at a time and stops once Sidebar has focus.
+
+Checked on 2026-11-16: five Release runs of the test alone in a row passed.
