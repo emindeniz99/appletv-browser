@@ -10,11 +10,23 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pool, Pool, PoolError, portBases, slimProfiles, type Result, type Tools } from './pool.mts';
+import { pool, Pool, PoolError, portBases, resultOf, slimProfiles, type Result, type Tools } from './pool.mts';
 
 const slimProfile = slimProfiles.tv;
 
 const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
+if (!hasDevlock) console.warn('pool.test: devlock is not installed (as on CI), so the tests that run it are skipped');
+
+/** Every devlock call is a new Python process: 0.2 to 0.6 s each at a load average of 60, and the
+ * first test below makes about 50 of them (27 s for the file then). Bun's 5 s default failed it
+ * whenever the Mac was busy. */
+const devlockTimeout = 120_000;
+const devlockTest = (name: string, fn: () => void | Promise<unknown>) => test(name, fn, devlockTimeout);
+
+/** How many times a fake Mac's sleep may be called before the test fails: the most a test here
+ * sleeps is a few dozen times. The sleep returns at once, so a claim that waits for a simulator
+ * which never frees would otherwise spin without end and never reach the test's timeout. */
+const sleepBudget = 200;
 
 type FakeSim = {
   name: string; udid: string; state: string; apps: string[]; slim: boolean;
@@ -30,16 +42,18 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axe
   const sims: FakeSim[] = [];
   const calls: string[] = [];
   const logs: string[] = [];
+  let slept = 0;
   const ok = (stdout = ''): Result => ({ status: 0, stdout, stderr: '' });
   const byUdid = (udid: string) => sims.find((sim) => sim.udid === udid)!;
   const tools: Tools = {
     run: (command, args, options) => {
       if (command === 'devlock') {
-        const r = spawnSync('devlock', args, {
-          encoding: 'utf8',
-          env: { ...process.env, ...options?.env, DEVLOCK_DIR: lockDir },
-        });
-        return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+        return resultOf(
+          spawnSync('devlock', args, {
+            encoding: 'utf8',
+            env: { ...process.env, ...options?.env, DEVLOCK_DIR: lockDir },
+          }),
+        );
       }
       if (command === 'plutil') return ok(options?.input); // the fake lists apps as JSON already
       if (command === 'sysctl') return ok(`${memoryLevel}\n`); // kern.memorystatus_level
@@ -93,7 +107,11 @@ function fakeMac(lockDir: string, memoryLevel = 30, simslimInstalled = true, axe
       }
     },
     log: (line) => { logs.push(line); },
-    sleep: async () => {},
+    sleep: async () => {
+      if (++slept > sleepBudget) {
+        throw new Error(`the fake Mac slept ${sleepBudget} times: something waits for a state that never comes`);
+      }
+    },
   };
   const sim = (name: string) => sims.find((sim) => sim.name === name)!;
   return { sims, sim, calls, logs, tools };
@@ -106,7 +124,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   });
   afterEach(() => rmSync(lockDir, { recursive: true, force: true }));
 
-  test('each task gets its own simulator, and one task more than the pool holds is told none is free instead of sharing one', async () => {
+  devlockTest('each task gets its own simulator, and one task more than the pool holds is told none is free instead of sharing one', async () => {
     const mac = fakeMac(lockDir);
     const claimed: string[] = [];
     for (const [i] of pool.tv.entries()) claimed.push(await new Pool(`agent-task-${i}`, mac.tools).claim('tv', `task ${i}`));
@@ -126,7 +144,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   // Slim simulators: half the memory per Apple TV, so more agents fit on the Mac. A claim must never
   // hand out a stock one when simslim is there, never reboot one that is already slim, and never
   // fail because simslim is missing.
-  test('a new Apple TV simulator is slimmed before its first boot', async () => {
+  devlockTest('a new Apple TV simulator is slimmed before its first boot', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     const slimmed = mac.calls.indexOf(`simslim on ${udid} --profile ${slimProfile} --preserve-boot-state`);
@@ -134,7 +152,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(slimmed).toBeLessThan(mac.calls.indexOf(`bootstatus ${udid} -b`));
   });
 
-  test('a booted simulator that is already slim is only checked, not rebooted', async () => {
+  devlockTest('a booted simulator that is already slim is only checked, not rebooted', async () => {
     const mac = fakeMac(lockDir, 80); // memory to spare: a released simulator stays booted
     const first = new Pool('first-agent-task', mac.tools);
     const udid = await first.claim('tv', 'one');
@@ -145,7 +163,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.calls.some((call) => call.startsWith('simslim on'))).toBe(false);
   });
 
-  test('a booted simulator that drifted back to stock is slimmed again', async () => {
+  devlockTest('a booted simulator that drifted back to stock is slimmed again', async () => {
     const mac = fakeMac(lockDir, 80);
     const first = new Pool('first-agent-task', mac.tools);
     const udid = await first.claim('tv', 'one');
@@ -157,21 +175,21 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.sim('WB-Pool-tv1').slim).toBe(true);
   });
 
-  test('without simslim a claim still hands out a working stock simulator', async () => {
+  devlockTest('without simslim a claim still hands out a working stock simulator', async () => {
     const mac = fakeMac(lockDir, 30, false);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     expect(mac.sim('WB-Pool-tv1')).toMatchObject({ udid, state: 'Booted', slim: false });
     expect(mac.calls.some((call) => call.startsWith('simslim on'))).toBe(false);
   });
 
-  test('the iPhone simulator is slimmed with its own profile, which keeps Safari working', async () => {
+  devlockTest('the iPhone simulator is slimmed with its own profile, which keeps Safari working', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'phone');
     expect(mac.calls).toContain(`simslim on ${udid} --profile ${slimProfiles.ios} --preserve-boot-state`);
     expect(mac.calls.some((call) => call.includes(slimProfiles.tv))).toBe(false);
   });
 
-  test('claiming again with the same token returns the same simulator, so one task never holds two', async () => {
+  devlockTest('claiming again with the same token returns the same simulator, so one task never holds two', async () => {
     const mac = fakeMac(lockDir);
     const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
@@ -180,13 +198,13 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(await new Pool('second-agent-task', mac.tools).claim('tv', 'two, later')).toBe(second);
   });
 
-  test('tokens that share their first 8 characters still get different simulators', async () => {
+  devlockTest('tokens that share their first 8 characters still get different simulators', async () => {
     const mac = fakeMac(lockDir);
     const first = await new Pool('agent-task-1', mac.tools).claim('tv', 'one');
     expect(await new Pool('agent-task-2', mac.tools).claim('tv', 'two')).not.toBe(first);
   });
 
-  test("release refuses another task's simulator and leaves its app installed", async () => {
+  devlockTest("release refuses another task's simulator and leaves its app installed", async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     mac.sims[0].apps.push('org.example.tv');
@@ -194,7 +212,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.sims[0]).toMatchObject({ state: 'Booted', apps: ['org.example.tv'] });
   });
 
-  test('release removes the apps and shuts the simulator down, and the next task gets it clean', async () => {
+  devlockTest('release removes the apps and shuts the simulator down, and the next task gets it clean', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'one');
     mac.sims[0].apps.push('org.example.tv');
@@ -204,7 +222,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(await new Pool('second-agent-task', mac.tools).claim('ios', 'two')).toBe(udid);
   });
 
-  test('a claim cleans a simulator whose last holder never released it', async () => {
+  devlockTest('a claim cleans a simulator whose last holder never released it', async () => {
     const mac = fakeMac(lockDir);
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     mac.sims[0].apps.push('org.example.tv');
@@ -214,7 +232,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.sims[0].apps).toEqual([]);
   });
 
-  test('with memory to spare, one released Apple TV simulator stays booted, and the next claim takes that one', async () => {
+  devlockTest('with memory to spare, one released Apple TV simulator stays booted, and the next claim takes that one', async () => {
     const mac = fakeMac(lockDir, 60);
     const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
@@ -226,7 +244,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(await new Pool('third-agent-task', mac.tools).claim('tv', 'three')).toBe(second);
   });
 
-  test('with less than half the memory available, a released simulator is shut down', async () => {
+  devlockTest('with less than half the memory available, a released simulator is shut down', async () => {
     const mac = fakeMac(lockDir, 49);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     new Pool('first-agent-task', mac.tools).release(udid);
@@ -236,7 +254,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   // A simulator that swallows `axe key` presses made a whole round of checks report a stuck ring as
   // an app bug. The claim must notice that before handing it out, reboot it, and say so; and it must
   // not reboot one that works, or touch the app of a holder who claims again.
-  test('a simulator that takes no key presses is rebooted, slimmed again, and the claim says so', async () => {
+  devlockTest('a simulator that takes no key presses is rebooted, slimmed again, and the claim says so', async () => {
     const mac = fakeMac(lockDir, 80);
     const first = new Pool('first-agent-task', mac.tools);
     const udid = await first.claim('tv', 'one');
@@ -257,7 +275,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.calls).toContain(`terminate ${udid} com.apple.TVSettings`);
   });
 
-  test('a simulator that still takes no key presses after the reboot is handed out with a warning, not refused', async () => {
+  devlockTest('a simulator that still takes no key presses after the reboot is handed out with a warning, not refused', async () => {
     const mac = fakeMac(lockDir);
     // Deaf at every boot: a reboot does not cure this one.
     const run = mac.tools.run;
@@ -271,7 +289,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.logs.some((line) => /still does not take key presses after a reboot/.test(line))).toBe(true);
   });
 
-  test('a simulator that takes key presses is not rebooted', async () => {
+  devlockTest('a simulator that takes key presses is not rebooted', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     expect(mac.calls).toContain(`axe key 81 --udid ${udid}`);
@@ -279,7 +297,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.logs.filter((line) => /key presses/.test(line))).toEqual([`WB-Pool-tv1 takes key presses`]);
   });
 
-  test('a holder who claims again keeps its app: no key check, no Settings in front of it', async () => {
+  devlockTest('a holder who claims again keeps its app: no key check, no Settings in front of it', async () => {
     const mac = fakeMac(lockDir);
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     mac.calls.length = 0;
@@ -287,7 +305,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(mac.calls.some((call) => call.startsWith('axe') || call.includes('com.apple.TVSettings'))).toBe(false);
   });
 
-  test('the iPhone simulator has no key check, and a Mac without axe still gets its simulator', async () => {
+  devlockTest('the iPhone simulator has no key check, and a Mac without axe still gets its simulator', async () => {
     const ios = fakeMac(lockDir);
     await new Pool('first-agent-task', ios.tools).claim('ios', 'phone');
     expect(ios.calls.some((call) => call.startsWith('axe'))).toBe(false);
@@ -298,7 +316,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(bare.calls.some((call) => call.startsWith('shutdown'))).toBe(false);
   });
 
-  test('each pool simulator gets its own phone-remote ports at every claim, so two apps never share them', async () => {
+  devlockTest('each pool simulator gets its own phone-remote ports at every claim, so two apps never share them', async () => {
     const mac = fakeMac(lockDir);
     const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
@@ -311,12 +329,32 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     expect(ranges[0][0]).toBeGreaterThan(47803);
   });
 
-  test('an iPhone simulator is always shut down on release', async () => {
+  devlockTest('an iPhone simulator is always shut down on release', async () => {
     const mac = fakeMac(lockDir, 90);
     const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'one');
     new Pool('first-agent-task', mac.tools).release(udid);
     expect(mac.sim('WB-Pool-ios1').state).toBe('Shutdown');
   });
+});
+
+// A devlock that is killed has no exit status. Read as 1 ("held by another task"), it made a claim
+// wait for a free simulator forever: bun kills every child a timed-out test starts, so after one
+// timeout under load, the test spun on killed devlocks until it was killed by hand. A claim must
+// fail instead and say why. Needs no devlock: the killed command is a real one.
+test('a claim whose devlock is killed fails and says so, instead of waiting for a free simulator', async () => {
+  let slept = 0;
+  const tools: Tools = {
+    run: (command) => {
+      if (command === 'devlock') return resultOf(spawnSync('sleep', ['5'], { encoding: 'utf8', timeout: 1 }));
+      return { status: 0, stdout: JSON.stringify({ devices: {} }), stderr: '' }; // simctl list: none created yet
+    },
+    log: () => {},
+    sleep: async () => {
+      if (++slept > sleepBudget) throw new Error('the claim kept waiting');
+    },
+  };
+  await expect(new Pool('agent-task', tools).claim('tv', 'one')).rejects.toThrow(/devlock acquire .* failed: killed by SIGTERM/);
+  expect(slept).toBe(0);
 });
 
 // Without devlock nothing can say which pool simulator is free, so handing one out could put two
