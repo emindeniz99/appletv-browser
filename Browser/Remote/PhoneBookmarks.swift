@@ -19,17 +19,11 @@ import BrowserRemote
 import Foundation
 
 final class PhoneBookmarks {
-    /// A file a session sent, read, waiting for its Add.
-    private struct Pending {
-        var id: String
-        var parsed: BookmarkFile.Parsed
-        var at: Double
-    }
-
     /// How long a preview waits for Add, in seconds.
     static let previewLifetime = 300.0
 
-    private var pending: [Int: Pending] = [:]
+    /// Files sessions sent, read, waiting for their Add (`PendingPreviews`).
+    private var pending = PendingPreviews<BookmarkFile.Parsed>(lifetime: PhoneBookmarks.previewLifetime)
     /// Sends a message to one session.
     private let reply: ([String: any Sendable], Int) -> Void
 
@@ -39,7 +33,12 @@ final class PhoneBookmarks {
 
     /// Another profile is active: a preview was counted against the other one's bookmarks.
     func profileChanged() {
-        pending = [:]
+        pending.removeAll()
+    }
+
+    /// The session ended: its preview goes with it.
+    func sessionEnded(_ client: Int) {
+        pending.drop(session: client)
     }
 
     /// A favourite edit; returns the notice for the phone, if any.
@@ -73,16 +72,15 @@ final class PhoneBookmarks {
     /// A bookmark file in, its Add or Cancel, or an export.
     func transfer(_ transfer: RemoteCommand.BookmarkTransfer, from client: Int) {
         let now = ProcessInfo.processInfo.systemUptime
-        pending = pending.filter { now - $0.value.at < Self.previewLifetime }
         switch transfer {
         case .part:
             break  // the server puts the parts together
         case .file(let id, let text):
-            pending[client] = nil
+            pending.drop(session: client)
             guard !Profiles.shared.isGuest else { return failed(id, BookmarkNotice.guest, to: client) }
             let parsed = BookmarkFile.parse(text)
             guard !parsed.entries.isEmpty else { return failed(id, BookmarkNotice.empty, to: client) }
-            pending[client] = Pending(id: id, parsed: parsed, at: now)
+            pending.put(parsed, id: id, for: client, now: now)
             let report = LibraryStore.shared.importPreview(parsed)
             Diagnostics.log(
                 .remote,
@@ -90,16 +88,17 @@ final class PhoneBookmarks {
             reply(Self.message("preview", id: id, report), client)
         case .add(let id):
             guard !Profiles.shared.isGuest else { return failed(id, BookmarkNotice.guest, to: client) }
-            guard let file = pending[client], file.id == id else { return failed(id, BookmarkNotice.gone, to: client) }
-            pending[client] = nil
-            let report = LibraryStore.shared.importBookmarks(file.parsed)
+            guard let parsed = pending.take(id, for: client, now: now) else {
+                return failed(id, BookmarkNotice.gone, to: client)
+            }
+            let report = LibraryStore.shared.importBookmarks(parsed)
             Diagnostics.log(
                 .remote,
                 "Imported bookmarks from a phone: \(report.favorites) favourites, \(report.bookmarks) bookmarks, "
                     + "\(report.duplicates) already there, \(report.full) without room")
             reply(Self.message("done", id: id, report), client)
         case .cancel(let id):
-            if pending[client]?.id == id { pending[client] = nil }
+            pending.cancel(id, for: client)
         case .export:
             guard !Profiles.shared.isGuest else {
                 return reply(["t": "notice", "code": BookmarkNotice.guest, "warn": true], client)

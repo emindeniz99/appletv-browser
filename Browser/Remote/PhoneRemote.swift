@@ -566,6 +566,9 @@ final class PhoneRemote {
         case .phoneSeen(let id, let transport, let address):
             phoneList.seen(id, at: Date(), over: .init(transport), from: address)
             saveList()
+        case .sessionEnded(let client):
+            bookmarks.sessionEnded(client)
+            backup.sessionEnded(client)
         case .phoneNamed(let id, let name):
             // Names are never logged.
             if phoneList.rename(id, to: name) { saveList() }

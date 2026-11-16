@@ -74,6 +74,9 @@ public final class RemoteServer: @unchecked Sendable {
         case approvalEnded(id: String)
         /// A phone opened or closed a session over `transport`.
         case phoneSeen(id: String, transport: RemoteTransport, address: String?)
+        /// The session its commands came with (`onCommand`'s client) ended: what the app keeps for
+        /// it, such as a previewed backup, goes.
+        case sessionEnded(Int)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
         /// TV by it even when the address changes.
         case nameFound(String)
@@ -603,6 +606,7 @@ public final class RemoteServer: @unchecked Sendable {
         filterUploads.forget(link.id)
         addOnUploads.forget(link.id)
         subtitleFiles.forget(link.id)
+        onEvent(.sessionEnded(link.id))
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
             onEvent(.approvalEnded(id: request))
         }
