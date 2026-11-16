@@ -45,7 +45,7 @@ Not checked: the Apple TV. The simulator showed that the commands work
 once they reach WebKit's player, and that a command sent to "the now
 playing app" from the test tool was dropped, while PineBoard's own
 Play/Pause was resolved to WebKit's player. Whether Siri's commands reach
-it is item 73 of [`device-checklist.md`](../../device-checklist.md). Not
+it is item 74 of [`device-checklist.md`](../../device-checklist.md). Not
 built: a toast for a seek the page's own handler made.
 
 Commits: `256e537e` (the simulator tool and the test page's seek reports),
