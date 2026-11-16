@@ -1454,7 +1454,7 @@ mise run wb -- vision --width 960   # the page's text read by Vision, with its t
 
 ```text
 screen: BrowserViewController
-page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode cursor
+page: "Hop a" http://127.0.0.1:8200/hop?p=a&plan=b,~ mode normal
 focus: [toolbar.address] button "127.0.0.1, Not Secure" @660,78 546x54
 elements (9):
   [toolbar.sidebar] button "Sidebar" @350,72 66x66

@@ -32,8 +32,8 @@ import SwiftUI
 import UIKit
 
 enum InputMode {
-    /// The pointer moves and clicks.
-    case cursor
+    /// Nothing is held: the pointer, or smart focus's ring, moves and clicks.
+    case normal
     /// The pointer holds what it grabbed: moves drag it, a click drops it.
     case drag
 }
@@ -177,7 +177,7 @@ final class BrowserViewController: UIViewController {
     private var coverHost: UIViewController?
     private var cover: Cover?
 
-    private(set) var mode: InputMode = .cursor
+    private(set) var mode: InputMode = .normal
     /// Watches the selected tab's chrome state; replaced whenever another tab is shown.
     private var tabObservation: Task<Void, Never>?
     private weak var observedTab: BrowserTab?
@@ -1057,12 +1057,12 @@ final class BrowserViewController: UIViewController {
         updateToolbar(for: tab)
         surface.accessibilityLabel = pill.accessibilityLabel
         switch mode {
-        case .cursor where isLinkMode:
+        case .normal where isLinkMode:
             surface.accessibilityHint = String(
                 localized:
                     "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause shows the toolbar."
             )
-        case .cursor:
+        case .normal:
             surface.accessibilityHint = String(
                 localized: "Swipe to move the pointer, click to open what it points at. Play/Pause shows the toolbar.")
         case .drag:
@@ -1250,12 +1250,12 @@ final class BrowserViewController: UIViewController {
         if announce {
             switch newMode {
             // No toast for smart focus, the default (DESIGN.md): the highlight shows it.
-            case .cursor where isLinkMode: break
-            case .cursor: toast.show(pageMode.localizedName)
+            case .normal where isLinkMode: break
+            case .normal: toast.show(pageMode.localizedName)
             case .drag: toast.show(String(localized: "Dragging — click to drop"))
             }
         }
-        if newMode == .cursor { hoverNeedsCheck = true }
+        if newMode == .normal { hoverNeedsCheck = true }
         syncContent()
     }
 
@@ -1303,7 +1303,7 @@ final class BrowserViewController: UIViewController {
             // The page let go (it navigated, or the element went away).
             if held != "1", mode == .drag, tab === grabTab {
                 grabTab = nil
-                setMode(.cursor, announce: false)
+                setMode(.normal, announce: false)
                 return
             }
             if hasPendingDragStep {
@@ -1313,7 +1313,7 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Drops the grab where the pointer is (pointerup, mouseup) and goes back to Cursor mode.
+    /// Drops the grab where the pointer is (pointerup, mouseup) and goes back to the normal mode.
     private func endGrab() {
         guard mode == .drag else { return }
         if let tab = grabTab, let webView = tab.webView {
@@ -1323,7 +1323,7 @@ final class BrowserViewController: UIViewController {
         grabTab = nil
         grabURL = nil
         hasPendingDragStep = false
-        setMode(.cursor, announce: false)
+        setMode(.normal, announce: false)
     }
 
     /// Navigation, a tab switch, a screen or the app going away ends a drag cleanly.
@@ -1341,7 +1341,7 @@ final class BrowserViewController: UIViewController {
             pointerFreeze.release()
             endGrab()
             return
-        case .cursor:
+        case .normal:
             break
         }
         if isLinkMode {
@@ -1653,7 +1653,7 @@ final class BrowserViewController: UIViewController {
     private func switchPage(_ tab: BrowserTab, to target: SitePointerMode) {
         guard tab === currentTab, !isPageCovered else { return }
         tab.pagePointer = target
-        if mode == .cursor { applyLinkMode() } else { setMode(.cursor, announce: false) }
+        if mode == .normal { applyLinkMode() } else { setMode(.normal, announce: false) }
         if target != .smartFocus { toast.show(target.localizedName) }
     }
 
@@ -1682,7 +1682,7 @@ final class BrowserViewController: UIViewController {
         }
         guard !isPageCovered, let tab = currentTab, let webView = tab.webView else { return }
         cancelGrab()
-        let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
+        let point = mode == .normal ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
     }
 
@@ -2012,14 +2012,14 @@ final class BrowserViewController: UIViewController {
     /// default (DESIGN.md: no mode is shown), else the same names as Pointer Mode's, and Drag.
     private var modeName: String {
         switch mode {
-        case .cursor: pageMode == .smartFocus ? "" : pageMode.localizedName
+        case .normal: pageMode == .smartFocus ? "" : pageMode.localizedName
         case .drag: String(localized: "Drag", comment: "Input mode")
         }
     }
 
     /// Smart focus (the code's link mode): the pointer is hidden and the arrows and swipes move
     /// the highlight (`LinkNavigation`). Drag mode is not, whatever the page's mode.
-    private var isLinkMode: Bool { mode == .cursor && pageMode == .smartFocus }
+    private var isLinkMode: Bool { mode == .normal && pageMode == .smartFocus }
 
     /// Shows or hides what link mode draws after the mode or the setting changed: the pointer
     /// goes, and the ring comes onto the element nearest where the pointer was; leaving link
@@ -3018,7 +3018,7 @@ final class BrowserViewController: UIViewController {
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
-        if mode == .cursor, !isLinkMode, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+        if mode == .normal, !isLinkMode, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
             !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
         {
@@ -3027,7 +3027,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
-        if mode == .cursor, !isLinkMode, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
+        if mode == .normal, !isLinkMode, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
             updateHover()
@@ -3106,7 +3106,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Where the page should be hovered, in `webView`'s coordinates, or nil for nowhere: the
-    /// pointer in Cursor mode, and in link mode the ring's element (the hidden pointer sits at
+    /// pointer in the normal mode, and in link mode the ring's element (the hidden pointer sits at
     /// its middle, `placeLinkPointer`) while the ring shows and Select has put the mouse there
     /// (`isMouseOnRing`). The ring moving on its own hovers nothing, so a `:hover` menu opens on
     /// Select, not under the passing ring (`selectStopsAtHover`).
@@ -3118,7 +3118,7 @@ final class BrowserViewController: UIViewController {
     /// Whether the page may be hovered at all: Settings > Siri Remote > Hover, on a WebKit that has
     /// it, with the pointer (shown or hidden for smart focus) over an uncovered page.
     private var canHover: Bool {
-        settings.pageHover && WebKitRuntime.hoverInteraction != nil && mode == .cursor && !isPageCovered
+        settings.pageHover && WebKitRuntime.hoverInteraction != nil && mode == .normal && !isPageCovered
             && !cursor.isHidden
     }
 
@@ -3153,7 +3153,7 @@ final class BrowserViewController: UIViewController {
                 fallback: .page)
             guard let self, !Task.isCancelled else { return }
             self.snapTask = nil
-            guard tab === self.currentTab, self.mode == .cursor, self.cursor.hotspot == start, !self.isTouching,
+            guard tab === self.currentTab, self.mode == .normal, self.cursor.hotspot == start, !self.isTouching,
                 self.heldArrows.isEmpty, let json, let data = json.data(using: .utf8),
                 let boxes = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]]
             else { return }
@@ -4904,7 +4904,7 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Hide an Element
 
-    /// Starts the picker on the page on screen, in Cursor mode.
+    /// Starts the picker on the page on screen, in the normal mode.
     private func startElementPicker() {
         guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
         // The picker's scripts run only in the client world, where the page cannot write their
@@ -4917,7 +4917,7 @@ final class BrowserViewController: UIViewController {
         // down, or the pointer stays hidden under it and every move goes to the toolbar
         // (docs/bugs/2026-11-15-e2e-addons-hide-element-toolbar-stays.md).
         if isToolbarRaisedOverPage { pageChosen() }
-        if mode != .cursor { setMode(.cursor, announce: false) }
+        if mode != .normal { setMode(.normal, announce: false) }
         isPicking = true
         toast.show(
             String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."))
