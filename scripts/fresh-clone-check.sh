@@ -57,6 +57,7 @@ running=""
 finish() {
     # Stopped by hand (Ctrl-C): the step's process group is not in front, so stop it here.
     if [ -n "$running" ]; then kill -KILL -- -"$running" 2>/dev/null || true; fi
+    echo "summary:"
     printf '%s\n' "${summary[@]}"
     if [ "$keep" = 1 ]; then echo "kept: $clone"; else rm -rf "$clone"; fi
     echo "logs: $logs"
