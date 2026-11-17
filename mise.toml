@@ -64,7 +64,7 @@ description = "swift-format, failing on any finding"
 run = "xcrun swift-format lint --strict --recursive Browser TopShelf Packages scripts"
 
 [tasks."lint:launch-flags"]
-description = "Testing flags read only from the launch arguments, and each one listed in docs/testing.md, Launch flags in Release builds (scripts/lint/launch-flags.py)"
+description = "Testing flags read only from the launch arguments, each one listed in docs/testing.md, Launch flags in Release builds, and each TestMode member in its distribution stand-in (scripts/lint/launch-flags.py)"
 run = "python -I scripts/lint/launch-flags.py"
 
 [tasks."lint:setting-values"]

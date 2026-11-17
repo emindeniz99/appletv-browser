@@ -101,6 +101,40 @@ class LaunchFlagsTests(unittest.TestCase):
         root = checkout('let a = LaunchArguments.current.bool("WBTestPrivate")\n', name="Probe.swift")
         self.assertEqual(launch_flags.findings(root), [])
 
+    def test_a_member_the_stand_in_lacks_is_a_finding(self):
+        # The distribution build compiles the stand-in instead of TestMode.swift, so a member only
+        # TestMode.swift declares stops that build: Dark Pages' -WBTestNoColorFilter did, 2026-11-17.
+        root = checkout(
+            "enum TestMode {\n"
+            '    static let privateTabs = LaunchArguments.current.bool("WBTestPrivate")\n'
+            "    static var isProbe: Bool { true }\n"
+            "    private static func first(_ name: String) -> String? { nil }\n"
+            "}\n"
+        )
+        (root / "Browser" / launch_flags.STAND_IN).write_text("enum TestMode {\n    static let privateTabs = false\n}\n")
+        self.assertEqual(
+            launch_flags.findings(root),
+            ["Browser/TestMode.swift:3: TestMode.isProbe has no normal value in TestModeDistribution.swift,"
+             " so the distribution build stops"],
+        )
+
+    def test_a_stand_in_with_every_member_passes(self):
+        root = checkout(
+            "enum TestMode {\n"
+            '    static let privateTabs = LaunchArguments.current.bool("WBTestPrivate")\n'
+            "}\n"
+            "extension TestMode {\n"
+            "    static func runIfAsked() {}\n"
+            "}\n"
+            "struct Other {\n"
+            "    static let notTestMode = 1\n"
+            "}\n"
+        )
+        (root / "Browser" / launch_flags.STAND_IN).write_text(
+            "enum TestMode {\n    static let privateTabs = false\n    static func runIfAsked() {}\n}\n"
+        )
+        self.assertEqual(launch_flags.findings(root), [])
+
     def test_comments_are_not_reads(self):
         root = checkout('// `UserDefaults.standard.bool(forKey: "WBOld")` was how it was read\n')
         self.assertEqual(launch_flags.findings(root), [])

@@ -1,6 +1,6 @@
 """Fails when the app reads a testing flag (`-WB…`) other than from its launch arguments, reads one
-that docs/testing.md's "Launch flags in Release builds" does not list, or reads one in a file the
-distribution build compiles.
+that docs/testing.md's "Launch flags in Release builds" does not list, reads one in a file the
+distribution build compiles, or gives TestMode a member its distribution stand-in lacks.
 
 The flags are compiled into Release builds (docs/testing.md). Read through `UserDefaults`, whose
 search list holds the app's own domain, a value written into the app's container stayed on for
@@ -47,6 +47,11 @@ STRING_MENTION = re.compile(r'"[^"]*-(WB[A-Za-z]+)')
 # Any other way at the arguments, which only the files the distribution build leaves out may use.
 ARGUMENT_ACCESS = re.compile(r"\bLaunchArguments\b|ProcessInfo\.processInfo\.arguments|CommandLine\.arguments")
 DISTRIBUTION = "Config/Distribution.xcconfig"
+STAND_IN = "TestModeDistribution.swift"
+# A top-level declaration, which names the type the members under it belong to.
+TOP_LEVEL = re.compile(r"^(?:[a-z]+ )*(?:enum|struct|class|actor|extension) (\w+)")
+# A member of that type another file can use: `static let x`, `static func x(`, not `private`.
+MEMBER = re.compile(r"^    (?:@\w+(?:\([^)]*\))? )*(?:nonisolated )?static (?:let|var|func) (\w+)")
 
 
 def swift_files(root: pathlib.Path) -> list[pathlib.Path]:
@@ -64,6 +69,33 @@ def left_out_of_distribution(root: pathlib.Path) -> set[str]:
     """The file names the distribution build does not compile."""
     match = re.search(r"^EXCLUDED_SOURCE_FILE_NAMES\s*=(.*)$", (root / DISTRIBUTION).read_text(), re.MULTILINE)
     return set(match[1].split()) if match else set()
+
+
+def stand_in_findings(root: pathlib.Path, left_out: set[str]) -> list[str]:
+    """TestMode members the distribution build's stand-in does not declare.
+
+    The stand-in replaces the left-out files, so a member they give TestMode and it lacks stops
+    the distribution build, which only the milestone check compiles (`lint:distribution`).
+    """
+    wanted: dict[str, str] = {}
+    declared: set[str] = set()
+    for path in swift_files(root):
+        if path.name not in left_out and path.name != STAND_IN:
+            continue
+        owner = None
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            if top := TOP_LEVEL.match(line):
+                owner = top[1]
+            elif owner == "TestMode" and (member := MEMBER.match(line)):
+                if path.name == STAND_IN:
+                    declared.add(member[1])
+                else:
+                    wanted.setdefault(member[1], f"{path.relative_to(root).as_posix()}:{number}")
+    return [
+        f"{where}: TestMode.{name} has no normal value in {STAND_IN}, so the distribution build stops"
+        for name, where in sorted(wanted.items())
+        if name not in declared
+    ]
 
 
 def findings(root: pathlib.Path) -> list[str]:
@@ -92,6 +124,7 @@ def findings(root: pathlib.Path) -> list[str]:
                     f"{name}:{number}: names -{mention[1]} in a string the distribution build compiles;"
                     " leave the flag's name out of it"
                 )
+    found += stand_in_findings(root, left_out)
     listed = documented(root)
     for flag, where in sorted(flags.items()):
         if flag not in listed:

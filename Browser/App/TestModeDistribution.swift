@@ -26,6 +26,7 @@ enum TestMode {
     static let idleTabSeconds: TimeInterval? = nil
     static let freshUpdates = false
     static let webGPU = false
+    static let noColorFilter = false
     static let scrollEdgeEffect = false
     static let profilePIN: String? = nil
     static let profileLockSeconds: TimeInterval? = nil
