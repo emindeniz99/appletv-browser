@@ -1360,7 +1360,9 @@ app's two binaries, the app and Top Shelf.
 
 A flag added to `TestMode` needs its normal value in
 `TestModeDistribution.swift`, or the distribution build stops at that
-name. `mise run lint:launch-flags` catches, before any build, a read
+name. `mise run lint:launch-flags` catches, before any build, a `TestMode`
+member the stand-in lacks (Dark Pages' `noColorFilter` reached main that way
+on 2026-11-17 and only the milestone check's distribution build noticed), a read
 outside the two files and a flag's name in a string the distribution build
 compiles, such as a log line: code that never runs still carries its
 strings (a log line naming `-WBTestAdvancedRules` was the first thing the
