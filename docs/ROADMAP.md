@@ -169,7 +169,12 @@ Open bugs from the page sweep (2026-11-16), each a bigger change:
 [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md),
 [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md).
 
-Then a full check of main with all of them in (running on `f692052`).
+The full check of main with all of them in (`f692052`, 2026-11-17): lint,
+package tests, UI tests (1 h 54 min), e2e and e2e-secure passed. The
+distribution build failed on a test flag the colour filter merge left out
+of the stand-in
+([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
+fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
 ## Next
 
