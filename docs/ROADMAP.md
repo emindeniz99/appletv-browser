@@ -91,10 +91,8 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Started on 2026-11-16 while the owner picks the name and the icon, one
-branch each, merged through the gate as they finish.
-
-Merged:
+Nothing is running (2026-11-17). Merged since 2026-11-16, one branch
+each through the gate, while the owner picks the name and the icon:
 
 - **A page can no longer read or undo its site's hidden elements**
   (`febc0d4`): they and the site's CSS are WebKit user style sheets. The
@@ -114,9 +112,8 @@ Merged:
   0.3 to 1 ns in the simulator, http and https alike), so it translates 12
   to 17 words a second there: a 525-word article in 31 s. The owner
   noted that this is still three to four times reading speed, so
-  translating the visible part first may be enough. Choosing between that,
-  Bergamot built as native code, and an opt-in cloud service waits for the
-  JIT question below.
+  translating the visible part first may be enough. The JIT question is
+  answered below.
 - **Dark Pages engines compared**
   ([`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-pages-alternatives.md),
   `dc37d2e`): WebKit's colour filter, the one Apple Mail uses, beat Dark
@@ -175,6 +172,23 @@ distribution build failed on a test flag the colour filter merge left out
 of the stand-in
 ([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
+
+The other open bugs are in `mise run bugs -- --open` (14 in all on
+2026-11-17), among them the first Select lost after a held menu, held
+Play/Pause over media, and Control Center showing nothing for a page's audio.
+
+Waiting on the owner:
+
+1. The name and the icon, then the rename, the README text and a last full
+   check (Before the repository goes public).
+2. Translation: Bergamot as you read (about two weeks), Bergamot as native
+   code, or an opt-in cloud service.
+3. Whether Home mode's `.local` spoofing (M8) stays a known risk.
+4. Whether to check and report the two possible upstream picker holes.
+5. Where the phone loader is hosted.
+6. On the TV: device checklist 75 (languages) and 24a to 24d (Dark Pages),
+   and the first open of `f692052`, which moves the stored settings to
+   format 3.
 
 ## Next
 
