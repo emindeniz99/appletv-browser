@@ -8,7 +8,9 @@ measured five engines in the simulator on four test pages and five
 well-known sites. WebKit's colour filter, which Apple Mail uses, did better
 than Dark Reader and the inversion. The owner chose it, with the inversion
 as the fallback and no Dark Reader. Branch `feat/dark-reader`; the
-comparison's spike is on `spike/dark-pages-engines`, not for merging.
+comparison's spike is kept as a patch,
+[`2026-11-16-dark-pages-engines-spike.diff`](../../research/2026-11-16-dark-pages-engines-spike.diff),
+not for merging.
 The rule is in [`engine.md`](../../engine.md#dark-pages).
 
 - **The filter.** `-apple-color-filter: apple-invert-lightness()

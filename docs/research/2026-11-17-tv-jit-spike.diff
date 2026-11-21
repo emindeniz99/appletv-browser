@@ -1,0 +1,66 @@
+diff --git a/Browser/App/TestMode.swift b/Browser/App/TestMode.swift
+index 07b5e846..ac4bfe39 100644
+--- a/Browser/App/TestMode.swift
++++ b/Browser/App/TestMode.swift
+@@ -204,6 +204,10 @@ enum TestMode {
+     static let pageProbe = LaunchArguments.current.values("WBPageProbe").first
+     static let pageProbeDelay = LaunchArguments.current.double("WBPageProbeDelay")
+ 
++    /// Spike (spike/tv-jit): `-WBSecurityRestrictionMode <n>` sets
++    /// `WKWebpagePreferences.securityRestrictionMode` for every main-frame navigation.
++    static let securityRestrictionMode = LaunchArguments.current.string("WBSecurityRestrictionMode").flatMap { Int($0) }
++
+     /// `-WBBlocklistExpiry <seconds>`: shortens every block list refresh interval for testing.
+     static let blocklistExpiry: TimeInterval? = {
+         let seconds = LaunchArguments.current.double("WBBlocklistExpiry")
+diff --git a/Browser/Engine/BrowserWebView.swift b/Browser/Engine/BrowserWebView.swift
+index 155b22ea..876bf415 100644
+--- a/Browser/Engine/BrowserWebView.swift
++++ b/Browser/Engine/BrowserWebView.swift
+@@ -1075,6 +1075,17 @@ final class BrowserWebView: UIView {
+             guard let owner, let delegate = owner.delegate else { return }
+             let isMain = action.targetFrame?.isMainFrame == true
+             let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
++            // Spike (spike/tv-jit, not for main): log the mode WebKit hands over and, with
++            // `-WBSecurityRestrictionMode <n>`, set it for every main-frame navigation.
++            if isMain, WebKitRuntime.canRestrictSecurity, let restriction = preferences as? WebKitWebpageSecurityRestriction {
++                let handed = restriction.securityRestrictionMode
++                if let forced = TestMode.securityRestrictionMode, !site.isStrict {
++                    restriction.securityRestrictionMode = forced
++                }
++                Diagnostics.log(
++                    .navigation,
++                    "Spike: securityRestrictionMode handed \(handed), now \(restriction.securityRestrictionMode)")
++            }
+             if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
+                 let restriction = preferences as? WebKitWebpageSecurityRestriction
+             {
+diff --git a/docs/research/2026-11-16-page-translation-probe/make-tv-probe.py b/docs/research/2026-11-16-page-translation-probe/make-tv-probe.py
+index 9d5cfc96..572362a3 100644
+--- a/docs/research/2026-11-16-page-translation-probe/make-tv-probe.py
++++ b/docs/research/2026-11-16-page-translation-probe/make-tv-probe.py
+@@ -60,9 +60,24 @@ expr = """(function () {
+           "articleMs", "articleWords", "wordsPerSecond", "articleBatchMs"].forEach(function (k) {
+           if (typeof r[k] === "number") keep[k] = Math.round(r[k]);
+         });
++        // The page's timer intervals while the worker ran (20 ms asked for):
++        // what the engine's busy core does to the page on the TV.
++        frames.sort(function (x, y) { return x - y; });
++        keep.frames = frames.length;
++        keep.frameP50 = Math.round(frames[Math.floor(frames.length / 2)] || 0);
++        keep.frameP95 = Math.round(frames[Math.floor(frames.length * 0.95)] || 0);
++        keep.framesOver50 = frames.filter(function (x) { return x > 50; }).length;
++        sampling = false;
+         done(keep);
+       }
+     };
++    // rAF did not run in the simulator here, so a 20 ms timer: its interval
++    // shows how long the page's main thread was kept from running.
++    var frames = [], sampling = true, last = performance.now();
++    var timer = setInterval(function () {
++      var t = performance.now(); frames.push(t - last); last = t;
++      if (!sampling) clearInterval(timer);
++    }, 20);
+     w.postMessage({ pair: pair, pause: 0 });
+   }).catch(function (e) { done({ jit: j, error: String(e) }); });
+   return JSON.stringify({ jit: j, started: pair });
