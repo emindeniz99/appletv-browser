@@ -91,23 +91,23 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-11-21, night): the last of the three blocking bugs from the
-page sweep.
+Nothing is running (2026-11-21, night). The three blocking bugs from the
+page sweep are merged. Merged since 2026-11-16, one branch each through
+the gate, while the owner picks the name and the icon:
 
-- **The block lists' cosmetic CSS out of the page's reach**
-  (`fix/advanced-css-user-sheets`,
+- **The block lists' cosmetic CSS out of the page's reach** (`745b041`,
   [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
-  one WebKit user style sheet per host, at the author level, for a web
-  view's last 8 hosts, as the blocker comparison found AdGuard, wBlock and
-  uBlock Origin Lite do in Safari. A rule that leaves a block open is
-  dropped alone; the page being left keeps its rules until the next one
-  commits; the sheets survive a cross-site commit and a back-forward
-  restore. Fixed on the branch, with a second fix for a rule the guard
-  stops; it now takes in main's one-by-one sheet removal and is tested
-  again before the gate.
-
-Merged since 2026-11-16, one branch each through the gate, while the owner
-picks the name and the icon:
+  one WebKit user style sheet per host, at the author level so the rule
+  guard's inline override still wins, for a web view's last 8 hosts, as
+  the blocker comparison found AdGuard, wBlock and uBlock Origin Lite do in
+  Safari. A rule that leaves a block open is dropped alone (before, it took
+  the rules after it); the page being left keeps its rules until the next
+  one commits; the sheets survive a cross-site commit and a back-forward
+  restore. A rule the guard stops leaves the open pages' sheets at once.
+  Left: the new page has the old page's rules for the moment between
+  WebKit's commit and the app's, and `pushState` keeps the first address's
+  rules, as before. Extended CSS stays in the client world, where the page
+  sees the inline styles it sets. TV check: device checklist 5d.
 
 - **Extensions' CSS out of the page's reach** (`0139e68`,
   [`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)):
@@ -230,8 +230,8 @@ picks the name and the icon:
 - **The merge gate** (`6891aa7`): a grep that finds nothing no longer ends
   it without its kept log.
 
-One of the three blocking bugs from the page sweep (2026-11-16) is
-running, above; the rule guard's and the extensions' are merged. To do from the blocker comparison
+The three blocking bugs from the page sweep (2026-11-16) are merged,
+above. To do from the blocker comparison
 ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
 besides those two bugs:
 
@@ -264,7 +264,7 @@ of the stand-in
 ([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
-The other open bugs are in `mise run bugs -- --open` (13 in all on
+The other open bugs are in `mise run bugs -- --open` (12 in all on
 2026-11-21), among them the first Select lost after a held menu, held
 Play/Pause over media, and Control Center showing nothing for a page's audio.
 
@@ -282,8 +282,8 @@ Waiting on the owner:
    a question over the page 2 s after its load, which a site can raise at
    each launch.
 7. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
-   76 (Find on Page's overlay), 77 (the rule guard after the update) and 78
-   (extensions' CSS), a
+   5d (the lists' CSS), 76 (Find on Page's overlay), 77 (the rule guard
+   after the update) and 78 (extensions' CSS), a
    look at Reader with smart focus on one of its links, and the first open
    of `29ae3bc` or later, which moves the stored settings to format 4.
 
