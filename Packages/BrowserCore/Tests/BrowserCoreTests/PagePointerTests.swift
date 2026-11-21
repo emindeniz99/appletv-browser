@@ -98,6 +98,26 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(try resolve(div, x: 10, y: 10) == "button@10,10")
     }
 
+    /// Reader's article is in a closed shadow root (`ReaderScript.show`), so its host answers no
+    /// `shadowRoot`. The click runs in the client world on a WebKit without the pointer world, and
+    /// that world keeps the root on `window.__wbReader`; without it a click on Reader's link
+    /// landed on the host.
+    @Test("Reader's closed root is entered through the client world's record of it, and only under its host")
+    func readerClosedRoot() throws {
+        func hit(recordedHost: String) throws -> String {
+            try resolve(
+                """
+                var link = element('A', {name: 'link'});
+                var host = element('DIV', {name: 'host'});
+                var other = element('DIV', {name: 'other'});
+                var doc = makeDoc([box(host, 0, 0, 1920, 1080)]);
+                doc.defaultView.__wbReader = {host: \(recordedHost), root: makeDoc([box(link, 100, 100, 300, 140)])};
+                """, x: 120, y: 120)
+        }
+        #expect(try hit(recordedHost: "host") == "link@120,120")
+        #expect(try hit(recordedHost: "other") == "host@120,120")
+    }
+
     @Test("A same-origin frame is entered with the frame's offset, border and padding subtracted")
     func sameOriginFrame() throws {
         let setup = """

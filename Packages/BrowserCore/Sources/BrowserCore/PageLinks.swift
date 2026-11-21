@@ -111,9 +111,10 @@ extension PageFunctions {
     /// element of `window`'s page the ring can reach, in its viewport's CSS pixels: what matches
     /// `strong` (`linkSelector`); what matches `weak` (`linkWeakSelector`) unless its `tabindex` is
     /// negative; and the outermost element with a pointer cursor. Open shadow roots (closed ones
-    /// too in the pointer world, entered under `deepElement`'s rule) and same-origin frames are
-    /// walked; a frame from another origin is listed in `frames` with its path and content box,
-    /// and answers for itself. `els` holds the elements, one per item.
+    /// too in the pointer world, entered under `deepElement`'s rule; Reader's closed one also in
+    /// the client world, through `window.__wbReader`) and same-origin frames are walked; a frame
+    /// from another origin is listed in `frames` with its path and content box, and answers for
+    /// itself. `els` holds the elements, one per item.
     ///
     /// Left out: disabled elements (`disabled`, `aria-disabled=true`, inside `inert`); elements
     /// not drawn (no box of 2 × 2 pixels, `visibility: hidden`, an opacity under 0.05 on them or
@@ -171,6 +172,13 @@ extension PageFunctions {
             return null;
           }
           function attr(el, name) { return el.getAttribute ? el.getAttribute(name) : null; }
+          // Reader's article sits in a closed shadow root that only the client world holds
+          // (`ReaderScript.show`); a WebKit without the pointer world runs this there.
+          function readerRoot(w, el) {
+            var R = null;
+            try { R = w.__wbReader; } catch (err) {}
+            return R && R.host === el ? R.root : null;
+          }
           function disabled(el) { return el.disabled === true || attr(el, 'aria-disabled') === 'true'; }
           // The part of box b of el that its ancestors let show: null when it is not drawn at all
           // (hidden, transparent, inert, or clipped away by overflow hidden), else a box that is
@@ -281,8 +289,9 @@ extension PageFunctions {
               if (!rects.length) { var ds = style(el); if (ds && ds.display === 'none') { continue; } }
               var sub = el.children;
               if (sub) { for (j = sub.length - 1; j >= 0; j--) { stack.push(sub[j]); } }
-              if (el.shadowRoot && el.shadowRoot.querySelectorAll && depth < 8 && (tag.indexOf('-') > 0 || hosts.test(tag))) {
-                walk(el.shadowRoot, w, ox, oy, s, depth + 1);
+              var sr = el.shadowRoot || readerRoot(w, el);
+              if (sr && sr.querySelectorAll && depth < 8 && (tag.indexOf('-') > 0 || hosts.test(tag))) {
+                walk(sr, w, ox, oy, s, depth + 1);
               }
               if (tag === 'IFRAME' || tag === 'FRAME') { frame(el, w, ox, oy, s, depth); continue; }
               if (pics.length < 24 && drawn.test(tag)) {

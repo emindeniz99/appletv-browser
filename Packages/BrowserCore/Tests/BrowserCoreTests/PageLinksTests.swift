@@ -345,6 +345,30 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         #expect(listed.rects.first == [336, 146, 436, 166])
     }
 
+    /// Reader's article is in a closed shadow root, so its host answers no `shadowRoot`. Without
+    /// the pointer world, smart focus runs in the client world, which keeps the root on
+    /// `window.__wbReader` (`ReaderScript.show`); without that, Reader's links were out of reach.
+    @Test("Reader's closed root is walked through the client world's own record of it, and only its host's")
+    func readerClosedRoot() throws {
+        func names(recordedHost: String) throws -> [String] {
+            try list(
+                """
+                var reader = El('div', {rect: [0, 0, 1000, 600], attrs: {'data-wb-reader': ''}});
+                var detached = El('div', {rect: [0, 0, 1000, 600]});
+                var link = El('a', {rect: [100, 200, 300, 40], attrs: {href: '/part-2', id: 'in-reader'}});
+                var root = makeRoot([link], 11);
+                root.host = reader;
+                var win = Win(1000, 600, [reader]);
+                link.ownerDocument = win.document;
+                win.__wbReader = {host: \(recordedHost), root: root};
+                return win;
+                """
+            ).0.names
+        }
+        #expect(try names(recordedHost: "reader") == ["in-reader"])
+        #expect(try names(recordedHost: "detached") == [], "a root recorded for another element was walked")
+    }
+
     @Test("A frame from another origin is listed with its path and content box, for the browser to ask")
     func crossOriginFrame() throws {
         let (_, value) = try list(
