@@ -138,6 +138,10 @@ enum WebKitRuntime {
             className: "WKPreferences", proto: WebKitElementFullscreen.self, isRequired: false,
             feature: "page full screen"),
         .init(
+            className: "WKPreferences", proto: WebKitPopupPreference.self, isRequired: false,
+            feature: "pop-ups asked for without a click reaching This Site > Pop-ups and the Blocked a Pop-up toast "
+                + "(WebKit drops them itself; windows after a click still open)"),
+        .init(
             className: "WKPreferences", proto: WebKitMediaSessionPreference.self, isRequired: false,
             feature: "Hide What's Playing: turning a page's Media Session metadata off"),
         .init(
@@ -439,6 +443,13 @@ enum WebKitRuntime {
     /// Whether a page's Media Session API can be turned off (Hide What's Playing).
     static var canTurnOffMediaSession: Bool { passes("WKPreferences", WebKitMediaSessionPreference.self) }
 
+    /// Whether a web view can have WebKit ask for every window a page opens, not only one a user
+    /// gesture opened (`WebKitPopupPreference`), so the browser's own pop-up rule sees them all.
+    static var asksForEveryWindow: Bool {
+        passes("WKWebViewConfiguration", WebKitConfigurationPreferences.self)
+            && passes("WKPreferences", WebKitPopupPreference.self)
+    }
+
     /// WebKit's list of its own features, and the switch for one, for the WebGPU probe
     /// (`-WBWebGPU`). Nil when this WebKit lacks either.
     static var preferenceFeatures: WebKitPreferenceFeatures.Type? {
@@ -708,6 +719,15 @@ enum WebKitRuntime {
     @objc(minimumFontSize) var minimumFontSize: CGFloat { get set }
     @objc(_textAutosizingEnabled) var textAutosizingEnabled: Bool { get }
     @objc(_setTextAutosizingEnabled:) func setTextAutosizingEnabled(_ enabled: Bool)
+}
+
+/// `WKPreferences.javaScriptCanOpenWindowsAutomatically` (WKPreferences.h), off by default on iOS
+/// and tvOS: WebKit then drops a window that no user gesture opened (`window.open`, a
+/// `target=_blank` link or form) before the UI delegate hears of it. On, WebKit asks
+/// `webView:createWebViewWithConfiguration:…` for every one, and the browser decides
+/// (`PopupPolicy`).
+@objc protocol WebKitPopupPreference: NSObjectProtocol {
+    @objc(javaScriptCanOpenWindowsAutomatically) var javaScriptCanOpenWindowsAutomatically: Bool { get set }
 }
 
 /// `WKPreferences`' Media Session API switch (private, `_setMediaSessionEnabled:`): off, a page

@@ -374,6 +374,11 @@ Record the tvOS build (Settings > General > About) with every result.
     normal tab shows on the card.
 26. **Pop-ups and dialogs with the real remote.** Test page 10a: nothing
     opens by itself, each click opens one tab, past 24 too, and none closes.
+    Since 2026-11-21 these windows are WebKit's own, asked for with
+    `javaScriptCanOpenWindowsAutomatically` on: test page 12h reports
+    `names=["__wbVideo"]` and `open=native`, shows "Blocked a pop-up" for
+    its timer's window, and with `?click=blank` and `?click=open` Select
+    opens one tab.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 

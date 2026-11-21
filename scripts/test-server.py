@@ -3419,7 +3419,7 @@ def sample_userscript(host):
   report('runs-' + runs);
   report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
   var handlers = window.webkit && window.webkit.messageHandlers;
-  report('bridge-' + (handlers && handlers.__wbBridge ? 'visible' : 'hidden'));
+  report('bridge-' + (handlers && handlers.__wbVideo ? 'visible' : 'hidden'));
   report('lib-' + (typeof wbSampleLib === 'function' ? wbSampleLib() : 'missing'));
   GM_xmlhttpRequest({{ url: '/userscripts/data.json', onload: function (r) {{ report('xhr-' + r.status + '-' + JSON.parse(r.responseText).ok); }},
     onerror: function () {{ report('xhr-error'); }} }});
@@ -3441,10 +3441,8 @@ PAGE_USERSCRIPT = """// ==UserScript==
 // @run-at       document-start
 // ==/UserScript==
 window.wbPageScript = 'ran';
-// Whether the browser's own start script ran before this one (it must: the order of wrapping).
-var wbBootstrapFirst = typeof window.__wbInstalled;
 document.addEventListener('DOMContentLoaded', function () {
-  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue + '-bootstrap-' + wbBootstrapFirst);
+  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue);
   var box = document.getElementById('page-box');
   if (box) {
     box.textContent = 'Page-world script ran before the page: ' + window.pageSawScript;
@@ -3698,8 +3696,7 @@ def userscripts_hooks(handler, query):
     # handed, and notes every name on its window. 3 s later it reports to /userscripts/hooks/report
     # what the browser's scripts left: `added` (new names on its window), `symbols` (new symbol
     # keys), `caught` (names of a userscript's channel, `__wbUS…`, its built-ins were handed; the
-    # browser's own bootstrap looks up its fixed `__wbBridge` there too, a name any page reads from
-    # `window.__wbSend` anyway, so that one is left out) and `answered` (the sample got
+    # browser's own names are /browser-names' business) and `answered` (the sample got
     # the browser's answer, 1). GET /userscripts/hooks/state lists the reports, ?reset=1 empties it
     # (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
     step = "2" if query.get("step", [""])[0] == "2" else "1"
@@ -4523,8 +4520,9 @@ TRUSTED_CLICK_SCRIPT = """
 var where = WHERE, n = 0, seen = [], ptype = '';
 function report(q) { fetch('/trusted-click/report?where=' + where + '&' + q); }
 function nativeOpen(url) {
-  // The browser's bootstrap replaces the main frame's window.open; a same-origin about:blank
-  // frame keeps WebKit's own, whose pop-up check is the one measured here.
+  // A same-origin about:blank frame's window.open, as before 2026-11-21, when the browser's start
+  // script replaced the main frame's. WebKit now asks the browser for every window, so a `popup`
+  // entry means the browser's own pop-up rule let it through.
   if (where !== 'main') { return window.open(url); }
   var helper = document.getElementById('opener');
   return helper.contentWindow.open(url);
@@ -4574,9 +4572,9 @@ def trusted_click_script(where, query):
 def trusted_click(handler, query):
     # Does a click count as the user's? A button in the page and one in a frame from the server's
     # other name (another origin) each report what WebKit made of the click: isTrusted of every
-    # event it saw, navigator.userActivation.isActive in the click handler, and whether WebKit's
-    # own window.open let a window through (it asks the browser only after a user gesture, and the
-    # window then loads /trusted-click/popup). ?fs=1 also asks the main frame for full screen;
+    # event it saw, navigator.userActivation.isActive in the click handler, and whether a window
+    # opened (WebKit asks the browser for every window and the browser's pop-up rule lets one
+    # through after its click; the window then loads /trusted-click/popup). ?fs=1 also asks the main frame for full screen;
     # ?open=0 skips the window; ?tall=1 makes the page 3000 px tall and scrolls it down 400 px
     # after the load (the buttons stay put), for clicks on a scrolled page; ?center=1 puts the page's
     # button where the pointer starts and leaves the frame out, for a UI test that only presses
@@ -5617,6 +5615,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(204, "")
         if url.path == "/typed-leak/state":
             if "reset" in parse_qs(url.query):
+                STATE.pop("typed-leak", None)
+            return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
         if url.path in ("/browser-names/report", "/browser-names/opened"):
             entry = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path.endswith("/opened"):
@@ -5629,8 +5629,6 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("browser-names", None)
             return self.send(200, json.dumps(STATE.get("browser-names", [])), "application/json")
-                STATE.pop("typed-leak", None)
-            return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
         if url.path == "/find-watch/report":
             STATE.setdefault("find-watch", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
