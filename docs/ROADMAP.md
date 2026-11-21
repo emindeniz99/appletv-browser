@@ -91,8 +91,33 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-11-17). Merged since 2026-11-16, one branch
-each through the gate, while the owner picks the name and the icon:
+Running (2026-11-21), one branch each:
+
+- **Reader view out of the page's reach** (`fix/reader-closed-root`,
+  [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)).
+- **Find on Page without showing the page the query**
+  (`fix/find-query-hidden`,
+  [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md)).
+- **A userscript hook name per page load** (`fix/userscript-load-token`,
+  [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md)).
+
+Merged since 2026-11-16, one branch each through the gate, while the owner
+picks the name and the icon:
+
+- **Ready-made ad blockers compared with ours**
+  ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md),
+  `56e251f`, owner): keep ours. AdGuard for iOS, AdGuard Mini and wBlock
+  3.2.3 run the same SafariConverterLib we vendor, none runs on tvOS, and
+  switching fixes none of the open bugs, which are in our glue. Runner-up,
+  not close: uBlock Origin Lite in our extension host. To take: the advanced
+  rules' CSS and extensions' `insertCSS` as `_WKUserStyleSheet`s (fixes
+  [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md) and
+  [`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md));
+  SafariConverterLib 4.3.2 (2026-11-19, a CSS-validation bypass fixed; none
+  of our 2026-11-09 lists' 2,433 CSS rules is affected) from 2026-11-26,
+  under the seven-day rule. Watch wBlock's own Rust engine, `wbe`, which is
+  three weeks old and unreleased. The rule guard bug has no counterpart
+  anywhere and stays ours to fix.
 
 - **A page can no longer read or undo its site's hidden elements**
   (`febc0d4`): they and the site's CSS are WebKit user style sheets. The

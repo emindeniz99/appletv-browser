@@ -31,7 +31,11 @@ extension PageFunctions {
     /// inside `<input>`, `<textarea>`, `<video>` and the like, where it must not go: the field's
     /// inner text box is not the field, and a click there opened no keyboard (simulator, tvOS
     /// 27.2). So only a host that a page may give a shadow root is entered: a custom element (a
-    /// name with a hyphen) or one of the elements `attachShadow` accepts.
+    /// name with a hyphen) or one of the elements `attachShadow` accepts. Reader's article is in a
+    /// closed root on a `div` (`ReaderScript.show`); where there is no pointer world, the client
+    /// world reaches it through `window.__wbReader`, which only that world holds. In the page's
+    /// world (the hover test there) a page's own `__wbReader` can point the walk only at what the
+    /// page itself holds.
     public static let deepElement = """
         function(doc, x, y) {
           var el = doc.elementFromPoint(x, y), s = 1, ox = 0, oy = 0;
@@ -39,7 +43,11 @@ extension PageFunctions {
           for (var depth = 0; el && depth < 16; depth++) {
             // A form control named `tagName` replaces the property on its form with the control.
             var tag = (typeof el.tagName === 'string' ? el.tagName : '').toUpperCase();
-            var root = el.shadowRoot;
+            var root = el.shadowRoot, R = null;
+            // Reader's closed root, which only the client world holds (`ReaderScript.show`): the
+            // click runs there on a WebKit without the pointer world.
+            if (!root) { try { R = el.ownerDocument.defaultView.__wbReader; } catch (err) {} }
+            if (R && R.host === el) { root = R.root; }
             if (root && root.elementFromPoint && (tag.indexOf('-') > 0 || hosts.test(tag))) {
               var inner = root.elementFromPoint(x, y);
               if (inner && inner !== el) { el = inner; continue; }

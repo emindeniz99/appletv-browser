@@ -12,6 +12,10 @@
 //  Automatically), its looks and text sizes, its style sheet, and the scripts that show and hide it.
 //  The scripts run in WebKit's default client world, as the app's other page scripts do, so the page
 //  cannot see the reader's state or forge its answers; the library itself is the app's to pass in.
+//  The article goes into a closed shadow root that only the client world holds, on a built-in
+//  element the page cannot define, so the page shares the DOM with it and still cannot read its
+//  style sheet or change what it shows and what Read Aloud reads
+//  (docs/bugs/2026-11-16-reader-open-shadow-root.md).
 //
 
 import Foundation
@@ -147,21 +151,39 @@ public enum ReaderStyle {
     /// The column's width in ems of the article's text.
     public static let columnEms = 32.0
 
+    /// The attribute on the reader's element, a `div` under `<html>`: a built-in element, since the
+    /// page's own definition of a custom element's name reaches an element the client world makes,
+    /// and its `ElementInternals` hand out the element's shadow root, closed or not (measured in the
+    /// tvOS 27.2 simulator with `wb-reader`, the name before).
+    public static let hostAttribute = "data-wb-reader"
+
+    /// The reader's element, as a selector of the page's root (Dark Pages leaves a root showing it
+    /// alone).
+    static let host = "div[\(hostAttribute)]"
+
+    /// What every length in `css` is written in, one point: the scripts put the CSS length of a
+    /// point on screen in its place as the sheet goes in (`ReaderScript.pointScript`). The sheet
+    /// keeps no custom property the page could set on the element or register for the document.
+    public static let point = "var(--wb-pt, 1px)"
+
     /// The style sheet. `textSize` is in percent; `largerText` is the system's text size over its
     /// standard one (1 at the standard size); `accent` is the profile's accent for the look's
-    /// appearance. Every length is in points, as `--wb-pt`, the CSS length of one point on screen,
-    /// which the scripts measure on the page (`ReaderScript.pointScript`): a page is drawn larger than
-    /// its CSS pixels by the site's zoom and by its own viewport (Wikipedia lays out at 1,120 pixels
-    /// and is drawn over 1,920 points), and Reader keeps its points through both.
+    /// appearance. Every length is in points (`point`), measured on the page
+    /// (`ReaderScript.pointScript`): a page is drawn larger than its CSS pixels by the site's zoom
+    /// and by its own viewport (Wikipedia lays out at 1,120 pixels and is drawn over 1,920 points),
+    /// and Reader keeps its points through both. `:host` is `!important`, which inside a shadow
+    /// root wins over every style of the page, inline `!important` ones too: the page's rules for
+    /// `div` (or ones aimed at the reader) do not reach the element.
     public static func css(palette: ReaderPalette, accent: DesignColor, textSize: Int, largerText: Double) -> String {
         let scale = Double(ReaderTextSize.nearest(textSize)) / 100 * max(largerText, 0.5)
-        func px(_ points: Double) -> String { String(format: "calc(%.2f * var(--wb-pt, 1px))", points) }
+        func px(_ points: Double) -> String { String(format: "calc(%.2f * \(point))", points) }
         func size(_ style: TextStyleToken) -> String { px(max(style.size * scale, TextStyleToken.smallestSize)) }
         let mark = accent.withAlpha(ReaderPalette.markAlpha)
         let safeWidth = SpacingToken.canvasWidth.value - 2 * SpacingToken.safeSide.value
         return """
-            :host { all: initial; display: block; width: 100%; background: \(palette.background.css); \
-            color: \(palette.text.css); min-height: 100vh; }
+            :host { all: initial !important; display: block !important; width: 100% !important; \
+            min-height: 100vh !important; background: \(palette.background.css) !important; \
+            color: \(palette.text.css) !important; }
             main { box-sizing: border-box; width: min(\(columnEms)em, \(px(safeWidth))); margin: 0 auto; \
             padding: \(px(150)) 0 \(px(220)); font: 400 \(size(.headline))/1.5 -apple-system, system-ui, sans-serif; \
             overflow-wrap: break-word; }
@@ -194,14 +216,13 @@ public enum ReaderStyle {
 
     /// The page's root while Reader shows: the page underneath is out of the way, and the root's
     /// background is the reader's, so no edge of another colour shows past the article. `html` twice
-    /// outweighs the page's own rules and Dark Pages' inversion, whatever their order.
+    /// outweighs the page's own rules and Dark Pages' inversion, whatever their order. The reader's
+    /// own element is styled from inside its root (`css`).
     public static func pageCSS(palette: ReaderPalette) -> String {
         """
-        html:root > body, html:root > :not(head):not(wb-reader) { display: none !important; }
+        html:root > body, html:root > :not(head):not(\(host)) { display: none !important; }
         html:root { background: \(palette.background.css) !important; filter: none !important; \
         overflow: auto !important; height: auto !important; display: block !important; }
-        html:root > wb-reader { display: block !important; position: static !important; float: none !important; \
-        width: 100% !important; margin: 0 !important; padding: 0 !important; transform: none !important; }
         """
     }
 }
@@ -223,7 +244,8 @@ extension DesignColor {
 
 /// The scripts that find the article, show it, restyle it, hide it, and read it out paragraph by
 /// paragraph. Each returns a string, as the app's page scripts do; the state lives on the client
-/// world's `window.__wbReader`, out of the page's reach.
+/// world's `window.__wbReader`, out of the page's reach, and so does the article's shadow root:
+/// it is closed, so `__wbReader.root` is the only way to it.
 public enum ReaderScript {
     /// What `show` answers: `ok` false when Readability found no article.
     public struct Shown: Decodable, Equatable, Sendable {
@@ -239,17 +261,23 @@ public enum ReaderScript {
         public var texts: [String]
     }
 
-    /// Sets `--wb-pt` on the reader's element: one point of the screen, `viewWidth` points wide, in
-    /// the page's CSS pixels, through the page's viewport and the root's CSS zoom (`ReaderStyle.css`).
-    public static func pointScript(host: String, viewWidth: Double) -> String {
+    /// One point of the screen, `viewWidth` points wide, in the page's CSS pixels, through the
+    /// page's viewport and the root's CSS zoom: a JavaScript expression ("0.5833px") that takes
+    /// `ReaderStyle.point`'s place in the style sheet.
+    public static func pointScript(viewWidth: Double) -> String {
         """
-        (function(h){
+        (function(){
           var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
           var pt = window.innerWidth / \(viewWidth > 0 ? viewWidth : 1920) / z;
           if (!(pt > 0) || !isFinite(pt)) { pt = 1; }
-          h.style.setProperty('--wb-pt', pt.toFixed(4) + 'px');
-        })(\(host));
+          return pt.toFixed(4) + 'px';
+        })()
         """
+    }
+
+    /// `css` with the point measured on the page in `ReaderStyle.point`'s place, as JavaScript.
+    static func measured(_ css: String, viewWidth: Double) -> String {
+        "\(css).split(\(jsString(ReaderStyle.point))).join(\(pointScript(viewWidth: viewWidth)))"
     }
 
     /// Readability's `isProbablyReaderable` on the page: "1" or "0". `library` is
@@ -268,7 +296,9 @@ public enum ReaderScript {
     /// Finds the article in a copy of the document (Readability changes what it reads) and shows it
     /// over the page, which is hidden in place: its scroll position is kept and put back by `hide`.
     /// `library` is `Readability.js`; `css` and `pageCSS` come from `ReaderStyle`. The article's
-    /// markup is cleaned of scripts, frames, forms, styles and event handlers before it goes in.
+    /// markup is cleaned of scripts, frames, forms, styles and event handlers before it goes in,
+    /// and goes into a closed shadow root. A page that takes the element away or moves it into
+    /// its hidden body gets it back where it was, and so its marking attribute.
     /// Answers `Shown` as JSON.
     public static func show(library: String, css: String, pageCSS: String, viewWidth: Double) -> String {
         library + "\n" + """
@@ -278,10 +308,10 @@ public enum ReaderScript {
               var article = null;
               try { article = new Readability(document.cloneNode(true)).parse(); } catch (e) { article = null; }
               if (!article || !article.content) { return JSON.stringify({ok: false}); }
-              var host = document.createElement('wb-reader');
-              var root = host.attachShadow({mode: 'open'});
+              var host = document.createElement('div');
+              host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), '');
+              var root = host.attachShadow({mode: 'closed'});
               var style = document.createElement('style');
-              style.textContent = css;
               root.appendChild(style);
               var main = document.createElement('main');
               var lang = article.lang || document.documentElement.getAttribute('lang') || '';
@@ -319,15 +349,20 @@ public enum ReaderScript {
                 scroll: [window.scrollX || 0, window.scrollY || 0], blocks: [], marked: null, observer: null};
               document.documentElement.appendChild(hide);
               document.documentElement.appendChild(host);
-              \(pointScript(host: "host", viewWidth: viewWidth))
+              // Measured with the page hidden, as `restyle` measures it.
+              style.textContent = \(measured("css", viewWidth: viewWidth));
               window.scrollTo(0, 0);
-              // A page that empties or rebuilds the root while Reader shows gets it back.
+              // A page that empties or rebuilds the root, moves the reader into its hidden body, or
+              // takes the attribute that marks it while Reader shows gets them back.
               R.observer = new MutationObserver(function(){
                 if (window.__wbReader !== R) { return; }
-                if (!R.host.isConnected) { document.documentElement.appendChild(R.host); }
-                if (!R.hide.isConnected) { document.documentElement.appendChild(R.hide); }
+                var html = document.documentElement;
+                if (R.host.parentNode !== html) { html.appendChild(R.host); }
+                if (R.hide.parentNode !== html) { html.appendChild(R.hide); }
+                if (!R.host.hasAttribute(\(jsString(ReaderStyle.hostAttribute)))) { R.host.setAttribute(\(jsString(ReaderStyle.hostAttribute)), ''); }
               });
               R.observer.observe(document.documentElement, {childList: true});
+              R.observer.observe(host, {attributes: true, attributeFilter: [\(jsString(ReaderStyle.hostAttribute))]});
               return JSON.stringify({ok: true, title: title, lang: lang});
             })(\(jsString(css)), \(jsString(pageCSS)));
             """
@@ -340,9 +375,8 @@ public enum ReaderScript {
         (function(css, pageCSS){
           var R = window.__wbReader;
           if (!R || !R.host || !R.host.isConnected) { return '0'; }
-          R.style.textContent = css;
+          R.style.textContent = \(measured("css", viewWidth: viewWidth));
           R.hide.textContent = pageCSS;
-          \(pointScript(host: "R.host", viewWidth: viewWidth))
           return '1';
         })(\(jsString(css)), \(jsString(pageCSS)));
         """

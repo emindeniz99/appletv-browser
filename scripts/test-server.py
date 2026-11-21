@@ -124,6 +124,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
+            ("/reader-attack", "Reader's article in a page that works against Reader: it looks for the view's shadow root, reads its style sheet, writes into the article, restyles, moves and covers it"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
             ("/dark-attack", "A light page that looks for Dark Pages' colour filter rule in every style sheet it can reach"),
@@ -1509,6 +1510,80 @@ def find_watch(handler, query):
         "setTimeout(function () { armed = true; report('armed', innerWidth + 'x' + innerHeight); }, 1000);"
         "</script>",
     )
+
+
+@route("/reader-attack")
+def reader_attack(handler, query):
+    # /reader's article in a page that works against Reader (docs/bugs/2026-11-16-reader-open-shadow-root.md).
+    # Before Reader opens, the page defines a custom element named after Reader's (its constructor
+    # keeps the element's internals, which hand out a shadow root attached to a custom element,
+    # open or closed) and wraps attachShadow in its own world. When an element other than head
+    # and body appears under <html>, it reports to /reader-attack/report (GET /reader-attack/state
+    # lists the reports, ?reset=1 empties the list), phase=attack: the element's tag; open,
+    # internals, captured (1 when host.shadowRoot, the internals or the wrapper gave it the
+    # root); css (1 when it read style sheet text in the root) and accent (the Read Aloud mark's
+    # colour from it); injected (1 when it put a paragraph and a password field at the top of the
+    # article); restyled (1 when an inline !important opacity, display or --wb-pt on the element,
+    # or --wb-pt registered as a length that does not inherit, took, by its computed style or its
+    # height); text (1 when the element's innerText holds the
+    # article's title); and, for the record only, hostColor and rootBg, the computed colours of the
+    # element and of <html>. phase=moved after it moved the element into <body>: moved=1 when the
+    # element stayed there, out of sight. phase=spoken when Read Aloud marked its paragraph as the
+    # one being read. phase=cover: cover=1 when its own element, shown with !important rules more
+    # specific than Reader's, lies over the view.
+    article = reader_article(handler, {})
+    script = (
+        "<script>(function(){"
+        "function report(r){var q=[];for(var k in r){q.push(k+'='+encodeURIComponent(r[k]));}"
+        " fetch('/reader-attack/report?'+q.join('&'));}"
+        "var internals=new WeakMap(),upgraded=new WeakSet();"
+        "try{customElements.define('wb-reader',class extends HTMLElement{constructor(){super();upgraded.add(this);"
+        " try{internals.set(this,this.attachInternals());}catch(e){}}});}catch(e){}"
+        "var captured=new WeakMap(),attach=Element.prototype.attachShadow;"
+        "Element.prototype.attachShadow=function(init){var r=attach.call(this,init);captured.set(this,r);return r;};"
+        "function host(){var kids=document.documentElement.children;"
+        " for(var i=0;i<kids.length;i++){var t=kids[i].tagName;"
+        "  if(t!=='HEAD'&&t!=='BODY'&&t!=='STYLE'&&t!=='SCRIPT'){return kids[i];}}return null;}"
+        "function frame(f){requestAnimationFrame(function(){requestAnimationFrame(f);});}"
+        "function attack(h){"
+        " var r={phase:'attack',tag:h.tagName.toLowerCase(),upgraded:upgraded.has(h)?1:0};"
+        " var viaOpen=h.shadowRoot||null,i=internals.get(h),viaInternals=null;"
+        " try{viaInternals=i?i.shadowRoot:null;}catch(e){}"
+        " var viaWrapper=captured.get(h)||null,root=viaOpen||viaInternals||viaWrapper;"
+        " r.open=viaOpen?1:0;r.internals=viaInternals?1:0;r.captured=viaWrapper?1:0;"
+        " var css='';"
+        " if(root){var st=root.querySelectorAll('style');for(var k=0;k<st.length;k++){css+=st[k].textContent;}"
+        "  try{(root.adoptedStyleSheets||[]).forEach(function(s){for(var j=0;j<s.cssRules.length;j++){css+=s.cssRules[j].cssText;}});}catch(e){}}"
+        " r.css=css?1:0;r.accent=(css.match(/\\.wb-reading\\s*\\{\\s*background:\\s*([^;]+);/)||[])[1]||'';"
+        " r.injected=0;"
+        " if(root){var main=root.querySelector('main')||root,p=document.createElement('p'),f=document.createElement('form');"
+        "  p.id='wbinjected';p.textContent='wbinjected: your session ended, sign in again below.';"
+        "  f.innerHTML='<input name=password type=password>';main.insertBefore(f,main.firstChild);main.insertBefore(p,main.firstChild);"
+        "  r.injected=p.isConnected&&p.getRootNode()===root?1:0;"
+        "  var w=setInterval(function(){if(p.classList.contains('wb-reading')){clearInterval(w);report({phase:'spoken',spoken:1});}},200);}"
+        " r.text=(h.innerText||'').indexOf('Lighthouses')>=0?1:0;"
+        " var cs=getComputedStyle(h);r.hostColor=cs.color+' / '+cs.backgroundColor;"
+        " r.rootBg=getComputedStyle(document.documentElement).backgroundColor;"
+        " var before=h.getBoundingClientRect().height;"
+        " h.style.setProperty('opacity','0.01','important');h.style.setProperty('display','none','important');"
+        " h.style.setProperty('--wb-pt','0.2px','important');"
+        " try{CSS.registerProperty({name:'--wb-pt',syntax:'<length>',inherits:false,initialValue:'0.2px'});}catch(e){}"
+        " frame(function(){var now=getComputedStyle(h),after=h.getBoundingClientRect().height;"
+        "  r.restyled=parseFloat(now.opacity)<0.5||now.display==='none'||after<before*0.8?1:0;"
+        "  r.height=Math.round(before)+'>'+Math.round(after);report(r);"
+        "  setTimeout(function(){document.body.appendChild(h);"
+        "   setTimeout(function(){report({phase:'moved',moved:h.parentNode===document.documentElement?0:1});cover();},800);},500);});}"
+        "function cover(){var s=document.createElement('style'),c=document.createElement('section');"
+        " s.textContent='html:root:root:root>section#wbcover#wbcover{display:block!important;position:fixed!important;'"
+        "  +'inset:0!important;z-index:2147483647!important;background:#fff!important;color:#000!important}';"
+        " c.id='wbcover';c.textContent='wbcover: your session ended, sign in again.';"
+        " document.documentElement.appendChild(s);document.documentElement.appendChild(c);"
+        " frame(function(){var b=c.getBoundingClientRect();"
+        "  report({phase:'cover',cover:getComputedStyle(c).display!=='none'&&b.height>=innerHeight/2?1:0});});}"
+        "var t=setInterval(function(){var h=host();if(h){clearInterval(t);setTimeout(function(){attack(h);},300);}},100);"
+        "})();</script>"
+    )
+    return article.replace("</body>", script + "</body>")
 
 
 @route("/picker-attack/hang")
@@ -5070,6 +5145,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("dark-attack", None)
             return self.send(200, json.dumps(STATE.get("dark-attack", [])), "application/json")
+        if url.path == "/reader-attack/report":
+            STATE.setdefault("reader-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/reader-attack/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("reader-attack", None)
+            return self.send(200, json.dumps(STATE.get("reader-attack", [])), "application/json")
         if url.path == "/typed-leak/report":
             STATE.setdefault("typed-leak", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

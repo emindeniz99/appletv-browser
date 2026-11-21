@@ -144,9 +144,8 @@ import Testing
                 """
                 var window = {innerWidth: \(innerWidth)}; var document = {documentElement: {}};
                 function getComputedStyle() { return {zoom: '\(rootZoom)'}; }
-                var measured = null; var host = {style: {setProperty: function(k, v) { measured = v; }}};
                 """)
-            context.evaluateScript(ReaderScript.pointScript(host: "host", viewWidth: 1920))
+            context.evaluateScript("var measured = " + ReaderScript.pointScript(viewWidth: 1920) + ";")
             return context.objectForKeyedSubscript("measured")?.toString()
         }
         #expect(try measure(innerWidth: 1920, rootZoom: "1") == "1.0000px")
