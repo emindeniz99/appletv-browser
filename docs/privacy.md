@@ -145,7 +145,12 @@ Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
 says; none sends anything elsewhere (`google-ima3-dai`, which would, is left
 out). Raw JavaScript rules from the lists are never run. Private tabs get
-the same scripts: they record nothing. WebKit's own defaults, such as its fraudulent-website warning, stay as
+the same scripts: they record nothing. The guard that stops an advanced rule
+which breaks a page judges it by measuring the page, and the page controls
+that measure, so a site can have the guard stop the rules it watches on
+that site. The stop lasts until the app quits and is never written; at each
+launch the site has to do it again, and the page reloads in view
+([`engine.md`](engine.md#the-advanced-rule-guard)). WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
 
 ## Userscripts and extensions
@@ -416,6 +421,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | What userscripts and extensions stored | the store, 256 KB each at most | deleting the script or extension |
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > General > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
+| The block lists' advanced rules the guard stopped on a site, as the site and a digest of the rule ([`engine.md`](engine.md#the-advanced-rule-guard)) | memory only, never written: normal tabs until the app quits or another profile opens, private tabs until the last one closes | Clear History, Reset Everything, quitting the app |
 | Top Shelf favourites and Continue Watching, with their pictures (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address, length and how much was watched; for each, a tile drawn from its site, or the page's snapshot from an open normal tab's history, never a private tab's) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
 
 The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing

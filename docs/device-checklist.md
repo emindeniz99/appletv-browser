@@ -797,7 +797,19 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     `_countStringMatches:options:maxCount:` (the diagnostics log's `engine`
     line names it). Then once more with Dark Pages on: the matches should
     read as light text on dark inside their edge.
-77. **Extensions' CSS out of the page's reach on the TV**
+77. **The rule guard's stops after the update**
+    ([engine](engine.md#the-advanced-rule-guard),
+    docs/bugs/2026-11-16-rule-guard-steered-by-page.md). The first launch
+    of a build with storage format 4 over one with 3: where a profile had
+    rules the guard stopped, the diagnostics log says `Storage of profile
+    <id>: format 3 to 4, migrated`, and nothing else of the profile
+    changed (settings, bookmarks, sites with blocking off). Then test page
+    36 with the steered rule (`?kind=steered`, launched with its
+    `-WBTestAdvancedRules`) in a normal tab: `promo-hidden`, the guard's
+    log line and one reload with `promo-shown`; Quit Now, open the app
+    again and the page: `promo-hidden` first again. Remove the test page
+    from History afterwards.
+78. **Extensions' CSS out of the page's reach on the TV**
     ([engine](engine.md#extensions-css)). In a profile of its own, install
     the WB Styles Extension from test page 23d (`/ext-styles`, the Mac's
     LAN address), then load `/ext-styles?undo=1&next=1`. The boxes should

@@ -76,12 +76,24 @@ import Testing
         #expect(stopped.rules(for: URL(string: "https://example.org/")).isEmpty)
     }
 
-    @Test("Stopped rules stay within their share of the defaults budget, newest kept")
-    func budget() throws {
+    /// The page controls all the guard measures. The steered test page (docs/test-pages.md, row 36)
+    /// locks its own scrolling once its screen-sized promo is hidden, and its report reads exactly
+    /// like an age gate's that a rule took out (docs/bugs/2026-11-16-rule-guard-steered-by-page.md).
+    @Test("A page that arranges to look broken gets the verdict a broken one gets: the report cannot tell")
+    func arrangedLooksBroken() {
+        let promo = AdvancedRuleGuard.key(css: ".wb-promo { display: none !important; }")
+        let arranged = AdvancedRuleGuard.Report(inlineScripts: 3, hiddenCover: [promo: 1], scrollLocked: true)
+        #expect(AdvancedRuleGuard.verdicts(arranged).map(\.key) == [promo])
+    }
+
+    /// Since a verdict can be arranged, a stop must not outlive the run: written, a page's report
+    /// once held the rule off on its site for good.
+    @Test("Stops live in memory only: they have no stored form, and the newest 200 are kept")
+    func memoryOnly() {
         var stopped = DisabledAdvancedRules()
+        #expect(!((stopped as Any) is any Encodable), "a page's verdict must not be written")
         for n in 0..<500 { stopped.add("rule \(n)", for: URL(string: "https://site\(n).example/")) }
-        #expect(stopped.entries.count <= DefaultsBudget.disabledAdvancedRules.maxItems)
-        #expect(try JSONEncoder().encode(stopped.entries).count <= DefaultsBudget.disabledAdvancedRules.maxBytes)
+        #expect(stopped.entries.count == DisabledAdvancedRules.maximumEntries)
         #expect(stopped.entries.first?.site == "site499.example")
     }
 

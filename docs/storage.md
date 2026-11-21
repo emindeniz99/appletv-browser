@@ -146,7 +146,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | keep, `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | keep, `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | keep, `addOns.siteRules`, 3 KB share |
-| Sites with ad blocking off, 200 sites | keep, `blocking.offSites`, 6 KB share as JSON |
+| Sites with ad blocking off, 200 sites | keep, `blocking.offSites`, 8 KB share as JSON |
 | Sites with Answer Cookie Banners off, 100 sites | keep, `cookieBanners.offSites`, 4 KB share as JSON |
 | Sites that keep their tracking parameters, 100 sites | keep, `trackingParameters.keptSites`, 4 KB share as JSON |
 | Which block lists are on, per profile | keep, `blocking.lists`, 3.5 KB share |
@@ -417,8 +417,7 @@ them. The churn suite's shares are in [The churn suite](#the-churn-suite):
 | Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 8 KB | 320 bytes |
 | This Site's choices | 200 | 8 KB | 320 bytes |
-| Sites with ad blocking off | 200 | 6 KB | 256 bytes |
-| Advanced rules the guard stopped on a site | 40 | 2 KB | 320 bytes |
+| Sites with ad blocking off | 200 | 8 KB | 256 bytes |
 | Which block lists are on (each profile's suite) | 200 | 3.5 KB | 64 bytes |
 | Block list validators, compile times, lists waiting (standard suite) | 120 | 4.5 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
@@ -1527,7 +1526,7 @@ a step. Four places carry a format:
 
 | Place | Number | Older data | Newer data |
 | --- | --- | --- | --- |
-| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 3 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
+| The suites of each scope | `storage.format` (the device) and `storage.format.p.<id>` (each profile) in the standard suite, now 4 | the steps run at launch | left as it is; the blobs' own versions keep it read-only |
 | A backup file | `version`, now 1 | the steps run on the file before it is read | refused: "made by a newer version of Web Browser" |
 | An iCloud value | `v`, now 1 | the steps run on the value before it is read | kept in iCloud, never applied or written over |
 | A PIN record | `v`, not written in version 1 | the steps run on the record as it is read | does not read: the profile stays locked, and nothing writes over it |
@@ -1679,6 +1678,19 @@ build refuse every newer backup and stop syncing with this TV, for one
 setting. From an older backup or iCloud value, `settings.touchSurface` is
 ignored as any key this build does not have, and a site's `"cursor"` reads
 as Default (`ProfileBackupTests.touchSurfaceIsDropped`).
+
+**The guard's stops (2026-11-21): step 3 to 4, migrated by removing
+one key.** The rules the advanced-rule guard stopped on a site were a list
+in each profile's keep suite, `blocking.disabledAdvancedRules`. A page can
+arrange the guard's verdict
+(docs/bugs/2026-11-16-rule-guard-steered-by-page.md), so the stops are
+kept in memory only now, and `StoreStep.guardStopsDropped` removes the key
+from each profile's keep suite, unread. It is a `.migrate` step because a
+`.drop` would take the whole keep suite. Nothing the user chose is lost: a
+rule the list held off applies again, and on a page it still breaks the
+guard stops it again for the run. Backups and iCloud values never carried
+the list, so no JSON step. Its 2 KB went back to the sites with ad
+blocking off.
 
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup
