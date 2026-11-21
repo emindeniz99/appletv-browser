@@ -1,0 +1,368 @@
+diff --git a/Browser/App/TestMode.swift b/Browser/App/TestMode.swift
+index 07b5e846..52af2ac8 100644
+--- a/Browser/App/TestMode.swift
++++ b/Browser/App/TestMode.swift
+@@ -86,6 +86,12 @@ enum TestMode {
+     /// whether pages can draw with it on tvOS (C53; docs/engine.md, WebGPU).
+     static let webGPU = LaunchArguments.current.bool("WBWebGPU")
+ 
++    /// SPIKE (docs/research/2026-11-16-dark-pages-alternatives.md): `-WBDarkEngine` picks how
++    /// Dark Pages darkens a page for this launch: `invert` (today's), `darkreader`,
++    /// `darkreader-fetch` (with `setFetchMethod(window.fetch)`), `colorfilter`
++    /// (`-apple-color-filter`), `adaptive` (WebKit's AXCustomColorMode).
++    static let darkEngine = LaunchArguments.current.string("WBDarkEngine") ?? "invert"
++
+     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
+     static let scrollEdgeEffect = LaunchArguments.current.bool("WBScrollEdgeEffect")
+ 
+diff --git a/Browser/Browser/BrowserTab.swift b/Browser/Browser/BrowserTab.swift
+index 3c601777..2376f78c 100644
+--- a/Browser/Browser/BrowserTab.swift
++++ b/Browser/Browser/BrowserTab.swift
+@@ -1268,6 +1268,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
+     /// page, e.g. in the overscan area) follows, so a darkened page has no white edges.
+     func applyDarkPages(_ on: Bool) {
+         guard webView != nil, !isReaderActive else { return }
++        // SPIKE: other engines darken from document start (PageAddOns), or in WebKit itself.
++        guard TestMode.darkEngine == "invert" else { return }
+         Task {
+             let darkened = await evaluate(PageScripts.darkPages(on)) == "1"
+             webView?.pageBackgroundColor = darkened ? .black : .white
+@@ -1716,6 +1718,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
+         lastError = nil
+         failure = nil
+         syncFromEngine()
++        // SPIKE: engines that darken from document start get a dark backdrop from the start, so
++        // the comparison's flash measures the page, not the view behind it.
++        if TestMode.darkEngine != "invert" {
++            webView.pageBackgroundColor = settings.isDarkPages(for: url, isPrivate: isPrivate) ? .black : .white
++        }
+     }
+ 
+     func webViewDidFinishLoad(_ webView: BrowserWebView) {
+diff --git a/Browser/Browser/PageScripts.swift b/Browser/Browser/PageScripts.swift
+index 57e3060f..bf9628c7 100644
+--- a/Browser/Browser/PageScripts.swift
++++ b/Browser/Browser/PageScripts.swift
+@@ -1449,6 +1449,77 @@ enum PageScripts {
+     static let readability = bundledScript("Readability")
+     static let readerable = bundledScript("Readability-readerable")
+ 
++    /// SPIKE: the Dark Reader API build (Browser/Resources/DarkReader, MIT), for `-WBDarkEngine`.
++    static let darkReader = bundledScript("darkreader")
++
++    /// SPIKE: the document-start script of each `-WBDarkEngine` other than `invert`, or nil.
++    /// `darkreader*` runs in its own named world; `colorfilter` in the client world.
++    static func darkEngineScript(_ engine: String) -> (source: String, world: String?)? {
++        switch engine {
++        case "darkreader", "darkreader-fetch":
++            guard let library = darkReader else { return nil }
++            let fetch = engine == "darkreader-fetch" ? "DarkReader.setFetchMethod(window.fetch);" : ""
++            return (
++                library + "\n;" + fetch
++                    + "DarkReader.enable({brightness: 100, contrast: 100, sepia: 0});"
++                    + "document.documentElement.setAttribute('data-wb-dark-engine', 'darkreader');",
++                "wb-darkreader"
++            )
++        case "invert-early":
++            // Today's inversion from document start, with Dark Reader's fuller list of what to
++            // turn back (any background picture, SVG, the video's poster), and the dark-page test
++            // moved to DOMContentLoaded: a page found dark there loses the inversion.
++            return (
++                """
++                (function(){
++                  var s = document.createElement('style');
++                  s.id = '__wb-dark';
++                  s.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}' +
++                    'img,video,picture,canvas,iframe,embed,object,svg image,[style*="url("],mark.__wb-find{filter:invert(1) hue-rotate(180deg)!important}';
++                  (document.head || document.documentElement).appendChild(s);
++                  document.documentElement.setAttribute('data-wb-dark-engine', 'invert-early');
++                  document.addEventListener('DOMContentLoaded', function(){
++                    s.disabled = true;
++                    function lum(c){var m=(c||'').match(/[\\d.]+/g);if(!m||m.length<3||(m.length>3&&parseFloat(m[3])===0)){return null;}return (0.299*m[0]+0.587*m[1]+0.114*m[2])/255;}
++                    var bg = document.body ? lum(getComputedStyle(document.body).backgroundColor) : null;
++                    if (bg === null) { bg = lum(getComputedStyle(document.documentElement).backgroundColor); }
++                    if (bg !== null && bg < 0.4) { s.remove(); document.documentElement.setAttribute('data-wb-dark-engine', 'invert-early-own-dark'); }
++                    else { s.disabled = false; }
++                  });
++                })();
++                """, nil
++            )
++        case "colorfilter", "colorfilter-deep":
++            // Apple Mail's way: WebKit inverts the lightness of CSS colours as it paints and
++            // leaves pictures, video and canvases alone. A page found dark at DOMContentLoaded
++            // (its own dark theme) loses it, as with invert-early.
++            return (
++                """
++                (function(){
++                  var s = document.createElement('style');
++                  s.id = '__wb-dark';
++                  // The canvas's own white (a page that sets no background) is a system colour,
++                  // which the filter leaves alone; a white of the page's own is not.
++                  s.textContent = ':root{-apple-color-filter: apple-invert-lightness()\(engine == "colorfilter-deep" ? " contrast(1.25)" : "") !important}' +
++                    (\(engine == "colorfilter-deep") ? ':root{background-color:#fff}' : '');
++                  (document.head || document.documentElement).appendChild(s);
++                  document.documentElement.setAttribute('data-wb-dark-engine', CSS.supports('-apple-color-filter', 'apple-invert-lightness()') ? 'colorfilter' : 'colorfilter-unsupported');
++                  document.addEventListener('DOMContentLoaded', function(){
++                    s.disabled = true;
++                    function lum(c){var m=(c||'').match(/[\\d.]+/g);if(!m||m.length<3||(m.length>3&&parseFloat(m[3])===0)){return null;}return (0.299*m[0]+0.587*m[1]+0.114*m[2])/255;}
++                    var bg = document.body ? lum(getComputedStyle(document.body).backgroundColor) : null;
++                    if (bg === null) { bg = lum(getComputedStyle(document.documentElement).backgroundColor); }
++                    if (bg !== null && bg < 0.4) { s.remove(); document.documentElement.setAttribute('data-wb-dark-engine', 'colorfilter-own-dark'); }
++                    else { s.disabled = false; }
++                  });
++                })();
++                """, nil
++            )
++        default:
++            return nil
++        }
++    }
++
+     private static func bundledScript(_ name: String) -> String? {
+         guard let url = Bundle.main.url(forResource: name, withExtension: "js") else { return nil }
+         return try? String(contentsOf: url, encoding: .utf8)
+diff --git a/Browser/Engine/BrowserWebView.swift b/Browser/Engine/BrowserWebView.swift
+index ab4aa80d..4d613efd 100644
+--- a/Browser/Engine/BrowserWebView.swift
++++ b/Browser/Engine/BrowserWebView.swift
+@@ -217,6 +217,10 @@ final class BrowserWebView: UIView {
+         if TestMode.webGPU, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences {
+             Self.enableWebGPU(in: access.preferences as AnyObject)
+         }
++        // SPIKE: `-WBDarkEngine colorfilter` and `adaptive` turn on WebKit's own switches.
++        if let key = ["colorfilter": "colorFilterEnabled", "colorfilter-deep": "colorFilterEnabled", "adaptive": "AXCustomColorModeEnabled"][TestMode.darkEngine] {
++            Self.spikeDarkPreference(key, in: configuration as AnyObject)
++        }
+         // Clicks are synthesised in the page, so they carry no user gesture; without this a
+         // page's own play button could not start its video.
+         configuration.mediaTypesRequiringUserActionForPlayback = 0
+@@ -416,6 +420,37 @@ final class BrowserWebView: UIView {
+     /// Whether the WebGPU probe has written its log line this launch.
+     private static var loggedWebGPU = false
+ 
++    /// SPIKE: sets WKPreferences' private `_set<key>:` to YES where this WebKit has it, and logs
++    /// what it found once (the setter, the matching feature switches, the value read back).
++    private static func spikeDarkPreference(_ key: String, in configuration: AnyObject) {
++        guard let preferences = (configuration as? NSObject)?.value(forKey: "preferences") as? NSObject else { return }
++        let setter = NSSelectorFromString("_set" + key.prefix(1).uppercased() + key.dropFirst() + ":")
++        let has = preferences.responds(to: setter)
++        if has { preferences.setValue(true, forKey: key) }
++        // The configuration has its own `_setColorFilterEnabled:` too.
++        let configurationHas = (configuration as? NSObject)?.responds(to: setter) == true
++        if configurationHas { (configuration as? NSObject)?.setValue(true, forKey: key) }
++        let getter = key == "colorFilterEnabled" ? "_colorFilterEnabled" : "_axCustomColorModeEnabled"
++        let readBack =
++            preferences.responds(to: NSSelectorFromString(getter))
++            ? String(describing: preferences.value(forKey: getter) ?? "nil") : "-"
++        var features = ""
++        if let list = WebKitRuntime.preferenceFeatures, let switches = preferences as? WebKitPreferenceFeatures {
++            let all = list.features().compactMap { $0 as? WebKitFeature }
++            // The feature switch of the same name, where WebKit lists one.
++            let featureKey = key.prefix(1).uppercased() + key.dropFirst()
++            if let feature = all.first(where: { $0.key == featureKey }) { switches.setEnabled(true, forFeature: feature) }
++            features = all.filter {
++                $0.key.localizedCaseInsensitiveContains("color") || $0.key.localizedCaseInsensitiveContains("dark")
++            }.map { "\($0.key) \(switches.isEnabled(forFeature: $0) ? "on" : "off")" }.joined(separator: ", ")
++        }
++        guard !loggedDarkPreference else { return }
++        loggedDarkPreference = true
++        Diagnostics.log(.engine, "Dark engine probe: \(setter) \(has ? "set" : "missing"), on the configuration \(configurationHas ? "set" : "missing"), reads \(readBack); features: \(features)")
++    }
++
++    private static var loggedDarkPreference = false
++
+     /// Turns on WebKit's `WebGPUEnabled` feature in `preferences` (`-WBWebGPU`), and logs once a
+     /// launch what this WebKit has: whether the feature exists, its state before and after, and
+     /// the other features whose key names the GPU.
+diff --git a/Browser/Userscripts/PageAddOns.swift b/Browser/Userscripts/PageAddOns.swift
+index 6d15f2f5..deb54ebe 100644
+--- a/Browser/Userscripts/PageAddOns.swift
++++ b/Browser/Userscripts/PageAddOns.swift
+@@ -121,6 +121,15 @@ enum PageAddOns {
+                     mainFrameOnly: injection.mainFrameOnly, world: world, handlerName: injection.handlerName))
+         }
+         scripts += ExtensionLibrary.shared.pageScripts(for: page, isPrivate: isPrivate)
++        // SPIKE: `-WBDarkEngine` other than invert darkens from document start.
++        if BrowserSettings.shared.isDarkPages(for: page, isPrivate: isPrivate),
++            let dark = PageScripts.darkEngineScript(TestMode.darkEngine)
++        {
++            scripts.append(
++                PageScript(
++                    source: dark.source, injectionTime: 0, mainFrameOnly: false,
++                    world: dark.world.map { .named($0) } ?? .client))
++        }
+         // Let Clicks Through (Settings and This Site): the sweep for invisible click-catching
+         // layers, in the main frame, from the end of the document (`ClickCatchers`).
+         if BrowserSettings.shared.clicksThrough(for: page, isPrivate: isPrivate) {
+diff --git a/scripts/research/dark-compare.mts b/scripts/research/dark-compare.mts
+new file mode 100644
+index 00000000..b2b4ada5
+--- /dev/null
++++ b/scripts/research/dark-compare.mts
+@@ -0,0 +1,165 @@
++// SPIKE for docs/research/2026-11-16-dark-pages-alternatives.md: loads test-server pages in a
++// fresh launch of the installed app per run, once per Dark Pages engine (`-WBDarkEngine`), and
++// records the page's timings and colours (a page probe), the web content processes' memory
++// footprint, and a screenshot.
++//
++//   mise exec -- bun scripts/research/dark-compare.mts --sim <udid> --server http://127.0.0.1:<port> \
++//     --out <dir> [--runs 3] [--engines off,invert,darkreader] [--pages /article,/heavy]
++//
++// Needs the app built for that simulator with the spike, and `mise run test-server -- --port <port>`.
++
++import { execFileSync, spawn, spawnSync } from 'node:child_process';
++import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++const args = process.argv.slice(2);
++const option = (name: string, fallback?: string) => {
++  const index = args.indexOf(`--${name}`);
++  return index >= 0 ? args[index + 1] : fallback;
++};
++const sim = option('sim');
++const server = option('server', 'http://127.0.0.1:8000')!;
++const out = option('out')!;
++const runs = Number(option('runs', '3'));
++const engines = option('engines', 'off,invert,darkreader,darkreader-fetch,colorfilter,adaptive')!.split(',');
++const pages = option('pages', '/article,/heavy,/dark-mix?images=40,/demo/home?site=sky')!.split(',');
++const delay = Number(option('delay', '6'));
++// --video: records the screen from launch to the probe and measures how long the page area was
++// light (mean luma over 140 of 255), the flash of light content.
++const video = args.includes('--video');
++if (!sim || !out) throw new Error('--sim and --out are required');
++mkdirSync(out, { recursive: true });
++
++const bundle = execFileSync('scripts/bundle-id.sh', { encoding: 'utf8' }).trim();
++
++const PROBE = `(function(){try{
++var n=performance.getEntriesByType('navigation')[0]||{};
++var p=performance.getEntriesByType('paint').filter(function(e){return e.name=='first-contentful-paint'})[0];
++function cs(sel,prop){var e=document.querySelector(sel);return e?getComputedStyle(e)[prop]:null}
++return JSON.stringify({dcl:Math.round(n.domContentLoadedEventEnd||0),load:Math.round(n.loadEventEnd||0),
++fcp:p?Math.round(p.startTime):null,engine:document.documentElement.getAttribute('data-wb-dark-engine'),
++dr:document.querySelectorAll('style.darkreader').length,wbdark:!!document.getElementById('__wb-dark'),
++bodyBg:cs('body','backgroundColor'),bodyFg:cs('body','color'),
++cardBg:cs('#card','backgroundColor'),cardFg:cs('#card','color'),inlineBg:cs('#inline','backgroundColor'),
++els:document.getElementsByTagName('*').length})
++}catch(x){return 'ERR '+x}})()`.replace(/\n/g, '');
++
++function simctl(list: string[], allowFail = false): string {
++  try {
++    return execFileSync('xcrun', ['simctl', ...list], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
++  } catch (error) {
++    if (allowFail) return '';
++    throw error;
++  }
++}
++
++simctl(['bootstatus', sim, '-b']);
++const container = simctl(['get_app_container', sim, bundle, 'data']).trim();
++const logFile = join(container, 'Library/Caches/Diagnostics/wb.log');
++const logSize = () => (existsSync(logFile) ? statSync(logFile).size : 0);
++const logSince = (offset: number) => (existsSync(logFile) ? readFileSync(logFile).subarray(offset).toString('utf8') : '');
++const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
++
++/** The web content processes of this simulator: descendants of its launchd_sim. */
++function webContentPids(): number[] {
++  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' })
++    .split('\n')
++    .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
++    .filter((m): m is RegExpMatchArray => !!m)
++    .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }));
++  const root = rows.find((r) => r.command.includes('launchd_sim') && r.command.includes(sim!));
++  if (!root) return [];
++  const inside = new Set([root.pid]);
++  let grew = true;
++  while (grew) {
++    grew = false;
++    for (const r of rows) if (!inside.has(r.pid) && inside.has(r.ppid)) (inside.add(r.pid), (grew = true));
++  }
++  return rows.filter((r) => inside.has(r.pid) && r.command.includes('com.apple.WebKit.WebContent')).map((r) => r.pid);
++}
++
++/** Each web content process's CPU time so far, in seconds. */
++function webContentCPU(): number[] {
++  return webContentPids().map((pid) => {
++    const text = execFileSync('ps', ['-o', 'cputime=', '-p', String(pid)], { encoding: 'utf8' }).trim();
++    const parts = text.split(':').map(Number);
++    return Math.round(parts.reduce((total, part) => total * 60 + part, 0) * 100) / 100;
++  });
++}
++
++/** Each web content process's memory footprint, in MB. */
++function webContentFootprints(): number[] {
++  return webContentPids()
++    .map((pid) => {
++      const text = execFileSync('footprint', ['-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
++      const m = text.match(/Footprint:\s+([\d.]+)\s+(KB|MB|GB)/);
++      if (!m) return 0;
++      const value = Number(m[1]);
++      return m[2] === 'GB' ? value * 1024 : m[2] === 'KB' ? value / 1024 : value;
++    });
++}
++
++type Row = {
++  engine: string;
++  page: string;
++  run: number;
++  probe?: unknown;
++  footprintMB: number[];
++  cpuSeconds: number[];
++  lightMs: number | null;
++  log: string[];
++};
++
++/** Milliseconds of the clip in which the page's area (the middle of the screen) was light. */
++function lightTime(clip: string): number {
++  const result = spawnSync(
++    'ffmpeg',
++    ['-hide_banner', '-i', clip, '-vf', 'fps=30,crop=iw*0.6:ih*0.4:iw*0.2:ih*0.35,signalstats,metadata=print:key=lavfi.signalstats.YAVG', '-f', 'null', '-'],
++    { encoding: 'utf8' },
++  );
++  const values = [...(result.stderr ?? '').matchAll(/YAVG=([\d.]+)/g)].map((m) => Number(m[1]));
++  return Math.round((values.filter((y) => y > 140).length * 1000) / 30);
++}
++const rows: Row[] = [];
++for (const page of pages) {
++  for (let run = 1; run <= runs; run++) {
++    for (const engine of engines) {
++      simctl(['terminate', sim, bundle], true);
++      await sleep(1500);
++      const offset = logSize();
++      const launch = ['-settings.showHints', 'NO', '-settings.restoreTabs', 'NO', '-WBAppearance', 'dark'];
++      launch.push('-WBOpenURL', server + page, '-WBPageProbe', PROBE, '-WBPageProbeDelay', String(delay));
++      launch.push('-settings.darkPages', engine === 'off' ? 'off' : 'on');
++      if (engine !== 'off') launch.push('-WBDarkEngine', engine);
++      const clip = join(out, `${page.replace(/[^a-z0-9]+/gi, '_')}-${engine}-${run}.mp4`);
++      const recorder = video ? spawn('xcrun', ['simctl', 'io', sim, 'recordVideo', '--codec', 'h264', '--force', clip]) : null;
++      if (recorder) await sleep(1000);
++      simctl(['launch', sim, bundle, ...launch]);
++      const deadline = Date.now() + (delay + 40) * 1000;
++      while (Date.now() < deadline && !logSince(offset).includes(' Probe on ')) await sleep(500);
++      const lines = logSince(offset).split('\n');
++      const probeLine = lines.filter((l) => l.includes(' Probe on ')).at(-1) ?? '';
++      const json = probeLine.replace(/^.* Probe on [^:]*: /, '');
++      let probe: unknown = json;
++      try {
++        probe = JSON.parse(json);
++      } catch {}
++      let lightMs: number | null = null;
++      if (recorder) {
++        recorder.kill('SIGINT');
++        await new Promise((resolve) => recorder.on('exit', resolve));
++        lightMs = lightTime(clip);
++      }
++      const footprintMB = webContentFootprints();
++      const cpuSeconds = webContentCPU();
++      const name = `${page.replace(/[^a-z0-9]+/gi, '_')}-${engine}-${run}.png`;
++      simctl(['io', sim, 'screenshot', join(out, name)], true);
++      const log = lines.filter((l) => /Dark engine probe|web content|WebContent|process/.test(l));
++      rows.push({ engine, page, run, probe, footprintMB, cpuSeconds, lightMs, log });
++      console.log(JSON.stringify(rows.at(-1)));
++    }
++  }
++}
++simctl(['terminate', sim, bundle], true);
++writeFileSync(join(out, 'results.json'), JSON.stringify(rows, null, 1));
++console.log(`Results: ${join(out, 'results.json')}`);

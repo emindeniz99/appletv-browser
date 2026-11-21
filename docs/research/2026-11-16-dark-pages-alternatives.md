@@ -10,9 +10,13 @@ extension host had been proved with it.
 
 Measured in the Apple TV 4K (2nd generation) simulator, tvOS 27.2, with a
 Debug build of `feat/dark-reader` plus a throwaway switch, `-WBDarkEngine`,
-that picks the engine for one launch. The switch, the harness
-(`scripts/research/dark-compare.mts`) and an unchanged copy of Dark Reader
-are on branch `spike/dark-pages-engines`, which is not for merging. Each
+that picks the engine for one launch. The switch and the harness
+(`scripts/research/dark-compare.mts`) are kept as
+[`2026-11-16-dark-pages-engines-spike.diff`](2026-11-16-dark-pages-engines-spike.diff),
+a patch on `df801a6` that is not for merging. It leaves out the unchanged
+copy of Dark Reader 4.9.135 (MIT) the spike loaded from
+`Browser/Resources/DarkReader/darkreader.js`; put that file back from the
+`darkreader` npm package at the same version to run it again. Each
 page loaded in a fresh launch of the app, drawn Dark, three times per
 engine. Test pages: `/article` (light text), `/heavy` (5,000 rows and a long
 script), `/dark-mix?images=40` (test page 13l: the hard cases, with 40
