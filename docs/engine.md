@@ -80,7 +80,9 @@ Only a class that passes adopts its protocol.
   `_hideFindUI` (Find on Page rings the current match but draws no other,
   [Find on Page](#find-on-page)), `_WKUserStyleSheet` and the controller's
   `_addUserStyleSheet:` and `_removeAllUserStyleSheets` (no site rules, no
-  Dark Pages colour filter, no extension CSS), the controller's
+  Dark Pages colour filter, no extension CSS, no block-list CSS rules,
+  rather than any of them going into the page's DOM;
+  `-WBTestNoUserStyleSheets YES` acts so), the controller's
   `_removeUserStyleSheet:` (the style sheets are put back whole, and
   extensions' `insertCSS` fails, [Extensions' CSS](#extensions-css)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
@@ -3145,10 +3147,33 @@ back first):
   AdGuard's scriptlet library (`ScriptletLibrary`, from
   `scriptlets.corelibs.json`, 2.5.1) as its own `invoke` writes it, each in
   its own `try`;
-- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world;
-  the Extended CSS library goes in only for a page with an extended rule.
-  The page shares the DOM, so it can read the style sheet and remove it
-  (docs/bugs/2026-11-16-page-sees-advanced-css.md).
+- Extended CSS 2.3.0 in WebKit's client world, only for a page with an
+  extended rule. The page shares the DOM, so it sees the inline styles the
+  library sets on what it matches.
+
+The CSS rules (`#$#` rules with a body) are no script: WebKit applies them
+as user style sheets (`_WKUserStyleSheet`; `AdvancedStyleSheets`,
+`BrowserWebView.applyStyleSheets`), which are in no element of the page, so
+the page can neither read them nor remove them. They sit at the author
+level: they cascade as the style element they replaced did, and the rule
+guard's inline `display: block !important` still shows what they hide, to
+measure it. Each web view keeps one sheet per host for the hosts of its
+last 8 pages, gated by WebKit to that host alone (`*://host/*`), set at
+the navigation decision: a page of another host never gets it, and the
+page being left keeps its own while the next one loads. When the next
+page is of the same host and the engine gives it other rules (a `$path`
+rule, an exception for one address), the host's sheet holds both pages'
+rules until the new document commits, then the new page's alone. A page
+that changes its address with `history.pushState` keeps the rules of the
+address it loaded, as before. A rule joins a sheet only when it is one
+whole rule (`AdvancedStyleSheets.isWholeRule`): in one sheet, a rule that
+leaves a block, a parenthesis, a string or a comment open would take the
+rules after it. A change of the rules (another engine, a rule the guard
+stopped, blocking turned off) reaches the pages already open. Without the
+private API the CSS rules do not apply, and nothing of them goes into the
+page instead; the content rule lists, extended CSS and scriptlets still do.
+How this was chosen, measured in the simulator:
+docs/bugs/2026-11-16-page-sees-advanced-css.md.
 
 Only that host's rules go in: 221 KB for `m.youtube.com` (10 scriptlets,
 2 CSS, 1 extended CSS; the scriptlets' library code is most of it), 57 KB
@@ -3229,7 +3254,8 @@ whose advanced rules include one of two kinds:
 
 A stopped rule is logged as `Advanced rule disabled on this site: <what it
 did>`, with the page's address in a normal tab only, and leaves that site's
-pages and its subdomains: the page reloads once without it. The stop is kept
+pages and its subdomains: a CSS rule leaves the open pages' user style
+sheets at once, and the page reloads once without it. The stop is kept
 in memory only (`DisabledAdvancedRules`, a site and a digest of the rule, the
 newest 200): for normal tabs until the app quits or another profile opens,
 for private tabs until the last one closes; Clear History removes both. The
@@ -3643,7 +3669,7 @@ names its world and is never moved to another:
 | What | World | Handler |
 | --- | --- | --- |
 | Advanced rules: scriptlets | page | none |
-| Advanced rules: CSS, extended CSS | WebKit's default client world | none |
+| Advanced rules: extended CSS | WebKit's default client world | none |
 | Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
 | Userscript with only page-safe grants (`unsafeWindow` or not, `@inject-into page` or `auto`) | page | `__wbUS_<launch token>_<id>`, page world |
@@ -3664,7 +3690,8 @@ The user's site CSS and hidden elements are not a script: every web view
 holds them as WebKit user style sheets, which are in no element of the
 page, and a change reaches its open pages at once
 ([Hide an Element](#hide-an-element)). Extensions' CSS is not a script
-either ([Extensions' CSS](#extensions-css)).
+either ([Extensions' CSS](#extensions-css)), nor are the block lists' CSS
+rules ([Advanced rules](#advanced-rules)).
 
 ### Userscripts
 

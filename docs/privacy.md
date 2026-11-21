@@ -136,6 +136,11 @@ question about it, which asks once per list and keeps the answer with the
 list. A rule is judged by the scriptlet it calls once the converter has
 read it, in whichever syntax it is written:
 [`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)), and CSS.
+The CSS is a WebKit user style sheet, which the page can neither read nor
+remove; before 2026-11-21 it was a style element, from which a site could
+read which of the lists' cosmetic rules it gets, and so roughly which lists
+are on (docs/bugs/2026-11-16-page-sees-advanced-css.md). Extended CSS still
+shows as inline styles on the elements it matches.
 The `trusted-` rules a paired phone adds to My Filters, saved from the phone
 or in a backup restored from it, wait for the same question on the TV and run
 only after Allow; Don't Allow removes them from My Filters, and a backup

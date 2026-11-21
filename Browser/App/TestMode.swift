@@ -90,6 +90,10 @@ enum TestMode {
     /// inverts pages instead (`DarkPagesStyle`), so the fallback can be tested where the filter is.
     static let noColorFilter = LaunchArguments.current.bool("WBTestNoColorFilter")
 
+    /// `-WBTestNoUserStyleSheets YES`: the app acts as on a WebKit without `_WKUserStyleSheet`
+    /// (`WebKitRuntime.userStyleSheet`): no site rules, no block-list CSS, Dark Pages inverts.
+    static let noUserStyleSheets = LaunchArguments.current.bool("WBTestNoUserStyleSheets")
+
     /// `-WBScrollEdgeEffect YES`: the probe of the scroll edge effect under the toolbar.
     static let scrollEdgeEffect = LaunchArguments.current.bool("WBScrollEdgeEffect")
 

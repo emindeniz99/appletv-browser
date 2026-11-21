@@ -61,8 +61,9 @@ nonisolated final class RuleGuardTests: XCTestCase {
     }
 
     /// Launches on the test page `kind` with `rule` among the advanced rules. The page goes there
-    /// through `?wait=0`, which loads itself again until the rule applies to it (at most 45 s): a
-    /// fresh install builds the advanced rules some 25 s after the first page has started.
+    /// through `?wait=0`, which loads itself again until the rule applies to it (at most 180 s): a
+    /// fresh install builds the advanced rules some 25 s after the first page has started, and up to
+    /// 90 s on a loaded Mac.
     @MainActor
     @discardableResult
     private func launch(kind: String, rule: String) -> XCUIApplication {
@@ -76,9 +77,9 @@ nonisolated final class RuleGuardTests: XCTestCase {
         return app
     }
 
-    /// The pages' reports (`guard`), once they hold `wanted` in order or after 90 s.
+    /// The pages' reports (`guard`), once they hold `wanted` in order or after 240 s.
     private func seen(until wanted: [String]) -> [String] {
-        let deadline = Date().addingTimeInterval(90)
+        let deadline = Date().addingTimeInterval(240)
         var values: [String] = []
         while Date() < deadline {
             Thread.sleep(forTimeInterval: 0.5)

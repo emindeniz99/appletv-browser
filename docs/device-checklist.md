@@ -65,6 +65,16 @@ Record the tvOS build (Settings > General > About) with every result.
 5c. **adblock.turtlecute.org.** Open it twice with a probe that reads its
    `adb_tool` results from `localStorage` (the second load reports the
    first run); note hosts, cosmetic and script results.
+5d. **The lists' CSS as user style sheets.** Launch with
+   `-- -WBTestAdvancedRules '<mac-lan-address>#$#.wb-adv-site { display: none !important; }'
+   -WBTestAdvancedRules '<mac-lan-address>##+js(set-constant, wbAdvReady, true)'`
+   and open test page 12g, `/advanced-css/a?undo=1`, in a private tab:
+   `curl …/advanced-css/state` shows `site=none leak=0` in the `load` and
+   the `undone` reports. Then open `/advanced-css/a?go=/advanced-css/b%3Fback%3D1`
+   (the same host on the TV, which reaches one name of the Mac): the report
+   with `nav=back_forward` or `step=pageshow` has `site=none`. The simulator
+   ran this with two host names; the TV's back-forward cache and memory are
+   what it adds.
 
 ## Storage and logins
 

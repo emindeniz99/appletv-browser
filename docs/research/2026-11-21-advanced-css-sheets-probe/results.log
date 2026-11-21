@@ -1,0 +1,66 @@
+# SheetsProbe results, tvOS 27.2 simulator, 2026-11-21 (run.sh <udid> <experiment> <seconds>)
+
+## parse
+[  0.586] controller answers _removeUserStyleSheet: true
+[  2.125] parse joined in one sheet: ok1=none open=none ok2=block paren=block ok3=block comment=block ok4=block
+[  2.434] parse one sheet per rule: ok1=none open=none ok2=none paren=block ok3=none comment=block ok4=none
+[  2.754] parse string then ok4, one sheet: ok1=block open=block paren=block ok4=block
+[  3.072] parse stray close then ok4, one sheet: ok1=block open=block paren=block ok4=none
+[  3.392] parse bracket then ok4, one sheet: ok1=block open=block paren=block ok4=block
+[  3.711] parse escape then ok4, one sheet: ok1=block open=block paren=block ok4=none
+
+## level
+[  1.232] controller answers _removeUserStyleSheet: true
+[  3.434] level author: forced=block ok1=block ok2=none (forced: inline !important; ok1: the page's #ok1 !important; ok2: none) guard measures ok2 at 34 px
+[  3.754] level user: forced=none ok1=none ok2=none (forced: inline !important; ok1: the page's #ok1 !important; ok2: none) guard measures ok2 at 0 px
+
+## patterns
+[  0.196] controller answers _removeUserStyleSheet: true
+[  2.063] patterns on /advanced-css/a: *://127.0.0.1/advanced-css/a → none, *://127.0.0.1/advanced-css/a* → none, *://127.0.0.1/advanced-css/* → none, *://127.0.0.1/* → none
+[  3.164] patterns on /advanced-css/a?x=1: *://127.0.0.1/advanced-css/a → none, *://127.0.0.1/advanced-css/a* → none, *://127.0.0.1/advanced-css/* → none, *://127.0.0.1/* → none
+[  4.259] patterns on /advanced-css/b: *://127.0.0.1/advanced-css/a → block, *://127.0.0.1/advanced-css/a* → block, *://127.0.0.1/advanced-css/* → none, *://127.0.0.1/* → none
+[  5.113] pushState with *://127.0.0.1/advanced-css/a: none before, none after pushState, block after a change of the sheets
+[  5.947] pushState with *://127.0.0.1/*: none before, none after pushState, none after a change of the sheets
+
+## nav
+[  1.188] controller answers _removeUserStyleSheet: true
+[  4.365] nav [kept] a: site=none other=block
+[  5.477] nav [kept] b (cross-site): site=block other=none
+[  5.988] nav [kept] back on a (from the back-forward cache, persisted true): site=none other=block
+[  9.172] nav [replaced while away] a: site=none other=block
+[  9.653] nav [replaced while away] b (cross-site): site=block other=none
+[ 10.008] nav [replaced while away] back on a (from the back-forward cache, persisted true): site=none other=block
+[ 10.971] nav [dropped while away, back with a new one] a: site=none other=block
+[ 11.342] nav [dropped while away, back with a new one] b (cross-site): site=block other=none
+[ 12.005] nav [dropped while away, back with a new one] back on a (from the back-forward cache, persisted true): site=none other=block
+
+## cost
+[  0.781] controller answers _removeUserStyleSheet: true
+[  2.327] cost    10 rules, one sheet: added in 0.0 ms, applied after 2.9 ms; removed and added again in 0.1 ms, applied after 5.1 ms
+[  2.537] cost    10 rules, a sheet per rule: added in 0.0 ms, applied after 2.2 ms; removed and added again in 0.1 ms, applied after 0.9 ms
+[  2.750] cost   100 rules, one sheet: added in 0.0 ms, applied after 1.5 ms; removed and added again in 0.0 ms, applied after 1.0 ms
+[  2.967] cost   100 rules, a sheet per rule: added in 0.1 ms, applied after 3.0 ms; removed and added again in 0.3 ms, applied after 3.1 ms
+[  3.180] cost  1000 rules, one sheet: added in 0.1 ms, applied after 4.2 ms; removed and added again in 0.2 ms, applied after 3.9 ms
+[  3.412] cost  1000 rules, a sheet per rule: added in 1.8 ms, applied after 11.2 ms; removed and added again in 2.6 ms, applied after 9.2 ms
+[  3.651] cost  5000 rules, one sheet: added in 0.1 ms, applied after 15.4 ms; removed and added again in 0.1 ms, applied after 13.6 ms
+[  3.947] cost  5000 rules, a sheet per rule: added in 3.6 ms, applied after 44.2 ms; removed and added again in 7.0 ms, applied after 40.0 ms
+
+## loads
+[  1.392] controller answers _removeUserStyleSheet: true
+[  5.977] loads: @import "<server>/beacon?pr… applied: ok1=none ok2=block ok3=block ok4=block
+[  7.022] loads: .wb-adv-ok2 { background-image: image-se… applied: ok1=block ok2=block ok3=block ok4=block
+[  8.040] loads: .wb-adv-ok3 { background-image: -webkit-… applied: ok1=block ok2=block ok3=block ok4=block
+[  9.106] loads: .wb-adv-ok4 { background-image: u\72l("h… applied: ok1=block ok2=block ok3=block ok4=block
+[  9.109] loads: see the test server's log for /beacon?probe- lines
+The test server's log had GET /beacon?probe-import, ?probe-image-set, ?probe-webkit-image-set and ?probe-escaped-url, each with the page as Referer.
+
+## remove
+[  0.504] controller answers _removeUserStyleSheet: true
+[  1.848] remove patterned, before: site=none ok1=none ok2=none ok3=block ok4=block
+[  2.164] remove patterned ok1 alone: site=none ok1=block ok2=none ok3=block ok4=block
+[  2.822] remove mixed, before: site=none ok1=block ok2=none ok3=none ok4=none
+[  3.138] remove mixed, patterned site alone: site=block ok1=block ok2=none ok3=none ok4=none
+[  3.448] remove mixed, web-view ok3 alone: site=block ok1=block ok2=none ok3=block ok4=none
+[  4.095] remove addressed, before: site=none ok1=block ok2=block ok3=none ok4=none
+[  4.406] remove addressed, web-view ok3 alone: site=none ok1=block ok2=block ok3=block ok4=none
+[  4.727] remove addressed, patterned site alone: site=block ok1=block ok2=block ok3=block ok4=none

@@ -93,6 +93,31 @@ import Testing
         #expect(page.scriptlets.first?.args == ["ads", "false"])
     }
 
+    /// What the user style sheets get (`AdvancedStyleSheets`): the converter passes a `#$#` rule
+    /// that leaves a block open, the engine keeps the lists' order, and a `$path` rule comes only
+    /// for its path. PageIsolationTests list well-formed test rules after malformed ones and count
+    /// on that order: a sheet that let one rule take the next with it would show it there.
+    @Test("CSS rules come in the lists' order, a malformed one as written and a path's only on that path")
+    func cssRulesForTheSheets() async throws {
+        let engine = try await engine([
+            "example.com#$#.one { display: none !important; }",
+            // The converter takes a `#$#` rule only when it ends with `}`; this one still leaves
+            // its first block open.
+            "example.com#$#.open { display: none !important; .x { }",
+            "example.com#$#.two { display: none !important; }",
+            "[$path=/a]example.com#$#.path { display: none !important; }",
+            "example.com#$#.three { display: none !important; }",
+        ])
+        let onA = engine.rules(for: URL(string: "https://example.com/a?x=1")!).css
+        let names = onA.map { $0.split(separator: " ").first.map(String.init) ?? "" }
+        #expect(names == [".one", ".open", ".two", ".path", ".three"])
+        #expect(!engine.rules(for: URL(string: "https://example.com/b")!).css.contains { $0.hasPrefix(".path") })
+        #expect(
+            AdvancedStyleSheets.sheetRules(onA).map { $0.split(separator: " ").first.map(String.init) ?? "" } == [
+                ".one", ".two", ".path", ".three",
+            ])
+    }
+
     @Test("Raw JavaScript rules match but are not run, only counted")
     func rawScriptsSkipped() async throws {
         let engine = try await engine(["example.com#%#window.adsAllowed = true;"])

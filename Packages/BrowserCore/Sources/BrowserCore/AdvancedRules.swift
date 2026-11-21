@@ -6,8 +6,10 @@
 //  extended CSS and cosmetic CSS that needs a script. SafariConverterLib sets them aside while it
 //  converts, its filter engine (BrowserBlocking) picks the ones for a page, and the app injects
 //  them at document start: scriptlets in the page's own world, because they patch the page's
-//  globals (`JSON.parse`, `fetch`), and the CSS in WebKit's client world, which the page cannot
-//  see. Raw JavaScript rules (`#%#` followed by code) are never run.
+//  globals (`JSON.parse`, `fetch`), and extended CSS in WebKit's client world, whose script the
+//  page cannot see (the inline styles it sets, it can). The CSS is no script: WebKit applies it as
+//  user style sheets, out of the page's reach (`AdvancedStyleSheets`). Raw JavaScript rules (`#%#`
+//  followed by code) are never run.
 //
 
 import Foundation
@@ -124,31 +126,18 @@ public enum AdvancedRulesScript {
         return "(function () {\n" + calls.joined(separator: "\n") + "\n})();"
     }
 
-    /// The CSS as a style sheet, and the extended CSS through `extendedCSSLibrary` (AdGuard's
-    /// `extended-css.min.js`, which defines `ExtendedCss`), only when the page has some. Nil when
-    /// there is neither. Runs in the client world at document start.
+    /// The extended CSS through `extendedCSSLibrary` (AdGuard's `extended-css.min.js`, which
+    /// defines `ExtendedCss`), only when the page has some; nil otherwise. Runs in the client world
+    /// at document start. The page's plain CSS is not here: it is a user style sheet
+    /// (`AdvancedStyleSheets`), which the page cannot read or remove, where a `style` element
+    /// filled from this script was both (docs/bugs/2026-11-16-page-sees-advanced-css.md).
     public static func clientWorld(_ rules: AdvancedRules, extendedCSSLibrary: String?) -> String? {
-        var parts: [String] = []
-        let css = cssRules(rules.css)
-        if !css.isEmpty, let rulesJSON = json(css) {
-            parts.append(
-                """
-                (function () {
-                  var style = document.createElement('style');
-                  (document.head || document.documentElement).appendChild(style);
-                  \(rulesJSON).forEach(function (rule) { try { style.sheet.insertRule(rule, style.sheet.cssRules.length); } catch (e) {} });
-                })();
-                """)
-        }
         let extended = cssRules(rules.extendedCSS)
-        if !extended.isEmpty, let library = extendedCSSLibrary, let rulesJSON = json(extended) {
-            parts.append(
-                """
-                \(library)
-                try { new ExtendedCss({ cssRules: \(rulesJSON) }).apply(); } catch (e) {}
-                """)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+        guard !extended.isEmpty, let library = extendedCSSLibrary, let rulesJSON = json(extended) else { return nil }
+        return """
+            \(library)
+            try { new ExtendedCss({ cssRules: \(rulesJSON) }).apply(); } catch (e) {}
+            """
     }
 
     /// A bare selector hides what it matches; a rule with a body is used as it is (AdGuard's

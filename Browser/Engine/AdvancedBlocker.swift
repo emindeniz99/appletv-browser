@@ -13,8 +13,11 @@
 //
 //  - scriptlets, from AdGuard's scriptlet library, in the page's world at document start, where
 //    they can patch the page's own `JSON.parse` or `fetch`;
-//  - CSS and extended CSS in WebKit's client world. The page shares the DOM, so it can read the
-//    CSS's style element and remove it (docs/bugs/2026-11-16-page-sees-advanced-css.md).
+//  - CSS as WebKit user style sheets (`css(for:isPrivate:)`, `AdvancedStyleSheets`), in no element
+//    of the page, so the page can neither read nor remove it
+//    (docs/bugs/2026-11-16-page-sees-advanced-css.md);
+//  - extended CSS in WebKit's client world. The page shares the DOM, so it sees the inline styles
+//    the library sets on the elements it matches.
 //
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
@@ -72,6 +75,11 @@ enum AdvancedBlocker {
     /// Stops the rule with `key` on the site of `url`, from a normal or a private tab.
     static func disable(_ key: String, for url: URL?, isPrivate: Bool) {
         if isPrivate { privateDisabled.add(key, for: url) } else { disabled.add(key, for: url) }
+        // The web views take the rule out of their sheets now (`AdvancedStyleSheets.refresh`).
+        // Without this the guard's reload kept it: a host's sheet holds the page on screen's rules
+        // until the next document commits, and the reloaded page had loaded and reported before
+        // the commit reached the app (RuleGuardTests, 2026-11-21).
+        NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 
     /// Clear History: the stopped rules name sites the user visited.
@@ -172,6 +180,15 @@ enum AdvancedBlocker {
         } catch {
             Diagnostics.log(.engine, "Building the advanced rules failed; kept the last ones: \(error)")
         }
+    }
+
+    /// The CSS rules for a main-frame load of `url`, without the ones the guard stopped there, for
+    /// the web view's user style sheets (`AdvancedStyleSheets`). None until the first engine is
+    /// built.
+    static func css(for url: URL, isPrivate: Bool) -> [String] {
+        guard let engine, url.scheme == "http" || url.scheme == "https" else { return [] }
+        let stopped = (isPrivate ? privateDisabled : disabled).rules(for: url)
+        return AdvancedRuleGuard.removing(stopped, from: engine.rules(for: url)).css
     }
 
     /// The scripts for a main-frame load of `url`, without the rules the guard stopped there,
