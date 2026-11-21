@@ -1,6 +1,6 @@
 # The gate's e2e fails when the load rises after it starts
 
-Status: open
+Status: fixed (b4e0aecc)
 
 Seen on 2026-11-21 at the merge gate of `fix/rule-guard-page-steered`
 (`--e2e`). The gate waited 150 s for the one-minute load average to fall
