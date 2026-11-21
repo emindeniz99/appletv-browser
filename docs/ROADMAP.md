@@ -91,8 +91,32 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-11-21, evening). Merged since 2026-11-16, one
-branch each through the gate, while the owner picks the name and the icon:
+Running (2026-11-21, evening): the three blocking bugs from the page
+sweep, one agent and one branch each, to merge through the gate. Each
+agent compares the ways to fix its bug before it builds one.
+
+- **The block lists' cosmetic CSS out of the page's reach**
+  (`fix/advanced-css-user-sheets`,
+  [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
+  WebKit user style sheets in place of the `style` element, as the blocker
+  comparison found AdGuard, wBlock and uBlock Origin Lite do in Safari.
+  Open questions: a rule that does not parse, the page being left keeping
+  its rules until the next one commits, and back-forward restore.
+- **Extensions' `insertCSS` out of the page's reach**
+  (`fix/extension-css-user-sheets`,
+  [`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)):
+  user style sheets, as in Safari and Chrome, with `removeCSS` taking out
+  one sheet. Open question: the frame targets a user style sheet cannot
+  express.
+- **A page can no longer turn the block lists' rules off for itself**
+  (`fix/rule-guard-page-steered`,
+  [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md)):
+  the guard keeps fixing the 2026-11-08 breakage without letting a page
+  that arranges to look broken store its verdict for good. If the fix needs
+  a new prompt, its design is the owner's call.
+
+Merged since 2026-11-16, one branch each through the gate, while the owner
+picks the name and the icon:
 
 - **Reader out of the page's reach** (`847d911`,
   [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)):
@@ -193,12 +217,8 @@ branch each through the gate, while the owner picks the name and the icon:
 - **The merge gate** (`6891aa7`): a grep that finds nothing no longer ends
   it without its kept log.
 
-Still open from the page sweep (2026-11-16), the three blocking ones:
-[`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md) and
-[`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)
-(user style sheets, per the blocker comparison), and
-[`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md).
-To do from the blocker comparison
+The three blocking bugs still open from the page sweep (2026-11-16) are
+running, above. To do from the blocker comparison
 ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
 besides those two bugs:
 
