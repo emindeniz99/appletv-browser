@@ -2,8 +2,17 @@
 
 AdGuard's filter list converter and advanced-rule engine, copied from
 <https://github.com/AdguardTeam/SafariConverterLib> at
-`1cfdcaf042880a5e0027a8fc6f7ebf9ee667acc9` (tag v4.3.1). Licence: GPL-3.0,
+`175c4b8136d07567b1ea2ca007b1002981db807c` (tag v4.3.2). Licence: GPL-3.0,
 in `LICENSE` next to this file.
+
+**Seven-day rule exception, for SafariConverterLib 4.3.2 only.** 4.3.2 was
+released on 2026-11-19 and would have cleared the rule (AGENTS.md, "New
+releases wait seven days") on 2026-11-26. It came in on 2026-11-21 because
+it fixes GHSA-m8p4-xghg-8g4c: 4.3.1 let a list's CSS rule make pages load an
+address of the list author's choosing. The owner approved the exception for
+this version, in chat, on 2026-11-21. It covers no other version: the next
+one waits its seven days. (Written without the tag's `v` so the update
+script, which moves every `v<tag>` here, leaves this record alone.)
 
 - `Sources/ContentBlockerConverter` and `Sources/FilterEngine` are upstream's
   files, byte for byte, read line by line before they came in
@@ -24,7 +33,8 @@ in `LICENSE` next to this file.
   `", "` and wrapped each piece in quotes unescaped). Both are marked "Local
   change" in the source. Audit finding 16 has the cause;
   `ScriptletArgumentTests` in `Packages/BrowserCore` fails when an update
-  brings either back.
+  brings either back. Neither change touches the CSS check that 4.3.2
+  added; `CSSAddressTests` fails when an update loses it.
 - `Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift` is
   ours. Upstream generates it with its `GenerateVersion` build plugin, which
   Xcode will not run until someone trusts it; the file holds the values the
@@ -39,7 +49,7 @@ The app reaches it through `BrowserBlocking` in `Packages/BrowserCore`.
 
 ```bash
 scripts/vendor/update-safariconverter.sh            # the newest v* release tag
-scripts/vendor/update-safariconverter.sh v4.3.2     # or a tag or a full commit
+scripts/vendor/update-safariconverter.sh v4.3.3     # or a tag or a full commit
 ```
 
 It fetches that revision into a temporary folder, replaces the two source

@@ -45,7 +45,7 @@ would require offering its whole source under the GPL.
 
 | Component | Where | Licence |
 | --- | --- | --- |
-| SafariConverterLib v4.3.1 (`ContentBlockerConverter`, `FilterEngine`), AdGuard, <https://github.com/AdguardTeam/SafariConverterLib> | `Vendor/SafariConverterLib` (licence next to it) | GNU General Public License v3.0 |
+| SafariConverterLib v4.3.2 (`ContentBlockerConverter`, `FilterEngine`), AdGuard, <https://github.com/AdguardTeam/SafariConverterLib> | `Vendor/SafariConverterLib` (licence next to it) | GNU General Public License v3.0 |
 | AdGuard Scriptlets 2.5.1, <https://github.com/AdguardTeam/Scriptlets> | `Browser/Resources/AdGuard/scriptlets` (licence next to it) | GNU General Public License v3.0 |
 | AdGuard Extended CSS 2.3.0, <https://github.com/AdguardTeam/ExtendedCss> | `Browser/Resources/AdGuard/extended-css` (licence next to it) | GNU General Public License v3.0 |
 | DuckDuckGo autoconsent 17.2.0 (`autoconsent.playwright.js` and `compact-rules.json`), Duck Duck Go, Inc., <https://github.com/duckduckgo/autoconsent> | `Browser/Resources/Autoconsent` (licence next to it), unchanged | Mozilla Public License 2.0 |

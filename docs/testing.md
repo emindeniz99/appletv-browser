@@ -532,7 +532,7 @@ scripts/blocklists/build.sh
 1. It builds `blocklist-builder` (`scripts/blocklists`), which uses the same
    BrowserCore and BrowserBlocking code as the app to read, group and convert
    the lists. The converter is AdGuard's SafariConverterLib, linked at the
-   revision `Packages/BrowserCore/Package.swift` pins (v4.3.1, `1cfdcaf`), with
+   revision `Packages/BrowserCore/Package.swift` pins (v4.3.2, `175c4b8`), with
    its dependencies at the revisions in the committed `Package.resolved`
    (`--force-resolved-versions` refuses anything else).
 2. The builder fetches the default lists with their `!#include` files,
