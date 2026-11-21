@@ -323,6 +323,14 @@ a backup from the phone, a copy between profiles, and iCloud
 - Ports between a page's content scripts and the extension's background or
   pages close when the page goes, so nothing of a closed page stays
   reachable through them.
+- An extension's CSS (`insertCSS`, a content script's `css`) is a WebKit
+  user style sheet, in no element of the page: the page cannot read the
+  rules, so it cannot tell from them which extensions you have, nor remove
+  them. It can tell that one of its own elements is styled, by testing it,
+  as in any browser. Inserted CSS ends with the page it went into. Before
+  2026-11-21 the page could read and drop both
+  (docs/bugs/2026-11-16-extension-css-in-adopted-sheets.md; how it works:
+  [`engine.md`](engine.md#extensions-css)).
 - AdGuard Popup Blocker, when on, sends one `GET` of the page you are on (with
   `no-cache` headers) when its lists change, and its notice's settings button
   opens AdGuard's options page in a tab.

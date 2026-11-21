@@ -164,7 +164,41 @@ they are turned on; this was not checked. The rest of WB Scripting's checks (row
 [`test-pages.md`](test-pages.md)) were not rerun: they need the page
 loaded again in the launch that installed it.
 
+## Extensions' CSS out of the page's reach (2026-11-21)
+
+`insertCSS` and content scripts' `css` are WebKit user style sheets since
+docs/bugs/2026-11-16-extension-css-in-adopted-sheets.md was fixed, so a
+page can neither read an extension's rules nor drop them
+([`engine.md`](engine.md#extensions-css)). What that changes for the
+extensions in the table:
+
+- An `insertCSS` for one subframe (`frameIds` naming a frame other than 0)
+  now fails with "Cannot insert CSS into frame N: …" and inserts nothing.
+  An extension that inserts for each frame that asks (wBlock's code does,
+  with `frameIds: [frameId]`) keeps its CSS in the top frame and loses it
+  inside frames. uBlock Origin Lite's and I don't care about cookies' calls
+  were not read again, and neither was rechecked: their archives are not
+  kept, and the test server cannot serve them.
+- `origin: "USER"`, which uBlock Origin Lite passes, is now honoured: the
+  page's own `!important` no longer shows what it hides.
+- A content script's CSS whose patterns WebKit's user style sheets cannot
+  hold (an exclusion with a query, globs, a port, a pattern without a
+  closing `*`) now reaches the top frame only. None of the measured
+  extensions was read for such an entry.
+- Dark Reader styles pages with style elements its own scripts add, not
+  with `insertCSS`; it is not affected.
+
+Rechecked with the test server's extensions: WB Styles Extension
+(`ExtensionStyleTests`, row 23d of [`test-pages.md`](test-pages.md)).
+WB Tabs' and WB Scripting's CSS checks (row 23b) take the same path and
+were not rerun.
+
 ## What stays impossible, and why
+
+- **CSS for one subframe alone.** WebKit's user style sheets go into a
+  tab's top frame or into all its frames; no other way keeps the CSS out of
+  the page's reach. Safari has the same limit (WebKit bug 262491) and puts
+  such CSS into the top frame.
 
 - **Blocking or watching requests (`webRequest`).** WebKit gives an app
   no hook on a page's requests; content rule lists are the only way to
