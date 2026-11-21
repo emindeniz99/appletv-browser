@@ -16,6 +16,10 @@
 //    and the page must not see them (docs/bugs/2026-11-16-page-reads-typed-address.md).
 //    `/typed-leak` replaces `String.prototype.toLowerCase` and others and reports any string
 //    holding "wbtyped" (`/typed-leak/state`).
+//  - What Find on Page looks for: the page must not see the words, the matches, the current one
+//    or that Find is open (docs/bugs/2026-11-16-find-on-page-shows-query.md). `/find-watch`
+//    reports every change to its DOM, its selection and its custom highlights
+//    (`/find-watch/state`).
 //
 //  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
 //  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only.
@@ -111,7 +115,105 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertTrue(seen.isEmpty, "the page read what was typed in the address field: \(seen)")
     }
 
+    /// Find on Page over a page that watches its DOM, its selection and its custom highlights:
+    /// searching, stepping to the last match and closing the bar show the page nothing of the
+    /// words, the matches or which one is current, nor that Find is open
+    /// (docs/bugs/2026-11-16-find-on-page-shows-query.md). The page may see itself scroll to the
+    /// match, as in any browser. The current match is drawn by the browser over the page, on screen
+    /// and clear of the find bar.
+    @MainActor
+    func testThePageCannotSeeWhatFindOnPageLooksFor() throws {
+        XCTAssertNotNil(reports("find-watch", reset: true), "No test server answers at \(server)")
+        // The cookie banner answerer adds and removes a style of its own (`autoconsent-prehide`) at
+        // the load and again about a minute later, on any page: not Find's, so it is off here.
+        let app = launch(page: "/find-watch", extra: ["-settings.answerCookieBanners", "NO"])
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find watch"), "the page did not open")
+        XCTAssertNotNil(waitForReport("find-watch") { $0["kind"] == "armed" }, "the page never started watching")
+        // What the browser does to every page in its first seconds is not Find's: it is the baseline.
+        Thread.sleep(forTimeInterval: 3)
+        let baseline = Set((reports("find-watch") ?? []).map(Self.line))
+        /// What the page saw since the baseline, but its own scrolling.
+        func seen() -> [String] {
+            (reports("find-watch") ?? []).map(Self.line).filter { !baseline.contains($0) && !$0.hasPrefix("scroll ") }
+        }
+
+        ToolbarPath.raise(app)
+        choose(app, "toolbar.pageMenu")
+        choose(app, "page.find")
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Find on Page has no field")
+        XCTAssertTrue(ToolbarPath.waitForFocus(on: field, timeout: 5), "the find bar did not focus its field")
+        // Select opens the keyboard; a Select that came while the bar was still settling is lost.
+        for _ in 0..<3 where !app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.select)
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+        }
+        app.typeText("wbfindsecret\n")
+        XCTAssertTrue(app.staticTexts["1 of 3"].waitForExistence(timeout: 10), "the three matches were not found")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(seen(), [], "the page saw the search")
+
+        if app.keyboards.firstMatch.exists {
+            XCUIRemote.shared.press(.menu)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        let next = app.buttons["Next Match"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 3), "the find bar has no Next Match")
+        moveFocus(app, to: next)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["2 of 3"].waitForExistence(timeout: 5), "Next did not go to the second match")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["3 of 3"].waitForExistence(timeout: 5), "Next did not go to the last match")
+        // The last match is far down: the page scrolled to it, and the browser's ring is on it,
+        // where the bar does not cover it.
+        let ring = app.descendants(matching: .any)["find.match"].firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "no highlight on the current match")
+        Thread.sleep(forTimeInterval: 1)
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(screen.contains(ring.frame), "the current match is off screen: \(ring.frame)")
+        XCTAssertFalse(ring.frame.intersects(next.frame), "the find bar covers the current match: \(ring.frame)")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(seen(), [], "the page saw the current match move")
+
+        let done = app.buttons["Done"].firstMatch
+        moveFocus(app, to: done)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done did not close the find bar")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(seen(), [], "the page saw Find on Page close")
+    }
+
     // MARK: Helpers
+
+    /// A report of `/find-watch` as one line: its kind, then what the page saw.
+    private static func line(_ report: [String: String]) -> String {
+        "\(report["kind"] ?? "") \(report["s"] ?? "")"
+    }
+
+    /// Moves focus to the element named `identifier` and presses Select on it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) is not on screen")
+        moveFocus(app, to: target)
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Presses arrows toward `target` until it has focus.
+    @MainActor
+    private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<24 {
+            if target.hasFocus { return }
+            guard let from = FocusLook.focused(app) else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
+    }
 
     /// Launch arguments that give `host` the rules the attack page looks for: `#plain` hidden and
     /// a colour for `#styled`. UserDefaults reads `<hex>` in the argument domain as data, as the

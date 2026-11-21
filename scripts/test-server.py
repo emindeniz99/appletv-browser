@@ -1467,6 +1467,50 @@ def typed_leak(handler, query):
     )
 
 
+@route("/find-watch")
+def find_watch(handler, query):
+    # Watches for what Find on Page shows the page: the word "wbfindsecret" is on it three times
+    # (in a fixed banner, in the text and far down). From a second after the load the page reports
+    # to /find-watch/report every change to its DOM (kind=dom), a non-empty selection (selection),
+    # each range of a CSS custom highlight (highlight), a resize of the window or the visual
+    # viewport (resize), a string holding "wbfind" that went through a String method it replaced
+    # (string), and a scroll (scroll, once). GET /find-watch/state lists the reports, ?reset=1
+    # empties the list. PageIsolationTests search for the word with Find on Page over it.
+    return page(
+        "Find watch",
+        '<div style="position:fixed; top:0; left:0; right:0; background:#ffd; padding:10px">'
+        "A fixed banner with wbfindsecret in it.</div>"
+        "<p>This page reports what it sees of a search on it.</p>"
+        "<p>First wbfindsecret in the text.</p>" + "<p>Filler line.</p>" * 60 + "<p>Last wbfindsecret, far down.</p>"
+        "<script>"
+        "var armed = false, seen = {}, word = /^\\s*wbfindsecret\\s*$/i;"
+        "function report(kind, s) { s = String(s).slice(0, 300); if (seen[kind + s]) { return; } seen[kind + s] = 1;"
+        " fetch('/find-watch/report?kind=' + kind + '&s=' + encodeURIComponent(s)); }"
+        "['toLowerCase', 'toUpperCase', 'includes', 'indexOf', 'normalize', 'trim'].forEach(function (name) {"
+        " var real = String.prototype[name];"
+        " String.prototype[name] = function () { var s = String(this), a = arguments[0];"
+        " if (word.test(s) || (typeof a === 'string' && word.test(a))) { report('string', name + ' ' + s + ' ' + a); }"
+        " return real.apply(this, arguments); }; });"
+        "new MutationObserver(function (list) { if (!armed) { return; } list.forEach(function (m) {"
+        " var what = m.type === 'attributes' ? m.target.nodeName + '@' + m.attributeName + '=' + m.target.getAttribute(m.attributeName)"
+        " : m.type === 'childList' ? Array.prototype.map.call(m.addedNodes, function (n) { return n.nodeName + (n.id ? '#' + n.id : '') + ':' + n.textContent; }).join(',')"
+        " + ' -' + Array.prototype.map.call(m.removedNodes, function (n) { return n.nodeName; }).join(',') + ' in ' + m.target.nodeName"
+        " : m.target.nodeValue;"
+        " report('dom', m.type + ' ' + what); }); })"
+        ".observe(document, {subtree: true, childList: true, attributes: true, characterData: true});"
+        "function look() { if (!armed) { return; } var s = String(getSelection()); if (s) { report('selection', s); }"
+        " if (window.CSS && CSS.highlights) { CSS.highlights.forEach(function (h, name) {"
+        " h.forEach(function (r) { report('highlight', name + ' ' + r.toString()); }); }); } }"
+        "document.addEventListener('selectionchange', look); setInterval(look, 200);"
+        "addEventListener('resize', function () { if (armed) { report('resize', innerWidth + 'x' + innerHeight); } });"
+        "if (window.visualViewport) { visualViewport.addEventListener('resize', function () {"
+        " if (armed) { report('resize', 'visual ' + visualViewport.width + 'x' + visualViewport.height); } }); }"
+        "addEventListener('scroll', function () { if (armed) { report('scroll', 'moved'); } });"
+        "setTimeout(function () { armed = true; report('armed', innerWidth + 'x' + innerHeight); }, 1000);"
+        "</script>",
+    )
+
+
 @route("/picker-attack/hang")
 def picker_attack_hang(handler, query):
     # Answers after 25 s, so the load /picker-attack?nav=1 starts stays undecided that long.
@@ -5033,6 +5077,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("typed-leak", None)
             return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
+        if url.path == "/find-watch/report":
+            STATE.setdefault("find-watch", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/find-watch/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("find-watch", None)
+            return self.send(200, json.dumps(STATE.get("find-watch", [])), "application/json")
         if url.path == "/agent/report":
             entry = {k: v[0] for k, v in parse_qs(url.query).items()} | agent_headers(self)
             STATE.setdefault("agent", []).append(entry)
