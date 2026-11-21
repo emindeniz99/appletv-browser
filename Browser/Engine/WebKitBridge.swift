@@ -101,10 +101,13 @@ enum WebKitRuntime {
             feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
         .init(
             className: "_WKUserStyleSheet", proto: WebKitUserStyleSheet.self, isRequired: false,
-            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS) and extensions' CSS"),
         .init(
             className: "WKUserContentController", proto: WebKitUserStyleSheets.self, isRequired: false,
-            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS) and extensions' CSS"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserStyleSheetRemoval.self, isRequired: false,
+            feature: "extensions' insertCSS and removeCSS (the other style sheets are put back whole)"),
         .init(
             className: "WKWebViewConfiguration", proto: WebKitColorFilterSwitch.self, isRequired: false,
             feature: "Dark Pages' colour filter (pages are inverted instead)"),
@@ -332,11 +335,18 @@ enum WebKitRuntime {
     static var canAttachRuleLists: Bool { passes("WKUserContentController", WebKitUserContentRuleLists.self) }
 
     /// The user style sheet class, when a controller can also add and drop such sheets: what the
-    /// sites' hidden elements and CSS need (`PageStyleSheet`). Nil on a WebKit without them; the
-    /// rules then do not apply, rather than going into the page's DOM, where the page reads them.
+    /// sites' hidden elements and CSS and extensions' CSS need (`PageStyleSheet`). Nil on a WebKit
+    /// without them; the rules and the CSS then do not apply, rather than going into the page's DOM,
+    /// where the page reads them.
     static var userStyleSheet: WebKitUserStyleSheet.Type? {
         guard passes("WKUserContentController", WebKitUserStyleSheets.self) else { return nil }
         return webKitClass("_WKUserStyleSheet", adopting: WebKitUserStyleSheet.self) as? WebKitUserStyleSheet.Type
+    }
+
+    /// Whether a controller can also remove one user style sheet (`WebKitUserStyleSheetRemoval`):
+    /// what extensions' `insertCSS` and `removeCSS` need (`ExtensionStyles`).
+    static var canRemoveUserStyleSheet: Bool {
+        userStyleSheet != nil && passes("WKUserContentController", WebKitUserStyleSheetRemoval.self)
     }
 
     /// Whether Dark Pages can darken with WebKit's colour filter (`DarkPagesStyle`): the
@@ -831,6 +841,16 @@ enum WebKitRuntime {
 @objc protocol WebKitUserStyleSheets: NSObjectProtocol {
     @objc(_addUserStyleSheet:) func addUserStyleSheet(_ userStyleSheet: WebKitUserStyleSheet)
     @objc(_removeAllUserStyleSheets) func removeAllUserStyleSheets()
+}
+
+/// `WKUserContentController`'s `_removeUserStyleSheet:` (WKUserContentControllerPrivate.h), checked
+/// on its own. A sheet made for one web view (`forWKWebView:`, an extension's `insertCSS`) goes into
+/// the documents open at that moment only, and only this takes it out of them:
+/// `_removeAllUserStyleSheets` drops it from the controller's list and leaves it in the documents
+/// (measured in the tvOS 27.2 simulator, docs/research/2026-11-21-extension-css-probe). Without it
+/// the browser puts its sheets back whole, and extensions' inserted CSS does not apply.
+@objc protocol WebKitUserStyleSheetRemoval: NSObjectProtocol {
+    @objc(_removeUserStyleSheet:) func removeUserStyleSheet(_ userStyleSheet: WebKitUserStyleSheet)
 }
 
 /// `WKUserContentController`'s `removeAllUserScripts` (WKUserContentController.h), checked on its

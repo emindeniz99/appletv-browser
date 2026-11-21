@@ -119,9 +119,11 @@ final class ExtensionLibrary {
     }
 
     /// Replaces the registered scripts; those that persist are stored. A list too large for the
-    /// store is kept for this launch only, and the log says so.
+    /// store is kept for this launch only, and the log says so. The web views hear of it: their
+    /// CSS is a style sheet each one holds (`styleSheets`), not a script of the next load.
     func setRegisteredScripts(_ id: String, _ list: [RegisteredContentScript]) {
         registered[id] = list
+        defer { NotificationCenter.default.post(name: .addOnsDidChange, object: nil) }
         let kept = list.filter(\.persistAcrossSessions)
         let json = (try? JSONEncoder().encode(kept)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
         if !BrowserStore.shared.setScriptValue(json, forKey: Self.registeredKey, owner: Self.hostOwner(id)) {
@@ -208,19 +210,42 @@ final class ExtensionLibrary {
                 acceptLanguages: LanguageSettings.shared.acceptLanguages))
     }
 
+    /// An extension's content script entries: the manifest's first, then those registered at run
+    /// time, each narrowed to the hosts the extension holds
+    /// (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+    func contentEntries(_ loaded: Loaded) -> [ExtensionManifest.ContentScript] {
+        let hosts = ExtensionPermissions.hosts(in: loaded.manifest, granted: loaded.record.granted)
+        return loaded.manifest.contentScripts
+            + registeredScripts(loaded.record.id).compactMap { $0.contentScript(within: hosts) }
+    }
+
+    /// The content scripts' CSS of every extension that runs in this kind of tab, as user style
+    /// sheets each web view holds: WebKit gives each to the documents its patterns match, from
+    /// their start, and the page can neither read nor remove it. Entries whose patterns WebKit
+    /// cannot hold go in at commit instead (`ExtensionStyles`).
+    func styleSheets(isPrivate: Bool) -> [PageStyleSheet] {
+        guard WebKitRuntime.canHostExtensions else { return [] }
+        var sheets: [PageStyleSheet] = []
+        for record in extensions where record.runs(isPrivateTab: isPrivate) {
+            guard let loaded = load(record.id) else { continue }
+            for entry in contentEntries(loaded) {
+                sheets += ExtensionStyleSheets.contentSheets(entry) { path in
+                    loaded.files[path].map { String(decoding: $0, as: UTF8.self) }
+                }
+            }
+        }
+        return sheets
+    }
+
     /// The content scripts of every extension that runs on `page`: the shim, then each entry's
-    /// CSS and files, in the extension's own world (or the page's for `world: "MAIN"`). The
-    /// manifest's entries come first, then those registered at run time, each narrowed to the hosts
-    /// the extension holds (docs/bugs/2026-11-15-extension-optional-permissions-granted.md).
+    /// files, in the extension's own world (or the page's for `world: "MAIN"`), the manifest's
+    /// entries first (`contentEntries`). Their CSS is no script (`styleSheets`).
     func pageScripts(for page: URL, isPrivate: Bool) -> [PageScript] {
         guard WebKitRuntime.canHostExtensions else { return [] }
         var scripts: [PageScript] = []
         for record in extensions where record.runs(isPrivateTab: isPrivate) {
             guard let loaded = load(record.id) else { continue }
-            let hosts = ExtensionPermissions.hosts(in: loaded.manifest, granted: record.granted)
-            let entries =
-                loaded.manifest.contentScripts
-                + registeredScripts(record.id).compactMap { $0.contentScript(within: hosts) }
+            let entries = contentEntries(loaded)
             guard entries.contains(where: { $0.allFrames || $0.matcher.matches(page) }) else { continue }
             let world = PageScript.World.named(Self.worldName(record.id))
             let anyAllFrames = entries.contains(where: \.allFrames)
@@ -232,15 +257,6 @@ final class ExtensionLibrary {
             for entry in entries {
                 guard entry.allFrames || entry.matcher.matches(page) else { continue }
                 let entryWorld: PageScript.World = entry.mainWorld ? .page : world
-                for path in entry.css {
-                    guard let css = loaded.files[path] else { continue }
-                    scripts.append(
-                        PageScript(
-                            source: ExtensionRuntime.contentCSS(
-                                String(decoding: css, as: UTF8.self), matcher: entry.matcher, allFrames: entry.allFrames
-                            ),
-                            injectionTime: 0, mainFrameOnly: !entry.allFrames, world: entryWorld))
-                }
                 for path in entry.js {
                     guard let code = loaded.files[path] else {
                         Diagnostics.log(.engine, "Extension \(record.name): content script \(path) is not in its file")

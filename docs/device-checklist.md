@@ -809,6 +809,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     log line and one reload with `promo-shown`; Quit Now, open the app
     again and the page: `promo-hidden` first again. Remove the test page
     from History afterwards.
+78. **Extensions' CSS out of the page's reach on the TV**
+    ([engine](engine.md#extensions-css)). In a profile of its own, install
+    the WB Styles Extension from test page 23d (`/ext-styles`, the Mac's
+    LAN address), then load `/ext-styles?undo=1&next=1`. The boxes should
+    read as the row says, and `/ext-styles/state` on the Mac should show
+    `leak=0` and `adopted=0` throughout and the same colours after
+    `undone`. No inserted colour at all, with an `engine` line naming
+    `_removeUserStyleSheet:`, means the TV's WebKit lacks it. Delete the
+    profile afterwards.
 
 ## Results
 

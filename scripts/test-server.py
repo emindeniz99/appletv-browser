@@ -159,6 +159,7 @@ def index(handler, query):
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/ext-perms/page?kind=x", "Extension permissions: a page whose loads /test-state counts, for /extension/perms.crx"),
+            ("/ext-styles", "Extension styles: a page that looks for the WB Styles Extension's CSS and tries to drop it (?undo=1, ?next=1)"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
             ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
             ("/manifest", "A web app manifest with a 512-pixel icon, a short name and a theme colour (favourite icons)"),
@@ -3908,6 +3909,138 @@ chrome.tabs.onUpdated.addListener(function (tabId, change, tab) {
 }
 
 
+# The WB Styles Extension (ExtensionStyleTests, /ext-styles): an extension's CSS in every form a
+# page could read or drop. Its manifest's two content-script entries are CSS only: content.css in
+# every frame of /ext-styles (patterns WebKit's user style sheets can hold), and commit.css in the
+# top frame except on ?skip=1 (an exclusion with a query, which they cannot: it goes in when the
+# document commits). Once /ext-styles (not a ?phase= page) has loaded, its frame included, the top
+# frame's content.js asks the background, as uBlock Origin Lite's content scripts ask for their
+# cosmetic CSS, and the background inserts into that tab: #inserted-user at the user level,
+# #inserted-author at the author level, all-frames.css into every frame, #removed's CSS inserted
+# and removed again, and CSS for frame 1 alone, which the browser refuses; each step goes to
+# /ext-styles/report?ext=.
+STYLE_RULE = ".wbstyles, #{} {{ color: {} !important; }}"
+STYLES_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 3,
+        "name": "WB Styles Extension",
+        "version": "1.0",
+        "description": "insertCSS, removeCSS and content-script CSS where the page cannot read or drop them",
+        "background": {"service_worker": "background.js"},
+        "permissions": ["scripting", "tabs"],
+        "host_permissions": ["<all_urls>"],
+        "content_scripts": [
+            {"matches": ["http://*/ext-styles*"], "css": ["content.css"], "all_frames": True},
+            {"matches": ["http://*/ext-styles*"], "exclude_matches": ["http://*/ext-styles?skip=1*"],
+             "css": ["commit.css"]},
+            {"matches": ["http://*/ext-styles*"], "js": ["content.js"], "run_at": "document_end"},
+        ],
+    }),
+    "content.css": STYLE_RULE.format("content-css", "rgb(13, 14, 15)"),
+    "commit.css": STYLE_RULE.format("commit-css", "rgb(16, 17, 18)"),
+    "all-frames.css": STYLE_RULE.format("all-frames", "rgb(10, 11, 12)"),
+    "content.js": """
+if (location.search.indexOf('phase=') < 0) {
+  addEventListener('load', function () { chrome.runtime.sendMessage({ kind: 'styles' }); });
+}
+""",
+    "background.js": """
+var USER = %s, AUTHOR = %s, REMOVED = %s, FRAME = %s;
+chrome.runtime.onMessage.addListener(function (message, sender) {
+  if (!message || message.kind !== 'styles' || !sender.tab) { return; }
+  var tabId = sender.tab.id;
+  var report = function (what) { fetch(new URL('/ext-styles/report?ext=' + encodeURIComponent(what), sender.url)).catch(function () {}); };
+  var top = { tabId: tabId };
+  chrome.scripting.insertCSS({ target: top, css: USER, origin: 'USER' })
+    .then(function () { return chrome.scripting.insertCSS({ target: top, css: AUTHOR }); })
+    .then(function () { return chrome.scripting.insertCSS({ target: { tabId: tabId, allFrames: true }, files: ['all-frames.css'] }); })
+    .then(function () { return chrome.scripting.insertCSS({ target: top, css: REMOVED }); })
+    .then(function () { return chrome.scripting.removeCSS({ target: top, css: REMOVED }); })
+    .then(function () { report('inserted'); })
+    .catch(function (e) { report('failed-' + e.message); })
+    .then(function () { return chrome.scripting.insertCSS({ target: { tabId: tabId, frameIds: [1] }, css: FRAME }); })
+    .then(function () { report('subframe-inserted'); }, function (e) { report('subframe-refused-' + e.message); });
+});
+""" % tuple(json.dumps(STYLE_RULE.format(name, colour)) for name, colour in [
+        ("inserted-user", "rgb(1, 2, 3)"), ("inserted-author", "rgb(4, 5, 6)"), ("removed", "rgb(7, 8, 9)"),
+        ("frame-only", "rgb(19, 20, 21)")]),
+}
+
+# What /ext-styles reports, each element's colour by name (the frame's with a `frame` prefix).
+EXT_STYLES_BOXES = ["inserted-user", "inserted-author", "removed", "all-frames", "content-css", "commit-css",
+                    "frame-only"]
+
+
+@route("/ext-styles/frame")
+def ext_styles_frame(handler, query):
+    return page(
+        "Extension styles frame",
+        "<style>.box { color: rgb(0, 0, 0); }</style>"
+        + "".join(f"<p id={name} class=box>{name}</p>" for name in EXT_STYLES_BOXES))
+
+
+@route("/ext-styles")
+def ext_styles(handler, query):
+    # Works against an extension's CSS (docs/bugs/2026-11-16-extension-css-in-adopted-sheets.md):
+    # looks for the WB Styles Extension's rules (they all name `.wbstyles`) in every style sheet,
+    # adopted sheet and style element of the page and of its same-origin frame, and reports each
+    # box's colour to /ext-styles/report (GET /ext-styles/state lists the reports, ?reset=1 empties
+    # it): `phase=first` after 2.5 s, then `phase=inserted` once the inserted CSS shows. With
+    # ?undo=1 it then removes every style element, empties adoptedStyleSheets, sets its own
+    # `color: red !important` on #inserted-user, and reports `phase=undone`. With ?next=1 it goes on
+    # to ?skip=1&phase=2 (a new document, which reports `phase=next`), which goes back
+    # (`phase=back`, with `persisted` from pageshow).
+    flags = {key: query.get(key, [""])[0] == "1" for key in ["undo", "next"]}
+    phase2 = query.get("phase", [""])[0] == "2"
+    boxes = "".join(f"<p id={name} class=box>{name}</p>" for name in EXT_STYLES_BOXES)
+    return page(
+        "Extension styles",
+        "<style>.box { color: rgb(0, 0, 0); }</style>"
+        '<p><a href="/extension/styles.crx">Install WB Styles Extension (.crx)</a></p>'
+        + boxes
+        + '<iframe id=frame src="/ext-styles/frame" style="width:90%;height:200px"></iframe>'
+        "<script>"
+        f"var NAMES = {json.dumps(EXT_STYLES_BOXES)}, FLAGS = {json.dumps(flags)}, PHASE2 = {json.dumps(phase2)};"
+        "var persisted = 'no';"
+        "addEventListener('pageshow', function (e) { if (e.persisted) { persisted = 'yes'; send('back'); } });"
+        "function docs() { var list = [document];"
+        " try { var d = document.getElementById('frame').contentDocument; if (d) { list.push(d); } } catch (e) {}"
+        " return list; }"
+        "function leaks() { var count = 0, adopted = 0;"
+        " docs().forEach(function (d) {"
+        "  var scan = function (sheet) { try { Array.prototype.forEach.call(sheet.cssRules, function (r) {"
+        "   if (r.cssText.indexOf('wbstyles') >= 0) { count++; } }); } catch (e) {} };"
+        "  Array.prototype.forEach.call(d.styleSheets, scan);"
+        "  (d.adoptedStyleSheets || []).forEach(function (s) { adopted++; scan(s); });"
+        "  Array.prototype.forEach.call(d.querySelectorAll('style'), function (s) {"
+        "   if (s.textContent.indexOf('wbstyles') >= 0) { count++; } }); });"
+        " return { leak: count, adopted: adopted }; }"
+        "function look() { var out = {}; var list = docs();"
+        " NAMES.forEach(function (name) { out[name] = getComputedStyle(document.getElementById(name)).color;"
+        "  if (list[1] && list[1].getElementById(name)) { out['frame-' + name] = getComputedStyle(list[1].getElementById(name)).color; } });"
+        " var l = leaks(); out.leak = l.leak; out.adopted = l.adopted; return out; }"
+        "function send(phase) { var r = look(); r.phase = phase; r.persisted = persisted;"
+        " var q = Object.keys(r).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(r[k]); }).join('&');"
+        " document.title = phase + ' leak=' + r.leak; return fetch('/ext-styles/report?' + q); }"
+        "function undo() { docs().forEach(function (d) {"
+        "  Array.prototype.forEach.call(d.querySelectorAll('style'), function (s) { s.remove(); });"
+        "  try { d.adoptedStyleSheets = []; } catch (e) {} });"
+        " document.getElementById('inserted-user').style.setProperty('color', 'red', 'important'); }"
+        "addEventListener('load', function () {"
+        " if (PHASE2) { setTimeout(function () { send('next').then(function () { history.back(); }); }, 2500); return; }"
+        " setTimeout(function () { send('first'); }, 2500);"
+        " var waited = setInterval(function () {"
+        "  var r = look(); if (r['inserted-user'] !== 'rgb(1, 2, 3)' || r['all-frames'] !== 'rgb(10, 11, 12)') { return; }"
+        "  clearInterval(waited);"
+        "  setTimeout(function () { send('inserted').then(function () {"
+        "   if (!FLAGS.undo) { return; } undo();"
+        "   setTimeout(function () { send('undone').then(function () {"
+        "    if (FLAGS.next) { location.href = '/ext-styles?skip=1&phase=2'; } }); }, 500); }); }, 1500);"
+        " }, 300); });"
+        "</script>",
+    )
+
+
 def perms_extension(port):
     """The WB Permissions Extension (ExtensionPermissionsTests): it tries what its permissions do not
     give it and reports each try to /ext-perms/report, which /test-state lists under "ext-perms".
@@ -5466,6 +5599,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, zipped_extension(SCRIPTING_EXTENSION), "application/x-chrome-extension")
         if url.path == "/extension/tabs.crx":
             return self.send(200, zipped_extension(TABS_EXTENSION), "application/x-chrome-extension")
+        if url.path == "/extension/styles.crx":
+            return self.send(200, zipped_extension(STYLES_EXTENSION), "application/x-chrome-extension")
+        if url.path == "/ext-styles/report":
+            STATE.setdefault("ext-styles", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/ext-styles/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("ext-styles", None)
+            return self.send(200, json.dumps(STATE.get("ext-styles", [])), "application/json")
         if url.path == "/ext-extras/headers":
             return self.send(200, self.headers.get("X-WB-Extras", "none"), "text/plain")
         if url.path.startswith("/ext-extras/") and url.path.endswith(".js"):

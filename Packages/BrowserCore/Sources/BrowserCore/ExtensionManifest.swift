@@ -20,6 +20,9 @@ public struct ExtensionManifest: Equatable, Sendable {
         public var allFrames: Bool
         /// MV3 `world: "MAIN"`: the page's own world, with no extension API.
         public var mainWorld: Bool
+        /// Where its `css` goes: WebKit's match patterns for `matches` and `exclude_matches`, or the
+        /// top frame at commit where those cannot say it (`ExtensionStyleSheets`).
+        public var stylePatterns: StylePatterns = .nowhere
     }
 
     public enum Background: Equatable, Sendable {
@@ -101,7 +104,10 @@ public struct ExtensionManifest: Equatable, Sendable {
                     matcher: matcher, js: strings(entry["js"]).map(normalize),
                     css: strings(entry["css"]).map(normalize),
                     runAt: runAt, allFrames: entry["all_frames"] as? Bool ?? false,
-                    mainWorld: (entry["world"] as? String)?.uppercased() == "MAIN"))
+                    mainWorld: (entry["world"] as? String)?.uppercased() == "MAIN",
+                    stylePatterns: ExtensionStyleSheets.patterns(
+                        matches: strings(entry["matches"]), excludeMatches: strings(entry["exclude_matches"]),
+                        includeGlobs: strings(entry["include_globs"]), excludeGlobs: strings(entry["exclude_globs"]))))
         }
         var background = Background.none
         if let entry = object["background"] as? [String: Any] {
