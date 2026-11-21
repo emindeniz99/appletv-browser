@@ -171,12 +171,20 @@ What a page can still do: tell that one of its elements is hidden, with
 own inline `!important`, as it could the style element, which the author
 level keeps for the guard; and see the inline styles extended CSS sets.
 
+The sheets have no address of their own (`baseURL` nil), like the site
+rules' and Dark Pages'. WebKit takes an extension's inserted sheet out of a
+document by its address, so those got one each
+(docs/bugs/2026-11-16-extension-css-in-adopted-sheets.md). The patterned
+sheets need none: with three of them on one page, all without an address,
+`_removeUserStyleSheet:` took out the one it was given and the other two
+stayed; with patterned sheets and a web view's sheets on one page, taking
+out one of either kind left all the others in place (the probe's `remove`
+experiment, `results.log`). `applyStyleSheets` removes the view's own sheets one by one
+and adds the new set, so the extensions' inserted sheets stay.
+
 Seen on the way: the probe's `loads` experiment shows in WebKit what
 GHSA-m8p4-xghg-8g4c says, which SafariConverterLib 4.3.2 fixes (to pin from
 2026-11-26, docs/ROADMAP.md): `image-set("…")`, `-webkit-image-set("…")`
 and `u\72l(…)` in a rule make the page load an address from a user style
 sheet as from the style element. `@import` cannot reach a page here, since
-`isWholeRule` refuses a `;` at the top. The probe also found
-that the controller answers `_removeUserStyleSheet:`, so WebKit can drop one
-sheet alone, where `applyStyleSheets` says it cannot; left for
-`applyStyleSheets`' own change, as two branches add sheets there now.
+`isWholeRule` refuses a `;` at the top.

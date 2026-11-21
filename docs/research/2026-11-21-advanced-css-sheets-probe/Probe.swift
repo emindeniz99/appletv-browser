@@ -12,6 +12,9 @@
 //            once another sheet changes
 //   nav      two hosts' sheets on one view: a cross-site commit, back (back-forward cache), and
 //            the sheets replaced while the page waits in the back-forward cache
+//   remove   one sheet taken out alone (`_removeUserStyleSheet:`) among others with no address
+//            (baseURL nil): patterned ones (no web view, as the app's site rules, Dark Pages and
+//            the lists' CSS) and ones made for the web view (as an extension's insertCSS)
 //   loads    whether a rule can make the page load something: @import, image-set() with a string,
 //            url( written with an escape
 // Build: build.sh <simulator-udid>; run: run.sh <simulator-udid> <experiment> <seconds>.
@@ -86,6 +89,64 @@ final class Probe {
         sheetType.init(
             source: source, webView: nil, forMainFrameOnly: true, includeMatchPatternStrings: patterns,
             excludeMatchPatternStrings: nil, baseURL: nil, level: level, contentWorld: nil) as AnyObject
+    }
+
+    /// A sheet made for this web view (`forWKWebView:`), as an extension's `insertCSS` is.
+    func boundSheet(_ source: String, baseURL: URL?) -> AnyObject {
+        sheetType.init(
+            source: source, webView: webView as AnyObject, forMainFrameOnly: true, includeMatchPatternStrings: nil,
+            excludeMatchPatternStrings: nil, baseURL: baseURL, level: 1, contentWorld: nil) as AnyObject
+    }
+
+    func remove() async {
+        let page = server + "/advanced-css/a"
+        let names = ["site", "ok1", "ok2", "ok3", "ok4"]
+        func hide(_ name: String) -> String { ".wb-adv-\(name) { display: none !important; }" }
+        let host = ["*://127.0.0.1/*"]
+        // Three patterned sheets, no address: the middle one goes alone.
+        await open(page)
+        let a = sheet(hide("site"), host), b = sheet(hide("ok1"), host), c = sheet(hide("ok2"), host)
+        for s in [a, b, c] { controller.addUserStyleSheet(s) }
+        await sleep(0.3)
+        log("remove patterned, before: \(await looks(names))")
+        controller.removeUserStyleSheet?(b)
+        await sleep(0.3)
+        log("remove patterned ok1 alone: \(await looks(names))")
+        controller.removeAllUserStyleSheets()
+        // Patterned and web-view sheets, all without an address.
+        makeWebView()
+        await open(page)
+        let pa = sheet(hide("site"), host), pc = sheet(hide("ok2"), host)
+        controller.addUserStyleSheet(pa)
+        controller.addUserStyleSheet(pc)
+        let d = boundSheet(hide("ok3"), baseURL: nil), e = boundSheet(hide("ok4"), baseURL: nil)
+        controller.addUserStyleSheet(d)
+        controller.addUserStyleSheet(e)
+        await sleep(0.3)
+        log("remove mixed, before: \(await looks(names))")
+        controller.removeUserStyleSheet?(pa)
+        await sleep(0.3)
+        log("remove mixed, patterned site alone: \(await looks(names))")
+        controller.removeUserStyleSheet?(d)
+        await sleep(0.3)
+        log("remove mixed, web-view ok3 alone: \(await looks(names))")
+        controller.removeAllUserStyleSheets()
+        // Web-view sheets with addresses of their own, beside a patterned one.
+        makeWebView()
+        await open(page)
+        let p = sheet(hide("site"), host)
+        let f = boundSheet(hide("ok3"), baseURL: URL(string: "wbext://probe/a.css#wb-css-1"))
+        let g = boundSheet(hide("ok4"), baseURL: URL(string: "wbext://probe/a.css#wb-css-2"))
+        for s in [p, f, g] { controller.addUserStyleSheet(s) }
+        await sleep(0.3)
+        log("remove addressed, before: \(await looks(names))")
+        controller.removeUserStyleSheet?(f)
+        await sleep(0.3)
+        log("remove addressed, web-view ok3 alone: \(await looks(names))")
+        controller.removeUserStyleSheet?(p)
+        await sleep(0.3)
+        log("remove addressed, patterned site alone: \(await looks(names))")
+        controller.removeAllUserStyleSheets()
     }
 
     func eval(_ script: String) async -> String {
@@ -366,6 +427,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
             case "patterns": await probe.patterns()
             case "nav": await probe.nav()
             case "loads": await probe.loads()
+            case "remove": await probe.remove()
             default: log("no -exp")
             }
             log("done")
