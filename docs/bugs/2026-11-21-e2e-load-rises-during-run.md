@@ -89,11 +89,13 @@ like any other: their simulators push the load over the limit, a failure
 then gets its second run, and two such failures end as "not yet a verdict"
 instead of a failed branch. On a day as busy as 2026-11-21, the worst case
 for one gate's e2e step is two 15-minute waits and two runs, 35 to 45
-minutes. The
-gate's lock has a ttl of 3,600 s, and `--e2e` gates took up to 58.7 min
-before this change, so a long gate can run past it; a second gate waiting
-then gets devlock's exit 3 instead of waiting.
+minutes. `--e2e` gates took up to 58.7 min before this change, so with a
+second run one can take about 84; the `merge-gate` lock's ttl went from
+3,600 to 7,200 s, since a gate that waits for a holder past its ttl stops
+at once with devlock's exit 3 instead of waiting. Each run's simulator now
+runs slim with the pool's profile (`scripts/sim/slim-tv.json`), so the
+gate's own simulator loads the Mac less.
 
 Not verified: a real `--e2e` gate run with the new step. The step's tests
-stub `xcrun` and `mise`, and the watch's tests run real commands, but the
+stub `xcrun`, `simslim` and `mise`, and the watch's tests run real commands, but the
 gate itself pushes to main, so its first run is the next real merge.

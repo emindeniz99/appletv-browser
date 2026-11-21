@@ -26,6 +26,11 @@
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
 # --install; WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S (the e2e's load limit and longest wait). Locks (scripts/lock.sh): "merge-gate"
 # (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
+# The "merge-gate" ttl is 7200 s. devlock's ttl stops nothing, but a gate that waits for a holder
+# past its ttl stops at once with exit 3 instead of waiting. --e2e gates took up to 58.7 min with
+# one e2e run (devlock's log, 2026-11-06 to 2026-11-21); the second run after a busy failure adds
+# up to 15 min of waiting, a new simulator and up to 10 min of checks, about 84 min in all. Two
+# hours covers that with a margin, and a gate that hangs still shows as stale after it.
 # Logs: $WB_WORK_ROOT/merge-logs/<step>.log, written again by every run; a failed step's log is
 # also kept as merge-logs/failed/<time>-<branch>-<step>.log (scripts/gate/keep-log.sh).
 set -euo pipefail
@@ -33,7 +38,7 @@ set -euo pipefail
 # (the "merge-gate" lock) instead of deleting the worktree under it. Without devlock nothing
 # waits: run one gate at a time.
 if [ -z "${WB_MERGE_GATE_LOCKED:-}" ]; then
-    WB_MERGE_GATE_LOCKED=1 exec "$(dirname "$0")/lock.sh" run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
+    WB_MERGE_GATE_LOCKED=1 exec "$(dirname "$0")/lock.sh" run merge-gate "merge gate: $*" 7200 -- "$0" "$@"
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 xcstrings_driver="/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P"
