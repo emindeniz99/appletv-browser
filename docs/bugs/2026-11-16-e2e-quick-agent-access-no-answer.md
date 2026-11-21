@@ -50,3 +50,13 @@ access, ui describes the screen" gets no answer, e2e.mts now prints:
 The gate also keeps a failed step's log now
 (`merge-logs/failed/<time>-<branch>-e2e.log`, `scripts/gate/keep-log.sh`),
 so a rerun no longer overwrites it.
+
+**Not seen again** by 2026-11-21. The gate kept two failed logs since
+then: a lint failure on 2026-11-16 and the e2e failure of
+[`e2e-load-rises-during-run`](2026-11-21-e2e-load-rises-during-run.md),
+where "with agent access, ui describes the screen" passed after 0.5 s,
+the relaunch printed no `NOTE  relaunch:` line, and the failing check was
+a profile Delete. The milestone check's e2e log of 2026-11-17 passed
+104/104, agent access included. Still open: the next failure will carry
+its evidence, and on a busy Mac the gate now runs the checks a second time
+and keeps the first run's log (`scripts/gate/e2e-step.sh`).
