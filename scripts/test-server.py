@@ -1930,9 +1930,10 @@ def rule_guard(handler, query):
     # own scrolling. Each reports /rule-guard/report?kind=...&guard=... 1 s after the load, before
     # the guard checks (2 s); GET /rule-guard/state lists the reports, ?reset=1 empties it.
     # ?wait=0 first shows a small page that goes on to the same kind once the kind's test rule
-    # applies to it, and loads itself again every second until then (at most 45 times): a fresh
-    # install builds the advanced rules some 25 s after launch (simulator, 2026-11-21), and a UI
-    # test's first page loads before that. Too small to make the guard stop anything.
+    # applies to it, and loads itself again every second until then (at most 180 times): a fresh
+    # install builds the advanced rules some 25 s after launch (simulator, 2026-11-21), 40 to 90 s
+    # with the Mac at load 180 to 290 (the same day), and a UI test's first page loads before
+    # that. Too small to make the guard stop anything.
     kind = query.get("kind", ["scripts"])[0]
     if kind not in ("scripts", "cover", "steered"):
         kind = "scripts"
@@ -1949,7 +1950,7 @@ def rule_guard(handler, query):
         return page(
             "Rule guard: waiting",
             probe + "<script>addEventListener('load', function () {"
-            f" if ({applied} || {tries} >= 45) location.replace('/rule-guard?kind={kind}');"
+            f" if ({applied} || {tries} >= 180) location.replace('/rule-guard?kind={kind}');"
             f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}&wait={tries + 1}'); }}, 1000); }});</script>",
         )
 
