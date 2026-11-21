@@ -10,8 +10,9 @@
 //  Aloud's voices, speed and sample.
 //
 //  The article is the test server's `/reader`, whose title says where the page is scrolled
-//  ("| scrolled 2460"; nothing at its top). Needs the test server, as FocusTransitions does
-//  (`mise run ui:only` starts one). Simulator only.
+//  ("| scrolled 2460"; nothing at its top); `/reader-attack` is the same article in a page that
+//  works against Reader and reports what it got to the server. Needs the test server, as
+//  FocusTransitions does (`mise run ui:only` starts one). Simulator only.
 //
 
 import XCTest
@@ -202,7 +203,96 @@ nonisolated final class ReaderTests: XCTestCase {
             "the Voices row does not name the chosen voice")
     }
 
+    /// The article's link stays in reach in Reader's closed shadow root: Down puts smart focus's
+    /// ring on it (the pointer world reaches closed roots on tvOS 27; the client world, through
+    /// `__wbReader`, on a WebKit without it), and Select follows it, which ends Reader.
+    @MainActor
+    func testSmartFocusReachesTheArticlesLink() {
+        let app = launch(page: "/reader")
+        showReader(app)
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let link = "the second part of this article"
+        var seen: [String] = []
+        for _ in 0..<30 where !(ring.exists && ring.label == link) {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+            seen.append(ring.exists ? ring.label : "")
+        }
+        XCTAssertEqual(ring.exists ? ring.label : "", link, "Down never put the ring on the article's link: \(seen)")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "(2)"), "Select did not follow the article's link")
+    }
+
+    /// The page shares the DOM with Reader's view, and must still not reach it
+    /// (docs/bugs/2026-11-16-reader-open-shadow-root.md). `/reader-attack` defines a custom element
+    /// named after Reader's and wraps `attachShadow` before Reader opens, then tries every way it
+    /// has to the view's shadow root, reads its style sheet (the accent, the text size, Larger
+    /// Text), puts a paragraph and a password field at the article's top, restyles the view and
+    /// moves it into its hidden body. Read Aloud then reads: the page's paragraph would be its
+    /// first block, and the page sees the mark land on it. None of it may work. The page can still
+    /// draw its own element over the view (it reports `cover`), which only a surface of Reader's
+    /// own would stop: the bug file says why that is not done.
+    @MainActor
+    func testThePageCannotReadOrRewriteReader() throws {
+        XCTAssertNotNil(reports("reader-attack", reset: true), "No test server answers at \(server)")
+        let app = launch(page: "/reader-attack")
+        showReader(app)
+        let attack = try XCTUnwrap(
+            waitForReport("reader-attack") { $0["phase"] == "attack" },
+            "the page never saw Reader's view: \(reports("reader-attack") ?? [])")
+        // Read Aloud reads what the view holds; it starts at the article's first block.
+        openPageMenu(app, focus: "page.reader")
+        choose(app, "page.readAloud")
+        expectFocus(app, on: "toolbar.pageMenu", "the toolbar after Read Aloud")
+        choose(app, "toolbar.pageMenu")
+        XCTAssertTrue(
+            waitForLabel(app.buttons["page.readAloud"], "Pause Reading"), "Read Aloud did not start reading")
+        Thread.sleep(forTimeInterval: 2)
+        let all = reports("reader-attack") ?? []
+        print("reader-attack reports: \(all)")
+
+        XCTAssertEqual(attack["open"], "0", "the page has Reader's shadow root as host.shadowRoot: \(attack)")
+        XCTAssertEqual(attack["internals"], "0", "the page has the root through its custom element: \(attack)")
+        XCTAssertEqual(attack["captured"], "0", "the page's attachShadow saw Reader's root: \(attack)")
+        XCTAssertEqual(attack["css"], "0", "the page read Reader's style sheet: \(attack)")
+        XCTAssertEqual(attack["injected"], "0", "the page wrote into the article: \(attack)")
+        XCTAssertEqual(attack["restyled"], "0", "the page hid or shrank the article: \(attack)")
+        XCTAssertFalse(all.contains { $0["phase"] == "spoken" }, "Read Aloud read the page's paragraph: \(all)")
+        let moved = waitForReport("reader-attack") { $0["phase"] == "moved" }
+        XCTAssertEqual(moved?["moved"], "0", "the view stayed where the page moved it, out of sight: \(all)")
+    }
+
     // MARK: Helpers
+
+    /// Waits up to 30 s for a report of `name` `matching`.
+    private func waitForReport(_ name: String, _ matching: ([String: String]) -> Bool) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(30)
+        repeat {
+            if let report = reports(name)?.first(where: matching) { return report }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
+    }
+
+    /// `/<name>/state`: what the page reported, oldest first.
+    private func reports(_ name: String, reset: Bool = false) -> [[String: String]]? {
+        guard let url = URL(string: server + "/\(name)/state" + (reset ? "?reset=1" : "")) else { return nil }
+        let done = XCTestExpectation(description: "\(name) state")
+        let box = Box()
+        let task = URLSession.shared.dataTask(with: url) { data, _, _ in
+            box.value = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: String]] }
+            done.fulfill()
+        }
+        task.resume()
+        _ = XCTWaiter().wait(for: [done], timeout: 5)
+        task.cancel()
+        return box.value
+    }
+
+    /// The answer, written on URLSession's queue and read after the wait.
+    nonisolated private final class Box: @unchecked Sendable {
+        var value: [[String: String]]?
+    }
 
     /// A focused row whose label is `title` or starts with it (the label carries the value after a comma).
     private func focusedRow(_ title: String) -> NSPredicate {
