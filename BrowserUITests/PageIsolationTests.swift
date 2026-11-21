@@ -200,6 +200,23 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(next["leak"], "0", "\(next)")
     }
 
+    /// On a WebKit without user style sheets the lists' CSS does not apply, and nothing of it
+    /// goes into the page instead: no style element, no rule the page can read. The rest of the
+    /// lists still works (the engine's scriptlet ran), and the app runs on. `-WBTestNoUserStyleSheets`
+    /// stands in for that WebKit.
+    @MainActor
+    func testWithoutUserStyleSheetsTheListsCSSStaysOutOfThePage() throws {
+        XCTAssertNotNil(reports("advanced-css", reset: true), "No test server answers at \(server)")
+        launch(page: "/advanced-css/a", extra: Self.advancedRules + ["-WBTestNoUserStyleSheets", "YES"])
+        let first = try XCTUnwrap(
+            waitForReport("advanced-css", timeout: Self.engineWait) { $0["step"] == "load" },
+            "no report: \(reports("advanced-css") ?? [])")
+        XCTAssertEqual(first["ready"], "1", "the engine never came: \(first)")
+        XCTAssertEqual(first["site"], "block", "the lists' CSS applied without user style sheets: \(first)")
+        XCTAssertEqual(first["ok"], "0", "\(first)")
+        XCTAssertEqual(first["leak"], "0", "the lists' CSS went into the page instead: \(first)")
+    }
+
     /// The test rules for `/advanced-css` (docs/test-pages.md, row 12g), through the same converter
     /// and engine as the lists' rules. The well-formed rules come after the malformed ones, as the
     /// engine keeps their order (`AdvancedRulesEngineTests`).

@@ -6,8 +6,8 @@
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
 //  advanced rules, the reading choices, userscripts, extensions' content scripts and Let Clicks
 //  Through. Each names its world; none ever runs in a world other than the one it names. The
-//  user's site CSS and hidden elements are no script: WebKit applies them as user style sheets,
-//  out of the page's DOM (`styleSheets`).
+//  user's site CSS and hidden elements, and the block lists' CSS, are no script: WebKit applies
+//  them as user style sheets, out of the page's DOM (`styleSheets`, `advancedCSS`).
 //
 
 import BrowserCore
@@ -19,7 +19,7 @@ struct PageScript: Equatable {
         /// The page's own world.
         case page
         /// WebKit's default client world: the browser's own isolated scripts (click, fill,
-        /// sign-in) and the advanced rules' CSS. Never a third party's code.
+        /// sign-in) and the advanced rules' extended CSS. Never a third party's code.
         case client
         /// A world of its own: one per userscript or extension.
         case named(String)
@@ -66,6 +66,15 @@ enum PageAddOns {
     /// private), each gated by WebKit to its own site (`SiteStyleRules.styleSheets`).
     static func styleSheets(isPrivate: Bool) -> [PageStyleSheet] {
         SiteStyleRules.styleSheets(PrivateSession.choices.allRules(saved: siteRules, isPrivate: isPrivate))
+    }
+
+    /// The block lists' CSS rules for a main-frame load of `page` (none while blocking is off for
+    /// it), for the web view's user style sheets (`AdvancedStyleSheets`).
+    static func advancedCSS(for page: URL, isPrivate: Bool) -> [String] {
+        guard ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page, isPrivate: isPrivate) else {
+            return []
+        }
+        return AdvancedBlocker.css(for: page, isPrivate: isPrivate)
     }
 
     /// Hide an Element: kept in UserDefaults, or from a private tab in memory for private tabs.

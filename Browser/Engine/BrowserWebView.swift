@@ -102,6 +102,8 @@ final class BrowserWebView: UIView {
     private var pageScripts: [PageScript] = []
     /// The style sheets WebKit applies to this view's pages (`PageAddOns.styleSheets`).
     private var styleSheets: [PageStyleSheet] = []
+    /// The block lists' CSS for the hosts of this view's last pages, as user style sheets.
+    private var advancedStyleSheets = AdvancedStyleSheets()
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
     private let preferences: WebKitPreferences?
     /// The Media Session API switch of the same preferences (Hide What's Playing), nil when this
@@ -673,6 +675,7 @@ final class BrowserWebView: UIView {
     @objc private func applyContentBlocker() {
         attachRuleLists()
         applyPageScripts(log: false)
+        advancedStyleSheets.refresh { PageAddOns.advancedCSS(for: $0, isPrivate: isPrivate) }
         applyStyleSheets()
     }
 
@@ -682,13 +685,15 @@ final class BrowserWebView: UIView {
 
     /// Gives WebKit the sites' hidden elements and CSS as user style sheets (`PageStyleSheet`):
     /// every site's at once, each gated by WebKit to its own site's documents, so they do not
-    /// follow navigations. A change reaches the pages open in this view at once. WebKit has no
+    /// follow navigations; and the block lists' CSS for the hosts of this view's last pages
+    /// (`AdvancedStyleSheets`). A change reaches the pages open in this view at once. WebKit has no
     /// way to remove one sheet of ours alone, so all go and the new set comes in, in one turn
     /// of the run loop (no page draws in between). Without the private API the rules do not
     /// apply: in the page's DOM the page would read and remove them.
     private func applyStyleSheets() {
         let wanted =
             PageAddOns.styleSheets(isPrivate: isPrivate) + (Self.filtersColors ? DarkPagesStyle.styleSheets : [])
+            + advancedStyleSheets.sheets
         guard wanted != styleSheets, let sheetClass = WebKitRuntime.userStyleSheet,
             let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
         else { return }
@@ -783,7 +788,15 @@ final class BrowserWebView: UIView {
         blockingPage = url
         attachRuleLists()
         applyPageScripts(log: true)
+        advancedStyleSheets.willLoad(url, css: PageAddOns.advancedCSS(for: url, isPrivate: isPrivate))
+        applyStyleSheets()
         minimumFontSize = PageAddOns.reading(for: url, isPrivate: isPrivate).engineMinimumFontSize
+    }
+
+    /// The main frame committed: the block lists' CSS of its host is the new page's alone.
+    fileprivate func didCommitPage() {
+        advancedStyleSheets.didCommit(engine.url)
+        applyStyleSheets()
     }
 
     // MARK: Page scripts and snapshots
@@ -1156,6 +1169,7 @@ final class BrowserWebView: UIView {
 
         func webView(_ webView: WebKitWebView, didCommitNavigation navigation: AnyObject?) {
             guard let owner else { return }
+            owner.didCommitPage()
             ExtensionHost.pageCommitted(owner)
             UserscriptHost.pageCommitted(owner)
             owner.delegate?.webViewDidCommitLoad(owner)

@@ -13,8 +13,11 @@
 //
 //  - scriptlets, from AdGuard's scriptlet library, in the page's world at document start, where
 //    they can patch the page's own `JSON.parse` or `fetch`;
-//  - CSS and extended CSS in WebKit's client world. The page shares the DOM, so it can read the
-//    CSS's style element and remove it (docs/bugs/2026-11-16-page-sees-advanced-css.md).
+//  - CSS as WebKit user style sheets (`css(for:isPrivate:)`, `AdvancedStyleSheets`), in no element
+//    of the page, so the page can neither read nor remove it
+//    (docs/bugs/2026-11-16-page-sees-advanced-css.md);
+//  - extended CSS in WebKit's client world. The page shares the DOM, so it sees the inline styles
+//    the library sets on the elements it matches.
 //
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
@@ -181,6 +184,15 @@ enum AdvancedBlocker {
         } catch {
             Diagnostics.log(.engine, "Building the advanced rules failed; kept the last ones: \(error)")
         }
+    }
+
+    /// The CSS rules for a main-frame load of `url`, without the ones the guard stopped there, for
+    /// the web view's user style sheets (`AdvancedStyleSheets`). None until the first engine is
+    /// built.
+    static func css(for url: URL, isPrivate: Bool) -> [String] {
+        guard let engine, url.scheme == "http" || url.scheme == "https" else { return [] }
+        let stopped = (isPrivate ? privateDisabled : disabled).rules(for: url)
+        return AdvancedRuleGuard.removing(stopped, from: engine.rules(for: url)).css
     }
 
     /// The scripts for a main-frame load of `url`, without the rules the guard stopped there,

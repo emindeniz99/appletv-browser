@@ -44,7 +44,10 @@ import Testing
         #expect(AdvancedRulesScript.pageWorld(AdvancedRules(), library: Self.library) == nil)
     }
 
-    @Test("Bare selectors hide; rules with a body keep it; extended CSS needs its library")
+    /// The plain CSS goes to user style sheets (`AdvancedStyleSheets`): a script that puts it in
+    /// the page's DOM is what docs/bugs/2026-11-16-page-sees-advanced-css.md was about.
+    @Test(
+        "Bare selectors hide; rules with a body keep it; the client script carries extended CSS only, with its library")
     func clientScript() throws {
         #expect(
             AdvancedRulesScript.cssRules([" .ad ", "", "body { overflow: auto !important; }"]) == [
@@ -53,12 +56,11 @@ import Testing
         let both = try #require(
             AdvancedRulesScript.clientWorld(
                 AdvancedRules(css: [".ad"], extendedCSS: ["div:has-text(Sponsored)"]), extendedCSSLibrary: "/*lib*/"))
-        #expect(both.contains("insertRule"))
+        #expect(!both.contains("insertRule") && !both.contains("createElement('style')"))
+        #expect(!both.contains(".ad {"))
         #expect(both.contains("/*lib*/"))
         #expect(both.contains("new ExtendedCss"))
-        let cssOnly = try #require(
-            AdvancedRulesScript.clientWorld(AdvancedRules(css: [".ad"]), extendedCSSLibrary: "/*lib*/"))
-        #expect(!cssOnly.contains("/*lib*/"))
+        #expect(AdvancedRulesScript.clientWorld(AdvancedRules(css: [".ad"]), extendedCSSLibrary: "/*lib*/") == nil)
         #expect(AdvancedRulesScript.clientWorld(AdvancedRules(scriptlets: []), extendedCSSLibrary: nil) == nil)
     }
 }

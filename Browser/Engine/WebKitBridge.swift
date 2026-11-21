@@ -101,10 +101,12 @@ enum WebKitRuntime {
             feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
         .init(
             className: "_WKUserStyleSheet", proto: WebKitUserStyleSheet.self, isRequired: false,
-            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS) and the block lists' CSS "
+                + "rules (their content blocker rules, extended CSS and scriptlets still apply)"),
         .init(
             className: "WKUserContentController", proto: WebKitUserStyleSheets.self, isRequired: false,
-            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS)"),
+            feature: "the sites' hidden elements and CSS (Hide an Element, a site's own CSS) and the block lists' CSS "
+                + "rules (their content blocker rules, extended CSS and scriptlets still apply)"),
         .init(
             className: "WKWebViewConfiguration", proto: WebKitColorFilterSwitch.self, isRequired: false,
             feature: "Dark Pages' colour filter (pages are inverted instead)"),
@@ -332,10 +334,13 @@ enum WebKitRuntime {
     static var canAttachRuleLists: Bool { passes("WKUserContentController", WebKitUserContentRuleLists.self) }
 
     /// The user style sheet class, when a controller can also add and drop such sheets: what the
-    /// sites' hidden elements and CSS need (`PageStyleSheet`). Nil on a WebKit without them; the
-    /// rules then do not apply, rather than going into the page's DOM, where the page reads them.
+    /// sites' hidden elements and CSS and the block lists' CSS rules need (`PageStyleSheet`). Nil on
+    /// a WebKit without them (or with `-WBTestNoUserStyleSheets`); those rules then do not apply,
+    /// rather than going into the page's DOM, where the page reads them.
     static var userStyleSheet: WebKitUserStyleSheet.Type? {
-        guard passes("WKUserContentController", WebKitUserStyleSheets.self) else { return nil }
+        guard !TestMode.noUserStyleSheets, passes("WKUserContentController", WebKitUserStyleSheets.self) else {
+            return nil
+        }
         return webKitClass("_WKUserStyleSheet", adopting: WebKitUserStyleSheet.self) as? WebKitUserStyleSheet.Type
     }
 

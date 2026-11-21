@@ -7,7 +7,9 @@
 //  `adoptedStyleSheets`, so the page cannot read its text or remove it, and WebKit applies a
 //  change to the pages already open. Safari's own web extensions get `scripting.insertCSS` the
 //  same way; uBlock Origin and Brave insert their cosmetic CSS with the user origin for the same
-//  reason (docs/bugs/2026-11-16-page-sees-site-rules-style.md compares the ways).
+//  reason (docs/bugs/2026-11-16-page-sees-site-rules-style.md compares the ways). The user's site
+//  rules (`SiteStyleRules`), Dark Pages' filter and the block lists' CSS (`AdvancedStyleSheets`)
+//  come this way.
 //
 
 import Foundation
@@ -42,5 +44,11 @@ public struct PageStyleSheet: Equatable, Hashable, Sendable {
     public static func patterns(forSite site: String) -> [String] {
         guard SiteStyleRules.isSite(site) else { return [] }
         return ["*://\(site)/*", "*://*.\(site)/*"]
+    }
+
+    /// The pattern for `host` alone over http and https, without its subdomains, for rules worked
+    /// out for that host (`AdvancedStyleSheets`); none for a text that is not a host.
+    public static func patterns(forHost host: String) -> [String] {
+        SiteStyleRules.isSite(host) ? ["*://\(host)/*"] : []
     }
 }
