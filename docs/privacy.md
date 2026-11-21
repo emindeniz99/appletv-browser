@@ -298,7 +298,7 @@ a backup from the phone, a copy between profiles, and iCloud
   only by having its name, from another address or file, starts without
   the sites you allowed the old one and switched off in private tabs; the
   install sheet says so. The install sheet opens with Cancel in focus.
-- The browser's own handlers (`__wbBridge`, `__wbVideo`, the cookie banner,
+- The browser's own handlers (`__wbVideo`, the page-change, cookie banner,
   stream and media handlers) are never added to a userscript's or an
   extension's world, and its own isolated scripts (the click and the sign-in
   form's origin binding, the fill scripts) stay in WebKit's default client
@@ -887,6 +887,41 @@ Before, each match was a `mark` element holding the words, which the page
 could read. `/find-watch` ([`test-pages.md`](test-pages.md), row 12f) and
 `PageIsolationTests.testThePageCannotSeeWhatFindOnPageLooksFor` check it in
 the simulator.
+
+## What a page can tell about the browser
+
+A page reads the user agent, which names Safari, as from any browser. What
+the browser's own scripts leave among the page's scripts can say more:
+
+- **Nothing of its start script, since 2026-11-21.** It ran in the page's
+  world of every main frame and left `window.__wbInstalled`,
+  `window.__wbSend`, a `window.open` of its own, a style with
+  `.__wb-focus`, and the handler `__wbBridge`, which it looked up where a
+  page could watch the name go by. They were the same for every user and
+  launch, so they linked no visits, but any page could tell that it ran in
+  this browser
+  ([bug](bugs/2026-11-21-bootstrap-names-identify-browser.md)). New windows
+  are now WebKit's own, and the notices that the page changed come from
+  WebKit's client world, which shares the page's DOM but none of its
+  JavaScript.
+- **What still tells it: the video bridge**, which has to run among the
+  page's scripts to catch a page's full-screen requests
+  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)):
+  `window.__wbVideo`; the handler `__wbVideo`, which answers when a page
+  asks `window.webkit.messageHandlers` for it by name; `window.webkit`
+  itself, which WebKit gives a page's world only when an app adds a handler
+  there; the video and full-screen methods it replaces on
+  `HTMLVideoElement`, `Element` and `Document`, whose source a page can
+  read with `Function.prototype.toString`; `__wbNative` on a video while
+  the native player shows it; and the wrapped
+  `MediaSession.prototype.setActionHandler`, which fires
+  `__wbMediaSession.*` events on `window` when a page sets a handler. These
+  too are the same for every user and launch.
+- Add-ons a page can see: [Userscripts and extensions](#userscripts-and-extensions).
+
+`/browser-names` ([`test-pages.md`](test-pages.md), row 12h) and
+`PageIsolationTests.testThePageFindsNoNameOfTheBrowsersStartScript` check it
+in the simulator; the test fails on any name beyond the video bridge's.
 
 ## How we checked
 

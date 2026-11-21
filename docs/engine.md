@@ -395,26 +395,45 @@ own pointer and sends clicks into the page with JavaScript, as Webby did.
 
 ### Page scripts
 
-Two `WKUserScript`s run at document start:
+One `WKUserScript` of the browser's runs in the page's own world, at
+document start in every frame: `PageScripts.videoBridge` with
+`mediaSessionChain` (see Video and Page media). It posts to its own
+`__wbVideo` handler, which takes messages from subframes too. The other
+scripts every page gets run in WebKit's default client world, which shares
+the page's DOM but none of its JavaScript (`BrowserTab.clientScripts`).
 
-- `PageScripts.bootstrap`, main frame only: routes `window.open` and
-  `target=_blank` links to new tabs and adds the focus style. It posts
-  `{cmd, value}` to the `__wbBridge` script message handler. The app ignores
-  messages from subframes and opens only http(s) URLs.
+- **New windows are WebKit's own.** `window.open`, `target=_blank` links
+  and forms reach the UI delegate
+  (`webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`),
+  which opens an http(s) address as a tab and gives WebKit no web view, so
+  `window.open` returns null. `javaScriptCanOpenWindowsAutomatically` is
+  on (`WebKitPopupPreference`), so WebKit asks for every window, with a
+  user gesture or without one, and the browser decides. A WebKit without
+  it drops a window no gesture opened before the browser hears of it;
+  windows after the browser's click still open. Until 2026-11-21 a script
+  in the main frame's own world replaced `window.open` and cancelled clicks
+  on `target=_blank` links to post them to a `__wbBridge` handler, which
+  told every page that it ran in this browser
+  ([bug](bugs/2026-11-21-bootstrap-names-identify-browser.md)); subframes
+  already used WebKit's.
 - A page gets a window only within 2 s of a click the browser itself sent
   into it, and one window per click (`PopupPolicy` in BrowserCore). The
-  check is native, so it covers the bootstrap's messages and WebKit's own
-  new-window requests (forms, frames that reach the original `window.open`)
-  alike. Other requests are dropped with a "Blocked a pop-up" toast; the
-  rest of a burst after an honoured window is dropped quietly.
+  check is native and covers every frame's new-window requests alike.
+  Other requests are dropped with a "Blocked a pop-up" toast; the rest of
+  a burst after an honoured window is dropped quietly. Since WebKit asks
+  for every window, a subframe's window without a click gets the toast
+  too; before 2026-11-21 WebKit dropped it unseen.
 - Tabs have no limit, and none closes by itself. New Tab and an honoured
   window open a new tab; an `appletvbrowser://open` link does too, unless
   the current normal tab shows the start page, which then loads it. Close
   All in the Tabs screen clears them. At most four tabs keep a live engine
   (`LiveEngines`); a memory warning suspends the others and drops their
   thumbnails.
-- `PageScripts.videoBridge`, every frame (see Video). It posts to its own
-  `__wbVideo` handler, which takes messages from subframes too.
+- **Page changes.** `PageScripts.pageChanges`, in the client world of the
+  main frame, watches the page's DOM and its scrolls and posts to
+  `__wbChanges`, a handler only that world has, so the hover test and
+  smart focus's ring look again (Hover refresh, below). A WebKit without
+  the client world sends no such notices.
 
 ### Async JavaScript and the pointer
 
@@ -504,8 +523,9 @@ remote input against every screen, with the free slots.
 - **Hover refresh.** Besides after each move, the hover test (the
   pointer's tint over something clickable) is checked
   again after a navigation, a tab switch, the end of an animated scroll, and
-  when the page reports a change: the bootstrap watches DOM mutations and
-  scrolls anywhere in the page and sends one `changed` message per burst,
+  when the page reports a change: `PageScripts.pageChanges`, in the client
+  world, watches DOM mutations and scrolls anywhere in the page and sends
+  one message per burst,
   300 ms after it ends, or 1 s after it began for a page that never goes
   quiet (`PageFunctions.changeNotifier`). No timer runs while nothing
   changes.
@@ -880,8 +900,8 @@ toast says it. While VoiceOver runs, every page is in smart focus.
   accessibility label is the element's name (`PageFunctions.linkName`; a
   `<select>`'s is its chosen option, not every option's text);
   under VoiceOver each move also posts it as an announcement. It follows
-  its element when the page reports a change (the bootstrap's `changed`
-  message), goes when the element does, and hides when the element is
+  its element when the page reports a change (`PageScripts.pageChanges`),
+  goes when the element does, and hides when the element is
   scrolled off screen.
 - **Select** acts only on a ring the viewer can see. With no ring on
   screen, or when the ring's element has scrolled off screen since, it only
@@ -2522,7 +2542,8 @@ What each does:
     which WebKit calls instead of the plain one when the delegate has it;
     a subframe follows the page it is in). The app's own scripts still run:
     with it off, `/storage` sent no report while a page-world probe read
-    the bootstrap's flag. `WKWebpagePreferences` is in the bridge check;
+    the flag the browser's start script then set (before 2026-11-21).
+    `WKWebpagePreferences` is in the bridge check;
     without it the row is dimmed.
   - Strict Security: Default (Off) or On. On loads the site's pages with
     `WKWebpagePreferences.securityRestrictionMode` 2 (lockdown), set for
@@ -6896,8 +6917,10 @@ On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
 - Clicks land on the element under the pointer before and after scrolling.
   Every page tested laid out at 1760 CSS px with a zoom scale of 1, so only the
   unit tests cover a zoom scale other than 1.
-- The bootstrap runs before page scripts: a `window.open` from an inline
-  `<head>` script opened a new tab.
+- The start script of the time ran before page scripts: a `window.open`
+  from an inline `<head>` script opened a new tab. (Since then windows
+  need a click, `PopupPolicy`, and since 2026-11-21 they are WebKit's own,
+  with no script of the browser's in the page's world.)
 - Private pages got an ephemeral WebKit session (ID 9223372036854775810), never
   saw normal cookies or storage, shared a cookie between two private tabs, and
   started empty after a relaunch or after the last private tab closed.

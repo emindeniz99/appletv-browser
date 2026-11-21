@@ -125,6 +125,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/reader", "Reader: an article with a picture, headings, a list and links, in a page of bars, ads and links (?lang=tr: Turkish)"),
+            ("/browser-names", "A page that looks for the names the browser's own scripts leave in its world, on window, in webkit.messageHandlers, in window.open and its style sheets (?click=open, ?click=blank: one window or tab on Select)"),
             ("/reader-attack", "Reader's article in a page that works against Reader: it looks for the view's shadow root, reads its style sheet, writes into the article, restyles, moves and covers it"),
             ("/dark-state", "A white page whose title says whether Dark Pages has darkened it (dark=1 or dark=0)"),
             ("/dark-sample", "Dark Pages' sampling page: default-coloured text, a black box, a picture, one in a shadow root, one in a background shorthand (?own=1: its own dark theme)"),
@@ -1626,6 +1627,79 @@ def find_watch(handler, query):
         "addEventListener('scroll', function () { if (armed) { report('scroll', 'moved'); } });"
         "setTimeout(function () { armed = true; report('armed', innerWidth + 'x' + innerHeight); }, 1000);"
         "</script>",
+    )
+
+
+@route("/browser-names")
+def browser_names(handler, query):
+    # What a page learns of the browser it runs in from what the browser's scripts leave in the
+    # page's own world (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). Its first script,
+    # before anything of its own, notes the names on its window that start with `__wb` (`names`,
+    # again 3 s later), which of the browser's handler names `webkit.messageHandlers` answers
+    # (`handlers`) and how many names it lists (`listed`), whether `window.open` is WebKit's own
+    # (`open`), and replaces the getter of `webkit.messageHandlers` to keep every `__wb` name looked
+    # up through it (`caught`). It clicks a hidden `target=_blank` link of its own and notes whether
+    # a listener cancelled the click before the link saw it (`cancelled`), then cancels it itself,
+    # and changes its DOM, so that a script watching it posts. 3 s after the load it counts the
+    # `__wb` rules and style elements it can reach (`styles`) and reports all of it to
+    # /browser-names/report as `kind=names`. At 1.5 s a timer asks for a window with no click
+    # (`via=timer`, which must not open). `?click=open` makes the page one button whose click calls
+    # `window.open`, `?click=blank` one `target=_blank` link; each opens
+    # /browser-names/opened?via=open (or blank), which reports `kind=opened`. GET
+    # /browser-names/state lists the reports, ?reset=1 empties it.
+    click = query.get("click", [""])[0]
+    cover = "position:fixed; inset:0; padding-top:300px; text-align:center; font-size:60px"
+    target = (
+        f'<button id=opener style="{cover}">Open a window</button>'
+        if click == "open"
+        else f'<a href="/browser-names/opened?via=blank" target=_blank style="{cover}">Open a new tab</a>'
+        if click == "blank"
+        else ""
+    )
+    return page(
+        "Browser names",
+        "<script>(function () {"
+        " var own = Object.getOwnPropertyNames, js = JSON.stringify, source = Function.prototype.toString;"
+        " var wb = function (n) { return /^__wb/i.test(n); }, names = own(window).filter(wb), caught = [];"
+        " var known = ['__wbBridge', '__wbVideo', '__wbChanges', '__wbStreams', '__wbMedia', '__wbFrames',"
+        " '__wbConsent', '__wbRuleGuard', '__wbClickThrough'];"
+        " var handlers = window.webkit ? window.webkit.messageHandlers : null, listed = 0, found = [];"
+        " if (handlers) { found = known.filter(function (n) { try { return !!handlers[n]; } catch (e) { return false; } });"
+        " listed = own(handlers).length; for (var k in handlers) { listed++; } }"
+        " var open = source.call(window.open).indexOf('[native code]') >= 0 && window.open.name === 'open' ? 'native' : 'replaced';"
+        " try { var proto = Object.getPrototypeOf(window.webkit), get = Object.getOwnPropertyDescriptor(proto, 'messageHandlers').get;"
+        " Object.defineProperty(proto, 'messageHandlers', { configurable: true, get: function () {"
+        " return new Proxy(get.call(this), { get: function (t, k) { k = String(k);"
+        " if (wb(k) && caught.indexOf(k) < 0) { caught.push(k); } return t[k]; } }); } }); } catch (e) {}"
+        " var cancelled = 'none', link = document.createElement('a');"
+        " link.href = '/browser-names/opened?via=page'; link.target = '_blank'; link.style.display = 'none';"
+        " link.addEventListener('click', function (e) { cancelled = e.defaultPrevented ? 'yes' : 'no'; e.preventDefault(); });"
+        " document.body.appendChild(link);"
+        " link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));"
+        " function styles() { var n = 0, sheets = [].slice.call(document.styleSheets).concat(document.adoptedStyleSheets || []);"
+        " sheets.forEach(function (s) { try { [].forEach.call(s.cssRules, function (r) { if (r.cssText.indexOf('__wb') >= 0) { n++; } });"
+        " } catch (e) {} });"
+        " [].forEach.call(document.querySelectorAll('style'), function (el) { if (el.textContent.indexOf('__wb') >= 0) { n++; } });"
+        " return n; }"
+        " setTimeout(function () { var p = document.createElement('p'); p.className = 'changed';"
+        " p.textContent = 'The page changed its DOM.'; document.body.appendChild(p); }, 500);"
+        " setTimeout(function () { window.open('/browser-names/opened?via=timer'); }, 1500);"
+        " setTimeout(function () {"
+        " own(window).filter(wb).forEach(function (n) { if (names.indexOf(n) < 0) { names.push(n); } });"
+        " var q = 'kind=names&names=' + encodeURIComponent(js(names)) + '&handlers=' + encodeURIComponent(js(found))"
+        " + '&listed=' + listed + '&open=' + open + '&caught=' + encodeURIComponent(js(caught)) + '&styles=' + styles()"
+        " + '&cancelled=' + cancelled + '&webkit=' + typeof window.webkit;"
+        " document.getElementById('names-box').textContent = decodeURIComponent(q);"
+        " fetch('/browser-names/report?' + q); }, 3000);"
+        " document.addEventListener('click', function (e) { if (e.target && e.target.id === 'opener') {"
+        " window.open('/browser-names/opened?via=open'); } });"
+        " })();</script>"
+        "<p id=names-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>" + target
+        + "<p>Expect: <code>names=[\"__wbVideo\"] handlers=[\"__wbVideo\"] listed=0 open=native caught=[]"
+        " styles=0 cancelled=no</code> (the video bridge's names stay, docs/bugs/2026-11-21-bootstrap-names-identify-browser.md);"
+        " no tab opens by itself; with <code>?click=open</code> or <code>?click=blank</code>, Select opens one."
+        " Before 2026-11-21 the start script's names showed: <code>__wbInstalled</code>, <code>__wbSend</code>,"
+        " <code>__wbBridge</code>, <code>open=replaced</code>, <code>styles=2</code>, <code>cancelled=yes</code>.</p>",
     )
 
 
@@ -3345,7 +3419,7 @@ def sample_userscript(host):
   report('runs-' + runs);
   report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
   var handlers = window.webkit && window.webkit.messageHandlers;
-  report('bridge-' + (handlers && handlers.__wbBridge ? 'visible' : 'hidden'));
+  report('bridge-' + (handlers && handlers.__wbVideo ? 'visible' : 'hidden'));
   report('lib-' + (typeof wbSampleLib === 'function' ? wbSampleLib() : 'missing'));
   GM_xmlhttpRequest({{ url: '/userscripts/data.json', onload: function (r) {{ report('xhr-' + r.status + '-' + JSON.parse(r.responseText).ok); }},
     onerror: function () {{ report('xhr-error'); }} }});
@@ -3367,10 +3441,8 @@ PAGE_USERSCRIPT = """// ==UserScript==
 // @run-at       document-start
 // ==/UserScript==
 window.wbPageScript = 'ran';
-// Whether the browser's own start script ran before this one (it must: the order of wrapping).
-var wbBootstrapFirst = typeof window.__wbInstalled;
 document.addEventListener('DOMContentLoaded', function () {
-  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue + '-bootstrap-' + wbBootstrapFirst);
+  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue);
   var box = document.getElementById('page-box');
   if (box) {
     box.textContent = 'Page-world script ran before the page: ' + window.pageSawScript;
@@ -3624,8 +3696,7 @@ def userscripts_hooks(handler, query):
     # handed, and notes every name on its window. 3 s later it reports to /userscripts/hooks/report
     # what the browser's scripts left: `added` (new names on its window), `symbols` (new symbol
     # keys), `caught` (names of a userscript's channel, `__wbUS…`, its built-ins were handed; the
-    # browser's own bootstrap looks up its fixed `__wbBridge` there too, a name any page reads from
-    # `window.__wbSend` anyway, so that one is left out) and `answered` (the sample got
+    # browser's own names are /browser-names' business) and `answered` (the sample got
     # the browser's answer, 1). GET /userscripts/hooks/state lists the reports, ?reset=1 empties it
     # (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
     step = "2" if query.get("step", [""])[0] == "2" else "1"
@@ -4449,8 +4520,9 @@ TRUSTED_CLICK_SCRIPT = """
 var where = WHERE, n = 0, seen = [], ptype = '';
 function report(q) { fetch('/trusted-click/report?where=' + where + '&' + q); }
 function nativeOpen(url) {
-  // The browser's bootstrap replaces the main frame's window.open; a same-origin about:blank
-  // frame keeps WebKit's own, whose pop-up check is the one measured here.
+  // A same-origin about:blank frame's window.open, as before 2026-11-21, when the browser's start
+  // script replaced the main frame's. WebKit now asks the browser for every window, so a `popup`
+  // entry means the browser's own pop-up rule let it through.
   if (where !== 'main') { return window.open(url); }
   var helper = document.getElementById('opener');
   return helper.contentWindow.open(url);
@@ -4500,9 +4572,9 @@ def trusted_click_script(where, query):
 def trusted_click(handler, query):
     # Does a click count as the user's? A button in the page and one in a frame from the server's
     # other name (another origin) each report what WebKit made of the click: isTrusted of every
-    # event it saw, navigator.userActivation.isActive in the click handler, and whether WebKit's
-    # own window.open let a window through (it asks the browser only after a user gesture, and the
-    # window then loads /trusted-click/popup). ?fs=1 also asks the main frame for full screen;
+    # event it saw, navigator.userActivation.isActive in the click handler, and whether a window
+    # opened (WebKit asks the browser for every window and the browser's pop-up rule lets one
+    # through after its click; the window then loads /trusted-click/popup). ?fs=1 also asks the main frame for full screen;
     # ?open=0 skips the window; ?tall=1 makes the page 3000 px tall and scrolls it down 400 px
     # after the load (the buttons stay put), for clicks on a scrolled page; ?center=1 puts the page's
     # button where the pointer starts and leaves the frame out, for a UI test that only presses
@@ -5545,6 +5617,18 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("typed-leak", None)
             return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
+        if url.path in ("/browser-names/report", "/browser-names/opened"):
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if url.path.endswith("/opened"):
+                entry["kind"] = "opened"
+            STATE.setdefault("browser-names", []).append(entry)
+            if url.path.endswith("/opened"):
+                return self.send(200, page("Browser names: opened", "<p>A window the page asked for.</p>"))
+            return self.send(204, "")
+        if url.path == "/browser-names/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("browser-names", None)
+            return self.send(200, json.dumps(STATE.get("browser-names", [])), "application/json")
         if url.path == "/find-watch/report":
             STATE.setdefault("find-watch", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

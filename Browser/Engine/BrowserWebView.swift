@@ -20,11 +20,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, didFailLoad error: any Error)
     /// The title, URL, progress, loading state or history changed.
     func webViewDidChangeState(_ webView: BrowserWebView)
-    /// The page asked for a new window (a `target=_blank` form, or a `window.open` the page
-    /// scripts did not catch).
+    /// A frame of the page asked for a new window at an http(s) address: `window.open`, or a
+    /// `target=_blank` link or form. WebKit asks for every one, a user gesture or not.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
-    /// The main frame posted `body` to the script message handler.
-    func webView(_ webView: BrowserWebView, didReceiveMessage body: Any)
     /// A frame, the main frame or any subframe, posted `body` to the video message handler.
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
@@ -82,7 +80,6 @@ final class BrowserWebView: UIView {
     private let engine: WebKitWebView
     private let engineView: UIView
     private let userContentController: WebKitUserContentController
-    private let messageName: String
     private let videoMessageName: String
     /// The client-world scripts' handlers and the world they listen in, nil when this WebKit
     /// cannot run a script in the client world.
@@ -138,16 +135,15 @@ final class BrowserWebView: UIView {
         var messageName: String
     }
 
-    /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
-    /// every frame; the main frame posts to `window.webkit.messageHandlers[messageName]` and any
-    /// frame to `[videoMessageName]`. `clientScripts` run in every frame in the default client
-    /// world; without content worlds they do not run. Returns nil when WebKit cannot be loaded;
-    /// for a private view, when it cannot get a non-persistent data store (a private page never
-    /// falls back to the persistent one); and for a normal view, when the profile has no store of
-    /// its own (Guest, or a WebKit that cannot keep profiles apart).
+    /// `allFramesScript` runs at document start in every frame, in the page's own world, and posts
+    /// to `window.webkit.messageHandlers[videoMessageName]`. `clientScripts` run in every frame in
+    /// the default client world; without content worlds they do not run. Returns nil when WebKit
+    /// cannot be loaded; for a private view, when it cannot get a non-persistent data store (a
+    /// private page never falls back to the persistent one); and for a normal view, when the
+    /// profile has no store of its own (Guest, or a WebKit that cannot keep profiles apart).
     init?(
-        userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String,
-        videoMessageName: String, clientScripts: [ClientScript], isPrivate: Bool
+        userAgent: String?, allFramesScript: String, videoMessageName: String, clientScripts: [ClientScript],
+        isPrivate: Bool
     ) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
@@ -173,12 +169,8 @@ final class BrowserWebView: UIView {
         }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
-        var baseUserScripts = [
-            userScriptClass.init(source: mainFrameScript, injectionTime: 0, forMainFrameOnly: true),
-            userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false),
-        ]
+        var baseUserScripts = [userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false)]
         for script in baseUserScripts { userContentController.addUserScript(script) }
-        userContentController.add(coordinator, name: messageName)
         userContentController.add(coordinator, name: videoMessageName)
         var clientWorld: WebKitContentWorld?
         var clientMessageNames: [String] = []
@@ -229,6 +221,16 @@ final class BrowserWebView: UIView {
         if Self.filtersColors {
             ((configuration as AnyObject) as? WebKitColorFilterSwitch)?.setColorFilterEnabled(true)
         }
+        // A page's windows (`window.open`, `target=_blank` links and forms) are WebKit's own, and
+        // WebKit asks the UI delegate for every one, a user gesture or not, so `PopupPolicy` decides
+        // and This Site > Pop-ups can allow one without a click. Nothing of the browser's in the
+        // page's world has to catch them (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md).
+        if WebKitRuntime.asksForEveryWindow,
+            let access = (configuration as AnyObject) as? WebKitConfigurationPreferences,
+            let popups = (access.preferences as AnyObject) as? WebKitPopupPreference
+        {
+            popups.javaScriptCanOpenWindowsAutomatically = true
+        }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
@@ -242,7 +244,6 @@ final class BrowserWebView: UIView {
         self.userContentController = userContentController
         ruleLists =
             WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
-        self.messageName = messageName
         self.videoMessageName = videoMessageName
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
@@ -302,7 +303,6 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = nil
         engine.uiDelegate = nil
         // The controller keeps its handler alive; remove it so the coordinator can go.
-        userContentController.removeScriptMessageHandler(forName: messageName)
         userContentController.removeScriptMessageHandler(forName: videoMessageName)
         if let clientWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
             for name in clientMessageNames {
@@ -1331,9 +1331,8 @@ final class BrowserWebView: UIView {
                 answer: answer)
         }
 
-        /// Only the main frame runs the start script, so its messages from subframes are
-        /// dropped. The video script runs in every frame, since players often sit in one; so do
-        /// the client scripts, whose handlers exist only in the client world.
+        /// The video script runs in every frame, since players often sit in one; so do the client
+        /// scripts, whose handlers exist only in the client world.
         func userContentController(
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
@@ -1353,8 +1352,6 @@ final class BrowserWebView: UIView {
                     owner, didReceiveClientMessage: message.body, named: message.name, from: message.frameInfo)
             } else if message.name == owner.videoMessageName {
                 owner.delegate?.webView(owner, didReceiveVideoMessage: message.body, from: message.frameInfo)
-            } else if message.frameInfo.isMainFrame {
-                owner.delegate?.webView(owner, didReceiveMessage: message.body)
             }
         }
     }

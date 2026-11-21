@@ -2573,8 +2573,8 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Checks where the ring's element is now and moves the ring there: after a page change (its
-    /// `changed` message), a scroll, or a jump. An element that went away takes the ring with
+    /// Checks where the ring's element is now and moves the ring there: after a page change
+    /// (`PageScripts.pageChanges`), a scroll, or a jump. An element that went away takes the ring with
     /// it; one scrolled off screen hides the ring, and the next arrow starts where it was.
     private func refreshLinkRing() {
         // A drawn label has no element to ask: the ring goes once the page scrolled or changed.
