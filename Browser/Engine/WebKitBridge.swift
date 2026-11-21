@@ -206,6 +206,9 @@ enum WebKitRuntime {
         .init(
             className: "WKDownload", proto: WebKitDownload.self, isRequired: false,
             feature: "the PDF reader (a PDF link shows WebKit's blank page)"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewFind.self, isRequired: false,
+            feature: "Find on Page's overlay on every match (the ring on the current one stays)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -498,6 +501,10 @@ enum WebKitRuntime {
     /// Whether a web view can hand out its session storage and take it back.
     static var canKeepSessionStorage: Bool { isAvailable && passes("WKWebView", WebKitWebViewData.self) }
 
+    /// Whether WebKit can show Find on Page's matches with its find overlay, out of the page's
+    /// reach (`WebKitWebViewFind`).
+    static var canMarkFindMatches: Bool { isAvailable && passes("WKWebView", WebKitWebViewFind.self) }
+
     /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
     /// with. WebKit's saved state is its own format, so a state from another build is dropped.
     static let version: String = {
@@ -623,6 +630,23 @@ enum WebKitRuntime {
     @objc(_performInteraction:completionHandler:)
     func performInteraction(
         _ interaction: WebKitTextExtractionInteraction, completionHandler: @escaping (AnyObject?) -> Void)
+}
+
+/// `WKWebView`'s find, private WebKit API (WKWebViewPrivate.h in WebKit's open source), checked on
+/// its own: without it Find on Page shows only the ring on the current match.
+/// `_countStringMatches:options:maxCount:` with `PageFind.overlayOptions` marks every match with
+/// a document marker and draws WebKit's find overlay, a page overlay layer that dims the page and
+/// leaves the marked matches clear: no element, no selection and no custom highlight of the page
+/// holds them, and in the tvOS 27.2 simulator a page watching its DOM, `getSelection()` and
+/// `CSS.highlights` saw nothing (2026-11-21). The overlay follows scrolling and fixed elements.
+/// It reports the count to a `_WKFindDelegate`, which the browser does not set. `_hideFindUI`
+/// takes the overlay and the markers off. `_findString:options:maxCount:`, which also draws the
+/// bouncing indicator, is left out on purpose: it selects the match, and the page read the words
+/// through `getSelection()`.
+@objc protocol WebKitWebViewFind: NSObjectProtocol {
+    @objc(_countStringMatches:options:maxCount:)
+    func countStringMatches(_ string: String, options: UInt, maxCount: UInt)
+    @objc(_hideFindUI) func hideFindUI()
 }
 
 /// `_WKTextExtractionInteraction`, private WebKit API (_WKTextExtraction.h). Action 0 is

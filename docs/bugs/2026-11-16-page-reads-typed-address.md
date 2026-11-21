@@ -27,6 +27,7 @@ and nowhere else (`BrowserTab.evaluateClientWorld`), where the page's
 replaced methods are not seen. A WebKit without content worlds counts
 nothing rather than running them in the page's world.
 
-Still open: Find on Page's highlights are `mark` elements in the page's
-DOM, so the page sees what the user looks for on it
+Find on Page's highlights were `mark` elements in the page's DOM, so the
+page saw what the user looked for on it; since 2026-11-21 WebKit draws them
+and the page sees only its scroll
 (docs/bugs/2026-11-16-find-on-page-shows-query.md).

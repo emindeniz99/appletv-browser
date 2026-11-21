@@ -4,7 +4,7 @@
 //
 //  How Dark Pages darkens a page (`DarkPagesStyle`). Its rules sit in every web view for every
 //  page, so each must apply only to a page the browser marked dark; the page's own colours must
-//  win over the browser's defaults; Reader and the find highlight keep their own colours.
+//  win over the browser's defaults; Reader keeps its own colours.
 //
 
 import Foundation
@@ -39,7 +39,6 @@ struct DarkPagesStyleTests {
         // Reader draws Dark colours itself when Dark Pages would darken the page; filtered again,
         // they would come out light.
         let rootRules = selectors(DarkPagesStyle.colorFilterCSS + DarkPagesStyle.invertCSS)
-            .filter { !$0.contains("mark.__wb-find") }
         for selector in rootRules {
             #expect(selector.contains(":not(:has(> div[data-wb-reader]))"), "Reader would be darkened: \(selector)")
         }
@@ -63,11 +62,6 @@ struct DarkPagesStyleTests {
         #expect(filter?.patterns == ["*://*/*"])
         #expect(DarkPagesStyle.colorFilterCSS.contains("-apple-color-filter: apple-invert-lightness()"))
         #expect(DarkPagesStyle.colorFilterCSS.contains("!important"))
-    }
-
-    @Test func theFindHighlightKeepsItsColours() {
-        #expect(DarkPagesStyle.colorFilterCSS.contains("mark.__wb-find { -apple-color-filter: none !important; }"))
-        #expect(DarkPagesStyle.turnedBack.contains("mark.__wb-find"))
     }
 
     @Test func theInversionTurnsBackPicturesInInlineStylesAndShadowRoots() {

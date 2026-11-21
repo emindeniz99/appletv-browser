@@ -1230,26 +1230,21 @@ enum PageScripts {
     /// "1" when Send Enter has a field to press Enter in (the menu's context slot).
     static let hasActiveField = "(function(){ return (\(activeField))() ? '1' : '0'; })();"
 
-    /// Highlights every match of `query` on the page and scrolls to the first. Returns the count.
-    /// This, `findCount`, `findStep` and `findClear` run in the client world only
+    /// Finds every match of `query` on the page and keeps them as ranges in the client world
+    /// (`window.__wbFind`), the current one none yet. Returns the count. Nothing goes into the
+    /// page: no element, no style, no selection, no custom highlight, all of which the page's
+    /// scripts can read (docs/bugs/2026-11-16-find-on-page-shows-query.md). WebKit shows the
+    /// matches (`BrowserWebView.markFindMatches`) and the browser rings the current one.
+    /// This, `findCount`, `findStep`, `findRect` and `findClear` run in the client world only
     /// (`BrowserTab.evaluateClientWorld`): the query is what the user typed, and in the page's
     /// world the page would read it by replacing `toLowerCase`
     /// (docs/bugs/2026-11-16-page-reads-typed-address.md).
     static func find(_ query: String) -> String {
         """
         (function(q){
-          \(findClearBody)
+          window.__wbFind = null;
           q = q.toLowerCase();
           if (!q) { return '0'; }
-          if (!document.getElementById('__wb-find-style')) {
-            var st = document.createElement('style');
-            st.id = '__wb-find-style';
-            st.textContent = 'mark.__wb-find{background:#ffd60a!important;color:#000!important;border-radius:3px}' +
-              'mark.__wb-find.__wb-current{background:#ff9f0a!important;outline:4px solid #ff9f0a}';
-            (document.head || document.documentElement).appendChild(st);
-          }
-          // Room below the content, so the last matches can scroll clear of the find bar.
-          document.documentElement.style.paddingBottom = '45vh';
           var skip = {SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1, INPUT:1, SELECT:1};
           var rendered = \(PageFunctions.isRendered);
           var walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
@@ -1259,29 +1254,24 @@ enum PageScripts {
               return rendered(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
             }
           });
-          var nodes = [], n;
-          while ((n = walker.nextNode())) { nodes.push(n); }
-          var marks = [];
-          for (var i = 0; i < nodes.length && marks.length < 500; i++) {
-            var node = nodes[i];
-            var idx;
-            while (node && (idx = node.nodeValue.toLowerCase().indexOf(q)) >= 0 && marks.length < 500) {
-              var match = node.splitText(idx);
-              node = match.splitText(q.length);
-              var mark = document.createElement('mark');
-              mark.className = '__wb-find';
-              match.parentNode.replaceChild(mark, match);
-              mark.appendChild(match);
-              marks.push(mark);
+          var ranges = [], n;
+          while (ranges.length < \(PageFind.maxMatches) && (n = walker.nextNode())) {
+            var text = n.nodeValue.toLowerCase(), at = text.indexOf(q);
+            while (at >= 0 && ranges.length < \(PageFind.maxMatches)) {
+              var r = document.createRange();
+              r.setStart(n, at);
+              r.setEnd(n, at + q.length);
+              ranges.push(r);
+              at = text.indexOf(q, at + q.length);
             }
           }
-          window.__wbFind = {marks: marks, index: -1};
-          return String(marks.length);
+          window.__wbFind = {ranges: ranges, index: -1};
+          return String(ranges.length);
         })(\(JavaScript.stringLiteral(query)));
         """
     }
 
-    /// How many matches `query` has on the page, as `find` would count them, without marking any: the
+    /// How many matches `query` has on the page, as `find` would count them, without keeping any: the
     /// search screen's Find on This Page row shows it while the person types.
     static func findCount(_ query: String) -> String {
         """
@@ -1298,44 +1288,54 @@ enum PageScripts {
             }
           });
           var count = 0, n;
-          while (count < 500 && (n = walker.nextNode())) {
+          while (count < \(PageFind.maxMatches) && (n = walker.nextNode())) {
             var text = n.nodeValue.toLowerCase(), at = text.indexOf(q);
-            while (at >= 0 && count < 500) { count++; at = text.indexOf(q, at + q.length); }
+            while (at >= 0 && count < \(PageFind.maxMatches)) { count++; at = text.indexOf(q, at + q.length); }
           }
           return String(count);
         })(\(JavaScript.stringLiteral(query)));
         """
     }
 
-    /// Moves to the next (1) or previous (-1) match and scrolls it into view. Returns "current/total".
+    /// Moves to the next (1) or previous (-1) match and scrolls the page's own scrolling boxes
+    /// around it to show it (`PageFunctions.revealInside`; the browser scrolls the page itself).
+    /// Answers the match as `PageFind.Match` JSON, or '' with no matches.
     static func findStep(_ delta: Int) -> String {
         """
         (function(d){
           var f = window.__wbFind;
-          if (!f || !f.marks.length) { return '0/0'; }
-          if (f.index >= 0) { f.marks[f.index].className = '__wb-find'; }
-          f.index = (f.index + d + f.marks.length) % f.marks.length;
-          var m = f.marks[f.index];
-          m.className = '__wb-find __wb-current';
-          m.scrollIntoView({block: 'center', inline: 'center'});
-          return (f.index + 1) + '/' + f.marks.length;
+          if (!f || !f.ranges.length) { return ''; }
+          f.index = (f.index + d + f.ranges.length) % f.ranges.length;
+          var range = f.ranges[f.index], el = range.startContainer.parentElement;
+          var box = function() { return (\(PageFunctions.linkBox))(range, null); };
+          try { if (el) { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), box, el, 24); } } catch (err) {}
+          \(findAnswer)
         })(\(delta));
         """
     }
 
-    static let findClear = "(function(){ \(findClearBody) return '1'; })();"
-
-    private static let findClearBody = """
-              var old = document.querySelectorAll('mark.__wb-find');
-              for (var oi = 0; oi < old.length; oi++) {
-                var om = old[oi], parent = om.parentNode;
-                while (om.firstChild) { parent.insertBefore(om.firstChild, om); }
-                parent.removeChild(om);
-                parent.normalize();
-              }
-              window.__wbFind = null;
-              document.documentElement.style.paddingBottom = '';
+    /// The current match where it is now, as `findStep` answers it, without moving: the ring
+    /// follows it after a scroll or a change of the page.
+    static let findRect = """
+        (function(){
+          var f = window.__wbFind;
+          if (!f || f.index < 0 || !f.ranges[f.index]) { return ''; }
+          var range = f.ranges[f.index];
+          \(findAnswer)
+        })();
         """
+
+    /// `{i, n}` for `f.index` of `f.ranges`, with the box of `range` in the viewport and the page's
+    /// scroll (`{l, t, r, b, sx, sy}`) while it is drawn (`PageFind.Match`).
+    private static let findAnswer = """
+        var out = {i: f.index + 1, n: f.ranges.length}, b = null;
+          try { b = (\(PageFunctions.linkBox))(range, null); } catch (err) {}
+          if (b) { out.l = b.l; out.t = b.t; out.r = b.r; out.b = b.b; out.sx = window.scrollX; out.sy = window.scrollY; }
+          return JSON.stringify(out);
+        """
+
+    /// Forgets the matches. The page held none of them.
+    static let findClear = "(function(){ window.__wbFind = null; return '1'; })();"
 
     static func selectOption(_ index: Int) -> String {
         """
