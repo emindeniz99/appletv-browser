@@ -1699,7 +1699,10 @@ gets.
   Settings > About shows how to update.") is a report and stays 6 s, as
   the hints do, with no button.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
-  count, previous and next.
+  count, previous and next. It moves to the top while the current match is
+  at the very end of the page, where it would cover it. WebKit draws every
+  match in its find yellow; the current one has the smart-focus ring, in the
+  accent.
 - **A page that cannot load gets a native error screen**: a symbol, the
   reason in Title 3, one Body sentence that says what happened or what to
   try, the address in `secondary`, and Reload and Edit Address.

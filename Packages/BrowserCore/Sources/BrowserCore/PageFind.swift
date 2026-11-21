@@ -1,0 +1,74 @@
+//
+//  PageFind.swift
+//  BrowserCore
+//
+//  Find on Page without writing into the page (docs/bugs/2026-11-16-find-on-page-shows-query.md):
+//  the browser's scripts keep the matches as ranges in WebKit's client world, WebKit draws every
+//  match in its own rendering (`_countStringMatches:options:maxCount:` with its highlight option),
+//  and the browser draws a ring over the current one. Nothing goes into the page's DOM, selection
+//  or custom highlights, where the page's scripts would read what the user looks for.
+//
+
+import CoreGraphics
+import Foundation
+
+public enum PageFind {
+    /// At most this many matches are kept and drawn.
+    public static let maxMatches = 500
+
+    /// The `_WKFindOptions` for WebKit's highlight of every match: case-insensitive (1 << 0) and
+    /// show highlight (1 << 7), the yellow WebKit draws in the page's rendering. Never with
+    /// `_findString:options:maxCount:` or the public `findString:withConfiguration:`: both select
+    /// the match, and the page reads a selection with `getSelection()` (measured in the tvOS 27.2
+    /// simulator, 2026-11-21).
+    public static let highlightOptions: UInt = 1 << 0 | 1 << 7
+
+    /// The current match, as the client world's scripts answer for it (`PageScripts.findStep`
+    /// and `findRect`).
+    public struct Match: Equatable, Sendable {
+        /// Which match it is, from 1.
+        public var index: Int
+        public var total: Int
+        /// Its box in page coordinates (CSS pixels from the page's top left), nil when it is not
+        /// drawn (its text was hidden or removed since the search).
+        public var pageRect: CGRect?
+
+        public init(index: Int, total: Int, pageRect: CGRect?) {
+            self.index = index
+            self.total = total
+            self.pageRect = pageRect
+        }
+
+        /// Parses `{i, n}`, with `{l, t, r, b, sx, sy}` (the box in the viewport and the page's
+        /// scroll) when the match is drawn. Nil for anything else: no search, or no match.
+        public init?(json: String?) {
+            guard let data = json?.data(using: .utf8),
+                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let index = (object["i"] as? NSNumber)?.intValue, let total = (object["n"] as? NSNumber)?.intValue,
+                total > 0, (1...total).contains(index)
+            else { return nil }
+            self.index = index
+            self.total = total
+            let numbers = ["l", "t", "r", "b", "sx", "sy"].compactMap { (object[$0] as? NSNumber)?.doubleValue }
+            if numbers.count == 6, numbers.allSatisfy(\.isFinite), numbers[2] > numbers[0], numbers[3] > numbers[1] {
+                pageRect = CGRect(
+                    x: numbers[0] + numbers[4], y: numbers[1] + numbers[5], width: numbers[2] - numbers[0],
+                    height: numbers[3] - numbers[1])
+            } else {
+                pageRect = nil
+            }
+        }
+
+        /// "current/total", as the find bar takes it.
+        public var position: String { "\(index)/\(total)" }
+    }
+
+    /// Whether the find bar goes to the top of the screen: when the current match, after the page
+    /// scrolled as far as it could toward `safe` (`LinkNavigation.safeArea`), still lies below it,
+    /// where the bar would cover it. That is a match at the very end of the page, which no scroll
+    /// lifts higher. The bar comes back down for a match that is not.
+    public static func barAtTop(match: CGRect?, safe: CGRect) -> Bool {
+        guard let match, !match.isNull, !match.isEmpty else { return false }
+        return match.maxY > safe.maxY
+    }
+}

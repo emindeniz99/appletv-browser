@@ -8,12 +8,21 @@
 import BrowserCore
 import SwiftUI
 
+/// Where the find bar sits: at the bottom, or at the top while the current match is at the very end
+/// of the page, where the bar would cover it (`PageFind.barAtTop`).
+@Observable
+final class FindBarPlacement {
+    var atTop = false
+}
+
 struct FindBarView: View {
     /// Highlights matches and returns how many there are.
     let onFind: (String) async -> Int
     /// Moves to the next (1) or previous (-1) match and returns "current/total".
     let onStep: (Int) async -> String
     let dismiss: () -> Void
+    /// Nil keeps the bar at the bottom (the PDF reader turns to the match's page instead).
+    let placement: FindBarPlacement?
 
     @State private var text: String
     @State private var status = ""
@@ -22,18 +31,21 @@ struct FindBarView: View {
 
     /// `initialText` is searched for as the bar opens (Find on This Page, from the search screen).
     init(
-        initialText: String = "", onFind: @escaping (String) async -> Int, onStep: @escaping (Int) async -> String,
-        dismiss: @escaping () -> Void
+        initialText: String = "", placement: FindBarPlacement? = nil, onFind: @escaping (String) async -> Int,
+        onStep: @escaping (Int) async -> String, dismiss: @escaping () -> Void
     ) {
         self.onFind = onFind
         self.onStep = onStep
         self.dismiss = dismiss
+        self.placement = placement
         _text = State(initialValue: initialText)
     }
 
     var body: some View {
+        let atTop = placement?.atTop ?? false
+        // One bar between the two spacers, so moving it keeps its focus and its text.
         VStack {
-            Spacer()
+            if !atTop { Spacer() }
             HStack(spacing: 24) {
                 Image(systemName: "text.magnifyingglass")
                     .font(.callout)
@@ -74,8 +86,11 @@ struct FindBarView: View {
                 .regular.tint(Theme.color(.chromeTint)), in: RadiusToken.xl.shape
             )
             .padding(.horizontal, 80)
-            .padding(.bottom, 50)
+            // At the top it sits below the toolbar, which stays raised after the page menu opened Find.
+            .padding(atTop ? .top : .bottom, atTop ? 110 : 50)
+            if atTop { Spacer() }
         }
+        .animation(.easeInOut(duration: 0.25), value: atTop)
         .onAppear {
             fieldFocused = true
             if !text.isEmpty { search() }

@@ -76,7 +76,9 @@ Only a class that passes adopts its protocol.
   Global Privacy Control, and its Settings row is hidden),
   `WKNavigationResponse` and `WKDownload`, and the URL scheme handlers or a
   non-persistent store (no PDF reader: a PDF link shows WebKit's blank page,
-  [PDFs](#pdfs)).
+  [PDFs](#pdfs)), `WKWebView`'s `_countStringMatches:options:maxCount:` and
+  `_hideFindUI` (Find on Page rings the current match but draws no other,
+  [Find on Page](#find-on-page)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -113,6 +115,7 @@ with the selector spelled out:
 | `WebKitConfigurationPreferences`, `WebKitPreferences` | `WKWebViewConfiguration`'s `preferences`, `WKPreferences` with its private `_setTextAutosizingEnabled:` | Reading > Minimum Font Size |
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
+| `WebKitWebViewFind` | `WKWebView`'s `_countStringMatches:options:maxCount:` and `_hideFindUI` (private) | Find on Page's highlight of every match |
 | `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
 
 WebKit calls delegates through `respondsToSelector:`, so our delegate objects
@@ -1995,6 +1998,59 @@ Dark's row).
   Infuse were offers until 2026-11-15 and are now Share's Open In group
   ([Share](#share)).
 
+### Find on Page
+
+The page menu's Find on Page, ⌘F and the search screen's Find on This Page
+open the find bar (`FindBarView`). Nothing of a search goes into the page
+(docs/bugs/2026-11-16-find-on-page-shows-query.md):
+
+- **The matches** are found in the main frame's client world
+  (`PageScripts.find`, through `BrowserTab.evaluateClientWorld`):
+  case-insensitive, inside one text node, rendered text only, at most 500.
+  They stay there as ranges (`window.__wbFind` of that world). A WebKit
+  without content worlds finds nothing.
+- **Every match** is drawn by WebKit: `_countStringMatches:options:maxCount:`
+  with case-insensitive and show-highlight (`PageFind.highlightOptions`)
+  puts WebKit's find yellow on them as a document marker, drawn in the
+  page's rendering, and `_hideFindUI` takes it off when the bar closes or
+  the words change (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`).
+  It marks the matches WebKit's own search finds, which can include one
+  split across elements (`wb<b>find</b>`) that the bar does not count. A
+  WebKit without the calls draws only the ring.
+- **The current match** has the ring smart focus uses (`LinkRingView`, in
+  the accent, `find.match`), a view of the browser over the page. A step
+  (`PageScripts.findStep`) scrolls the page's own scrolling boxes around
+  the match (`PageFunctions.revealInside`) and answers its box
+  (`PageFind.Match`); the browser scrolls the page so the match sits in
+  the middle band (`LinkNavigation.safeArea`) and puts the ring on it. The
+  ring follows the match when the page changes or scrolls
+  (`tabPageDidChange`, `PageScripts.findRect`).
+- **The bar** stays at the bottom, and moves to the top while the current
+  match is at the very end of the page, where no scroll lifts it above the
+  bar (`PageFind.barAtTop`). Until 2026-11-21 the find script gave the
+  page's root a 45vh bottom padding for that, which the page could read; a
+  bottom content inset on the scroll view was tried instead and changed the
+  page's `innerHeight` and visual viewport once scrolled into it.
+
+Measured in the tvOS 27.2 simulator on 2026-11-21, over `/find-watch`
+(docs/test-pages.md, row 12e), a page that reports its DOM, selection and
+custom highlights:
+
+| Highlight | What the page saw |
+| --- | --- |
+| `mark` elements (before) | the words in each mark, the current one by its class, the style element, the padding on `html` |
+| `findString:withConfiguration:completionHandler:` (public, iOS 14) | `getSelection()` reads the match: the words |
+| `_findString:options:maxCount:` with the overlay, indicator and highlight | the same selection; it draws WebKit's grey overlay, the yellow and the current match's indicator |
+| `CSS.highlights` set from the client world | the page's world lists the highlight and reads each range's text |
+| `_countStringMatches:options:maxCount:` with the highlight (chosen) | nothing |
+
+tvOS 27.2's WebKit has no `findInteraction` (`UIFindInteraction` is
+missing) and no `UITextSearching` on its content view. `::search-text` is
+not supported, so a page cannot style WebKit's find yellow either. What is
+left for the page to see is the scroll: a step scrolls the page to the
+match, and from where it lands the page can tell which part of its text
+was found ([`privacy.md`](privacy.md#what-a-page-sees-of-find-on-page)).
+
 ### Share
 
 The toolbar's Share menu (DESIGN.md, The toolbar: Share) is drawn as the
@@ -2295,14 +2351,18 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   `-apple-color-filter`, a page can tell this browser from Safari with
   `CSS.supports`.
 - **Left alone.** Reader (a root showing `wb-reader`) draws its own
-  colours; the find highlight keeps its own (`-apple-color-filter: none`).
-  Frames keep their colours, like pictures: only the main frame is
-  darkened, as before. A dark logo drawn as a picture stays dark.
+  colours. Frames keep their colours, like pictures: only the main frame
+  is darkened, as before. A dark logo drawn as a picture stays dark.
+- **Find on Page's yellow** is WebKit's marker ([Find on Page](#find-on-page)),
+  which the filter leaves bright while it turns the text on it light:
+  light text on yellow, harder to read than the black on yellow the
+  browser's own marks had until 2026-11-21. The current match also has the
+  ring.
 - **Without the filter** (a WebKit without the switch or user style
   sheets, or `-WBTestNoColorFilter`): the old inversion, from document
   start, in a `style` element of the page gated by the same attribute.
-  Pictures, media, frames, inline styles with a picture (the `background:`
-  shorthand too) and the find highlight are inverted back, also inside
+  Pictures, media, frames and inline styles with a picture (the
+  `background:` shorthand too) are inverted back, also inside
   open shadow roots (a sweep at `DOMContentLoaded`, at the load and 1, 3
   and 6 s after it); a picture from a style sheet cannot be told apart and
   comes out as a negative.
