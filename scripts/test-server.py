@@ -120,6 +120,7 @@ def index(handler, query):
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
             ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
+            ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
             ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
@@ -1444,6 +1445,121 @@ def picker_attack(handler, query):
         " if (lastLook !== null && look !== lastLook) { report(); } lastLook = look; }, 300);"
         "</script>",
     )
+
+
+ADVANCED_CSS_PROBES = ["site", "other", "path", "ok1", "ok2", "ok3", "ok4", "open", "paren", "comment", "forced"]
+
+
+def advanced_css(handler, query, part):
+    # For the block lists' CSS rules (docs/bugs/2026-11-16-page-sees-advanced-css.md). Each probe is
+    # an element with class wb-adv-<name>, for the test rules PageIsolationTests gives the app with
+    # -WBTestAdvancedRules (docs/test-pages.md, row 12g): `site` hidden on 127.0.0.1, `other` on
+    # localhost, `path` only on /advanced-css/a, ok1 to ok4 by well-formed rules listed after
+    # malformed ones (`open` leaves its block open, `paren` a parenthesis, `comment` a comment), and
+    # `forced` by a rule its own inline `display: block !important` should beat at the author level;
+    # a scriptlet sets window.wbAdvReady (`ready`) once the engine is there.
+    # Every report goes to /advanced-css/report (GET /advanced-css/state lists them, ?reset=1 empties
+    # it): the page (`part`), its host, `step` (load, undone, leaving, look, pageshow), each probe's
+    # computed display, `ok` (how many of ok1 to ok4 are hidden), `leak` (1 when a style element, a
+    # sheet in document.styleSheets or an adopted sheet holds "wb-adv"), `extra` (style elements
+    # but the page's own; the browser's focus style is one), `nav` (the navigation type) and
+    # `persisted` (pageshow from the back-forward cache). ?undo=1: after the first report the page
+    # removes every style element and adopted sheet, deletes every rule it can reach, and reports
+    # again (step=undone). ?go=<url>: after the first report the page leaves for <url> and keeps
+    # reporting while it waits (step=look on every change). ?back=1: goes back 1.5 s after the
+    # load. The script does not go again on a back-forward load.
+    probes = "".join(
+        f'<div id={name} class="wb-adv-{name}"'
+        + (' style="display:block !important"' if name == "forced" else "")
+        + f">{name}</div>"
+        for name in ADVANCED_CSS_PROBES
+    )
+    go = query.get("go", [""])[0]
+    undo = query.get("undo", [""])[0] == "1"
+    back = query.get("back", [""])[0] == "1"
+    script = (
+        "<script>"
+        f"var probes = {json.dumps(ADVANCED_CSS_PROBES)}, part = {json.dumps(part)};"
+        "var nav = (performance.getEntriesByType('navigation')[0] || {}).type || '';"
+        "function leak() { var found = 0;"
+        " function look(sheet) { try { Array.prototype.forEach.call(sheet.cssRules, function (r) {"
+        " if (r.cssText.indexOf('wb-adv') >= 0) found = 1; }); } catch (e) {} }"
+        " Array.prototype.forEach.call(document.styleSheets, look);"
+        " (document.adoptedStyleSheets || []).forEach(look);"
+        " document.querySelectorAll('style').forEach(function (s) { if (s.textContent.indexOf('wb-adv') >= 0) found = 1; });"
+        " return found; }"
+        "function look() { return probes.map(function (n) {"
+        " return n + '=' + getComputedStyle(document.getElementById(n)).display; }).join('&'); }"
+        "function report(step, extra) {"
+        " var ok = ['ok1', 'ok2', 'ok3', 'ok4'].filter(function (n) {"
+        " return getComputedStyle(document.getElementById(n)).display === 'none'; }).length;"
+        " var styles = document.querySelectorAll('style:not([data-page])').length;"
+        " fetch('/advanced-css/report?part=' + part + '&host=' + location.hostname + '&step=' + step + '&' + look()"
+        " + '&ok=' + ok + '&leak=' + leak() + '&extra=' + styles + '&nav=' + nav + '&ready=' + (ready() ? 1 : 0)"
+        " + (extra || '')); }"
+        "var last = null, leaving = false;"
+        "setInterval(function () { var now = look(); if (last !== null && now !== last) report('look'); last = now; }, 250);"
+        "var shown = 0;"
+        "addEventListener('pageshow', function (e) { shown++; if (shown > 1 || e.persisted)"
+        " setTimeout(function () { report('pageshow', '&persisted=' + (e.persisted ? 1 : 0)); }, 300); });"
+        # The lists' rules come with the engine, which a launch with test rules builds first: until
+        # then the page gets none. It waits for the engine's scriptlet (the test rules set
+        # window.wbAdvReady, whatever becomes of the CSS) and reloads after 3 s without it, at most
+        # 20 times.
+        "var tries = 0;"
+        "function ready() { return window.wbAdvReady === true; }"
+        "function wait() { if (ready() || part === 'hang') return start();"
+        " if (++tries < 12) return setTimeout(wait, 250);"
+        " var n = +(sessionStorage.getItem('wbAdvReloads') || 0);"
+        " if (n < 20) { sessionStorage.setItem('wbAdvReloads', n + 1); location.reload(); } else start(); }"
+        "setTimeout(wait, 300);"
+        "function start() { report('load');"
+        + (
+            # What a page does to show what the lists hid: it removes every style it can reach.
+            " setTimeout(function () {"
+            " document.querySelectorAll('style:not([data-page]), link[rel=stylesheet]').forEach(function (s) { s.remove(); });"
+            " try { document.adoptedStyleSheets = []; } catch (e) {}"
+            " Array.prototype.forEach.call(document.styleSheets, function (s) {"
+            " try { while (s.cssRules.length) s.deleteRule(0); } catch (e) {} });"
+            " setTimeout(function () { report('undone'); }, 300); }, 900);"
+            if undo
+            else ""
+        )
+        + (
+            f" if (nav !== 'back_forward') setTimeout(function () {{ report('leaving'); leaving = true;"
+            f" location.href = {json.dumps(go)}; }}, 900);"
+            if go
+            else ""
+        )
+        + (" if (nav !== 'back_forward') setTimeout(function () { history.back(); }, 1500);" if back else "")
+        + " }"
+        "</script>"
+    )
+    # The page's own style element is marked, so `extra` counts only what something else added.
+    body = probes + script
+    return (
+        "<!doctype html><html><head><meta charset=utf-8>"
+        f"<title>Advanced CSS {html.escape(part)}</title><style data-page>{STYLE}</style></head>"
+        f"<body><h1>Advanced CSS {html.escape(part)}</h1>{body}</body></html>"
+    )
+
+
+@route("/advanced-css/a")
+def advanced_css_a(handler, query):
+    return advanced_css(handler, query, "a")
+
+
+@route("/advanced-css/b")
+def advanced_css_b(handler, query):
+    return advanced_css(handler, query, "b")
+
+
+@route("/advanced-css/hang")
+def advanced_css_hang(handler, query):
+    # Answers after ?wait= seconds (8 by default) with the same probes, so a page that leaves for
+    # it stays on screen that long, and the probes then show what this other path gets.
+    time.sleep(min(30, int(query.get("wait", ["8"])[0])))
+    return advanced_css(handler, query, "hang")
 
 
 @route("/typed-leak")
@@ -5208,6 +5324,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("picker-attack", None)
             return self.send(200, json.dumps(STATE.get("picker-attack", [])), "application/json")
+        if url.path == "/advanced-css/report":
+            STATE.setdefault("advanced-css", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/advanced-css/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("advanced-css", None)
+            return self.send(200, json.dumps(STATE.get("advanced-css", [])), "application/json")
         if url.path == "/dark-attack/report":
             STATE.setdefault("dark-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

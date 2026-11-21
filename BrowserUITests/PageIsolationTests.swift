@@ -3,9 +3,13 @@
 //  BrowserUITests
 //
 //  What the user keeps, types, installs or looks for must stay out of the open page's reach.
-//  Four cases, each a page of the test server that works against the browser and reports what it
+//  Five cases, each a page of the test server that works against the browser and reports what it
 //  got to the server, since nothing of a page shows in the accessibility tree:
 //
+//  - The block lists' CSS rules: the page must not read them (which rules, so roughly which lists)
+//    or undo them (docs/bugs/2026-11-16-page-sees-advanced-css.md), and each document must get
+//    its own host's and path's rules, across sites, back and while a page is being left.
+//    `/advanced-css/a` with test rules from `-WBTestAdvancedRules` (`/advanced-css/state`).
 //  - A site's hidden elements and CSS: the page must not read them (which selectors, what CSS) or
 //    undo them (docs/bugs/2026-11-16-page-sees-site-rules-style.md). The test seeds the rules of
 //    the server's host, `#plain` hidden and a colour for `#styled`, and opens
@@ -98,6 +102,133 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let restyled = waitForReport("picker-attack") { $0["styled"] == "rgb(4, 5, 6)" }
         XCTAssertNotNil(restyled, "the open page did not take the new CSS: \(reports("picker-attack") ?? [])")
         XCTAssertTrue((reports("picker-attack") ?? []).allSatisfy { $0["leak"] == "0" && $0["rules"] == "0" })
+    }
+
+    /// The block lists' CSS rules (`#$#` with a body) apply, the page finds none of them in any style
+    /// sheet it can reach, and removing every style and rule it can reach changes nothing
+    /// (docs/bugs/2026-11-16-page-sees-advanced-css.md). Before the fix they were a `style` element
+    /// of the page: `leak=1`, and after the undo `#site` showed again. A malformed rule (an open
+    /// block, parenthesis or comment) drops only itself: the well-formed ones listed after it all
+    /// apply. The rules sit at the author level, where an inline `!important` still shows an
+    /// element (`forced`): the rule guard measures what a hiding rule hid that way.
+    @MainActor
+    func testThePageCannotReadOrUndoTheBlockListsCSS() throws {
+        XCTAssertNotNil(reports("advanced-css", reset: true), "No test server answers at \(server)")
+        launch(page: "/advanced-css/a?undo=1", extra: Self.advancedRules)
+        let undone = waitForReport("advanced-css", timeout: Self.engineWait) { $0["step"] == "undone" }
+        let all = reports("advanced-css") ?? []
+        let first = try XCTUnwrap(all.first { $0["step"] == "load" }, "no report from the page: \(all)")
+        let after = try XCTUnwrap(undone, "the page never reported its undo: \(all)")
+        XCTAssertEqual(first["host"], "127.0.0.1", "\(first)")
+        // The rules apply, only on their own host and path…
+        XCTAssertEqual(first["site"], "none", "the host's rule does not apply: \(first)")
+        XCTAssertEqual(first["path"], "none", "the path's rule does not apply: \(first)")
+        XCTAssertEqual(first["other"], "block", "another host's rule applies here: \(first)")
+        XCTAssertEqual(first["ok"], "4", "a malformed rule took well-formed ones with it: \(first)")
+        XCTAssertEqual(first["forced"], "block", "the lists' CSS is not at the author level: \(first)")
+        // …with nothing of them where the page can read it…
+        XCTAssertEqual(first["leak"], "0", "a style sheet the page can read holds the lists' CSS: \(first)")
+        // …and nothing the page removes shows what they hid.
+        XCTAssertEqual(after["site"], "none", "the page undid the lists' CSS: \(after)")
+        XCTAssertEqual(after["path"], "none", "the page undid the lists' CSS: \(after)")
+        XCTAssertEqual(after["ok"], "4", "the page undid the lists' CSS: \(after)")
+        XCTAssertEqual(after["leak"], "0", "\(after)")
+    }
+
+    /// The lists' CSS follows each document, not the tab's address: a page of the server's other
+    /// host gets only that host's rule, and back on the first page, through WebKit's back-forward
+    /// cache or a new load, its own rules apply again (wBlock found Safari dropping inserted
+    /// sheets on a cross-site commit and missing after a back-forward restore).
+    @MainActor
+    func testTheBlockListsCSSFollowsEachPageAcrossSitesAndBack() throws {
+        XCTAssertNotNil(reports("advanced-css", reset: true), "No test server answers at \(server)")
+        let url = try XCTUnwrap(URL(string: server))
+        let port = url.port.map { ":\($0)" } ?? ""
+        let other = "http://localhost\(port)/advanced-css/b?back=1"
+        launch(page: "/advanced-css/a?go=" + Self.queryValue(other), extra: Self.advancedRules)
+        let back = waitForReport("advanced-css", timeout: Self.engineWait) {
+            $0["part"] == "a" && ($0["step"] == "pageshow" || $0["nav"] == "back_forward")
+        }
+        let all = reports("advanced-css") ?? []
+        let first = try XCTUnwrap(all.first { $0["part"] == "a" && $0["step"] == "load" }, "\(all)")
+        let away = try XCTUnwrap(all.first { $0["part"] == "b" && $0["step"] == "load" }, "never reached b: \(all)")
+        let restored = try XCTUnwrap(back, "never came back to a: \(all)")
+        XCTAssertEqual(first["host"], "127.0.0.1", "\(first)")
+        XCTAssertEqual(away["host"], "localhost", "\(away)")
+        XCTAssertEqual(first["site"], "none", "\(first)")
+        XCTAssertEqual(first["other"], "block", "\(first)")
+        // The other host's page: its own rule, none of the first host's.
+        XCTAssertEqual(away["other"], "none", "the other host's rule does not apply on it: \(away)")
+        XCTAssertEqual(away["site"], "block", "the first host's rules apply on another host: \(away)")
+        XCTAssertEqual(away["ok"], "0", "the first host's rules apply on another host: \(away)")
+        XCTAssertEqual(away["path"], "block", "\(away)")
+        XCTAssertEqual(away["leak"], "0", "\(away)")
+        // Back: the first page's rules again, and still none the page can read.
+        XCTAssertEqual(restored["site"], "none", "the first page lost its rules after coming back: \(restored)")
+        XCTAssertEqual(restored["path"], "none", "the first page lost its rules after coming back: \(restored)")
+        XCTAssertEqual(restored["ok"], "4", "the first page lost its rules after coming back: \(restored)")
+        XCTAssertEqual(restored["other"], "block", "the other host's rule followed it back: \(restored)")
+        XCTAssertEqual(restored["leak"], "0", "\(restored)")
+    }
+
+    /// The page being left keeps its rules until the next document commits, its path's rule too,
+    /// while a slow page of the same host loads (`/advanced-css/hang` answers after 8 s); and the
+    /// rule the lists give that path alone (`$path=/advanced-css/a`) does not apply to the new
+    /// page at the host's other path once it commits.
+    @MainActor
+    func testThePageBeingLeftKeepsItsCSSAndAPathRuleStaysOnItsPath() throws {
+        XCTAssertNotNil(reports("advanced-css", reset: true), "No test server answers at \(server)")
+        launch(page: "/advanced-css/a?go=" + Self.queryValue("/advanced-css/hang?wait=8"), extra: Self.advancedRules)
+        let arrived = waitForReport("advanced-css", timeout: Self.engineWait) {
+            $0["part"] == "hang" && $0["step"] == "load"
+        }
+        let all = reports("advanced-css") ?? []
+        let next = try XCTUnwrap(arrived, "the slow page never loaded: \(all)")
+        let leaving = try XCTUnwrap(all.firstIndex { $0["part"] == "a" && $0["step"] == "leaving" }, "\(all)")
+        // Every look of the first page after it started to leave still has its rules.
+        for report in all[leaving...] where report["part"] == "a" {
+            XCTAssertEqual(report["site"], "none", "the page being left lost its rules: \(report)")
+            XCTAssertEqual(report["path"], "none", "the page being left lost its path's rule: \(report)")
+            XCTAssertEqual(report["ok"], "4", "the page being left lost its rules: \(report)")
+        }
+        // Its look never changed while it waited (the page reports each change).
+        XCTAssertFalse(all[leaving...].contains { $0["part"] == "a" && $0["step"] == "look" }, "\(all)")
+        // The new page: the host's rules, not the other path's.
+        XCTAssertEqual(next["site"], "none", "the host's rules do not apply on its other path: \(next)")
+        XCTAssertEqual(next["ok"], "4", "the host's rules do not apply on its other path: \(next)")
+        XCTAssertEqual(next["path"], "block", "a rule for one path applies on another: \(next)")
+        XCTAssertEqual(next["leak"], "0", "\(next)")
+    }
+
+    /// The test rules for `/advanced-css` (docs/test-pages.md, row 12g), through the same converter
+    /// and engine as the lists' rules. The well-formed rules come after the malformed ones, as the
+    /// engine keeps their order (`AdvancedRulesEngineTests`).
+    private static let advancedRules: [String] =
+        [
+            // Says the engine is there, so the page knows to wait for it (it reloads until then).
+            // uBO's syntax: the launch from XCUITest loses single quotes (seen 2026-11-21).
+            "127.0.0.1,localhost##+js(set-constant, wbAdvReady, true)",
+            "127.0.0.1#$#.wb-adv-site { display: none !important; }",
+            "localhost#$#.wb-adv-other { display: none !important; }",
+            "[$path=/advanced-css/a]127.0.0.1#$#.wb-adv-path { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-forced { display: none !important; }",
+            // The converter takes a `#$#` rule only when it ends with `}`; this one leaves its first
+            // block open all the same.
+            "127.0.0.1#$#.wb-adv-open { display: none !important; .wb-adv-x { }",
+            "127.0.0.1#$#.wb-adv-ok1 { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-paren:not(.x { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-ok2 { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-comment /* { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-ok3 { display: none !important; }",
+            "127.0.0.1#$#.wb-adv-ok4 { display: none !important; }",
+        ].flatMap { ["-WBTestAdvancedRules", $0] } + ["-settings.answerCookieBanners", "NO"]
+
+    /// How long the `/advanced-css` tests wait for a report: the page first waits for the engine,
+    /// which a launch with test rules builds (4 to 30 s in the simulator on 2026-11-21).
+    private static let engineWait: TimeInterval = 75
+
+    private static func queryValue(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
     }
 
     /// While the search screen is open over a page, the page sees nothing of what is typed.
@@ -292,9 +423,11 @@ nonisolated final class PageIsolationTests: XCTestCase {
         return app
     }
 
-    /// Waits up to 30 s for a report of `name` `matching`.
-    private func waitForReport(_ name: String, _ matching: ([String: String]) -> Bool) -> [String: String]? {
-        let deadline = Date().addingTimeInterval(30)
+    /// Waits up to `timeout` seconds for a report of `name` `matching`.
+    private func waitForReport(
+        _ name: String, timeout: TimeInterval = 30, _ matching: ([String: String]) -> Bool
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
         repeat {
             if let report = reports(name)?.first(where: matching) { return report }
             Thread.sleep(forTimeInterval: 0.5)
