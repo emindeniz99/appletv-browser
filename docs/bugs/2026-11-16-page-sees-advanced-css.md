@@ -1,6 +1,6 @@
 # A page can read and remove the block lists' cosmetic CSS
 
-Status: open
+Status: fixed (54f097b5)
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
