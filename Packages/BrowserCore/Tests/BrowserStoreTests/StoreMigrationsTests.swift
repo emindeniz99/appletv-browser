@@ -176,7 +176,7 @@ import Testing
         let place = Place()
         try writeOldPointerChoices(place)
         place.access.setFormat(2, forKey: StoreScope.device.formatKey)
-        #expect(place.launch()[.profile("default")] == .migrated(from: 2, to: 3))
+        #expect(place.launch()[.profile("default")] == .migrated(from: 2, to: today))
         let reopened = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
         #expect(reopened.string(forKey: "settings.pointerMode") == PointerMode.pointer.rawValue)
         #expect(reopened.object(forKey: "settings.touchSurface") == nil)
@@ -232,6 +232,38 @@ import Testing
         PointerModeRename.apply(to: &broken)
         #expect(broken["settings.sitePreferences"] as? Data == damaged, "never replaced by an empty or partial list")
         #expect(broken["settings.pointerMode"] as? String == "pointer")
+    }
+
+    /// What a build before 2026-11-21 wrote: two rules the guard stopped, as the old
+    /// `DisabledAdvancedRules` encoded them, beside a setting. Today's code writes no such list.
+    private func writeOldGuardStops(_ place: Place) throws {
+        let keep = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
+        let stops =
+            #"{"entries":[{"rule":"0123456789abcdef","site":"a.example"},{"rule":"fedcba9876543210","site":"b.example"}]}"#
+        #expect(keep.save(Data(stops.utf8), forKey: "blocking.disabledAdvancedRules"))
+        #expect(keep.save(false, forKey: "settings.blockAds"))
+    }
+
+    /// A stop was a page's verdict, which the page can arrange: kept, it would hold a rule off on
+    /// that site after the update too.
+    @Test("The guard's stored stops (3 to 4) go, unread, the same run once or twice; the rest stays")
+    func guardStopsDropped() throws {
+        let place = Place()
+        try writeOldGuardStops(place)
+        place.access.setFormat(3, forKey: StoreScope.device.formatKey)
+        #expect(place.launch()[.profile("default")] == .migrated(from: 3, to: 4))
+        let reopened = try #require(KeepDefaults(suite: place.keep, copyFile: nil))
+        #expect(reopened.object(forKey: "blocking.disabledAdvancedRules") == nil, "the stored verdicts are gone")
+        #expect(reopened.object(forKey: "settings.blockAds") as? Bool == false, "what the step does not name stays")
+        #expect(place.lines.contains { $0.contains("profile default: format 3 to 4, migrated") })
+        guard case .migrate(let change) = StoreStep.guardStopsDropped.change else {
+            Issue.record("the step should remove one key, not drop the keep suite")
+            return
+        }
+        let once = try #require(place.domain(place.keep))
+        var again = [place.keep: once]
+        try change(&again)
+        #expect(again[place.keep] as NSDictionary? == once as NSDictionary, "run again, it changes nothing")
     }
 
     // MARK: The template

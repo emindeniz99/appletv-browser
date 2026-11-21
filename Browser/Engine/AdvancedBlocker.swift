@@ -22,7 +22,9 @@
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
 //  A rule the runtime guard (`AdvancedRuleGuard`) found over-broad on a site stops applying
-//  there: for normal tabs in UserDefaults, for private tabs in memory until the last one closes.
+//  there, in memory only: for normal tabs until the app quits, for private tabs until the last
+//  one closes. A page can arrange the guard's verdict, so it is never written
+//  (docs/bugs/2026-11-16-rule-guard-steered-by-page.md).
 //
 
 import BrowserBlocking
@@ -60,23 +62,12 @@ enum AdvancedBlocker {
 
     // MARK: Rules the guard stopped
 
-    private static let disabledKey = "blocking.disabledAdvancedRules"
+    /// For normal tabs, in memory until the app quits. Until 2026-11-21 this was written to the
+    /// profile's keep suite; storage step 3 to 4 removes what was written (`StoreStep.guardStopsDropped`).
+    private static var disabled = DisabledAdvancedRules()
 
-    /// For normal tabs, kept in the profile's UserDefaults within
-    /// `DefaultsBudget.disabledAdvancedRules`.
-    private static var disabled = storedDisabled() {
-        didSet { ProfileStorage.current.defaults.set(try? JSONEncoder().encode(disabled), forKey: disabledKey) }
-    }
-
-    private static func storedDisabled() -> DisabledAdvancedRules {
-        guard let data = ProfileStorage.current.defaults.data(forKey: disabledKey),
-            let stored = try? JSONDecoder().decode(DisabledAdvancedRules.self, from: data)
-        else { return DisabledAdvancedRules() }
-        return stored
-    }
-
-    /// Another profile is active: its own list.
-    static func reloadForProfile() { disabled = storedDisabled() }
+    /// Another profile is active: it starts with no stops, since these name the last one's sites.
+    static func reloadForProfile() { disabled = DisabledAdvancedRules() }
 
     /// For private tabs, in memory; `PrivateSession.end` empties it.
     static var privateDisabled = DisabledAdvancedRules()

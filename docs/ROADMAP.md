@@ -91,8 +91,36 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-11-21, evening). Merged since 2026-11-16, one
-branch each through the gate, while the owner picks the name and the icon:
+Running (2026-11-21, evening): two of the three blocking bugs from the
+page sweep, one agent and one branch each, to merge through the gate. Each
+agent compares the ways to fix its bug before it builds one.
+
+- **The block lists' cosmetic CSS out of the page's reach**
+  (`fix/advanced-css-user-sheets`,
+  [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
+  WebKit user style sheets in place of the `style` element, as the blocker
+  comparison found AdGuard, wBlock and uBlock Origin Lite do in Safari.
+  Open questions: a rule that does not parse, the page being left keeping
+  its rules until the next one commits, and back-forward restore.
+- **Extensions' `insertCSS` out of the page's reach**
+  (`fix/extension-css-user-sheets`,
+  [`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)):
+  user style sheets, as in Safari and Chrome, with `removeCSS` taking out
+  one sheet. Open question: the frame targets a user style sheet cannot
+  express.
+
+Merged since 2026-11-16, one branch each through the gate, while the owner
+picks the name and the icon:
+
+- **A page no longer turns the block lists' rules off for good** (`29ae3bc`,
+  [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md)):
+  the rule guard keeps the rules it stops in memory, never on disk, so a
+  stop lasts until the app quits. Storage format 4 removes the stops that
+  earlier builds wrote. The 2026-11-08 page still recovers on its first
+  visit. A page that arranges to look broken still gets a rule off on its
+  site until the app quits, which on the TV can be days; asking before
+  each stop is the runner-up and the owner's call. TV check: device
+  checklist 77.
 
 - **Reader out of the page's reach** (`847d911`,
   [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)):
@@ -193,12 +221,8 @@ branch each through the gate, while the owner picks the name and the icon:
 - **The merge gate** (`6891aa7`): a grep that finds nothing no longer ends
   it without its kept log.
 
-Still open from the page sweep (2026-11-16), the three blocking ones:
-[`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md) and
-[`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)
-(user style sheets, per the blocker comparison), and
-[`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md).
-To do from the blocker comparison
+Two of the three blocking bugs from the page sweep (2026-11-16) are
+running, above; the rule guard's is merged. To do from the blocker comparison
 ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
 besides those two bugs:
 
@@ -220,6 +244,9 @@ Found on 2026-11-21, low: the bootstrap's names tell a page it is in this
 browser ([`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)),
 and Answer Cookie Banners' prehide style tells it the setting is on
 ([`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)).
+The gate's e2e failed one check when other agents' builds raised the load
+from 20 to 247 after it started, and passed on a rerun
+([`e2e-load-rises-during-run`](bugs/2026-11-21-e2e-load-rises-during-run.md)).
 
 The full check of main with all of them in (`f692052`, 2026-11-17): lint,
 package tests, UI tests (1 h 54 min), e2e and e2e-secure passed. The
@@ -241,10 +268,14 @@ Waiting on the owner:
 3. Whether Home mode's `.local` spoofing (M8) stays a known risk.
 4. Whether to check and report the two possible upstream picker holes.
 5. Where the phone loader is hosted.
-6. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages)
-   and 76 (Find on Page's overlay), a look at Reader with smart focus on one
-   of its links, and the first open of `f692052` or later, which moves the
-   stored settings to format 3.
+6. Whether the rule guard asks before it stops a rule, the runner-up in
+   [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md):
+   a question over the page 2 s after its load, which a site can raise at
+   each launch.
+7. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
+   76 (Find on Page's overlay) and 77 (the rule guard after the update), a
+   look at Reader with smart focus on one of its links, and the first open
+   of `29ae3bc` or later, which moves the stored settings to format 4.
 
 ## Next
 

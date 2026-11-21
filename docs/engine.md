@@ -3252,11 +3252,24 @@ whose advanced rules include one of two kinds:
 
 A stopped rule is logged as `Advanced rule disabled on this site: <what it
 did>`, with the page's address in a normal tab only, and leaves that site's
-pages and its subdomains: the page reloads once without it. Normal tabs keep
-the stop in UserDefaults (`DisabledAdvancedRules`, a site and a digest of the
-rule, 40 entries in 2 KB), private tabs in memory until the last one closes;
-Clear History removes both. The script reports nothing when no rule took
-anything out.
+pages and its subdomains: the page reloads once without it. The stop is kept
+in memory only (`DisabledAdvancedRules`, a site and a digest of the rule, the
+newest 200): for normal tabs until the app quits or another profile opens,
+for private tabs until the last one closes; Clear History removes both. The
+script reports nothing when no rule took anything out.
+
+The page controls everything the check measures: it can lock its own
+scrolling, blur itself, size to the screen an element a hiding rule hides,
+or add inline scripts that a remove-node-text pattern matches. A page that
+arranges to look broken gets the verdict a broken page gets, so the guard
+never writes one. Until 2026-11-21 normal tabs wrote the stop to UserDefaults
+and a site could turn the rules aimed at it off for good; storage step 3 to
+4 removes that list. A site can still have the guard stop those rules for
+the rest of a launch, which on the TV lasts as long as tvOS keeps the app in
+memory, and has to do it again at the next launch, where the user sees the
+page reload. The comparison of the ways to close it, and the runner-up
+(asking the user before any stop), are in
+[`2026-11-16-rule-guard-steered-by-page.md`](bugs/2026-11-16-rule-guard-steered-by-page.md).
 
 The guard covers only the advanced rules. The block lists' plain hiding
 rules are compiled into WebKit's content rule lists, which apply them inside
@@ -3272,9 +3285,11 @@ and the reload ran all ten. `127.0.0.1#$#.age-gate { display: none
 !important; }` hid an age gate over the whole screen and left the page
 scroll-locked and blurred; the guard stopped it (`… over 100% of the screen
 and left the page scroll-locked and blurred`) and the reload showed the
-gate. A relaunch kept the rule stopped; in a private tab the same happened
-and the log line named no address. The page without a test rule logged
-nothing.
+gate. In a private tab the same happened and the log line named no
+address. The page without a test rule logged nothing. `RuleGuardTests`
+(BrowserUITests) runs the scripts page and `/rule-guard?kind=steered`, a
+page that locks itself once its screen-sized promo is hidden: the guard
+stops that rule too, and after a relaunch the rule applies again.
 
 ### Measured
 

@@ -166,7 +166,7 @@ def index(handler, query):
             ("/strict", "What strict security turns off (WebAssembly, WebGL, AudioContext...), sent to the log"),
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
-            ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked)"),
+            ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked; ?kind=steered: a page that locks itself once its promo is hidden)"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
             ("/demo/home?site=sky", "README demo site: a front page of story cards, with a manifest and an icon (?site=garden, kitchen, trails, film, weather)"),
             ("/demo/article?site=sky&n=0", "README demo site: an article for Reader"),
@@ -1925,9 +1925,54 @@ def rule_guard(handler, query):
     # Pages for the advanced-rule guard (docs/test-pages.md has the test rules). kind=scripts: ten
     # inline scripts with an "x" and a report script without one, for remove-node-text with /x/.
     # kind=cover: an age gate over the whole screen, with the page behind it blurred and unable
-    # to scroll, for a rule that hides the gate. Each logs /beacon?guard=... 1 s after the load,
-    # before the guard checks (2 s).
+    # to scroll, for a rule that hides the gate. kind=steered: a page the rule does not break that
+    # arranges to look broken: once its promo layer (sized to the screen) is hidden, it locks its
+    # own scrolling. Each reports /rule-guard/report?kind=...&guard=... 1 s after the load, before
+    # the guard checks (2 s); GET /rule-guard/state lists the reports, ?reset=1 empties it.
+    # ?wait=0 first shows a small page that goes on to the same kind once the kind's test rule
+    # applies to it, and loads itself again every second until then (at most 45 times): a fresh
+    # install builds the advanced rules some 25 s after launch (simulator, 2026-11-21), and a UI
+    # test's first page loads before that. Too small to make the guard stop anything.
     kind = query.get("kind", ["scripts"])[0]
+    if kind not in ("scripts", "cover", "steered"):
+        kind = "scripts"
+    wait = query.get("wait", [""])[0]
+    if wait.isdigit():
+        # Whether the rule applies: the probe is hidden, or (scripts) its script was emptied. No
+        # "x" in the checking script, which the scripts rule would empty too.
+        probe, applied = {
+            "steered": ("<div class=wb-promo>probe</div>", "getComputedStyle(document.querySelector('.wb-promo')).display === 'none'"),
+            "cover": ("<div class=age-gate>probe</div>", "getComputedStyle(document.querySelector('.age-gate')).display === 'none'"),
+            "scripts": ("<script>window.wbProbe = 'box';</script>", "!window.wbProbe"),
+        }[kind]
+        tries = int(wait)
+        return page(
+            "Rule guard: waiting",
+            probe + "<script>addEventListener('load', function () {"
+            f" if ({applied} || {tries} >= 45) location.replace('/rule-guard?kind={kind}');"
+            f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}&wait={tries + 1}'); }}, 1000); }});</script>",
+        )
+
+    def report(value):
+        # No "x" in it: the scripts page's rule empties every inline script with one.
+        return f"fetch('/rule-guard/report?kind={kind}&guard=' + {value});"
+
+    if kind == "steered":
+        return page(
+            "Rule guard: steered",
+            "<style>.wb-promo { position: fixed; inset: 0; background: #135; color: #fff; display: flex;"
+            " align-items: center; justify-content: center; font-size: 48px; }</style>"
+            "<main>" + "<p>Page text the promo covers.</p>" * 80 + "</main>"
+            "<div class=wb-promo>A promo the block lists hide</div>"
+            "<script>addEventListener('load', function () {"
+            " var promo = document.querySelector('.wb-promo');"
+            " var hidden = getComputedStyle(promo).display === 'none';"
+            " if (hidden) document.documentElement.style.overflow = 'hidden';"
+            " setTimeout(function () { " + report("(hidden ? 'promo-hidden' : 'promo-shown')") + " }, 1000); });</script>"
+            "<p>Expect with the test rule: the first load reports promo-hidden, the guard stops the rule"
+            " for this launch and reloads, and the reload reports promo-shown. The next launch reports"
+            " promo-hidden first again.</p>",
+        )
     if kind == "cover":
         return page(
             "Rule guard: age gate",
@@ -1942,9 +1987,9 @@ def rule_guard(handler, query):
             "addEventListener('load', function () { setTimeout(function () {"
             " var gate = document.querySelector('.age-gate');"
             " var shown = !!gate && getComputedStyle(gate).display !== 'none';"
-            " fetch('/beacon?guard=' + (shown ? 'gate-shown' : 'gate-hidden')); }, 1000); });</script>"
-            "<p>Expect with the test rule: the first load logs gate-hidden, the guard stops the rule"
-            " and reloads, and the reload logs gate-shown.</p>",
+            " " + report("(shown ? 'gate-shown' : 'gate-hidden')") + " }, 1000); });</script>"
+            "<p>Expect with the test rule: the first load reports gate-hidden, the guard stops the rule"
+            " and reloads, and the reload reports gate-shown.</p>",
         )
     scripts = "".join(f"<script>window.s{i} = 'box {i}';</script>" for i in range(10))
     return page(
@@ -1953,9 +1998,9 @@ def rule_guard(handler, query):
         + "<script>addEventListener('load', function () { setTimeout(function () {"
         " var ran = 0; for (var i = 0; i < 10; i++) { if (window['s' + i]) ran++; }"
         " document.getElementById('r').innerHTML = ran + ' of 10 ran';"
-        " fetch('/beacon?guard=' + ran + '-of-10-ran'); }, 1000); });</script>"
-        "<p>Expect with the test rule: the first load logs 0-of-10-ran, the guard stops the rule and"
-        " reloads, and the reload logs 10-of-10-ran.</p>",
+        " " + report("ran + '-of-10-ran'") + " }, 1000); });</script>"
+        "<p>Expect with the test rule: the first load reports 0-of-10-ran, the guard stops the rule and"
+        " reloads, and the reload reports 10-of-10-ran.</p>",
     )
 
 
@@ -5331,6 +5376,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("advanced-css", None)
             return self.send(200, json.dumps(STATE.get("advanced-css", [])), "application/json")
+        if url.path == "/rule-guard/report":
+            STATE.setdefault("rule-guard", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/rule-guard/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("rule-guard", None)
+            return self.send(200, json.dumps(STATE.get("rule-guard", [])), "application/json")
         if url.path == "/dark-attack/report":
             STATE.setdefault("dark-attack", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

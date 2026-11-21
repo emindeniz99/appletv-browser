@@ -698,7 +698,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The advanced-rule guard's report: each rule it finds over-broad stops on the page's site
-    /// (`AdvancedRuleGuard`), and the page reloads without it, once.
+    /// (`AdvancedRuleGuard`) until the app quits, never written, since the page can arrange the
+    /// report; the page reloads without it, once.
     private func stopOverBroadRules(_ report: AdvancedRuleGuard.Report, on page: URL?) {
         let verdicts = AdvancedRuleGuard.verdicts(report)
         guard !verdicts.isEmpty else { return }

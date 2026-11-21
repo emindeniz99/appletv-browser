@@ -7,8 +7,10 @@
 //  remove-node-text rule emptied 38 of a site's 65 inline scripts and left it blurred with no
 //  dialog). After each main-frame load a script in WebKit's client world measures what the
 //  page's rules did, and a rule that took out an unusual share of the page stops applying on
-//  that site: the page reloads once without it. Normal tabs remember it within
-//  `DefaultsBudget.disabledAdvancedRules`; private tabs only until the last one closes.
+//  that site: the page reloads once without it. The stop is never written: the page controls all
+//  the check measures, so a page that arranges to look broken gets the same verdict as one a rule
+//  broke (docs/bugs/2026-11-16-rule-guard-steered-by-page.md). Normal tabs keep it until the app
+//  quits, private tabs until the last one closes.
 //
 
 import Foundation
@@ -117,7 +119,7 @@ public enum AdvancedRuleGuard {
     /// A CSS rule's key: the rule as the lists give it.
     public static func key(css: String) -> String { "css " + css }
 
-    /// What a key is stored as: short, and naming no rule text.
+    /// What a key is kept as: short, and naming no rule text.
     public static func digest(_ key: String) -> String {
         String(RuleListIdentifier.sha256(Data(key.utf8)).prefix(16))
     }
@@ -253,19 +255,23 @@ public enum AdvancedRuleGuard {
     }
 }
 
-/// The rules the guard stopped on each site for normal tabs, newest first, kept to
-/// `DefaultsBudget.disabledAdvancedRules`. A site is as `SiteList` names it, and covers its
-/// subdomains; a rule is its key's digest (`AdvancedRuleGuard.digest`).
-public struct DisabledAdvancedRules: Codable, Equatable, Sendable {
-    public struct Entry: Codable, Equatable, Sendable {
+/// The rules the guard stopped on each site, newest first, in memory only: a verdict comes from a
+/// page, which can arrange it, so it must not outlive the app's run (nor reach a backup). Not
+/// `Codable` on purpose. A site is as `SiteList` names it, and covers its subdomains; a rule is its
+/// key's digest (`AdvancedRuleGuard.digest`).
+public struct DisabledAdvancedRules: Equatable, Sendable {
+    public struct Entry: Equatable, Sendable {
         public var site: String
         public var rule: String
     }
 
+    /// Entries kept at most. A page adds only its own site's, but a long run visits many sites.
+    public static let maximumEntries = 200
+
     public private(set) var entries: [Entry]
 
-    public init(entries: [Entry] = []) {
-        self.entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.disabledAdvancedRules)
+    public init() {
+        entries = []
     }
 
     /// The digests of the rules stopped for the page at `url`.
@@ -274,12 +280,12 @@ public struct DisabledAdvancedRules: Codable, Equatable, Sendable {
         return Set(entries.filter { site == $0.site || site.hasSuffix("." + $0.site) }.map(\.rule))
     }
 
-    /// Stops the rule with `key` for the site of `url`; past the budget the oldest entry goes.
+    /// Stops the rule with `key` for the site of `url`; past `maximumEntries` the oldest goes.
     public mutating func add(_ key: String, for url: URL?) {
         guard let site = SiteList<BlockingOff>.site(of: url) else { return }
         let entry = Entry(site: site, rule: AdvancedRuleGuard.digest(key))
         entries.removeAll { $0 == entry }
         entries.insert(entry, at: 0)
-        entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.disabledAdvancedRules)
+        entries = Array(entries.prefix(Self.maximumEntries))
     }
 }
