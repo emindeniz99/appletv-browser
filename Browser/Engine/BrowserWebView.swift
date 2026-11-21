@@ -103,8 +103,8 @@ final class BrowserWebView: UIView {
     private var addedStyleSheets: [WebKitUserStyleSheet] = []
     /// The block lists' CSS for the hosts of this view's last pages, as user style sheets.
     private var advancedStyleSheets = AdvancedStyleSheets()
-    /// Answer Cookie Banners' prehide in the page shown now (`CookieBannerPrehide`).
-    private var cookiePrehide = CookieBannerPrehide<WebKitUserStyleSheet>()
+    /// What Answer Cookie Banners hides in the page shown now (`CookieBannerSheets`).
+    private var cookieBannerSheets = CookieBannerSheets<WebKitUserStyleSheet>()
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
     private let preferences: WebKitPreferences?
     /// The Media Session API switch of the same preferences (Hide What's Playing), nil when this
@@ -746,15 +746,31 @@ final class BrowserWebView: UIView {
     /// at the user level, until `endCookiePrehide`. Nothing on a WebKit that cannot take the sheet
     /// out again; never a style element the page could see.
     func addCookiePrehide(_ css: String) {
-        guard cookiePrehide.accepts,
-            let sheet = insertDocumentStyleSheet(
-                PageStyleSheet(source: css, level: .user, patterns: []), baseURL: cookiePrehide.nextBaseURL())
-        else { return }
-        cookiePrehide.add(sheet)
+        guard cookieBannerSheets.acceptsPrehide, let sheet = insertCookieBannerSheet(css, level: .user) else { return }
+        cookieBannerSheets.addPrehide(sheet)
     }
 
     func endCookiePrehide() {
-        for sheet in cookiePrehide.end() { removeDocumentStyleSheet(sheet) }
+        for sheet in cookieBannerSheets.endPrehide() { removeDocumentStyleSheet(sheet) }
+    }
+
+    /// A cosmetic rule's `hide` or `stylesheet` step (`CookieBanners`): `css` in the top document
+    /// open now, for that document's life, once per `key`. `hide` rules are all `!important`, at the
+    /// user level the page cannot beat; a `stylesheet` rule sits at the author level, as autoconsent's
+    /// own element did.
+    func addCookieBannerHiding(_ css: String, key: String, level: PageStyleSheet.Level) {
+        guard cookieBannerSheets.takesHiding(key: key), let sheet = insertCookieBannerSheet(css, level: level)
+        else { return }
+        cookieBannerSheets.addHiding(sheet)
+    }
+
+    func endCookieBannerHiding() {
+        for sheet in cookieBannerSheets.endHiding() { removeDocumentStyleSheet(sheet) }
+    }
+
+    private func insertCookieBannerSheet(_ css: String, level: PageStyleSheet.Level) -> WebKitUserStyleSheet? {
+        insertDocumentStyleSheet(
+            PageStyleSheet(source: css, level: level, patterns: []), baseURL: cookieBannerSheets.nextBaseURL())
     }
 
     private func attachRuleLists() {
@@ -833,7 +849,7 @@ final class BrowserWebView: UIView {
 
     /// The main frame is about to load `url`: blocking follows its site from the first request.
     fileprivate func willLoadPage(_ url: URL?) {
-        for sheet in cookiePrehide.willLoad(url, from: engine.url) { removeDocumentStyleSheet(sheet) }
+        for sheet in cookieBannerSheets.willLoad(url, from: engine.url) { removeDocumentStyleSheet(sheet) }
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
         blockingPage = url
         attachRuleLists()
@@ -845,7 +861,7 @@ final class BrowserWebView: UIView {
 
     /// The main frame committed: the block lists' CSS of its host is the new page's alone.
     fileprivate func didCommitPage() {
-        for sheet in cookiePrehide.didCommit() { removeDocumentStyleSheet(sheet) }
+        for sheet in cookieBannerSheets.didCommit() { removeDocumentStyleSheet(sheet) }
         advancedStyleSheets.didCommit(engine.url)
         applyStyleSheets()
     }

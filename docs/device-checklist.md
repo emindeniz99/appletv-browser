@@ -833,7 +833,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     `undone`. No inserted colour at all, with an `engine` line naming
     `_removeUserStyleSheet:`, means the TV's WebKit lacks it. Delete the
     profile afterwards.
-79. **The cookie answerer's prehide out of the page's reach on the TV**
+79. **The cookie answerer's hiding out of the page's reach on the TV**
     ([engine](engine.md#cookie-banners),
     docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). In a private
     tab, turn blocking off for the test server under This Site (the cookie
@@ -843,8 +843,12 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     choice=reject banner=0 filter=0`, then `shown`, `done` with
     `visible=0`, and no `added` or `removed` of a `STYLE#autoconsent-…`.
     A banner that shows before it is answered (`banner=1`) means the TV's
-    WebKit put no sheet in (the simulator's did). The choice ends with the
-    private tab.
+    WebKit put no sheet in (the simulator's did). Then
+    `/cookie-prehide?kind=cosmetic&go=` the same server under the Mac's
+    `.local` name (its `/cookie-prehide?kind=none&back=1`, percent-encoded),
+    another site: `cosmetic`, then
+    `restored display=none`, and no `STYLE#autoconsent-css-rules`. The
+    choice ends with the private tab.
 
 ## Results
 

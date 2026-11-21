@@ -5641,7 +5641,7 @@ its handler. The app plays the part of autoconsent's background worker:
   web view, at the user level (`BrowserWebView.addCookiePrehide`, through
   `insertDocumentStyleSheet`), so it goes into the top document open at
   that moment and into no later one, and `wbUndoPrehide` takes it out
-  (`CookieBannerPrehide` in BrowserCore). A main-frame load of another
+  (`CookieBannerSheets` in BrowserCore). A main-frame load of another
   document takes it out before the old page can go into the back-forward
   cache, where nothing would remove it; a prehide that arrives while the
   page is being left, or from a page whose host is no longer the tab's, is
@@ -5653,6 +5653,24 @@ its handler. The app plays the part of autoconsent's background worker:
   banners can show until they are answered. Without user style sheets (or
   with `-WBTestNoUserStyleSheets`) there is no prehide, rather than a style
   element.
+- `wbHide`, `wbStylesheet` and `wbUnhideAll`: where a rule can only hide a
+  pop-up (a cosmetic rule's `hide` and `stylesheet` steps, and TrustArc's
+  and Evidon's own code), autoconsent hides it for the page's life. As
+  published it put the rules in `style#autoconsent-css-rules`, which stays
+  and tells a page also which consent manager matched. The same local
+  change sends them to the app, which puts each in a sheet bound to the web
+  view like the prehide (`BrowserWebView.addCookieBannerHiding`): `hide`
+  rules, all `!important`, at the user level the page cannot beat;
+  `stylesheet` rules at the author level, as the element was; a rule with
+  the same key goes in once. They last as long as the document: they stay
+  while the page is being left and come out when the next one commits, and
+  `wbUnhideAll` (TrustArc's, 10 s after it opens its settings) takes them
+  all out. WebKit keeps them in a page of the same site in the back-forward
+  cache and takes them out of one of another site, so the content script
+  keeps what it sent and sends it again on `pageshow` with `persisted`. No
+  frame rule has a `hide` or `stylesheet` step (0 of 34,
+  `CookieBannerRulesTests`), and such a message from a subframe is dropped,
+  as the sheet would land in the top document.
 - `optOutResult` (failed) and `autoconsentDone` go to the diagnostics log:
   "Cookie banner on <page>: <CMP> rejected in 812 ms, 2 clicks" or
   "hidden"; a private tab's page is "(private tab)".
@@ -5667,10 +5685,9 @@ shows a notice whose only button is "OKUDUM" (I have read it); with no
 reject button, the "reject" heuristic leaves it, as designed.
 
 What a page can still learn of the answerer: an element with a consent
-manager's id or class (the prehide selectors are public) has opacity 0 in
-its first seconds; where a cosmetic rule could only hide a pop-up, the
-`hide` and `stylesheet` steps leave `style#autoconsent-css-rules` in the
-page; and the answer itself, a click on Reject. No other autoconsent host
+manager's id or class (the rules are public) has opacity 0 in its first
+seconds, or `display: none` for good where a cosmetic rule matched it; and
+the answer itself, a click on Reject. No other autoconsent host
 hides the prehide from the page; DuckDuckGo's own apps keep the element
 ([`2026-11-21-cookie-prehide-in-other-hosts.md`](research/2026-11-21-cookie-prehide-in-other-hosts.md)).
 

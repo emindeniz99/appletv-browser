@@ -65,6 +65,32 @@ import Testing
         #expect(!plain.names.contains("bbc.com"))
         #expect(plain.names.count > 100)
     }
+
+    @Test("No frame rule hides anything: the app's sheets reach the top document alone")
+    func frameRulesDoNotHide() throws {
+        // A cosmetic rule's `hide` and `stylesheet` steps become a sheet in the top document
+        // (`CookieBannerSheets`), which cannot reach one subframe, so the app drops them from a
+        // subframe. A rule update that adds one to a frame rule must be looked at.
+        let file = URL(filePath: #filePath).deletingLastPathComponent()
+            .appending(path: "../../../../Browser/Resources/Autoconsent/compact-rules.json")
+        let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let rules = try #require(root["r"] as? [[Any]])
+        let index = try #require(root["index"] as? [String: Any])
+        let frames = try #require(index["frameRuleRange"] as? [Int])
+        func hides(_ steps: Any?) -> Bool {
+            switch steps {
+            case let list as [Any]: list.contains(where: hides)
+            case let step as [String: Any]:
+                step["h"] != nil || step["stylesheet"] != nil || step.values.contains(where: hides)
+            default: false
+            }
+        }
+        // A rule's steps are its slots 6 to 9: detect CMP, detect popup, opt out, test.
+        let hiding = rules[frames[0]..<frames[1]].filter { hides(Array($0.dropFirst(6).prefix(4))) }
+            .compactMap { $0[1] as? String }
+        #expect(frames[1] - frames[0] > 20)
+        #expect(hiding == [])
+    }
 }
 
 /// The app answers autoconsent's messages as its extension's background worker would. Opting out must be the
@@ -90,6 +116,16 @@ import Testing
                 == .prehide(css: "#a { opacity: 0 }"))
         #expect(CookieBannerMessage(body: ["type": "wbPrehide"]) == nil)
         #expect(CookieBannerMessage(body: ["type": "wbUndoPrehide"]) == .endPrehide)
+        #expect(
+            CookieBannerMessage(body: ["type": "wbHide", "css": "#b { display: none }"])
+                == .hide(css: "#b { display: none }"))
+        #expect(
+            CookieBannerMessage(body: ["type": "wbStylesheet", "css": "body { overflow: auto }", "key": "unlock"])
+                == .stylesheet(css: "body { overflow: auto }", key: "unlock"))
+        #expect(
+            CookieBannerMessage(body: ["type": "wbStylesheet", "css": "a {}"]) == .stylesheet(css: "a {}", key: nil))
+        #expect(CookieBannerMessage(body: ["type": "wbHide", "css": ""]) == nil)
+        #expect(CookieBannerMessage(body: ["type": "wbUnhideAll"]) == .unhideAll)
     }
 
     @Test("A duration no page should send is clamped, never a crash")
@@ -124,17 +160,24 @@ import Testing
         #expect(frame.contains(#""enablePrehide":false"#))
     }
 
-    @Test("The vendored bundle prehides through the app, with no style element in the page")
-    func vendoredBundlePrehidesThroughTheApp() throws {
-        // The bundle's own prehide is a `style#autoconsent-prehide` in the page, which tells any
-        // page that watches its DOM that the setting is on. The local change (README.md beside it)
-        // sends the CSS to the app instead; an update that drops it must fail here.
+    @Test("The vendored bundle hides through the app, with no style element in the page")
+    func vendoredBundleHidesThroughTheApp() throws {
+        // As published, the bundle hides in `style#autoconsent-prehide` and
+        // `style#autoconsent-css-rules`, elements of the page that tell any page watching its DOM
+        // that the setting is on, and which consent manager matched. The local change (README.md
+        // beside it) sends the CSS to the app instead; an update that drops it, or a new caller of
+        // `getStyleElement`, must fail here.
         let file = URL(filePath: #filePath).deletingLastPathComponent()
             .appending(path: "../../../../Browser/Resources/Autoconsent/autoconsent.playwright.js")
         let bundle = try String(contentsOf: file, encoding: .utf8)
-        #expect(!bundle.contains(#"getStyleElement("autoconsent-prehide")"#))
-        #expect(bundle.contains(#"sendContentMessage({ type: "wbPrehide", css:"#))
-        #expect(bundle.contains(#"sendContentMessage({ type: "wbUndoPrehide" })"#))
+        #expect(bundle.components(separatedBy: "getStyleElement(").count == 2, "only its definition")
+        for message in [
+            #"sendContentMessage({ type: "wbPrehide", css:"#, #"sendContentMessage({ type: "wbUndoPrehide" })"#,
+            #"sendContentMessage({ type: "wbHide", css:"#, #"sendContentMessage({ type: "wbStylesheet", css:"#,
+            #"sendContentMessage({ type: "wbUnhideAll" })"#,
+        ] {
+            #expect(bundle.contains(message))
+        }
     }
 
     @Test("An eval answers a boolean, and a throwing snippet counts as false")
@@ -159,54 +202,81 @@ import Testing
     }
 }
 
-/// The prehide hides a pop-up until it is answered, with sheets bound to the web view that go into the
-/// document open when they are added. It must end when autoconsent says, and never outlive its page: a sheet
-/// left in a page that goes into the back-forward cache comes back with it, and nothing takes it out then.
-@Suite struct CookieBannerPrehideTests {
+/// What the answerer hides goes into sheets bound to the web view, which go into the document open when they
+/// are added. The prehide must end when autoconsent says and never outlive its page: a sheet left in a page
+/// that goes into the back-forward cache comes back with it, and nothing takes it out then. The hiding of a
+/// cosmetic rule must last the page's life, the back-forward cache included, and no longer.
+@Suite struct CookieBannerSheetsTests {
     private let page = URL(string: "https://news.test/story")!
 
     @Test("Autoconsent's end takes out every sheet of the prehide, and only once")
     func end() {
-        var prehide = CookieBannerPrehide<Int>()
-        prehide.add(1)
-        prehide.add(2)
-        #expect(prehide.end() == [1, 2])
-        #expect(prehide.end() == [])
+        var sheets = CookieBannerSheets<Int>()
+        sheets.addPrehide(1)
+        sheets.addPrehide(2)
+        #expect(sheets.endPrehide() == [1, 2])
+        #expect(sheets.endPrehide() == [])
     }
 
-    @Test("Leaving the page takes its sheets out, and a late prehide of it is dropped until the next commits")
+    @Test("Leaving the page takes its prehide out, and a late prehide of it is dropped until the next commits")
     func leaving() {
-        var prehide = CookieBannerPrehide<Int>()
-        prehide.add(1)
-        #expect(prehide.willLoad(URL(string: "https://other.test/"), from: page) == [1])
+        var sheets = CookieBannerSheets<Int>()
+        sheets.addPrehide(1)
+        #expect(sheets.willLoad(URL(string: "https://other.test/"), from: page) == [1])
         // The old page's prehide, still on its way: it would land in the old document as it goes
         // into the cache, or in the next page.
-        #expect(!prehide.accepts)
-        #expect(prehide.didCommit() == [])
-        #expect(prehide.accepts)
-        prehide.add(2)
-        #expect(prehide.didCommit() == [2])
+        #expect(!sheets.acceptsPrehide)
+        #expect(sheets.didCommit() == [])
+        #expect(sheets.acceptsPrehide)
+        sheets.addPrehide(2)
+        #expect(sheets.didCommit() == [2])
     }
 
     @Test("A move to a fragment keeps the document and its prehide; a reload or another page does not")
     func sameDocument() {
-        var prehide = CookieBannerPrehide<Int>()
-        prehide.add(1)
-        #expect(prehide.willLoad(URL(string: "https://news.test/story#comments"), from: page) == [])
-        #expect(prehide.accepts)
+        var sheets = CookieBannerSheets<Int>()
+        sheets.addPrehide(1)
+        #expect(sheets.willLoad(URL(string: "https://news.test/story#comments"), from: page) == [])
+        #expect(sheets.acceptsPrehide)
         // A reload is a new document.
-        #expect(prehide.willLoad(page, from: page) == [1])
-        var other = CookieBannerPrehide<Int>()
-        other.add(1)
+        #expect(sheets.willLoad(page, from: page) == [1])
+        var other = CookieBannerSheets<Int>()
+        other.addPrehide(1)
         #expect(other.willLoad(URL(string: "https://news.test/other#a"), from: page) == [1])
+    }
+
+    @Test("A cosmetic rule's hiding stays while the page is left, for the cache, and goes at the next commit")
+    func hidingLastsThePage() {
+        var sheets = CookieBannerSheets<Int>()
+        #expect(sheets.takesHiding(key: "#banner") == true)
+        sheets.addHiding(1)
+        sheets.addPrehide(2)
+        // The end of the prehide is not the end of the hiding.
+        #expect(sheets.endPrehide() == [2])
+        #expect(sheets.willLoad(URL(string: "https://other.test/"), from: page) == [])
+        #expect(sheets.didCommit() == [1])
+        // The next document starts afresh: the same rule goes in again there.
+        #expect(sheets.takesHiding(key: "#banner") == true)
+    }
+
+    @Test("A hiding rule goes in once per document, and autoconsent's undo takes them all out")
+    func hidingOnce() {
+        var sheets = CookieBannerSheets<Int>()
+        #expect(sheets.takesHiding(key: "unlock") == true)
+        sheets.addHiding(1)
+        #expect(sheets.takesHiding(key: "unlock") == false)
+        #expect(sheets.takesHiding(key: "#other") == true)
+        sheets.addHiding(2)
+        #expect(sheets.endHiding() == [1, 2])
+        #expect(sheets.takesHiding(key: "unlock") == true)
     }
 
     @Test("Each sheet has an address of its own, as WebKit takes a sheet out of a document by its address")
     func addresses() {
-        var prehide = CookieBannerPrehide<Int>()
-        let first = prehide.nextBaseURL()
+        var sheets = CookieBannerSheets<Int>()
+        let first = sheets.nextBaseURL()
         #expect(first != nil)
-        #expect(first != prehide.nextBaseURL())
+        #expect(first != sheets.nextBaseURL())
     }
 }
 
