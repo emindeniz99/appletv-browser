@@ -1,6 +1,6 @@
 # The page can read and rewrite the Reader view, and what Read Aloud speaks
 
-Status: open
+Status: fixed (f0541718)
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
