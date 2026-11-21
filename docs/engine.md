@@ -79,10 +79,12 @@ Only a class that passes adopts its protocol.
   [PDFs](#pdfs)), `WKWebView`'s `_countStringMatches:options:maxCount:` and
   `_hideFindUI` (Find on Page rings the current match but draws no other,
   [Find on Page](#find-on-page)), `_WKUserStyleSheet` and the controller's
-  `_addUserStyleSheet:` and `_removeAllUserStyleSheets` (the sites' hidden
-  elements and CSS and the block lists' CSS rules do not apply, rather than
-  going into the page's DOM, and Dark Pages inverts pages;
-  `-WBTestNoUserStyleSheets YES` acts so).
+  `_addUserStyleSheet:` and `_removeAllUserStyleSheets` (no site rules, no
+  Dark Pages colour filter, no extension CSS, no block-list CSS rules,
+  rather than any of them going into the page's DOM;
+  `-WBTestNoUserStyleSheets YES` acts so), the controller's
+  `_removeUserStyleSheet:` (the style sheets are put back whole, and
+  extensions' `insertCSS` fails, [Extensions' CSS](#extensions-css)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -3687,8 +3689,9 @@ own world. Settings changes reach pages from their next load
 The user's site CSS and hidden elements are not a script: every web view
 holds them as WebKit user style sheets, which are in no element of the
 page, and a change reaches its open pages at once
-([Hide an Element](#hide-an-element)). Nor are the block lists' CSS rules
-([Advanced rules](#advanced-rules)).
+([Hide an Element](#hide-an-element)). Extensions' CSS is not a script
+either ([Extensions' CSS](#extensions-css)), nor are the block lists' CSS
+rules ([Advanced rules](#advanced-rules)).
 
 ### Userscripts
 
@@ -4031,13 +4034,13 @@ the same extension installs over it, and it has no Check for Update.
   (`__MSG_name__`, placeholders, the user's first language then the
   default), `permissions` and `host_permissions`.
 - **Content scripts.** The shim goes first in the extension's world, then
-  each entry's CSS (a style element at document start) and each file as its
-  own user script. A file starts with a guard that throws in a frame the
-  entry does not cover, so its top-level declarations keep their meaning (a
-  leading `"use strict"` stays first). `document_idle` runs at document end.
-  `match_about_blank` is ignored. Scripts registered with
+  each file as its own user script. A file starts with a guard that throws
+  in a frame the entry does not cover, so its top-level declarations keep
+  their meaning (a leading `"use strict"` stays first). `document_idle` runs
+  at document end. `match_about_blank` is ignored. Scripts registered with
   `scripting.registerContentScripts` (below) follow the manifest's, the same
-  way.
+  way. An entry's CSS is no script but a WebKit user style sheet, as in
+  Safari ([Extensions' CSS](#extensions-css)).
 - **The shim** (`ExtensionRuntime.shim`), on `chrome` (and `browser` for a
   Firefox build): `runtime.id`, `getURL`, `getManifest` (its `__MSG_`
   values filled in, as Chrome and Firefox do), `sendMessage` (to the
@@ -4099,8 +4102,8 @@ the same extension installs over it, and it has no Check for Update.
   so it reaches pages the manifest's scripts do not cover and tabs open
   before the install (Dark Reader's case); `world: "MAIN"` runs it in the
   page's, without API, and a promise there answers null. CSS goes in as a
-  constructed style sheet (a page's `style-src` cannot refuse it), one per
-  text, which `removeCSS` takes away. `registerContentScripts`,
+  WebKit user style sheet ([Extensions' CSS](#extensions-css)).
+  `registerContentScripts`,
   `getRegisteredContentScripts`, `updateContentScripts` and
   `unregisterContentScripts` keep Chrome's checks (a duplicate id, an id
   starting with `_`, no `matches`, a file the extension lacks: the call
@@ -4332,6 +4335,82 @@ lives in Caches, so a Caches purge leaves it reading Needs Reinstalling.
 
 How 22 popular extensions run, measured before and after that round:
 [`extension-compat.md`](extension-compat.md).
+
+### Extensions' CSS
+
+An extension's CSS is a WebKit user style sheet (`_WKUserStyleSheet`, as the
+sites' rules are; `ExtensionStyleSheets`, `ExtensionStyles`): in no element
+of the page, in neither `document.styleSheets` nor `adoptedStyleSheets`, so
+the page can neither read the rules, which would tell it which extensions
+are installed, nor drop them. Safari gives its own extensions' `insertCSS`
+the same sheets; Chrome puts inserted CSS into the document's style engine,
+out of the page's reach. Before 2026-11-21 `insertCSS` adopted a
+constructed sheet and a content script's CSS was a `style` element, and the
+page read and removed both
+(docs/bugs/2026-11-16-extension-css-in-adopted-sheets.md has the
+comparison; Safari's and Chrome's code:
+[`research/2026-11-21-insertcss-in-safari-and-chrome.md`](research/2026-11-21-insertcss-in-safari-and-chrome.md)).
+
+- **`insertCSS` and `removeCSS`.** One sheet per call (per file with
+  `files`), made for the tab's web view (`forWKWebView:`): WebKit puts it
+  into the documents the tab shows at that moment and into no later one.
+  `origin: "USER"` (MV2 `cssOrigin: "user"`) puts it at the user level,
+  where the page's own `!important`, inline included, cannot override it;
+  the default is the author level, as in Chrome. `removeCSS` takes out the
+  last sheet the same extension inserted with the same CSS or file, origin
+  and frames, and nothing else; it needs no access to the page, as in
+  Safari. Each sheet has an address of its own under the extension
+  (`wbext://<id>/<file>#wb-css-<n>`), since WebKit takes a sheet out of a
+  document by its address; a relative `url()` in it therefore names a file
+  of the extension, as in Safari, where Chrome resolves one in `css`
+  against the page. A tab holds 1,000 at most.
+- **Frames.** The top frame (the default, frame 0 or its document id) or
+  every frame open at the call (`allFrames`; a frame added later gets
+  nothing, as in Chrome). No WebKit sheet reaches one subframe alone, and a
+  sheet for every frame ignores match patterns (measured: a frame of
+  another host got it), so: `frameIds` or `documentIds` naming a subframe
+  fail with "Cannot insert CSS into frame N: this browser puts an
+  extension's CSS only into a tab's top frame or all its frames." and
+  insert nothing (Safari styles the top frame instead, Chrome that frame);
+  `allFrames` from an extension that does not reach every site
+  (`<all_urls>`, `*://*/*`, or `http://*/*` with `https://*/*`) styles the
+  top frame only, so no frame on a host it may not reach gets the CSS. Both
+  go to the diagnostics log once per extension and launch.
+- **Lifetime.** A new document in the tab takes the tab's inserted sheets
+  out (`ExtensionHost.pageCommitted`), as Safari does and as Chrome's
+  inserted CSS ends with its document; a call that waited while the tab
+  committed fails ("The tab showed another page before the CSS went in.").
+  Back and Forward behave as in Safari (measured in the simulator,
+  [`research/2026-11-21-extension-css-probe`](research/2026-11-21-extension-css-probe/)):
+  a page of the same site restored from the back-forward cache keeps its
+  CSS; one of another site comes back without it, as the removal reaches it
+  in its own process. wBlock inserts its CSS again on `pageshow` for this,
+  and any extension can. Turning an extension off, off in private tabs, or
+  removing it takes its sheets out of the tabs at once.
+- **Content scripts' `css`.** One sheet per file at the author level, with
+  WebKit's match patterns for the entry's `matches` and `exclude_matches`
+  (`<all_urls>` becomes `*://*/*`), for the top frame or, with
+  `all_frames`, every frame. Every web view holds the sheets of every
+  extension that runs in it (a private one only those on in private tabs),
+  and WebKit gives each to the documents its patterns match, from their
+  start, as with the site rules. A change (an install, a switch,
+  `registerContentScripts`) reaches open pages at once, where Chrome waits
+  for the next load. WebKit matches a pattern against the path without the
+  query and refuses `<all_urls>` and a port (measured). Where its patterns
+  would reach more than the entry's (a pattern that does not end in `*`, a
+  query or a port, an exclusion with a `*` before its end, `include_globs`
+  or `exclude_globs`), the entry's CSS goes into the top frame when its
+  document commits, if the entry's own matcher takes the address, and no
+  frame gets it (logged once). That CSS can show a moment after the page
+  starts.
+- **Without the private API.** Without `_WKUserStyleSheet` or the
+  controller's `_addUserStyleSheet:`, no extension CSS applies. Without
+  `_removeUserStyleSheet:` alone, content scripts' CSS that WebKit's
+  patterns hold still applies, `insertCSS` fails with "insertCSS is not
+  supported by this browser." and the CSS that goes in at commit goes
+  nowhere, since a sheet WebKit cannot take out would stay in the page; the
+  other sheets are put back whole on each change. Extensions' CSS never
+  goes back into the page's DOM.
 
 ### Hide an Element
 

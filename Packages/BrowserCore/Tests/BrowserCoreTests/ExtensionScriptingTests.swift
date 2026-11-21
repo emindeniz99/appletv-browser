@@ -407,6 +407,25 @@ import Testing
         #expect(context.objectForKeyedSubscript("got").toString() == "A|B")
     }
 
+    /// uBlock Origin Lite and wBlock insert their cosmetic CSS with `origin: 'USER'` so a page's own
+    /// `!important` cannot show what it hides: the shim must hand the origin to the app, or every
+    /// sheet would go in at the author level.
+    @Test("insertCSS hands MV3's origin and MV2's cssOrigin to the app")
+    func cssOrigin() throws {
+        let (context, posted) = try shim(background: true)
+        context.evaluateScript(
+            """
+            chrome.scripting.insertCSS({ target: { tabId: 3 }, css: 'a{}', origin: 'USER' });
+            chrome.tabs.insertCSS(5, { code: 'b{}', cssOrigin: 'user' });
+            chrome.scripting.removeCSS({ target: { tabId: 3 }, css: 'a{}' });
+            """)
+        let calls = api(posted).compactMap { $0.args as? [String: Any] }
+        #expect(calls.count == 3)
+        #expect(calls.first?["origin"] as? String == "USER")
+        #expect(calls.dropFirst().first?["cssOrigin"] as? String == "user")
+        #expect(calls.last?["origin"] == nil, "no origin given: the app takes Chrome's default, author")
+    }
+
     @Test("contextMenus.create answers its id at once; a press fires onClicked and the item's own onclick")
     func menus() throws {
         let (context, posted) = try shim(background: true)

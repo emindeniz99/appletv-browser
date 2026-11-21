@@ -102,6 +102,8 @@ final class BrowserWebView: UIView {
     private var pageScripts: [PageScript] = []
     /// The style sheets WebKit applies to this view's pages (`PageAddOns.styleSheets`).
     private var styleSheets: [PageStyleSheet] = []
+    /// WebKit's objects for them, to remove one by one (`WebKitUserStyleSheets`).
+    private var addedStyleSheets: [WebKitUserStyleSheet] = []
     /// The block lists' CSS for the hosts of this view's last pages, as user style sheets.
     private var advancedStyleSheets = AdvancedStyleSheets()
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
@@ -686,10 +688,12 @@ final class BrowserWebView: UIView {
     /// Gives WebKit the sites' hidden elements and CSS as user style sheets (`PageStyleSheet`):
     /// every site's at once, each gated by WebKit to its own site's documents, so they do not
     /// follow navigations; and the block lists' CSS for the hosts of this view's last pages
-    /// (`AdvancedStyleSheets`). A change reaches the pages open in this view at once. WebKit has no
-    /// way to remove one sheet of ours alone, so all go and the new set comes in, in one turn
-    /// of the run loop (no page draws in between). Without the private API the rules do not
-    /// apply: in the page's DOM the page would read and remove them.
+    /// (`AdvancedStyleSheets`). A change reaches the pages open in this view at once: the old set
+    /// goes and the new one comes in, in one turn of the run loop (no page draws in between). Each
+    /// goes by itself where WebKit can remove one sheet, so the extensions' inserted sheets stay
+    /// (`insertDocumentStyleSheet`); `_removeAllUserStyleSheets` would leave those in the page where
+    /// nothing could remove them, and is the way only on a WebKit that inserts none. Without the
+    /// private API the rules do not apply: in the page's DOM the page would read and remove them.
     private func applyStyleSheets() {
         let wanted =
             PageAddOns.styleSheets(isPrivate: isPrivate) + (Self.filtersColors ? DarkPagesStyle.styleSheets : [])
@@ -697,15 +701,43 @@ final class BrowserWebView: UIView {
         guard wanted != styleSheets, let sheetClass = WebKitRuntime.userStyleSheet,
             let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
         else { return }
-        controller.removeAllUserStyleSheets()
-        for sheet in wanted {
-            controller.addUserStyleSheet(
-                sheetClass.init(
-                    source: sheet.source, webView: nil, forMainFrameOnly: true,
-                    includeMatchPatternStrings: sheet.patterns, excludeMatchPatternStrings: nil, baseURL: nil,
-                    level: sheet.level.rawValue, contentWorld: nil))
+        if WebKitRuntime.canRemoveUserStyleSheet, let removal = controller as? WebKitUserStyleSheetRemoval {
+            for sheet in addedStyleSheets { removal.removeUserStyleSheet(sheet) }
+        } else {
+            controller.removeAllUserStyleSheets()
+        }
+        addedStyleSheets = wanted.map { sheet in
+            let made = sheetClass.init(
+                source: sheet.source, webView: nil, forMainFrameOnly: sheet.mainFrameOnly,
+                includeMatchPatternStrings: sheet.patterns,
+                excludeMatchPatternStrings: sheet.excludePatterns.isEmpty ? nil : sheet.excludePatterns, baseURL: nil,
+                level: sheet.level.rawValue, contentWorld: nil)
+            controller.addUserStyleSheet(made)
+            return made
         }
         styleSheets = wanted
+    }
+
+    /// Gives WebKit `sheet` for the documents this view shows now and for no later one (a sheet
+    /// made for this web view): an extension's `insertCSS` (`ExtensionStyles`). Its top frame, or
+    /// every frame when `sheet.mainFrameOnly` is false; WebKit ignores patterns on such a sheet.
+    /// `baseURL` must be the sheet's own: WebKit takes a sheet out of a document by its address.
+    /// Nil on a WebKit that cannot remove one user style sheet: nothing could take this one out.
+    func insertDocumentStyleSheet(_ sheet: PageStyleSheet, baseURL: URL?) -> WebKitUserStyleSheet? {
+        guard WebKitRuntime.canRemoveUserStyleSheet, let sheetClass = WebKitRuntime.userStyleSheet,
+            let controller = (userContentController as AnyObject) as? WebKitUserStyleSheets
+        else { return nil }
+        let made = sheetClass.init(
+            source: sheet.source, webView: engine as AnyObject, forMainFrameOnly: sheet.mainFrameOnly,
+            includeMatchPatternStrings: nil, excludeMatchPatternStrings: nil, baseURL: baseURL,
+            level: sheet.level.rawValue, contentWorld: nil)
+        controller.addUserStyleSheet(made)
+        return made
+    }
+
+    /// Takes a sheet `insertDocumentStyleSheet` gave out of WebKit and out of the documents that hold it.
+    func removeDocumentStyleSheet(_ sheet: WebKitUserStyleSheet) {
+        ((userContentController as AnyObject) as? WebKitUserStyleSheetRemoval)?.removeUserStyleSheet(sheet)
     }
 
     private func attachRuleLists() {

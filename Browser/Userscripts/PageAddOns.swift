@@ -6,8 +6,9 @@
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
 //  advanced rules, the reading choices, userscripts, extensions' content scripts and Let Clicks
 //  Through. Each names its world; none ever runs in a world other than the one it names. The
-//  user's site CSS and hidden elements, and the block lists' CSS, are no script: WebKit applies
-//  them as user style sheets, out of the page's DOM (`styleSheets`, `advancedCSS`).
+//  user's site CSS and hidden elements, extensions' CSS and the block lists' CSS are no script:
+//  WebKit applies them as user style sheets, out of the page's DOM (`styleSheets`,
+//  `ExtensionStyles`, `advancedCSS`).
 //
 
 import BrowserCore
@@ -63,9 +64,11 @@ enum PageAddOns {
     }
 
     /// Every site's hidden elements and CSS as style sheets for a web view's pages (normal or
-    /// private), each gated by WebKit to its own site (`SiteStyleRules.styleSheets`).
+    /// private), each gated by WebKit to its own site (`SiteStyleRules.styleSheets`), then the
+    /// extensions' content-script CSS, gated by their patterns (`ExtensionLibrary.styleSheets`).
     static func styleSheets(isPrivate: Bool) -> [PageStyleSheet] {
         SiteStyleRules.styleSheets(PrivateSession.choices.allRules(saved: siteRules, isPrivate: isPrivate))
+            + ExtensionLibrary.shared.styleSheets(isPrivate: isPrivate)
     }
 
     /// The block lists' CSS rules for a main-frame load of `page` (none while blocking is off for

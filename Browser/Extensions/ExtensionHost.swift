@@ -43,6 +43,7 @@ enum ExtensionHost {
     static func pageCommitted(_ view: BrowserWebView) {
         guard let tab = ExtensionTabs.existingID(for: view) else { return }
         framesGone(inTab: tab)
+        ExtensionStyles.pageCommitted(view, tab: tab)
         for id in activeTabGrants.keys { activeTabGrants[id]?.remove(tab) }
         tabEvent(view, tab: tab, committed: true)
     }
@@ -56,6 +57,7 @@ enum ExtensionHost {
     /// The tab's web view went away.
     static func tabClosed(_ tab: Int) {
         framesGone(inTab: tab)
+        ExtensionStyles.tabClosed(tab)
         ExtensionTabs.remove(tab)
         sendEvent("tabs.onRemoved", isPrivate: nil) { _ in [tab, ["windowId": 1, "isWindowClosing": false]] }
     }

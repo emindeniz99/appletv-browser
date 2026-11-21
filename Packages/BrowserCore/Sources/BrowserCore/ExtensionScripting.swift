@@ -5,7 +5,8 @@
 //  `chrome.scripting` and MV2's `tabs.executeScript`/`insertCSS`/`removeCSS`: what one call asks
 //  to inject and where, the scripts the app runs in the tab for it, and the content scripts an
 //  extension registers at run time (`registerContentScripts` and the rest), kept with its other
-//  state. Rules in docs/engine.md (Extensions).
+//  state. CSS is no script: it goes in as a user style sheet (`ExtensionStyleSheets`). Rules in
+//  docs/engine.md (Extensions).
 //
 
 import Foundation
@@ -48,6 +49,9 @@ public enum ExtensionScripting {
         public var source: Source
         /// `world: "MAIN"`: the page's own world, with no extension API.
         public var mainWorld: Bool
+        /// Where `insertCSS` puts its sheet in the cascade: MV3 `origin` (`AUTHOR`, `USER`) or MV2
+        /// `cssOrigin` (`author`, `user`); author when left out, as in Chrome.
+        public var level: PageStyleSheet.Level = .author
 
         /// Reads the shim's JSON for `action`.
         public static func parse(action name: String, json: String) -> Result<Injection, Failure> {
@@ -84,11 +88,19 @@ public enum ExtensionScripting {
                 default: return .failure(Failure("Exactly one of 'css' and 'files' must be specified."))
                 }
             }
+            var level = PageStyleSheet.Level.author
+            if let origin = object["origin"] as? String ?? object["cssOrigin"] as? String {
+                switch origin.lowercased() {
+                case "author": level = .author
+                case "user": level = .user
+                default: return .failure(Failure("Invalid origin '\(origin)': it must be one of AUTHOR, USER."))
+                }
+            }
             return .success(
                 Injection(
                     action: action, tabId: (object["tabId"] as? NSNumber)?.intValue, frameIds: ints("frameIds"),
                     documentIds: strings("documentIds"), allFrames: object["allFrames"] as? Bool ?? false,
-                    source: source, mainWorld: (object["world"] as? String)?.uppercased() == "MAIN"))
+                    source: source, mainWorld: (object["world"] as? String)?.uppercased() == "MAIN", level: level))
         }
     }
 
@@ -114,33 +126,6 @@ public enum ExtensionScripting {
             return JSON.stringify({ v: null });
           }
           try { return JSON.stringify({ v: result === undefined ? null : result }); } catch (e) { return JSON.stringify({ v: null }); }
-        })();
-        """
-    }
-
-    /// Adds (or, with `remove`, takes away) a style sheet of `css` in the frame. A constructed
-    /// sheet, so a page's `style-src` cannot refuse it; the same text twice is one sheet, and
-    /// removing takes away the sheet that text added, as Chrome's `removeCSS` does. Answers
-    /// `added`, `present`, `removed` or `none`.
-    public static func styleScript(_ css: String, remove: Bool) -> String {
-        """
-        (function () {
-          var store = window.__wbExtCSS || (window.__wbExtCSS = new Map());
-          var key = \(JavaScript.stringLiteral(css));
-          var doc = document;
-          if (\(remove)) {
-            var sheet = store.get(key);
-            if (!sheet) { return 'none'; }
-            store.delete(key);
-            doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(function (s) { return s !== sheet; });
-            return 'removed';
-          }
-          if (store.has(key)) { return 'present'; }
-          var added = new CSSStyleSheet();
-          added.replaceSync(key);
-          doc.adoptedStyleSheets = doc.adoptedStyleSheets.concat([added]);
-          store.set(key, added);
-          return 'added';
         })();
         """
     }
@@ -222,7 +207,8 @@ public struct RegisteredContentScript: Codable, Equatable, Sendable {
                 matches: matches, excludeMatches: excludeMatches, includeGlobs: [], excludeGlobs: []),
             js: js, css: css,
             runAt: runAt == "document_start" ? .documentStart : runAt == "document_end" ? .documentEnd : .documentIdle,
-            allFrames: allFrames, mainWorld: world.uppercased() == "MAIN")
+            allFrames: allFrames, mainWorld: world.uppercased() == "MAIN",
+            stylePatterns: ExtensionStyleSheets.patterns(matches: matches, excludeMatches: excludeMatches))
     }
 
     /// As a manifest entry that runs only within `hosts`, the host patterns the extension holds:
