@@ -91,39 +91,59 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-11-21, night), one agent and one branch each, from the
-owner's answers of the same evening:
+Running (2026-11-22): **Answer Cookie Banners out of the page**
+(`fix/cookie-prehide-user-sheet`,
+[`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)):
+the prehide as a style sheet bound to the page open at that moment, in
+place of `style#autoconsent-prehide`, and `style#autoconsent-css-rules`
+the same way.
 
-- **The bootstrap's names out of the page**
-  (`fix/bootstrap-names-hidden`,
-  [`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)).
-- **Answer Cookie Banners' prehide out of the page**
-  (`fix/cookie-prehide-user-sheet`,
-  [`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)):
-  a user style sheet in place of the `style` element.
-- **The gate's e2e under rising load** (`fix/gate-e2e-load-during`,
-  [`e2e-load-rises-during-run`](bugs/2026-11-21-e2e-load-rises-during-run.md)),
-  and a look for any failed run of
-  [`e2e-quick-agent-access-no-answer`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md).
-- **The rule guard asks before it stops a rule** (`feat/rule-guard-asks`):
-  the owner chose the runner-up of
-  [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md),
-  so a site that fakes a broken page is not overlooked in silence.
-- **SafariConverterLib 4.3.2 now** (`chore/safariconverterlib-4.3.2`): the
-  owner approved a security exception to the seven-day rule for this one
-  version (GHSA-m8p4-xghg-8g4c; it would have cleared on 2026-11-26).
-- **Names and icons proposed** (`docs/name-and-icon`): about five names,
-  checked for clashes, and three icon concepts; the owner picks.
-- **The translation plan** (`docs/translation-plan`): the owner chose
-  Bergamot in a web view, translating as you read, with a few-day trial of
-  Bergamot as native code beside it. The plan comes now, the build later.
-- **The two possible picker holes checked locally** (`docs/picker-holes-check`):
-  uBlock Origin Lite's unescaped attribute values and Adblock Plus's `$`
-  in an address. Nothing is sent; any report waits for the owner to read
-  it.
+Stopped: the local check of the two possible picker holes (uBlock Origin
+Lite, Adblock Plus) was ended by the model's safety filter on 2026-11-21
+before it wrote anything. Not retried; the owner decides whether to drop
+it.
 
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
+
+- **The rule guard asks before it turns a rule off** (`f7f65ff`, the
+  owner's choice of the runner-up in
+  [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md)):
+  "A block list rule may be breaking <site>", with Turn Off on This Site
+  (kept for good, like Pause Blocking, until the list changes the rule or
+  Reset This Site) and Keep Blocking (focus first, and Menu; the site is
+  not asked again until the app quits). It waits while anything covers the
+  page. TV check: device checklist 77, rewritten.
+- **No start script in the page's world** (`2f352eb`,
+  [`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)):
+  a page's windows go through WebKit's own `createWebViewWith`, with
+  `javaScriptCanOpenWindowsAutomatically` on so a window without a click
+  reaches the pop-up rule; the change notifier runs in the client world;
+  the unused focus style is gone. A page still finds the video bridge's
+  names ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md),
+  open). TV check: device checklist 26.
+- **SafariConverterLib 4.3.2** (`1f8fad5`), early under the owner's
+  security exception: the CSS check now decodes escapes and refuses
+  `url(`, `image-set(`, `-webkit-image-set(` and `@import`. Our default
+  lists convert the same. The update script no longer drops our five
+  local patches ([audit](audits/2026-11-07-safariconverterlib.md)).
+- **The gate's e2e watches the load while it runs** (`8d903d0`,
+  [`e2e-load-rises-during-run`](bugs/2026-11-21-e2e-load-rises-during-run.md)):
+  a failure on a busy Mac gets a second run on a new, slim simulator, and
+  a pass on a busy Mac says so
+  ([`e2e-refusal-checks-pass-under-load`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md),
+  open). First real runs: `2f352eb` (load up to 37, "passed on a busy
+  Mac") and `f7f65ff` (under 20 throughout).
+- **Names and icons proposed** (`19ace0d`,
+  [`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)):
+  Tenfoot, Divan, Seyran, Sofa, Fenestra, and three icons; the agent's pick
+  is Tenfoot with the sofa icon. Whatever the name, the App Store cannot
+  take the app (WebKit is not public on tvOS).
+- **The translation plan** (`475a789`,
+  [`design/2026-11-21-page-translation-plan.md`](design/2026-11-21-page-translation-plan.md)):
+  about 13 days for Bergamot in a web view (M1 to M3) and a native trial of
+  at most 4 days beside it, with go/no-go numbers; six questions for the
+  owner. Built later, by the owner's choice.
 
 - **The block lists' cosmetic CSS out of the page's reach** (`745b041`,
   [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
@@ -296,9 +316,12 @@ of the stand-in
 ([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
-The other open bugs are in `mise run bugs -- --open` (11 in all on
-2026-11-21), among them the first Select lost after a held menu, held
-Play/Pause over media, and Control Center showing nothing for a page's audio.
+The other open bugs are in `mise run bugs -- --open` (12 in all on
+2026-11-22), among them the first Select lost after a held menu, held
+Play/Pause over media, Control Center showing nothing for a page's audio,
+and the native player's watchdog test that loses the page's reports under
+load
+([`player-watchdog-page-stops-reporting`](bugs/2026-11-22-player-watchdog-page-stops-reporting.md)).
 
 Decided by the owner on 2026-11-21: Home mode keeps the `.local` name
 as an accepted home-network risk
@@ -312,11 +335,14 @@ Waiting on the owner:
    ([`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)),
    then the rename, the README text and a last full check (Before the
    repository goes public).
-2. Whether to send a report for either picker hole, once the check
-   (running) shows it is real and the owner has read the draft.
-3. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
-   5d (the lists' CSS), 76 (Find on Page's overlay), 77 (the rule guard
-   after the update) and 78 (extensions' CSS), a
+2. Whether to drop the picker-hole check the safety filter stopped, or run
+   it again once the account is in Anthropic's Cyber Verification Program.
+3. The translation plan's six questions (Translate Into, how it starts,
+   later pages, other languages, native if it passes, the menu row), each
+   with the plan's pick; no hurry, the build comes later.
+4. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
+   5d (the lists' CSS), 26 (a page's windows), 76 (Find on Page's
+   overlay), 77 (the rule guard's question) and 78 (extensions' CSS), a
    look at Reader with smart focus on one of its links, and the first open
    of `29ae3bc` or later, which moves the stored settings to format 4.
 
