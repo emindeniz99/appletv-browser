@@ -820,11 +820,11 @@ string methods the search calls
 search also leaves nothing in the page
 (docs/bugs/2026-11-16-find-on-page-shows-query.md):
 
-- The matches are ranges kept in the client world. WebKit draws them in its
-  find yellow, a marker in the page's rendering, not an element, a
-  selection or a custom highlight (`CSS.highlights`), all of which the
-  page's scripts can read. The ring on the current match is a view of the
-  browser over the page.
+- The matches are ranges kept in the client world. WebKit shows them with
+  its find overlay, a layer over the page that dims it and leaves the
+  matches clear: not an element, a selection or a custom highlight
+  (`CSS.highlights`), all of which the page's scripts can read. The ring
+  on the current match is a view of the browser over the page.
 - No style and no padding go into the page while the bar is open.
 - **Left:** a step scrolls the page, and its own scrolling boxes, to the
   match, and the page can read where it was scrolled to, as with Find in

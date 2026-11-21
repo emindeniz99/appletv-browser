@@ -42,13 +42,16 @@ struct PageFindTests {
         #expect(PageFind.Match(json: nil) == nil)
     }
 
-    @Test func webKitHighlightsWhatTheBarCountsWithoutSelectingIt() {
-        // Case-insensitive, as the client world's search, so WebKit draws the matches the bar
-        // counts; the highlight option draws them. Nothing that would make WebKit select a match:
-        // that is `_findString:`, which the browser never calls, since the page reads a selection.
-        #expect(PageFind.highlightOptions & 1 != 0)
-        #expect(PageFind.highlightOptions & 128 != 0)
-        #expect(PageFind.highlightOptions == 129)
+    @Test func webKitShowsWhatTheBarCountsInThePagesOwnColours() {
+        // Case-insensitive, as the client world's search, so WebKit shows the matches the bar
+        // counts. The overlay (32) leaves each match in the page's own colours; the highlight
+        // (128) would put yellow under light text on a dark page or under Dark Pages (1.3:1).
+        // Nothing that would make WebKit select a match: that is `_findString:`, which the browser
+        // never calls, since the page reads a selection.
+        #expect(PageFind.overlayOptions & 1 != 0)
+        #expect(PageFind.overlayOptions & 32 != 0)
+        #expect(PageFind.overlayOptions & 128 == 0)
+        #expect(PageFind.overlayOptions == 33)
     }
 
     @Test func theBarGoesUpOnlyForAMatchItWouldCover() {

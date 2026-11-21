@@ -4479,7 +4479,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Find on Page's search: the client world keeps the matches (`PageScripts.find`) and WebKit
-    /// draws them (`BrowserWebView.markFindMatches`); the ring waits for the first step. Returns
+    /// shows them (`BrowserWebView.markFindMatches`); the ring waits for the first step. Returns
     /// how many there are.
     private func startFind(_ query: String, in tab: BrowserTab?) async -> Int {
         findRing.hide()
@@ -4538,7 +4538,7 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// The find bar closed: WebKit's highlight and the ring go, and the client world forgets the
+    /// The find bar closed: WebKit's overlay and the ring go, and the client world forgets the
     /// matches.
     private func endFind(in tab: BrowserTab?) {
         findTab = nil

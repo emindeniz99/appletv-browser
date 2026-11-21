@@ -3,10 +3,10 @@
 //  BrowserCore
 //
 //  Find on Page without writing into the page (docs/bugs/2026-11-16-find-on-page-shows-query.md):
-//  the browser's scripts keep the matches as ranges in WebKit's client world, WebKit draws every
-//  match in its own rendering (`_countStringMatches:options:maxCount:` with its highlight option),
-//  and the browser draws a ring over the current one. Nothing goes into the page's DOM, selection
-//  or custom highlights, where the page's scripts would read what the user looks for.
+//  the browser's scripts keep the matches as ranges in WebKit's client world, WebKit shows every
+//  match with its find overlay (`_countStringMatches:options:maxCount:`), and the browser draws a
+//  ring over the current one. Nothing goes into the page's DOM, selection or custom highlights,
+//  where the page's scripts would read what the user looks for.
 //
 
 import CoreGraphics
@@ -16,12 +16,15 @@ public enum PageFind {
     /// At most this many matches are kept and drawn.
     public static let maxMatches = 500
 
-    /// The `_WKFindOptions` for WebKit's highlight of every match: case-insensitive (1 << 0) and
-    /// show highlight (1 << 7), the yellow WebKit draws in the page's rendering. Never with
+    /// The `_WKFindOptions` WebKit shows every match with: case-insensitive (1 << 0) and show
+    /// overlay (1 << 5), a layer over the page that dims it and leaves each match clear, in the
+    /// page's own colours, with a white edge. Not show highlight (1 << 7): its yellow keeps the
+    /// text's colour, so light text on a dark page, or under Dark Pages' colour filter, came out
+    /// light on yellow at 1.3:1; inside the overlay's matches it read 16.3:1 under Dark Pages and
+    /// 18.9:1 on a light page (measured in the tvOS 27.2 simulator, 2026-11-21). Never with
     /// `_findString:options:maxCount:` or the public `findString:withConfiguration:`: both select
-    /// the match, and the page reads a selection with `getSelection()` (measured in the tvOS 27.2
-    /// simulator, 2026-11-21).
-    public static let highlightOptions: UInt = 1 << 0 | 1 << 7
+    /// the match, and the page reads a selection with `getSelection()`.
+    public static let overlayOptions: UInt = 1 << 0 | 1 << 5
 
     /// The current match, as the client world's scripts answer for it (`PageScripts.findStep`
     /// and `findRect`).

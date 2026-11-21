@@ -2009,14 +2009,16 @@ open the find bar (`FindBarView`). Nothing of a search goes into the page
   case-insensitive, inside one text node, rendered text only, at most 500.
   They stay there as ranges (`window.__wbFind` of that world). A WebKit
   without content worlds finds nothing.
-- **Every match** is drawn by WebKit: `_countStringMatches:options:maxCount:`
-  with case-insensitive and show-highlight (`PageFind.highlightOptions`)
-  puts WebKit's find yellow on them as a document marker, drawn in the
-  page's rendering, and `_hideFindUI` takes it off when the bar closes or
-  the words change (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`).
-  It marks the matches WebKit's own search finds, which can include one
-  split across elements (`wb<b>find</b>`) that the bar does not count. A
-  WebKit without the calls draws only the ring.
+- **Every match** is shown by WebKit: `_countStringMatches:options:maxCount:`
+  with case-insensitive and show-overlay (`PageFind.overlayOptions`) marks
+  them with document markers and draws WebKit's find overlay, a layer over
+  the page that dims it and leaves each match clear, in the page's own
+  colours, with a white edge. It follows scrolling and fixed elements.
+  `_hideFindUI` takes it off when the bar closes or the words change
+  (`BrowserWebView.markFindMatches`, `WebKitWebViewFind`). It shows the
+  matches WebKit's own search finds, which can include one split across
+  elements (`wb<b>find</b>`) that the bar does not count. A WebKit without
+  the calls shows only the ring.
 - **The current match** has the ring smart focus uses (`LinkRingView`, in
   the accent, `find.match`), a view of the browser over the page. A step
   (`PageScripts.findStep`) scrolls the page's own scrolling boxes around
@@ -2042,14 +2044,34 @@ custom highlights:
 | `findString:withConfiguration:completionHandler:` (public, iOS 14) | `getSelection()` reads the match: the words |
 | `_findString:options:maxCount:` with the overlay, indicator and highlight | the same selection; it draws WebKit's grey overlay, the yellow and the current match's indicator |
 | `CSS.highlights` set from the client world | the page's world lists the highlight and reads each range's text |
-| `_countStringMatches:options:maxCount:` with the highlight (chosen) | nothing |
+| `_countStringMatches:options:maxCount:` with the highlight | nothing |
+| `_countStringMatches:options:maxCount:` with the overlay (chosen) | nothing |
+
+The highlight was chosen first and dropped the same day: its yellow keeps
+the text's own colour, so on a dark page, or under Dark Pages' colour
+filter (which leaves the yellow bright and turns the text light), the
+match read light on yellow. Measured on `/find-watch` from the simulator's
+screen, text against its background inside a match:
+
+| | Light page | Dark Pages (colour filter) |
+| --- | --- | --- |
+| The old `mark` elements (black on `#ffd60a`, computed) | 14.9:1 | 14.9:1 |
+| WebKit's highlight | 14.6:1 (computed for the page's `#111` text) | 1.3:1 (white on `#ffe438`) |
+| WebKit's overlay (chosen) | 18.9:1; the rest of the page dimmed to 10.8:1 | 16.3:1; the rest dimmed to 9.6:1 |
+
+WebKit's find colour cannot be set: no option or preference names it,
+`::search-text` is not supported, and the web view already has the dark
+appearance (the page reads `prefers-color-scheme: dark`), with the same
+yellow; changing the appearance would change what the page reads. The
+colour filter cannot be told to leave the matched text dark either: CSS
+reaches elements, not WebKit's markers. Showing only the ring under Dark
+Pages would leave the other matches unmarked.
 
 tvOS 27.2's WebKit has no `findInteraction` (`UIFindInteraction` is
-missing) and no `UITextSearching` on its content view. `::search-text` is
-not supported, so a page cannot style WebKit's find yellow either. What is
-left for the page to see is the scroll: a step scrolls the page to the
-match, and from where it lands the page can tell which part of its text
-was found ([`privacy.md`](privacy.md#what-a-page-sees-of-find-on-page)).
+missing) and no `UITextSearching` on its content view. What is left for
+the page to see is the scroll: a step scrolls the page to the match, and
+from where it lands the page can tell which part of its text was found
+([`privacy.md`](privacy.md#what-a-page-sees-of-find-on-page)).
 
 ### Share
 
@@ -2353,11 +2375,10 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
 - **Left alone.** Reader (a root showing `wb-reader`) draws its own
   colours. Frames keep their colours, like pictures: only the main frame
   is darkened, as before. A dark logo drawn as a picture stays dark.
-- **Find on Page's yellow** is WebKit's marker ([Find on Page](#find-on-page)),
-  which the filter leaves bright while it turns the text on it light:
-  light text on yellow, harder to read than the black on yellow the
-  browser's own marks had until 2026-11-21. The current match also has the
-  ring.
+- **Find on Page** shows its matches with WebKit's find overlay
+  ([Find on Page](#find-on-page)), a layer over the page that the filter
+  does not reach: each match keeps the page's darkened colours, light text
+  on dark, inside a white edge.
 - **Without the filter** (a WebKit without the switch or user style
   sheets, or `-WBTestNoColorFilter`): the old inversion, from document
   start, in a `style` element of the page gated by the same attribute.

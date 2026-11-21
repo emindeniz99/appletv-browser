@@ -789,13 +789,14 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
 76. **Find on Page drawn by WebKit on the TV**
     ([engine](engine.md#find-on-page)). In a private tab, test page 12e
     (`/find-watch`): page menu > Find on Page, `wbfindsecret`, then Next
-    twice and Done. All three matches should carry WebKit's find yellow and
-    the current one the accent ring; the last, far down, moves the bar to
-    the top. Done takes both off. `/find-watch/state` on the Mac should
-    gain nothing after the search but `scroll`. No yellow at all means the
-    TV's WebKit lacks `_countStringMatches:options:maxCount:` (the
-    diagnostics log's `engine` line names it). Then once more with Dark
-    Pages on: note how the yellow looks under the colour filter.
+    twice and Done. The page should dim with all three matches left clear
+    in a white edge, and the current one in the accent ring; the last, far
+    down, moves the bar to the top. Done takes both off.
+    `/find-watch/state` on the Mac should gain nothing after the search but
+    `scroll`. No dimming at all means the TV's WebKit lacks
+    `_countStringMatches:options:maxCount:` (the diagnostics log's `engine`
+    line names it). Then once more with Dark Pages on: the matches should
+    read as light text on dark inside their edge.
 
 ## Results
 

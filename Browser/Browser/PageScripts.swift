@@ -1233,7 +1233,7 @@ enum PageScripts {
     /// Finds every match of `query` on the page and keeps them as ranges in the client world
     /// (`window.__wbFind`), the current one none yet. Returns the count. Nothing goes into the
     /// page: no element, no style, no selection, no custom highlight, all of which the page's
-    /// scripts can read (docs/bugs/2026-11-16-find-on-page-shows-query.md). WebKit draws the
+    /// scripts can read (docs/bugs/2026-11-16-find-on-page-shows-query.md). WebKit shows the
     /// matches (`BrowserWebView.markFindMatches`) and the browser rings the current one.
     /// This, `findCount`, `findStep`, `findRect` and `findClear` run in the client world only
     /// (`BrowserTab.evaluateClientWorld`): the query is what the user typed, and in the page's
