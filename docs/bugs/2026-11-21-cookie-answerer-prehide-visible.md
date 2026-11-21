@@ -1,6 +1,6 @@
 # A page can tell that Answer Cookie Banners is on
 
-Status: fixed (8dc5896c)
+Status: fixed (8dc5896c, 9d399e23)
 
 Found on 2026-11-21 by the agent fixing
 [`find-on-page-shows-query`](2026-11-16-find-on-page-shows-query.md): its
@@ -67,12 +67,43 @@ WebKit user style sheet the page cannot list
   (before the old page can go into the back-forward cache, where nothing
   would remove it), and on the next commit. A prehide that arrives while
   the page is being left, or from a host that is no longer the tab's, is
-  dropped (`CookieBannerPrehide` in BrowserCore).
+  dropped (`CookieBannerSheets` in BrowserCore).
 - Only the main frame prehides: a subframe's `init` answer has
   `enablePrehide: false`.
 
 `BrowserWebView.applyStyleSheets` is unchanged: the prehide is not one of
 its sources.
+
+## The cosmetic rules' element
+
+The same class, found while fixing the prehide: where a rule can only hide
+a pop-up, autoconsent's `hide` and `stylesheet` steps (and TrustArc's and
+Evidon's own code) write `style#autoconsent-css-rules` into the page and
+leave it there. It tells a page the setting is on, and its selectors name
+the consent manager that matched. Measured on the branch with the prehide
+fix (2026-11-22, `/cookie-prehide?kind=cosmetic`, a banner only the
+cc_banner rule knows): the element came 82 ms after the page's script
+started and stayed, with one sheet more.
+
+Fixed the same way (9d399e23): the local change sends the
+rules to the app as `wbHide`, `wbStylesheet` and `wbUnhideAll`, and the app
+puts each in a sheet bound to the web view, in the top document. The
+lifetime is the element's, not the prehide's: the sheets stay while the
+page is being left and come out when the next document commits. WebKit
+keeps such a sheet in a cached page of the same site and takes it out of
+one of another site
+([`2026-11-21-extension-css-probe`](../research/2026-11-21-extension-css-probe/results.log),
+steps 9 and 12), so the content script keeps what it sent and sends it
+again on `pageshow` with `persisted`. Measured: back from the server's
+other name the banner was still hidden; built without the re-send, it
+showed again (`restored display=block`). `hide` rules (all
+`!important`) sit at the user level; `stylesheet` rules at the author
+level, where the element was, as some of them set values without
+`!important`. Frames are no obstacle today: no frame rule in the set has a
+`hide` or `stylesheet` step (0 of 34, `CookieBannerRulesTests`), and the
+one built-in rule that runs in frames (Sourcepoint's) hides nothing; such a
+message from a subframe is dropped, as its sheet would land in the top
+document.
 
 ## Compared
 
@@ -113,7 +144,15 @@ comparison only (`there STYLE#autoconsent-prehide`, `gone
 STYLE#autoconsent-prehide`, 3 sheets at most against 2); with the fix it
 passes. `testWithoutUserStyleSheetsTheCookieBannerPrehideStaysOutOfThePage`
 checks that a WebKit without user style sheets gets no prehide and nothing
-in the page instead. `CookieBannerPrehideTests` and
-`CookieBannerMessageTests` (BrowserCore) cover when the sheets come out,
-that only a main frame prehides, and that the vendored bundle carries the
-change. The Find on Page test runs with the setting on again.
+in the page instead. `testThePageCannotSeeHowACookieBannerIsHidden` does
+the same on `?kind=cosmetic`, and `testAHiddenCookieBannerStaysHiddenAfterBack`
+leaves that page for the server's other name and comes back through the
+back-forward cache: the banner is still hidden. Both failed on the branch
+before the second commit (`there STYLE#autoconsent-css-rules`, 2 sheets at
+most against 1). Every one of these tests also fails when any style
+element the page sees has an id with `autoconsent` in it.
+`CookieBannerSheetsTests`, `CookieBannerMessageTests` and
+`CookieBannerRulesTests` (BrowserCore) cover when the sheets come out, that
+only a main frame prehides, that the vendored bundle calls
+`getStyleElement` nowhere, and that no frame rule hides. The Find on Page
+test runs with the setting on again.
