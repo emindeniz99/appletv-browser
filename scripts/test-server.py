@@ -1807,30 +1807,53 @@ def cookie_banner(handler, query):
 
 @route("/cookie-prehide")
 def cookie_prehide(handler, query):
-    # A OneTrust-style banner (autoconsent's Onetrust rule knows its ids) and the dark filter that
-    # rule prehides too, for docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md. The page
-    # watches its DOM and document.styleSheets for what Answer Cookie Banners adds to hide the
-    # banner before it is answered, and samples both elements' opacity every frame until 3 s after
-    # the answer (25 s at most).
+    # What Answer Cookie Banners puts in a page, for
+    # docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md. By default a OneTrust-style banner
+    # (autoconsent's Onetrust rule knows its ids) and the dark filter that rule prehides too;
+    # ?kind=cosmetic a banner only a cosmetic rule knows (cc_banner), which autoconsent hides
+    # instead of answering. The page watches its DOM and document.styleSheets for anything the
+    # answerer adds, and samples the banner's and the filter's opacity and display every frame
+    # until 3 s after the answer (25 s at most).
     # Reports go to /cookie-prehide/report (GET /cookie-prehide/state lists them, ?reset=1 empties
     # the list): step=start (the style and link elements and sheets already there), added and
     # removed (a style or link element), sheets (document.styleSheets or adoptedStyleSheets
     # changed), clicked (Reject all pressed: both opacities at that moment), hidden and shown (the
-    # filter's opacity went to 0, and back to 1), and done (visible: frames the banner showed
-    # before it was first hidden; first: its opacity in the first frame). The block lists' cookie
-    # notices list hides these ids too: test it with blocking off.
+    # filter's opacity went to 0, and back to 1), cosmetic (the cosmetic banner's display went to
+    # none), and done (visible: frames the banner showed before it was first hidden; first: its
+    # opacity in the first frame). ?go=<url> leaves for that address a second after the answer;
+    # back on it from the back-forward cache, the page reports restored with the banner's display.
+    # ?kind=none&back=1 is a page with no banner that goes back after a second. The block lists'
+    # cookie notices list hides these banners too: test them with blocking off.
+    kind = query.get("kind", [""])[0]
+    if kind == "none":
+        back = "<script>setTimeout(function () { history.back(); }, 1000);</script>" if "back" in query else ""
+        return page("Cookie prehide: no banner", "<p>No banner here.</p>" + back)
+    go = query.get("go", [""])[0]
+    if kind == "cosmetic":
+        banner = (
+            '<div class=cc_banner-wrapper><div class=cc_banner style="position:fixed;left:0;right:0;bottom:0;'
+            'padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
+            "This website uses cookies to make sure you get the best experience. <a class=cc_btn>Got it!</a>"
+            "</div></div>"
+        )
+        elements = "banner = document.querySelector('.cc_banner-wrapper'), filter = banner;"
+    else:
+        banner = (
+            '<div class=onetrust-pc-dark-filter style="height:60px;background:#888">The dark filter.</div>'
+            '<div id=onetrust-banner-sdk role=dialog aria-label="Cookie consent" style="position:fixed;left:0;'
+            'right:0;bottom:0;padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
+            "<p>We use cookies to personalise content and ads and to analyse our traffic.</p>"
+            "<button id=onetrust-accept-btn-handler>Accept all</button> "
+            "<button id=onetrust-reject-all-handler>Reject all</button></div>"
+        )
+        elements = (
+            "banner = document.getElementById('onetrust-banner-sdk'),"
+            " filter = document.querySelector('.onetrust-pc-dark-filter');"
+        )
     return page(
         "Cookie prehide",
-        "<p id=choice>No choice yet.</p>"
-        '<div class=onetrust-pc-dark-filter style="height:60px;background:#888">The dark filter.</div>'
-        '<div id=onetrust-banner-sdk role=dialog aria-label="Cookie consent" style="position:fixed;left:0;right:0;'
-        'bottom:0;padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
-        "<p>We use cookies to personalise content and ads and to analyse our traffic.</p>"
-        "<button id=onetrust-accept-btn-handler>Accept all</button> "
-        "<button id=onetrust-reject-all-handler>Reject all</button></div>"
-        "<script>(function () {"
-        "var t0 = performance.now(), banner = document.getElementById('onetrust-banner-sdk'),"
-        " filter = document.querySelector('.onetrust-pc-dark-filter');"
+        "<p id=choice>No choice yet.</p>" + banner + "<script>(function () {"
+        f"var go = {json.dumps(go)}, t0 = performance.now(), " + elements + ""
         "function ms() { return Math.round(performance.now() - t0); }"
         "function report(o) { o.t = ms(); fetch('/cookie-prehide/report?' + Object.keys(o).map(function (k) {"
         " return k + '=' + encodeURIComponent(o[k]); }).join('&')); }"
@@ -1846,18 +1869,26 @@ def cookie_prehide(handler, query):
         " }); }).observe(document, {subtree: true, childList: true});"
         "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0;"
         "function opacity(e) { return getComputedStyle(e).opacity; }"
+        "function display(e) { return getComputedStyle(e).display; }"
+        "function answer() { answered = ms(); if (go) { setTimeout(function () { location.href = go; }, 1000); } }"
         "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
         " var b = opacity(banner), f = opacity(filter); if (!frames) { first = b; } frames++;"
-        " if (!wasHidden && b === '1' && getComputedStyle(banner).display !== 'none') { visible++; }"
+        " if (!wasHidden && b === '1' && display(banner) !== 'none') { visible++; }"
         " if (f === '0' && !hidden) { hidden = wasHidden = true; report({step: 'hidden'}); }"
         " if (f === '1' && hidden) { hidden = false; report({step: 'shown'}); }"
+        " if (filter === banner && !answered && display(banner) === 'none') {"
+        "  report({step: 'cosmetic', display: 'none'}); answer(); }"
         " if (ms() < (answered ? Math.min(answered + 3000, 25000) : 25000)) { requestAnimationFrame(frame); }"
-        " else { report({step: 'done', frames: frames, visible: visible, first: first, sheets: now}); } }"
+        " else if (!go) { report({step: 'done', frames: frames, visible: visible, first: first, sheets: now}); } }"
         "requestAnimationFrame(frame);"
-        "function choose(c) { answered = ms(); report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
-        " document.getElementById('choice').textContent = 'Chose: ' + c; banner.style.display = 'none'; }"
-        "document.getElementById('onetrust-accept-btn-handler').onclick = function () { choose('accept'); };"
-        "document.getElementById('onetrust-reject-all-handler').onclick = function () { choose('reject'); };"
+        "addEventListener('pageshow', function (e) { if (e.persisted) { setTimeout(function () {"
+        " report({step: 'restored', display: display(banner), sheets: sheets()}); }, 1000); } });"
+        "function choose(c) { report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
+        " answer(); document.getElementById('choice').textContent = 'Chose: ' + c; banner.style.display = 'none'; }"
+        "var accept = document.getElementById('onetrust-accept-btn-handler'),"
+        " reject = document.getElementById('onetrust-reject-all-handler');"
+        "if (accept) { accept.onclick = function () { choose('accept'); }; }"
+        "if (reject) { reject.onclick = function () { choose('reject'); }; }"
         "})();</script>",
     )
 
