@@ -281,9 +281,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if let webView { return webView }
         guard
             let view = BrowserWebView(
-                userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
+                userAgent: userAgent(for: pendingURL ?? url),
                 allFramesScript: PageScripts.videoBridge + "\n" + PageScripts.mediaSessionChain,
-                messageName: PageScripts.bridgeName,
                 videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
@@ -458,12 +457,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The scripts every page gets in WebKit's client world: the stream capture, the media state,
-    /// the frame registry, and the cookie banner script when the app has it. The advanced-rule
-    /// guard's check comes with a page's advanced rules (`AdvancedBlocker`); only its handler is
-    /// set up here.
+    /// The scripts every page gets in WebKit's client world: the page-change notifier, the stream
+    /// capture, the media state, the frame registry, and the cookie banner script when the app has
+    /// it. The advanced-rule guard's check comes with a page's advanced rules (`AdvancedBlocker`);
+    /// only its handler is set up here.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
+            BrowserWebView.ClientScript(source: PageScripts.pageChanges, messageName: PageScripts.changesBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
@@ -2130,6 +2130,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo
     ) {
         switch name {
+        case PageScripts.changesBridgeName:
+            guard frame.isMainFrame else { return }
+            delegate?.tabPageDidChange(self)
         case PageScripts.streamBridgeName:
             streams.record(
                 message: body, frameHost: frame.securityOrigin.host,
@@ -2365,24 +2368,5 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Whether this page's site opens a video the viewer starts in the native player.
     var opensStartedVideosNatively: Bool {
         settings.videoStart(for: webView?.url ?? url, isPrivate: isPrivate) == .native
-    }
-
-    /// Messages from the page's bootstrap script: `{cmd: "open", value: url}` for popups and
-    /// target=_blank links.
-    func webView(_ webView: BrowserWebView, didReceiveMessage body: Any) {
-        guard let message = body as? [String: Any], let command = message["cmd"] as? String,
-            let value = message["value"] as? String
-        else { return }
-        switch command {
-        case "open":
-            guard let target = URL(string: value), let scheme = target.scheme?.lowercased(),
-                scheme == "http" || scheme == "https"
-            else { return }
-            self.webView(webView, requestsNewTabWith: target)
-        case "changed":
-            delegate?.tabPageDidChange(self)
-        default:
-            break
-        }
     }
 }

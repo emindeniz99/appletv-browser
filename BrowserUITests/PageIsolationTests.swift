@@ -3,7 +3,7 @@
 //  BrowserUITests
 //
 //  What the user keeps, types, installs or looks for must stay out of the open page's reach.
-//  Six cases, each a page of the test server that works against the browser and reports what it
+//  Seven cases, each a page of the test server that works against the browser and reports what it
 //  got to the server, since nothing of a page shows in the accessibility tree:
 //
 //  - The block lists' CSS rules: the page must not read them (which rules, so roughly which lists)
@@ -27,6 +27,10 @@
 //    or that Find is open (docs/bugs/2026-11-16-find-on-page-shows-query.md). `/find-watch`
 //    reports every change to its DOM, its selection and its custom highlights
 //    (`/find-watch/state`).
+//  - The browser itself: no page may find a name of the browser's start script that says which
+//    browser it runs in, and its windows still open tabs only after a click
+//    (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). `/browser-names` reports what it
+//    found (`/browser-names/state`).
 //  - How Answer Cookie Banners hides a banner before it answers it: the page must not see it
 //    (docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). `/cookie-prehide` watches its DOM
 //    and style sheets, and samples a banner autoconsent knows (`/cookie-prehide/state`).
@@ -308,6 +312,63 @@ nonisolated final class PageIsolationTests: XCTestCase {
             XCTAssertEqual(report["added"], "[]", "the page found a new name on its window: \(report)")
             XCTAssertEqual(report["symbols"], "0", "the page found a new symbol on its window: \(report)")
             XCTAssertEqual(report["caught"], "[]", "the page was handed a name of the script's channel: \(report)")
+        }
+    }
+
+    /// Every page must find nothing the browser's own start script left that tells it which browser
+    /// it runs in (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). The script ran in the
+    /// page's world and put `__wbInstalled` and `__wbSend` on `window`, replaced `window.open`, looked
+    /// its handler `__wbBridge` up after the page's scripts ran (where a page that replaced the
+    /// getter of `webkit.messageHandlers` saw the name), cancelled clicks on `target=_blank` links
+    /// before the page's own listeners saw them, and added a style with `.__wb-focus`.
+    /// `/browser-names` looks for each of these as a page's first script and again 3 s after its
+    /// load. What it may still find is the video bridge's name and handler, `__wbVideo`, and no
+    /// other: any new name fails here.
+    @MainActor
+    func testThePageFindsNoNameOfTheBrowsersStartScript() throws {
+        XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
+        launch(page: "/browser-names", extra: [])
+        let found = try XCTUnwrap(
+            waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
+        XCTAssertEqual(found["names"], #"["__wbVideo"]"#, "the page found a name of the browser's on window: \(found)")
+        XCTAssertEqual(found["handlers"], #"["__wbVideo"]"#, "the page reached a handler of the browser's: \(found)")
+        XCTAssertEqual(found["listed"], "0", "webkit.messageHandlers lists its names: \(found)")
+        XCTAssertEqual(found["open"], "native", "window.open is not WebKit's own: \(found)")
+        XCTAssertEqual(found["caught"], "[]", "the page saw a handler's name looked up: \(found)")
+        XCTAssertEqual(found["styles"], "0", "the page found a style of the browser's: \(found)")
+        XCTAssertEqual(found["cancelled"], "no", "something cancelled the page's target=_blank click: \(found)")
+    }
+
+    /// With no script of the browser's in the page's world, a page's windows still become tabs only
+    /// after a click into it: Select on a button that calls `window.open` opens one tab, Select on a
+    /// `target=_blank` link opens one, and the window `/browser-names` asks for from a timer, before
+    /// any click, opens none. That window still reaches the browser, which blocks it with its toast
+    /// (`PopupPolicy`): WebKit asks for every window, not only one a user gesture opened, so This
+    /// Site > Pop-ups can still allow it.
+    @MainActor
+    func testAPagesWindowsOpenTabsOnlyAfterAClick() throws {
+        for (click, via) in [("open", "open"), ("blank", "blank")] {
+            XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
+            let app = launch(page: "/browser-names?click=" + click, extra: [])
+            XCTAssertTrue(
+                app.staticTexts["Blocked a pop-up"].waitForExistence(timeout: 15),
+                "the window asked for without a click never reached the browser (?click=\(click))")
+            XCTAssertNotNil(
+                waitForReport("browser-names") { $0["kind"] == "names" }, "the page did not load: \(click)")
+            // The first Select after a launch can go to showing the pointer rather than clicking
+            // (IdleTabsTests): press again while no tab has loaded.
+            var opened: [String: String]?
+            for _ in 0..<3 where opened == nil {
+                XCUIRemote.shared.press(.select)
+                opened = waitForReport("browser-names", timeout: 4) { $0["kind"] == "opened" && $0["via"] == via }
+            }
+            XCTAssertNotNil(opened, "Select opened no tab with ?click=\(click): \(reports("browser-names") ?? [])")
+            Thread.sleep(forTimeInterval: 2)
+            let all = reports("browser-names") ?? []
+            let tabs = all.filter { $0["kind"] == "opened" }.count
+            XCTAssertEqual(tabs, 1, "not one tab for one click with ?click=\(click): \(all)")
+            XCTAssertFalse(all.contains { $0["via"] == "timer" }, "a window with no click opened a tab: \(all)")
+            app.terminate()
         }
     }
 

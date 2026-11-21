@@ -3,8 +3,9 @@
 //  Browser
 //
 //  JavaScript that the browser injects into pages. Scripts the app runs return a string
-//  (often JSON); `bootstrap` runs in every page from the start and talks back through the
-//  script message handler named `bridgeName`.
+//  (often JSON). Only the video bridge runs among the page's own scripts; the others run in
+//  WebKit's client world, which shares the page's DOM but not its JavaScript, and talk back
+//  through handlers only that world has.
 //
 
 import BrowserCore
@@ -12,50 +13,31 @@ import Foundation
 
 enum PageScripts {
 
-    /// The script message handler the page posts `{cmd, value}` messages to.
-    static let bridgeName = "__wbBridge"
+    /// The script message handler the page-change notifier posts to; only the client world has it.
+    static let changesBridgeName = "__wbChanges"
 
-    /// Runs at document start in every main frame, before the page's own scripts. Routes popups
-    /// and target=_blank links to new tabs, and adds TV-friendly focus styling.
-    static let bootstrap = #"""
+    /// Runs at document start in every frame, in the default client world, and returns at once in
+    /// a subframe: the page changed under the pointer (its DOM, or a scroll anywhere in it), so
+    /// one message per burst (`PageFunctions.changeNotifier`) has the browser check the hover
+    /// state and smart focus's ring again. The page can neither see the observer nor post to the
+    /// handler. Until 2026-11-21 this ran in the page's own world with a `window.open` stand-in, a
+    /// `target=_blank` click catcher and a focus style, whose names told every page which browser
+    /// it was in (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md); new windows are
+    /// WebKit's own now (`BrowserWebView`, `javaScriptCanOpenWindowsAutomatically`).
+    static let pageChanges = #"""
         (function(){
-          if (window.__wbInstalled) { return; }
-          window.__wbInstalled = true;
-          function send(cmd, value) {
-            try {
-              window.webkit.messageHandlers.__wbBridge.postMessage({cmd: cmd, value: String(value || '')});
-            } catch (err) {}
-          }
-          window.__wbSend = send;
-          window.open = function(u) {
-            if (u) { var a = document.createElement('a'); a.href = u; send('open', a.href); }
-            return null;
-          };
-          document.addEventListener('click', function(e) {
-            var t = e.target;
-            var a = t && t.closest ? t.closest('a[target]') : null;
-            if (a && a.href && a.target !== '_self' && a.target !== '_parent' && a.target !== '_top' &&
-                a.href.indexOf('javascript:') !== 0) {
-              e.preventDefault();
-              send('open', a.href);
-            }
-          }, true);
-          // The page changed under the pointer (its DOM, or a scroll anywhere in it): one 'changed'
-          // message per burst, so the browser checks the hover state again.
-          var changed = (\#(PageFunctions.changeNotifier))(function() { send('changed', ''); }, setTimeout,
-            clearTimeout, Date.now, 300, 1000);
+          if (window.top !== window || window.__wbPageChanges) { return; }
+          window.__wbPageChanges = true;
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbChanges;
+          if (!handler) { return; }
+          var changed = (\#(PageFunctions.changeNotifier))(function() {
+            try { handler.postMessage(''); } catch (err) {}
+          }, setTimeout, clearTimeout, Date.now, 300, 1000);
           try {
             new MutationObserver(changed).observe(document, {childList: true, subtree: true, attributes: true,
               attributeFilter: ['class', 'style', 'hidden', 'disabled', 'href']});
           } catch (err) {}
           document.addEventListener('scroll', changed, true);
-          function addStyle() {
-            var style = document.createElement('style');
-            style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';
-            (document.head || document.documentElement).appendChild(style);
-          }
-          // At document start there is no <head> yet.
-          if (document.head) { addStyle(); } else { document.addEventListener('DOMContentLoaded', addStyle); }
         })();
         """#
 

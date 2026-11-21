@@ -45,7 +45,7 @@ DuckDuckGo's own apps too
 ([`2026-11-21-cookie-prehide-in-other-hosts.md`](../research/2026-11-21-cookie-prehide-in-other-hosts.md)).
 
 Measured on main in the tvOS 27.2 simulator (2026-11-22, `/cookie-prehide`,
-test page 12h, blocking off): the element came 90 to 144 ms after the
+test page 12i, blocking off): the element came 90 to 144 ms after the
 page's script started and went at 1,230 ms (after the answer) in one run,
 and at 2,130 ms (the timeout) in another, where it came back at 5,394 ms;
 `document.styleSheets` went from 2 to 3 and back each time. The banner was

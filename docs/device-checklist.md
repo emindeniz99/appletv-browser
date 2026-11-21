@@ -374,6 +374,11 @@ Record the tvOS build (Settings > General > About) with every result.
     normal tab shows on the card.
 26. **Pop-ups and dialogs with the real remote.** Test page 10a: nothing
     opens by itself, each click opens one tab, past 24 too, and none closes.
+    Since 2026-11-21 these windows are WebKit's own, asked for with
+    `javaScriptCanOpenWindowsAutomatically` on: test page 12h reports
+    `names=["__wbVideo"]` and `open=native`, shows "Blocked a pop-up" for
+    its timer's window, and with `?click=blank` and `?click=open` Select
+    opens one tab.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 
@@ -832,7 +837,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     ([engine](engine.md#cookie-banners),
     docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). In a private
     tab, turn blocking off for the test server under This Site (the cookie
-    notices list hides the test banner itself), then load test page 12h
+    notices list hides the test banner itself), then load test page 12i
     (`/cookie-prehide`, the Mac's LAN address) with Answer Cookie Banners
     on. `/cookie-prehide/state` on the Mac should show `clicked
     choice=reject banner=0 filter=0`, then `shown`, `done` with

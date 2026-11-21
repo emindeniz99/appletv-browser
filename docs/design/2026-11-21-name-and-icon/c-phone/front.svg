@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- C: Phone, front layer. A phone in front of the TV; the finger's drag on it is the same curve
+       as the pointer's trail on the TV: the phone remote's trackpad. Rose is accent-rose (Light value). -->
+  <rect x="830" y="262" width="224" height="400" rx="46" fill="#FFFFFF"/>
+  <path d="M 872 582 C 900 582, 922 560, 936 528" fill="none" stroke="#CF176B" stroke-opacity="0.4" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="950" cy="500" r="32" fill="#CF176B"/>
+</svg>

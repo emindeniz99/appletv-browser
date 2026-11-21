@@ -9,6 +9,7 @@ hangs that a filter list from the internet could trigger.
 | Package | Revision | Licence | Lines read | Verdict |
 | --- | --- | --- | --- | --- |
 | [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib), targets `ContentBlockerConverter` and `FilterEngine`, the `GenerateVersion` plugin and `Package.swift` | `1cfdcaf` (v4.3.1) | GPL-3.0 | 5,582 + 2,982 + 111 + 78 | Pass, with three crashes that we filter out before they reach it (below) |
+| SafariConverterLib, the whole diff from v4.3.1 to v4.3.2 ([below](#v432-2026-11-21)) | `175c4b8` (v4.3.2) | GPL-3.0 | 9 files, +502 −4 | Pass; closes the CSS loads GHSA-m8p4-xghg-8g4c names |
 | [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | `30a462b` (3.0.0) | MIT | 386 | Pass with notes |
 | [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | `c370fb7` (v1.1.193) | MIT; its data is from the Public Suffix List, MPL-2.0 | 892 | Pass |
 | [@adguard/scriptlets](https://www.npmjs.com/package/@adguard/scriptlets) `dist/scriptlets.corelibs.json` | 2.5.1 | GPL-3.0 | read for network and `eval` use | Pass, one scriptlet left out |
@@ -185,3 +186,167 @@ Both come from the npm registry, and each tarball matched the registry's
 - **Extended CSS.** No network calls, no `eval`; the one URL is the
   project's home page in the header comment. It defines one global,
   `ExtendedCss`.
+
+## v4.3.2, 2026-11-21
+
+`1cfdcaf` (v4.3.1) to `175c4b8` (v4.3.2, released 2026-11-19), two
+commits: `40aae62`, "AG-62226 / fix: CSS injection vulnerability
+(GHSA-m8p4-xghg-8g4c)", and `175c4b8`, the release (changelog and podspec
+versions). Every line of the diff was read: 9 files, 502 lines added and 4
+removed.
+
+**Pinned before the seven-day rule allows.** The rule (AGENTS.md, "New
+releases wait seven days") would have let 4.3.2 in on 2026-11-26. The
+owner approved an exception for this version only, in chat on 2026-11-21,
+because it fixes GHSA-m8p4-xghg-8g4c. The vendored README records the same.
+
+| File | Change | Vendored |
+| --- | --- | --- |
+| `Sources/ContentBlockerConverter/Rules/CosmeticRule.swift` | +12 −1: the search for a literal `url(` becomes `needsScan` and a call to the validator | yes, byte for byte |
+| `Sources/ContentBlockerConverter/Rules/CssInjectionContentValidator.swift` | new, 234 lines: the scanner | yes, byte for byte |
+| `Tests/ContentBlockerConverterTests/Rules/CosmeticRuleTests.swift` | +195: 58 rules that must be rejected, 27 that must not, uBO's `:style()` both ways | no |
+| `Tests/ContentBlockerConverterTests/ContentBlockerConverterTests.swift` | +23: a rejected rule counts as an error and the rule after it still converts | no |
+| `CHANGELOG.md` | the 4.3.2 entry, "Changed" and "Security", naming the advisory | no; the update script reads the version from it |
+| `README.md` | +10: the new limitation and its known over-blocks | no |
+| `ContentBlockerConverter.podspec`, `FilterEngine.podspec` | version 4.3.1 to 4.3.2 | no |
+| `.github/workflows/ci.yml` | +11: upstream's Periphery job installs Node 22 and `pnpm@10` with npm | no |
+
+**It sends, loads and runs nothing.** The validator walks the rule's UTF-8
+bytes once by integer index. It does no I/O, uses no regular expression and
+no Foundation API (its `import Foundation` is unused), and builds one short
+string, the name it is reading. The CI change is the only line in the diff
+that downloads or runs anything, and only on upstream's runners.
+
+**What the check does.** `CosmeticRule.init` scans a rule that is not an
+exception and either injects CSS (`#$#`, `#$?#`, and what becomes one:
+uBO's `:style()`, rewritten by the converter, and Adblock Plus's
+`##selector { style }`, rewritten by our `ConverterInput`) or is an Extended
+CSS hiding rule whose content holds a `{`. The scanner collects names
+(ASCII letters, digits, `-`, `_` and bytes from 128), lowercases A to Z, and
+decodes each CSS escape as the CSS tokenizer does: one to six hex digits and
+one optional whitespace (CRLF counts as one), else the next character; zero,
+surrogates and values past U+10FFFF become U+FFFD. An escape never ends a
+name. A name `url`, `image-set` or `-webkit-image-set` that ends at `(`, or
+a name `import` right after an unescaped `@`, throws "Forbidden style in a
+CSS rule", and the rule counts as an error. Strings and comments are not
+tracked, so the word anywhere in the rule rejects it.
+
+It reads names as CSS does where it matters: `url\28 x\29` (an escaped
+parenthesis), `url (`, `ur/**/l(` and `\40 import` call nothing in CSS, and
+the scanner lets them through.
+
+Other changes in behaviour:
+
+- 4.3.1 never scanned an Extended CSS rule's style block, which ExtendedCss
+  applies with `node.style.setProperty`. 4.3.2 scans it.
+- Exceptions (`#@$#`, `#@$?#`, `#@?#`) are no longer scanned. In 4.3.1
+  `#@$#.a { background: url(x) }` was an error; now it is an exception for
+  a rule that 4.3.2 rejects anyway. It loads nothing.
+- Over-blocks, by design: `url(` inside a string, a comment or a selector's
+  attribute string of a scanned rule, `@namespace url()`, and an at-rule
+  name in a pseudo-class argument of a rule with a style block.
+- The changelog names `url()`, `image-set()` and `@import`; the code also
+  rejects `-webkit-image-set()`, as upstream's README says. Neither names
+  the exception change; the code comment does.
+
+**The fix is complete for the forms the advisory is known to name.** The
+advisory could not be read: its page and both REST endpoints (global and
+repository advisories) returned 404 on 2026-11-21, so it is not public yet.
+It was checked against the changelog, the fix commit and upstream's tests
+instead, and closes every form there and in the
+[comparison note](../research/2026-11-21-ready-made-blockers.md#what-to-take):
+
+- `URL(`, `Url(`, `IMAGE-SET(`: names are lowercased.
+- CSS escapes (`\75 rl(`, `u\72 l(`, `\000075rl(`, a CRLF after an escape,
+  `@\69 mport`): decoded before the name is compared.
+- `image-set("…")` and `-webkit-image-set("…")`: in the list.
+- `@import` in any case, escaped, followed by a string or a comment with no
+  space, or at the very end of the rule.
+- `url()` in an Extended CSS rule's style block (`#?#`, and `##` rules the
+  converter reads as Extended CSS).
+
+`CSSAddressTests` (`Packages/BrowserCore`, BrowserBlockingTests) takes
+eight declarations in six places (Adblock Plus's `##.ad { … }`, uBO's
+`:style()`, `#$#`, `#$?#`, and `#?#` and `##` Extended CSS rules with a
+style block) and four `@import` rules through the app's pipeline: the
+converter, the engine, and the CSS a page of the rule's site gets. Each
+has a twin with an `x` at the end of the function's name, which must reach
+the page, so a case cannot pass because its rule fails for another reason.
+On 4.3.1, 47 of the 52 rules were converted and reached the page; the
+other 5 were a lowercase `url(` in a CSS rule, which 4.3.1 caught. (That
+run used twins with the `x` before the name, and 4.3.1's substring check
+caught those 5 twins too; the twins now end the name.) On 4.3.2 all 52 are
+rejected and all twins reach the page.
+
+What it does not cover, and why that is acceptable here:
+
+- Functions it does not list: `cross-fade()`, `-webkit-cross-fade()` and
+  `@font-face`'s `src` load only through a `url()` inside them, which is
+  caught. Whether WebKit parses CSS Values 4's `src()` or CSS Images 4's
+  `image()` was not checked; if it does, a rule could load through one.
+- `trusted-` scriptlets can make a page load things. `ScriptletTrust`
+  keeps them out of lists whose publisher does not vouch for them until
+  the TV asks ([`engine.md`](../engine.md#trusted-rules-from-a-list-added-by-address)).
+  Unchanged.
+- `#%#` JavaScript rules never run (finding 12).
+- `@import` could not reach a page here on 4.3.1 either:
+  `AdvancedStyleSheets.isWholeRule` drops a rule with a `;` at the top
+  level. The other forms did reach a page's user style sheet, and WebKit
+  loads `image-set("…")`, `-webkit-image-set("…")` and `u\72l(…)` there
+  (the probe's `loads` experiment in
+  [`2026-11-16-page-sees-advanced-css.md`](../bugs/2026-11-16-page-sees-advanced-css.md)).
+- uBO's `:style()` in a `#?#` rule is not scanned (no `{`), and
+  ExtendedCss 2.3 has no `:style()` pseudo-class, so such a rule applies
+  no style. Read in the bundle, not run.
+
+**Our local changes** are in five files (`RuleConverter.swift`,
+`ScriptletParser.swift`, `EngineMeta.swift`, `FilterRuleSerialization.swift`,
+`FilterRuleStorage.swift`) that upstream did not touch between the two
+tags. The update script's copy put upstream's versions over them, and they
+were put back: `diff -r` against upstream's tree is the same at 4.3.2 as
+it was at 4.3.1, byte for byte. The script now puts such a file back by
+itself and names any file with a local change that upstream did change.
+Run on a clean checkout of v4.3.1, it made this vendored tree exactly. It
+also moved every `1cfdcaf` in `SOURCES.md`'s vendored row, `SimpleRegex`'s
+provenance included; it now moves only the pin.
+
+**Our default lists do not change.** The six groups' input of the
+2026-11-09 build (the bundled groups) went through `rule-dump`
+(`scripts/blocklists`) built against each version. Every rule's record,
+from `ConverterInput` to what the engine reads back, is identical, and so
+are the counts:
+
+| Group | WebKit rules | Advanced rules | Not convertible | Scanned by 4.3.2 | Rejected by 4.3.2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ads | 113,100 | 22,655 | 2,055 | 2,133 | 0 |
+| privacy | 62,440 | 777 | 961 | 68 | 0 |
+| privacy-2 | 114,575 | 953 | 414 | 76 | 0 |
+| badware | 6,200 | 440 | 705 | 67 | 0 |
+| annoyances | 19,406 | 3,965 | 388 | 389 | 0 |
+| hosts | 34,205 | 401 | 406 | 62 | 0 |
+
+How: `rule-dump` built at each version (`swift build -c release
+--package-path scripts/blocklists --product rule-dump`), then per group
+`rule-dump --group group-<name>.txt --library
+Browser/Resources/AdGuard/scriptlets/scriptlets.corelibs.json --out
+<name>.jsonl --json <name>.json`; the `.jsonl` files compared with `cmp`,
+the JSON files as sorted lists of rules. The group texts are the builder's
+(`$WB_WORK_ROOT/blocklists/lists`).
+
+"Scanned" counts the CSS rules and Extended CSS hiding rules with a `{`
+(12 of them, all in ads), per group, so uBlock Unbreak's are counted in
+each. The WebKit JSON holds the same rules as 4.3.1's and as the bundled
+files, in another order (finding 14). No CSS rule in these lists had a
+literal `url(` either: 4.3.1 rejected none. The same holds for the lists
+as fetched on 2026-11-21: `scripts/blocklists/build.sh` on 4.3.2 wrote 6
+groups and 355,615 rules, and its group texts gave identical records under
+both versions, with 2,799 rules scanned and none rejected. Conversion
+time did not change measurably: `rule-dump` took 0 to 10 s a group under
+both, on a Mac whose load average was above 60, so small differences would
+not show.
+
+On the TV, the converter's output format carries the library's version
+(`SafariListConverter.outputFormat`), and groups converted under another
+format are not used after an update (`UpdatedGroups` in
+`Browser/Store/BlocklistLibrary.swift`). So a list added by address that
+4.3.1 converted is converted again with 4.3.2 before its rules apply again.

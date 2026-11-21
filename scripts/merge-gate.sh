@@ -12,17 +12,25 @@
 #   With --e2e, step 2 also builds Release for the simulator, UI tests included (build-for-testing,
 #   in place of the Debug compile of the UI tests), and runs the phone remote's quick
 #   tier (mise run e2e:quick) in a simulator of its own, deleted afterwards: for a branch that
-#   touches the remote, the panel, the loader or profiles (docs/testing.md#merging-a-branch).
+#   touches the remote, the panel, the loader or profiles (docs/testing.md#merging-a-branch;
+#   scripts/gate/e2e-step.sh).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
 #   Run it in the background: it takes about 70 s (lint, then build and tests side by side).
 #   Before the e2e checks it waits for the one-minute load average to fall under 2 x the cores
-#   (scripts/gate/wait-for-quiet.mts), at most 15 minutes, then runs them anyway with a WARNING.
+#   (scripts/gate/wait-for-quiet.mts), at most 15 minutes, then runs them anyway. It watches the
+#   load while they run (scripts/gate/watch-load.mts): a failure while the load reached the limit
+#   gets one more run on a new simulator, and a second one fails the gate as not yet a verdict.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
 # --install; WB_GATE_LOAD_MAX and WB_GATE_LOAD_WAIT_S (the e2e's load limit and longest wait). Locks (scripts/lock.sh): "merge-gate"
 # (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
+# The "merge-gate" ttl is 7200 s. devlock's ttl stops nothing, but a gate that waits for a holder
+# past its ttl stops at once with exit 3 instead of waiting. --e2e gates took up to 58.7 min with
+# one e2e run (devlock's log, 2026-11-06 to 2026-11-21); the second run after a busy failure adds
+# up to 15 min of waiting, a new simulator and up to 10 min of checks, about 84 min in all. Two
+# hours covers that with a margin, and a gate that hangs still shows as stale after it.
 # Logs: $WB_WORK_ROOT/merge-logs/<step>.log, written again by every run; a failed step's log is
 # also kept as merge-logs/failed/<time>-<branch>-<step>.log (scripts/gate/keep-log.sh).
 set -euo pipefail
@@ -30,7 +38,7 @@ set -euo pipefail
 # (the "merge-gate" lock) instead of deleting the worktree under it. Without devlock nothing
 # waits: run one gate at a time.
 if [ -z "${WB_MERGE_GATE_LOCKED:-}" ]; then
-    WB_MERGE_GATE_LOCKED=1 exec "$(dirname "$0")/lock.sh" run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
+    WB_MERGE_GATE_LOCKED=1 exec "$(dirname "$0")/lock.sh" run merge-gate "merge gate: $*" 7200 -- "$0" "$@"
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 xcstrings_driver="/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P"
@@ -188,26 +196,12 @@ if [ "$e2e" = 1 ] && [ "$docs_only" = 0 ]; then
         echo "SIMULATOR BUILD FAILED, app or UI tests (log: $(kept sim-build))"; exit 1
     fi
     echo "simulator build ok, UI tests included"
-    sim=$(xcrun simctl create "MergeGate-e2e" "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2)
-    trap 'xcrun simctl shutdown "$sim" >/dev/null 2>&1; xcrun simctl delete "$sim"' EXIT
-    xcrun simctl boot "$sim"
-    xcrun simctl bootstatus "$sim" -b >/dev/null
-    xcrun simctl install "$sim" "$derived-sim/Build/Products/Release-appletvsimulator/Browser.app"
-    # The checks have timeouts of seconds and failed at random at load averages of 41 and up
-    # (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md), so wait for a quieter Mac first. A Mac
-    # that stays busy for 15 minutes does not stop the gate: the checks run, with a WARNING, and a
-    # failure is then reported as possibly caused by the load.
-    loaded=0
-    bun "$tree/scripts/gate/wait-for-quiet.mts" || loaded=1
-    echo "e2e starts at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
-    if ! mise -C "$tree" run e2e:quick -- --sim "$sim" >"$logs/e2e.log" 2>&1; then
-        grep -E '^FAIL|checks passed' "$logs/e2e.log" || true
-        echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
-        [ "$loaded" = 0 ] || echo "WARNING: the e2e ran on a busy Mac (see the [load] lines): run the gate again before trusting this failure"
-        echo "E2E FAILED (log: $(kept e2e))"; exit 1
-    fi
-    grep -E 'checks passed' "$logs/e2e.log" || true
-    echo "e2e ended at load average $(sysctl -n vm.loadavg | tr -d '{}' | xargs)"
+    # The checks have timeouts of seconds and fail at random on a busy Mac
+    # (docs/bugs/2026-11-15-e2e-fails-under-heavy-load.md), and the load can rise after they start
+    # (docs/bugs/2026-11-21-e2e-load-rises-during-run.md). The step waits for a quiet Mac, watches
+    # the load during the checks, and runs them once more when they failed on a busy Mac. It is
+    # this checkout's script, not the merged tree's, so a branch cannot change how it is judged.
+    "$root/scripts/gate/e2e-step.sh" "$tree" "$derived-sim/Build/Products/Release-appletvsimulator/Browser.app" "$logs" "$branch"
 fi
 
 git -C "$tree" push -q origin HEAD:main

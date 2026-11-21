@@ -53,10 +53,10 @@ describe('keep-log.sh', () => {
 
 describe('the scripts that keep their logs', () => {
   // A step added later with the old message would point at a file the next run overwrites.
-  for (const script of ['merge-gate.sh', 'full-check.sh']) {
+  for (const script of ['merge-gate.sh', 'full-check.sh', 'gate/e2e-step.sh']) {
     test(`${script} names a kept copy in every failure message`, () => {
       const text = readFileSync(join(here, '..', script), 'utf8');
-      expect(text).toContain('scripts/gate/keep-log.sh');
+      expect(text).toMatch(/(scripts\/gate|\$here)\/keep-log\.sh/);
       const pointsAtReused = text.split('\n').filter((line) => /log: \$(logs\/|log\b)/.test(line));
       expect(pointsAtReused).toEqual([]);
     });
@@ -66,13 +66,15 @@ describe('the scripts that keep their logs', () => {
   // step failed at once on a lock and wrote no FAIL line, so the gate's grep for one ended it:
   // "[gate] ERROR task failed", no kept log and no reason. A grep that only shows lines from a log
   // must not decide the gate.
-  test('merge-gate.sh: a grep that shows lines from a log cannot end the gate', () => {
-    const text = readFileSync(join(here, '..', 'merge-gate.sh'), 'utf8');
-    expect(text).toMatch(/^set -[a-z]*e/m);
-    const unguarded = text
-      .split('\n')
-      .filter((line) => /^\s*grep -E\b.*"\$logs\//.test(line))
-      .filter((line) => !/\|\| true\b/.test(line));
-    expect(unguarded).toEqual([]);
-  });
+  for (const script of ['merge-gate.sh', 'gate/e2e-step.sh']) {
+    test(`${script}: a grep that shows lines from a log cannot end the gate`, () => {
+      const text = readFileSync(join(here, '..', script), 'utf8');
+      expect(text).toMatch(/^set -[a-z]*e/m);
+      const unguarded = text
+        .split('\n')
+        .filter((line) => /^\s*grep -E\b.*"\$logs\//.test(line))
+        .filter((line) => !/\|\| true\b/.test(line));
+      expect(unguarded).toEqual([]);
+    });
+  }
 });

@@ -96,7 +96,7 @@ public struct BlocklistManifest: Codable, Equatable, Sendable {
     }
 
     public var generated: Date
-    /// The converter and how it was run, e.g. "SafariConverterLib 1cfdcaf (v4.3.1), Safari 26".
+    /// The converter and how it was run, e.g. "SafariConverterLib v4.3.2 (175c4b8), Safari 26".
     public var converter: String
     /// The preprocessor tokens the lists were read with.
     public var environment: [String]

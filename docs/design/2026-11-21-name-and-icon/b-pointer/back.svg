@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- B: Pointer, back layer. Opaque and full-bleed: the app's Dark greys (a lighter grey than
+       surface-raised-2-dark at the top, so the icon's edge shows on a dark home screen, to surface-raised-dark). -->
+  <defs>
+    <linearGradient id="dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#48484A"/>
+      <stop offset="1" stop-color="#1C1C1E"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#dark)"/>
+</svg>

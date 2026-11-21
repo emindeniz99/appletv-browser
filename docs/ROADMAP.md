@@ -91,9 +91,39 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-11-21, night). The three blocking bugs from the
-page sweep are merged. Merged since 2026-11-16, one branch each through
-the gate, while the owner picks the name and the icon:
+Running (2026-11-21, night), one agent and one branch each, from the
+owner's answers of the same evening:
+
+- **The bootstrap's names out of the page**
+  (`fix/bootstrap-names-hidden`,
+  [`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)).
+- **Answer Cookie Banners' prehide out of the page**
+  (`fix/cookie-prehide-user-sheet`,
+  [`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)):
+  a user style sheet in place of the `style` element.
+- **The gate's e2e under rising load** (`fix/gate-e2e-load-during`,
+  [`e2e-load-rises-during-run`](bugs/2026-11-21-e2e-load-rises-during-run.md)),
+  and a look for any failed run of
+  [`e2e-quick-agent-access-no-answer`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md).
+- **The rule guard asks before it stops a rule** (`feat/rule-guard-asks`):
+  the owner chose the runner-up of
+  [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md),
+  so a site that fakes a broken page is not overlooked in silence.
+- **SafariConverterLib 4.3.2 now** (`chore/safariconverterlib-4.3.2`): the
+  owner approved a security exception to the seven-day rule for this one
+  version (GHSA-m8p4-xghg-8g4c; it would have cleared on 2026-11-26).
+- **Names and icons proposed** (`docs/name-and-icon`): about five names,
+  checked for clashes, and three icon concepts; the owner picks.
+- **The translation plan** (`docs/translation-plan`): the owner chose
+  Bergamot in a web view, translating as you read, with a few-day trial of
+  Bergamot as native code beside it. The plan comes now, the build later.
+- **The two possible picker holes checked locally** (`docs/picker-holes-check`):
+  uBlock Origin Lite's unescaped attribute values and Adblock Plus's `$`
+  in an address. Nothing is sent; any report waits for the owner to read
+  it.
+
+Merged since 2026-11-16, one branch each through the gate, while the owner
+picks the name and the icon:
 
 - **The block lists' cosmetic CSS out of the page's reach** (`745b041`,
   [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
@@ -235,17 +265,19 @@ above. To do from the blocker comparison
 ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
 besides those two bugs:
 
-1. **SafariConverterLib 4.3.2, on or after 2026-11-26** (released
-   2026-11-19; the seven-day rule). It fixes GHSA-m8p4-xghg-8g4c, a bypass
-   of 4.3.1's CSS check (`URL(`, CSS escapes, `image-set()`, `@import`,
-   `url()` in an extended rule's style block) that lets a list rule make
-   pages fetch an address of its author's choosing. None of our 2026-11-09
-   lists' 2,433 CSS rules is affected; lists added by address are. Bring it
-   in with `scripts/vendor/update-safariconverter.sh`, read the diff and
-   record it in the
-   [audit](audits/2026-11-07-safariconverterlib.md); the comparison read the
-   234-line validator and the 12 lines in `CosmeticRule.swift` already, and
-   ported the check as `css_scan.py`.
+1. **SafariConverterLib 4.3.2, in early** (`5b6191c`, branch
+   `chore/safariconverterlib-4.3.2`). Released 2026-11-19, it would have
+   cleared the seven-day rule on 2026-11-26; the owner approved an
+   exception for this version on 2026-11-21. It fixes GHSA-m8p4-xghg-8g4c,
+   a bypass of 4.3.1's CSS check (`URL(`, CSS escapes, `image-set()`,
+   `@import`, `url()` in an extended rule's style block) that let a list
+   rule make pages fetch an address of its author's choosing. The whole
+   diff is in the
+   [audit](audits/2026-11-07-safariconverterlib.md#v432-2026-11-21);
+   `CSSAddressTests` sent 47 of its 52 rules to the page on 4.3.1 and none
+   on 4.3.2. Our default lists convert exactly as before (2,795 CSS rules
+   scanned, none rejected); lists added by address are converted again.
+   The update script now keeps our local changes (`2535d16`).
 2. The later items and the watch on wBlock's `wbe` are under Later, From the
    blocker comparison, and Ongoing.
 
@@ -264,24 +296,25 @@ of the stand-in
 ([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
-The other open bugs are in `mise run bugs -- --open` (12 in all on
+The other open bugs are in `mise run bugs -- --open` (11 in all on
 2026-11-21), among them the first Select lost after a held menu, held
 Play/Pause over media, and Control Center showing nothing for a page's audio.
 
+Decided by the owner on 2026-11-21: Home mode keeps the `.local` name
+as an accepted home-network risk
+([`home-mode-mdns-spoof`](bugs/2026-11-16-home-mode-mdns-spoof.md),
+closed); the loader is hosted after the name is chosen, on a GitHub
+organisation site or Cloudflare Pages; the rest is running, above.
+
 Waiting on the owner:
 
-1. The name and the icon, then the rename, the README text and a last full
-   check (Before the repository goes public).
-2. Translation: Bergamot as you read (about two weeks), Bergamot as native
-   code, or an opt-in cloud service.
-3. Whether Home mode's `.local` spoofing (M8) stays a known risk.
-4. Whether to check and report the two possible upstream picker holes.
-5. Where the phone loader is hosted.
-6. Whether the rule guard asks before it stops a rule, the runner-up in
-   [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md):
-   a question over the page 2 s after its load, which a site can raise at
-   each launch.
-7. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
+1. The name and the icon, from the proposals
+   ([`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)),
+   then the rename, the README text and a last full check (Before the
+   repository goes public).
+2. Whether to send a report for either picker hole, once the check
+   (running) shows it is real and the owner has read the draft.
+3. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
    5d (the lists' CSS), 76 (Find on Page's overlay), 77 (the rule guard
    after the update) and 78 (extensions' CSS), a
    look at Reader with smart focus on one of its links, and the first open
@@ -818,6 +851,7 @@ Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
   [`research/2026-11-15-web-platform-support.md`](research/2026-11-15-web-platform-support.md)).
   Research first: Turkish models, model size (about 20 to 40 MB a
   language pair), speed and memory on the Apple TV.
+  Plan: [`design/2026-11-21-page-translation-plan.md`](design/2026-11-21-page-translation-plan.md).
 - **Videos the native player can't take.** The web view has no
   MediaSource, so dash.js, Shaka Player and hls.js's MSE path cannot run
   in a page. Find which sites that leaves out (DASH-only streams, WebM,
