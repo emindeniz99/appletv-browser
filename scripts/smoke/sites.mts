@@ -2,8 +2,8 @@
 // the installed app, with blocking on and (with --pass both) off, and a page probe
 // (-WBPageProbe) reports whether the page loaded, scrolls, and is left locked, blurred or
 // covered. The diagnostics log adds what the advanced rules did: the scriptlets and CSS each
-// page got, and every rule the advanced rule guard stopped. A rule that breaks a page shows up as
-// a difference between the two passes, or against the baseline.
+// page got, and every rule the advanced rule guard found and asked about. A rule that breaks a
+// page shows up as a difference between the two passes, or against the baseline.
 //
 //   mise run smoke -- --sim <udid> [--pass on|off|both] [--update] [--only <text>]
 //
@@ -145,7 +145,7 @@ async function visit(url: string, pass: Pass): Promise<Result> {
       result.advanced.extended += Number(advanced[3]);
       result.advanced.notRun += Number(advanced[4]);
     }
-    const guard = / Advanced rule disabled on this site: (.*)$/.exec(line);
+    const guard = / Advanced rule may break this site: (.*)$/.exec(line);
     // The reason, without the page's address the line may end with.
     if (guard?.[1] !== undefined) result.guard.push(guard[1].replace(/\s+(on|at)\s+https?:\/\/\S+$/, '').replace(/https?:\/\/\S+/g, '<page>'));
     if (line.includes(' Web content process ended ')) result.processEnded += 1;
@@ -257,7 +257,7 @@ for (const r of results) {
     (k.loaded && !v.loaded) || (k.scrolls && !v.scrolls) || (!k.locked && v.locked) || (!k.blurred && v.blurred) || (!k.covered && v.covered);
   if (worse) failures.push(`${r.pass} ${r.url}: ${describe(v)} (baseline: ${describe(k)})`);
   const fresh = r.guard.filter((g) => !known.guard.includes(g));
-  if (fresh.length > 0) failures.push(`${r.pass} ${r.url}: the guard stopped ${fresh.join('; ')}`);
+  if (fresh.length > 0) failures.push(`${r.pass} ${r.url}: the guard asked about ${fresh.join('; ')}`);
 }
 if (failures.length > 0) {
   console.error(`\nWorse than the baseline (rerun a live site once before calling it a regression):\n  ${failures.join('\n  ')}`);
