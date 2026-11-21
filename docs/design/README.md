@@ -27,6 +27,9 @@ before they are built. Neither is the product.
 - [`2026-11-21-page-translation-plan.md`](2026-11-21-page-translation-plan.md):
   page translation with Bergamot in a web view, and the native trial (not
   built).
+- [`2026-11-21-name-and-icon.md`](2026-11-21-name-and-icon.md): five names
+  ranked, checked against the App Store and GitHub, and three layered icon
+  concepts with previews, for the owner to pick from.
 
 ## Phone remote, 2026-11-08
 

@@ -306,9 +306,10 @@ organisation site or Cloudflare Pages; the rest is running, above.
 
 Waiting on the owner:
 
-1. The name and the icon, from the proposals (running), then the rename,
-   the README text and a last full check (Before the repository goes
-   public).
+1. The name and the icon, from the proposals
+   ([`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)),
+   then the rename, the README text and a last full check (Before the
+   repository goes public).
 2. Whether to send a report for either picker hole, once the check
    (running) shows it is real and the owner has read the draft.
 3. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
