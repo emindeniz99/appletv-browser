@@ -32,3 +32,25 @@ CSS out of the DOM, but two questions come first:
 
 A page can also find hidden elements by testing them with
 `getComputedStyle`, as with every blocker; that stays.
+
+Answered by the blocker comparison
+([`research/2026-11-21-ready-made-blockers.md`](../research/2026-11-21-ready-made-blockers.md#what-to-take),
+2026-11-21): the fix is the user style sheets, as AdGuard, wBlock, uBlock
+Origin Lite and Ghostery do in Safari with `insertCSS({origin: 'USER'})`.
+Switching to any of them would not fix it; Brave for iOS (an adopted sheet
+put back every second) and DuckDuckGo (a `style` element) have the same
+hole. On the two questions above:
+
+- One rule per line, inserted in chunks, as wBlock does, drops only a bad
+  selector; a rule with an unclosed `{` still needs its own check or its
+  own sheet.
+- WebKit matches a user style sheet's patterns against each document's own
+  address, so a host's sheet can stay on the web view across the
+  navigation, for a bounded number of hosts, as the site rules' do: the
+  page being left keeps its rules until the new document commits. A rule
+  the engine chose for a path, not a host, needs checking.
+
+The fix's tests should also cover what wBlock found in Safari: inserted
+sheets dropped when a page leaves through a cross-site commit, and then
+missing after a back-forward restore. Whether a `_WKUserStyleSheet`
+survives that is not measured yet.

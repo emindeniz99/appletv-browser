@@ -198,6 +198,24 @@ Still open from the page sweep (2026-11-16), the three blocking ones:
 [`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)
 (user style sheets, per the blocker comparison), and
 [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md).
+To do from the blocker comparison
+([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
+besides those two bugs:
+
+1. **SafariConverterLib 4.3.2, on or after 2026-11-26** (released
+   2026-11-19; the seven-day rule). It fixes GHSA-m8p4-xghg-8g4c, a bypass
+   of 4.3.1's CSS check (`URL(`, CSS escapes, `image-set()`, `@import`,
+   `url()` in an extended rule's style block) that lets a list rule make
+   pages fetch an address of its author's choosing. None of our 2026-11-09
+   lists' 2,433 CSS rules is affected; lists added by address are. Bring it
+   in with `scripts/vendor/update-safariconverter.sh`, read the diff and
+   record it in the
+   [audit](audits/2026-11-07-safariconverterlib.md); the comparison read the
+   234-line validator and the 12 lines in `CosmeticRule.swift` already, and
+   ported the check as `css_scan.py`.
+2. The later items and the watch on wBlock's `wbe` are under Later, From the
+   blocker comparison, and Ongoing.
+
 Found on 2026-11-21, low: the bootstrap's names tell a page it is in this
 browser ([`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)),
 and Answer Cookie Banners' prehide style tells it the setting is on
@@ -887,6 +905,25 @@ C11 (done: [match frame rate](roadmap/done/2026-11-09-subtitle-delay-frame-rate.
 C1, C2, C31 (done: [bookmarks on the phone](roadmap/done/2026-11-09-phone-bookmarks.md)),
 C36, C4, C13 (done, with C11) with C14, and C38 (done, the same as C31).
 
+### From the blocker comparison (2026-11-21)
+
+Each its own decision, none chosen; sizes measured on our 2026-11-09 lists
+([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)):
+
+- **uBlock Origin's scriptlets** (GPL-3.0) for the 697 calls AdGuard's
+  library has no alias for, as `wbe` and uBlock Origin Lite run them. Each
+  needs reading; `ScriptletTrust` covers them already.
+- **`$redirect=` read as a block** (970 rules), uBlock Origin's meaning
+  without the stand-in. A page that expects the stand-in may break: count
+  first how many of the 970 addresses other rules block anyway, then test
+  on real pages.
+- **The lists' `$removeparam` rules** (268, 215 of them in uBlock filters
+  – Privacy) for main-frame loads, in the tracking-parameter step that
+  already strips ClearURLs' parameters before load.
+- **`! Diff-Path:` differential list updates**, as uBlock Origin and wBlock
+  do; AdGuard's lists carry the header. It saves bandwidth only; our
+  refreshes mostly get 304s.
+
 ### Moved here by the owner
 
 Moved here by the owner on 2026-11-15, to discuss again later. None of
@@ -1038,6 +1075,12 @@ smart focus (step 14).
 
 ## Ongoing
 
+- Watch wBlock's own Rust engine, `wbe` (unreleased on 2026-11-21, three
+  weeks old, 22,792 lines). Once it is released and has settled for a few
+  months, judge it against SafariConverterLib on the comparison's criteria,
+  with its output on our lists measured
+  ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#recommendation-keep-ours)).
+  Rust now builds for the TV (`aarch64-apple-tvos`, Tier 2).
 - Review new Webby and Nebula commits line by line before taking anything
   from them.
 - Run [`test-pages.md`](test-pages.md) after engine and input changes.

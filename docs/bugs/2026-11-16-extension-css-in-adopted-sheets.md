@@ -26,3 +26,12 @@ user style sheet, so the web view would put back the rest, as
 `BrowserWebView.applyStyleSheets` does. Not fixed with the site rules:
 the extension runtime keeps the sheets per frame and per extension, and
 its tests drive the scripts.
+
+The blocker comparison
+([`research/2026-11-21-ready-made-blockers.md`](../research/2026-11-21-ready-made-blockers.md#what-to-take),
+2026-11-21) picks the same fix: `insertCSS` as user style sheets, like the
+advanced rules' CSS
+([`page-sees-advanced-css`](2026-11-16-page-sees-advanced-css.md)). It
+found that uBlock Origin Lite, the comparison's runner-up, has exactly this
+bug in our extension host, and the fix would hide its CSS from the page as
+Safari does.
