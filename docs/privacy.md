@@ -200,12 +200,24 @@ a backup from the phone, a copy between profiles, and iCloud
   DOM and the browser's UI runs there too, with `unsafeWindow` or
   `@inject-into page` or neither; its functions post to a handler named at
   random for each script and launch, and answers come through a hook that
-  ignores any call without a per-launch secret. A script that goes in when
-  the page has loaded (the default) comes after the page's own scripts, so
-  the page can take that handler, the hook and the secret: it can then
-  write that script's values, add its menu commands and notices, read its
-  tab objects, and open a tab, and nothing else, since the app checks every
-  message against what the script was granted.
+  ignores any call without the script's secret. The handler's name, the
+  hook and the secret are never on the page's `window` and never pass
+  through the page's code, so no site finds them, and two sites have no
+  name of the browser's to compare. Before 2026-11-21 the hook was on
+  `window`, under a name that stayed the same on every site until the app
+  restarted ([bug](bugs/2026-11-16-userscript-hook-name-links-sites.md)). A
+  script that goes in when the page has loaded (the default) comes after
+  the page's own scripts, so the page can still take that handler itself:
+  it can then write that script's values, add its menu commands and
+  notices, read its tab objects, and open a tab, and nothing else, since
+  the app checks every message against what the script was granted.
+- A page can still tell that a userscript runs among its scripts: by what
+  the script does to the page (its styles and elements, a window it
+  stops), by `window.unsafeWindow` for a script that grants `unsafeWindow`
+  and `window.onurlchange` for one that grants that, and by the
+  `__PB<number>__` the built-in pop-up blocker puts on `window` itself. That
+  says which kind of script runs, the same on every site, as any browser's
+  add-ons do. It does not say that two visits came from the same launch.
 - `GM_openInTab` is one of those functions. A page that takes it can open
   what its own `window.open` opens: one tab right after you click into the
   page or run one of the script's commands, never from a timer or a load,

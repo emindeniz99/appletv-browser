@@ -330,13 +330,16 @@ public struct UserscriptResponse: Equatable, Sendable {
 }
 
 extension UserscriptRuntime {
-    /// The script that hands `payload` to the script's hook, in the world it runs in. Only a
-    /// hook given `secret` takes it. The call is direct, never through `Function.prototype`,
-    /// which a page could have replaced to read the secret.
+    /// The script that hands `payload` to the script's hook, in the world it runs in. It names the
+    /// script's binding (`binding`), which is no property of `window`, so nothing on the page's
+    /// window or prototypes is read on the way. Only a hook given `secret` takes it. The call is
+    /// direct, never through `Function.prototype`, which a page could have replaced to read the
+    /// secret.
     public static func deliver(_ channel: UserscriptChannel, kind: String, id: Any, payload: Any = NSNull()) -> String {
         let arguments = [channel.secret, kind, id, payload].map { json([$0]).dropFirst().dropLast() }
-        return "(function(){var f=window[\(JavaScript.stringLiteral(channel.hookName))];"
-            + "if(typeof f==='function'){f(\(arguments.joined(separator: ",")));}})();"
+        let name = channel.hookName
+        return "(function(){var b=typeof \(name)==='undefined'?null:\(name);"
+            + "if(b&&typeof b.r==='function'){b.r(\(arguments.joined(separator: ",")));}})();"
     }
 
     /// The answer to request `id`. `binary` sends the body as base64 (for an `arraybuffer` or a

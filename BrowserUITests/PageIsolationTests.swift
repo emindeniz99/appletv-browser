@@ -2,7 +2,7 @@
 //  PageIsolationTests.swift
 //  BrowserUITests
 //
-//  What the user keeps or types must stay out of the open page's reach. Two cases, each a page
+//  What the user keeps, types or installs must stay out of the open page's reach. Three cases, each a page
 //  of the test server that works against the browser and reports what it got to the server,
 //  since nothing of a page shows in the accessibility tree:
 //
@@ -16,6 +16,9 @@
 //    and the page must not see them (docs/bugs/2026-11-16-page-reads-typed-address.md).
 //    `/typed-leak` replaces `String.prototype.toLowerCase` and others and reports any string
 //    holding "wbtyped" (`/typed-leak/state`).
+//  - A userscript among the page's scripts: two sites in one launch must find no name of it on
+//    their windows, nor be handed one (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+//    `/userscripts/hooks` reports what it found (`/userscripts/hooks/state`).
 //
 //  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
 //  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only.
@@ -109,6 +112,48 @@ nonisolated final class PageIsolationTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         let seen = reports("typed-leak") ?? []
         XCTAssertTrue(seen.isEmpty, "the page read what was typed in the address field: \(seen)")
+    }
+
+    /// A userscript among the page's scripts must leave the page nothing to recognise it by
+    /// (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md). Its reply hook was a property of
+    /// `window` whose name held a token made once per launch, so `Object.getOwnPropertyNames` gave
+    /// every site the same name until the app restarted. WB Reply Hook Sample runs after the
+    /// page's scripts and asks for its tab object; `/userscripts/hooks` on the server's two names,
+    /// one after the other in one launch, replaces what the bridge passes through before anything
+    /// runs. Neither finds a new name or symbol on its window, neither is handed a name of the
+    /// script's channel, and both get the script's answer, so the hook works where the page cannot
+    /// see it.
+    @MainActor
+    func testTwoSitesFindNoNameOfAPageWorldScript() throws {
+        XCTAssertNotNil(reports("userscripts/hooks", reset: true), "No test server answers at \(server)")
+        // A test profile of its own, so the pool simulator's default profile keeps no add-on.
+        let profile = ["-WBProfile", "5a5a0006"]
+        let sheet = launch(page: "/userscripts/hooks.user.js", extra: profile)
+        let install = sheet.buttons["tvOnly.installSheet.install"]
+        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
+        // Cancel has focus; Install is the button above it.
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                timeout: 15) == .completed, "the sheet did not close")
+        Thread.sleep(forTimeInterval: 2)
+        sheet.terminate()
+
+        launch(page: "/userscripts/hooks?step=1", extra: profile)
+        let second = waitForReport("userscripts/hooks") { $0["step"] == "2" }
+        let all = reports("userscripts/hooks") ?? []
+        XCTAssertNotNil(second, "the second site never reported: \(all)")
+        XCTAssertEqual(Set(all.compactMap { $0["host"] }).count, 2, "not two sites: \(all)")
+        for report in all {
+            XCTAssertEqual(report["answered"], "1", "the script got no answer through its hook: \(report)")
+            XCTAssertEqual(report["added"], "[]", "the page found a new name on its window: \(report)")
+            XCTAssertEqual(report["symbols"], "0", "the page found a new symbol on its window: \(report)")
+            XCTAssertEqual(report["caught"], "[]", "the page was handed a name of the script's channel: \(report)")
+        }
     }
 
     // MARK: Helpers

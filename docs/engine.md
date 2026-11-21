@@ -3607,8 +3607,8 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   - Why: a script injected at document end (`document-end`,
     `document-idle`, the default) goes in after the page's own scripts ran.
     A page that replaced `Reflect.apply` or another built-in the runtime
-    calls is handed the handler with the script's first message, can wrap
-    the hook, and posts whatever the script was granted. With
+    calls is handed the handler with the script's first message, and posts
+    whatever the script was granted. With
     `GM_xmlhttpRequest` that was a request to any host the script may
     reach, with the user's cookies; with `GM_cookie`, the site's
     `HttpOnly` cookies (docs/bugs/2026-11-15-page-takes-userscript-bridge.md).
@@ -3783,20 +3783,41 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
 - **The page's world.** A page-world script's runtime takes its own
   references to the built-ins it calls (`Reflect.apply`, `JSON`,
   `Object.keys`, constructors) when it is injected and posts through the
-  handler object it found then. The app answers through a hook on
-  `window` that cannot be replaced or deleted, whose name
-  (`__wbUSReply_<another token>_<id>`) says nothing about the handler's,
-  and that ignores any call without a per-launch secret. The answer script
-  calls it directly, never through `Function.prototype`. That holds
-  against the page only for a script injected at document start, before
-  the page's scripts. One injected at document end comes after them, and a
-  page that replaced those built-ins first takes the handler, the hook and
-  the secret (the test `pageTakesTheHandlerAtDocumentEnd` does it). It can
-  then do what the script's page-safe grants allow: write its values, add
-  its menu commands and notices, read its tab objects, open a tab after a
-  click. The app checks every message against the script's grants, so
-  nothing more; with Run Among the Page's Scripts on, that is every grant
-  the script has.
+  handler object its binding found. The binding is a top-level `let` of
+  the script's source (`__wbUSHook<random>`, one per script and launch;
+  `UserscriptRuntime.binding`): no property of `window`, so
+  `Object.getOwnPropertyNames(window)` and every other reflection list
+  nothing, and only code that names it reaches it. It holds the handler
+  and the hook the app answers through, which ignores any call without the
+  script's secret (random per script and launch). The answer script names
+  the binding and calls the hook directly, never through
+  `Function.prototype`. Before 2026-11-21 the hook was a property of
+  `window` named `__wbUSReply_<launch token>_<id>`, the same on every site
+  until the app restarted
+  (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+  - A script injected at document end comes after the page's scripts, and
+    WebKit lets a page replace the getter of `webkit.messageHandlers`
+    (measured 2026-11-21): the page would see the handler's name looked up.
+    So its binding, which looks the handler up, goes into the page's world
+    at document start, before the page's scripts, in the same frames
+    (`UserscriptRuntime.bindingInjection`). `window.webkit` itself cannot
+    be replaced.
+  - A page that replaced the built-ins first still takes the handler
+    object at document end: it is handed it with the script's first
+    message, and the GM functions when the script starts (the test
+    `pageTakesTheHandlerAtDocumentEnd` does it). It can then do what the
+    script's page-safe grants allow: write its values, add its menu
+    commands and notices, read its tab objects, open a tab after a click.
+    The app checks every message against the script's grants, so nothing
+    more; with Run Among the Page's Scripts on, that is every grant the
+    script has. It learns no name of the channel and not the secret, so it
+    cannot answer the script as the app (`pageFindsNoReplyHook`).
+  - What a page can still tell: that some userscript runs among its
+    scripts, by what it does to the page, by `window.unsafeWindow` for a
+    script that grants it (defined for bundles that test
+    `this.unsafeWindow`) and `window.onurlchange` for one that grants that,
+    and, for the built-in pop-up blocker, by the `__PB<number>__` it puts on
+    `window` itself. None of these carries anything of the launch.
 - **`@connect self`** is the host of the frame the message came from, as
   WebKit reports it with the message (`WKFrameInfo`, its request's address
   or else its security origin), never an address in the message: a page

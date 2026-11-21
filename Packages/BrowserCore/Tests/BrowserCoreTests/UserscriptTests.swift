@@ -364,6 +364,9 @@ extension ScriptMatcher {
         }
         context.setObject(btoa, forKeyedSubscript: "__btoa" as NSString)
         context.setObject(atob, forKeyedSubscript: "__atob" as NSString)
+        // `webkit` as WebKit has it (measured on 2026-11-21 in the Mac's WebKit): a property of the
+        // window the page cannot replace, whose `messageHandlers` is a getter on its prototype that
+        // the page can replace, and whose handlers are not listed.
         context.evaluateScript(
             """
             var window = this;
@@ -374,9 +377,20 @@ extension ScriptMatcher {
             var btoa = function (s) { return __btoa(s); }, atob = function (s) { return __atob(s); };
             var errors = [];
             var console = { log: function () {}, warn: function (m) { errors.push(String(m)); }, error: function (m, e) { errors.push(String(m) + String(e || '')); } };
-            window.webkit = { messageHandlers: { __wbUS_tok: { postMessage: function (m) { __post(m); } } } };
+            (function () {
+              var handlers = {};
+              handlers[\(JavaScript.stringLiteral(Self.channel.handlerName))] = { postMessage: function (m) { __post(m); } };
+              var WebKitNamespace = function () {};
+              Object.defineProperty(WebKitNamespace.prototype, 'messageHandlers', { configurable: true, get: function () { return handlers; } });
+              Object.defineProperty(window, 'webkit', { value: new WebKitNamespace(), configurable: false, writable: false });
+            })();
+            // What the page and the script keep, and every name on the window before anything ran.
+            var pageState = {}, results = {};
+            var namesBefore = Object.getOwnPropertyNames(window), symbolsBefore = Object.getOwnPropertySymbols(window).length;
             """)
-        // The page's own scripts, which ran before a script injected at document end.
+        // A page-world script at document end has its binding put in at document start, before the
+        // page's own scripts, which ran before the script itself.
+        if let binding = UserscriptRuntime.bindingInjection(for: injection) { context.evaluateScript(binding.source) }
         context.evaluateScript(page)
         context.evaluateScript(injection.source)
         return (context, posted, injection)
@@ -704,6 +718,94 @@ extension UserscriptRuntimeTests {
         // What it can post with it is what the script was granted: here its own values.
         context.evaluateScript("stolen.postMessage({ op: 'set', key: 'k', value: '2' });")
         #expect(posted.messages.count == 2)
+    }
+
+    /// docs/bugs/2026-11-16-userscript-hook-name-links-sites.md. A page-world script used to get
+    /// the app's answers through `window.__wbUSReply_<launch token>_<id>`, which
+    /// `Object.getOwnPropertyNames(window)` lists. The app gives a script one channel for the whole
+    /// launch, so the name was the same on every site: two sites could tell they saw the same
+    /// browser, and every site learned that a userscript runs, and which one. Two page loads with
+    /// the same channel stand for two sites here. Each page runs first and replaces what a bridge
+    /// passes through, the `messageHandlers` getter included, then looks for anything the
+    /// browser's scripts left. It must find nothing new and be handed no name of the channel,
+    /// while the script still gets its answers. A script that goes in at document end shows the
+    /// most: it comes after the page's scripts.
+    @Test("A page-world script leaves no name on the page and hands the page none, page after page")
+    func pageFindsNoReplyHook() throws {
+        let page = """
+            (function () {
+              var seen = pageState.seen = [];
+              var keep = function (v) { try { seen.push(typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} };
+              var define = Object.defineProperty, apply = Reflect.apply;
+              Object.defineProperty = function (o, k, d) { keep(String(k)); return define(o, k, d); };
+              Reflect.apply = function (f, t, a) { for (var i = 0; a && i < a.length; i++) { keep(a[i]); } return apply(f, t, a); };
+              var proto = Object.getPrototypeOf(window.webkit);
+              var get = Object.getOwnPropertyDescriptor(proto, 'messageHandlers').get;
+              define(proto, 'messageHandlers', { configurable: true, get: function () {
+                return new Proxy(apply(get, this, []), { get: function (t, k) { keep(String(k)); return t[k]; } });
+              } });
+            })();
+            """
+        var found: [[String]] = []
+        for _ in 1...2 {
+            let (context, posted, injection) = try run(
+                ["GM_saveTab", "GM_getTab"],
+                code: "GM_saveTab({ n: 1 }); GM_getTab(function (tab) { results.answered = tab.n; });",
+                runAt: "document-idle", page: page)
+            #expect(injection.world == .page && injection.injectionTime == 1)
+            context.evaluateScript("flush();")
+            let call = try #require(posted.messages.first { $0["op"] as? String == "getTab" })
+            let id = try #require((call["id"] as? NSNumber)?.intValue)
+            context.evaluateScript(
+                UserscriptRuntime.deliver(Self.channel, kind: "call", id: id, payload: ["value": #"{"n":1}"#]))
+            #expect(context.evaluateScript("results.answered").toInt32() == 1, "the app's answer reached the script")
+            let newNames =
+                "Object.getOwnPropertyNames(window).filter(function (n) { return namesBefore.indexOf(n) < 0; })"
+            let added = context.evaluateScript(newNames).toArray()?.map { "\($0)" } ?? ["?"]
+            #expect(context.evaluateScript("Object.getOwnPropertySymbols(window).length === symbolsBefore").toBool())
+            let seen = context.evaluateScript("pageState.seen").toArray()?.map { "\($0)" } ?? []
+            let handed = seen.filter { text in
+                [Self.channel.handlerName, Self.channel.hookName, Self.channel.secret].contains { text.contains($0) }
+            }
+            found.append(added + handed)
+        }
+        #expect(found == [[], []], "what each page found the browser's scripts left: \(found)")
+    }
+
+    /// Where a script's binding is made decides whether a page sees the handler's name: only a
+    /// page-world script that goes in at document end comes after the page's scripts, so its
+    /// binding goes in apart, at document start, in the page's world and the same frames. Every
+    /// other script declares its binding in its own source, before anything of the page or of its
+    /// own world can watch; a script that posts nothing has none.
+    @Test("Only a page-world script at document end gets its binding at document start, apart from its code")
+    func bindingPlace() throws {
+        func injection(_ grants: [String], runAt: String, extra: String = "") throws -> UserscriptInjection {
+            let header =
+                "// ==UserScript==\n// @name T\n// @match https://a.test/*\n// @run-at \(runAt)\n"
+                + grants.map { "// @grant \($0)\n" }.joined() + extra + "// ==/UserScript=="
+            let metadata = try UserscriptMetadata.parse(header).get()
+            return try #require(
+                UserscriptRuntime.injection(
+                    metadata: metadata, matcher: ScriptMatcher(userscript: metadata), id: "id1", channel: Self.channel,
+                    code: [""], values: [:], metadataBlock: ""))
+        }
+        let declares = "let \(Self.channel.hookName) = "
+        for runAt in ["document-end", "document-idle"] {
+            let late = try injection(["GM_setValue"], runAt: runAt, extra: "// @noframes\n")
+            let binding = try #require(UserscriptRuntime.bindingInjection(for: late), "\(runAt)")
+            #expect(binding.world == .page && binding.injectionTime == 0 && binding.mainFrameOnly, "\(runAt)")
+            #expect(binding.handlerName == nil && binding.source.hasPrefix(declares), "\(runAt)")
+            #expect(binding.source.contains(Self.channel.handlerName), "the binding looks the handler up")
+            #expect(!late.source.contains(Self.channel.handlerName), "the script itself never names it")
+            #expect(!late.source.contains(declares), "declared twice, it would throw")
+        }
+        for (grants, runAt) in [(["GM_setValue"], "document-start"), (["GM_xmlhttpRequest"], "document-idle")] {
+            let own = try injection(grants, runAt: runAt)
+            #expect(UserscriptRuntime.bindingInjection(for: own) == nil, "\(grants) \(runAt)")
+            #expect(own.source.hasPrefix(declares), "\(grants) \(runAt)")
+        }
+        let none = try injection(["none"], runAt: "document-idle")
+        #expect(UserscriptRuntime.bindingInjection(for: none) == nil && !none.source.contains(Self.channel.hookName))
     }
 
     @Test("A request names no page: the app takes it from the frame (@connect self)")

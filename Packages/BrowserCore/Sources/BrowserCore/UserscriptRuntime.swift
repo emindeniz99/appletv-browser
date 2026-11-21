@@ -36,8 +36,11 @@
 //  (docs/bugs/2026-11-15-page-takes-userscript-bridge.md). That is why nothing that reaches past
 //  the page is granted there. The runtime still takes its own references to the built-ins when it
 //  is injected (before the page's scripts at document start), posts through the handler object it
-//  found then, and takes answers only through a hook that cannot be replaced and that checks a
-//  secret the answer carries. The hook's name says nothing about the handler's.
+//  found then, and takes answers only through a hook that checks a secret the answer carries.
+//  Neither the hook nor a name of the channel is ever on `window`: both live in a top-level `let`
+//  binding (`binding`), which no reflection lists, and a script that goes in at document end gets
+//  that binding, with its handler, at document start, so not even a page that replaced the
+//  built-ins sees a name (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
 //
 //  GM storage is synchronous in the API, so the script starts with a copy of its values taken
 //  when the page began loading; writes go to that copy at once and to the app's store by message,
@@ -82,15 +85,24 @@ public struct UserscriptInjection: Equatable, Sendable {
     /// The message handler the script posts to, in its world; nil when it was granted nothing
     /// that reaches the app.
     public var handlerName: String?
-    /// The function the app calls in the script's world to answer it (`UserscriptRuntime.deliver`).
+    /// The binding that holds the hook the app calls in the script's world to answer it
+    /// (`UserscriptRuntime.deliver`).
     public var hookName: String
     /// Its `unsafeWindow` reads the page's values through the helper in the page's world
     /// (`UserscriptRuntime.pageValueHelper`), which must then go into the page at document start.
     public var readsPageValues: Bool = false
+    /// For a script in the page's world that goes in at document end and posts to the app: its
+    /// binding, which takes the handler, for the page's world at document start, before the page's
+    /// scripts (`UserscriptRuntime.bindingInjection`). Nil for any other script, which declares its
+    /// binding itself.
+    public var binding: String? = nil
 }
 
-/// The names and the secret one script gets for this launch. The handler's and the hook's names
-/// are unrelated, so a page that finds the hook learns nothing it could post with.
+/// The names and the secret one script gets for this launch. None of them is ever a property of
+/// the page's `window`, and none passes through a function the page's scripts could have
+/// replaced (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md): the handler is looked up
+/// before the page's scripts run, and the hook lives in a top-level binding named `hookName`
+/// (`UserscriptRuntime.binding`), which must be a JavaScript identifier.
 public struct UserscriptChannel: Equatable, Sendable {
     public var handlerName: String
     public var hookName: String
@@ -209,19 +221,49 @@ public enum UserscriptRuntime {
         guard metadata.unsupportedRunAt == nil else { return nil }
         let world = world(metadata, id: id, amongPageScripts: amongPageScripts)
         let inPage = world == .page
+        let start = metadata.runAt == .documentStart || metadata.runAt == .documentBody
         let handler = needsBridge(metadata) ? channel.handlerName : nil
         let reads = pageValues != nil && readsPageValues(metadata, inPage: inPage)
+        // A script that goes in at document end in the page's world comes after the page's scripts,
+        // which may have replaced the `messageHandlers` getter to watch the handler's name: its
+        // binding, which looks the handler up, goes in at document start instead.
+        let declaration = handler.map { binding(channel.hookName, handler: $0) }
+        let early = inPage && !start ? declaration : nil
         let source =
             metadata.unwrap
             ? unwrapped(matcher: matcher, code: code)
             : wrap(
                 metadata: metadata, matcher: matcher, code: code, values: values, resources: resources,
-                handler: handler, channel: channel, injectInto: inPage ? "page" : "content",
-                metadataBlock: metadataBlock, pageValues: reads ? pageValues : nil)
-        let start = metadata.runAt == .documentStart || metadata.runAt == .documentBody
+                channel: channel, declaration: early == nil ? declaration : nil, bridged: handler != nil,
+                injectInto: inPage ? "page" : "content", metadataBlock: metadataBlock,
+                pageValues: reads ? pageValues : nil)
         return UserscriptInjection(
             world: world, injectionTime: start ? 0 : 1, mainFrameOnly: metadata.noframes, source: source,
-            handlerName: handler, hookName: channel.hookName, readsPageValues: reads)
+            handlerName: handler, hookName: channel.hookName, readsPageValues: reads, binding: early)
+    }
+
+    /// The top-level binding named `name` that a script posting to the app shares with the app's
+    /// answers: `h`, its handler `handler`, looked up where and when this runs, and `r`, the hook
+    /// the runtime sets. A `let` at the top level of a script is no property of `window`: no
+    /// reflection lists it (`Object.getOwnPropertyNames`, `Reflect.ownKeys`), and only code that
+    /// names it reaches it, which is the script's own source and the app's answers (`deliver`).
+    /// The object has no prototype, so no getter or setter the page put on `Object.prototype` runs
+    /// when the runtime reads or writes it.
+    static func binding(_ name: String, handler: String) -> String {
+        "let \(name) = { __proto__: null, r: null, h: (function () { try {"
+            + " var hs = window.webkit && window.webkit.messageHandlers;"
+            + " return (hs && hs[\(JavaScript.stringLiteral(handler))]) || null; } catch (e) { return null; } })() };\n"
+    }
+
+    /// The binding of a page-world script that goes in at document end (`UserscriptInjection.binding`)
+    /// as an injection of its own: the page's world, at document start, before the page's scripts,
+    /// in the frames the script runs in. Nil for a script that declares its binding itself.
+    public static func bindingInjection(for injection: UserscriptInjection) -> UserscriptInjection? {
+        injection.binding.map {
+            UserscriptInjection(
+                world: .page, injectionTime: 0, mainFrameOnly: injection.mainFrameOnly, source: $0, handlerName: nil,
+                hookName: injection.hookName)
+        }
     }
 
     /// The helper's injection (`pageValueHelper`): the page's world, at document start, with no
@@ -354,17 +396,19 @@ public enum UserscriptRuntime {
         return table
     }
 
+    /// `declaration` is the script's binding (`binding`) when it goes in with the script, nil when
+    /// it went in at document start; `bridged` says whether the script has one at all.
     static func wrap(
         metadata: UserscriptMetadata, matcher: ScriptMatcher, code: [String], values: [String: String],
-        resources: [String: UserscriptResource], handler: String?, channel: UserscriptChannel, injectInto: String,
-        metadataBlock: String, pageValues: String?
+        resources: [String: UserscriptResource], channel: UserscriptChannel, declaration: String?, bridged: Bool,
+        injectInto: String, metadataBlock: String, pageValues: String?
     ) -> String {
         let granted = Set(metadata.grantsNone ? [] : metadata.grantedFunctions)
         // Every granted name, supported or not, becomes a parameter of the script's function;
         // `GM_info` always does.
         let names = (granted.union(["GM_info"])).sorted()
         let config: [String: Any] = [
-            "handler": handler ?? NSNull(), "hook": channel.hookName, "secret": channel.secret,
+            "secret": channel.secret,
             "values": values, "info": info(metadata, injectInto: injectInto, metadataBlock: metadataBlock),
             "resources": resourceTable(resources), "names": names, "granted": granted.sorted(),
             "unsupported": names.filter { !supportedFunctions.contains($0) }, "runAt": metadata.runAt.rawValue,
@@ -377,12 +421,15 @@ public enum UserscriptRuntime {
             ],
         ]
         let parameters = (["GM", "unsafeWindow", "cloneInto", "exportFunction"] + names).joined(separator: ", ")
+        // The binding, or null: a script whose binding did not go in has no bridge, and the
+        // runtime never puts a hook anywhere else.
+        let box = bridged ? "typeof \(channel.hookName) === 'undefined' ? null : \(channel.hookName)" : "null"
         return """
-            (function () {
+            \(declaration ?? "")(function () {
             if (!(\(matcher.javaScriptTest))(location.href)) { return; }
-            var __wbStart = (function (C) {
+            var __wbStart = (function (C, B) {
             \(core)
-            })(\(json(config)));
+            })(\(json(config)), \(box));
             __wbStart(function (\(parameters)) {
             \(code.joined(separator: "\n;\n"))
 
@@ -391,9 +438,10 @@ public enum UserscriptRuntime {
             """
     }
 
-    /// The GM API. `C` is the script's configuration; the function returns `start(body)`, which
-    /// calls the script's function with its granted names when its `@run-at` comes. The script
-    /// sees none of these variables: its function is written outside this one.
+    /// The GM API. `C` is the script's configuration and `B` its binding (`binding`), or null when
+    /// it posts nothing; the function returns `start(body)`, which calls the script's function
+    /// with its granted names when its `@run-at` comes. The script sees none of these variables:
+    /// its function is written outside this one.
     static let core = #"""
         'use strict';
         var W = window, doc = W.document;
@@ -409,11 +457,9 @@ public enum UserscriptRuntime {
         var later = function (f, ms) { apply(setT, W, [f, ms || 0]); };
         var warn = function (m) { try { consoleRef.warn(m); } catch (e) {} };
 
+        // The handler, which the binding looked up before the page's scripts could watch it.
         var target = null, postFn = null;
-        try {
-          var hs = W.webkit && W.webkit.messageHandlers;
-          if (C.handler && hs && hs[C.handler]) { target = hs[C.handler]; postFn = target.postMessage; }
-        } catch (e) {}
+        try { if (B && B.h) { target = B.h; postFn = target.postMessage; } } catch (e) {}
         var post = function (m) {
           if (!target) { return false; }
           try { apply(postFn, target, [m]); return true; } catch (e) { return false; }
@@ -822,7 +868,8 @@ public enum UserscriptRuntime {
           })(C.unsupported[u]);
         }
 
-        // The app's answers. The hook cannot be replaced, and takes nothing without the secret.
+        // The app's answers, through the hook in the binding, where no page reaches it; it takes
+        // nothing without the secret.
         var deliver = function (key, kind, id, payload) {
           if (key !== C.secret) { return; }
           if (kind === 'xhr') { answerRequest(id, payload || {}); }
@@ -834,7 +881,7 @@ public enum UserscriptRuntime {
             if (old !== values[changed]) { notify(changed, old, values[changed], true); }
           }
         };
-        try { define(W, C.hook, { value: deliver, enumerable: false, configurable: false, writable: false }); } catch (e) {}
+        if (B) { B.r = deliver; }
 
         // window.onurlchange (Tampermonkey): a `urlchange` event and the handler, when the address
         // changes without a load. The Navigation API tells at once where WebKit has it; the check
