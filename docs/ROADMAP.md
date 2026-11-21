@@ -91,8 +91,22 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-11-17). Merged since 2026-11-16, one branch
-each through the gate, while the owner picks the name and the icon:
+Running (2026-11-21), one branch each:
+
+- **Ready-made ad blockers compared with ours** (`docs/blocker-compare`,
+  owner): wBlock, AdGuard, uBlock Origin Lite and others, against our
+  SafariConverterLib setup and the open blocking bugs. The three blocking
+  bugs from the page sweep wait for it.
+- **Reader view out of the page's reach** (`fix/reader-closed-root`,
+  [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)).
+- **Find on Page without showing the page the query**
+  (`fix/find-query-hidden`,
+  [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md)).
+- **A userscript hook name per page load** (`fix/userscript-load-token`,
+  [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md)).
+
+Merged since 2026-11-16, one branch each through the gate, while the owner
+picks the name and the icon:
 
 - **A page can no longer read or undo its site's hidden elements**
   (`febc0d4`): they and the site's CSS are WebKit user style sheets. The
