@@ -1,6 +1,6 @@
 # A device on the home network can answer for the TV's `.local` name
 
-Status: open
+Status: closed
 
 Found by the pre-public security scan (M8, MEDIUM) and checked again on
 2026-11-16 while fixing the public loader
@@ -28,3 +28,12 @@ What would close it for Home mode: nothing the page can do, since the page
 itself comes from whoever answered. The decision left for the owner is
 only which of the two LAN risks to prefer (the name, today, or the
 address), or to recommend Shared on networks the owner does not control.
+
+## Decision (owner, 2026-11-21)
+
+Home mode keeps the TV's `.local` name, and this stays the risk Home mode
+accepts on a home network. The IPv4 address has the same attacker and
+loses the pairing whenever the TV's address changes. On a network the
+owner does not control, Shared closes it
+([`remote.md`](../remote.md), the table of the two choices); Shared waits
+for the loader's hosting, which comes after the app's name.
