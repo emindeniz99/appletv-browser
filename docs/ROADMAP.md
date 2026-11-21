@@ -91,18 +91,28 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-11-21), one branch each:
+Nothing is running (2026-11-21, evening). Merged since 2026-11-16, one
+branch each through the gate, while the owner picks the name and the icon:
 
-- **Reader view out of the page's reach** (`fix/reader-closed-root`,
-  [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)).
-- **Find on Page without showing the page the query**
-  (`fix/find-query-hidden`,
-  [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md)).
-- **A userscript hook name per page load** (`fix/userscript-load-token`,
-  [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md)).
-
-Merged since 2026-11-16, one branch each through the gate, while the owner
-picks the name and the icon:
+- **Reader out of the page's reach** (`847d911`,
+  [`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md)):
+  the article sits in a closed shadow root on a `div`, held only in the
+  client world. A page-defined `wb-reader` custom element had handed the
+  page the root through `ElementInternals`. The page can still draw over
+  Reader and read its theme from the background
+  ([`privacy.md`](privacy.md#what-a-page-can-see-of-reader)).
+- **A page-world userscript leaves no name on `window`** (`90e3883`,
+  [`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md)):
+  its reply hook is a script-local binding, and scripts that start at
+  document end set it up at document start, so a page that replaced the
+  `webkit.messageHandlers` getter learns no handler name either.
+- **Find on Page out of the page's sight** (`4237313`,
+  [`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md),
+  still open for the scroll alone): the matches stay in the client world
+  and WebKit's find overlay draws them, dimming the page while the bar is
+  open; under Dark Pages a match reads 16.3:1 against main's 14.9:1. A page
+  can still tell the word from where the scroll lands, as in any browser.
+  TV check: device checklist 76.
 
 - **Ready-made ad blockers compared with ours**
   ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md),
@@ -183,13 +193,15 @@ picks the name and the icon:
 - **The merge gate** (`6891aa7`): a grep that finds nothing no longer ends
   it without its kept log.
 
-Open bugs from the page sweep (2026-11-16), each a bigger change:
-[`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md),
-[`reader-open-shadow-root`](bugs/2026-11-16-reader-open-shadow-root.md),
-[`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md),
-[`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md),
-[`userscript-hook-name-links-sites`](bugs/2026-11-16-userscript-hook-name-links-sites.md),
-[`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md).
+Still open from the page sweep (2026-11-16), the three blocking ones:
+[`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md) and
+[`extension-css-in-adopted-sheets`](bugs/2026-11-16-extension-css-in-adopted-sheets.md)
+(user style sheets, per the blocker comparison), and
+[`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md).
+Found on 2026-11-21, low: the bootstrap's names tell a page it is in this
+browser ([`bootstrap-names-identify-browser`](bugs/2026-11-21-bootstrap-names-identify-browser.md)),
+and Answer Cookie Banners' prehide style tells it the setting is on
+([`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)).
 
 The full check of main with all of them in (`f692052`, 2026-11-17): lint,
 package tests, UI tests (1 h 54 min), e2e and e2e-secure passed. The
@@ -199,7 +211,7 @@ of the stand-in
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
 The other open bugs are in `mise run bugs -- --open` (14 in all on
-2026-11-17), among them the first Select lost after a held menu, held
+2026-11-21), among them the first Select lost after a held menu, held
 Play/Pause over media, and Control Center showing nothing for a page's audio.
 
 Waiting on the owner:
@@ -211,9 +223,10 @@ Waiting on the owner:
 3. Whether Home mode's `.local` spoofing (M8) stays a known risk.
 4. Whether to check and report the two possible upstream picker holes.
 5. Where the phone loader is hosted.
-6. On the TV: device checklist 75 (languages) and 24a to 24d (Dark Pages),
-   and the first open of `f692052`, which moves the stored settings to
-   format 3.
+6. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages)
+   and 76 (Find on Page's overlay), a look at Reader with smart focus on one
+   of its links, and the first open of `f692052` or later, which moves the
+   stored settings to format 3.
 
 ## Next
 
