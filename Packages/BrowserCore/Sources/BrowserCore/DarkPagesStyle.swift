@@ -30,10 +30,9 @@ public enum DarkPagesStyle {
     static let darkened = ":root[\(attribute)=\"on\"]:not(:has(> \(ReaderStyle.host)))"
 
     /// The colour filter, at the user level: the page's own `!important` cannot take it off the
-    /// root. The find highlight keeps its colours (`PageScripts.find`).
+    /// root.
     public static let colorFilterCSS = """
         \(darkened) { -apple-color-filter: \(filter) !important; }
-        :root[\(attribute)="on"] mark.__wb-find { -apple-color-filter: none !important; }
         """
 
     /// The colours a page leaves to the browser, given as plain colours at the author level with
@@ -53,9 +52,9 @@ public enum DarkPagesStyle {
     ]
 
     /// What the inversion turns back, so it keeps its own colours: pictures, media, frames, an
-    /// inline style with a picture in it (also the `background:` shorthand), the find highlight.
+    /// inline style with a picture in it (also the `background:` shorthand).
     static let turnedBack =
-        "img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"url(\"],mark.__wb-find"
+        "img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"url(\"]"
 
     /// The fallback's inversion, in a style element in the page.
     public static let invertCSS =

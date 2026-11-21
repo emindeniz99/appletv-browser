@@ -843,6 +843,32 @@ Limits:
 - If a tvOS release stops reading the context, the fields keep their
   content types and AutoFill falls back to logins not matched to the site.
 
+## What a page sees of Find on Page
+
+Find on Page, and the count the search screen's Find on This Page shows,
+look for your words in WebKit's client world. It shares the page's DOM but
+none of its JavaScript, so the page cannot read the words by replacing the
+string methods the search calls
+(docs/bugs/2026-11-16-page-reads-typed-address.md). Since 2026-11-21 the
+search also leaves nothing in the page
+(docs/bugs/2026-11-16-find-on-page-shows-query.md):
+
+- The matches are ranges kept in the client world. WebKit shows them with
+  its find overlay, a layer over the page that dims it and leaves the
+  matches clear: not an element, a selection or a custom highlight
+  (`CSS.highlights`), all of which the page's scripts can read. The ring
+  on the current match is a view of the browser over the page.
+- No style and no padding go into the page while the bar is open.
+- **Left:** a step scrolls the page, and its own scrolling boxes, to the
+  match, and the page can read where it was scrolled to, as with Find in
+  any browser. A page built for it, with each word it guesses at a place
+  of its own, can tell from that which of them was searched for.
+
+Before, each match was a `mark` element holding the words, which the page
+could read. `/find-watch` ([`test-pages.md`](test-pages.md), row 12f) and
+`PageIsolationTests.testThePageCannotSeeWhatFindOnPageLooksFor` check it in
+the simulator.
+
 ## How we checked
 
 On the `WebBrowser-Testbed` simulator (tvOS 27.2) with a logging HTTP

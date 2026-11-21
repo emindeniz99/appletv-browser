@@ -498,6 +498,19 @@ final class BrowserWebView: UIView {
         }
     }
 
+    // MARK: Find on Page
+
+    /// WebKit's find overlay over every match of `query` (`WebKitWebViewFind`): it dims the page
+    /// and leaves the matches clear, in a layer over the page and in nothing the page can read; nil
+    /// takes it off. Nothing on a WebKit without it: Find on Page then shows only the ring on the
+    /// current match.
+    func markFindMatches(_ query: String?) {
+        guard WebKitRuntime.canMarkFindMatches, let find = (engine as AnyObject) as? WebKitWebViewFind else { return }
+        find.hideFindUI()
+        guard let query, !query.isEmpty else { return }
+        find.countStringMatches(query, options: PageFind.overlayOptions, maxCount: UInt(PageFind.maxMatches))
+    }
+
     // MARK: History
 
     /// WebKit's back and forward list for this view (`interactionState`), or nil.
