@@ -671,7 +671,7 @@ lock (`overflow: hidden` or a fixed body on a page taller than the screen), a
 blur on the page or on a fixed layer, and how much of the screen the largest
 fixed layer covers. The diagnostics log adds the scriptlets and CSS each
 page got (`Advanced rules for …`), every rule the advanced rule guard
-stopped, and web content process ends. A site counts as loaded with more than
+found, and web content process ends. A site counts as loaded with more than
 200 characters of text, and as covered when a fixed layer takes more than
 half the screen. The run prints one line per site and pass, then the sites
 that are worse with blocking on than off, and writes

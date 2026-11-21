@@ -6,11 +6,13 @@
 //  broad for another (or reach the page wrong, as a lost backslash did on 2026-11-08, when a
 //  remove-node-text rule emptied 38 of a site's 65 inline scripts and left it blurred with no
 //  dialog). After each main-frame load a script in WebKit's client world measures what the
-//  page's rules did, and a rule that took out an unusual share of the page stops applying on
-//  that site: the page reloads once without it. The stop is never written: the page controls all
-//  the check measures, so a page that arranges to look broken gets the same verdict as one a rule
-//  broke (docs/bugs/2026-11-16-rule-guard-steered-by-page.md). Normal tabs keep it until the app
-//  quits, private tabs until the last one closes.
+//  page's rules did, and for a rule that took out an unusual share of the page the TV asks
+//  whether to turn it off on that site (`Question`). Only the user turns a rule off: the page
+//  controls all the check measures, so a page that arranges to look broken gets the same verdict
+//  as one a rule broke (docs/bugs/2026-11-16-rule-guard-steered-by-page.md; owner, 2026-11-21:
+//  "let's not silently overlook sites tricking us"). A yes is the user's choice and is kept with
+//  the site's other choices (`DisabledAdvancedRules`); a no keeps the rule, and the site is not
+//  asked again in that run (`Declines`).
 //
 
 import Foundation
@@ -79,10 +81,67 @@ public enum AdvancedRuleGuard {
         }
     }
 
-    /// A rule to stop applying on the page's site, and why, for the log.
+    /// A rule that may break the page, what it did, and why in words for the log.
     public struct Verdict: Equatable, Sendable {
+        public enum Kind: Sendable {
+            /// A remove-node-text rule emptied a large share of the inline scripts.
+            case emptiedScripts
+            /// A hiding rule hid something over half the screen and left the page locked or blurred.
+            case coveredScreen
+        }
+
         public var key: String
+        public var kind: Kind
         public var reason: String
+    }
+
+    /// What the TV asks about one page: whether to turn off, on `site`, the rules (`keys`) the
+    /// check found. `kinds` says what they did, for the question's words.
+    public struct Question: Equatable, Sendable {
+        /// The page the check measured; its site is what an answer is kept for.
+        public var page: URL
+        /// The site as `SiteList` names it (the host without `www.`), for the question.
+        public var site: String
+        public var keys: [String]
+        public var kinds: Set<Verdict.Kind>
+    }
+
+    /// The question for `verdicts` on `page`; nil when there is none to ask: no verdict, a page
+    /// with no site, or a site whose question was answered Keep Blocking in this run, so a page
+    /// cannot ask again and again.
+    public static func question(for verdicts: [Verdict], on page: URL?, declined: Declines) -> Question? {
+        guard !verdicts.isEmpty, let page, let site = SiteList<BlockingOff>.site(of: page),
+            !declined.contains(page)
+        else { return nil }
+        return Question(page: page, site: site, keys: verdicts.map(\.key), kinds: Set(verdicts.map(\.kind)))
+    }
+
+    /// What is left of `question` when its turn to be asked comes (it may have waited behind
+    /// another screen, or behind its own site's question): nil once its site was answered Keep
+    /// Blocking, or once every rule it names was turned off (`off`: their digests).
+    public static func stillToAsk(_ question: Question, declined: Declines, off: Set<String>) -> Question? {
+        guard !declined.contains(question.page) else { return nil }
+        var left = question
+        left.keys = question.keys.filter { !off.contains(digest($0)) }
+        return left.keys.isEmpty ? nil : left
+    }
+
+    /// The sites whose question was answered Keep Blocking, in memory for the run (private tabs:
+    /// until the last one closes). A site covers its subdomains, as a choice for the site does.
+    public struct Declines: Equatable, Sendable {
+        public private(set) var sites: [String] = []
+
+        public init() {}
+
+        public func contains(_ page: URL?) -> Bool {
+            guard let site = SiteList<BlockingOff>.site(of: page) else { return false }
+            return sites.contains { site == $0 || site.hasSuffix("." + $0) }
+        }
+
+        public mutating func add(_ page: URL?) {
+            guard let site = SiteList<BlockingOff>.site(of: page), !sites.contains(site) else { return }
+            sites.append(site)
+        }
     }
 
     /// The rules the report shows to be over-broad, in a stable order.
@@ -93,7 +152,7 @@ public enum AdvancedRuleGuard {
             where Double(emptied) > Double(report.inlineScripts) * emptiedScriptShare {
                 result.append(
                     Verdict(
-                        key: key,
+                        key: key, kind: .emptiedScripts,
                         reason: "remove-node-text emptied \(emptied) of \(report.inlineScripts) inline scripts"))
             }
         }
@@ -103,7 +162,7 @@ public enum AdvancedRuleGuard {
             for (key, cover) in report.hiddenCover.sorted(by: { $0.key < $1.key }) where cover >= coveredViewportShare {
                 result.append(
                     Verdict(
-                        key: key,
+                        key: key, kind: .coveredScreen,
                         reason: "a hiding rule took out an element over \(Int((cover * 100).rounded()))% of the "
                             + "screen and left the page \(state)"))
             }
@@ -119,7 +178,7 @@ public enum AdvancedRuleGuard {
     /// A CSS rule's key: the rule as the lists give it.
     public static func key(css: String) -> String { "css " + css }
 
-    /// What a key is kept as: short, and naming no rule text.
+    /// What a key is stored as: short, and naming no rule text.
     public static func digest(_ key: String) -> String {
         String(RuleListIdentifier.sha256(Data(key.utf8)).prefix(16))
     }
@@ -255,37 +314,43 @@ public enum AdvancedRuleGuard {
     }
 }
 
-/// The rules the guard stopped on each site, newest first, in memory only: a verdict comes from a
-/// page, which can arrange it, so it must not outlive the app's run (nor reach a backup). Not
-/// `Codable` on purpose. A site is as `SiteList` names it, and covers its subdomains; a rule is its
-/// key's digest (`AdvancedRuleGuard.digest`).
-public struct DisabledAdvancedRules: Equatable, Sendable {
-    public struct Entry: Equatable, Sendable {
+/// The rules the user turned off on each site when the guard asked, newest first, kept to
+/// `DefaultsBudget.disabledAdvancedRules`: the user's own choice, as Pause Blocking is, so normal
+/// tabs keep it in the profile's keep suite; private tabs keep theirs in memory. A site is as
+/// `SiteList` names it, and covers its subdomains; a rule is its key's digest
+/// (`AdvancedRuleGuard.digest`). Before 2026-11-21 the guard wrote here on its own, from a page
+/// that could arrange it; nothing does now but the user's answer.
+public struct DisabledAdvancedRules: Codable, Equatable, Sendable {
+    public struct Entry: Codable, Equatable, Sendable {
         public var site: String
         public var rule: String
     }
 
-    /// Entries kept at most. A page adds only its own site's, but a long run visits many sites.
-    public static let maximumEntries = 200
-
     public private(set) var entries: [Entry]
 
-    public init() {
-        entries = []
+    public init(entries: [Entry] = []) {
+        self.entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.disabledAdvancedRules)
     }
 
-    /// The digests of the rules stopped for the page at `url`.
+    /// The digests of the rules turned off for the page at `url`.
     public func rules(for url: URL?) -> Set<String> {
         guard let site = SiteList<BlockingOff>.site(of: url) else { return [] }
         return Set(entries.filter { site == $0.site || site.hasSuffix("." + $0.site) }.map(\.rule))
     }
 
-    /// Stops the rule with `key` for the site of `url`; past `maximumEntries` the oldest goes.
+    /// Turns off the rule with `key` for the site of `url`; past the budget the oldest entry goes.
     public mutating func add(_ key: String, for url: URL?) {
         guard let site = SiteList<BlockingOff>.site(of: url) else { return }
         let entry = Entry(site: site, rule: AdvancedRuleGuard.digest(key))
         entries.removeAll { $0 == entry }
         entries.insert(entry, at: 0)
-        entries = Array(entries.prefix(Self.maximumEntries))
+        entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.disabledAdvancedRules)
+    }
+
+    /// Reset This Site: every rule turned off that applies to the page's site goes, its parent
+    /// sites' included, as the site's other choices do.
+    public mutating func removeAll(covering url: URL?) {
+        guard let site = SiteList<BlockingOff>.site(of: url) else { return }
+        entries.removeAll { site == $0.site || site.hasSuffix("." + $0.site) }
     }
 }

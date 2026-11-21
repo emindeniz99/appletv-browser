@@ -21,10 +21,10 @@
 //
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
-//  A rule the runtime guard (`AdvancedRuleGuard`) found over-broad on a site stops applying
-//  there, in memory only: for normal tabs until the app quits, for private tabs until the last
-//  one closes. A page can arrange the guard's verdict, so it is never written
-//  (docs/bugs/2026-11-16-rule-guard-steered-by-page.md).
+//  A rule the runtime guard (`AdvancedRuleGuard`) found over-broad on a site stops applying there
+//  only once the user answered the TV's question with Turn Off on This Site: the page can arrange
+//  the guard's verdict (docs/bugs/2026-11-16-rule-guard-steered-by-page.md). Normal tabs keep the
+//  answer in the profile's keep suite, private tabs in memory until the last one closes.
 //
 
 import BrowserBlocking
@@ -60,32 +60,88 @@ enum AdvancedBlocker {
     /// before the drop does not install its engine after it.
     private static var generation = 0
 
-    // MARK: Rules the guard stopped
+    // MARK: Rules the user turned off when the guard asked
 
-    /// For normal tabs, in memory until the app quits. Until 2026-11-21 this was written to the
-    /// profile's keep suite; storage step 3 to 4 removes what was written (`StoreStep.guardStopsDropped`).
-    private static var disabled = DisabledAdvancedRules()
+    /// A new key: storage step 3 to 4 removed the guard's own stops, kept under
+    /// `blocking.disabledAdvancedRules` until 2026-11-21 (`StoreStep.guardStopsDropped`).
+    private static let disabledKey = "blocking.advancedRulesOff"
 
-    /// Another profile is active: it starts with no stops, since these name the last one's sites.
-    static func reloadForProfile() { disabled = DisabledAdvancedRules() }
+    /// For normal tabs, kept in the profile's UserDefaults within
+    /// `DefaultsBudget.disabledAdvancedRules`: the user's answers only.
+    private static var disabled = storedDisabled() {
+        didSet {
+            let defaults = ProfileStorage.current.defaults
+            if disabled.entries.isEmpty {
+                defaults.removeObject(forKey: disabledKey)
+            } else {
+                defaults.set(try? JSONEncoder().encode(disabled), forKey: disabledKey)
+            }
+        }
+    }
+
+    private static func storedDisabled() -> DisabledAdvancedRules {
+        guard let data = ProfileStorage.current.defaults.data(forKey: disabledKey),
+            let stored = try? JSONDecoder().decode(DisabledAdvancedRules.self, from: data)
+        else { return DisabledAdvancedRules() }
+        return stored
+    }
 
     /// For private tabs, in memory; `PrivateSession.end` empties it.
     static var privateDisabled = DisabledAdvancedRules()
 
-    /// Stops the rule with `key` on the site of `url`, from a normal or a private tab.
-    static func disable(_ key: String, for url: URL?, isPrivate: Bool) {
-        if isPrivate { privateDisabled.add(key, for: url) } else { disabled.add(key, for: url) }
-        // The web views take the rule out of their sheets now (`AdvancedStyleSheets.refresh`).
-        // Without this the guard's reload kept it: a host's sheet holds the page on screen's rules
-        // until the next document commits, and the reloaded page had loaded and reported before
-        // the commit reached the app (RuleGuardTests, 2026-11-21).
+    /// The sites answered Keep Blocking in this run, so a page cannot ask again and again; normal
+    /// tabs until the app quits or another profile opens, private tabs until the last one closes.
+    private static var declined = AdvancedRuleGuard.Declines()
+    static var privateDeclined = AdvancedRuleGuard.Declines()
+
+    static func declines(isPrivate: Bool) -> AdvancedRuleGuard.Declines {
+        isPrivate ? privateDeclined : declined
+    }
+
+    /// The digests of the rules the user turned off for the page at `url`.
+    static func disabledRules(for url: URL?, isPrivate: Bool) -> Set<String> {
+        (isPrivate ? privateDisabled : disabled).rules(for: url)
+    }
+
+    /// Another profile is active: its own answers, and no Keep Blocking yet.
+    static func reloadForProfile() {
+        disabled = storedDisabled()
+        declined = AdvancedRuleGuard.Declines()
+    }
+
+    /// Turn Off on This Site: the rules with `keys` stop on the site of `url`, from a normal or a
+    /// private tab.
+    static func disable(_ keys: [String], for url: URL?, isPrivate: Bool) {
+        for key in keys {
+            if isPrivate { privateDisabled.add(key, for: url) } else { disabled.add(key, for: url) }
+        }
+        // The web views take the rules out of their sheets now (`AdvancedStyleSheets.refresh`).
+        // Without this the reload kept them: a host's sheet holds the page on screen's rules until
+        // the next document commits, and the reloaded page had loaded and reported before the
+        // commit reached the app (RuleGuardTests, 2026-11-21).
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 
-    /// Clear History: the stopped rules name sites the user visited.
+    /// Keep Blocking: the site of `url` is not asked again in this run.
+    static func decline(for url: URL?, isPrivate: Bool) {
+        if isPrivate { privateDeclined.add(url) } else { declined.add(url) }
+    }
+
+    /// Reset This Site: the rules turned off that apply to the site of `url` apply again.
+    static func resetSite(_ url: URL?, isPrivate: Bool) {
+        let before = isPrivate ? privateDisabled : disabled
+        if isPrivate { privateDisabled.removeAll(covering: url) } else { disabled.removeAll(covering: url) }
+        if before != (isPrivate ? privateDisabled : disabled) {
+            NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
+        }
+    }
+
+    /// Clear History: the answers name sites the user visited.
     static func clearDisabled() {
         disabled = DisabledAdvancedRules()
         privateDisabled = DisabledAdvancedRules()
+        declined = AdvancedRuleGuard.Declines()
+        privateDeclined = AdvancedRuleGuard.Declines()
     }
 
     /// The name of the engine over `sources`' advanced rules and the rules given at launch.

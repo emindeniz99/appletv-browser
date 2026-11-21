@@ -146,7 +146,8 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | keep, `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | keep, `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | keep, `addOns.siteRules`, 3 KB share |
-| Sites with ad blocking off, 200 sites | keep, `blocking.offSites`, 8 KB share as JSON |
+| Sites with ad blocking off, 200 sites | keep, `blocking.offSites`, 6 KB share as JSON |
+| The block lists' advanced rules turned off on a site when the TV asked (the site and a digest of the rule), 40 | keep, `blocking.advancedRulesOff`, 2 KB share as JSON |
 | Sites with Answer Cookie Banners off, 100 sites | keep, `cookieBanners.offSites`, 4 KB share as JSON |
 | Sites that keep their tracking parameters, 100 sites | keep, `trackingParameters.keptSites`, 4 KB share as JSON |
 | Which block lists are on, per profile | keep, `blocking.lists`, 3.5 KB share |
@@ -417,7 +418,8 @@ them. The churn suite's shares are in [The churn suite](#the-churn-suite):
 | Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 8 KB | 320 bytes |
 | This Site's choices | 200 | 8 KB | 320 bytes |
-| Sites with ad blocking off | 200 | 8 KB | 256 bytes |
+| Sites with ad blocking off | 200 | 6 KB | 256 bytes |
+| Advanced rules turned off on a site when the TV asked | 40 | 2 KB | 320 bytes |
 | Which block lists are on (each profile's suite) | 200 | 3.5 KB | 64 bytes |
 | Block list validators, compile times, lists waiting (standard suite) | 120 | 4.5 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
@@ -782,7 +784,7 @@ Never in a file, whatever is chosen: cookies and site data, PINs and their
 verifiers, paired phones and their credentials, the TV's certificate,
 agent access, the device's block-list fetch state, private tabs, Recently
 Closed, Back and Forward lists and session storage, tab snapshots,
-favourites' icon images, the advanced rules the guard stopped on a site,
+favourites' icon images, the advanced rules turned off on a site,
 an extension's session network rules, what userscripts and extensions
 store from private tabs (in memory only), and the subtitle files sent from
 the phone. The subtitle files stay out by decision (2026-11-10): the Video
@@ -1689,8 +1691,14 @@ from each profile's keep suite, unread. It is a `.migrate` step because a
 `.drop` would take the whole keep suite. Nothing the user chose is lost: a
 rule the list held off applies again, and on a page it still breaks the
 guard stops it again for the run. Backups and iCloud values never carried
-the list, so no JSON step. Its 2 KB went back to the sites with ad
-blocking off.
+the list, so no JSON step.
+
+**The guard's question (2026-11-21): no step.** The same day the owner had
+the TV ask instead (`blocking.advancedRulesOff`, a new key in the keep
+suite, and the 2 KB share again, from the sites with ad blocking off). It
+holds only the user's answers, so it is a new key, not the old one read
+again: a build from before it never reads it, and step 3 to 4 cannot
+remove an answer.
 
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup
