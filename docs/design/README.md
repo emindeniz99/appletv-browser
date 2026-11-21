@@ -24,6 +24,9 @@ before they are built. Neither is the product.
 - [`2026-11-16-loader-transport-security.md`](2026-11-16-loader-transport-security.md):
   the threat model of the phone remote's public loader and secure
   transport, the fixes compared, and what was built.
+- [`2026-11-21-page-translation-plan.md`](2026-11-21-page-translation-plan.md):
+  page translation with Bergamot in a web view, and the native trial (not
+  built).
 
 ## Phone remote, 2026-11-08
 
