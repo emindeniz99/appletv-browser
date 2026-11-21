@@ -818,6 +818,7 @@ Proven JavaScript in the page instead of our own code (owner, 2026-11-15:
   [`research/2026-11-15-web-platform-support.md`](research/2026-11-15-web-platform-support.md)).
   Research first: Turkish models, model size (about 20 to 40 MB a
   language pair), speed and memory on the Apple TV.
+  Plan: [`design/2026-11-21-page-translation-plan.md`](design/2026-11-21-page-translation-plan.md).
 - **Videos the native player can't take.** The web view has no
   MediaSource, so dash.js, Shaka Player and hls.js's MSE path cannot run
   in a page. Find which sites that leaves out (DASH-only streams, WebM,
