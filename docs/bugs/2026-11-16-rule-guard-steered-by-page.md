@@ -1,6 +1,6 @@
 # A page can make the rule guard turn the block lists' rules off on its site
 
-Status: open
+Status: fixed (c9ebf218)
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
