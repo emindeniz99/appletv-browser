@@ -5609,6 +5609,29 @@ its handler. The app plays the part of autoconsent's background worker:
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with
   its truth in the client world.
+- `wbPrehide` and `wbUndoPrehide`: the prehide, which hides a pop-up a rule
+  knows from the load until it is answered, or for 2 s
+  (`prehideTimeout`) when none shows. As published, autoconsent puts it in
+  the page as `style#autoconsent-prehide`, so any page that watched its DOM
+  or `document.styleSheets` learned that the setting was on
+  ([`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)).
+  The bundle's one local change (its README) sends the rule to the app
+  instead. The app gives it to WebKit as a user style sheet bound to the
+  web view, at the user level (`BrowserWebView.addCookiePrehide`, through
+  `insertDocumentStyleSheet`), so it goes into the top document open at
+  that moment and into no later one, and `wbUndoPrehide` takes it out
+  (`CookieBannerPrehide` in BrowserCore). A main-frame load of another
+  document takes it out before the old page can go into the back-forward
+  cache, where nothing would remove it; a prehide that arrives while the
+  page is being left, or from a page whose host is no longer the tab's, is
+  dropped. Only the main frame prehides (`enablePrehide` is false in a
+  subframe's answer), because a sheet bound to the web view reaches the top
+  document or every frame, never one subframe. The main frame's rules hide
+  the containers of the consent frames they know (Sourcepoint's, TrustArc's);
+  5 of the 34 frame rules have prehide selectors of their own, and those
+  banners can show until they are answered. Without user style sheets (or
+  with `-WBTestNoUserStyleSheets`) there is no prehide, rather than a style
+  element.
 - `optOutResult` (failed) and `autoconsentDone` go to the diagnostics log:
   "Cookie banner on <page>: <CMP> rejected in 812 ms, 2 clicks" or
   "hidden"; a private tab's page is "(private tab)".
@@ -5621,6 +5644,14 @@ bbc.co.uk/news, hurriyet.com.tr and sozcu.com.tr logged nothing: no
 banner a rule or the heuristic recognised showed from Turkey. ntv.com.tr
 shows a notice whose only button is "OKUDUM" (I have read it); with no
 reject button, the "reject" heuristic leaves it, as designed.
+
+What a page can still learn of the answerer: an element with a consent
+manager's id or class (the prehide selectors are public) has opacity 0 in
+its first seconds; where a cosmetic rule could only hide a pop-up, the
+`hide` and `stylesheet` steps leave `style#autoconsent-css-rules` in the
+page; and the answer itself, a click on Reject. No other autoconsent host
+hides the prehide from the page; DuckDuckGo's own apps keep the element
+([`2026-11-21-cookie-prehide-in-other-hosts.md`](research/2026-11-21-cookie-prehide-in-other-hosts.md)).
 
 ## Tracking parameters
 

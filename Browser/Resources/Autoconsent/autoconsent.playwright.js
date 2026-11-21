@@ -3003,14 +3003,14 @@
       return elements.length > 0;
     }
     prehide(selector) {
-      const styleEl = getStyleElement("autoconsent-prehide");
-      this.autoconsentInstance.config.logs.lifecycle && console.log("[prehide]", styleEl, location.href);
-      return hideElements(styleEl, selector, "opacity");
+      // Local change (README.md): the app hides with a user style sheet, not a style element.
+      this.autoconsentInstance.config.logs.lifecycle && console.log("[prehide]", selector, location.href);
+      this.autoconsentInstance.sendContentMessage({ type: "wbPrehide", css: `${selector} { ${getHidingStyle("opacity")} } ` });
+      return selector.length > 0;
     }
     undoPrehide() {
-      const existingElement = getStyleElement("autoconsent-prehide");
-      this.autoconsentInstance.config.logs.lifecycle && console.log("[undoprehide]", existingElement, location.href);
-      existingElement.remove();
+      this.autoconsentInstance.config.logs.lifecycle && console.log("[undoprehide]", location.href);
+      this.autoconsentInstance.sendContentMessage({ type: "wbUndoPrehide" });
     }
     async createOrUpdateStyleSheet(cssText, styleSheet) {
       if (!styleSheet) {

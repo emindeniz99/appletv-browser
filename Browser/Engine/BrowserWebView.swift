@@ -106,6 +106,8 @@ final class BrowserWebView: UIView {
     private var addedStyleSheets: [WebKitUserStyleSheet] = []
     /// The block lists' CSS for the hosts of this view's last pages, as user style sheets.
     private var advancedStyleSheets = AdvancedStyleSheets()
+    /// Answer Cookie Banners' prehide in the page shown now (`CookieBannerPrehide`).
+    private var cookiePrehide = CookieBannerPrehide<WebKitUserStyleSheet>()
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
     private let preferences: WebKitPreferences?
     /// The Media Session API switch of the same preferences (Hide What's Playing), nil when this
@@ -740,6 +742,21 @@ final class BrowserWebView: UIView {
         ((userContentController as AnyObject) as? WebKitUserStyleSheetRemoval)?.removeUserStyleSheet(sheet)
     }
 
+    /// Autoconsent's prehide (`CookieBanners`): `css` hides the pop-up in the top document open now,
+    /// at the user level, until `endCookiePrehide`. Nothing on a WebKit that cannot take the sheet
+    /// out again; never a style element the page could see.
+    func addCookiePrehide(_ css: String) {
+        guard cookiePrehide.accepts,
+            let sheet = insertDocumentStyleSheet(
+                PageStyleSheet(source: css, level: .user, patterns: []), baseURL: cookiePrehide.nextBaseURL())
+        else { return }
+        cookiePrehide.add(sheet)
+    }
+
+    func endCookiePrehide() {
+        for sheet in cookiePrehide.end() { removeDocumentStyleSheet(sheet) }
+    }
+
     private func attachRuleLists() {
         guard let ruleLists else { return }
         let wanted =
@@ -816,6 +833,7 @@ final class BrowserWebView: UIView {
 
     /// The main frame is about to load `url`: blocking follows its site from the first request.
     fileprivate func willLoadPage(_ url: URL?) {
+        for sheet in cookiePrehide.willLoad(url, from: engine.url) { removeDocumentStyleSheet(sheet) }
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
         blockingPage = url
         attachRuleLists()
@@ -827,6 +845,7 @@ final class BrowserWebView: UIView {
 
     /// The main frame committed: the block lists' CSS of its host is the new page's alone.
     fileprivate func didCommitPage() {
+        for sheet in cookiePrehide.didCommit() { removeDocumentStyleSheet(sheet) }
         advancedStyleSheets.didCommit(engine.url)
         applyStyleSheets()
     }

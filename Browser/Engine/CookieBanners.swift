@@ -7,9 +7,10 @@
 //  content script runs at document start in every frame, in WebKit's client world, where the
 //  page cannot see it or post to its handler. The app plays the part of autoconsent's
 //  background worker (`CookieBannerMessage` in BrowserCore): it answers `init` with the rules
-//  for that frame, runs a rule's snippet in the page's own world when one asks, and logs what
-//  was done. A site the user switched off, or the setting off, gets no answer to `init`, and
-//  autoconsent then does nothing. Nothing here sends anything over the network.
+//  for that frame, runs a rule's snippet in the page's own world when one asks, hides a pop-up
+//  until it is answered with a user style sheet the page cannot see (`CookieBannerPrehide`), and
+//  logs what was done. A site the user switched off, or the setting off, gets no answer to
+//  `init`, and autoconsent then does nothing. Nothing here sends anything over the network.
 //
 
 import BrowserCore
@@ -113,8 +114,18 @@ enum CookieBanners {
             Task {
                 guard let rules = await rules.value else { return }
                 let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
-                _ = await webView.evaluateIsolated(CookieBannerMessage.initResponse(rulesJSON: json), in: frame)
+                _ = await webView.evaluateIsolated(
+                    CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame), in: frame)
             }
+        case .prehide(let css):
+            // Only the main frame prehides (`CookieBannerMessage.initResponse`); a message from a
+            // page already left, which another process can deliver after the next one committed,
+            // must not hide anything in that one.
+            guard frame.isMainFrame, frame.securityOrigin.host == webView.url?.host() else { return }
+            webView.addCookiePrehide(css)
+        case .endPrehide:
+            guard frame.isMainFrame, frame.securityOrigin.host == webView.url?.host() else { return }
+            webView.endCookiePrehide()
         case .evaluate(let id, let code):
             Task {
                 let result = await webView.evaluate(CookieBannerMessage.evaluation(code: code), in: frame) == "1"

@@ -1,19 +1,36 @@
 # DuckDuckGo autoconsent (vendored)
 
-Two files the app uses to answer cookie banners, copied unchanged from the
-npm registry's tarball of
+Two files the app uses to answer cookie banners, copied from the npm
+registry's tarball of
 [`@duckduckgo/autoconsent`](https://github.com/duckduckgo/autoconsent)
-17.2.0 (MPL-2.0; the licence sits next to them). Do not reformat them: their
-checksums are how a copy is checked against the registry.
+17.2.0 (MPL-2.0; the licence sits next to them), with one local change to
+`autoconsent.playwright.js` (below). Do not reformat them: their checksums
+are how a copy is checked against the registry.
 
 Tarball `dist.integrity` (matched the registry):
 `sha512-16K0g9pLMIyMkK+vkzSlZROAtD6SgelRd7ZI6wo7y0PaKDM11F3DmOogDvXESHKAm9/z9gTizDXXgTazxZU0pw==`
 
 | File | From the package | SHA-256 |
 | --- | --- | --- |
-| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `ed4c4d7af2447c8aae96b7f338ebc267ffdedd1179b09029baf91e49c4537b85` |
+| `autoconsent.playwright.js` | `dist/autoconsent.playwright.js` | `ed4c4d7af2447c8aae96b7f338ebc267ffdedd1179b09029baf91e49c4537b85` as published, `da2821835b465311b23748a7be9a0a63256e5f57423c29d089ea56df786fc6b2` with the local change |
 | `compact-rules.json` | `rules/compact-rules.json` | `ac79a3bbc0cca912533fb16757f4927d3acc503da1409c0fd70b1d700032aa9f` |
 | `LICENSE` | `LICENSE` | `fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85` |
+
+## Local change
+
+One, in `DomActions.prehide` and `DomActions.undoPrehide` (10 lines). As
+published, `prehide` puts `style#autoconsent-prehide` in the page to hide a
+consent pop-up until it is answered, and `undoPrehide` removes it; a page
+that watches its DOM or `document.styleSheets` then learns that Answer
+Cookie Banners is on
+([`cookie-answerer-prehide-visible`](../../../docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md)).
+Here `prehide` sends the same rule to the app instead, as
+`{type: "wbPrehide", css: "<selector> { <getHidingStyle("opacity")> } "}`,
+and `undoPrehide` sends `{type: "wbUndoPrehide"}`. The app hides with a
+WebKit user style sheet the page cannot see (`CookieBannerPrehide`,
+[`engine.md`](../../../docs/engine.md#cookie-banners)). Nothing else in the
+file changed: `git diff` against the published file shows those two
+methods only. `CookieBannerMessageTests` fails when the change is missing.
 
 - `autoconsent.playwright.js` is the build that waits for a sender on
   `window.autoconsentSendMessage` and asks for its rules and settings with an
@@ -50,5 +67,9 @@ tar -xzf <file>.tgz
 
 then read the new bundle and snippets for network calls and `eval` as above,
 copy `package/dist/autoconsent.playwright.js`, `package/rules/compact-rules.json`
-and `package/LICENSE` here, run the BrowserCore tests (`CookieBannerRulesTests`
-reads this rule set), and update this table and `docs/SOURCES.md`.
+and `package/LICENSE` here, make the local change again in the new
+`DomActions.prehide` and `undoPrehide` (and check that nothing else in the
+new bundle adds `autoconsent-prehide` to the page), run the BrowserCore
+tests (`CookieBannerRulesTests` reads this rule set,
+`CookieBannerMessageTests` this bundle), and update this table and
+`docs/SOURCES.md`.
