@@ -47,11 +47,9 @@ public enum DefaultsBudget {
 
     /// Sites with ad blocking off (`BlockingOffSites`), most recently turned off first. A typical
     /// one ("example.com" in quotes and a comma) takes about 16 bytes, so 200 take about 3 KB.
-    /// The share was 8 KB until 2 KB of it went to `disabledAdvancedRules`.
-    public static let blockingOffSites = Share(maxItems: 200, maxBytes: 6 * 1024, maxItemBytes: 256)
-    /// Advanced rules the runtime guard stopped on a site (`DisabledAdvancedRules`), newest
-    /// first. An entry (`{"site":"example.com","rule":"<16 hex digits>"}`) takes about 50 bytes.
-    public static let disabledAdvancedRules = Share(maxItems: 40, maxBytes: 2 * 1024, maxItemBytes: 320)
+    /// 2 KB of the share held the advanced rules the guard stopped, from 2026-11-08 until they
+    /// were kept in memory only (docs/bugs/2026-11-16-rule-guard-steered-by-page.md).
+    public static let blockingOffSites = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 256)
     /// Which block lists a profile turned on or off (`BlocklistChoices`), in each profile's suite.
     /// An entry (`"adguard-122":true`) takes about 20 bytes: every list of today's two catalogs
     /// switched away from its default (161) takes 3,005 bytes. With `blocklistState` this was one
@@ -100,8 +98,8 @@ public enum DefaultsBudget {
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
-        bookmarks, savedPages, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
-        blocklistChoices, blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
+        bookmarks, savedPages, fallbackSession, siteZooms, sitePreferences, blockingOffSites, blocklistChoices,
+        blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
         searchEngines, myFilters, customBlocklists,
     ]
 

@@ -118,8 +118,10 @@ public struct StoreFormat: Sendable {
     }
 
     /// The app's. 1 is the SwiftData builds, which wrote no number; 2 the plain structs of
-    /// 2026-11-12; 3 Pointer Mode under its own name, 2026-11-16.
-    public static let app = StoreFormat(current: 3, steps: [.swiftDataStoreDropped, .pointerModeRenamed])
+    /// 2026-11-12; 3 Pointer Mode under its own name, 2026-11-16; 4 no stored guard stops,
+    /// 2026-11-21.
+    public static let app = StoreFormat(
+        current: 4, steps: [.swiftDataStoreDropped, .pointerModeRenamed, .guardStopsDropped])
 }
 
 extension StoreStep {
@@ -155,6 +157,31 @@ extension StoreStep {
                 suites[suite] = domain
             }
         })
+}
+
+extension StoreStep {
+    /// 3 to 4: the advanced rules the block lists' guard stopped on a site were written to the
+    /// profile's keep suite (`blocking.disabledAdvancedRules`). A page can arrange the guard's
+    /// verdict (docs/bugs/2026-11-16-rule-guard-steered-by-page.md), so stops are kept in memory
+    /// now, and the stored list goes, unread: a rule it stopped applies again, and the guard stops
+    /// it again for the run on a page it still breaks.
+    public static let guardStopsDropped = StoreStep(
+        from: 3, why: "the advanced rules the guard stopped are no longer written",
+        suites: { scope, bundleID in
+            guard case .profile(let id) = scope else { return [] }
+            return [ProfilePaths(id: id).keepSuiteName(bundleID: bundleID)]
+        },
+        change: .migrate { suites in
+            for (suite, var domain) in suites where domain[GuardStopsDrop.key] != nil {
+                domain[GuardStopsDrop.key] = nil
+                suites[suite] = domain
+            }
+        })
+}
+
+/// The key `StoreStep.guardStopsDropped` removes; nothing writes it since.
+enum GuardStopsDrop {
+    static let key = "blocking.disabledAdvancedRules"
 }
 
 /// What `StoreStep.pointerModeRenamed` changes in one keep suite, run once or again on its own
