@@ -27,7 +27,7 @@ public enum DarkPagesStyle {
 
     /// A darkened root that is not showing Reader: Reader draws its own colours, Dark ones when
     /// Dark Pages would darken the page (`ReaderTheme.resolved`).
-    static let darkened = ":root[\(attribute)=\"on\"]:not(:has(> wb-reader))"
+    static let darkened = ":root[\(attribute)=\"on\"]:not(:has(> \(ReaderStyle.host)))"
 
     /// The colour filter, at the user level: the page's own `!important` cannot take it off the
     /// root. The find highlight keeps its colours (`PageScripts.find`).
@@ -59,8 +59,8 @@ public enum DarkPagesStyle {
 
     /// The fallback's inversion, in a style element in the page.
     public static let invertCSS =
-        "html[\(attribute)=\"on\"]:not(:has(> wb-reader)){filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}"
-        + "html[\(attribute)=\"on\"]:not(:has(> wb-reader)) :is(\(turnedBack)){filter:invert(1) hue-rotate(180deg)!important}"
+        "html[\(attribute)=\"on\"]:not(:has(> \(ReaderStyle.host))){filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}"
+        + "html[\(attribute)=\"on\"]:not(:has(> \(ReaderStyle.host))) :is(\(turnedBack)){filter:invert(1) hue-rotate(180deg)!important}"
 
     /// The same turning back inside a shadow root, which the document's rules do not reach (the
     /// Internet Archive's film pictures came out as negatives without it).

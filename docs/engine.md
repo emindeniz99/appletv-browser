@@ -584,6 +584,9 @@ host a page may give a root (a custom element, or an element
 floor is tvOS 26, so they are an optional bridge part; without them the
 hover test and Snap to Links run in the page world and the rest in the
 client world, as before, and a closed root stops the walk at its host.
+Reader's own closed root is the exception: the client world keeps it on
+`window.__wbReader`, and `deepElement` and `linkTargets` enter it from
+there ([Reader](#reader)).
 
 In the simulator (tvOS 27.2, 2026-11-07), on `/shadow`: the pointer turned
 blue over the button inside the closed root, Snap to Links moved onto it,
@@ -2294,7 +2297,7 @@ in [`research/2026-11-16-dark-pages-alternatives.md`](research/2026-11-16-dark-p
   Pages is on, but not the rule; and since every web view parses
   `-apple-color-filter`, a page can tell this browser from Safari with
   `CSS.supports`.
-- **Left alone.** Reader (a root showing `wb-reader`) draws its own
+- **Left alone.** Reader (a root showing `div[data-wb-reader]`) draws its own
   colours; the find highlight keeps its own (`-apple-color-filter: none`).
   Frames keep their colours, like pictures: only the main frame is
   darkened, as before. A dark logo drawn as a picture stays dark.
@@ -6079,14 +6082,30 @@ the page can neither see it nor forge its answers.
   again.
 - **Drawn over the page, in the same web view.** `ReaderScript.show` runs
   `Readability` on a copy of the document, cleans the article (no scripts,
-  frames, forms, styles or event handlers), and puts it in an open shadow
-  root on a `<wb-reader>` element at the end of `<html>`. A style sheet
+  frames, forms, styles or event handlers), and puts it in a closed shadow
+  root on a `<div data-wb-reader>` at the end of `<html>`. A style sheet
   hides the page's `<body>` and anything else under the root, so the page
   keeps its scripts, its state and its scroll position underneath. The page
   cannot restyle the article, and smart focus reaches its links through the
-  shadow root as on any page (`PageFunctions.linkTargets`). A page that
-  removes the element while Reader shows gets it back (a `MutationObserver`).
-  The page's media rests while Reader shows (`MediaSuspension.reader`).
+  shadow root (`PageFunctions.linkTargets`). A page that removes the
+  element, or moves it into its body, while Reader shows gets it back (a
+  `MutationObserver`). The page's media rests while Reader shows
+  (`MediaSuspension.reader`).
+- **Out of the page's reach, in its DOM.** Only the client world holds the
+  root (`window.__wbReader.root`), so the page cannot read Reader's style
+  sheet (the accent, the text size, Larger Text), change the article, or
+  change what Read Aloud reads
+  ([`bugs/2026-11-16-reader-open-shadow-root.md`](bugs/2026-11-16-reader-open-shadow-root.md)).
+  The element is a `div`, not a custom element: the page's own
+  `customElements.define('wb-reader', …)` ran on the element the client
+  world made, and its `ElementInternals` handed out the root. The `:host`
+  rule is `!important`, which inside a shadow root beats the page's inline
+  `!important` too, and the sheet holds no custom property: the scripts
+  write the point length into it (`ReaderStyle.point`). The pointer world
+  reaches the closed root on tvOS 27; without it the click and smart focus
+  reach it through `__wbReader` in the client world, and the hover test and
+  Snap to Links stop at the element. The page can still draw over the view
+  and learn the theme ([`privacy.md`](privacy.md#what-a-page-can-see-of-reader)).
 - **Back and Hide Reader** take the element away and scroll the page back to
   where it was (`ReaderScript.hide`). No load, no history entry: Back on a
   tab's first page closes Reader first. Reload under Reader reloads the page
@@ -6200,6 +6219,11 @@ was read with the Turkish voice (`Read Aloud: 17 blocks in tr, voice
 tr-TR`). On en.wikipedia.org (Lighthouse) and a BBC News article Reader
 showed the title, byline, text and pictures without the sites' menus,
 banners and related links.
+
+On 2026-11-21, with the root closed, `/reader-attack` (test page 12e) got
+neither the root nor its style sheet, wrote nothing into the article, and
+Read Aloud read only the article; smart focus put the ring on the
+article's link inside the root and Select followed it (`ReaderTests`).
 
 **The voices tvOS offers apps** (2026-11-15). In the tvOS 27.2 simulator
 `speechVoices()` lists 68 voices in 39 languages, every one default quality

@@ -41,7 +41,7 @@ struct DarkPagesStyleTests {
         let rootRules = selectors(DarkPagesStyle.colorFilterCSS + DarkPagesStyle.invertCSS)
             .filter { !$0.contains("mark.__wb-find") }
         for selector in rootRules {
-            #expect(selector.contains(":not(:has(> wb-reader))"), "Reader would be darkened: \(selector)")
+            #expect(selector.contains(":not(:has(> div[data-wb-reader]))"), "Reader would be darkened: \(selector)")
         }
     }
 

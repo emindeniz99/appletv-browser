@@ -340,6 +340,27 @@ has every step and what holds here).
   its own site, cannot have a rule kept for another site, and cannot put
   anything into My Filters.
 
+### What a page can see of Reader
+
+Checked on 2026-11-21 with the test server's `/reader-attack`
+(docs/bugs/2026-11-16-reader-open-shadow-root.md).
+
+- Reader draws the article in the page's own DOM, in a closed shadow root
+  that only the browser's client world holds. The page cannot reach the
+  root: not as `shadowRoot`, not through a custom element of its own, not
+  by wrapping `attachShadow`. So it cannot read Reader's style sheet, which
+  holds the profile's accent colour, the text size and Larger Text, and it
+  cannot change the article or what Read Aloud reads. Until 2026-11-21 the
+  root was open, and a page could do all of that.
+- What it can still learn: that Reader is open (a `div` appears under
+  `html` and its own page is hidden), the theme, from the root's background
+  colour, and roughly the text size, from the article's height.
+- What it can still do: draw its own content over the view, or restyle
+  `html` under it, since the view sits in its DOM. Only a view of Reader's
+  own, outside the page's DOM, would stop that. A link followed from Reader
+  is a click in the page, which the page sees and can cancel, as with any of
+  its links.
+
 ## What stays on the TV
 
 | What | Where | Cleared by |
