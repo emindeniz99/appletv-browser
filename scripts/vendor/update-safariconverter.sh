@@ -8,13 +8,16 @@
 # 1. Fetches that revision into a temporary folder under $WB_WORK_ROOT/vendor-tmp (default
 #    build/vendor-tmp in the repo; docs/testing.md).
 # 2. Replaces Sources/ContentBlockerConverter and Sources/FilterEngine and LICENSE with
-#    upstream's, keeping our ContentBlockerConverterVersion.swift.
+#    upstream's, keeping our ContentBlockerConverterVersion.swift. Our local changes (the
+#    vendored README lists them) are the files that differ from upstream's old revision: one
+#    upstream did not change is put back, one it changed is named for a merge by hand.
 # 3. Writes that file's three versions the way upstream's GenerateVersion plugin would: the
 #    first released "## [x.y.z]" in CHANGELOG.md (older releases, which committed the file
 #    themselves, wrote "## [vx.y.z]"), and @adguard/scriptlets and
 #    @adguard/extended-css from Extension/package.json. Nothing from upstream runs.
-# 4. Moves the pinned commit in the vendored README, its Package.swift, docs/SOURCES.md (the
-#    vendored row; the watch table's "read through" moves by hand once the code is read),
+# 4. Moves the pinned commit in the vendored README, its Package.swift, docs/SOURCES.md (only
+#    "**Vendored** at", so the row's other provenance stays; the watch table's "read through"
+#    moves by hand once the code is read),
 #    Packages/BrowserCore/Package.swift and scripts/blocklists/build.sh.
 # 5. Prints the old and new commit, the files added, removed and changed, the line delta,
 #    upstream's dependency pins (PunycodeSwift and swift-psl stay SwiftPM dependencies; move
@@ -100,10 +103,28 @@ lines() {
 }
 snapshot >"${WORK}/before"
 LINES_BEFORE="$(lines)"
+cp -R "${VENDOR}/Sources" "${WORK}/ours"
 
 rsync -a --delete --exclude ContentBlockerConverterVersion.swift \
     "${SRC}/Sources/ContentBlockerConverter" "${SRC}/Sources/FilterEngine" "${VENDOR}/Sources/"
 cp "${SRC}/LICENSE" "${VENDOR}/LICENSE"
+
+# Our local changes: a file of ours that is not upstream's old revision byte for byte.
+git -C "${SRC}" fetch --quiet --depth 1 origin "${OLD_COMMIT}"
+KEPT=()
+MERGE=()
+while IFS= read -r file; do
+    [[ "${file}" == */ContentBlockerConverterVersion.swift ]] && continue
+    if git -C "${SRC}" show "${OLD_COMMIT}:Sources/${file}" 2>/dev/null | cmp -s - "${WORK}/ours/${file}"; then
+        continue
+    fi
+    if git -C "${SRC}" diff --quiet "${OLD_COMMIT}" HEAD -- "Sources/${file}"; then
+        cp "${WORK}/ours/${file}" "${VENDOR}/Sources/${file}"
+        KEPT+=("${file}")
+    else
+        MERGE+=("${file}")
+    fi
+done < <(cd "${WORK}/ours" && find ContentBlockerConverter FilterEngine -type f | sort)
 
 /usr/bin/python3 -I - "${VERSION_FILE}" "${LIBRARY_VERSION}" "${SCRIPTLETS_VERSION}" "${EXTENDED_CSS_VERSION}" \
     "${NEW_COMMIT:0:7}" "${NEW_TAG}" <<'PY'
@@ -123,9 +144,12 @@ pairs = [(old, new), (old[:7], new[:7]), (old_tag, new_tag)]
 for path in paths:
     lines = open(path, encoding="utf-8").read().split("\n")
     for index, line in enumerate(lines):
-        # In SOURCES.md only the vendored row: its watch table's "read through" moves by hand,
-        # once someone has read the new code.
-        if path.endswith("SOURCES.md") and "**Vendored**" not in line:
+        # In SOURCES.md only the vendored pin: the row's other commits name where code came
+        # from, and the watch table's "read through" moves by hand, once someone has read the
+        # new code.
+        if path.endswith("SOURCES.md"):
+            pin = "**Vendored** at `%s` (%s)"
+            lines[index] = line.replace(pin % (old[:7], old_tag), pin % (new[:7], new_tag))
             continue
         for a, b in pairs:
             line = line.replace(a, b)
@@ -144,6 +168,10 @@ echo "Added:";   comm -13 "${WORK}/before.names" "${WORK}/after.names" | sed 's/
 echo "Removed:"; comm -23 "${WORK}/before.names" "${WORK}/after.names" | sed 's/^/  /'
 echo "Changed:"
 join -1 2 -2 2 <(sort -k2 "${WORK}/before") <(sort -k2 "${WORK}/after") | awk '$2 != $3 {print "  " $1}'
+echo "Local changes kept (upstream did not change these files):"
+for file in "${KEPT[@]+"${KEPT[@]}"}"; do echo "  ${file}"; done
+echo "Local changes to merge by hand (upstream changed these files; ours are in git):"
+for file in "${MERGE[@]+"${MERGE[@]}"}"; do echo "  ${file}"; done
 echo "Swift lines: ${LINES_BEFORE} -> ${LINES_AFTER} ($((LINES_AFTER - LINES_BEFORE)))"
 echo "Upstream's dependency pins (ours are in Vendor/SafariConverterLib/Package.swift):"
 grep -E '\.package\(url:' "${SRC}/Package.swift" | grep -vi argument-parser | sed 's/^ */  /'

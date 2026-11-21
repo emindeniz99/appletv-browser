@@ -265,17 +265,19 @@ above. To do from the blocker comparison
 ([`research/2026-11-21-ready-made-blockers.md`](research/2026-11-21-ready-made-blockers.md#what-to-take)),
 besides those two bugs:
 
-1. **SafariConverterLib 4.3.2, on or after 2026-11-26** (released
-   2026-11-19; the seven-day rule). It fixes GHSA-m8p4-xghg-8g4c, a bypass
-   of 4.3.1's CSS check (`URL(`, CSS escapes, `image-set()`, `@import`,
-   `url()` in an extended rule's style block) that lets a list rule make
-   pages fetch an address of its author's choosing. None of our 2026-11-09
-   lists' 2,433 CSS rules is affected; lists added by address are. Bring it
-   in with `scripts/vendor/update-safariconverter.sh`, read the diff and
-   record it in the
-   [audit](audits/2026-11-07-safariconverterlib.md); the comparison read the
-   234-line validator and the 12 lines in `CosmeticRule.swift` already, and
-   ported the check as `css_scan.py`.
+1. **SafariConverterLib 4.3.2, in early** (`5b6191c`, branch
+   `chore/safariconverterlib-4.3.2`). Released 2026-11-19, it would have
+   cleared the seven-day rule on 2026-11-26; the owner approved an
+   exception for this version on 2026-11-21. It fixes GHSA-m8p4-xghg-8g4c,
+   a bypass of 4.3.1's CSS check (`URL(`, CSS escapes, `image-set()`,
+   `@import`, `url()` in an extended rule's style block) that let a list
+   rule make pages fetch an address of its author's choosing. The whole
+   diff is in the
+   [audit](audits/2026-11-07-safariconverterlib.md#v432-2026-11-21);
+   `CSSAddressTests` sent 47 of its 52 rules to the page on 4.3.1 and none
+   on 4.3.2. Our default lists convert exactly as before (2,795 CSS rules
+   scanned, none rejected); lists added by address are converted again.
+   The update script now keeps our local changes (`2535d16`).
 2. The later items and the watch on wBlock's `wbe` are under Later, From the
    blocker comparison, and Ongoing.
 

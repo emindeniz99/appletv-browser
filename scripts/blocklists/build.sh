@@ -13,7 +13,7 @@
 set -euo pipefail
 
 # The converter's version, for the manifest. The pin itself is in Packages/BrowserCore/Package.swift.
-CONVERTER_LABEL="SafariConverterLib v4.3.1 (1cfdcaf), Safari 26"
+CONVERTER_LABEL="SafariConverterLib v4.3.2 (175c4b8), Safari 26"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK="${BLOCKLIST_WORK:-${WB_WORK_ROOT:-${REPO}/build}/blocklists}"
