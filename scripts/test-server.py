@@ -154,6 +154,7 @@ def index(handler, query):
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
             ("/profile-data", "A cookie, localStorage and IndexedDB named after a profile (?set=name), read back (profiles)"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
+            ("/cookie-prehide", "A OneTrust-style banner that watches for what hides it before it is answered (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
@@ -1727,6 +1728,63 @@ def cookie_banner(handler, query):
         "document.getElementById('banner').style.display = 'none'; }"
         "document.getElementById('accept').onclick = function() { choose('accept'); };"
         "document.getElementById('reject').onclick = function() { choose('reject'); };</script>",
+    )
+
+
+@route("/cookie-prehide")
+def cookie_prehide(handler, query):
+    # A OneTrust-style banner (autoconsent's Onetrust rule knows its ids) and the dark filter that
+    # rule prehides too, for docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md. The page
+    # watches its DOM and document.styleSheets for what Answer Cookie Banners adds to hide the
+    # banner before it is answered, and samples both elements' opacity every frame until 3 s after
+    # the answer (25 s at most).
+    # Reports go to /cookie-prehide/report (GET /cookie-prehide/state lists them, ?reset=1 empties
+    # the list): step=start (the style and link elements and sheets already there), added and
+    # removed (a style or link element), sheets (document.styleSheets or adoptedStyleSheets
+    # changed), clicked (Reject all pressed: both opacities at that moment), hidden and shown (the
+    # filter's opacity went to 0, and back to 1), and done (visible: frames the banner showed
+    # before it was first hidden; first: its opacity in the first frame). The block lists' cookie
+    # notices list hides these ids too: test it with blocking off.
+    return page(
+        "Cookie prehide",
+        "<p id=choice>No choice yet.</p>"
+        '<div class=onetrust-pc-dark-filter style="height:60px;background:#888">The dark filter.</div>'
+        '<div id=onetrust-banner-sdk role=dialog aria-label="Cookie consent" style="position:fixed;left:0;right:0;'
+        'bottom:0;padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
+        "<p>We use cookies to personalise content and ads and to analyse our traffic.</p>"
+        "<button id=onetrust-accept-btn-handler>Accept all</button> "
+        "<button id=onetrust-reject-all-handler>Reject all</button></div>"
+        "<script>(function () {"
+        "var t0 = performance.now(), banner = document.getElementById('onetrust-banner-sdk'),"
+        " filter = document.querySelector('.onetrust-pc-dark-filter');"
+        "function ms() { return Math.round(performance.now() - t0); }"
+        "function report(o) { o.t = ms(); fetch('/cookie-prehide/report?' + Object.keys(o).map(function (k) {"
+        " return k + '=' + encodeURIComponent(o[k]); }).join('&')); }"
+        "function name(n) { return n.nodeName + (n.id ? '#' + n.id : ''); }"
+        "function sheets() { return document.styleSheets.length + '/' + (document.adoptedStyleSheets || []).length; }"
+        "report({step: 'start', styles: Array.prototype.map.call(document.querySelectorAll('style,link'), name).join(','),"
+        " sheets: sheets()});"
+        "new MutationObserver(function (list) { list.forEach(function (m) {"
+        " Array.prototype.forEach.call(m.addedNodes, function (n) {"
+        "  if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') { report({step: 'added', node: name(n)}); } });"
+        " Array.prototype.forEach.call(m.removedNodes, function (n) {"
+        "  if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') { report({step: 'removed', node: name(n)}); } });"
+        " }); }).observe(document, {subtree: true, childList: true});"
+        "var lastSheets = sheets(), frames = 0, visible = 0, first = '', hidden = false, wasHidden = false, answered = 0;"
+        "function opacity(e) { return getComputedStyle(e).opacity; }"
+        "function frame() { var now = sheets(); if (now !== lastSheets) { lastSheets = now; report({step: 'sheets', sheets: now}); }"
+        " var b = opacity(banner), f = opacity(filter); if (!frames) { first = b; } frames++;"
+        " if (!wasHidden && b === '1' && getComputedStyle(banner).display !== 'none') { visible++; }"
+        " if (f === '0' && !hidden) { hidden = wasHidden = true; report({step: 'hidden'}); }"
+        " if (f === '1' && hidden) { hidden = false; report({step: 'shown'}); }"
+        " if (ms() < (answered ? Math.min(answered + 3000, 25000) : 25000)) { requestAnimationFrame(frame); }"
+        " else { report({step: 'done', frames: frames, visible: visible, first: first, sheets: now}); } }"
+        "requestAnimationFrame(frame);"
+        "function choose(c) { answered = ms(); report({step: 'clicked', choice: c, banner: opacity(banner), filter: opacity(filter)});"
+        " document.getElementById('choice').textContent = 'Chose: ' + c; banner.style.display = 'none'; }"
+        "document.getElementById('onetrust-accept-btn-handler').onclick = function () { choose('accept'); };"
+        "document.getElementById('onetrust-reject-all-handler').onclick = function () { choose('reject'); };"
+        "})();</script>",
     )
 
 
@@ -5545,6 +5603,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("typed-leak", None)
             return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
+        if url.path == "/cookie-prehide/report":
+            STATE.setdefault("cookie-prehide", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/cookie-prehide/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("cookie-prehide", None)
+            return self.send(200, json.dumps(STATE.get("cookie-prehide", [])), "application/json")
         if url.path == "/find-watch/report":
             STATE.setdefault("find-watch", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
