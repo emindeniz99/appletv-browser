@@ -210,6 +210,8 @@ Adblock Plus (tied to its SDK, a popup window), finder and unique-selector
 - Which uBO release first carried 9859477; the fixes are in 1.76.0
   (2026-11-08).
 
+The two possible holes, parked on 2026-11-22: [`2026-11-22-picker-holes-parked.md`](2026-11-22-picker-holes-parked.md).
+
 ## Sources read
 
 Each cloned into its own directory, read only, nothing built or run.
