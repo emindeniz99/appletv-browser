@@ -3,7 +3,7 @@
 //  BrowserUITests
 //
 //  What the user keeps, types, installs or looks for must stay out of the open page's reach.
-//  Six cases, each a page of the test server that works against the browser and reports what it
+//  Seven cases, each a page of the test server that works against the browser and reports what it
 //  got to the server, since nothing of a page shows in the accessibility tree:
 //
 //  - The block lists' CSS rules: the page must not read them (which rules, so roughly which lists)
@@ -31,6 +31,10 @@
 //    browser it runs in, and its windows still open tabs only after a click
 //    (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). `/browser-names` reports what it
 //    found (`/browser-names/state`).
+//  - How Answer Cookie Banners hides a banner, before it answers it or for good where it can
+//    only hide it: the page must not see it, and a hidden banner stays hidden after Back
+//    (docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). `/cookie-prehide` watches its DOM
+//    and style sheets, and samples a banner autoconsent knows (`/cookie-prehide/state`).
 //
 //  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
 //  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only.
@@ -378,9 +382,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
     @MainActor
     func testThePageCannotSeeWhatFindOnPageLooksFor() throws {
         XCTAssertNotNil(reports("find-watch", reset: true), "No test server answers at \(server)")
-        // The cookie banner answerer adds and removes a style of its own (`autoconsent-prehide`) at
-        // the load and again about a minute later, on any page: not Find's, so it is off here.
-        let app = launch(page: "/find-watch", extra: ["-settings.answerCookieBanners", "NO"])
+        // Answer Cookie Banners stays on: its prehide was a style element in every page until
+        // docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md, and must stay out of this one too.
+        let app = launch(page: "/find-watch", extra: ["-settings.answerCookieBanners", "YES"])
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find watch"), "the page did not open")
         XCTAssertNotNil(waitForReport("find-watch") { $0["kind"] == "armed" }, "the page never started watching")
         // What the browser does to every page in its first seconds is not Find's: it is the baseline.
@@ -437,7 +441,126 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(seen(), [], "the page saw Find on Page close")
     }
 
+    /// Answer Cookie Banners hides a banner it knows from the load until it has answered it (the
+    /// prehide), and the page must not see how (docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md).
+    /// Before the fix autoconsent put `style#autoconsent-prehide` in every page for its first
+    /// seconds, so a page that watched its DOM or `document.styleSheets` learned the setting was on.
+    /// `/cookie-prehide` has a banner autoconsent's OneTrust rule answers and the dark filter that
+    /// rule hides too. When Reject all is pressed both are still hidden; then the filter shows
+    /// again, as the prehide ends when autoconsent says; and the style elements and sheets the page
+    /// saw are the ones it sees with the setting off.
+    @MainActor
+    func testThePageCannotSeeTheCookieBannerPrehide() throws {
+        let off = try cookiePrehideReports(extra: ["-settings.answerCookieBanners", "NO"])
+        XCTAssertNil(off.first { $0["step"] == "clicked" }, "the banner was answered with the setting off: \(off)")
+        let all = try cookiePrehideReports(extra: ["-settings.answerCookieBanners", "YES"])
+        let clicked = try XCTUnwrap(all.first { $0["step"] == "clicked" }, "the banner was not answered: \(all)")
+        XCTAssertEqual(clicked["choice"], "reject", "\(clicked)")
+        // Hidden until it was answered…
+        XCTAssertEqual(clicked["banner"], "0", "the banner showed before it was answered: \(clicked)")
+        XCTAssertEqual(clicked["filter"], "0", "the dark filter showed before the banner was answered: \(clicked)")
+        // …and no longer than that.
+        let answeredAt = Int(clicked["t"] ?? "") ?? .max
+        XCTAssertTrue(
+            all.contains { $0["step"] == "shown" && Int($0["t"] ?? "") ?? 0 >= answeredAt },
+            "the prehide did not end after the answer: \(all)")
+        // The page saw nothing it does not see with the setting off.
+        XCTAssertEqual(Self.styleTraces(all), Self.styleTraces(off), "the page saw the prehide come or go")
+        XCTAssertEqual(Self.answererTraces(all), [], "the page found the answerer's own style")
+    }
+
+    /// Where a rule can only hide a pop-up (a cosmetic rule), autoconsent hides it for the page's
+    /// life. As published it put the rule in `style#autoconsent-css-rules` and left it there, which
+    /// told a page that the setting was on and which consent manager matched. On
+    /// `/cookie-prehide?kind=cosmetic` the banner only the cc_banner rule knows ends up hidden, and
+    /// the page saw no style element or sheet it does not see with the setting off.
+    @MainActor
+    func testThePageCannotSeeHowACookieBannerIsHidden() throws {
+        let page = "/cookie-prehide?kind=cosmetic"
+        let off = try cookiePrehideReports(page: page, extra: ["-settings.answerCookieBanners", "NO"])
+        XCTAssertNil(off.first { $0["step"] == "cosmetic" }, "the banner was hidden with the setting off: \(off)")
+        let all = try cookiePrehideReports(page: page, extra: ["-settings.answerCookieBanners", "YES"])
+        XCTAssertNotNil(all.first { $0["step"] == "cosmetic" }, "the banner was not hidden: \(all)")
+        XCTAssertEqual(Self.styleTraces(all), Self.styleTraces(off), "the page saw how its banner was hidden")
+        XCTAssertEqual(Self.answererTraces(all), [], "the page found the answerer's own style")
+    }
+
+    /// The hiding lasts as long as the page, also in the back-forward cache: back from a page of the
+    /// server's other name, the banner is still hidden. WebKit takes the sheet out of a page of
+    /// another site when the next one commits (docs/research/2026-11-21-extension-css-probe), so
+    /// the client-world script gives the app the page's rules again when it comes back.
+    @MainActor
+    func testAHiddenCookieBannerStaysHiddenAfterBack() throws {
+        XCTAssertNotNil(reports("cookie-prehide", reset: true), "No test server answers at \(server)")
+        let url = try XCTUnwrap(URL(string: server))
+        let other = "http://localhost\(url.port.map { ":\($0)" } ?? "")/cookie-prehide?kind=none&back=1"
+        launch(
+            page: "/cookie-prehide?kind=cosmetic&go=" + Self.queryValue(other),
+            extra: ["-settings.blockAds", "NO", "-settings.answerCookieBanners", "YES"])
+        let restored = waitForReport("cookie-prehide", timeout: 60) { $0["step"] == "restored" }
+        let all = reports("cookie-prehide") ?? []
+        print("cookie-prehide back: \(all)")
+        XCTAssertNotNil(all.first { $0["step"] == "cosmetic" }, "the banner was not hidden: \(all)")
+        let back = try XCTUnwrap(restored, "the page never came back from the back-forward cache: \(all)")
+        XCTAssertEqual(back["display"], "none", "the banner showed again after Back: \(back)")
+        XCTAssertEqual(Self.answererTraces(all), [], "the page found the answerer's own style")
+    }
+
+    /// On a WebKit without user style sheets there is no prehide, and nothing goes into the page
+    /// instead: the banner is answered while it shows. `-WBTestNoUserStyleSheets` stands in for it.
+    @MainActor
+    func testWithoutUserStyleSheetsTheCookieBannerPrehideStaysOutOfThePage() throws {
+        let noSheets = ["-WBTestNoUserStyleSheets", "YES"]
+        let off = try cookiePrehideReports(extra: noSheets + ["-settings.answerCookieBanners", "NO"])
+        let all = try cookiePrehideReports(extra: noSheets + ["-settings.answerCookieBanners", "YES"])
+        let clicked = try XCTUnwrap(all.first { $0["step"] == "clicked" }, "the banner was not answered: \(all)")
+        XCTAssertEqual(clicked["choice"], "reject", "\(clicked)")
+        XCTAssertEqual(clicked["banner"], "1", "the banner was hidden without user style sheets: \(clicked)")
+        XCTAssertEqual(Self.styleTraces(all), Self.styleTraces(off), "the prehide went into the page instead")
+    }
+
     // MARK: Helpers
+
+    /// Opens `/cookie-prehide` and returns its reports once it is done watching (3 s after the
+    /// answer, 25 s at most). Blocking is off: the block lists' cookie notices list hides the
+    /// banner itself, and autoconsent answers only a banner it can see (seen 2026-11-22, when the
+    /// lists were compiled for the second launch and not yet for the first).
+    @MainActor
+    private func cookiePrehideReports(page: String = "/cookie-prehide", extra: [String]) throws -> [[String: String]] {
+        XCTAssertNotNil(reports("cookie-prehide", reset: true), "No test server answers at \(server)")
+        let app = launch(page: page, extra: ["-settings.blockAds", "NO"] + extra)
+        let done = waitForReport("cookie-prehide", timeout: 60) { $0["step"] == "done" }
+        let all = reports("cookie-prehide") ?? []
+        XCTAssertNotNil(done, "the page never finished watching: \(all)")
+        // The times (`t`, `visible`, `first`) are measurements for the bug file, not checks.
+        print("cookie-prehide \(page) \(extra): \(all)")
+        app.terminate()
+        return all
+    }
+
+    /// What `/cookie-prehide` saw of style elements and sheets: every element that was there or came,
+    /// every one that went, and the most sheets at once. Not in order, as the browser's own style
+    /// element can come just before or just after the page's script starts.
+    private static func styleTraces(_ reports: [[String: String]]) -> [String] {
+        var seen: Set<String> = []
+        var most = 0
+        for report in reports {
+            switch report["step"] {
+            case "start": for name in (report["styles"] ?? "").split(separator: ",") { seen.insert("there \(name)") }
+            case "added": seen.insert("there \(report["node"] ?? "")")
+            case "removed": seen.insert("gone \(report["node"] ?? "")")
+            default: break
+            }
+            let sheets = (report["sheets"] ?? "").split(separator: "/").compactMap { Int($0) }.reduce(0, +)
+            most = max(most, sheets)
+        }
+        return seen.sorted() + ["at most \(most) sheets"]
+    }
+
+    /// Every style element the page saw whose id names the answerer (`autoconsent-*`).
+    private static func answererTraces(_ reports: [[String: String]]) -> [String] {
+        styleTraces(reports).filter { $0.contains("autoconsent") }
+    }
 
     /// A report of `/find-watch` as one line: its kind, then what the page saw.
     private static func line(_ report: [String: String]) -> String {

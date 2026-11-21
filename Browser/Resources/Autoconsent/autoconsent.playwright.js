@@ -2170,10 +2170,10 @@
         this.click(shortcutOptOut);
         return true;
       }
-      hideElements(getStyleElement(), `.truste_popframe, .truste_overlay, .truste_box_overlay, ${bannerContainer}`);
+      this.hide(`.truste_popframe, .truste_overlay, .truste_box_overlay, ${bannerContainer}`);
       await this.click(cookieSettingsButton);
       setTimeout(() => {
-        getStyleElement().remove();
+        this.autoconsent.sendContentMessage({ type: "wbUnhideAll" });
       }, 1e4);
       return true;
     }
@@ -2471,7 +2471,7 @@
       if (await this.click("#_evidon-decline-button")) {
         return true;
       }
-      hideElements(getStyleElement(), "#evidon-prefdiag-overlay,#evidon-prefdiag-background,#_evidon-background");
+      this.hide("#evidon-prefdiag-overlay,#evidon-prefdiag-background,#_evidon-background");
       await this.waitForThenClick("#_evidon-option-button");
       await this.waitForElement("#evidon-prefdiag-overlay", 5e3);
       await this.wait(500);
@@ -2976,13 +2976,18 @@
     }
     hide(selector, method) {
       this.autoconsentInstance.config.logs.rulesteps && console.log("[hide]", selector);
-      const styleEl = getStyleElement();
-      return hideElements(styleEl, selector, method);
+      // Local change (README.md): the app hides with a user style sheet, not a style element.
+      this.autoconsentInstance.sendContentMessage({ type: "wbHide", css: `${selector} { ${getHidingStyle(method)} } ` });
+      return selector.length > 0;
     }
     stylesheet(cssRule, stylesheetId) {
       this.autoconsentInstance.config.logs.rulesteps && console.log("[stylesheet]", cssRule, stylesheetId);
-      const styleEl = getStyleElement();
-      return appendStylesheetRule(styleEl, cssRule, stylesheetId);
+      // Local change (README.md): to the app, as hide.
+      if (cssRule.length === 0) {
+        return false;
+      }
+      this.autoconsentInstance.sendContentMessage({ type: "wbStylesheet", css: cssRule, key: stylesheetId });
+      return true;
     }
     removeClass(selector, className) {
       const elements = this.elementSelector(selector);
@@ -3003,14 +3008,14 @@
       return elements.length > 0;
     }
     prehide(selector) {
-      const styleEl = getStyleElement("autoconsent-prehide");
-      this.autoconsentInstance.config.logs.lifecycle && console.log("[prehide]", styleEl, location.href);
-      return hideElements(styleEl, selector, "opacity");
+      // Local change (README.md): the app hides with a user style sheet, not a style element.
+      this.autoconsentInstance.config.logs.lifecycle && console.log("[prehide]", selector, location.href);
+      this.autoconsentInstance.sendContentMessage({ type: "wbPrehide", css: `${selector} { ${getHidingStyle("opacity")} } ` });
+      return selector.length > 0;
     }
     undoPrehide() {
-      const existingElement = getStyleElement("autoconsent-prehide");
-      this.autoconsentInstance.config.logs.lifecycle && console.log("[undoprehide]", existingElement, location.href);
-      existingElement.remove();
+      this.autoconsentInstance.config.logs.lifecycle && console.log("[undoprehide]", location.href);
+      this.autoconsentInstance.sendContentMessage({ type: "wbUndoPrehide" });
     }
     async createOrUpdateStyleSheet(cssText, styleSheet) {
       if (!styleSheet) {

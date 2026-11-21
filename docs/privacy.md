@@ -71,7 +71,11 @@ of autoconsent's fixed snippets in the page's world, to call the consent
 manager's JavaScript API (`Didomi.setUserDisagreeToAll()` and the like) or
 read its cookie. It runs in private tabs too, where the choice ends with
 the tab. Settings > General > Answer Cookie Banners turns it off, and This Site in
-the menu turns it off for one site.
+the menu turns it off for one site. When it hides a pop-up, until it has
+answered it or for good where it can only hide it, it puts nothing in the
+page: the rules are WebKit user style sheets the page cannot list. A page
+can still tell the setting is on by checking whether an element with a
+consent manager's id is hidden ([`engine.md`](engine.md#cookie-banners)).
 
 Tracking parameters (`utm_`, `fbclid`, `gclid` and the others in ClearURLs'
 rules, which are bundled) come out of the addresses you open before they

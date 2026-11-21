@@ -5658,6 +5658,47 @@ its handler. The app plays the part of autoconsent's background worker:
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with
   its truth in the client world.
+- `wbPrehide` and `wbUndoPrehide`: the prehide, which hides a pop-up a rule
+  knows from the load until it is answered, or for 2 s
+  (`prehideTimeout`) when none shows. As published, autoconsent puts it in
+  the page as `style#autoconsent-prehide`, so any page that watched its DOM
+  or `document.styleSheets` learned that the setting was on
+  ([`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)).
+  The bundle's one local change (its README) sends the rule to the app
+  instead. The app gives it to WebKit as a user style sheet bound to the
+  web view, at the user level (`BrowserWebView.addCookiePrehide`, through
+  `insertDocumentStyleSheet`), so it goes into the top document open at
+  that moment and into no later one, and `wbUndoPrehide` takes it out
+  (`CookieBannerSheets` in BrowserCore). A main-frame load of another
+  document takes it out before the old page can go into the back-forward
+  cache, where nothing would remove it; a prehide that arrives while the
+  page is being left, or from a page whose host is no longer the tab's, is
+  dropped. Only the main frame prehides (`enablePrehide` is false in a
+  subframe's answer), because a sheet bound to the web view reaches the top
+  document or every frame, never one subframe. The main frame's rules hide
+  the containers of the consent frames they know (Sourcepoint's, TrustArc's);
+  5 of the 34 frame rules have prehide selectors of their own, and those
+  banners can show until they are answered. Without user style sheets (or
+  with `-WBTestNoUserStyleSheets`) there is no prehide, rather than a style
+  element.
+- `wbHide`, `wbStylesheet` and `wbUnhideAll`: where a rule can only hide a
+  pop-up (a cosmetic rule's `hide` and `stylesheet` steps, and TrustArc's
+  and Evidon's own code), autoconsent hides it for the page's life. As
+  published it put the rules in `style#autoconsent-css-rules`, which stays
+  and tells a page also which consent manager matched. The same local
+  change sends them to the app, which puts each in a sheet bound to the web
+  view like the prehide (`BrowserWebView.addCookieBannerHiding`): `hide`
+  rules, all `!important`, at the user level the page cannot beat;
+  `stylesheet` rules at the author level, as the element was; a rule with
+  the same key goes in once. They last as long as the document: they stay
+  while the page is being left and come out when the next one commits, and
+  `wbUnhideAll` (TrustArc's, 10 s after it opens its settings) takes them
+  all out. WebKit keeps them in a page of the same site in the back-forward
+  cache and takes them out of one of another site, so the content script
+  keeps what it sent and sends it again on `pageshow` with `persisted`. No
+  frame rule has a `hide` or `stylesheet` step (0 of 34,
+  `CookieBannerRulesTests`), and such a message from a subframe is dropped,
+  as the sheet would land in the top document.
 - `optOutResult` (failed) and `autoconsentDone` go to the diagnostics log:
   "Cookie banner on <page>: <CMP> rejected in 812 ms, 2 clicks" or
   "hidden"; a private tab's page is "(private tab)".
@@ -5670,6 +5711,13 @@ bbc.co.uk/news, hurriyet.com.tr and sozcu.com.tr logged nothing: no
 banner a rule or the heuristic recognised showed from Turkey. ntv.com.tr
 shows a notice whose only button is "OKUDUM" (I have read it); with no
 reject button, the "reject" heuristic leaves it, as designed.
+
+What a page can still learn of the answerer: an element with a consent
+manager's id or class (the rules are public) has opacity 0 in its first
+seconds, or `display: none` for good where a cosmetic rule matched it; and
+the answer itself, a click on Reject. No other autoconsent host
+hides the prehide from the page; DuckDuckGo's own apps keep the element
+([`2026-11-21-cookie-prehide-in-other-hosts.md`](research/2026-11-21-cookie-prehide-in-other-hosts.md)).
 
 ## Tracking parameters
 

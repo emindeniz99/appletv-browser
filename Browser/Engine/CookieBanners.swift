@@ -7,9 +7,10 @@
 //  content script runs at document start in every frame, in WebKit's client world, where the
 //  page cannot see it or post to its handler. The app plays the part of autoconsent's
 //  background worker (`CookieBannerMessage` in BrowserCore): it answers `init` with the rules
-//  for that frame, runs a rule's snippet in the page's own world when one asks, and logs what
-//  was done. A site the user switched off, or the setting off, gets no answer to `init`, and
-//  autoconsent then does nothing. Nothing here sends anything over the network.
+//  for that frame, runs a rule's snippet in the page's own world when one asks, hides a pop-up
+//  until it is answered, or for the page's life where it can only be hidden, with user style
+//  sheets the page cannot see (`CookieBannerSheets`), and logs what was done. A site the user switched off, or the setting off, gets no answer to
+//  `init`, and autoconsent then does nothing. Nothing here sends anything over the network.
 //
 
 import BrowserCore
@@ -21,7 +22,10 @@ enum CookieBanners {
     static let messageName = "__wbConsent"
 
     /// The content script: a sender bound to the handler, then autoconsent's own bundle, which
-    /// starts by asking for its rules. Nil when the bundle is missing from the app.
+    /// starts by asking for its rules. Nil when the bundle is missing from the app. The sender keeps
+    /// what the page's cosmetic rules hid and sends it again when the page comes back from the
+    /// back-forward cache: WebKit takes the app's sheet out of a cached page of another site when
+    /// the next one commits (`CookieBannerSheets`), and autoconsent, done with the page, would not.
     static let script: String? = {
         guard
             let source = Bundle.main.url(forResource: "autoconsent.playwright", withExtension: "js")
@@ -31,10 +35,16 @@ enum CookieBanners {
             (function(){
               var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageName);
               if (!handler || window.autoconsentSendMessage) { return; }
+              var hiding = [];
+              function post(message) { try { handler.postMessage(message); } catch (err) {} }
               window.autoconsentSendMessage = function(message) {
-                try { handler.postMessage(message); } catch (err) {}
+                var type = message && message.type;
+                if (type === 'wbHide' || type === 'wbStylesheet') { hiding.push(message); }
+                if (type === 'wbUnhideAll') { hiding = []; }
+                post(message);
                 return Promise.resolve();
               };
+              window.addEventListener('pageshow', function(event) { if (event.persisted) { hiding.forEach(post); } });
             })();
             if (window.autoconsentSendMessage && !window.autoconsentReceiveMessage) {
             \(source)
@@ -113,8 +123,24 @@ enum CookieBanners {
             Task {
                 guard let rules = await rules.value else { return }
                 let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
-                _ = await webView.evaluateIsolated(CookieBannerMessage.initResponse(rulesJSON: json), in: frame)
+                _ = await webView.evaluateIsolated(
+                    CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame), in: frame)
             }
+        case .prehide(let css):
+            guard isTopDocument(frame, of: webView) else { return }
+            webView.addCookiePrehide(css)
+        case .endPrehide:
+            guard isTopDocument(frame, of: webView) else { return }
+            webView.endCookiePrehide()
+        case .hide(let css):
+            guard isTopDocument(frame, of: webView) else { return }
+            webView.addCookieBannerHiding(css, key: css, level: .user)
+        case .stylesheet(let css, let key):
+            guard isTopDocument(frame, of: webView) else { return }
+            webView.addCookieBannerHiding(css, key: key ?? css, level: .author)
+        case .unhideAll:
+            guard isTopDocument(frame, of: webView) else { return }
+            webView.endCookieBannerHiding()
         case .evaluate(let id, let code):
             Task {
                 let result = await webView.evaluate(CookieBannerMessage.evaluation(code: code), in: frame) == "1"
@@ -126,5 +152,14 @@ enum CookieBanners {
                 Diagnostics.log(.navigation, line)
             }
         }
+    }
+
+    /// Whether a message to hide something came from the document the tab shows. The app's sheets
+    /// reach the top document alone, so a subframe's would land there: only the main frame
+    /// prehides (`CookieBannerMessage.initResponse`), and no frame rule hides (0 of the rule set's
+    /// 34). A message from a page already left, which another process can deliver after the next
+    /// one committed, must not hide anything in that one.
+    private static func isTopDocument(_ frame: WebKitFrameInfo, of webView: BrowserWebView) -> Bool {
+        frame.isMainFrame && frame.securityOrigin.host == webView.url?.host()
     }
 }

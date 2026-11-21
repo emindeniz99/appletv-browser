@@ -13,6 +13,8 @@
 //    autoconsent's own `filterCompactRules` does (lib/encoding.ts), so a frame never gets the
 //    whole 470 KB set.
 //  - `CookieBannerMessage` reads what the script posts, and builds the replies.
+//  - `CookieBannerSheets` keeps the sheets that hide a pop-up, until it is answered or for the
+//    page's life, and says when they come out.
 //
 
 import Foundation
@@ -144,6 +146,18 @@ public enum CookieBannerMessage: Equatable, Sendable {
     case optOutResult(cmp: String, succeeded: Bool)
     /// The popup was dealt with: answered, or only hidden (`isCosmetic`).
     case done(cmp: String, isCosmetic: Bool, milliseconds: Int, clicks: Int)
+    /// Hide `css` until the prehide ends: the local change to the bundle sends it where autoconsent
+    /// would add `style#autoconsent-prehide` to the page (`CookieBannerSheets`).
+    case prehide(css: String)
+    /// The prehide ends: where autoconsent would remove that element.
+    case endPrehide
+    /// Hide `css` for the page's life (a cosmetic rule's `hide` step): where autoconsent would add
+    /// it to `style#autoconsent-css-rules`.
+    case hide(css: String)
+    /// Add `css` for the page's life (a rule's `stylesheet` step), once per `key` when it has one.
+    case stylesheet(css: String, key: String?)
+    /// Take out every `hide` and `stylesheet` rule: where autoconsent would remove that element.
+    case unhideAll
     /// Detection, reports and anything newer: nothing to do.
     case other
 
@@ -166,6 +180,19 @@ public enum CookieBannerMessage: Equatable, Sendable {
                 cmp: cmp, isCosmetic: message["isCosmetic"] as? Bool ?? false,
                 milliseconds: Int(saturating: (message["duration"] as? Double ?? 0).rounded()),
                 clicks: message["totalClicks"] as? Int ?? 0)
+        case "wbPrehide":
+            guard let css = message["css"] as? String, !css.isEmpty else { return nil }
+            self = .prehide(css: css)
+        case "wbUndoPrehide":
+            self = .endPrehide
+        case "wbHide":
+            guard let css = message["css"] as? String, !css.isEmpty else { return nil }
+            self = .hide(css: css)
+        case "wbStylesheet":
+            guard let css = message["css"] as? String, !css.isEmpty else { return nil }
+            self = .stylesheet(css: css, key: message["key"] as? String)
+        case "wbUnhideAll":
+            self = .unhideAll
         default:
             self = .other
         }
@@ -173,17 +200,18 @@ public enum CookieBannerMessage: Equatable, Sendable {
 
     /// The settings the app answers `init` with: opt out on its own, hide what cannot be answered,
     /// and on a popup no rule knows, click only a button that reads as "reject" (never "accept",
-    /// which autoconsent's heuristic tiers 1 and 2 would). Logs stay off.
-    static var configJSON: String {
-        CookieBannerRules.json(config) ?? "{}"
+    /// which autoconsent's heuristic tiers 1 and 2 would). Logs stay off. Only a main frame
+    /// prehides: the app's sheet for it reaches the top document alone (`CookieBannerSheets`).
+    static func configJSON(prehides: Bool) -> String {
+        CookieBannerRules.json(config(prehides: prehides)) ?? "{}"
     }
 
-    private static var config: [String: Any] {
+    private static func config(prehides: Bool) -> [String: Any] {
         [
             "enabled": true,
             "autoAction": "optOut",
             "disabledCmps": [String](),
-            "enablePrehide": true,
+            "enablePrehide": prehides,
             "enableCosmeticRules": true,
             "enableGeneratedRules": true,
             "enableHeuristicDetection": true,
@@ -199,10 +227,11 @@ public enum CookieBannerMessage: Equatable, Sendable {
     }
 
     /// The script that answers `init` in the frame's client world, with `rulesJSON` from
-    /// `CookieBannerRules.rulesJSON`.
-    public static func initResponse(rulesJSON: String) -> String {
+    /// `CookieBannerRules.rulesJSON`; `isMainFrame` decides whether the frame prehides.
+    public static func initResponse(rulesJSON: String, isMainFrame: Bool) -> String {
         "window.autoconsentReceiveMessage && window.autoconsentReceiveMessage("
-            + "{type: 'initResp', config: \(configJSON), rules: {autoconsent: [], compact: \(rulesJSON)}});"
+            + "{type: 'initResp', config: \(configJSON(prehides: isMainFrame)), "
+            + "rules: {autoconsent: [], compact: \(rulesJSON)}});"
     }
 
     /// The script to run in the page's world for `.evaluate`: '1' when `code` is truthy, else '0'
@@ -229,6 +258,96 @@ public enum CookieBannerMessage: Equatable, Sendable {
         default:
             nil
         }
+    }
+}
+
+/// What Answer Cookie Banners hides in the page one web view shows, as user style sheets where
+/// autoconsent would put style elements in the page, which any page could watch for
+/// (docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). Each sheet is bound to the web view,
+/// so it goes into the top document open at that moment and no later one. `Sheet` is WebKit's
+/// object for a sheet, kept to remove it. Two kinds, with the lifetimes of autoconsent's two
+/// elements:
+///
+/// - The prehide hides a pop-up from the load until it is answered; autoconsent says when it ends.
+///   None must stay in a page left in the back-forward cache, where nothing would take it out, so
+///   it comes out when the page is left (before the old document is cached) and again when the
+///   next one commits, and a prehide that arrives in between is dropped: it is the old page's.
+/// - The hiding (a cosmetic rule's `hide` and `stylesheet` steps) lasts the page's life, through
+///   the back-forward cache too, so it stays while the page is being left and comes out only when
+///   the next document commits. WebKit keeps it in a cached page of the same site and takes it out
+///   of one of another site; the content script gives it again when that page comes back.
+public struct CookieBannerSheets<Sheet> {
+    public private(set) var prehide: [Sheet] = []
+    public private(set) var hiding: [Sheet] = []
+    private var hidingKeys: Set<String> = []
+    private var isLeaving = false
+    private var made = 0
+
+    public init() {}
+
+    /// Whether a prehide may go in now: not while the page is being left.
+    public var acceptsPrehide: Bool { !isLeaving }
+
+    /// The address WebKit knows the next sheet by: one per sheet, as WebKit takes a sheet out of a
+    /// document by its address.
+    public mutating func nextBaseURL() -> URL? {
+        made += 1
+        return URL(string: "about:blank#wb-cookie-banners-\(made)")
+    }
+
+    public mutating func addPrehide(_ sheet: Sheet) {
+        prehide.append(sheet)
+    }
+
+    /// Autoconsent ended the prehide: every sheet of it, to take out.
+    public mutating func endPrehide() -> [Sheet] {
+        defer { prehide = [] }
+        return prehide
+    }
+
+    /// Whether the hiding rule `key` is new to this document: each goes in once, as autoconsent's
+    /// own `stylesheet` step does by its key.
+    public mutating func takesHiding(key: String) -> Bool {
+        hidingKeys.insert(key).inserted
+    }
+
+    public mutating func addHiding(_ sheet: Sheet) {
+        hiding.append(sheet)
+    }
+
+    /// Autoconsent took every hiding rule out: every sheet of them, to take out.
+    public mutating func endHiding() -> [Sheet] {
+        hidingKeys = []
+        defer { hiding = [] }
+        return hiding
+    }
+
+    /// The main frame is about to load `url` while it shows `current`: unless that only moves
+    /// within the document (`isSameDocument`), the page is being left, and its prehide comes out
+    /// now. Its hiding stays for the back-forward cache.
+    public mutating func willLoad(_ url: URL?, from current: URL?) -> [Sheet] {
+        guard !Self.isSameDocument(url, current) else { return [] }
+        isLeaving = true
+        return endPrehide()
+    }
+
+    /// The next document committed: everything of the last one comes out, and its own may come.
+    public mutating func didCommit() -> [Sheet] {
+        isLeaving = false
+        return endPrehide() + endHiding()
+    }
+
+    /// Whether a load of `url` over `current` is a move to a fragment of the same document, which
+    /// keeps it (WebKit asks about those too): the same address but for the fragment, with one.
+    /// A reload of the same address is a new document.
+    static func isSameDocument(_ url: URL?, _ current: URL?) -> Bool {
+        func withoutFragment(_ url: URL) -> String? {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.fragment = nil
+            return components?.string
+        }
+        guard let url, let current, url.fragment() != nil, let target = withoutFragment(url) else { return false }
+        return target == withoutFragment(current)
     }
 }
 
