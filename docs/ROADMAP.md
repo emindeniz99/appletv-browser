@@ -271,7 +271,8 @@ Play/Pause over media, and Control Center showing nothing for a page's audio.
 Waiting on the owner:
 
 1. The name and the icon, then the rename, the README text and a last full
-   check (Before the repository goes public).
+   check (Before the repository goes public). Proposed:
+   [`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md).
 2. Translation: Bergamot as you read (about two weeks), Bergamot as native
    code, or an opt-in cloud service.
 3. Whether Home mode's `.local` spoofing (M8) stays a known risk.

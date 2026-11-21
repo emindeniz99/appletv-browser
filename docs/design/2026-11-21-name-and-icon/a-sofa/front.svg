@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- A: Sofa, front layer. A sofa seen from behind, facing the screen: you, watching.
+       Two back cushions above the frame, an arm at each end. Coral is monogram-1. -->
+  <rect x="372" y="622" width="26" height="36" rx="8" fill="#9E2A27"/>
+  <rect x="882" y="622" width="26" height="36" rx="8" fill="#9E2A27"/>
+  <rect x="420" y="404" width="214" height="170" rx="56" fill="#F2544F"/>
+  <rect x="646" y="404" width="214" height="170" rx="56" fill="#F2544F"/>
+  <rect x="334" y="456" width="118" height="180" rx="48" fill="#C93C38"/>
+  <rect x="828" y="456" width="118" height="180" rx="48" fill="#C93C38"/>
+  <rect x="404" y="522" width="472" height="114" rx="30" fill="#D9443F"/>
+</svg>

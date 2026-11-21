@@ -24,6 +24,9 @@ before they are built. Neither is the product.
 - [`2026-11-16-loader-transport-security.md`](2026-11-16-loader-transport-security.md):
   the threat model of the phone remote's public loader and secure
   transport, the fixes compared, and what was built.
+- [`2026-11-21-name-and-icon.md`](2026-11-21-name-and-icon.md): five names
+  ranked, checked against the App Store and GitHub, and three layered icon
+  concepts with previews, for the owner to pick from.
 
 ## Phone remote, 2026-11-08
 
