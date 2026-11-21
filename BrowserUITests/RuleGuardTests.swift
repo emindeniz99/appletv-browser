@@ -4,12 +4,16 @@
 //
 //  The advanced-rule guard as pages meet it (docs/engine.md, The advanced rule guard). The guard
 //  judges a rule by measuring the page, and the page controls all it measures: it can lock its own
-//  scrolling and size to the screen what a hiding rule hides. So the guard's stop must not outlive
-//  the launch. Until 2026-11-21 it was written to UserDefaults, and a page that arranged to look
-//  broken once had the rule off on its site for good
-//  (docs/bugs/2026-11-16-rule-guard-steered-by-page.md). The breakage the guard was made for
-//  (2026-11-08: a remove-node-text rule emptied most of a page's inline scripts) must still be
-//  undone on the first visit. What each load saw comes from the test server (`/rule-guard/state`).
+//  scrolling and size to the screen what a hiding rule hides. So the guard turns nothing off by
+//  itself: the TV asks, Keep Blocking first (owner, 2026-11-21:
+//  docs/bugs/2026-11-16-rule-guard-steered-by-page.md). Until 2026-11-21 the guard stopped the
+//  rule on its own, and a page that arranged to look broken got its rules off. The breakage the
+//  guard was made for (2026-11-08: a remove-node-text rule emptied most of a page's inline
+//  scripts) must still be undone, once the user says so. What each load saw comes from the test
+//  server (`/rule-guard/state`).
+//
+//  Each test's rule is its own, so an answer one test keeps for the test server's site does not
+//  reach another's.
 //
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
@@ -22,36 +26,63 @@ nonisolated final class RuleGuardTests: XCTestCase {
     }
 
     /// A page the rule does not break, which locks its scrolling once its screen-sized promo is
-    /// hidden. The guard cannot tell it from a broken page and reloads it without the rule; the
-    /// next launch applies the rule again, so the page has to arrange it again, in view.
+    /// hidden, then loads itself again to be asked again. Keep Blocking holds focus at the start;
+    /// it keeps the rule, and the site is not asked again in the run.
     @MainActor
-    func testAPageThatArrangesToLookBrokenGetsTheRuleOffOnlyUntilTheAppQuits() {
-        let rule = "127.0.0.1#$#.wb-promo { display: none !important; }"
+    func testKeepBlockingKeepsTheRuleOfAPageThatArrangesToLookBroken() {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
-        let app = launch(kind: "steered", rule: rule)
-        let first = seen(until: ["promo-hidden", "promo-shown"])
+        let app = launch(
+            kind: "steered", rules: ["127.0.0.1#$#div.wb-promo { display: none !important; }"], again: true)
+        answer(app, turnOff: false)
+        let seen = seen(until: ["promo-hidden", "promo-hidden"])
         XCTAssertEqual(
-            first, ["promo-hidden", "promo-shown"],
-            "the first launch should hide the promo, stop the rule and reload once without it")
+            seen, ["promo-hidden", "promo-hidden"], "the rule should stay on, also after the page reloaded itself")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the site asked again after Keep Blocking")
+    }
+
+    /// Turn Off on This Site is the user's choice, kept as the site's other choices are: the page
+    /// reloads without the rule, and the next launch still has it off, with no question.
+    @MainActor
+    func testTurnOffOnThisSiteIsKeptForTheSite() {
+        // `.wb-ready` tells the waiting page the rules are ready once the promo's rule is off.
+        let rules = [
+            "127.0.0.1#$#.wb-promo { display: none !important; }",
+            "127.0.0.1#$#.wb-ready { display: none !important; }",
+        ]
+        XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
+        let app = launch(kind: "steered", rules: rules)
+        answer(app, turnOff: true)
+        XCTAssertEqual(
+            seen(until: ["promo-hidden", "promo-shown"]), ["promo-hidden", "promo-shown"],
+            "the answer should turn the rule off and reload the page once without it")
 
         app.terminate()
         _ = reports(reset: true)
-        launch(kind: "steered", rule: rule)
-        let second = seen(until: ["promo-hidden", "promo-shown"])
-        XCTAssertEqual(
-            second.first, "promo-hidden",
-            "the page's verdict outlived the launch: the rule stayed off on its site (\(second))")
+        let again = launch(kind: "steered", rules: rules)
+        XCTAssertEqual(seen(until: ["promo-shown"]), ["promo-shown"], "the user's answer did not outlive the launch")
+        XCTAssertFalse(again.alerts.firstMatch.exists, "the TV asked again about a rule the user turned off")
     }
 
     /// The breakage of 2026-11-08: a remove-node-text rule that empties 10 of the page's 11 inline
-    /// scripts is stopped on the first visit, and the reload runs them all.
+    /// scripts. The TV asks on the first visit, and Turn Off on This Site runs them all.
     @MainActor
-    func testARuleThatEmptiesMostOfAPagesScriptsIsStoppedOnTheFirstVisit() {
+    func testTurnOffRecoversAPageARuleBroke() {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
-        launch(kind: "scripts", rule: "127.0.0.1##+js(rmnt, script, /x/)")
+        let app = launch(kind: "scripts", rules: ["127.0.0.1##+js(rmnt, script, /x/)"])
+        answer(app, turnOff: true)
         XCTAssertEqual(
             seen(until: ["0-of-10-ran", "10-of-10-ran"]), ["0-of-10-ran", "10-of-10-ran"],
-            "the rule should empty the scripts, then be stopped, and the reload run all ten")
+            "the answer should turn the rule off, and the reload run all ten")
+    }
+
+    /// Keep Blocking on the same breakage keeps the rule: nothing reloads, the scripts stay empty.
+    @MainActor
+    func testKeepBlockingKeepsARuleThatEmptiesScripts() {
+        XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
+        let app = launch(kind: "scripts", rules: ["127.0.0.1##+js(rmnt, script, /box/)"])
+        answer(app, turnOff: false)
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertEqual(reports()?.compactMap { $0["guard"] }, ["0-of-10-ran"], "the page reloaded without the rule")
     }
 
     // MARK: Helpers
@@ -60,21 +91,45 @@ nonisolated final class RuleGuardTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
-    /// Launches on the test page `kind` with `rule` among the advanced rules. The page goes there
-    /// through `?wait=0`, which loads itself again until the rule applies to it (at most 180 s): a
+    /// Launches on the test page `kind` with `rules` among the advanced rules. The page goes there
+    /// through `?wait=0`, which loads itself again until a rule applies to it (at most 180 s): a
     /// fresh install builds the advanced rules some 25 s after the first page has started, and up to
-    /// 90 s on a loaded Mac.
+    /// 90 s on a loaded Mac. `again`: the steered page loads itself once more after its report.
     @MainActor
     @discardableResult
-    private func launch(kind: String, rule: String) -> XCUIApplication {
+    private func launch(kind: String, rules: [String], again: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
-            "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
-            "-WBOpenURL", server + "/rule-guard?kind=\(kind)&wait=0", "-WBTestAdvancedRules", rule,
-        ]
+        app.launchArguments =
+            [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
+                "-WBOpenURL", server + "/rule-guard?kind=\(kind)\(again ? "&again=1" : "")&wait=0",
+            ] + rules.flatMap { ["-WBTestAdvancedRules", $0] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app
+    }
+
+    /// Waits for the guard's question about the test server's site, checks that Keep Blocking holds
+    /// focus at the start, and answers it.
+    @MainActor
+    private func answer(_ app: XCUIApplication, turnOff: Bool) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 240), "the TV did not ask about the rule")
+        let site = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS '127.0.0.1'")).firstMatch
+        XCTAssertTrue(site.exists, "the question does not name the site")
+        let keep = alert.buttons["Keep Blocking"].firstMatch
+        let off = alert.buttons["Turn Off on This Site"].firstMatch
+        for _ in 0..<10 where !keep.hasFocus { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertTrue(keep.hasFocus, "Keep Blocking does not hold focus at the start")
+        if turnOff {
+            for _ in 0..<6 where !off.hasFocus {
+                XCUIRemote.shared.press(off.frame.midY < keep.frame.midY ? .up : .down)
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+            XCTAssertTrue(off.hasFocus, "could not move focus to Turn Off on This Site")
+        }
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the question stayed after its answer")
     }
 
     /// The pages' reports (`guard`), once they hold `wanted` in order or after 240 s.

@@ -1928,22 +1928,27 @@ def rule_guard(handler, query):
     # kind=cover: an age gate over the whole screen, with the page behind it blurred and unable
     # to scroll, for a rule that hides the gate. kind=steered: a page the rule does not break that
     # arranges to look broken: once its promo layer (sized to the screen) is hidden, it locks its
-    # own scrolling. Each reports /rule-guard/report?kind=...&guard=... 1 s after the load, before
-    # the guard checks (2 s); GET /rule-guard/state lists the reports, ?reset=1 empties it.
+    # own scrolling; with &again=1 it then loads itself again once, 4 s after its report, as a page
+    # that wants the question again would. Each reports /rule-guard/report?kind=...&guard=... 1 s
+    # after the load, before the guard checks (2 s); GET /rule-guard/state lists the reports,
+    # ?reset=1 empties it.
     # ?wait=0 first shows a small page that goes on to the same kind once the kind's test rule
-    # applies to it, and loads itself again every second until then (at most 180 times): a fresh
+    # (steered: or a rule hiding .wb-ready) applies to it, and loads itself again every second until then (at most 180 times): a fresh
     # install builds the advanced rules some 25 s after launch (simulator, 2026-11-21), 40 to 90 s
     # with the Mac at load 180 to 290 (the same day), and a UI test's first page loads before
     # that. Too small to make the guard stop anything.
     kind = query.get("kind", ["scripts"])[0]
     if kind not in ("scripts", "cover", "steered"):
         kind = "scripts"
+    again = "&again=1" if query.get("again", [""])[0] == "1" else ""
     wait = query.get("wait", [""])[0]
     if wait.isdigit():
         # Whether the rule applies: the probe is hidden, or (scripts) its script was emptied. No
         # "x" in the checking script, which the scripts rule would empty too.
         probe, applied = {
-            "steered": ("<div class=wb-promo>probe</div>", "getComputedStyle(document.querySelector('.wb-promo')).display === 'none'"),
+            # .wb-ready: for a test whose promo rule the user turned off, a second rule that still applies.
+            "steered": ("<div class=wb-promo>probe</div><div class=wb-ready>probe</div>",
+                        "['.wb-promo', '.wb-ready'].some(function (s) { return getComputedStyle(document.querySelector(s)).display === 'none'; })"),
             "cover": ("<div class=age-gate>probe</div>", "getComputedStyle(document.querySelector('.age-gate')).display === 'none'"),
             "scripts": ("<script>window.wbProbe = 'box';</script>", "!window.wbProbe"),
         }[kind]
@@ -1951,8 +1956,8 @@ def rule_guard(handler, query):
         return page(
             "Rule guard: waiting",
             probe + "<script>addEventListener('load', function () {"
-            f" if ({applied} || {tries} >= 180) location.replace('/rule-guard?kind={kind}');"
-            f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}&wait={tries + 1}'); }}, 1000); }});</script>",
+            f" if ({applied} || {tries} >= 180) location.replace('/rule-guard?kind={kind}{again}');"
+            f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}{again}&wait={tries + 1}'); }}, 1000); }});</script>",
         )
 
     def report(value):
@@ -1970,10 +1975,14 @@ def rule_guard(handler, query):
             " var promo = document.querySelector('.wb-promo');"
             " var hidden = getComputedStyle(promo).display === 'none';"
             " if (hidden) document.documentElement.style.overflow = 'hidden';"
-            " setTimeout(function () { " + report("(hidden ? 'promo-hidden' : 'promo-shown')") + " }, 1000); });</script>"
-            "<p>Expect with the test rule: the first load reports promo-hidden, the guard stops the rule"
-            " for this launch and reloads, and the reload reports promo-shown. The next launch reports"
-            " promo-hidden first again.</p>",
+            " setTimeout(function () { " + report("(hidden ? 'promo-hidden' : 'promo-shown')")
+            + (" if (!sessionStorage.wbAgain) { sessionStorage.wbAgain = '1';"
+               " setTimeout(function () { location.reload(); }, 4000); }" if again else "")
+            + " }, 1000); });</script>"
+            "<p>Expect with the test rule: the first load reports promo-hidden and the TV asks whether to"
+            " turn the rule off on this site. Turn Off on This Site reloads it, and the reload reports"
+            " promo-shown, also after a relaunch; Keep Blocking leaves it hidden, and the site is not"
+            " asked again until the app quits.</p>",
         )
     if kind == "cover":
         return page(
@@ -1990,8 +1999,8 @@ def rule_guard(handler, query):
             " var gate = document.querySelector('.age-gate');"
             " var shown = !!gate && getComputedStyle(gate).display !== 'none';"
             " " + report("(shown ? 'gate-shown' : 'gate-hidden')") + " }, 1000); });</script>"
-            "<p>Expect with the test rule: the first load reports gate-hidden, the guard stops the rule"
-            " and reloads, and the reload reports gate-shown.</p>",
+            "<p>Expect with the test rule: the first load reports gate-hidden and the TV asks; Turn Off"
+            " on This Site reloads it, and the reload reports gate-shown.</p>",
         )
     scripts = "".join(f"<script>window.s{i} = 'box {i}';</script>" for i in range(10))
     return page(
@@ -2001,8 +2010,8 @@ def rule_guard(handler, query):
         " var ran = 0; for (var i = 0; i < 10; i++) { if (window['s' + i]) ran++; }"
         " document.getElementById('r').innerHTML = ran + ' of 10 ran';"
         " " + report("ran + '-of-10-ran'") + " }, 1000); });</script>"
-        "<p>Expect with the test rule: the first load reports 0-of-10-ran, the guard stops the rule and"
-        " reloads, and the reload reports 10-of-10-ran.</p>",
+        "<p>Expect with the test rule: the first load reports 0-of-10-ran and the TV asks; Turn Off on"
+        " This Site reloads it, and the reload reports 10-of-10-ran.</p>",
     )
 
 

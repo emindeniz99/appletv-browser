@@ -2562,7 +2562,9 @@ What each does:
   forgets the site too; a private tab clears only the private store. In
   the simulator `/storage` read both values empty after it. Reset This
   Site asks first, then removes every choice that applies to the site,
-  parent sites' included, from every list (`WebsiteSettings.reset`).
+  parent sites' included, from every list (`WebsiteSettings.reset`), the
+  block list rules turned off when the TV asked among them
+  ([The advanced rule guard](#the-advanced-rule-guard)).
 
 Over a private tab every choice works, Safari-style (owner, 2026-11-08).
 Private tabs start from the site's saved choices; a change made there
@@ -3244,35 +3246,60 @@ whose advanced rules include one of two kinds:
   ran. Two seconds after the load event (`checkDelay`) it counts, per rule,
   the inline scripts its pattern matched that are now empty. More than 30%
   of them (`emptiedScriptShare`), on a page with at least five
-  (`minimumInlineScripts`), stops the rule;
+  (`minimumInlineScripts`), finds the rule;
 - hiding CSS (a bare selector, or a rule that sets `display: none`), when
   the page is left scroll-locked (`overflow: hidden` or a fixed body on a
   page taller than the screen) or blurred (a `filter` or `backdrop-filter`
   blur on the page or a layer over half the screen): each element the rule
   hid is shown for one synchronous layout, measured and hidden again, never
-  painted. One over half the screen (`coveredViewportShare`) stops the rule.
+  painted. One over half the screen (`coveredViewportShare`) finds the rule.
 
-A stopped rule is logged as `Advanced rule disabled on this site: <what it
-did>`, with the page's address in a normal tab only, and leaves that site's
-pages and its subdomains: a CSS rule leaves the open pages' user style
-sheets at once, and the page reloads once without it. The stop is kept
-in memory only (`DisabledAdvancedRules`, a site and a digest of the rule, the
-newest 200): for normal tabs until the app quits or another profile opens,
-for private tabs until the last one closes; Clear History removes both. The
-script reports nothing when no rule took anything out.
+A rule the check finds is logged as `Advanced rule may break this site:
+<what it did>`, with the page's address in a normal tab only, and it keeps
+applying: the TV asks. The check measures the page, and the page controls
+all of it: it can lock its own scrolling, blur itself, size to the screen
+an element a hiding rule hides, or add inline scripts that a remove-node-text
+pattern matches. A page that arranges to look broken gets the verdict a
+broken page gets, so only the user turns a rule off (owner, 2026-11-21,
+after docs/bugs/2026-11-16-rule-guard-steered-by-page.md: "let's not
+silently overlook sites tricking us"). The question is a system alert:
 
-The page controls everything the check measures: it can lock its own
-scrolling, blur itself, size to the screen an element a hiding rule hides,
-or add inline scripts that a remove-node-text pattern matches. A page that
-arranges to look broken gets the verdict a broken page gets, so the guard
-never writes one. Until 2026-11-21 normal tabs wrote the stop to UserDefaults
-and a site could turn the rules aimed at it off for good; storage step 3 to
-4 removes that list. A site can still have the guard stop those rules for
-the rest of a launch, which on the TV lasts as long as tvOS keeps the app in
-memory, and has to do it again at the next launch, where the user sees the
-page reload. The comparison of the ways to close it, and the runner-up
-(asking the user before any stop), are in
-[`2026-11-16-rule-guard-steered-by-page.md`](bugs/2026-11-16-rule-guard-steered-by-page.md).
+- **Title:** "A block list rule may be breaking `<site>`", the site as
+  This Site names it.
+- **Message:** what the rule did (it hid something that covers the screen
+  and left the page blurred or unable to scroll; or it emptied many of the
+  page's scripts; or both), that a page can also make itself look like
+  this so that its ads show, and "Turn the rule off on this site?"
+- **Keep Blocking** holds focus at the start, and Menu answers it: the rule
+  stays, and the site (with its subdomains) is not asked again until the
+  app quits or another profile opens (`AdvancedRuleGuard.Declines`, in
+  memory). A page that reloads itself to ask again gets no question.
+- **Turn Off on This Site** turns the rules off on the site and its
+  subdomains: a CSS rule leaves the open pages' user style sheets at once,
+  and the page reloads once without them. It is the user's choice, kept as
+  Pause Blocking and This Site's choices are, so a page the rule broke stays
+  fixed after a relaunch: `DisabledAdvancedRules` (a site and a digest of the
+  rule) in the profile's keep suite, `blocking.advancedRulesOff`, the newest
+  40 in a 2 KB share. A list that changes the rule's text makes another
+  digest, so the rule applies again and the TV may ask again. Reset This
+  Site, Clear History and Reset Everything take it back. It is in no backup.
+
+The question waits until the page is on screen with nothing over it: not
+for a tab in the background, nor over the start page, a reader, Reader,
+the toolbar, a panel or sheet, the native player, the text prompt or
+another alert. It is asked when that has gone (a dismissal, the toolbar
+lowering, the tab shown); meanwhile the rules keep applying. Another
+document in the tab drops it, and that one is measured anew. A question
+that waited while its site was answered is not asked
+(`AdvancedRuleGuard.stillToAsk`). A private tab is asked the same way; its
+answers last until the last private tab closes, as its Pause Blocking does.
+A paired phone can answer it, as it can press Pause Blocking.
+
+Before 2026-11-21 the guard stopped a rule by itself, for good; storage
+step 3 to 4 removes that list (`blocking.disabledAdvancedRules`). For part
+of that day it stopped one until the app quit. The ways to close it are
+compared in the bug file. The script reports nothing when no rule took
+anything out.
 
 The guard covers only the advanced rules. The block lists' plain hiding
 rules are compiled into WebKit's content rule lists, which apply them inside
@@ -3281,18 +3308,19 @@ again (about 10 s); for those, Clear Overlays and Blocking on This Site stay
 the remedies.
 
 Checked in the simulator with `/rule-guard` and `-WBTestAdvancedRules`
-([`test-pages.md`](test-pages.md)): `127.0.0.1##+js(rmnt, script, /x/)`
-emptied 10 of the page's 11 inline scripts, the log said `Advanced rule
-disabled on this site: remove-node-text emptied 10 of 11 inline scripts`,
-and the reload ran all ten. `127.0.0.1#$#.age-gate { display: none
-!important; }` hid an age gate over the whole screen and left the page
-scroll-locked and blurred; the guard stopped it (`… over 100% of the screen
-and left the page scroll-locked and blurred`) and the reload showed the
-gate. In a private tab the same happened and the log line named no
-address. The page without a test rule logged nothing. `RuleGuardTests`
-(BrowserUITests) runs the scripts page and `/rule-guard?kind=steered`, a
-page that locks itself once its screen-sized promo is hidden: the guard
-stops that rule too, and after a relaunch the rule applies again.
+([`test-pages.md`](test-pages.md)), before the question: `127.0.0.1##+js(rmnt,
+script, /x/)` emptied 10 of the page's 11 inline scripts (`remove-node-text
+emptied 10 of 11 inline scripts`), and `127.0.0.1#$#.age-gate { display:
+none !important; }` hid an age gate over the whole screen and left the page
+scroll-locked and blurred (`… over 100% of the screen and left the page
+scroll-locked and blurred`); without the rule each page worked. In a
+private tab the log line named no address. The page without a test rule
+logged nothing. `RuleGuardTests` (BrowserUITests) answers the question both
+ways on the scripts page and on `/rule-guard?kind=steered`, a page that
+locks itself once its screen-sized promo is hidden: Turn Off on This Site
+runs the scripts and shows the promo, also after a relaunch; Keep Blocking
+keeps both rules, and the steered page that loads itself again is not asked
+again.
 
 ### Measured
 

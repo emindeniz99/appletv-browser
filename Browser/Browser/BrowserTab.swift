@@ -18,6 +18,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tabPageDidChange(_ tab: BrowserTab)
     /// Whether `tab` is the one on screen.
     func tabIsShown(_ tab: BrowserTab) -> Bool
+    /// The advanced-rule guard has a question for the tab's page (`BrowserTab.ruleQuestion`).
+    func tabHasRuleQuestion(_ tab: BrowserTab)
     /// A frame of the page called `alert`, `confirm` or `prompt`. Reply to `answer`, or let it go.
     func tab(
         _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
@@ -174,8 +176,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var frameTargets: [String: WebKitFrameInfo] = [:]
     /// How many frame probe lines this page may still write (`-WBFrameProbe`).
     @ObservationIgnored private var probeBudget = FrameProbe.Budget()
-    /// The page the advanced-rule guard last reloaded, so it reloads a page once at most.
-    @ObservationIgnored private var ruleGuardReloaded: URL?
     /// The page's process endings and the reloads they got (`CrashRecovery.Budget`).
     @ObservationIgnored private var crashBudget = CrashRecovery.Budget()
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
@@ -697,22 +697,59 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The advanced-rule guard's report: each rule it finds over-broad stops on the page's site
-    /// (`AdvancedRuleGuard`) until the app quits, never written, since the page can arrange the
-    /// report; the page reloads without it, once.
-    private func stopOverBroadRules(_ report: AdvancedRuleGuard.Report, on page: URL?) {
+    /// The advanced-rule guard's question for the document on screen (`AdvancedRuleGuard`), until
+    /// it is answered or another document opens; the browser asks it once nothing else is on
+    /// screen (`BrowserViewController.askRuleQuestionIfDue`). Meanwhile the rules keep applying.
+    @ObservationIgnored private(set) var ruleQuestion: AdvancedRuleGuard.Question?
+
+    /// The advanced-rule guard's report: the rules it finds over-broad stay on, and the TV asks
+    /// whether to turn them off on the page's site. The page can arrange the report, so only the
+    /// user's answer turns a rule off (owner, 2026-11-21).
+    private func askAboutOverBroadRules(_ report: AdvancedRuleGuard.Report, on page: URL?) {
         let verdicts = AdvancedRuleGuard.verdicts(report)
         guard !verdicts.isEmpty else { return }
         for verdict in verdicts {
-            AdvancedBlocker.disable(verdict.key, for: page, isPrivate: isPrivate)
             Diagnostics.log(
                 .engine,
-                "Advanced rule disabled on this site: \(verdict.reason)"
+                "Advanced rule may break this site: \(verdict.reason)"
                     + (isPrivate ? "" : " (\(DiagnosticsLog.page(page, isPrivate: false)))"))
         }
-        guard let page, ruleGuardReloaded != page else { return }
-        ruleGuardReloaded = page
-        reload()
+        guard ruleQuestion == nil else { return }
+        guard
+            let question = AdvancedRuleGuard.question(
+                for: verdicts, on: page, declined: AdvancedBlocker.declines(isPrivate: isPrivate))
+        else {
+            Diagnostics.log(.engine, "Advanced rule guard: not asked, Keep Blocking was answered for this site")
+            return
+        }
+        ruleQuestion = question
+        delegate?.tabHasRuleQuestion(self)
+    }
+
+    /// The question, taken to be asked: it is asked once, so a dismissal that comes before the
+    /// alert's answer cannot ask it again. Nil when an answer since covers it (`stillToAsk`).
+    func takeRuleQuestion() -> AdvancedRuleGuard.Question? {
+        guard let question = ruleQuestion else { return nil }
+        ruleQuestion = nil
+        return AdvancedRuleGuard.stillToAsk(
+            question, declined: AdvancedBlocker.declines(isPrivate: isPrivate),
+            off: AdvancedBlocker.disabledRules(for: question.page, isPrivate: isPrivate))
+    }
+
+    /// The user's answer to `question`. Turn Off on This Site stops its rules on the site, kept as
+    /// the site's other choices are, and reloads the page if it is still on that site; Keep
+    /// Blocking keeps them, and the site is not asked again in this run.
+    func answer(_ question: AdvancedRuleGuard.Question, turnOff: Bool) {
+        if turnOff {
+            AdvancedBlocker.disable(question.keys, for: question.page, isPrivate: isPrivate)
+        } else {
+            AdvancedBlocker.decline(for: question.page, isPrivate: isPrivate)
+        }
+        Diagnostics.log(
+            .engine,
+            "Advanced rule guard: \(turnOff ? "turned off" : "kept") \(question.keys.count) "
+                + "rule\(question.keys.count == 1 ? "" : "s") on this site, by the user")
+        if turnOff, BlockingOffSites.site(of: url) == question.site { reload() }
     }
 
     func reload() {
@@ -2138,7 +2175,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
         case AdvancedRuleGuard.messageName:
             guard frame.isMainFrame, let report = AdvancedRuleGuard.Report(body: body) else { return }
-            stopOverBroadRules(report, on: webView.url ?? url)
+            askAboutOverBroadRules(report, on: webView.url ?? url)
         case ClickCatchers.messageName:
             guard frame.isMainFrame, let count = ClickCatchers.defusedCount(message: body) else { return }
             Diagnostics.log(
@@ -2225,6 +2262,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         documentCount += 1
+        // The guard's question was about the document that has gone; the next one is measured anew.
+        ruleQuestion = nil
         committedPage = webView.url
         redirectGuard.committed(webView.url)
         stoppedRedirect = nil

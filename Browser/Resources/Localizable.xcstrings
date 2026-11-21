@@ -1080,6 +1080,16 @@
         }
       }
     },
+    "A block list rule may be breaking %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir engelleme listesi kuralı %@ sitesini bozuyor olabilir"
+          }
+        }
+      }
+    },
     "A built-in engine keeps its name and address." : {
       "localizations" : {
         "tr" : {
@@ -1216,6 +1226,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfanın kendiliğinden denediği bir yönlendirme"
+          }
+        }
+      }
+    },
+    "A rule from your block lists emptied many of the page's scripts. A page can also make itself look like this so that its ads show. Turn the rule off on this site?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme listelerinizden bir kural sayfanın betiklerinin çoğunu boşalttı. Bir sayfa, reklamları görünsün diye kendini böyle de gösterebilir. Bu sitede kural kapatılsın mı?"
+          }
+        }
+      }
+    },
+    "A rule from your block lists hid something that covers the screen, and the page was left blurred or unable to scroll. A page can also make itself look like this so that its ads show. Turn the rule off on this site?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme listelerinizden bir kural ekranı kaplayan bir şeyi gizledi; sayfa bulanık kaldı ya da kaydırılamıyor. Bir sayfa, reklamları görünsün diye kendini böyle de gösterebilir. Bu sitede kural kapatılsın mı?"
           }
         }
       }
@@ -4909,6 +4939,16 @@
         }
       }
     },
+    "Keep Blocking" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellemeye Devam Et"
+          }
+        }
+      }
+    },
     "Keep Playing" : {
       "comment" : "When You Switch Tabs setting",
       "localizations" : {
@@ -7745,6 +7785,16 @@
         }
       }
     },
+    "Rules from your block lists hid something that covers the screen and emptied many of the page's scripts. A page can also make itself look like this so that its ads show. Turn the rules off on this site?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme listelerinizden kurallar ekranı kaplayan bir şeyi gizledi ve sayfanın betiklerinin çoğunu boşalttı. Bir sayfa, reklamları görünsün diye kendini böyle de gösterebilir. Bu sitede kurallar kapatılsın mı?"
+          }
+        }
+      }
+    },
     "Run Among the Page's Scripts" : {
       "localizations" : {
         "tr" : {
@@ -10112,6 +10162,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kapat"
+          }
+        }
+      }
+    },
+    "Turn Off on This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sitede Kapat"
           }
         }
       }

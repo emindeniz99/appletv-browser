@@ -30,5 +30,6 @@ enum PrivateSession {
         pdfPlaces = PDFPlaces()
         readerAppearance = nil
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
+        AdvancedBlocker.privateDeclined = AdvancedRuleGuard.Declines()
     }
 }

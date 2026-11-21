@@ -627,15 +627,20 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Every dismissal that takes the native player off screen ends its session, whoever asked:
-    /// AVKit reports only its own (`NativeVideoPlayer.finishIfClosed`).
+    /// AVKit reports only its own (`NativeVideoPlayer.finishIfClosed`). A question from the rule
+    /// guard that waited behind the screen is asked once it has gone (`askRuleQuestionIfDue`).
     override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
         guard let player = nativePlayer else {
-            super.dismiss(animated: flag, completion: completion)
+            super.dismiss(animated: flag) { [weak self] in
+                completion?()
+                self?.scheduleRuleQuestion()
+            }
             return
         }
-        super.dismiss(animated: flag) {
+        super.dismiss(animated: flag) { [weak self] in
             player.finishIfClosed()
             completion?()
+            self?.scheduleRuleQuestion()
         }
     }
 
@@ -1090,6 +1095,8 @@ final class BrowserViewController: UIViewController {
         } else if tab.lastError == nil {
             lastShownError = nil
         }
+        // The guard's question waits for the page to be on screen with nothing over it.
+        scheduleRuleQuestion()
     }
 
     private func makeStartPage(for tab: BrowserTab?) -> StartPageView {
@@ -3481,6 +3488,8 @@ final class BrowserViewController: UIViewController {
             break
         }
         PhoneRemote.shared.screenMayHaveChanged()
+        // The toolbar may have gone from over the page: a question from the rule guard can come.
+        scheduleRuleQuestion()
     }
 
     /// A tab shown while a screen was up, or just as it closed: once the screen has gone and UIKit
@@ -5121,6 +5130,68 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
+
+    func tabHasRuleQuestion(_ tab: BrowserTab) {
+        scheduleRuleQuestion()
+    }
+
+    /// Asks the advanced-rule guard's question once this turn of the run loop is over: what
+    /// covered the page may be going away right now (a dismissal, the toolbar lowering).
+    func scheduleRuleQuestion() {
+        guard currentTab?.ruleQuestion != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.askRuleQuestionIfDue() }
+    }
+
+    /// The current tab's question from the advanced-rule guard (`BrowserTab.ruleQuestion`), as a
+    /// system alert, when its page is on screen with nothing over it: not over the start page, a
+    /// reader, Reader, the toolbar, a panel, a sheet, the native player, the text prompt or
+    /// another alert, and not for a tab in the background. Until then the question waits with its
+    /// page, which keeps its rules; another document drops it, and that one is measured anew. It
+    /// is asked once: an alert something else closed (a profile switch) is not asked again.
+    /// Keep Blocking holds focus at the start, and Menu answers it: the page may have arranged to
+    /// look broken (owner, 2026-11-21). A paired phone can answer, as it can Pause Blocking.
+    private func askRuleQuestionIfDue() {
+        guard let tab = currentTab, tab.ruleQuestion != nil, view.window != nil, !isPageCovered,
+            presentedViewController == nil, !isToolbarRaisedOverPage, !tab.isReaderActive,
+            !ProfileLockState.isLocked, let question = tab.takeRuleQuestion()
+        else { return }
+        let host = question.site
+        let message =
+            switch (question.kinds.contains(.coveredScreen), question.kinds.contains(.emptiedScripts)) {
+            case (true, true):
+                String(
+                    localized:
+                        "Rules from your block lists hid something that covers the screen and emptied many of the page's scripts. A page can also make itself look like this so that its ads show. Turn the rules off on this site?"
+                )
+            case (true, false):
+                String(
+                    localized:
+                        "A rule from your block lists hid something that covers the screen, and the page was left blurred or unable to scroll. A page can also make itself look like this so that its ads show. Turn the rule off on this site?"
+                )
+            default:
+                String(
+                    localized:
+                        "A rule from your block lists emptied many of the page's scripts. A page can also make itself look like this so that its ads show. Turn the rule off on this site?"
+                )
+            }
+        let alert = UIAlertController(
+            title: String(localized: "A block list rule may be breaking \(host)"), message: message,
+            preferredStyle: .alert)
+        let keep = UIAlertAction(title: String(localized: "Keep Blocking"), style: .cancel) { [weak tab] _ in
+            tab?.answer(question, turnOff: false)
+        }
+        alert.addAction(keep)
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Turn Off on This Site"), style: .default) { [weak tab] _ in
+                tab?.answer(question, turnOff: true)
+            })
+        alert.preferredAction = keep
+        present(alert, animated: true)
+        Diagnostics.log(
+            .engine,
+            "Advanced rule guard: asked about \(question.keys.count) rule\(question.keys.count == 1 ? "" : "s") on this site"
+        )
+    }
 
     /// Shows a page's `alert`, `confirm` or `prompt` as a native alert titled with the host of
     /// the frame that opened it. A tab in the background, or a page while anything else is on

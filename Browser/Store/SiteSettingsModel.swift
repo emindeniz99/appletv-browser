@@ -140,6 +140,7 @@ struct SiteSettingsModel {
     mutating func reset() {
         if isPrivate {
             PrivateSession.choices.reset(site: site, saved: PageAddOns.siteRules)
+            AdvancedBlocker.resetSite(url, isPrivate: true)
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
             NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
         } else {

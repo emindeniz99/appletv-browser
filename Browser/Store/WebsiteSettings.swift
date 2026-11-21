@@ -40,6 +40,7 @@ enum WebsiteSettings {
             TrackingParameterRemoval.setRemoving(true, for: url, isPrivate: false)
         }
         for rule in PageAddOns.siteRules.rules(for: url) { PageAddOns.siteRules.remove(id: rule.id) }
+        AdvancedBlocker.resetSite(url, isPrivate: false)
     }
 
     // MARK: On the phone (PhoneLibrary)
