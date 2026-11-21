@@ -1,6 +1,6 @@
 # A page-world userscript leaves a name that is the same on every site in a launch
 
-Status: open
+Status: fixed (451031fd)
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM and the page's world
