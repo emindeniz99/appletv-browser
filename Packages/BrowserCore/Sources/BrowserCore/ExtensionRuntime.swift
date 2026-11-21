@@ -371,7 +371,8 @@ public enum ExtensionRuntime {
               details = details || {};
               var target = details.target || {};
               var args = { tabId: target.tabId, frameIds: target.frameIds, documentIds: target.documentIds,
-                allFrames: !!target.allFrames, files: details.files, css: details.css, world: details.world };
+                allFrames: !!target.allFrames, files: details.files, css: details.css, world: details.world,
+                origin: details.origin };
               var fn = details.func || details['function'];
               if (typeof fn === 'function') { args.func = functionSource(fn); args.args = details.args || []; }
               return apiCall('scripting', action, args);
@@ -396,7 +397,8 @@ public enum ExtensionRuntime {
                 if (args.length > 1 || typeof args[0] === 'number' || args[0] == null) { tabId = args.shift(); }
                 var d = args[0] || {};
                 var promise = apiCall('scripting', action, { tabId: tabId == null ? undefined : tabId, allFrames: !!d.allFrames,
-                  frameIds: d.frameId != null ? [d.frameId] : undefined, code: d.code, files: d.file ? [d.file] : undefined })
+                  frameIds: d.frameId != null ? [d.frameId] : undefined, code: d.code, files: d.file ? [d.file] : undefined,
+                  cssOrigin: d.cssOrigin })
                   .then(function (results) { return action === 'executeScript' ? (results || []).map(function (r) { return r.result; }) : undefined; });
                 if (!callback) { return promise; }
                 promise.then(function (value) { callback(value); }, function (error) {
@@ -715,27 +717,6 @@ public enum ExtensionRuntime {
             return directive + "\n" + guardLine + trimmed.dropFirst(directive.count)
         }
         return guardLine + code
-    }
-
-    /// A content script entry's CSS, added at document start where the entry runs.
-    public static func contentCSS(_ css: String, matcher: ScriptMatcher, allFrames: Bool) -> String {
-        """
-        (function () {
-          if (!(\(matcher.javaScriptTest))(location.href)\(allFrames ? "" : " || window.top !== window")) { return; }
-          var add = function () {
-            var root = document.head || document.documentElement;
-            if (!root) { return false; }
-            var style = document.createElement('style');
-            style.textContent = \(JavaScript.stringLiteral(css));
-            root.appendChild(style);
-            return true;
-          };
-          if (!add()) {
-            var observer = new MutationObserver(function () { if (add()) { observer.disconnect(); } });
-            observer.observe(document, { childList: true, subtree: true });
-          }
-        })();
-        """
     }
 
     /// The page the background runs in for `scripts` (MV2) or a service worker (MV3, approximated

@@ -300,6 +300,16 @@ extension ExtensionHost {
                 document: answer.failed ? nil : ExtensionScripting.documentURL(fromJSON: answer.json),
                 loading: view.url, reaches: { mayReach(loaded, url: $0, tab: tab) })
         }
+        // CSS is a user style sheet, not a script in the page (`ExtensionStyles`). `removeCSS` reads
+        // nothing of the page and takes out only the extension's own sheets, so, as in Safari, it
+        // needs no access to the page.
+        if injection.action != .executeScript {
+            let document = ExtensionStyles.document(inTab: tab)
+            if injection.action == .insertCSS {
+                guard await mayRun(in: nil) else { return .failure(noAccess) }
+            }
+            return ExtensionStyles.apply(loaded, injection, tab: tab, view: view, document: document)
+        }
         guard await mayRun(in: nil) else { return .failure(noAccess) }
         // The frames: the top one, or those named; a subframe is reachable once the extension's
         // content script has run in it (its hello names it).
@@ -343,7 +353,7 @@ extension ExtensionHost {
         for frame in targets where frame.info != nil {
             guard await mayRun(in: frame.info) else { return .failure(noAccess) }
         }
-        if worldName != nil || injection.action != .executeScript {
+        if worldName != nil {
             view.addExtensionHandler(library.handlerName(id), world: styleWorld)
         }
         let shim = library.contentShim(loaded, isPrivate: view.isPrivate)
@@ -352,7 +362,7 @@ extension ExtensionHost {
             // Each earlier frame was a wait: the tab may have loaded another page since.
             guard await mayRun(in: frame.info) else { return .failure(noAccess) }
             // The shim first, so injected code has the extension's API (it does nothing where it ran).
-            if worldName != nil || injection.action != .executeScript {
+            if worldName != nil {
                 _ = await view.evaluateJSON(shim + ";0", in: frame.info, worldNamed: styleWorld)
             }
             var result = "null"
@@ -388,23 +398,14 @@ extension ExtensionHost {
                         .engine, "Extension \(loaded.record.name): an injected function threw: \(error.prefix(200))")
                 }
                 result = json(envelope?["v"])
-            case .css(let css):
-                _ = await view.evaluateJSON(
-                    ExtensionScripting.styleScript(css, remove: injection.action == .removeCSS), in: frame.info,
-                    worldNamed: styleWorld)
-            case .cssFiles(let paths):
-                guard case .success(let sheets) = text(paths) else {
-                    return .failure(Failure("Could not load file: '\(paths.first ?? "")'."))
-                }
-                _ = await view.evaluateJSON(
-                    ExtensionScripting.styleScript(
-                        sheets.joined(separator: "\n"), remove: injection.action == .removeCSS),
-                    in: frame.info, worldNamed: styleWorld)
+            case .css, .cssFiles:
+                // Went to `ExtensionStyles` above.
+                break
             }
             let document = frame.documentId.map(JavaScript.stringLiteral) ?? "null"
             results.append(#"{"frameId":\#(frame.frameId),"documentId":\#(document),"result":\#(result)}"#)
         }
-        return .success(injection.action == .executeScript ? "[" + results.joined(separator: ",") + "]" : "null")
+        return .success("[" + results.joined(separator: ",") + "]")
     }
 
     /// `functionCall` answers a JSON string, which `evaluateJSON` gives back quoted.
