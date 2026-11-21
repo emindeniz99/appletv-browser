@@ -337,7 +337,8 @@ simulator after a Release `build` in the same folder took 30 s (16 and
 10 s once both were warm), which is what the UI tests add there.
 
 With `--e2e` it also builds Release for the simulator, the UI tests
-included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
+included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`
+(slim with the pool's profile before its first boot, [Slim simulators](#slim-simulators)),
 runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
 and deletes the simulator, before it pushes (not for a docs-only merge,
 which skips the builds). Use it for a branch that
@@ -816,7 +817,9 @@ after the task, and deletes it afterwards.
 
 ### Slim simulators
 
-The pool's simulators run slim: [SimSlim](https://github.com/MobAI-App/simslim)
+The pool's simulators run slim, and so do the merge gate's `MergeGate-e2e`
+simulators (`scripts/gate/e2e-step.sh`, same profile and fallback):
+[SimSlim](https://github.com/MobAI-App/simslim)
 keeps off the background services inside the simulator that the browser's
 tests never use (Siri, Spotlight, iCloud account, App Store, AirDrop, Wallet,
 Photos, Health, News and the like). The Mac itself is not changed: SimSlim

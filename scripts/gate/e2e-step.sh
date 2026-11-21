@@ -2,8 +2,8 @@
 # The merge gate's e2e step (scripts/merge-gate.sh --e2e): the phone remote's quick tier,
 # `mise run e2e:quick`, in a simulator of its own, judged by the load it ran under.
 #   scripts/gate/e2e-step.sh <merged worktree> <Browser.app> <log folder> <branch>
-# Each run gets a new simulator, deleted afterwards. Before a run, wait-for-quiet.mts waits (at most
-# 15 minutes) for the one-minute load average to fall under the limit; during it, watch-load.mts
+# Each run gets a new simulator, slim (scripts/sim/slim-tv.json) and deleted afterwards. Before a
+# run, wait-for-quiet.mts waits (at most 15 minutes) for the one-minute load average to fall under the limit; during it, watch-load.mts
 # follows the load. A failure with the load under the limit at every look is the branch's: the step
 # stops. A failure while the load reached the limit may be the load's: on 2026-11-21 the load rose
 # from 19.99 to 247 during the checks, one failed, and the same gate run again at once passed
@@ -31,10 +31,25 @@ drop_sim() {
 }
 trap drop_sim EXIT
 kept() { "$here/keep-log.sh" "$logs/e2e.log" "$branch"; }
+# Every simulator made on this Mac runs slim (docs/testing.md#slim-simulators), as the pool's do
+# (scripts/sim/pool.mts), with the same profile: it goes on before the first boot, so that boot
+# already starts none of the services the checks never use, and the simulator loads the Mac less.
+# Without simslim, or if it fails, the simulator runs stock: the gate must not stop over memory.
+slim() {
+    if ! simslim --version >/dev/null 2>&1; then
+        echo "simslim is not installed: the simulator runs stock (docs/testing.md#slim-simulators)"
+        return
+    fi
+    local out
+    if ! out=$(simslim on "$1" --profile "$here/../sim/slim-tv.json" --preserve-boot-state 2>&1); then
+        echo "simslim on failed, the simulator runs stock: $out"
+    fi
+}
 
 for run in 1 2; do
     drop_sim
     sim=$(xcrun simctl create "MergeGate-e2e" "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2)
+    slim "$sim"
     xcrun simctl boot "$sim"
     xcrun simctl bootstatus "$sim" -b >/dev/null
     xcrun simctl install "$sim" "$app"
