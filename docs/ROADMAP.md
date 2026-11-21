@@ -91,12 +91,7 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-11-22): **Answer Cookie Banners out of the page**
-(`fix/cookie-prehide-user-sheet`,
-[`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)):
-the prehide as a style sheet bound to the page open at that moment, in
-place of `style#autoconsent-prehide`, and `style#autoconsent-css-rules`
-the same way.
+Nothing is running (2026-11-22).
 
 Stopped: the local check of the two possible picker holes (uBlock Origin
 Lite, Adblock Plus) was ended by the model's safety filter on 2026-11-21
@@ -106,6 +101,14 @@ it.
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
 
+- **Answer Cookie Banners leaves no style element in the page** (`87c47ac`,
+  [`cookie-answerer-prehide-visible`](bugs/2026-11-21-cookie-answerer-prehide-visible.md)):
+  the prehide and the cosmetic rules (`style#autoconsent-prehide`,
+  `style#autoconsent-css-rules`) are style sheets bound to the page open at
+  that moment, put back on a Back from the cache; a 6-place patch to the
+  vendored autoconsent. Only the top frame prehides (5 of 34 frame rules
+  lose it). A page can still learn the setting is on from a bait element
+  it plants. TV check: device checklist 79.
 - **The rule guard asks before it turns a rule off** (`f7f65ff`, the
   owner's choice of the runner-up in
   [`rule-guard-steered-by-page`](bugs/2026-11-16-rule-guard-steered-by-page.md)):
@@ -316,7 +319,7 @@ of the stand-in
 ([`distribution-build-missing-flag`](bugs/2026-11-17-distribution-build-missing-flag.md),
 fixed in `c10dd4d`, which also makes every merge's lint catch it).
 
-The other open bugs are in `mise run bugs -- --open` (12 in all on
+The other open bugs are in `mise run bugs -- --open` (11 in all on
 2026-11-22), among them the first Select lost after a held menu, held
 Play/Pause over media, Control Center showing nothing for a page's audio,
 and the native player's watchdog test that loses the page's reports under
@@ -342,7 +345,8 @@ Waiting on the owner:
    with the plan's pick; no hurry, the build comes later.
 4. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
    5d (the lists' CSS), 26 (a page's windows), 76 (Find on Page's
-   overlay), 77 (the rule guard's question) and 78 (extensions' CSS), a
+   overlay), 77 (the rule guard's question), 78 (extensions' CSS) and 79
+   (Answer Cookie Banners), a
    look at Reader with smart focus on one of its links, and the first open
    of `29ae3bc` or later, which moves the stored settings to format 4.
 
