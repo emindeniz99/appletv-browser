@@ -337,7 +337,8 @@ simulator after a Release `build` in the same folder took 30 s (16 and
 10 s once both were warm), which is what the UI tests add there.
 
 With `--e2e` it also builds Release for the simulator, the UI tests
-included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
+included (into `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`
+(slim with the pool's profile before its first boot, [Slim simulators](#slim-simulators)),
 runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
 and deletes the simulator, before it pushes (not for a docs-only merge,
 which skips the builds). Use it for a branch that
@@ -346,28 +347,42 @@ simulator build (a few minutes the first time, less once its DerivedData
 exists). It is not on by default: most branches do not touch the remote,
 and the full suites remain the check before merging one that does.
 
-**It waits for a quiet Mac before the checks.** The checks have timeouts of
-seconds and run on the same Mac as other branches' builds and UI tests;
-under load a different one timed out each time
-([`2026-11-15-e2e-fails-under-heavy-load.md`](bugs/2026-11-15-e2e-fails-under-heavy-load.md)).
-So, after the simulator is booted and the app installed, the gate runs
-`scripts/gate/wait-for-quiet.mts`: it looks at the one-minute load average
-at once and every 15 s until it is under 2 times the logical cores (20 on
-this 10-core Mac), printing `[load]` lines with the load and the seconds
-waited. A quiet Mac costs no time. After 15 minutes it stops waiting, prints
-`WARNING: load … is still not under 20`, and runs the checks anyway: a
-busy Mac is a reason to doubt a failure, not to refuse the merge, and a
-load never makes a check pass by mistake. If the checks then fail, the gate
-says so and tells you to run it again before trusting the failure. The gate
-also prints the load average where the checks started and where they ended,
-so a failure's load is on record (it was not for one of the four).
+**It judges the checks by the load they ran under.** The checks have
+timeouts of seconds and run on the same Mac as other branches' builds and
+UI tests and other projects' simulators; under load a different one timed
+out each time
+([`2026-11-15-e2e-fails-under-heavy-load.md`](bugs/2026-11-15-e2e-fails-under-heavy-load.md)),
+and the load can rise after they start
+([`2026-11-21-e2e-load-rises-during-run.md`](bugs/2026-11-21-e2e-load-rises-during-run.md)).
+The e2e step is `scripts/gate/e2e-step.sh`, this checkout's copy, so a
+branch cannot change how it is judged. After the simulator is booted and
+the app installed, `scripts/gate/wait-for-quiet.mts` looks at the one-minute
+load average at once and every 15 s until it is under 2 times the logical
+cores (20 on this 10-core Mac), printing `[load]` lines with the load and
+the seconds waited. A quiet Mac costs no time. After 15 minutes it stops
+waiting, prints `WARNING: load … is still not under 20`, and the checks run
+anyway. `scripts/gate/watch-load.mts` then runs them and looks at the load
+every 5 s, the first look and one after the end included; its `[load]` line
+(start, highest and when, end) goes into the gate's output and the log.
+
+- A failure with the load under the limit at every look is the branch's:
+  `E2E FAILED with the load under the limit throughout`.
+- A failure while the load reached the limit keeps its log, and the checks
+  run once more on a new simulator, after another wait. A second one stops
+  the gate with `E2E FAILED twice, each time while the Mac was busy: not
+  yet a verdict on the branch`: run the gate again when the Mac is quieter.
+- A pass counts on any Mac. When the load reached the limit, the gate adds
+  `passed on a busy Mac`: a check that waits a fixed time for something not
+  to happen can pass then
+  ([`2026-11-21-e2e-refusal-checks-pass-under-load.md`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md)).
+
 `WB_GATE_LOAD_MAX` and `WB_GATE_LOAD_WAIT_S` change the limit and the longest
 wait. The limit is a judgement: failures were seen from a load of 41 up
 (passes also happened at 195), and a gate with nothing else running
-measured 15 to 25. The wait does not hold `native-tests` slots, so a UI test
-run that starts during the roughly 90 s of checks can still disturb them,
-and the wait ends before the `remote-e2e` lock is taken, so a lock held by
-another e2e run delays the checks after the load was read.
+measured 15 to 25. Nothing holds other agents back during the checks: the
+gate takes no `native-tests` slot for them (the bug file compares that), and
+a `remote-e2e` lock held by another e2e run delays them after the wait. On a
+busy Mac the e2e step can take 35 to 45 minutes: two waits and two runs.
 
 A release-please PR merges through the gate too
 ([`CONTRIBUTING.md`](../CONTRIBUTING.md#releases)):
@@ -802,7 +817,9 @@ after the task, and deletes it afterwards.
 
 ### Slim simulators
 
-The pool's simulators run slim: [SimSlim](https://github.com/MobAI-App/simslim)
+The pool's simulators run slim, and so do the merge gate's `MergeGate-e2e`
+simulators (`scripts/gate/e2e-step.sh`, same profile and fallback):
+[SimSlim](https://github.com/MobAI-App/simslim)
 keeps off the background services inside the simulator that the browser's
 tests never use (Siri, Spotlight, iCloud account, App Store, AirDrop, Wallet,
 Photos, Health, News and the like). The Mac itself is not changed: SimSlim
