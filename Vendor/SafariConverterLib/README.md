@@ -43,7 +43,9 @@ scripts/vendor/update-safariconverter.sh v4.3.2     # or a tag or a full commit
 ```
 
 It fetches that revision into a temporary folder, replaces the two source
-folders and `LICENSE`, writes the versions into
+folders and `LICENSE`, puts back each file with a local change that
+upstream did not change and names the ones it did change (merge those by
+hand), writes the versions into
 `ContentBlockerConverterVersion.swift` from upstream's `CHANGELOG.md` and
 `Extension/package.json` (nothing from upstream runs), moves the pinned
 commit here, in `Package.swift`, `docs/SOURCES.md`,
