@@ -43,11 +43,12 @@ final class UserscriptLibrary {
     /// Installed scripts, built-in ones first, then newest first.
     private(set) var scripts: [InstalledUserscript] = []
 
-    /// Random values for this launch: handler and hook names built from them cannot be guessed by
-    /// a page, and the hook takes nothing without the secret.
+    /// Random for this launch: handler names built from it cannot be guessed by a page.
     @ObservationIgnored let launchToken = UserscriptLibrary.random()
-    @ObservationIgnored private let hookToken = UserscriptLibrary.random()
-    @ObservationIgnored private let secretToken = UserscriptLibrary.random()
+    /// Each script's channel for this launch, made when it is first needed. The binding its hook
+    /// lives in and its secret are random for each script; no page sees any of it
+    /// (`UserscriptChannel`, docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+    @ObservationIgnored private var channels: [String: UserscriptChannel] = [:]
     /// The event the page's world helper answers this launch (`UserscriptRuntime.pageValueHelper`).
     /// Not a secret: the helper holds nothing a page could use. Random so a page cannot tell from a
     /// fixed name that such a script is installed.
@@ -57,10 +58,13 @@ final class UserscriptLibrary {
 
     /// The script's handler, hook and secret for this launch.
     func channel(for id: String) -> UserscriptChannel {
+        if let channel = channels[id] { return channel }
         let clean = id.filter { $0.isLetter || $0.isNumber }
-        return UserscriptChannel(
+        let channel = UserscriptChannel(
             handlerName: UserscriptHost.handlerPrefix + launchToken + "_" + clean,
-            hookName: "__wbUSReply_" + hookToken + "_" + clean, secret: secretToken + clean)
+            hookName: "__wbUSHook" + Self.random(), secret: Self.random())
+        channels[id] = channel
+        return channel
     }
 
     struct Loaded {
@@ -218,9 +222,10 @@ final class UserscriptLibrary {
 
     // MARK: Pages
 
-    /// What a page gets: one injection per enabled script that may run on it. A script with
-    /// `@noframes` that does not match the page is left out; one that may run in frames goes in
-    /// and each frame checks its own address.
+    /// What a page gets: one injection per enabled script that may run on it, and before it, for a
+    /// page-world script that goes in at document end, its binding at document start. A script
+    /// with `@noframes` that does not match the page is left out; one that may run in frames goes
+    /// in and each frame checks its own address.
     func injections(for page: URL, isPrivate: Bool) -> [(id: String, injection: UserscriptInjection)] {
         var result: [(String, UserscriptInjection)] = []
         for record in scripts where record.runs(isPrivateTab: isPrivate && !TestMode.privateTabs) {
@@ -241,6 +246,7 @@ final class UserscriptLibrary {
                     amongPageScripts: record.isAmongPageScripts, pageValues: pageValueEvent)
             else { continue }
             if let handler = injection.handlerName { handlers[handler] = record.id }
+            if let binding = UserscriptRuntime.bindingInjection(for: injection) { result.append((record.id, binding)) }
             result.append((record.id, injection))
         }
         // One helper in the page's world for the scripts whose `unsafeWindow` reads page values, at

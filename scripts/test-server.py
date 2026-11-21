@@ -3130,6 +3130,24 @@ UNSAFE_USERSCRIPT = """// ==UserScript==
 """
 
 
+# Grants only page-safe functions and goes in at the default document-idle, so it runs among the
+# page's scripts and after them. It asks the app for its tab object, which comes back through its
+# reply hook, and marks the page's root with the answer (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+HOOK_USERSCRIPT = """// ==UserScript==
+// @name         WB Reply Hook Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Runs among the page's scripts, after them, and asks the browser for its tab object
+// @match        http://*/userscripts/hooks*
+// @grant        GM_saveTab
+// @grant        GM_getTab
+// @noframes
+// ==/UserScript==
+GM_saveTab({ n: 1 });
+GM_getTab(function (tab) { document.documentElement.dataset.wbAnswered = String(tab.n); });
+"""
+
+
 GM2_USERSCRIPT = """// ==UserScript==
 // @name         WB GM2 Sample
 // @namespace    wb-test
@@ -3309,8 +3327,60 @@ def userscripts_unsafe(handler, query):
         " document.getElementById('names-box').textContent = 'Bridge names the page caught: ' + b;"
         " fetch('/beacon?us=unsafe-page-hooks-' + n + '-write-' + w + '-names-' + b); }, 3000);</script>"
         "<p>Expect after installing: <code>own-world, reads page values, document shared, xhr 200</code>,"
-        " 0 hooks, no write, 0 names. With Run Among the Page's Scripts on: <code>page-world</code>, 1 hook"
-        " and the write (the page can take its bridge then).</p>",
+        " 0 hooks, no write, 0 names. With Run Among the Page's Scripts on: <code>page-world</code> and the"
+        " write (the page can take its bridge then), and still 0 hooks: since 2026-11-21 the hook is no"
+        " property of the page's window.</p>",
+    )
+
+
+@route("/userscripts/hooks")
+def userscripts_hooks(handler, query):
+    # Install /userscripts/hooks.user.js first (WB Reply Hook Sample). Two sites in one launch:
+    # step 1 on this name of the server, step 2 on its other name, which step 1 opens. Before
+    # anything else each replaces Object.defineProperty, Reflect.apply and the getter of
+    # webkit.messageHandlers (which WebKit leaves replaceable) and keeps every name they are
+    # handed, and notes every name on its window. 3 s later it reports to /userscripts/hooks/report
+    # what the browser's scripts left: `added` (new names on its window), `symbols` (new symbol
+    # keys), `caught` (names of a userscript's channel, `__wbUS…`, its built-ins were handed; the
+    # browser's own bootstrap looks up its fixed `__wbBridge` there too, a name any page reads from
+    # `window.__wbSend` anyway, so that one is left out) and `answered` (the sample got
+    # the browser's answer, 1). GET /userscripts/hooks/state lists the reports, ?reset=1 empties it
+    # (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+    step = "2" if query.get("step", [""])[0] == "2" else "1"
+    port = handler.server.server_port
+    following = f"http://{other_host(handler)}:{port}/userscripts/hooks?step=2" if step == "1" else ""
+    return page(
+        "Reply hooks",
+        "<script>(function () {"
+        " var state = window.__hooksPage = { seen: [] };"
+        " var before = Object.getOwnPropertyNames(window), symbols = Object.getOwnPropertySymbols(window).length;"
+        " var js = JSON.stringify, define = Object.defineProperty, ra = Reflect.apply, protoOf = Object.getPrototypeOf;"
+        " var keep = function (v) { try { if (typeof v === 'string') { state.seen.push(v); }"
+        " else if (v && typeof v === 'object' && protoOf(v) === Object.prototype) { state.seen.push(js(v)); } } catch (e) {} };"
+        " Object.defineProperty = function (o, k, d) { keep(String(k)); return define(o, k, d); };"
+        " Reflect.apply = function (f, t, a) { for (var i = 0; a && i < a.length; i++) { keep(a[i]); } return ra(f, t, a); };"
+        " try { var proto = protoOf(window.webkit), get = Object.getOwnPropertyDescriptor(proto, 'messageHandlers').get;"
+        " define(proto, 'messageHandlers', { configurable: true, get: function () {"
+        " return new Proxy(ra(get, this, []), { get: function (t, k) { keep(String(k)); return t[k]; } }); } });"
+        " } catch (e) { state.seen.push('getter not replaced: ' + e); }"
+        " setTimeout(function () {"
+        " var added = Object.getOwnPropertyNames(window).filter(function (n) { return before.indexOf(n) < 0; });"
+        " var caught = state.seen.filter(function (s) { return s.indexOf('__wbUS') >= 0; });"
+        " var answered = document.documentElement.dataset.wbAnswered || 'none';"
+        " var extra = Object.getOwnPropertySymbols(window).length - symbols;"
+        " document.getElementById('hooks-box').textContent = 'Step " + step + " on ' + location.host + ': new names '"
+        " + js(added) + ', new symbols ' + extra + ', names handed to the page ' + js(caught) + ', answered ' + answered;"
+        f" var next = {json.dumps(following)};"
+        " fetch('/userscripts/hooks/report?step=" + step + "&host=' + encodeURIComponent(location.host)"
+        " + '&added=' + encodeURIComponent(js(added)) + '&symbols=' + extra + '&caught=' + encodeURIComponent(js(caught))"
+        " + '&answered=' + answered).then(function () { if (next) { location.href = next; } });"
+        " }, 3000);"
+        " })();</script>"
+        "<p id=hooks-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>"
+        '<p><a href="/userscripts/hooks.user.js">Install WB Reply Hook Sample (GM_saveTab, GM_getTab)</a></p>'
+        "<p>Expect after installing: on both steps <code>new names []</code>, <code>new symbols 0</code>,"
+        " <code>names handed to the page []</code> and <code>answered 1</code>. Before"
+        " the fix of 2026-11-21 both steps listed the same <code>__wbUSReply_…</code> name.</p>",
     )
 
 
@@ -5026,6 +5096,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("dark-attack", None)
             return self.send(200, json.dumps(STATE.get("dark-attack", [])), "application/json")
+        if url.path == "/userscripts/hooks/report":
+            STATE.setdefault("userscript-hooks", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/userscripts/hooks/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("userscript-hooks", None)
+            return self.send(200, json.dumps(STATE.get("userscript-hooks", [])), "application/json")
         if url.path == "/typed-leak/report":
             STATE.setdefault("typed-leak", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
@@ -5235,6 +5312,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/unsafe.user.js":
             return self.send(200, UNSAFE_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/hooks.user.js":
+            return self.send(200, HOOK_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
             return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
         if url.path == "/userscripts/data.json":
