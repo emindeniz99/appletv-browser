@@ -128,10 +128,15 @@ The answers to the questions this file asked:
   `testThePageBeingLeftKeepsItsCSSAndAPathRuleStaysOnItsPath`, with a rule
   for `/advanced-css/a` alone and a page of the same host that answers after
   8 s. Where it may still apply: between the new document's commit in
-  WebKit and the commit callback (one message to the app and one back), the
-  new page has the old page's rules too; and a page that moves to another
-  path with `history.pushState` keeps the rules of the address it loaded,
-  as with the style element.
+  WebKit and the app's commit callback (one message to the app and one
+  back), the new page has the old page's rules too. That window is not
+  always short: on a loaded Mac the rule guard's reload still had the rule
+  it had just stopped 1 s after its load (`RuleGuardTests`, steered page),
+  so a rule the guard stops now leaves every web view's sheets at once
+  (`AdvancedBlocker.disable` posts the change that refreshes them) instead
+  of waiting for the reload's commit. And a page that moves to another path
+  with `history.pushState` keeps the rules of the address it loaded, as
+  with the style element.
 - **A bounded number of hosts.** One sheet per host for the last 8 hosts of
   a web view (`AdvancedStyleSheets.maximumHosts`): the page shown, the one
   being left, a redirect's hops and the pages WebKit keeps for Back. A host

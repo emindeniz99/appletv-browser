@@ -75,6 +75,11 @@ enum AdvancedBlocker {
     /// Stops the rule with `key` on the site of `url`, from a normal or a private tab.
     static func disable(_ key: String, for url: URL?, isPrivate: Bool) {
         if isPrivate { privateDisabled.add(key, for: url) } else { disabled.add(key, for: url) }
+        // The web views take the rule out of their sheets now (`AdvancedStyleSheets.refresh`).
+        // Without this the guard's reload kept it: a host's sheet holds the page on screen's rules
+        // until the next document commits, and the reloaded page had loaded and reported before
+        // the commit reached the app (RuleGuardTests, 2026-11-21).
+        NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 
     /// Clear History: the stopped rules name sites the user visited.

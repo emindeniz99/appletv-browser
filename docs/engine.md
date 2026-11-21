@@ -3252,7 +3252,8 @@ whose advanced rules include one of two kinds:
 
 A stopped rule is logged as `Advanced rule disabled on this site: <what it
 did>`, with the page's address in a normal tab only, and leaves that site's
-pages and its subdomains: the page reloads once without it. The stop is kept
+pages and its subdomains: a CSS rule leaves the open pages' user style
+sheets at once, and the page reloads once without it. The stop is kept
 in memory only (`DisabledAdvancedRules`, a site and a digest of the rule, the
 newest 200): for normal tabs until the app quits or another profile opens,
 for private tabs until the last one closes; Clear History removes both. The
