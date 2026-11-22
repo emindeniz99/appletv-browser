@@ -9,6 +9,13 @@ alongside it, a trial of a few days of Bergamot built as native code, since
 the two share most of the work. "Let's make a good plan; the implementation
 can wait."
 
+**The owner's answers (2026-11-22)** to the six questions, in
+[The owner's answers](#the-owners-answers): a Translate Into setting of its
+own; started from the page menu, or per site with Translate Automatically;
+the site's next pages in the tab translated too; other languages downloaded
+on request, so M4 is in; the web view engine only, so the native trial (T)
+and M5 are dropped; the row after Reader. The build still waits.
+
 It builds on two research notes, which hold the measurements:
 [`2026-11-16-page-translation.md`](../research/2026-11-16-page-translation.md)
 (the engines compared, the probe, the Apple TV run) and
@@ -30,7 +37,7 @@ percentile).
 6. [Tests and budgets](#tests-and-budgets)
 7. [Milestones](#milestones)
 8. [Risks](#risks)
-9. [Open questions for the owner](#open-questions-for-the-owner)
+9. [The owner's answers](#the-owners-answers)
 10. [Not verified](#not-verified)
 11. [Sources](#sources)
 
@@ -246,7 +253,7 @@ resource use (`ReducedResourceUse`), only the blocks on screen run.
   least 90% the target language. An English quotation on a Turkish page
   stays as it is.
 - **The target** is Translate Into: Automatic (the App Language), English
-  or Türkçe ([open question 1](#open-questions-for-the-owner)).
+  or Türkçe ([question 1](#the-owners-answers)).
 - **The pair** is direct where Mozilla has a model and goes through English
   otherwise. Turkish and English are direct both ways.
 
@@ -340,7 +347,7 @@ content signature; the app never reads records, so the TV has nothing to
 verify. A record Mozilla changes or removes cannot bring a file in: the TV
 accepts only the hashes the app ships.
 
-### Other languages (M4, if the owner wants them)
+### Other languages (M4, wanted by the owner on 2026-11-22)
 
 - On request only, after a question with the size ("Download Japanese,
   14 MB?"). Never in the background.
@@ -474,10 +481,15 @@ What a page can do, and what stops it:
 | Smart focus and the pointer | Read the page afresh on each move, so they see the new labels. |
 | Userscripts and extensions | They share the DOM and see the translation. Text they add gets translated; a script that rewrites text meets the three-change cap. They cannot reach the walker's world. |
 | Back and Forward | A page from the back-forward cache comes back translated, with its walker; the tab takes its state from the walker on `pageshow`. |
-| Idle tabs | A freed tab loads its page again, untranslated, and continues as [open question 3](#open-questions-for-the-owner) decides. |
+| Idle tabs | A freed tab loads its page again, untranslated, and continues as [question 3](#the-owners-answers) decides. |
 | PDFs, the native player's subtitles | Not translated. |
 
 ## The native trial
+
+**Dropped by the owner on 2026-11-22** ([question 5](#the-owners-answers)):
+the web view engine keeps ahead of reading, and native code would run page
+text in the app's own process. The section stays as the plan to pick up if
+the first screen's wait (6 to 17 s for 100 to 200 words) bothers in use.
 
 **What it builds.** `bergamot-translator` as the record names it (release
 v0.6.0 at revision `1de4a085`, to be found on day 1 in `mozilla/translations`'
@@ -550,7 +562,7 @@ model files and every test belong to the web view path, which carries on
 as planned. **What a go adds** (M5): the XCFramework in the build (a
 `mise run` step and a check phase), the audit of the linked code, the
 notices, a TV check, and the engine choice of
-[open question 5](#open-questions-for-the-owner). The walker's band ahead
+[question 5](#the-owners-answers). The walker's band ahead
 grows to the whole page.
 
 ## Tests and budgets
@@ -646,13 +658,14 @@ merged before the next starts (the roadmap's rule), with its done entry in
 | | What | Estimate | Done when |
 | --- | --- | --- | --- |
 | M1 | Engine host: `TranslationEngine`, `WebTranslationEngine`, the scheme, the pinned list, `fetch.py`, the bundled Turkish models, the audit, the notices; a test flag that translates a text and logs it (branch `feat/translation-engine`) | 3 days | the package tests; the engine translating in the simulator and on the TV (item 79, M1 part) with no request out |
-| T | The native trial, beside M1 and M2 (`spike/native-bergamot`) | 4 days at most | its research note with the go or no-go table filled in; the owner decides |
+| T | Dropped (owner, 2026-11-22). The native trial, beside M1 and M2 (`spike/native-bergamot`) | 4 days at most | its research note with the go or no-go table filled in; the owner decides |
 | M2 | The walker, the queue, the messages, the language, the menu row, the capsule, Show Original, the strings, DESIGN.md's page menu (`feat/translation-walker`) | 6 days | `TranslationTests` and the attack case pass; the site list recorded; the budgets on the TV |
 | M3 | Reader, Read Aloud, Find, Translate Automatically, Translate Into, private tabs, the phone's Page tab (`feat/translation-features`); the phone part means `--e2e` at the gate and the full `e2e` and `e2e-secure` before the merge | 4 days | the tests above; the TV checks for M3 |
-| M4 | Other languages, if the owner wants them: downloads, fzstd, pairs through English, Downloaded Languages, the cap (`feat/translation-downloads`) | 3 days | a download on the TV, a purge, the privacy row |
-| M5 | The native engine, if T says go | 6 days | the trial's TV numbers again in the app; the audit of the linked code |
+| M4 | Other languages (owner, 2026-11-22): downloads, fzstd, pairs through English, Downloaded Languages, the cap (`feat/translation-downloads`) | 3 days | a download on the TV, a purge, the privacy row |
+| M5 | Dropped with T. The native engine, if T says go | 6 days | the trial's TV numbers again in the app; the audit of the linked code |
 
-The web view path, M1 to M3, takes about 13 working days. The research
+The web view path, M1 to M3, takes about 13 working days, and about 16 with
+M4, which the owner wants. The research
 note's two weeks did not count the isolation tests, the phone's row and a TV
 check per milestone.
 
@@ -668,7 +681,7 @@ site key, Caches), [`test-pages.md`](../test-pages.md),
 
 | Risk | What it would do | What the plan does about it |
 | --- | --- | --- |
-| The first screen is too slow on wasm (6 to 17 s measured for 100 to 200 words) | the owner waits on every page | visible part first, the band ahead; the native trial is the answer if the wait bothers in use |
+| The first screen is too slow on wasm (6 to 17 s measured for 100 to 200 words) | the owner waits on every page | visible part first, the band ahead; the native trial, dropped on 2026-11-22, comes back if the wait bothers in use |
 | Memory: a second web content process of about 225 MiB or more, on a TV that already warns with two to four tabs (device checklist 4) | tvOS ends the engine or a tab | the engine starts only on Translate, stops when idle and first at a memory warning; the 30-minute TV soak |
 | Pages that render their text again (React, Vue) | translations undone, or work in a loop | text written into the page's own nodes, none removed; the three-change cap; Show Original |
 | A page steering the engine's output into markup | elements or handlers in the page | the walker never inserts what the engine wrote, only text; `/translate-attack` |
@@ -679,36 +692,50 @@ site key, Caches), [`test-pages.md`](../test-pages.md),
 | Native: no tvOS build, a crash or memory ending in the app's process, page text in C++ beside the keys | the app ends; a memory bug reachable from any page | the trial's go or no-go table, the fuzz run, the wasm path kept |
 | Turkish strings wrong for a third target language | a bad suffix | one catalog entry per target, never a format string |
 
-## Open questions for the owner
+## The owner's answers
+
+Answered on 2026-11-22. Each question keeps its options; the answer follows
+it.
 
 1. **Which language to translate into.** (a) Always the App Language. (b)
    Its own setting, Translate Into, with Automatic as the App Language.
    (c) The Website Language. *Recommendation: (b)*; it costs one row and
    lets you read English pages in English while the menus stay Turkish.
+   **Answer: (b).**
 2. **How a translation starts.** (a) Only from the page menu. (b) Also a
    toast on a page in another language, once per page. (c) Also "always
    translate English" for every site, as Firefox offers. *Recommendation:
    (a), plus Translate Automatically per site.* A toast on every foreign
    page is noise on a TV, and (c) can come later.
+   **Answer: (a), plus Translate Automatically per site.**
 3. **After you translate a page, the site's next pages in that tab.** (a)
    Translated too, until Show Original. (b) Each page waits for Translate.
    *Recommendation: (a)*; on a news site you read several articles in a
-   row.
+   row. **Answer: (a).**
 4. **More languages than Turkish and English.** (a) None: the TV never asks
    the network. (b) Downloads on request from Mozilla's CDN (M4). (c) More
    pairs bundled. *Recommendation: (a) now, (b) when you need a third
    language.* M4 is the only part of the plan that sends anything.
+   **Answer: (b), downloads on request, so M4 is built with the rest.** The
+   one request is the row in [What leaves the TV](#what-leaves-the-tv).
 5. **If the native trial says go.** (a) Native only. (b) Native, with the
    web view engine as the fallback when the native one fails to load. (c)
    The web view engine by default, native as a choice. *Recommendation:
    (b)*: the fallback costs little, since both share everything above the
    engine, and it covers a tvOS update that breaks the native build.
+   **Answer: none of the three; the web view engine only, with no native
+   trial.** Asked whether the web engine is good enough, the owner was told
+   it keeps ahead of reading (12 to 17 words a second against about 4)
+   and that native code would run page text in the app's own process, as
+   the PDF reader no longer does. T and M5 are dropped. Revisit if the
+   first screen's wait (first sentence about 2.4 s, 6 to 17 s for 100 to
+   200 words) bothers in use.
 6. **The row's place and the capsule.** The plan puts Translate after
    Reader (row 3 of 12) and a "Translating" capsule like the reading pill.
    (a) As planned. (b) Translate among the page's offers above Zoom, shown
    only when the page is in another language. *Recommendation: (a)*: the
    row stays where you learned it, as DESIGN.md's menu keeps every row's
-   place.
+   place. **Answer: (a).**
 
 ## Not verified
 
