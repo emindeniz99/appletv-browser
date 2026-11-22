@@ -43,7 +43,7 @@ research holds the detail; in short:
   check both holes on this machine. The model's safety filter stopped it
   before it wrote anything. Its branch, `docs/picker-holes-check`, points
   at main's `deb807d3` with a clean tree (seen 2026-11-22). Nobody tried
-  again. The roadmap's In progress section records the stop.
+  again. The roadmap records the stop under Later, Parked by the owner.
 - **Open questions.** We do not know whether either hole does anything in
   the running extension, whether a page can reach it in the picker's normal
   use, or how much harm it could do.
