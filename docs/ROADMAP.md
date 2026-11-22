@@ -93,11 +93,6 @@ These are choices or platform limits, not planned work:
 
 Nothing is running (2026-11-22).
 
-Stopped: the local check of the two possible picker holes (uBlock Origin
-Lite, Adblock Plus) was ended by the model's safety filter on 2026-11-21
-before it wrote anything. Not retried; the owner decides whether to drop
-it.
-
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
 
@@ -141,12 +136,17 @@ picks the name and the icon:
   [`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)):
   Tenfoot, Divan, Seyran, Sofa, Fenestra, and three icons; the agent's pick
   is Tenfoot with the sofa icon. Whatever the name, the App Store cannot
-  take the app (WebKit is not public on tvOS).
+  take the app (WebKit is not public on tvOS). The owner liked them and
+  left the choice for later (2026-11-22; Later, Parked by the owner).
 - **The translation plan** (`475a789`,
   [`design/2026-11-21-page-translation-plan.md`](design/2026-11-21-page-translation-plan.md)):
   about 13 days for Bergamot in a web view (M1 to M3) and a native trial of
-  at most 4 days beside it, with go/no-go numbers; six questions for the
-  owner. Built later, by the owner's choice.
+  at most 4 days beside it, with go/no-go numbers. The owner answered its
+  six questions on 2026-11-22: a Translate Into setting of its own; started
+  from the page menu, or per site; the site's next pages translated too;
+  other languages downloaded on request (M4, about 3 days more); the web
+  view engine only, so the native trial is dropped; the row after Reader.
+  Built later, by the owner's choice.
 
 - **The block lists' cosmetic CSS out of the page's reach** (`745b041`,
   [`page-sees-advanced-css`](bugs/2026-11-16-page-sees-advanced-css.md)):
@@ -331,24 +331,17 @@ as an accepted home-network risk
 ([`home-mode-mdns-spoof`](bugs/2026-11-16-home-mode-mdns-spoof.md),
 closed); the loader is hosted after the name is chosen, on a GitHub
 organisation site or Cloudflare Pages; the rest is running, above.
+On 2026-11-22 the owner answered the translation plan's questions (above)
+and parked the name and icon and the picker-hole check (Later, Parked by
+the owner).
 
-Waiting on the owner:
-
-1. The name and the icon, from the proposals
-   ([`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md)),
-   then the rename, the README text and a last full check (Before the
-   repository goes public).
-2. Whether to drop the picker-hole check the safety filter stopped, or run
-   it again once the account is in Anthropic's Cyber Verification Program.
-3. The translation plan's six questions (Translate Into, how it starts,
-   later pages, other languages, native if it passes, the menu row), each
-   with the plan's pick; no hurry, the build comes later.
-4. On the TV: device checklist 75 (languages), 24a to 24d (Dark Pages),
-   5d (the lists' CSS), 26 (a page's windows), 76 (Find on Page's
-   overlay), 77 (the rule guard's question), 78 (extensions' CSS) and 79
-   (Answer Cookie Banners), a
-   look at Reader with smart focus on one of its links, and the first open
-   of `29ae3bc` or later, which moves the stored settings to format 4.
+Waiting on the owner, on the TV: device checklist 75 (languages), 24a to
+24d (Dark Pages),
+5d (the lists' CSS), 26 (a page's windows), 76 (Find on Page's overlay),
+77 (the rule guard's question), 78 (extensions' CSS) and 79 (Answer Cookie
+Banners), a look at Reader with smart focus on one of its links, and the
+first open of `29ae3bc` or later, which moves the stored settings to format
+4. The TV has `87c47ac` since 2026-11-22.
 
 ## Next
 
@@ -948,8 +941,8 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   stopped working (`4959af8`), devlock made optional with a fresh-clone
   check (`fd3eb5a`), CI on GitHub (`6a59108`), a distribution build
   (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
-  and the icon (owner), then the rename, the README text and a last full
-  check.
+  and the icon (owner; parked on 2026-11-22), then the rename, the README
+  text and a last full check.
 - **A README with screenshots** (owner, 2026-11-16). One line on what the
   app is, a picture of it, then each feature with its own picture: the
   start page, the toolbar and sidebar, smart focus and the pointer, Reader
@@ -997,6 +990,22 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   Send Feedback (C50).
 
 ## Later
+
+### Parked by the owner (2026-11-22)
+
+- **The name and the icon.** Five names and three icons in
+  [`design/2026-11-21-name-and-icon.md`](design/2026-11-21-name-and-icon.md);
+  the agent's pick is Tenfoot with the sofa icon, the runner-up Divan. The
+  owner liked them and will choose later. The rename, the README text, the
+  loader's hosting and the last full check before going public wait for it.
+- **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
+  Adblock Plus's pickers, found by reading only on 2026-11-16; the local
+  check was ended by the model's safety filter on 2026-11-21. What is
+  known, the versions read, both projects' release notes since (no fix
+  named on 2026-11-22), their report channels and how to resume (the
+  account in Anthropic's Cyber Verification Program first, drafts only,
+  the owner posts):
+  [`research/2026-11-22-picker-holes-parked.md`](research/2026-11-22-picker-holes-parked.md).
 
 ### Candidates from the comparison (2026-11-08)
 
