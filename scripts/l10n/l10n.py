@@ -87,8 +87,9 @@ SPEC = re.compile(
 BRACES = re.compile(r"\$\{[^}]*\}|(?<!\$)\{\d+\}")
 LETTERS = re.compile(r"[^\W\d_]")
 # How much longer than both English and Turkish a translation may be before it is a warning:
-# more than this ratio and at least this many columns (wide CJK characters count two).
-LONGER_RATIO, LONGER_COLUMNS = 1.3, 5
+# more than this ratio and at least this many columns (wide CJK characters count two). German runs
+# 1.23 times English at the median (the pilot, 2026-12-01), so 1.5 flags the outliers worth a look.
+LONGER_RATIO, LONGER_COLUMNS = 1.5, 6
 
 
 class Unsupported(Exception):

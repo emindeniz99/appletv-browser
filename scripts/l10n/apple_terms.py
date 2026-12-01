@@ -25,8 +25,11 @@ ROOTS = [
     "/System/Library/PrivateFrameworks/SafariShared.framework",
     "/System/Library/PrivateFrameworks/SafariCore.framework",
 ]
-# tvOS's own apps and their frameworks, inside a mounted simulator runtime.
-TVOS = "/Library/Developer/CoreSimulator/Volumes/tvOS_*/Library/Developer/CoreSimulator/Profiles/Runtimes/*.simruntime/Contents/Resources/RuntimeRoot"
+# tvOS's own apps and their frameworks, inside a mounted simulator runtime: Xcode 27 mounts it as a
+# cryptex, older ones under CoreSimulator/Volumes.
+RUNTIME = "Library/Developer/CoreSimulator/Profiles/Runtimes/*.simruntime/Contents/Resources/RuntimeRoot"
+TVOS = [f"/private/var/run/com.apple.security.cryptexd/mnt/com.apple.AppleTVOS.SimulatorRuntime-*/{RUNTIME}",
+        f"/Library/Developer/CoreSimulator/Volumes/tvOS_*/{RUNTIME}"]
 TVOS_PARTS = ["Applications/*.app", "System/Library/PrivateFrameworks/TV*.framework",
               "System/Library/PrivateFrameworks/PineBoard*.framework"]
 FOLDERS = {"pt-BR": ["pt_BR", "pt-BR"], "zh-Hans": ["zh_CN", "zh-Hans", "zh_Hans"]}
@@ -69,7 +72,7 @@ def pairs(root, lang):
 
 def roots():
     found = [r for r in ROOTS if pathlib.Path(r).exists()]
-    for runtime in glob.glob(TVOS):
+    for runtime in [r for pattern in TVOS for r in glob.glob(pattern)][:1]:
         for part in TVOS_PARTS:
             found += glob.glob(f"{runtime}/{part}")
     return found
