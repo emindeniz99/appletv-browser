@@ -250,7 +250,7 @@ const ptBR: Record<Key, string> = {
   "privacyGroup": "Privacidade e Segurança",
   "requestAs": "Solicitar Como",
   "dark": "Páginas Escuras",
-  "pointer": "Ponteiro",
+  "pointer": "Modo do Ponteiro",
   "autoplay": "Reprodução Automática",
   "popups": "Pop-ups",
   "javaScript": "JavaScript",

@@ -162,13 +162,17 @@ Measured with German on 2026-12-01 and the nine others on 2026-12-02
 - **The address field beside the open sidebar** shows about 24 characters
   of its placeholder. Safari's German "Suchbegriff oder Websitenamen
   eingeben" is cut; the app says "Suchen oder Website". In a private tab
-  the "Private" label shares the field with the host: Japanese and Korean
-  cut the label, and the host is cut in the middle in Russian, Japanese,
-  Korean and Chinese.
-- **The page menu** is 536 pt wide with one line per row. A row's label and
-  value share that line: "Zeigermodus" with "Intelligenter Fokus" was cut,
-  so Smart Focus is "Smart-Fokus". "Werbung auf dieser Website blockieren"
-  was cut; it is "Werbung hier blockieren".
+  the word "Private" goes where it would cut the host (Japanese and Korean
+  cut it, and the host was cut in the middle in Russian, Japanese, Korean
+  and Chinese, before 2026-12-02).
+- **The page menu** is 536 pt wide. A row's name has about 400 pt and may
+  shrink to 80% before it is cut, so "Werbung auf dieser Website
+  blockieren" (502 pt) is "Werbung hier blockieren". A value goes under
+  the name when the two do not fit on one line (2026-12-02), so Pointer
+  Mode and Smart Focus keep their full names.
+- **The tab switch** shows a side's count alone where its name does not
+  fit: Japanese's Private side from ten tabs, Dutch's at a hundred in the
+  narrow sidebar.
 - **Settings rows** move a long value under the label and wrap a long label
   to two lines, as DESIGN.md (Long labels) says. Nothing was cut there.
 - **The phone panel grows with each language.** Every table is bundled into

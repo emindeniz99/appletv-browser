@@ -250,7 +250,7 @@ const ru: Record<Key, string> = {
   "privacyGroup": "Конфиденциальность и безопасность",
   "requestAs": "Запрашивать как",
   "dark": "Темные страницы",
-  "pointer": "Навигация",
+  "pointer": "Режим указателя",
   "autoplay": "Автовоспроизведение",
   "popups": "Всплывающие окна",
   "javaScript": "JavaScript",

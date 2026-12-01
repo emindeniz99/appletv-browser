@@ -156,7 +156,7 @@ the catalogs, the phone panel and the loader.
 | Web Browser | Web Browser | the app's name: never translated |
 | Smart Focus | Foco inteligente | ours; Apple translates "Smart" as "inteligente" (campo de búsqueda inteligente) |
 | Pointer | Puntero | ours |
-| Pointer Mode | Modo | ours, short on purpose. The page menu's row holds the label (body) and the value (caption) on one line. In SF Pro widths, "Modo puntero" + "Foco inteligente" comes to 337 units against German's 299 that fit and 353 that were cut; "Modo" + "Foco inteligente" is 237. The same key names the Settings row, the toast ("Modo: Puntero") and the phone's This Site row |
+| Pointer Mode | Modo de puntero | ours. The same key names the Settings row, the toast ("Modo de puntero: Puntero") and the phone's This Site row. "Modo" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Use Smart Focus, Use Pointer, Use Click Only (link menu) | Usar “Foco inteligente”, Usar el puntero, Usar “Solo hacer clic” | ours |
 | Read Aloud | Leer en voz alta | ours |
 | Save for Later | Para más tarde | ours, for the action and the list: one English key names both (Share and the sidebar), as German found |

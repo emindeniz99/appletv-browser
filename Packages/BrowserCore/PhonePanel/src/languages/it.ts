@@ -250,7 +250,7 @@ const it: Record<Key, string> = {
   "privacyGroup": "Privacy e sicurezza",
   "requestAs": "Richiedi come",
   "dark": "Pagine scure",
-  "pointer": "Navigazione",
+  "pointer": "Modalità puntatore",
   "autoplay": "Riproduzione automatica",
   "popups": "Finestre a comparsa",
   "javaScript": "JavaScript",

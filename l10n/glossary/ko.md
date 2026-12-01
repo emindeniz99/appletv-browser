@@ -149,7 +149,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | English | Korean | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | 스마트 포커스 | ours; Apple keeps "스마트" in names (스마트 스택). Short enough for the page menu's Pointer Mode row |
+| Smart Focus | 스마트 포커스 | ours; Apple keeps "스마트" in names (스마트 스택) |
 | Pointer, Pointer Mode | 포인터, 포인터 모드 | ours, after Apple's "포인터 제어" |
 | Read Aloud | 소리 내어 읽기 | ours |
 | Save for Later | 나중에 보기 | ours, for the action and the list: one English key names both (Share and the sidebar); it reads as both a place and an action. Safari's 읽기 목록 is a different feature |
@@ -157,7 +157,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Dark Pages | 다크 페이지 | ours, after Apple's "다크" |
 | Ad Blocking | 광고 차단 | ours |
 | Block Ads and Trackers | 광고 및 추적기 차단 | ours |
-| Block Ads on This Site (page menu) | 이 사이트 광고 차단 | ours; short for the page menu |
+| Block Ads on This Site (page menu) | 이 사이트에서 광고 차단 | ours; 270 pt, well inside the row's 400 (2026-12-02). "이 사이트 광고 차단" (2026-12-01) was shorter than it needed to be |
 | Search or enter website (address field) | 검색 또는 웹사이트 | ours; Safari's "검색 또는 웹사이트 이름 입력" is about 32 Latin letters wide, the field shows about 24 |
 | block lists | 필터 목록 | ours, as uBlock Origin's Korean says |
 | My Filters | 내 필터 | ours |

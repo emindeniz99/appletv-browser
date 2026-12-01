@@ -144,7 +144,7 @@ adds that folder name.
 | Web Browser | Web Browser | the app's name: never translated |
 | Smart Focus | Foco Inteligente | ours, after Apple's "Inteligente" for Smart (Pilha Inteligente, Inversão Inteligente) |
 | Pointer | Ponteiro | ours, as the Mac calls the mouse pointer |
-| Pointer Mode | Ponteiro | ours. The page menu's row holds the label and its value on one line: "Modo do Ponteiro" with "Foco Inteligente" measures 391 pt in the system font at the menu's sizes (Core Text on the Mac, body 29 pt and caption 25 pt), above the 362 pt of the German pair that was cut, and even "Modo do Ponteiro" with "Apenas Clicar" (369 pt) would be cut. "Ponteiro" with "Foco Inteligente" measures 273 pt, below the 306 pt German pair that fit. The toast says "Ponteiro: %@" to match. Measured, not yet seen on screen |
+| Pointer Mode | Modo do Ponteiro | ours. The toast says "Modo do Ponteiro: %@". "Ponteiro" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Read Aloud | Ler em Voz Alta | ours |
 | Save for Later | Ver Depois | ours, for the action and the list: one English key names both (Share and the sidebar), as YouTube's Brazilian "Assistir mais tarde" names a button and a list. "Salvar para Depois" would read as an action in the sidebar; "Para Depois" reads oddly after a preposition ("Remover de Para Depois"). Safari's Lista de Leitura is a different feature. Quoted inside a sentence: “Ver Depois” |
 | Saved for Later | Adicionado a “Ver Depois” | ours |

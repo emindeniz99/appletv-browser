@@ -269,7 +269,7 @@ const de: Record<Key, string> = {
   "allow": "Erlauben",
   "block": "Blockieren",
   "afterClick": "Nach einem Klick",
-  "smartFocus": "Smart-Fokus",
+  "smartFocus": "Intelligenter Fokus",
   "pointerChoice": "Zeiger",
   "clicksOnly": "Nur Klicken",
   "iPhone": "iPhone",

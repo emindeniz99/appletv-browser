@@ -141,7 +141,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | English | Dutch | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | Slimme focus | ours; Apple says "slim" ("slim zoekveld", Safari). Short for the page menu's Pointer Mode row |
+| Smart Focus | Slimme focus | ours; Apple says "slim" ("slim zoekveld", Safari) |
 | Pointer, Pointer Mode | aanwijzer, Aanwijzermodus | ours; aanwijzer is Apple's macOS word |
 | Read Aloud | Lees voor (the command); voorlezen | ours |
 | Save for Later | Voor later | ours, for the action and the list: one English key names both (Share and the sidebar); "Bewaar voor later" would read as an action in the sidebar. Safari's Leeslijst is a different feature |
@@ -201,9 +201,6 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 
 ## Known risks
 
-- The page menu's Pointer Mode row is "Aanwijzermodus" with the value
-  "Slimme focus": 26 characters together, where German fitted at 22 and
-  was cut at 30. Check it on screen.
 - The Shortcuts actions named in the Open on TV recipe ("Haal URL's op uit
   invoer", "Codeer met Base64", "Formatteer datum", "Open URL's") are not in
   the Mac's strings; check them against the Dutch Opdrachten app.

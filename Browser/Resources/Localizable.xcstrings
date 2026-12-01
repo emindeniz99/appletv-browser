@@ -13411,7 +13411,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 사이트 광고 차단"
+            "value" : "이 사이트에서 광고 차단"
           }
         },
         "nl" : {
@@ -14532,7 +14532,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "차단된 요청은 Apple TV 밖으로 나가지 않습니다. 한 사이트에서 차단을 끄려면 페이지 메뉴에서 ‘이 사이트 광고 차단’을 선택하십시오."
+            "value" : "차단된 요청은 Apple TV 밖으로 나가지 않습니다. 한 사이트에서 차단을 끄려면 페이지 메뉴에서 ‘이 사이트에서 광고 차단’을 선택하십시오."
           }
         },
         "nl" : {
@@ -30750,7 +30750,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wie die Fernbedienung auf den Seiten dieser Website arbeitet: „Smart-Fokus“ springt zwischen Links, „Zeiger“ folgt deinem Daumen, „Nur Klicken“ bewegt ihn mit den Pfeilen."
+            "value" : "Wie die Fernbedienung auf den Seiten dieser Website arbeitet: „Intelligenter Fokus“ springt zwischen Links, „Zeiger“ folgt deinem Daumen, „Nur Klicken“ bewegt ihn mit den Pfeilen."
           }
         },
         "es" : {
@@ -46493,25 +46493,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo"
+            "value" : "Modo de puntero"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pointeur"
+            "value" : "Mode pointeur"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Navigazione"
+            "value" : "Modalità puntatore"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "操作方法"
+            "value" : "ポインタモード"
           }
         },
         "ko" : {
@@ -46529,13 +46529,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ponteiro"
+            "value" : "Modo do Ponteiro"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Навигация"
+            "value" : "Режим указателя"
           }
         },
         "tr" : {
@@ -46563,25 +46563,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo: %@"
+            "value" : "Modo de puntero: %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pointeur : %@"
+            "value" : "Mode pointeur : %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Navigazione: %@"
+            "value" : "Modalità puntatore: %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "操作方法: %@"
+            "value" : "ポインタモード: %@"
           }
         },
         "ko" : {
@@ -46599,13 +46599,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ponteiro: %@"
+            "value" : "Modo do Ponteiro: %@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Навигация: %@"
+            "value" : "Режим указателя: %@"
           }
         },
         "tr" : {
@@ -58300,7 +58300,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smart-Fokus"
+            "value" : "Intelligenter Fokus"
           }
         },
         "es" : {
@@ -58370,7 +58370,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Smart-Fokus“ bewegt eine Markierung zwischen Links, Tasten und Feldern; „Zeiger“ bewegt einen Zeiger mit deinem Daumen, „Nur Klicken“ mit den Pfeilen. Halte „Auswählen“ auf einer Seite gedrückt, um zum Zeiger und zurück zu wechseln."
+            "value" : "„Intelligenter Fokus“ bewegt eine Markierung zwischen Links, Tasten und Feldern; „Zeiger“ bewegt einen Zeiger mit deinem Daumen, „Nur Klicken“ mit den Pfeilen. Halte „Auswählen“ auf einer Seite gedrückt, um zum Zeiger und zurück zu wechseln."
           }
         },
         "es" : {
@@ -70569,7 +70569,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Smart-Fokus“ verwenden"
+            "value" : "„Intelligenter Fokus“ verwenden"
           }
         },
         "es" : {
@@ -72743,7 +72743,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wo „Smart-Fokus“ kein Ziel findet, liest er den Text in Canvas-Elementen, Bildern und Playern der Seite, damit dort gezeichnete Tasten hervorgehoben werden können. Der Text wird auf dem Apple TV gelesen, und nichts wird gespeichert. Der erste Schritt auf so einer Seite dauert etwa eine Sekunde."
+            "value" : "Wo „Intelligenter Fokus“ kein Ziel findet, liest er den Text in Canvas-Elementen, Bildern und Playern der Seite, damit dort gezeichnete Tasten hervorgehoben werden können. Der Text wird auf dem Apple TV gelesen, und nichts wird gespeichert. Der erste Schritt auf so einer Seite dauert etwa eine Sekunde."
           }
         },
         "es" : {

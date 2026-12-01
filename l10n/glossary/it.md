@@ -128,9 +128,9 @@ the loader.
 | English | Italian | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | Focus smart | ours, after Apple's "campo di ricerca smart"; short for the page menu's Pointer Mode row |
+| Smart Focus | Focus smart | ours, after Apple's "campo di ricerca smart" |
 | Pointer | Puntatore | ours; puntatore is Apple's macOS word |
-| Pointer Mode | Navigazione | ours; "Modalità puntatore" with "Focus smart" makes the page menu row 29 characters, as long as German's row that was cut (30); "Navigazione" with "Focus smart" is 22, German's fixed length |
+| Pointer Mode | Modalità puntatore | ours. "Navigazione" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Reading (the Settings section with Text Size, Bolder Text, Hide Sticky Bars) | Leggibilità | ours; "Lettura" is Reader |
 | Tab History | Cronologia del pannello | ours |
 | overlay | sovrapposizione | ours |

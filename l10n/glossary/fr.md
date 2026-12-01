@@ -135,7 +135,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Web Browser | Web Browser | the app's name: never translated |
 | Smart Focus | Focus intelligent | ours, as Apple says "intelligent" for Smart (Pile intelligente, Inversion intelligente) |
 | Pointer (the mode) | Pointeur | ours |
-| Pointer Mode | Pointeur | ours; "Mode pointeur" with the value "Focus intelligent" (375 pt) or "Appuyer uniquement" (425 pt) is wider than "Zeigermodus" with "Intelligenter Fokus" (381 pt), which was cut off in the page menu; "Pointeur" with them is 296 and 346 pt. German's "Zeigermodus" with "Smart-Fokus" (322 pt) fits, and the row's columns leave about 366 pt for label and value. Measured with SF Pro at 29/25 pt, 2026-12-01; not yet seen on screen |
+| Pointer Mode | Mode pointeur | ours. "Pointeur" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Use Smart Focus, Use Pointer, Use Click Only (link menu) | Utiliser le focus intelligent, Utiliser le pointeur, Utiliser « Appuyer uniquement » | ours |
 | Read Aloud | Lire à voix haute (the row); lecture à voix haute (the feature in prose) | ours |
 | Pause Reading, Resume Reading | Suspendre la lecture, Reprendre la lecture | ours |

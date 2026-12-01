@@ -90,7 +90,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | English | German | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | Smart-Fokus | ours; "Intelligenter Fokus" was cut off in the page menu's Pointer Mode row (screenshot, 2026-12-01). Apple keeps "Smart" in some German names (Smart-Stapel) and says "intelligent" in others |
+| Smart Focus | Intelligenter Fokus | ours; Apple keeps "Smart" in some German names (Smart-Stapel) and says "intelligent" in others. "Smart-Fokus" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Pointer, Pointer Mode | Zeiger, Zeigermodus | ours |
 | Read Aloud | Vorlesen | ours |
 | Save for Later | Für später | ours, for the action and the list: one English key names both (Share and the sidebar), and "Für später speichern" read as an action in the sidebar. Safari's Leseliste is a different feature |

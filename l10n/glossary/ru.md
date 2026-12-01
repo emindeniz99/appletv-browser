@@ -146,7 +146,7 @@ the loader.
 | English | Russian | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Pointer Mode | Навигация | ours; "Режим указателя" with its value ("Смарт-фокус", "Только нажатия") measures 347 to 423 pt in the page menu row, where the German cut at 340 and fit at 316 |
+| Pointer Mode | Режим указателя | ours. "Навигация" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Smart Focus | Смарт-фокус | ours, after Apple's "смарт-поиск" (Smart Search field) |
 | Pointer | Указатель | ours, Apple's word for a pointer on macOS |
 | Read Aloud | Читать вслух | ours |

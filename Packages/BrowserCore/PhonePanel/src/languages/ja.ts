@@ -250,7 +250,7 @@ const ja: Record<Key, string> = {
   "privacyGroup": "プライバシーとセキュリティ",
   "requestAs": "表示するサイトの種類",
   "dark": "ダークページ",
-  "pointer": "操作方法",
+  "pointer": "ポインタモード",
   "autoplay": "自動再生",
   "popups": "ポップアップ",
   "javaScript": "JavaScript",
