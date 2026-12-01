@@ -322,6 +322,16 @@ class RepositoryTests(unittest.TestCase):
         l10n.merge(self.root, "de")
         self.assertEqual(snapshot, {p: p.read_bytes() for p in snapshot})
 
+    def test_a_shipped_language_the_readme_does_not_name_twice_is_an_error(self):
+        # Shipping a language adds it to the README's first paragraph and its Strings section; a
+        # rewrap that splits "Portuguese (Brazil)" over two lines must not hide it.
+        self.write("README.md", "In English and Turkish.\n\n## Strings\n\nEnglish and\nTurkish.\n")
+        self.assertEqual(l10n.validate_sources(self.root), ([], []))
+        self.write("README.md", "In English and Turkish.\n\n## Strings\n\nEnglish only.\n")
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn("README.md does not name Turkish in both", found[0])
+
     def test_missing_only_exports_what_a_language_still_lacks(self):
         l10n.export(self.root, "tr", missing_only=True)
         self.assertEqual(json.loads(self.read("l10n/tr.json"))["strings"], [])

@@ -105,8 +105,8 @@ depends = ["deps:scripts"]
 run = "bun scripts/lint/design-md.mts"
 
 [tasks."deps:scripts"]
-description = "Install the scripts' packages from scripts/bun.lock"
-run = "bun install --cwd scripts --frozen-lockfile --silent"
+description = "Install the scripts' packages from scripts/bun.lock, with the Bun mise.toml pins (scripts/bun-pinned.sh)"
+run = ["sh scripts/bun-pinned.sh", "bun install --cwd scripts --frozen-lockfile --silent"]
 
 [tasks."lint:alerts"]
 description = "System alerts the phone can press safely: no tvOnly question as one, page words marked (scripts/lint/alerts.py, docs/remote.md)"
@@ -169,6 +169,7 @@ run = [
 [tasks.loader]
 description = "Build the phone remote's loader and its React panel (docs/remote.md) into the TV's Panel and the public site"
 run = [
+  "sh scripts/bun-pinned.sh",
   "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
   "bun scripts/remote/loader.mts",
 ]
@@ -254,7 +255,7 @@ run = "uv run --locked --script scripts/device/owner-hold.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",

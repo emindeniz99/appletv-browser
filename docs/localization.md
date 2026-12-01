@@ -106,6 +106,9 @@ and English) and fails on:
   and a test compares it with the system's ICU.
 - a language present in a catalog or a `languages/` folder but missing from
   knownRegions, or the reverse.
+- a shipped language the README does not name in both its first paragraph
+  and its Strings section (lines are joined first, so a wrapped name
+  counts).
 - a label wider than the place that draws it on one line, in English or
   any shipped language. `TIGHT` in `l10n.py` lists those places with the
   room each has; `measure.swift` measures every label in one run, in the

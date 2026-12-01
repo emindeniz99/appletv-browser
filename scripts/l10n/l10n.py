@@ -18,9 +18,9 @@ into the five places.
 The shipped languages are the project's knownRegions. `validate` (mise run lint:strings) fails
 when a string of any of them is missing, empty or not marked translated, when its format
 specifiers (%@, %lld, %1$@), `${...}` or `{0}` placeholders differ from English, or when its
-plural cases are not exactly its language's CLDR categories, or when a label is wider than the
-place that draws it on one line (TIGHT, measured with measure.swift). It warns when a translation
-is the English text where Turkish has its own.
+plural cases are not exactly its language's CLDR categories, when a label is wider than the
+place that draws it on one line (TIGHT, measured with measure.swift), or when the README does not
+name a shipped language. It warns when a translation is the English text where Turkish has its own.
 Standard library only; the width check runs measure.swift with xcrun swift (validate takes about 0.5 s).
 """
 
@@ -467,8 +467,20 @@ def validate_sources(root):
             warnings += [f"{label(entry)} [{lang}] {x}" for x in w]
     errors += width_findings([(entry, lang, entry["values"].get(lang)) for entry in entries
                               for lang in ["en"] + languages])
+    errors += readme_findings(root, languages)
     return errors, warnings
 
+
+def readme_findings(root, languages):
+    """The README names each shipped language twice, in its first paragraph and its Strings section.
+    Lines are joined first, so a name the paragraph wraps ("Portuguese\n(Brazil)") still counts."""
+    path = root / "README.md"
+    if not path.exists():
+        return []
+    text = " ".join(path.read_text(encoding="utf-8").split())
+    return [f"README.md does not name {NAMES.get(lang, lang)} in both its first paragraph and its Strings section "
+            f"(found {text.count(NAMES.get(lang, lang))}; docs/localization.md, A new language)"
+            for lang in languages if text.count(NAMES.get(lang, lang)) < 2]
 
 
 def validate_file(root, path):
