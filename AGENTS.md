@@ -18,7 +18,8 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
    [`storage.md`](docs/storage.md), [`remote.md`](docs/remote.md) (phone
    remote), [`remote-controls.md`](docs/remote-controls.md) (every Siri
    Remote input), [`testing.md`](docs/testing.md) (commands, device,
-   simulator, diagnosing a site), [`crash-audit.md`](docs/crash-audit.md).
+   simulator, diagnosing a site), [`crash-audit.md`](docs/crash-audit.md),
+   [`localization.md`](docs/localization.md) (translations, languages).
 
 ## Toolchain
 

@@ -608,8 +608,10 @@ iPhone's text size. A small store around `window.tvRemote`
 (`src/store.ts`) holds the connection's status, the TV's last state and
 when it came (the playhead moves on from it), the last notice and the
 Home Screen address; components read it with `useSyncExternalStore`.
-Every string is in English and Turkish (`src/strings.ts`, the app's
-terms); the phone's language picks one.
+Every string is in English (`src/strings.ts`) and in each other language of
+the app (`src/languages/<lang>.ts`, with the app's terms; the loader's in
+`Loader/src/languages`); the phone's language picks one with
+`pickLanguage` (`Loader/src/language.ts`, [`localization.md`](localization.md)).
 
 **Build.** `mise run loader` installs the panel's packages from
 `PhonePanel/bun.lock` (`--frozen-lockfile`) and builds `src/main.tsx`

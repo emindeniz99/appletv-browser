@@ -520,6 +520,12 @@ Apple TV and pushed before the next starts. Open bugs
    Arabic and Hebrew wait, because right-to-left needs every custom
    layout checked. Best done after the rename, since the name is in the
    strings, and close to going public, so few new strings follow it.
+   *Started (branch `feat/l10n-languages`, 2026-12-01):* the tooling and
+   German. The count was low: the phone panel (705 strings) and the loader
+   (35) bring it to 1,869 strings and about 11,300 words. The name is in
+   none of the catalogs, only in two panel strings. The other nine languages
+   follow [`l10n/TRANSLATOR-BRIEF.md`](../l10n/TRANSLATOR-BRIEF.md);
+   [`localization.md`](localization.md) has the rest.
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.

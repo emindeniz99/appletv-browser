@@ -225,7 +225,8 @@ to build somewhere other than `build/strings-sync`), then add the
 translations. `mise run lint` fails on any string of a committed catalog, the
 phone panel or the loader that lacks a translation in a shipped language
 (`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
-diagnostics log stay English.
+diagnostics log stay English. [`docs/localization.md`](docs/localization.md)
+says how a string gets its translations and how a language is added.
 
 ## Formatting
 
