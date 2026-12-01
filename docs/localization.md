@@ -1,10 +1,11 @@
 # Localization
 
-The app and the phone remote ship in English, Turkish and German. Nine more
-languages are planned: French, Spanish, Italian, Portuguese (Brazil),
-Japanese, Dutch, Korean, Simplified Chinese and Russian. This page says where
-text lives, how a new string gets its translations, how a language is added,
-and what the lint checks.
+The app and the phone remote ship in twelve languages: English, Turkish,
+German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Russian,
+Japanese, Korean and Simplified Chinese. This page says where text lives, how
+a new string gets its translations, how a language is added, and what the
+lint checks. What is left to clean up is in
+[`2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md).
 
 ## Where text lives
 
@@ -155,11 +156,15 @@ without the confirmation alert, so alerts cannot be captured this way.
 
 ## Known layout limits
 
-Measured with German on 2026-12-01 (tvOS 27.2 simulator):
+Measured with German on 2026-12-01 and the nine others on 2026-12-02
+(tvOS 27.2 simulator; the table per language is in the follow-ups note):
 
 - **The address field beside the open sidebar** shows about 24 characters
   of its placeholder. Safari's German "Suchbegriff oder Websitenamen
-  eingeben" is cut; the app says "Suchen oder Website".
+  eingeben" is cut; the app says "Suchen oder Website". In a private tab
+  the "Private" label shares the field with the host: Japanese and Korean
+  cut the label, and the host is cut in the middle in Russian, Japanese,
+  Korean and Chinese.
 - **The page menu** is 536 pt wide with one line per row. A row's label and
   value share that line: "Zeigermodus" with "Intelligenter Fokus" was cut,
   so Smart Focus is "Smart-Fokus". "Werbung auf dieser Website blockieren"
@@ -167,10 +172,12 @@ Measured with German on 2026-12-01 (tvOS 27.2 simulator):
 - **Settings rows** move a long value under the label and wrap a long label
   to two lines, as DESIGN.md (Long labels) says. Nothing was cut there.
 - **The phone panel grows with each language.** Every table is bundled into
-  `Panel/app.js`, which the TV sends once per page load: German added
-  37.6 KB (11.7 KB gzipped) to 846 KB. Ten languages would add about
-  0.4 MB. Sending only the phone's table would keep it flat.
+  `Panel/app.js`, which the TV sends once per page load: 1.25 MB (365 KB
+  gzipped) with eleven tables, against 0.85 MB with Turkish alone; each
+  language adds 34 to 55 KB. Sending only the phone's table would keep it
+  flat.
 
-Not seen in German yet: the phone panel on an iPhone, alerts, the profile
-picker and PIN pad, All Tabs, Reader, the native player's menus, the link
-menu, the install sheets and the Remote Controls Guide.
+Not seen on screen in any language yet: the phone panel on an iPhone,
+alerts, the profile picker and PIN pad, All Tabs, Reader, the native
+player's menus, the link menu, the install sheets and the Remote Controls
+Guide.

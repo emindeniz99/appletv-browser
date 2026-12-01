@@ -60,3 +60,29 @@ a profile Delete. The milestone check's e2e log of 2026-11-17 passed
 104/104, agent access included. Still open: the next failure will carry
 its evidence, and on a busy Mac the gate now runs the checks a second time
 and keeps the first run's log (`scripts/gate/e2e-step.sh`).
+
+**Seen twice on 2026-12-01**, in the merge gate's first quick-tier run for
+two branches, `fix/profile-leave-silence` and `feat/l10n-languages`
+(`merge-logs/failed/2026-12-01T212508Z-fix-profile-leave-silence-e2e.log`
+and `…/2026-12-01T215818Z-feat-l10n-languages-e2e.log`). Both logs fail
+the same ten checks, 52 of 62 passed. Four say "no answer": "key
+playpause raises the toolbar…" (after 45 s), "key playpause again opens
+the sidebar…", "press by identifier opens All Tabs" and "press on
+something not on screen says so". Then "key menu closes the panel", the
+held menu's tab card and More rows, New Private Tab and the two
+private-tab checks fail, with no screen list and no states. The gate's
+rerun on a new simulator passed 62 of 62 and 74 of 74 both times.
+
+One thing differs from 2026-11-16: "with agent access, ui describes the
+screen" **passed**, in 1.1 s and 0.7 s. So the app answered once after the
+relaunch and then went silent: the 45 s are the 15 s wait for the opened
+page, a `ui` with no answer and the key with no answer. Neither log has a
+`NOTE  relaunch:` line, so tvOS's Home screen request came before the
+launch, and the extra evidence did not print, because `e2e.mts` calls
+`explainRelaunch` only when that first `ui` fails. The next failure needs
+it on the first "no answer" of any agent-access check.
+
+Load is not the whole story. The first run started at a load of 237
+(36 at the end), and its `e2e-secure` also failed one PIN-sheet check
+(73 of 74). The second ran at a load of 18 to 28 and failed the same ten
+checks, with `e2e-secure` at 74 of 74.

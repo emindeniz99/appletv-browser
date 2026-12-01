@@ -17,10 +17,64 @@
             "value" : "The Phone Remote lets a phone on your network control the browser. The Apple TV serves its page only while you have it turned on."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mando en el teléfono permite que un teléfono de tu red controle el navegador. El Apple TV solo sirve su página mientras lo tienes activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télécommande mobile permet à un téléphone de votre réseau de contrôler le navigateur. L’Apple TV ne sert sa page que lorsque vous l’avez activée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il telecomando da telefono permette a un telefono sulla tua rete di controllare il browser. Apple TV rende disponibile la sua pagina solo mentre lo tieni attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンリモコンを使用すると、同じネットワーク上のスマートフォンでこのブラウザを操作できます。リモコンのページは、この機能がオンのときだけApple TVから提供されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 리모컨을 사용하면 같은 네트워크에 있는 휴대폰으로 브라우저를 제어할 수 있습니다. Apple TV는 휴대폰 리모컨을 켜 둔 동안에만 해당 페이지를 제공합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met Telefoonbediening kan een telefoon in je netwerk de browser bedienen. De Apple TV biedt de pagina daarvoor alleen aan zolang je Telefoonbediening hebt ingeschakeld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Controle pelo Celular permite que um celular da sua rede controle o navegador. A Apple TV só oferece a página do controle enquanto ele estiver ativado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Пульт на телефоне» позволяет управлять браузером с телефона в Вашей сети. Apple TV предоставляет страницу пульта, только пока эта функция включена."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefon Kumandası, ağınızdaki bir telefonun tarayıcıyı kontrol etmesini sağlar. Apple TV bu sayfayı yalnızca siz açtığınızda sunar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“手机遥控器”可让你网络中的手机控制此浏览器。只有在你打开此功能期间，Apple TV才会提供它的页面。"
           }
         }
       }

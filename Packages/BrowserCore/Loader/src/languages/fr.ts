@@ -1,0 +1,41 @@
+// The phone remote's loader in French; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const fr: Record<string, string> = {
+  "connecting": "Connexion à l’Apple TV…",
+  "offline": "Non connecté à l’Apple TV, nouvelle tentative…",
+  "unreachable": "Impossible de joindre l’Apple TV. Si elle affiche un nouveau code, scannez-le de nouveau.",
+  "unpairedTitle": "Non jumelé",
+  "unpairedText": "Sur l’Apple TV, ouvrez le menu, choisissez « Télécommande mobile », puis scannez le code avec l’appareil photo de votre téléphone.",
+  "forgotten": "L’Apple TV a oublié ce téléphone. Scannez de nouveau le code affiché sur l’Apple TV.",
+  "full": "L’Apple TV a atteint le nombre maximal de téléphones jumelés. Supprimez-en un dans ses Réglages > Télécommande mobile, puis scannez de nouveau le code.",
+  "used": "Ce code a déjà été utilisé. Scannez de nouveau le code affiché sur l’Apple TV.",
+  "expired": "Ce code n’est plus valide. Scannez de nouveau le code affiché sur l’Apple TV.",
+  "noSecure": "Ce navigateur ne peut pas ouvrir de connexion protégée avec l’Apple TV.",
+  "openLocal": "Ouvrez la page de l’Apple TV elle-même (non protégée) et saisissez le code affiché sur l’Apple TV",
+  "codeLabel": "Ou saisissez le code affiché en dessous sur l’Apple TV",
+  "codeHelp": "Sept lettres et chiffres. L’Apple TV vous demande d’autoriser ce téléphone.",
+  "codeButton": "Jumeler",
+  "codeInvalid": "Saisissez les 7 caractères affichés sous le code QR sur l’Apple TV.",
+  "codeWrong": "Ce code est incorrect ou n’est plus valide. Vérifiez le code sur l’Apple TV.",
+  "codeNeedsTV": "Pour saisir plutôt un code, ouvrez une fois cette page depuis le code QR de l’Apple TV, ou utilisez la page de l’Apple TV elle-même.",
+  "waiting": "En attente de l’Apple TV",
+  "approve": "Vérifiez que l’Apple TV affiche %s, puis choisissez « Autoriser » sur l’Apple TV.",
+  "denied": "L’Apple TV n’a pas autorisé ce téléphone.",
+  "homeSteps": "Partager → Sur l’écran d’accueil",
+  "homeOnly": "Cet onglet ne sert qu’à transmettre le code à usage unique de la copie sur l’écran d’accueil. Il ne jumelle rien ici.",
+  "homeNetwork": "Page de l’Apple TV · non protégée",
+  "secureNetwork": "Connexion protégée",
+  "shareSending": "Envoi à l’Apple TV · %s",
+  "sharePair": "Jumelez ce téléphone et %s sera envoyé à l’Apple TV.",
+  "shareNotSetUp": "Open on TV n’est pas configuré dans ce navigateur. Jumelez ce téléphone, puis dans la télécommande : Ce téléphone > Ajouter le raccourci Open on TV.",
+  "shareNotYours": "Ce lien ne provient pas de votre raccourci. Rien n’a été envoyé.",
+  "shareOld": "Ce lien est périmé. Rien n’a été envoyé. Partagez-le de nouveau.",
+  "shareBad": "Ce lien ne peut pas être envoyé à l’Apple TV.",
+  "mismatch": "Ce code ne correspond pas au certificat de l’Apple TV. Scannez de nouveau le code affiché sur l’Apple TV.",
+  "panelVersion": "Cette page et l’Apple TV exécutent des versions différentes de la télécommande : rien de ce qui provient de l’Apple TV n’a été exécuté. Utilisez la page de l’Apple TV elle-même jusqu’à la mise à jour de cette page.",
+  "newTVTitle": "Jumeler avec une autre Apple TV ?",
+  "newTVText": "Cette page contrôle déjà une Apple TV. Ce code en désigne une autre, à l’adresse %s. Ne continuez que si vous venez de le scanner sur une Apple TV devant vous.",
+  "newTVCancel": "Annuler"
+};
+
+export default fr;
