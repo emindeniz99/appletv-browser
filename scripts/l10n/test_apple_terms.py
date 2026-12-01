@@ -24,6 +24,17 @@ class PairsTests(unittest.TestCase):
             self.assertEqual(list(apple_terms.pairs(root, "pt-BR")),
                              [("Find on Page", "Buscar na Página", "Safari.framework")])
 
+    def test_brazilian_portuguese_is_macos_pt_folder_never_the_european_one(self):
+        # macOS has pt.lproj (Brazilian) beside pt_PT.lproj (European): with pt_BR alone, every
+        # Brazilian lookup on the Mac came back empty.
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder) / "Safari.framework"
+            for name, value in (("en", "Bookmarks"), ("pt", "Favoritos"), ("pt_PT", "Marcadores")):
+                (root / f"{name}.lproj").mkdir(parents=True)
+                with open(root / f"{name}.lproj" / "Menu.strings", "wb") as f:
+                    plistlib.dump({"k": value}, f, fmt=plistlib.FMT_BINARY)
+            self.assertEqual(list(apple_terms.pairs(root, "pt-BR")), [("Bookmarks", "Favoritos", "Safari.framework")])
+
     def test_loctables_hold_every_language_in_one_file(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder) / "TVSettings.app"

@@ -10,7 +10,7 @@ bundle it came from.
     python -I scripts/l10n/apple_terms.py <lang> --contains "Remote"           also longer strings
 
 <lang> is the catalog's code (de, pt-BR, zh-Hans); Apple's folders spell some differently
-(pt_BR, zh_CN). Standard library only; prints nothing for a term Apple does not use.
+(pt_BR on tvOS and pt on macOS, zh_CN). Standard library only; prints nothing for a term Apple does not use.
 """
 
 import collections
@@ -32,7 +32,9 @@ TVOS = [f"/private/var/run/com.apple.security.cryptexd/mnt/com.apple.AppleTVOS.S
         f"/Library/Developer/CoreSimulator/Volumes/tvOS_*/{RUNTIME}"]
 TVOS_PARTS = ["Applications/*.app", "System/Library/PrivateFrameworks/TV*.framework",
               "System/Library/PrivateFrameworks/PineBoard*.framework"]
-FOLDERS = {"pt-BR": ["pt_BR", "pt-BR"], "zh-Hans": ["zh_CN", "zh-Hans", "zh_Hans"]}
+# Apple's folder names where they differ from the catalog's code. macOS keeps Brazilian Portuguese
+# in pt.lproj (European is pt_PT.lproj); tvOS writes pt_BR.
+FOLDERS = {"pt-BR": ["pt_BR", "pt-BR", "pt"], "zh-Hans": ["zh_CN", "zh-Hans", "zh_Hans"]}
 
 
 def folders(lang):
