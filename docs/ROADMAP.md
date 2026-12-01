@@ -96,14 +96,33 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-12-01), each in its own worktree:
+Running (2026-12-02):
 
-- **The video bridge's names** (`fix/video-bridge-names`; owner,
-  2026-12-01: fix the privacy bugs before going public):
-  [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md).
-- **Sound from the old profile after a switch** (`docs/profile-switch-audio`;
-  heard by the owner on the TV): a reading of the switch path and of how
-  far a private profile is isolated, written as a bug file. No fix yet.
+- **The localization clean-up** (`feat/l10n-cleanup`): the page menu's
+  label-and-value rows and the toolbar's Private label, which seven
+  languages bent their words to fit; plural forms for counts; a width check
+  in the lint; the English strings the translators found unclear. The list
+  is [`research/2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md).
+
+Merged on 2026-12-01 and 2026-12-02, each through the gate:
+
+- **The old profile goes silent before a switch waits** (`043815d`,
+  [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md);
+  heard by the owner on the TV). Every tab is suspended before the saves,
+  on a switch from the picker or the phone and on a lock; Read Aloud stops,
+  the native player hands nothing back, and one close path serves a tab
+  close too. The bug stays open for what is left: a Guest page's media
+  session metadata, the PDF in the temporary folder, the shared shader
+  cache. Device checklist 80.
+- **The video bridge left the page's world** (`a926e17`,
+  [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md)):
+  no `__wbVideo`, no `window.webkit`, no mark on a video. Eight functions
+  the page calls for full screen and media keys are still replaced and
+  show their source, so the bug stays open. Device checklist 26.
+- **Twelve languages** (`21f79b0` the tooling and German, `9c7912c` nine
+  more): Next 5.
+- **A second and a third round of names and icons** (`dadbcc3`, `e5245eb`):
+  Later, Parked by the owner.
 
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
@@ -353,7 +372,11 @@ Waiting on the owner, on the TV: device checklist 75 (languages), 24a to
 77 (the rule guard's question), 78 (extensions' CSS) and 79 (Answer Cookie
 Banners), a look at Reader with smart focus on one of its links, and the
 first open of `29ae3bc` or later, which moves the stored settings to format
-4. The TV has `87c47ac` since 2026-11-22.
+4. The TV has `87c47ac` since 2026-11-22. Added on 2026-12-01, for the
+next install: 80 (a profile switch silences the old profile) and 26's five
+video checks after the bridge moved. Also the owner's: an icon and a name
+(Later, Parked by the owner), and deleting the old build folder on the
+external drive, which the agent's tools refuse to do.
 
 ## Next
 
@@ -364,8 +387,9 @@ Apple TV and pushed before the next starts. Open bugs
 1. **Open bugs.** Fix what `mise run bugs -- --open` lists. That command
    is the list to trust; the ten open on 2026-12-01 (owner: keep them on
    the roadmap too) were:
-   - privacy, being fixed:
-     [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md);
+   - privacy, partly fixed on 2026-12-02 (In progress, above):
+     [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md),
+     [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md);
    - on the TV:
      [`select-lost-after-held-menu`](bugs/2026-11-14-select-lost-after-held-menu.md),
      [`held-play-pause-missed`](bugs/2026-11-08-held-play-pause-missed.md),
@@ -526,6 +550,18 @@ Apple TV and pushed before the next starts. Open bugs
    none of the catalogs, only in two panel strings. The other nine languages
    follow [`l10n/TRANSLATOR-BRIEF.md`](../l10n/TRANSLATOR-BRIEF.md);
    [`localization.md`](localization.md) has the rest.
+   *Done (2026-12-02, `21f79b0` and `9c7912c`):* the owner asked for it
+   before the rename, since the name is in two panel strings only. German,
+   French, Spanish, Italian, Portuguese (Brazil), Dutch, Russian, Japanese,
+   Korean and Simplified Chinese ship beside English and Turkish, 1,869
+   strings each. Nine translators worked at the same time, 22 to 30 minutes
+   each, from Apple's own terms; nobody here can proofread most of them. A
+   new English string now fails the lint until every language has it. Five
+   screens were looked at in each language in the simulator; alerts, the
+   profile picker, Reader, the player and the phone remote on an iPhone
+   were not. Left: the clean-up (In progress), the words the app matches on
+   web pages (skip buttons, bookmark folder names), which are still English
+   and Turkish only, and Arabic and Hebrew.
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
@@ -991,9 +1027,11 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   text and a last full check.
 - **The open privacy bug** (owner, 2026-12-01): every page can tell it
   runs in this browser from the video bridge's names
-  ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md));
-  the fix is in progress. Find on Page's part is fixed, and what is left
-  of it is a known limit.
+  ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+  Fixed in part (`a926e17`): eight replaced functions still show their
+  source, and no way measured hides them without a new trace or a slower
+  full screen. Find on Page's part is fixed, and what is left of it is a
+  known limit.
 - **A README with screenshots** (owner, 2026-11-16). One line on what the
   app is, a picture of it, then each feature with its own picture: the
   start page, the toolbar and sidebar, smart focus and the pointer, Reader
@@ -1049,6 +1087,16 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   the agent's pick is Tenfoot with the sofa icon, the runner-up Divan. The
   owner liked them and will choose later. The rename, the README text, the
   loader's hosting and the last full check before going public wait for it.
+  On 2026-12-01 the owner asked for cleverer names and for a compass, and
+  said an icon near Safari's is fine since the app is not going to the App
+  Store. [Round 2](design/2026-12-01-name-and-icon-round2.md) checked 29
+  names in twelve languages (its order: Sofanaut, Canapé, Kerte, Tenfoot,
+  Divan) and drew eight icons;
+  [round 3](design/2026-12-01-name-and-icon-round3.md) finished three
+  compass dials: Brass rose (the agent's pick), Moonrise (the compass
+  behind the sofa) and Ocean (a blue dial, near Safari's). The coordinator
+  told the owner that Apple's trade dress applies to a public repository
+  too. The owner has not picked.
 - **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
   Adblock Plus's pickers, found by reading only on 2026-11-16; the local
   check was ended by the model's safety filter on 2026-11-21. What is
