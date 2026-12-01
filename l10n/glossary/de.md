@@ -99,6 +99,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Ad Blocking | Werbeblocker | ours |
 | Block Ads and Trackers | Werbung und Tracker blockieren | ours |
 | Block Ads on This Site (page menu) | Werbung hier blockieren | ours; the longer phrase was cut off in the page menu |
+| Allow Redirects on This Site (page menu) | Weiterleitungen hier erlauben | ours; "Weiterleitungen auf dieser Website erlauben" measures 566 pt, where the row holds 500, and was cut (the lint's width check, 2026-12-02) |
 | Search or enter website (address field) | Suchen oder Website | ours; Safari's "Suchbegriff oder Websitenamen eingeben" is cut off beside the sidebar |
 | block lists | Filterlisten | ours, as uBlock Origin's German says |
 | My Filters | Meine Filter | ours |

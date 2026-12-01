@@ -89,15 +89,35 @@ class TextTests(unittest.TestCase):
         # Turkish itself is never warned about English it shares.
         self.assertEqual(warnings("Bookmarks", "Bookmarks", lang="tr", turkish="Bookmarks"), [])
 
-    def test_a_much_longer_translation_is_a_warning_not_an_error(self):
-        found = l10n.findings("Save", "Kaydet", "Für später auf diesem Gerät speichern", "de")
-        self.assertEqual(found[0], [])
-        self.assertEqual(len(found[1]), 1)
-        self.assertEqual(warnings("Save", "Sichern", turkish="Kaydet"), [])
+    def test_a_value_of_specifiers_alone_is_not_english_left_over(self):
+        # "%lld%%" has no word to translate: it is the same in every language.
+        self.assertEqual(warnings("%lld%%", "%lld%%", turkish="%%%lld"), [])
 
-    def test_wide_characters_count_twice_for_length(self):
-        # Eight Japanese characters take as much room as sixteen Latin ones.
-        self.assertEqual(l10n.width("ブックマーク一覧"), 16)
+
+class WidthTests(unittest.TestCase):
+    """The width check: a label in a fixed width is measured as tvOS draws it. The German pilot's
+    "Werbung auf dieser Website blockieren" was cut in the page menu; "Werbung hier blockieren" fits."""
+
+    @staticmethod
+    def check(key, value, lang="de"):
+        entry = {"where": "Localizable", "key": key, "values": {"en": key, lang: value}}
+        return l10n.width_findings([(entry, lang, value)])
+
+    def test_a_label_wider_than_its_place_fails(self):
+        found = self.check("Block Ads on This Site", "Werbung auf dieser Website blockieren")
+        self.assertEqual(len(found), 1)
+        self.assertIn("page menu row holds 500", found[0])
+
+    def test_a_label_that_fits_passes(self):
+        self.assertEqual(self.check("Block Ads on This Site", "Werbung hier blockieren"), [])
+
+    def test_wide_characters_are_measured_as_drawn(self):
+        # Twenty Japanese characters are about 580 pt at 29 pt: no longer a row's 500.
+        self.assertTrue(self.check("Find on Page", "ページ" * 7))
+        self.assertEqual(self.check("Find on Page", "ページを検索"), [])
+
+    def test_a_label_outside_the_table_is_not_measured(self):
+        self.assertEqual(self.check("Bookmarks", "Lesezeichen" * 20), [])
 
 
 class PluralTests(unittest.TestCase):

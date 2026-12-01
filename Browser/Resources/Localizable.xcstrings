@@ -10225,7 +10225,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weiterleitungen auf dieser Website erlauben"
+            "value" : "Weiterleitungen hier erlauben"
           }
         },
         "es" : {
@@ -10243,7 +10243,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consenti reindirizzamenti su questo sito"
+            "value" : "Consenti reindirizzamenti qui"
           }
         },
         "ja" : {
@@ -10261,7 +10261,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sta doorverwijzingen toe op deze website"
+            "value" : "Sta doorverwijzingen hier toe"
           }
         },
         "pt-BR" : {
@@ -10273,7 +10273,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Разрешить переадресацию на этом сайте"
+            "value" : "Разрешить переадресацию здесь"
           }
         },
         "tr" : {

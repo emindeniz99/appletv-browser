@@ -152,6 +152,7 @@ the loader.
 | Ad Blocking | Blocco pubblicità | ours |
 | Block Ads and Trackers | Blocca pubblicità e tracker | ours |
 | Block Ads on This Site (page menu) | Blocca pubblicità qui | ours; short for the page menu, as German learned |
+| Allow Redirects on This Site (page menu) | Consenti reindirizzamenti qui | ours; "… su questo sito" measures 511 pt, where the row holds 500 (the lint's width check, 2026-12-02) |
 | Search or enter website (address field) | Cerca o inserisci sito | ours; Safari's "Cerca o inserisci il nome del sito web" is too long beside the sidebar |
 | block list, block lists | lista di filtri, liste di filtri | ours, after uBlock Origin's Italian "Liste dei filtri" |
 | rule | regola | ours |

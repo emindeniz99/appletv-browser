@@ -158,6 +158,7 @@ the loader.
 | Ad Blocking | Блокировка рекламы | ours |
 | Block Ads and Trackers | Блокировать рекламу и трекеры | ours |
 | Block Ads on This Site (page menu) | Блокировать рекламу здесь | ours; 383 pt, between the German that fits (313) and the cut one (502) |
+| Allow Redirects on This Site (page menu) | Разрешить переадресацию здесь | ours; "… на этом сайте" measures 569 pt, where the row holds 500 (the lint's width check, 2026-12-02) |
 | block lists | списки фильтров | ours, as uBlock Origin's Russian says |
 | My Filters | Мои фильтры | ours, as uBlock Origin's Russian says |
 | Userscripts, userscript | Пользовательские скрипты, пользовательский скрипт | ours |

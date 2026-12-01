@@ -18,9 +18,10 @@ into the five places.
 The shipped languages are the project's knownRegions. `validate` (mise run lint:strings) fails
 when a string of any of them is missing, empty or not marked translated, when its format
 specifiers (%@, %lld, %1$@), `${...}` or `{0}` placeholders differ from English, or when its
-plural cases are not exactly its language's CLDR categories. It warns when a translation is the
-English text where Turkish has its own, and when it is much longer than both English and Turkish.
-Standard library only.
+plural cases are not exactly its language's CLDR categories, or when a label is wider than the
+place that draws it on one line (TIGHT, measured with measure.swift). It warns when a translation
+is the English text where Turkish has its own.
+Standard library only; the width check runs measure.swift with xcrun swift (validate takes about 0.5 s).
 """
 
 import hashlib
@@ -30,7 +31,6 @@ import pathlib
 import re
 import subprocess
 import sys
-import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROJECT = "Browser.xcodeproj/project.pbxproj"
@@ -86,10 +86,35 @@ SPEC = re.compile(
     r"%(?:(\d+)\$)?[-+ 0#']*(?:\d+|\*)?(?:\.(?:\d+|\*))?(hh|h|ll|l|q|L|z|t|j)?([@dDiuUxXoOfeEgGcCsSpaAF%])")
 BRACES = re.compile(r"\$\{[^}]*\}|(?<!\$)\{\d+\}")
 LETTERS = re.compile(r"[^\W\d_]")
-# How much longer than both English and Turkish a translation may be before it is a warning:
-# more than this ratio and at least this many columns (wide CJK characters count two). German runs
-# 1.23 times English at the median (the pilot, 2026-12-01), so 1.5 flags the outliers worth a look.
-LONGER_RATIO, LONGER_COLUMNS = 1.5, 6
+# There is no length warning. It warned when a translation took 1.5 times the characters of English
+# and Turkish, and on screen it flagged nothing that was cut (91 ordinary Japanese strings among its
+# hundreds) and missed what was. What cuts is a fixed width, which the width check measures (TIGHT).
+
+# Labels drawn on one line in a fixed width, with the points their text has: the room the layout
+# code leaves it, checked against the tvOS 27.2 simulator, where the German pilot's cut strings and
+# the ones that fit fall on either side (docs/localization.md, Known layout limits). The page menu's
+# names may shrink to 80% before they are cut, so their limit is the room divided by 0.8. Each label
+# is measured in SF at Medium by scripts/l10n/measure.swift; a count is measured as SAMPLE_COUNT.
+PAGE_MENU = 400 / 0.8  # 536 pt rows, less padding, the checkmark and symbol columns and the gaps
+PAGE_MENU_DISCLOSURE = 371 / 0.8  # a row that also draws the chevron
+PAGE_MENU_HALF = 148 / 0.8  # Top and Bottom, half a row each
+ADDRESS = 355.0  # beside the open sidebar the field is 442 pt: its padding and the magnifier go
+BODY = 29
+SAMPLE_COUNT = "100"
+TIGHT = {
+    ("Localizable", key): (BODY, PAGE_MENU, "a page menu row")
+    for key in ["Show Reader", "Hide Reader", "Read Aloud", "Pause Reading", "Resume Reading", "Show Hidden Items",
+                "Hide Distracting Items", "Clear Overlays", "Find on Page", "Block Ads on This Site",
+                "Request Desktop Website", "Skip Intro", "Skip Recap", "Skip Ad", "Next Episode",
+                "Allow Redirects on This Site", "Allow This Website"]
+}
+TIGHT |= {
+    ("Localizable", key): (BODY, PAGE_MENU_DISCLOSURE, "a page menu row with a chevron")
+    for key in ["Dark", "Theme", "Pointer Mode", "Website Settings"]
+}
+TIGHT |= {("Localizable", key): (BODY, PAGE_MENU_HALF, "half a page menu row") for key in ["Top", "Bottom"]}
+TIGHT[("Localizable", "Search or enter website")] = (BODY, ADDRESS, "the address field beside the sidebar")
+MEASURE = pathlib.Path(__file__).with_name("measure.swift")
 
 
 class Unsupported(Exception):
@@ -280,10 +305,6 @@ def spell(mapping):
     return ", ".join(f"%{p}${k}" for p, k in sorted(mapping.items())) or "none"
 
 
-def width(text):
-    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
-
-
 def text_findings(english, turkish, text, lang):
     """Errors and warnings for one text (a string, or one plural case) against its English."""
     errors, warnings = [], []
@@ -302,11 +323,12 @@ def text_findings(english, turkish, text, lang):
     if sorted(BRACES.findall(text)) != sorted(BRACES.findall(english)):
         errors.append(f"has placeholders {sorted(BRACES.findall(text))} where English has "
                       f"{sorted(BRACES.findall(english))} (never translate them)")
-    if lang not in ("en", "tr"):
-        longest = max(width(english), width(turkish or ""))
-        if width(text) > longest * LONGER_RATIO and width(text) - longest >= LONGER_COLUMNS:
-            warnings.append(f"is {width(text)} columns where English and Turkish take at most {longest}")
     return errors, warnings
+
+
+def words(value):
+    """A value's text without its specifiers and placeholders: "%lld%%" has no word to translate."""
+    return " ".join(BRACES.sub(" ", SPEC.sub(" ", text)) for text in cases(value).values())
 
 
 def cases(value):
@@ -346,9 +368,42 @@ def findings(english, turkish, value, lang):
         errors += [f"({case}) {x}" if case else x for x in e]
         warnings += [f"({case}) {x}" if case else x for x in w]
     if lang not in ("en", "tr") and value == english and turkish not in (None, english) and \
-            LETTERS.search(json.dumps(english, ensure_ascii=False)):
+            LETTERS.search(words(english)):
         warnings.append("is the English text, where Turkish has its own")
     return errors, warnings
+
+
+def points(texts):
+    """The width in points of each (size, text), from one run of measure.swift."""
+    if not texts:
+        return []
+    lines = "".join(f"{size}\t{text.replace(chr(10), chr(92) + 'n')}\n" for size, text in texts)
+    out = subprocess.run(["xcrun", "swift", str(MEASURE), "-"], input=lines, capture_output=True, text=True,
+                         check=True).stdout.split()
+    if len(out) != len(texts):
+        raise Unsupported(f"measure.swift answered {len(out)} widths for {len(texts)} labels")
+    return [float(width_) for width_ in out]
+
+
+def width_findings(items):
+    """Errors for the tight labels among `items`, each (entry, lang, value) with entry's where and key."""
+    texts, owners = [], []
+    for entry, lang, value in items:
+        tight = TIGHT.get((entry["where"], entry["key"]))
+        if tight is None or value is None:
+            continue
+        size, room, place = tight
+        for case, text in cases(value).items():
+            sample = re.sub(r"%(\d+\$)?lld", SAMPLE_COUNT, text)
+            texts.append((size, sample))
+            owners.append((entry, lang, case, room, place))
+    errors = []
+    for (entry, lang, case, room, place), measured in zip(owners, points(texts)):
+        if measured > room:
+            what = f" ({case})" if case else ""
+            errors.append(f"{label(entry)} [{lang}]{what} is {measured:.0f} pt wide; {place} holds {room:.0f} "
+                          "(docs/localization.md, Known layout limits)")
+    return errors
 
 
 def label(entry):
@@ -386,6 +441,8 @@ def validate_sources(root):
                 e = ["is not marked translated"] + e
             errors += [f"{label(entry)} [{lang}] {x}" for x in e]
             warnings += [f"{label(entry)} [{lang}] {x}" for x in w]
+    errors += width_findings([(entry, lang, entry["values"].get(lang)) for entry in entries
+                              for lang in ["en"] + languages])
     return errors, warnings
 
 
@@ -397,7 +454,7 @@ def validate_file(root, path):
     if lang not in PLURALS:
         errors.append(f"scripts/l10n/l10n.py knows no plural rule for {lang}: add it to PLURALS and NAMES")
     current = {entry_id(e["where"], e["key"]): e for e in all_entries(root)[0]}
-    seen = set()
+    seen, answered = set(), []
     for item in work["strings"]:
         seen.add(item["id"])
         entry = current.get(item["id"])
@@ -408,6 +465,9 @@ def validate_file(root, path):
         e, w = findings(entry["values"]["en"], entry["values"].get("tr"), item.get(lang), lang)
         errors += [f"{label(entry)} [{item['id']}] {x}" for x in e]
         warnings += [f"{label(entry)} [{item['id']}] {x}" for x in w]
+        if not e:
+            answered.append((entry, lang, item.get(lang)))
+    errors += width_findings(answered)
     if not work.get("missingOnly"):
         for key, entry in current.items():
             if key not in seen and entry["values"].get(lang) is None:

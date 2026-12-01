@@ -106,12 +106,27 @@ and English) and fails on:
   and a test compares it with the system's ICU.
 - a language present in a catalog or a `languages/` folder but missing from
   knownRegions, or the reverse.
+- a label wider than the place that draws it on one line, in English or
+  any shipped language. `TIGHT` in `l10n.py` lists those places with the
+  room each has; `measure.swift` measures every label in one run, in the
+  system font at the weight tvOS draws (Body is SF Medium 29 pt), with
+  `%lld` as "100". The rooms come from the layout code: a page menu row's
+  name has 400 pt (536 less the padding, the checkmark and symbol columns
+  and the gaps), 371 pt beside a chevron, 148 pt in Top and Bottom's half
+  row, and each may shrink to 80%, so the check allows 500, 464 and 185.
+  The address field beside the open sidebar is 442 pt on the simulator,
+  which leaves 355 pt for its placeholder. German's "Werbung auf dieser
+  Website blockieren" measures 502 pt and was cut on screen. A place that
+  moves a long value under its name, or shows a shorter form (the tab
+  switch), is not listed.
 
-It warns, without failing, on a translation that is the English text where
-Turkish has its own, and on one more than 1.5 times as wide as both English
-and Turkish and at least 6 columns wider (a CJK character counts two).
-German runs 1.23 times English at the median; 1.5 flags the outliers worth a
-look on screen. `-- --warnings` lists them.
+The width check needs `xcrun swift`, as `lint:swift` needs `xcrun`; the
+whole `validate` takes about half a second. It warns, without failing, on
+a translation that is the English text where Turkish has its own;
+`-- --warnings` lists them. There is no length warning: the 1.5 times
+English rule flagged 635 strings across nine languages, most of them
+sentences that wrap, and the width check now covers the places that do not
+wrap.
 
 ## A new string
 

@@ -151,6 +151,7 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Ad Blocking | Reclameblokkering | ours |
 | Block Ads and Trackers | Blokkeer reclame en trackers | ours |
 | Block Ads on This Site (page menu) | Blokkeer reclame hier | ours; short for the page menu |
+| Allow Redirects on This Site (page menu) | Sta doorverwijzingen hier toe | ours; "… toe op deze website" measures 532 pt, where the row holds 500 (the lint's width check, 2026-12-02) |
 | Search or enter website (address field) | Zoek of typ een adres | ours, 21 characters; Safari's "Zoek of typ een websitenaam" (27) would be cut beside the sidebar |
 | block lists | filterlijsten | ours, as uBlock Origin's Dutch says |
 | My Filters | Mijn filters | ours |
