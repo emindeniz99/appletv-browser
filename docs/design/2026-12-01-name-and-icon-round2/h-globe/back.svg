@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- H, Globe, back layer. Opaque and full-bleed: accent-sunset-dark to accent-sunset. -->
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9E0A"/><stop offset="1" stop-color="#B75000"/></linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#sun)"/>
+</svg>

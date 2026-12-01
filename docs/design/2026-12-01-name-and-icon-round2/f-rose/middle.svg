@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- F, Rose, middle layer. The wind rose's four points in rose (accent-rose-dark and accent-rose), and four leaves between them (monogram-3 and accent-emerald). -->
+  <polygon points="640.0,384.0 640.0,338.0 774.4,249.6" fill="#33C773"/>
+  <polygon points="640.0,384.0 774.4,249.6 686.0,384.0" fill="#1F7F36"/>
+  <polygon points="640.0,384.0 686.0,384.0 774.4,518.4" fill="#33C773"/>
+  <polygon points="640.0,384.0 774.4,518.4 640.0,430.0" fill="#1F7F36"/>
+  <polygon points="640.0,384.0 640.0,430.0 505.6,518.4" fill="#33C773"/>
+  <polygon points="640.0,384.0 505.6,518.4 594.0,384.0" fill="#1F7F36"/>
+  <polygon points="640.0,384.0 594.0,384.0 505.6,249.6" fill="#33C773"/>
+  <polygon points="640.0,384.0 505.6,249.6 640.0,338.0" fill="#1F7F36"/>
+  <polygon points="640.0,384.0 593.3,337.3 640.0,116.0" fill="#FF2E91"/>
+  <polygon points="640.0,384.0 640.0,116.0 686.7,337.3" fill="#CF176B"/>
+  <polygon points="640.0,384.0 686.7,337.3 908.0,384.0" fill="#FF2E91"/>
+  <polygon points="640.0,384.0 908.0,384.0 686.7,430.7" fill="#CF176B"/>
+  <polygon points="640.0,384.0 686.7,430.7 640.0,652.0" fill="#FF2E91"/>
+  <polygon points="640.0,384.0 640.0,652.0 593.3,430.7" fill="#CF176B"/>
+  <polygon points="640.0,384.0 593.3,430.7 372.0,384.0" fill="#FF2E91"/>
+  <polygon points="640.0,384.0 372.0,384.0 593.3,337.3" fill="#CF176B"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- K, Paper boat, front layer. A web page folded into a boat: white paper, its text in grey, one link in monogram-1. The page sets sail. -->
+  <polygon points="330,404 476,574 804,574 950,404 806,476 474,476" fill="#E5E5EA"/>
+  <polygon points="640,150 474,476 640,476" fill="#D1D1D6"/>
+  <polygon points="640,150 806,476 640,476" fill="#FFFFFF"/>
+  <rect x="660" y="300" width="70" height="22" rx="11" fill="#F2544F"/>
+  <rect x="660" y="346" width="100" height="22" rx="11" fill="#C7C7CC"/>
+  <rect x="660" y="392" width="124" height="22" rx="11" fill="#C7C7CC"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- I, Pocket, middle layer. A pocket compass in line art, in the Sepia page's ink: the case, the bow it hangs from, and a dot at each cardinal point. Lines 30 px and more, so they hold at the small size. -->
+  <g fill="none" stroke="#3A2A1A" stroke-width="32">
+    <circle cx="640.0" cy="412" r="206"/>
+    <circle cx="640.0" cy="154" r="34" stroke-width="24"/>
+  </g>
+  <rect x="618.0" y="186" width="44" height="30" rx="8" fill="#3A2A1A"/>
+  <circle cx="640.0" cy="264.0" r="15" fill="#3A2A1A"/>
+  <circle cx="788.0" cy="412.0" r="15" fill="#3A2A1A"/>
+  <circle cx="640.0" cy="560.0" r="15" fill="#3A2A1A"/>
+  <circle cx="492.0" cy="412.0" r="15" fill="#3A2A1A"/>
+</svg>

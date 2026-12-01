@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- G, Lodestar, middle layer. The guiding star drawn as a compass rose: eight points, gold (accent-gold-dark and accent-sunset-dark), the half-winds in monogram-8 and accent-sunset. -->
+  <polygon points="640.0,250.0 640.0,228.0 705.1,184.9" fill="#FAC733"/>
+  <polygon points="640.0,250.0 705.1,184.9 662.0,250.0" fill="#B75000"/>
+  <polygon points="640.0,250.0 662.0,250.0 705.1,315.1" fill="#FAC733"/>
+  <polygon points="640.0,250.0 705.1,315.1 640.0,272.0" fill="#B75000"/>
+  <polygon points="640.0,250.0 640.0,272.0 574.9,315.1" fill="#FAC733"/>
+  <polygon points="640.0,250.0 574.9,315.1 618.0,250.0" fill="#B75000"/>
+  <polygon points="640.0,250.0 618.0,250.0 574.9,184.9" fill="#FAC733"/>
+  <polygon points="640.0,250.0 574.9,184.9 640.0,228.0" fill="#B75000"/>
+  <polygon points="640.0,250.0 616.0,226.0 640.0,104.0" fill="#FFD60A"/>
+  <polygon points="640.0,250.0 640.0,104.0 664.0,226.0" fill="#FF9E0A"/>
+  <polygon points="640.0,250.0 664.0,226.0 786.0,250.0" fill="#FFD60A"/>
+  <polygon points="640.0,250.0 786.0,250.0 664.0,274.0" fill="#FF9E0A"/>
+  <polygon points="640.0,250.0 664.0,274.0 640.0,396.0" fill="#FFD60A"/>
+  <polygon points="640.0,250.0 640.0,396.0 616.0,274.0" fill="#FF9E0A"/>
+  <polygon points="640.0,250.0 616.0,274.0 494.0,250.0" fill="#FFD60A"/>
+  <polygon points="640.0,250.0 494.0,250.0 616.0,226.0" fill="#FF9E0A"/>
+</svg>

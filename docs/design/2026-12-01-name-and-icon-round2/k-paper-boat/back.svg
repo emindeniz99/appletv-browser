@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- K, Paper boat, back layer. Opaque and full-bleed: an evening sea, dark Nebula to accent-nebula. -->
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1B4B"/><stop offset="1" stop-color="#5856D6"/></linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#sea)"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- H, Globe, front layer. The web's globe on the rose's hub: a disc in accent-sunset with meridians and parallels in Sepia, thick enough to read small. The rose's points come out of it. -->
+  <circle cx="640.0" cy="384.0" r="170" fill="#B75000"/>
+  <g fill="none" stroke="#F6EEDB" stroke-width="20">
+    <circle cx="640.0" cy="384.0" r="160"/>
+    <ellipse cx="640.0" cy="384.0" rx="82" ry="160"/>
+    <line x1="640.0" y1="224.0" x2="640.0" y2="544.0"/>
+    <line x1="480.0" y1="384.0" x2="800.0" y2="384.0"/>
+    <path d="M 504 299 Q 640.0 323 776 299"/>
+    <path d="M 504 469 Q 640.0 445 776 469"/>
+  </g>
+</svg>

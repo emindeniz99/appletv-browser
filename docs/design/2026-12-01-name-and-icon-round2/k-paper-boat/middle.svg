@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- K, Paper boat, middle layer. Waves in accent-nebula-dark and monogram-5. -->
+  <path d="M 104 560 Q 216 500 328 560 T 552 560 T 776 560 T 1000 560 T 1176 556 L 1176 664 L 104 664 Z" fill="#7A6BDE"/>
+  <rect x="104" y="600" width="1072" height="64" rx="32" fill="#8C6BFA"/>
+</svg>

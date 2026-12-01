@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- I, Pocket, front layer. The needle, upright: north in monogram-1, south in the Sepia ink, a Sepia pivot. -->
+  <polygon points="606.0,412.0 640.0,288.0 674.0,412.0" fill="#F2544F"/>
+  <polygon points="606.0,412.0 640.0,536.0 674.0,412.0" fill="#3A2A1A"/>
+  <circle cx="640.0" cy="412" r="16" fill="#F6EEDB"/>
+</svg>

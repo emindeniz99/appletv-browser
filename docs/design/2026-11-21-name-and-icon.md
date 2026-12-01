@@ -3,6 +3,9 @@
 Status: a proposal for the owner. Nothing in the app or the repository is
 renamed. Pick a name and an icon, or ask for another round.
 
+Round 2, with compass icons and every name judged in twelve languages:
+[`2026-12-01-name-and-icon-round2.md`](2026-12-01-name-and-icon-round2.md).
+
 Today the app is called "Web Browser". The new name also names the GitHub
 repository and the phone remote's loader host: a GitHub organisation named
 after the app (`<org>.github.io`, serving only the loader) or a Cloudflare
