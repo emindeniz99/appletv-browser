@@ -47,6 +47,12 @@
             "value" : "O Controle pelo Celular permite que um celular da sua rede controle o navegador. A Apple TV só oferece a página do controle enquanto ele estiver ativado."
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Пульт на телефоне» позволяет управлять браузером с телефона в Вашей сети. Apple TV предоставляет страницу пульта, только пока эта функция включена."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",

@@ -292,6 +292,7 @@
 				it,
 				nl,
 				"pt-BR",
+				ru,
 				tr,
 			);
 			mainGroup = C5BA61127B724D31647B3F5C;

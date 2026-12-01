@@ -45,6 +45,12 @@
             "value" : "Ir para a página inicial no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейти на домашнюю страницу в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -95,6 +101,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ir para ${favorite} no ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейти на ${favorite} в ${applicationName}"
           }
         },
         "tr" : {
@@ -149,6 +161,12 @@
             "value" : "Ir para um site no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейти на сайт в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -199,6 +217,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ir para a página de entrada no ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть начальную страницу в ${applicationName}"
           }
         },
         "tr" : {
@@ -253,6 +277,12 @@
             "value" : "Nova aba privada no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая частная вкладка в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -303,6 +333,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir ${favorite} no ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть ${favorite} в ${applicationName}"
           }
         },
         "tr" : {
@@ -357,6 +393,12 @@
             "value" : "Abrir um site preferido no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть сайт из Избранного в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -407,6 +449,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir uma aba privada no ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть частную вкладку в ${applicationName}"
           }
         },
         "tr" : {
@@ -461,6 +509,12 @@
             "value" : "Abrir um site no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть сайт в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -511,6 +565,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar no ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск в ${applicationName}"
           }
         },
         "tr" : {
@@ -565,6 +625,12 @@
             "value" : "Fazer uma busca no ${applicationName}"
           }
         },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Искать в ${applicationName}"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -615,6 +681,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar na web com o ${applicationName}"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Искать в интернете через ${applicationName}"
           }
         },
         "tr" : {
