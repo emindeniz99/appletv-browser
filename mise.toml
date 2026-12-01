@@ -125,8 +125,16 @@ description = "Config/Version.xcconfig names the version of .release-please-mani
 run = "python -I scripts/lint/version.py"
 
 [tasks."lint:strings"]
-description = "Every string in the String Catalogs has Turkish (scripts/lint/strings-turkish.py)"
-run = "python -I scripts/lint/strings-turkish.py"
+description = "Every string of the catalogs, the phone panel and the loader in every shipped language, with English's format specifiers, placeholders and the language's plural cases (scripts/l10n/l10n.py validate; -- --warnings lists the warnings)"
+run = "python -I scripts/l10n/l10n.py validate"
+
+[tasks.l10n]
+description = "Translations: export <lang> [--missing], todo <lang>, fill <lang> <answers.json>, validate [--file l10n/<lang>.json], merge <lang> (scripts/l10n/l10n.py, docs/localization.md)"
+run = "python -I scripts/l10n/l10n.py"
+
+[tasks."l10n:terms"]
+description = "How Apple translates a term, from Safari's and (with a tvOS simulator booted) tvOS's own strings on this Mac: mise run l10n:terms -- <lang> \"Find on Page\" … (scripts/l10n/apple_terms.py)"
+run = "python -I scripts/l10n/apple_terms.py"
 
 [tasks."lint:docs"]
 description = "Bugs and roadmap items as one file each: names, status lines, fix commits, and every path to them (scripts/docs/entries.py)"
@@ -252,4 +260,5 @@ run = [
   "python -I -m unittest discover -s scripts/git",
   "python -I -m unittest discover -s scripts/docs",
   "python -I -m unittest discover -s scripts/lint",
+  "python -I -m unittest discover -s scripts/l10n",
 ]

@@ -221,10 +221,11 @@ UI text lives in `Browser/Resources/Localizable.xcstrings`, in English and
 Turkish; the Top Shelf extension uses the same catalog. After adding or
 changing text in code, run `bash scripts/strings-sync.sh` to pull it into the
 catalog (Xcode does this itself when you build in the IDE; set `DERIVED_DATA`
-to build somewhere other than `build/strings-sync`), then add the Turkish.
-`mise run lint` fails on any string of a committed catalog that has no
-translated Turkish (`lint:strings`, `scripts/lint/strings-turkish.py`).
-Log lines for the diagnostics log stay English.
+to build somewhere other than `build/strings-sync`), then add the
+translations. `mise run lint` fails on any string of a committed catalog, the
+phone panel or the loader that lacks a translation in a shipped language
+(`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
+diagnostics log stay English.
 
 ## Formatting
 
