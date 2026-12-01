@@ -392,6 +392,20 @@ final class BrowserWebView: UIView {
         fullscreen.closeAllMediaPresentations(completionHandler: nil)
     }
 
+    /// The tab let go of this view for good (`BrowserTab.dropWebView`): nothing reaches the tab
+    /// any more, and WebKit closes the page now (`WebKitWebViewClose`) instead of when the last
+    /// reference to the view goes, which WebKit's full-screen window or a callback in flight can
+    /// put off (docs/bugs/2026-12-01-profile-switch-old-audio.md). Without WebKit's call the page
+    /// ends with the view; its media is suspended by then.
+    func close() {
+        delegate = nil
+        engine.stopLoading()
+        guard WebKitRuntime.canClosePages, let page = (engine as AnyObject) as? WebKitWebViewClose else { return }
+        // On the next turn, never inside one of WebKit's own callbacks (a script closing its tab):
+        // the task keeps the engine until then.
+        Task { page.close() }
+    }
+
     /// The page's own colour for the browser's chrome: its theme colour, else the colour WebKit
     /// draws behind it, when that is neither near-white nor near-black (`SiteColor.tint`). Nil
     /// on a WebKit that cannot tell.

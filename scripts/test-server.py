@@ -1965,13 +1965,34 @@ def audio(handler, query):
         if pause_after.replace(".", "", 1).isdigit()
         else ""
     )
+    # ?report=<id> also reports to /test-state ("audio"): `ready` at load, each play and pause
+    # event at once, and the position every quarter second while it plays, so a test sees the
+    # moment the page went quiet and any sound after it. Each report is a keepalive fetch, which
+    # reaches the server even when the page closes right after: a resume for a moment before a
+    # switch closed the page sent nothing otherwise. ?start=<s> calls play() that many seconds
+    # after load and reports `try` first: under a screen that suspends the page the call is held,
+    # and WebKit plays it once the suspension lifts.
+    report_id = query.get("report", [""])[0]
+    reports = (
+        f"function report(e) {{ fetch('/audio/report?id={report_id}&e=' + e + '&t=' + a.currentTime.toFixed(2),"
+        " {keepalive: true}); }"
+        "report('ready');"
+        "a.addEventListener('play', function() { report('play'); });"
+        "a.addEventListener('pause', function() { report('pause'); });"
+        "setInterval(function() { if (!a.paused) { report('playing'); } }, 250);"
+        if report_id.isalnum()
+        else ""
+    )
+    start = query.get("start", [""])[0]
+    if reports and start.isdigit():
+        reports += f"setTimeout(function() {{ report('try'); a.play(); }}, {int(start) * 1000});"
     return page(
         "Audio page",
         f'<audio id=a controls loop{autoplay} src="/test.mp4"></audio>'
         '<button id=play style="display:block;margin:120px auto;font-size:60px;padding:30px 80px">Play</button>'
         "<script>var a = document.getElementById('a');"
         "a.onerror = function() { fetch('/beacon?audio=error&code=' + (a.error && a.error.code)); };"
-        "document.getElementById('play').onclick = function() { a.play(); };" + session + pause + seeks +
+        "document.getElementById('play').onclick = function() { a.play(); };" + session + pause + seeks + reports +
         "setInterval(function() { if (!a.paused) { fetch('/beacon?audio=playing&t=' + a.currentTime.toFixed(1)"
         " + '&hidden=' + document.hidden); } }, 2000);</script>" + handlers + clicks,
     )
@@ -5792,6 +5813,7 @@ class Handler(BaseHTTPRequestHandler):
             "/redirects/report",
             "/blocked-page/report",
             "/skip-controls/report",
+            "/audio/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.

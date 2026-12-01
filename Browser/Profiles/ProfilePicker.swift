@@ -336,6 +336,7 @@ enum ProfileActions {
         guard let browser = window?.rootViewController as? BrowserViewController else { return }
         // The tabs' pictures a locked launch left in Caches (`TabManager.restoreSession`).
         browser.tabManager.showSavedPreviews()
+        browser.profileDidUnlock()
         browser.dismiss(animated: true) {
             browser.removePrivacyCover()
             if let target = ProfileSwitch.pendingTarget {

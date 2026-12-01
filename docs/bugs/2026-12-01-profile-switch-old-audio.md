@@ -5,7 +5,8 @@ Status: open
 On the owner's Apple TV (build `87c47ac`), sound from the profile being
 left played for a moment after a switch, as if the old profile's pages had
 not gone. The owner calls it minor and asked why, and whether a private
-profile is well sandboxed. Nobody has reproduced it.
+profile is well sandboxed. The simulator reproduced it the same day
+([Fixed so far](#fixed-so-far-f3550e25)).
 
 **Not verified on the device or in the simulator.** This file comes from
 reading the code at `87c47ac`; main at `19567a8c` changes nothing under
@@ -338,3 +339,85 @@ PINs).
 - The old browser's idle-tab timer is never invalidated
   (`BrowserViewController.swift:599-603`). It holds the browser weakly, so it
   only keeps firing.
+
+## Fixed so far (f3550e25)
+
+Mechanisms 1 to 4, Read Aloud, page full screen, closing a single tab and
+gap 1 above. The design chosen and the ways compared are in
+[`engine.md`](../engine.md#closing-a-page), "Closing a page".
+
+What each path does now (read from the code; the tests below ran):
+
+- **Any switch** (the picker, the phone, a deletion, iCloud, a restore
+  through `ProfileSwitch.reopen`) runs `leaveProfile` in the order of
+  `ProfileLeave` (BrowserCore). Its first step, `silenceForLeave`, waits
+  for nothing: the display link stops, so no closing screen lifts its
+  suspension; every tab's media is suspended for `closing`, which nothing
+  lifts; page full screen ends and the window goes back to its level; Read
+  Aloud stops; the native player ends with no hand-back
+  (`NativePlayerSession.handle(.profileSwitched)` now marks the owner as
+  gone). Then the screens close, the session, the store and the cookie
+  copy are saved, and every tab closes.
+- **A tab close** (Close, Close All, the phone's Close, a script closing a
+  tab) and the switch share `BrowserTab.close`: `silence`, then the web
+  view leaves the screen and `BrowserWebView.close` asks WebKit to close
+  the page (`_close`, checked by `WebKitRuntime` as `WebKitWebViewClose`,
+  on the next turn of the run loop). Without `_close` the page ends with
+  the view, its media already suspended. A dropped engine (idle tab,
+  memory warning, cleared website data, a background tab's ended process)
+  lets go of its view the same way.
+- **A lock**: every tab's media is suspended for `locked` until the right
+  PIN, the tabs playing behind included, Read Aloud stops, and a video in
+  Picture in Picture ends with no hand-back (`.profileLocked`).
+- `updateMedia` holds its tab and the browser weakly, and the leave drops
+  an update already asked of WebKit before it clears Now Playing. The old
+  browser's idle-tab timer stops at the leave.
+- Two seconds after a close or a switch the diagnostics log says how many
+  of the closed web views are still in memory ("Old profile's tabs: 0 of 1
+  web views still in memory 2 s later").
+
+Reproduced in the simulator (tvOS 27.2, Debug) with
+`BrowserUITests/ClosedPagesTests`, run against main at b3c1e97c and with
+the fix; `/audio?report=<id>` reports each play and pause and its position
+every 0.25 s to the test server:
+
+| Test | main | with the fix |
+| --- | --- | --- |
+| `testPickerSwitchSilencesTheOldProfile`: the page's `play()` is held under the picker, then a card is chosen | the log reads "Page media playing after durationchange (WebKit: playing)" after the choice, in the same second as "Switched to profile 2" (three runs) | no sound and no such line |
+| `testPhoneSwitchSilencesTheOldProfile`: a private tab plays, the phone switches | the page still played 3.5 s and 4.2 s after the switch (two runs), no pause ever came | one pause, then nothing |
+| `testClosingAPlayingTabSilencesIt`: the phone's Close on the playing tab | still playing 3.2 s and 3.4 s after the close | one pause, then nothing |
+| "… web views still in memory 2 s later" | no such check on main | "0 of 1" in each test |
+
+In the picker test the resume lasted under a second, too short for even a
+keepalive report to leave the page before it went: "for a moment", as the
+owner heard it. The BrowserCore tests: `NativePlayerSessionTests` "A
+profile switch or lock hands no time back" failed on main (4 issues) and
+passes; `ProfileLeaveTests` (4 tests) is new with `ProfileLeave`.
+
+With WebKit's `_close` turned off for one run (the release fallback, not
+committed) the three tests passed as well: the suspension is what silences
+the pages, and in these cases nothing else held their web views. `_close`
+stays for the cases the tests do not reach: a view WebKit's own
+full-screen window holds, a task or callback that keeps one. That part is
+read from WebKit's structure, not measured: a probe that closed a tab in
+element full screen did not get the page into full screen from the phone.
+On tvOS 27.2 in the simulator the bridge check passed `_close` (no
+`WebKit bridge (WebKitWebViewClose)` line in the log).
+
+No UI test covers Read Aloud, page full screen or the native player at a
+switch, nor the lock: those parts are read from the code, with the
+hand-back's rule tested in BrowserCore.
+
+## What is left
+
+- Gaps 2, 4 and 5 of the private-profile table above: Guest's Media
+  Session metadata (Hide What's Playing is off for Guest), WebKit's shared
+  GPU shader cache, and the PDF in `tmp/PDFs/` while it downloads. Not
+  touched here.
+- The Apple TV: [`device-checklist.md`](../device-checklist.md) item 80.
+- The first side finding: each `PageMediaCenter` still adds an
+  interruption observer it never removes.
+- The leave still waits, without a limit, for each screen's dismissal, for
+  WebKit's session storage and for the Keychain. A wait that never ends
+  holds the switch (`ProfileSwitch.isSwitching` stays set), though no
+  longer the sound.

@@ -122,7 +122,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     var snapshot: UIImage?
     /// Set as the tab closes, so a picture WebKit or the encoder finishes afterwards writes no file
     /// the close already removed.
-    @ObservationIgnored var isClosed = false
+    @ObservationIgnored private(set) var isClosed = false
 
     /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
     /// reflows), else CSS zoom on the root after every load (`ZoomStyle`).
@@ -435,15 +435,46 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         historyRestore?.cancel()
         historyRestore = nil
         let current = url
-        webView?.delegate = nil
-        webView?.stopLoading()
-        webView?.removeFromSuperview()
-        webView = nil
+        dropWebView()
         pendingURL = current
         resetProgress()
         media.clear()
         mediaFrames = [:]
         mediaPlayedWhenLeft = false
+    }
+
+    /// The tab ends: a close, Close All, or its profile left for another. Its media stops for good
+    /// at once and its page full screen ends (`silence`), then its web view goes and WebKit closes
+    /// the page. Before, a close only took the view off the screen, and a page playing sound played
+    /// on until the last reference to the view went (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+    func close() {
+        isClosed = true
+        silence()
+        discardDocument()
+        resetProgress()
+        historyRestore?.cancel()
+        historyRestore = nil
+        dropWebView()
+        media.clear()
+        mediaFrames = [:]
+    }
+
+    /// Stops the page's media for good and ends its full screen: the tab is closing, or its
+    /// profile is being left and the saves come first. Nothing lifts `.closing`, so a screen that
+    /// closes meanwhile, or the native player handing its video back, cannot wake the page.
+    func silence() {
+        if !suspendMedia(true, for: .closing) { pauseMedia() }
+        webView?.exitFullscreen()
+    }
+
+    /// Lets go of the web view for good: nothing of it reaches the tab any more, and WebKit closes
+    /// its page now rather than when the last reference goes (`BrowserWebView.close`). A close and
+    /// a dropped engine (an idle tab, a memory warning, cleared website data) both end here.
+    private func dropWebView() {
+        guard let webView else { return }
+        webView.removeFromSuperview()
+        webView.close()
+        self.webView = nil
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
@@ -647,6 +678,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case background, covered, nativePlayer
         /// Reader shows over the page, which is hidden under it.
         case reader
+        /// The profile locked again: whoever listened may have gone, so the tabs playing behind
+        /// stop too. The right PIN lifts it (`BrowserViewController.profileDidUnlock`).
+        case locked
+        /// The tab is closing or its profile is being left (`silence`). Never lifted.
+        case closing
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()

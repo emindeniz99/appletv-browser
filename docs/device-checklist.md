@@ -855,6 +855,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     another site: `cosmetic`, then
     `restored display=none`, and no `STYLE#autoconsent-css-rules`. The
     choice ends with the private tab.
+80. **A profile switch leaves no sound behind** (under a minute,
+    docs/bugs/2026-12-01-profile-switch-old-audio.md). In a private tab,
+    play test page 24 (`/audio?autoplay=1`, the Mac's LAN address), then
+    open the picker from the sidebar's profile row: the tone stops under
+    it. Choose another profile's card and listen: the tone must not come
+    back, not even for a moment. Then the same with the switch sent from a
+    paired iPhone's Profiles sheet: the tone stops as the other profile
+    opens. Afterwards the diagnostics log reads "Old profile's tabs: 0 of N
+    web views still in memory 2 s later" after each "Switched to profile".
 
 ## Results
 

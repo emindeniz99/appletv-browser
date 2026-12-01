@@ -218,6 +218,9 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewFind.self, isRequired: false,
             feature: "Find on Page's overlay on every match (the ring on the current one stays)"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewClose.self, isRequired: false,
+            feature: "ending a closed tab's page at once (it ends when its web view is released)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -531,6 +534,10 @@ enum WebKitRuntime {
     /// reach (`WebKitWebViewFind`).
     static var canMarkFindMatches: Bool { isAvailable && passes("WKWebView", WebKitWebViewFind.self) }
 
+    /// Whether a web view's page can be closed at once, whoever still holds the view
+    /// (`WebKitWebViewClose`).
+    static var canClosePages: Bool { isAvailable && passes("WKWebView", WebKitWebViewClose.self) }
+
     /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
     /// with. WebKit's saved state is its own format, so a state from another build is dropped.
     static let version: String = {
@@ -673,6 +680,16 @@ enum WebKitRuntime {
     @objc(_countStringMatches:options:maxCount:)
     func countStringMatches(_ string: String, options: UInt, maxCount: UInt)
     @objc(_hideFindUI) func hideFindUI()
+}
+
+/// `-[WKWebView _close]`, private WebKit API (WKWebViewPrivate.h in WebKit's open source), checked
+/// on its own: WebKit closes the page in its own processes at once (its media, full screen, timers
+/// and loads with it), as it does when the last reference to the web view goes, but without waiting
+/// for that. Something else may hold the view: WebKit's full-screen window, a callback in flight.
+/// Without it a closed tab's page ends when its web view is released; its media is suspended
+/// before that (`BrowserTab.close`).
+@objc protocol WebKitWebViewClose: NSObjectProtocol {
+    @objc(_close) func close()
 }
 
 /// `_WKTextExtractionInteraction`, private WebKit API (_WKTextExtraction.h). Action 0 is

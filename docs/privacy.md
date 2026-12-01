@@ -569,7 +569,11 @@ a kill and relaunch.
 
 - Switching profiles closes every tab, private ones included, drops the
   private store and empties Recently Closed and `PrivateSession`: private
-  tabs never carry from one person to another.
+  tabs never carry from one person to another. Every page goes silent
+  before the switch saves anything, and WebKit closes the pages as the tabs
+  close, so the next person hears nothing of them. Until 2026-12-01 a page
+  played on after the switch, a private one included
+  ([bug](bugs/2026-12-01-profile-switch-old-audio.md)).
 - The diagnostics log names a profile by its place in the list ("Switched
   to profile 3", "Profile 2 locked after 1830 s away"), never by its name.
 - A profile with a PIN is covered in the app switcher whatever is on screen
@@ -577,7 +581,9 @@ a kill and relaunch.
   PIN after Lock After.
 - A video in Picture in Picture ends when its profile locks again or
   another profile opens; its position is saved for a normal tab, as when the
-  player closes. While the app is away the small window plays on over other
+  player closes, and it does not go back to its page. A profile that locks
+  also suspends every page's media until the right PIN, the tabs playing
+  behind included, and stops Read Aloud. While the app is away the small window plays on over other
   apps; the lock is checked when the app comes back.
 - **Guest** writes nothing: its settings are the app's defaults in memory,
   its store is in memory, and every tab is private, with the non-persistent

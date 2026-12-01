@@ -277,11 +277,9 @@ final class TabManager {
         openers.closed(tab.id)
         onClose?(tab)
         // A reopened tab starts a new history, so its snapshots have nothing to show.
-        tab.isClosed = true
         ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
-        tab.stop()
-        tab.discardDocument()
-        tab.webView?.removeFromSuperview()
+        Self.checkReleased(tab.webView.map { [$0] } ?? [], "Closed 1 tab")
+        tab.close()
         tabs.remove(at: index)
         liveEngines.remove(tab.id)
         playingBehind.removeAll { $0 == tab.id }
@@ -312,14 +310,13 @@ final class TabManager {
         let selectedWasClosed = closing.contains { $0.id == selectedID }
         let ids = Set(closing.map(\.id))
         closing.reversed().forEach(remember)
+        Self.checkReleased(
+            closing.compactMap(\.webView), "Closed \(closing.count) \(closing.count == 1 ? "tab" : "tabs")")
         for tab in closing {
             openers.closed(tab.id)
             onClose?(tab)
-            tab.isClosed = true
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
-            tab.stop()
-            tab.discardDocument()
-            tab.webView?.removeFromSuperview()
+            tab.close()
         }
         tabs.removeAll { ids.contains($0.id) }
         for id in ids { liveEngines.remove(id) }
@@ -364,12 +361,11 @@ final class TabManager {
     func closeForProfileSwitch() {
         pendingSave?.cancel()
         openers = TabOpeners()
+        Self.checkReleased(tabs.compactMap(\.webView), "Old profile's tabs")
         for tab in tabs {
             // Normal tabs come back with the profile, their snapshots with them; private ones end.
             if tab.isPrivate { ProfileStorage.current.pageSnapshots.remove(tab: tab.id) }
-            tab.stop()
-            tab.discardDocument()
-            tab.webView?.removeFromSuperview()
+            tab.close()
         }
         tabs.removeAll()
         liveEngines.removeAll()
@@ -434,6 +430,20 @@ final class TabManager {
         for tab in tabs { tab.forgetHistory() }
         ProfileStorage.current.pageSnapshots.removeAll()
         saveSession()
+    }
+
+    /// Two seconds after tabs closed, how many of their web views are still in memory, in the
+    /// diagnostics log ("Closed 1 tab: 0 of 1 web views still in memory 2 s later"). Each held a
+    /// page; WebKit closes it at once where it can (`BrowserWebView.close`), and one still held
+    /// is memory that should have gone (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+    private static func checkReleased(_ views: [BrowserWebView], _ what: String) {
+        guard !views.isEmpty else { return }
+        let held = views.map { view in { [weak view] in view != nil } }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            let alive = held.filter { $0() }.count
+            Diagnostics.log(.memory, "\(what): \(alive) of \(held.count) web views still in memory 2 s later")
+        }
     }
 
     /// After the last private tab closes, its cookies and storage go with it, and so do the

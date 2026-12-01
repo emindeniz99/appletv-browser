@@ -161,6 +161,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let slept = ProfileLock.slept(from: leftFront, to: now) ? " (slept)" : ""
         Diagnostics.log(
             .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away\(slept)")
+        // Silent before anything is dismissed: a screen that closes lifts its suspension of the page.
+        browser.profileDidLock()
         // A video in Picture in Picture ends with the lock: whoever unlocked the profile may have
         // left (`NativePlayerSession.Event.profileLocked`). A full-screen one ends as it is dismissed.
         if browser.presentedViewController != nil {

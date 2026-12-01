@@ -34,7 +34,8 @@ public struct NativePlayerSession: Equatable, Sendable {
     public let isPrivate: Bool
     public private(set) var place: Place = .fullScreen
     public private(set) var hasEnded = false
-    /// The owner tab was closed or showed another document: no page video to hand the time back to.
+    /// The owner tab was closed or showed another document, or its profile was left or locked: no
+    /// page video to hand the time back to.
     public private(set) var ownerIsGone = false
 
     public init(isPrivate: Bool) {
@@ -92,7 +93,9 @@ public struct NativePlayerSession: Equatable, Sendable {
     ///   position is saved when it stops. A closed private tab ends it: the private session may end
     ///   with that tab, and its video must not stay on screen after what showed it was closed.
     /// - Another document in the owner tab: plays on, without a hand-back.
-    /// - A PIN lock or a profile switch: the person who chose the video may be gone.
+    /// - A PIN lock or a profile switch: the person who chose the video may be gone. It ends without
+    ///   a hand-back: the page would get the video back, a live stream playing again, for whoever
+    ///   is at the TV now (docs/bugs/2026-12-01-profile-switch-old-audio.md).
     /// - Another video: it replaces this one.
     public mutating func handle(_ event: Event) -> Bool {
         guard !hasEnded else { return false }
@@ -103,7 +106,10 @@ public struct NativePlayerSession: Equatable, Sendable {
         case .ownerNavigated:
             ownerIsGone = true
             return false
-        case .profileLocked, .profileSwitched, .anotherVideo:
+        case .profileLocked, .profileSwitched:
+            ownerIsGone = true
+            return end()
+        case .anotherVideo:
             return end()
         }
     }

@@ -1799,6 +1799,20 @@ code that a flag then skipped on every later launch (docs/bugs/2026-11-08-first-
 the diagnostics log in the app's container must name no profile: grep it
 for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
 
+`BrowserUITests/ClosedPagesTests` checks that nothing of a closed page goes
+on (docs/bugs/2026-12-01-profile-switch-old-audio.md): `/audio?report=<id>`
+reports to `/test-state` while it plays, and the test fails on any report
+after the moment it should have stopped, and on a diagnostics log line that
+says a closed page's web view is still in memory two seconds later. Three
+tests: a switch from the picker (the page asks to play only once the picker
+covers it, `start=20`, since a Play/Pause press over playing page media
+goes to the media), a switch from a phone (`PhoneClient`) with the page in
+a private tab, and the phone's Close on the playing tab:
+
+```bash
+mise run ui:only -- --sim <sim-udid> ClosedPagesTests
+```
+
 ## README screenshots
 
 `mise run screenshots` makes the README's pictures in one run: each screen
