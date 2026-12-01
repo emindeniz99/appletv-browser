@@ -282,8 +282,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         guard
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url),
-                allFramesScript: PageScripts.videoBridge + "\n" + PageScripts.mediaSessionChain,
-                videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
+                pageScript: PageScripts.videoShim,
+                videoScript: BrowserWebView.ClientScript(
+                    source: PageScripts.videoBridge, messageName: PageScripts.videoBridgeName),
+                clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -919,6 +921,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluate(script) }
     }
 
+    /// Runs one of the video bridge's scripts in the main frame, in the bridge's world
+    /// (`BrowserWebView.evaluateVideo`).
+    func evaluateVideo(_ script: String) async -> String? {
+        await webView?.evaluateVideo(script)
+    }
+
+    /// Runs one of the video bridge's scripts without waiting for its result.
+    func runVideo(_ script: String) {
+        Task { await evaluateVideo(script) }
+    }
+
     /// Runs `script` in the client world, out of the page's reach (`BrowserWebView.evaluateIsolated`).
     /// The click, fill, select and Send Enter scripts run here, since they share state on `window`.
     func evaluateIsolated(_ script: String) async -> String? {
@@ -1516,7 +1529,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The main frame's video at `point` (page coordinates), or its main video without one.
     func pickVideo(at point: CGPoint?) async -> PageVideo? {
         let script = PageScripts.pickVideo(x: point.map { Double($0.x) }, y: point.map { Double($0.y) })
-        guard let json = await evaluate(script), !json.isEmpty else { return nil }
+        guard let json = await evaluateVideo(script), !json.isEmpty else { return nil }
         do {
             return try JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
         } catch {
@@ -1527,20 +1540,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// The video `id` as the page reports it now, or nil once it is gone.
     func describeVideo(id: String) async -> PageVideo? {
-        guard let json = await evaluate(PageScripts.describeVideo(id: id)), !json.isEmpty else { return nil }
+        guard let json = await evaluateVideo(PageScripts.describeVideo(id: id)), !json.isEmpty else { return nil }
         return try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
     }
 
     /// Pauses the page's copy of a video the native player now shows.
     func pauseVideo(_ video: PageVideo, in frame: WebKitFrameInfo?) async {
-        _ = await webView?.evaluate(PageScripts.pauseVideo(id: video.id), in: frame)
+        _ = await webView?.evaluateVideo(PageScripts.pauseVideo(id: video.id), in: frame)
     }
 
     /// Moves the page's video to where the native player stopped, at the speed it was left at
     /// (nil leaves the page's own).
     func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
         lastMediaGesture = Date()
-        _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
+        _ = await webView?.evaluateVideo(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
     /// The hand-back ladder running for this tab (`HandbackReattach`); a new hand-back or a new
@@ -1568,7 +1581,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     return
                 }
                 let script = PageScripts.reattachVideo(id: video.id, step: step, time: time, live: live, play: play)
-                let report = HandbackReattach.Report(json: await webView.evaluate(script, in: frame))
+                let report = HandbackReattach.Report(json: await webView.evaluateVideo(script, in: frame))
                 guard !Task.isCancelled else { return }
                 let outcome = HandbackReattach.outcome(of: report, step: step)
                 if let line = HandbackReattach.logLine(for: outcome, live: report?.live ?? live) {
@@ -2396,7 +2409,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let click = lastPageClick
         let serial = nativeOpenSerial
         Task {
-            guard let json = await webView.evaluate(PageScripts.describeVideo(id: started.id), in: frame),
+            guard let json = await webView.evaluateVideo(PageScripts.describeVideo(id: started.id), in: frame),
                 !json.isEmpty, let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
             else { return }
             // Another start (`play`, then `playing`) or a request opened the player meanwhile.
@@ -2434,7 +2447,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// What a Select at `point` (page coordinates) lands on, when it is a video or its play
     /// control (`SelectedVideo`); nil otherwise.
     func selectedVideo(at point: CGPoint) async -> SelectedVideo? {
-        guard let json = await evaluate(PageScripts.selectedVideo(x: Double(point.x), y: Double(point.y))),
+        guard let json = await evaluateVideo(PageScripts.selectedVideo(x: Double(point.x), y: Double(point.y))),
             !json.isEmpty
         else { return nil }
         return try? JSONDecoder().decode(SelectedVideo.self, from: Data(json.utf8))

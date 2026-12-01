@@ -181,8 +181,9 @@ import Testing
             }
             function fire(type, v) { listeners[type]({target: v}); }
             var isAd = \(PageFunctions.looksLikeAdVideo);
+            var native = new WeakSet();
             (\(PageFunctions.startedVideos))(doc, function(v) { return 'v' + (v.n || 1); }, isAd,
-              function(message) { sent.push(JSON.stringify(message)); });
+              function(v) { return native.has(v); }, function(message) { sent.push(JSON.stringify(message)); });
             """)
         #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
         return context
@@ -240,7 +241,7 @@ import Testing
         _ = try run(
             context,
             """
-            fire('play', video(body, 960, 540, {__wbNative: true}));
+            var shown = video(body, 960, 540); native.add(shown); fire('play', shown);
             fire('play', element('AUDIO', '', '', body));
             fire('play', null);
             """)

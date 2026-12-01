@@ -356,19 +356,28 @@ def late_title(handler, query):
 
 @route("/frame-video")
 def frame_video(handler, query):
+    # ?report=1: the framed video reports whether it is paused and its time every second to
+    # /frame-video/report (/test-state), so a check sees the hand-back reach the frame.
+    report = "?report=1" if query.get("report", [""])[0] == "1" else ""
     return page(
         "Video in a frame",
-        '<iframe src="/video-frame" width=1000 height=600 style="border:0"></iframe>'
+        f'<iframe src="/video-frame{report}" width=1000 height=600 style="border:0"></iframe>'
         "<p>Expect: Play Video reaches the framed video; the page stays as it was after.</p>",
     )
 
 
 @route("/video-frame")
 def video_frame(handler, query):
+    report = (
+        "<script>setInterval(function() { var v = document.querySelector('video');"
+        "fetch('/frame-video/report?paused=' + v.paused + '&t=' + v.currentTime.toFixed(1)); }, 1000);</script>"
+        if query.get("report", [""])[0] == "1"
+        else ""
+    )
     return (
         "<!doctype html><body style='margin:0'>"
         '<video controls playsinline width=960 src="/test.mp4">'
-        '<track kind=subtitles label="English" srclang=en src="/test.vtt"></video></body>'
+        '<track kind=subtitles label="English" srclang=en src="/test.vtt"></video>' + report + "</body>"
     )
 
 
@@ -1648,20 +1657,84 @@ def browser_names(handler, query):
     # `window.open`, `?click=blank` one `target=_blank` link; each opens
     # /browser-names/opened?via=open (or blank), which reports `kind=opened`. GET
     # /browser-names/state lists the reports, ?reset=1 empties it.
+    #
+    # It also looks for any trace of a script of the browser's, whatever its name
+    # (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md), as the first script and again
+    # 3 s later: `webkit`, whether `window.webkit` exists (only a script message handler in the
+    # page's world makes it); `plain`, the data properties of window that are neither WebKit's
+    # interface objects nor JavaScript's own values; `symbols`, window's own symbols; `replaced`,
+    # every function that is not WebKit's own among the own properties (values, getters, setters)
+    # of window, of each interface object and its prototype, and of document, navigator and its
+    # media session, judged with the `Function.prototype.toString` of a frame the page makes, which
+    # a `toString` replaced in this window does not fool; and `events`, the media session events the
+    # video bridge once fired on window (`__wbMediaSession.*`), after the page sets and removes its
+    # own handlers. `?video=1` puts a video under a button that covers the page and calls its
+    # `webkitEnterFullscreen`; every second the page reports `kind=video`: `now`, whether
+    # `webkitDisplayingFullscreen` is true, `shown`, whether it ever was, `expando`, the video's own
+    # properties (an element has none of its own), and `pip`, what it answers for Picture in Picture.
     click = query.get("click", [""])[0]
+    video = query.get("video", [""])[0] == "1"
     cover = "position:fixed; inset:0; padding-top:300px; text-align:center; font-size:60px"
     target = (
         f'<button id=opener style="{cover}">Open a window</button>'
         if click == "open"
         else f'<a href="/browser-names/opened?via=blank" target=_blank style="{cover}">Open a new tab</a>'
         if click == "blank"
+        else f'<video id=v src="/test.mp4" playsinline width=640></video><button id=full style="{cover}">'
+        "Full screen</button>"
+        if video
+        else ""
+    )
+    traces = (
+        # A clean toString: the one of a frame the page makes.
+        " var frame = document.createElement('iframe'); frame.style.display = 'none'; document.body.appendChild(frame);"
+        " var clean = frame.contentWindow.Function.prototype.toString, desc = Object.getOwnPropertyDescriptor;"
+        " function native(f) { try { return clean.call(f).indexOf('[native code]') >= 0; } catch (e) { return true; } }"
+        " function plain() { return own(window).filter(function (n) {"
+        " var d = desc(window, n); if (/^\\d+$/.test(n) || !d) { return false; }"
+        " if (!('value' in d)) { return !!((d.get && !native(d.get)) || (d.set && !native(d.set))); }"
+        " var x = d.value; if (typeof x === 'function') { return !native(x); }"
+        " if (x === window || x === null) { return false; }"
+        " if (typeof x === 'number' || x === undefined) { return ['Infinity', 'NaN', 'undefined'].indexOf(n) < 0; }"
+        " return typeof x !== 'object' || Object.prototype.toString.call(x) === '[object Object]' || Array.isArray(x); }); }"
+        " function replaced() { var out = [];"
+        " function scan(o, label) { var keys; try { keys = own(o); } catch (e) { return; }"
+        " keys.forEach(function (k) { var d; try { d = desc(o, k); } catch (e) { return; } if (!d) { return; }"
+        " [['value', ''], ['get', ' (get)'], ['set', ' (set)']].forEach(function (p) { var f = d[p[0]];"
+        " if (typeof f === 'function' && !native(f) && out.indexOf(label + '.' + k + p[1]) < 0) { out.push(label + '.' + k + p[1]); } }); }); }"
+        " own(window).forEach(function (n) { var d = desc(window, n), c = d && d.value;"
+        " if (typeof c !== 'function' || !native(c)) { return; } scan(c, n);"
+        " if (c.prototype && (typeof c.prototype === 'object' || typeof c.prototype === 'function')) { scan(c.prototype, n + '.prototype'); } });"
+        " scan(window, 'window'); scan(document, 'document'); scan(navigator, 'navigator');"
+        " if (navigator.mediaSession) { scan(navigator.mediaSession, 'navigator.mediaSession'); }"
+        " return out.sort(); }"
+        " var first = {plain: plain(), replaced: replaced(), symbols: Object.getOwnPropertySymbols(window).length};"
+        " var events = [];"
+        " ['play', 'pause', 'reset.play', 'reset.pause', 'reset.seekforward', 'reset.seekbackward', 'reset.seekto'].forEach(function (a) {"
+        " window.addEventListener('__wbMediaSession.' + a, function () { events.push(a); }, true); });"
+        " if (navigator.mediaSession) { try { var ms = navigator.mediaSession; ms.setActionHandler('play', function () {});"
+        " ms.setActionHandler('play', null); ms.setActionHandler('seekto', function () {}); ms.setActionHandler('seekto', null);"
+        " } catch (e) {} }"
+        " function merge(a, b) { b.forEach(function (x) { if (a.indexOf(x) < 0) { a.push(x); } }); return a.sort(); }"
+    )
+    watch = (
+        " document.addEventListener('DOMContentLoaded', function () {"
+        " var v = document.getElementById('v'), shown = 'no', expando = [];"
+        " document.getElementById('full').addEventListener('click', function () { try { v.webkitEnterFullscreen(); } catch (e) {} });"
+        " setInterval(function () { var now = v.webkitDisplayingFullscreen ? 'yes' : 'no'; if (now === 'yes') { shown = 'yes'; }"
+        " merge(expando, own(v).concat(Object.getOwnPropertySymbols(v).map(String)));"
+        " var pip = v.webkitSupportsPresentationMode ? String(v.webkitSupportsPresentationMode('picture-in-picture')) : 'none';"
+        " var q = 'kind=video&now=' + now + '&shown=' + shown + '&expando=' + encodeURIComponent(js(expando)) + '&pip=' + pip;"
+        " document.getElementById('full').textContent = 'Full screen: ' + decodeURIComponent(q);"
+        " fetch('/browser-names/report?' + q); }, 1000); });"
+        if video
         else ""
     )
     return page(
         "Browser names",
         "<script>(function () {"
         " var own = Object.getOwnPropertyNames, js = JSON.stringify, source = Function.prototype.toString;"
-        " var wb = function (n) { return /^__wb/i.test(n); }, names = own(window).filter(wb), caught = [];"
+        " var wb = function (n) { return /^__wb/i.test(n); }, names = own(window).filter(wb), caught = [];" + traces + watch +
         " var known = ['__wbBridge', '__wbVideo', '__wbChanges', '__wbStreams', '__wbMedia', '__wbFrames',"
         " '__wbConsent', '__wbRuleGuard', '__wbClickThrough'];"
         " var handlers = window.webkit ? window.webkit.messageHandlers : null, listed = 0, found = [];"
@@ -1689,18 +1762,29 @@ def browser_names(handler, query):
         " own(window).filter(wb).forEach(function (n) { if (names.indexOf(n) < 0) { names.push(n); } });"
         " var q = 'kind=names&names=' + encodeURIComponent(js(names)) + '&handlers=' + encodeURIComponent(js(found))"
         " + '&listed=' + listed + '&open=' + open + '&caught=' + encodeURIComponent(js(caught)) + '&styles=' + styles()"
-        " + '&cancelled=' + cancelled + '&webkit=' + typeof window.webkit;"
+        " + '&cancelled=' + cancelled + '&webkit=' + typeof window.webkit"
+        " + '&plain=' + encodeURIComponent(js(merge(first.plain, plain())))"
+        " + '&replaced=' + encodeURIComponent(js(merge(first.replaced, replaced().filter(function (n) {"
+        " return n !== 'WebKitNamespace.prototype.messageHandlers (get)'; }))))"
+        " + '&symbols=' + Math.max(first.symbols, Object.getOwnPropertySymbols(window).length)"
+        " + '&events=' + encodeURIComponent(js(events)) + '&session=' + typeof navigator.mediaSession;"
         " document.getElementById('names-box').textContent = decodeURIComponent(q);"
         " fetch('/browser-names/report?' + q); }, 3000);"
         " document.addEventListener('click', function (e) { if (e.target && e.target.id === 'opener') {"
         " window.open('/browser-names/opened?via=open'); } });"
         " })();</script>"
         "<p id=names-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>" + target
-        + "<p>Expect: <code>names=[\"__wbVideo\"] handlers=[\"__wbVideo\"] listed=0 open=native caught=[]"
-        " styles=0 cancelled=no</code> (the video bridge's names stay, docs/bugs/2026-11-21-bootstrap-names-identify-browser.md);"
-        " no tab opens by itself; with <code>?click=open</code> or <code>?click=blank</code>, Select opens one."
+        + "<p>Expect: <code>names=[] handlers=[] listed=0 open=native caught=[] styles=0 cancelled=no"
+        " webkit=undefined plain=[] symbols=0 events=[]</code>, and in <code>replaced</code> only the video"
+        " shim's full-screen methods and getters and <code>MediaSession.prototype.setActionHandler</code>"
+        " (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md); no tab opens by itself; with"
+        " <code>?click=open</code> or <code>?click=blank</code>, Select opens one. With <code>?video=1</code>,"
+        " Select opens the native player: <code>now=yes</code> while it shows, <code>expando=[]</code> always."
         " Before 2026-11-21 the start script's names showed: <code>__wbInstalled</code>, <code>__wbSend</code>,"
-        " <code>__wbBridge</code>, <code>open=replaced</code>, <code>styles=2</code>, <code>cancelled=yes</code>.</p>",
+        " <code>__wbBridge</code>, <code>open=replaced</code>, <code>styles=2</code>, <code>cancelled=yes</code>;"
+        " before 2026-12-01 the video bridge's: <code>__wbVideo</code> in names, handlers and plain,"
+        " <code>webkit=object</code>, two Picture in Picture methods in replaced, <code>events</code> and"
+        " <code>__wbNative</code> on the video.</p>",
     )
 
 
@@ -5814,6 +5898,7 @@ class Handler(BaseHTTPRequestHandler):
             "/blocked-page/report",
             "/skip-controls/report",
             "/audio/report",
+            "/frame-video/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.

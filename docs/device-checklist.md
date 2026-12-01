@@ -376,9 +376,18 @@ Record the tvOS build (Settings > General > About) with every result.
     opens by itself, each click opens one tab, past 24 too, and none closes.
     Since 2026-11-21 these windows are WebKit's own, asked for with
     `javaScriptCanOpenWindowsAutomatically` on: test page 12h reports
-    `names=["__wbVideo"]` and `open=native`, shows "Blocked a pop-up" for
-    its timer's window, and with `?click=blank` and `?click=open` Select
-    opens one tab.
+    `names=[]`, `webkit=undefined`, `plain=[]`, `events=[]` and
+    `open=native`, and in `replaced` only the video shim's eight functions,
+    shows "Blocked a pop-up" for its timer's window, and with `?click=blank`
+    and `?click=open` Select opens one tab. With `?video=1` (since
+    2026-12-01, the video bridge in the browser's world): Select opens the
+    native player, the button shows `now=yes` under it and `now=no` after
+    Menu, `expando=[]`, and `pip=false`, which only the TV can confirm:
+    the simulator's WebKit refuses Picture in Picture with or without
+    `allowsPictureInPictureMediaPlayback`. Then a real site's own
+    full-screen button and Play Video on a video in a same-origin frame
+    (test page 2) open the native player, and Play/Pause twice over a page
+    with its own media session handlers raises the toolbar.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 

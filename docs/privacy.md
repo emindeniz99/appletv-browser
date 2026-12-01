@@ -915,24 +915,35 @@ the browser's own scripts leave among the page's scripts can say more:
   are now WebKit's own, and the notices that the page changed come from
   WebKit's client world, which shares the page's DOM but none of its
   JavaScript.
-- **What still tells it: the video bridge**, which has to run among the
-  page's scripts to catch a page's full-screen requests
-  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)):
-  `window.__wbVideo`; the handler `__wbVideo`, which answers when a page
-  asks `window.webkit.messageHandlers` for it by name; `window.webkit`
-  itself, which WebKit gives a page's world only when an app adds a handler
-  there; the video and full-screen methods it replaces on
-  `HTMLVideoElement`, `Element` and `Document`, whose source a page can
-  read with `Function.prototype.toString`; `__wbNative` on a video while
-  the native player shows it; and the wrapped
-  `MediaSession.prototype.setActionHandler`, which fires
-  `__wbMediaSession.*` events on `window` when a page sets a handler. These
-  too are the same for every user and launch.
+- **Nothing of the video bridge's names, since 2026-12-01.** It ran in
+  the page's world of every frame and left `window.__wbVideo`, the handler
+  `__wbVideo` (and so `window.webkit`, which WebKit gives a page's world
+  only when an app adds a handler there), `__wbNative` on a video while the
+  native player showed it, its own Picture in Picture methods, and
+  `__wbMediaSession.*` events on `window`. The bridge now runs in a world of
+  the browser's; WebKit's own setting refuses Picture in Picture; and the
+  shim left in the page's world tells the bridge with an event of a type
+  made at random each launch, which the bridge's world stops before any
+  listener of the page's
+  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+- **What still tells it: the video shim's eight functions**, which have to
+  stay among the page's scripts to catch the page's own calls: the
+  `webkitEnterFullscreen` and `webkitEnterFullScreen` methods and the
+  `webkitSupportsFullscreen` and `webkitDisplayingFullscreen` getters of
+  `HTMLVideoElement`, `requestFullscreen`, `webkitRequestFullscreen` and
+  `webkitRequestFullScreen` of `Element`, and
+  `MediaSession.prototype.setActionHandler`. Their names, lengths and
+  attributes answer as WebKit's do, but `Function.prototype.toString` gives
+  their source, and an error thrown through one names a `user-script:`
+  frame in its stack. They are the same for every user and launch, so they
+  link no visits, but any page that looks can tell it runs in this browser.
 - Add-ons a page can see: [Userscripts and extensions](#userscripts-and-extensions).
 
-`/browser-names` ([`test-pages.md`](test-pages.md), row 12h) and
-`PageIsolationTests.testThePageFindsNoNameOfTheBrowsersStartScript` check it
-in the simulator; the test fails on any name beyond the video bridge's.
+`/browser-names` ([`test-pages.md`](test-pages.md), row 12h),
+`PageIsolationTests.testThePageFindsNoNameOfTheBrowsersStartScript` and
+`testTheNativePlayerLeavesNoTraceOnThePagesVideo` check it in the
+simulator; the first fails on any name, handler or replaced function
+beyond those eight, whatever it is called.
 
 ## How we checked
 

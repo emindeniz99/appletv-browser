@@ -1927,7 +1927,7 @@ final class BrowserViewController: UIViewController {
         if inPageVideoTab === tab {
             inPageVideoTab = nil
             tab.webView?.reachesScreenEdges = false
-            tab.run(PageScripts.unfillVideo)
+            tab.runVideo(PageScripts.unfillVideo)
             return true
         }
         // The PDF reader closes onto the page its link was on.
@@ -4669,11 +4669,11 @@ final class BrowserViewController: UIViewController {
                 return video
             case .prime:
                 primed = true
-                _ = await tab.evaluate(PageScripts.primeVideo(id: video.id))
+                _ = await tab.evaluateVideo(PageScripts.primeVideo(id: video.id))
                 wait = VideoActivation.primeWait
             case .activate:
                 activated = true
-                let how = await tab.evaluate(
+                let how = await tab.evaluateVideo(
                     PageScripts.activateVideo(
                         id: video.id, x: point.map { Double($0.x) }, y: point.map { Double($0.y) }))
                 guard let how, !how.isEmpty else { return video }
@@ -4738,7 +4738,7 @@ final class BrowserViewController: UIViewController {
                 return
             }
             tab.webView?.reachesScreenEdges = true
-            if await tab.evaluate(PageScripts.fillVideo(id: video.id)) == "1" {
+            if await tab.evaluateVideo(PageScripts.fillVideo(id: video.id)) == "1" {
                 inPageVideoTab = tab
                 toast.show(String(localized: "Playing in the page. Press Back to return."))
             } else {

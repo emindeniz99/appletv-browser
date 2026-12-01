@@ -27,9 +27,11 @@
 //    or that Find is open (docs/bugs/2026-11-16-find-on-page-shows-query.md). `/find-watch`
 //    reports every change to its DOM, its selection and its custom highlights
 //    (`/find-watch/state`).
-//  - The browser itself: no page may find a name of the browser's start script that says which
-//    browser it runs in, and its windows still open tabs only after a click
-//    (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). `/browser-names` reports what it
+//  - The browser itself: no page may find a name, handler or replaced function of the browser's
+//    scripts that says which browser it runs in, beyond the video shim's few functions, nor a mark
+//    on its video while the native player shows it, and its windows still open tabs only after a
+//    click (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md,
+//    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names` reports what it
 //    found (`/browser-names/state`).
 //  - How Answer Cookie Banners hides a banner, before it answers it or for good where it can
 //    only hide it: the page must not see it, and a hidden banner stays hidden after Back
@@ -316,28 +318,96 @@ nonisolated final class PageIsolationTests: XCTestCase {
         }
     }
 
-    /// Every page must find nothing the browser's own start script left that tells it which browser
-    /// it runs in (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). The script ran in the
-    /// page's world and put `__wbInstalled` and `__wbSend` on `window`, replaced `window.open`, looked
-    /// its handler `__wbBridge` up after the page's scripts ran (where a page that replaced the
-    /// getter of `webkit.messageHandlers` saw the name), cancelled clicks on `target=_blank` links
-    /// before the page's own listeners saw them, and added a style with `.__wb-focus`.
-    /// `/browser-names` looks for each of these as a page's first script and again 3 s after its
-    /// load. What it may still find is the video bridge's name and handler, `__wbVideo`, and no
-    /// other: any new name fails here.
+    /// Every page must find nothing the browser's own scripts left that tells it which browser it
+    /// runs in, beyond the video shim's few functions. The start script ran in the page's world and
+    /// put `__wbInstalled` and `__wbSend` on `window`, replaced `window.open`, looked its handler
+    /// `__wbBridge` up after the page's scripts ran (where a page that replaced the getter of
+    /// `webkit.messageHandlers` saw the name), cancelled clicks on `target=_blank` links before the
+    /// page's own listeners saw them, and added a style with `.__wb-focus`
+    /// (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md). The video bridge put
+    /// `__wbVideo` on `window` and in `webkit.messageHandlers` (so `window.webkit` existed at all),
+    /// replaced WebKit's Picture in Picture methods, and fired `__wbMediaSession.*` events on
+    /// `window` (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names`
+    /// looks for each of these, and for any name, handler or replaced function of any script, as a
+    /// page's first script and again 3 s after its load. A new name, handler or replaced function
+    /// fails here, whatever it is called.
     @MainActor
     func testThePageFindsNoNameOfTheBrowsersStartScript() throws {
         XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
         launch(page: "/browser-names", extra: [])
         let found = try XCTUnwrap(
             waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
-        XCTAssertEqual(found["names"], #"["__wbVideo"]"#, "the page found a name of the browser's on window: \(found)")
-        XCTAssertEqual(found["handlers"], #"["__wbVideo"]"#, "the page reached a handler of the browser's: \(found)")
+        XCTAssertEqual(found["names"], "[]", "the page found a name of the browser's on window: \(found)")
+        XCTAssertEqual(found["handlers"], "[]", "the page reached a handler of the browser's: \(found)")
+        XCTAssertEqual(found["webkit"], "undefined", "a script message handler is in the page's world: \(found)")
         XCTAssertEqual(found["listed"], "0", "webkit.messageHandlers lists its names: \(found)")
         XCTAssertEqual(found["open"], "native", "window.open is not WebKit's own: \(found)")
         XCTAssertEqual(found["caught"], "[]", "the page saw a handler's name looked up: \(found)")
         XCTAssertEqual(found["styles"], "0", "the page found a style of the browser's: \(found)")
         XCTAssertEqual(found["cancelled"], "no", "something cancelled the page's target=_blank click: \(found)")
+        XCTAssertEqual(found["plain"], "[]", "a script of the browser's left a value on window: \(found)")
+        XCTAssertEqual(found["symbols"], "0", "a script of the browser's left a symbol on window: \(found)")
+        let replaced = try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
+        XCTAssertEqual(Set(replaced), Self.videoShim, "the page found other functions than the video shim's: \(found)")
+        XCTAssertEqual(found["session"], "object", "the page has no media session to try: \(found)")
+        XCTAssertEqual(found["events"], "[]", "the page heard the media session chain's events: \(found)")
+    }
+
+    /// The functions of WebKit's the video shim replaces in the page's world, and must: a page's own
+    /// full-screen calls only reach the browser there, and a Play/Pause press only reaches the app
+    /// through the page's own media session handler. Their names, lengths and `new` answer as
+    /// WebKit's do; their source and a stack through them do not
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md, What is left).
+    private static let videoShim: Set<String> = [
+        "HTMLVideoElement.prototype.webkitEnterFullscreen", "HTMLVideoElement.prototype.webkitEnterFullScreen",
+        "HTMLVideoElement.prototype.webkitSupportsFullscreen (get)",
+        "HTMLVideoElement.prototype.webkitDisplayingFullscreen (get)", "Element.prototype.requestFullscreen",
+        "Element.prototype.webkitRequestFullscreen", "Element.prototype.webkitRequestFullScreen",
+        "MediaSession.prototype.setActionHandler",
+    ]
+
+    /// A page's video in the native player leaves no trace on it either. `?video=1`'s button calls
+    /// the video's own `webkitEnterFullscreen`, which opens the native player: the request reached the
+    /// browser's world. While the player shows, the page's `webkitDisplayingFullscreen` is true, and
+    /// false again once Menu closed it: the shim asked that world. The video never has a property of
+    /// its own (the bridge marked it `__wbNative` until 2026-12-01), and WebKit offers the page no
+    /// Picture in Picture (`allowsPictureInPictureMediaPlayback` off, where the shim answered
+    /// before).
+    @MainActor
+    func testTheNativePlayerLeavesNoTraceOnThePagesVideo() throws {
+        XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
+        launch(page: "/browser-names?video=1", extra: [])
+        XCTAssertNotNil(
+            waitForReport("browser-names") { $0["kind"] == "video" },
+            "the page does not report its video: \(reports("browser-names") ?? [])")
+        // The first Select after a launch can go to showing the pointer rather than clicking.
+        var shown: [String: String]?
+        for _ in 0..<3 where shown == nil {
+            XCUIRemote.shared.press(.select)
+            shown = waitForReport("browser-names", timeout: 8) { $0["kind"] == "video" && $0["now"] == "yes" }
+        }
+        XCTAssertNotNil(
+            shown, "the native player did not open, or the page was not told: \(reports("browser-names") ?? [])")
+        Thread.sleep(forTimeInterval: 1)
+        // Menu may first show the player's controls; the next one closes it.
+        let before = reports("browser-names")?.count ?? 0
+        var closed = false
+        for _ in 0..<3 where !closed {
+            XCUIRemote.shared.press(.menu)
+            let deadline = Date().addingTimeInterval(4)
+            repeat {
+                Thread.sleep(forTimeInterval: 0.5)
+                closed = (reports("browser-names") ?? []).dropFirst(before).contains {
+                    $0["kind"] == "video" && $0["now"] == "no"
+                }
+            } while !closed && Date() < deadline
+        }
+        let all = reports("browser-names") ?? []
+        XCTAssertTrue(closed, "the page still believes its video is full screen after the player closed: \(all)")
+        for report in all where report["kind"] == "video" {
+            XCTAssertEqual(report["expando"], "[]", "the page's video got a property of the browser's: \(report)")
+            XCTAssertNotEqual(report["pip"], "true", "WebKit offers the page Picture in Picture: \(report)")
+        }
     }
 
     /// With no script of the browser's in the page's world, a page's windows still become tabs only
