@@ -144,7 +144,9 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Smart Focus | Slimme focus | ours; Apple says "slim" ("slim zoekveld", Safari) |
 | Pointer, Pointer Mode | aanwijzer, Aanwijzermodus | ours; aanwijzer is Apple's macOS word |
 | Read Aloud | Lees voor (the command); voorlezen | ours |
-| Save for Later | Voor later | ours, for the action and the list: one English key names both (Share and the sidebar); "Bewaar voor later" would read as an action in the sidebar. Safari's Leeslijst is a different feature |
+| Read Aloud (the Settings section of the voice) | Voorlezen | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Bewaar voor later | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Voor later | ours |
 | Saved for Later | Bewaard voor later | ours |
 | Dark Pages | Donkere pagina's | ours |
 | ads | reclame | ours; shorter than "advertenties", which the page menu's row cannot fit |

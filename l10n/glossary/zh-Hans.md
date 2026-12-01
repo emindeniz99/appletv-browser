@@ -172,7 +172,9 @@ case. Numbers take a measure word with no space: "%lld个标签页",
 | Block Ads on This Site (page menu) | 拦截此网站的广告 | ours; 8 characters, about 16 Latin letters wide, where English takes 22 |
 | Pointer, Pointer Mode | 指针, 指针模式 | ours |
 | Read Aloud | 朗读 | ours, after Apple's 朗读屏幕 (Speak Screen) |
-| Save for Later | 稍后再看 | ours, for the action and the list: one English key names both. Covers pages to read and videos to watch |
+| Read Aloud (the Settings section of the voice) | 朗读 | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | 添加到稍后再看 | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | 稍后再看 | ours |
 | Dark Pages | 深色页面 | ours |
 | Ad Blocking | 广告拦截 | ours, after Apple's 内容拦截器 |
 | Block Ads and Trackers | 拦截广告和追踪器 | ours |

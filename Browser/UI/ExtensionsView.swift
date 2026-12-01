@@ -115,7 +115,15 @@ struct ExtensionInstallView: View {
                     }
                     .infoRow()
                 }
-                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on")).infoRow()
+                LabeledContent(
+                    "Private Tabs",
+                    value: String(
+                        localized: "Off until you turn them on",
+                        comment:
+                            "An add-on's Private Tabs row: it does not run in private tabs until you turn that on in its settings"
+                    )
+                )
+                .infoRow()
             } header: {
                 FormNote {
                     Text("Runs On")
@@ -233,7 +241,10 @@ struct ExtensionInstallView: View {
     private func supportText(_ support: ExtensionManifest.Support) -> String {
         switch support {
         case .works: String(localized: "Works")
-        case .ignored: String(localized: "Does nothing on a TV")
+        case .ignored:
+            String(
+                localized: "Does nothing on a TV",
+                comment: "An extension's permission or part that tvOS has no use for: it is accepted and has no effect")
         case .missing: String(localized: "Not supported")
         }
     }

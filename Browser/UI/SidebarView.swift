@@ -162,7 +162,7 @@ struct SidebarView: View {
                 .accessibilityHidden(true)
             RowGroup(rows: 4, inset: width.inset, below: CGFloat(SpacingToken.safeTop.value)) {
                 pinnedRow(.bookmarks, "Bookmarks", "book", identifier: "sidebar.bookmarks")
-                pinnedRow(.savedForLater, "Save for Later", "eyeglasses", identifier: "sidebar.savedForLater")
+                pinnedRow(.savedForLater, SavedPagesWords.title, "eyeglasses", identifier: "sidebar.savedForLater")
                 pinnedRow(.history, "History", "clock", identifier: "sidebar.history")
                 pinnedRow(.settings, "Settings", "gearshape", identifier: "sidebar.settings")
             }

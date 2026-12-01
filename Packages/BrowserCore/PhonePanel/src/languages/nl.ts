@@ -1,8 +1,8 @@
 // The phone remote's panel in Dutch; English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const nl: Record<Key, string> = {
+const nl: Record<Key, Text> = {
   "connecting": "Verbinden met de Apple TV…",
   "connected": "Verbonden met de Apple TV",
   "offline": "Niet verbonden met de Apple TV, opnieuw proberen…",
@@ -94,7 +94,10 @@ const nl: Record<Key, string> = {
   "importAdd": "Voeg {0} toe",
   "importNothing": "Niets nieuws om toe te voegen",
   "exportWaiting": "Bestand voorbereiden…",
-  "exportReady": "{0} bladwijzers, klaar om te bewaren",
+  "exportReady": {
+    "one": "{0} bladwijzer, klaar om te bewaren",
+    "other": "{0} bladwijzers, klaar om te bewaren"
+  },
   "exportSave": "Bewaar bestand",
   "library": "Bibliotheek",
   "libFavoritesHint": "Op de startpagina van de Apple TV",
@@ -112,7 +115,10 @@ const nl: Record<Key, string> = {
   "libMarkUnread": "Markeer als ongelezen",
   "libNoSaved": "Kies 'Voor later' in 'Deel' op de Apple TV om een pagina hier te bewaren.",
   "libAllRead": "Je hebt elke pagina gelezen die je hebt bewaard.",
-  "libDeleteSavedText": "Dit haalt {0} uit 'Voor later'.",
+  "libDeleteSavedText": {
+    "one": "Dit haalt {0} pagina uit 'Voor later'.",
+    "other": "Dit haalt {0} pagina's uit 'Voor later'."
+  },
   "libWebsites": "Websites",
   "libWebsitesHint": "Websites met eigen instellingen",
   "libGuest": "'Gast' bewaart geen bladwijzers, geschiedenis of website-instellingen. Wissel naar een profiel om ze te beheren.",
@@ -120,7 +126,10 @@ const nl: Record<Key, string> = {
   "libClearSearch": "Wis zoekopdracht",
   "libMore": "{0}: Meer",
   "libSelect": "Selecteer",
-  "libSelected": "{0} geselecteerd",
+  "libSelected": {
+    "one": "{0} geselecteerd",
+    "other": "{0} geselecteerd"
+  },
   "libSelectAll": "Selecteer alles",
   "libSelectNone": "Deselecteer alles",
   "libDelete": "Verwijder",
@@ -146,9 +155,10 @@ const nl: Record<Key, string> = {
   "libDeleteAll": "Verwijder alles",
   "libDeleteAllFavoritesText": "Elke favoriet wordt samen met de bladwijzer van de Apple TV verwijderd. Dit kan niet ongedaan worden gemaakt.",
   "libDeleteAllText": "Alle bladwijzers van dit profiel worden van de Apple TV verwijderd, ook favorieten. Dit kan niet ongedaan worden gemaakt.",
-  "libDeleteText": "Dit verwijdert {0} van de Apple TV, ook favorieten.",
-  "libOneBookmark": "1 bladwijzer",
-  "libBookmarkCount": "{0} bladwijzers",
+  "libDeleteText": {
+    "one": "Dit verwijdert {0} bladwijzer van de Apple TV, ook favorieten.",
+    "other": "Dit verwijdert {0} bladwijzers van de Apple TV, ook favorieten."
+  },
   "libSearchHistory": "Zoek in geschiedenis",
   "libNoHistory": "Pagina's die je in gewone tabbladen bezoekt, verschijnen hier. Privétabbladen laten niets achter.",
   "libToday": "Vandaag",
@@ -167,9 +177,10 @@ const nl: Record<Key, string> = {
   "libClearTodayText": "De pagina's die vandaag zijn bezocht, verdwijnen uit de geschiedenis van de Apple TV, samen met waar hun video's zijn gestopt.",
   "libClearYesterdayText": "De pagina's die vandaag en gisteren zijn bezocht, verdwijnen uit de geschiedenis van de Apple TV, samen met waar hun video's zijn gestopt.",
   "libClearAllText": "Zoals 'Wis geschiedenis' op de Apple TV: de hele geschiedenis, 'Kijk verder', 'Onlangs gesloten', de terug-lijsten van de tabbladen en de eigen instellingen van elke website.",
-  "libDeleteHistoryText": "Dit verwijdert {0} uit de geschiedenis van de Apple TV.",
-  "libOnePage": "1 pagina",
-  "libPageCount": "{0} pagina's",
+  "libDeleteHistoryText": {
+    "one": "Dit verwijdert {0} pagina uit de geschiedenis van de Apple TV.",
+    "other": "Dit verwijdert {0} pagina's uit de geschiedenis van de Apple TV."
+  },
   "libDeleteSite": "Verwijder alles van {0}",
   "libDeleteSiteText": "Elke pagina van {0} en de subdomeinen ervan verdwijnt uit de geschiedenis van de Apple TV.",
   "libSearchWebsites": "Zoek in websites",
@@ -180,9 +191,10 @@ const nl: Record<Key, string> = {
   "libResetSite": "Herstel website",
   "libResetSiteText": "Elke eigen instelling van {0} gaat terug naar 'Standaard'.",
   "libResetSites": "Herstel websites",
-  "libResetSitesText": "{0}: elke eigen instelling gaat terug naar 'Standaard'.",
-  "libOneSite": "1 website",
-  "libSiteCount": "{0} websites",
+  "libResetSitesText": {
+    "one": "{0} website: elke eigen instelling gaat terug naar 'Standaard'.",
+    "other": "{0} websites: elke eigen instelling gaat terug naar 'Standaard'."
+  },
   "libKindZoom": "Zoomniveau",
   "libKindStrict": "Strikte beveiliging",
   "libKindReferrer": "Referrer",
@@ -225,7 +237,10 @@ const nl: Record<Key, string> = {
   "subAdd": "Voeg ondertiteling toe…",
   "subRemove": "Verwijder",
   "subShow": "Toon deze ondertiteling",
-  "subCues": "{0} ondertitels",
+  "subCues": {
+    "one": "{0} ondertitel",
+    "other": "{0} ondertitels"
+  },
   "subDelay": "Ondertitelvertraging",
   "subEarlier": "Eerder, een halve seconde",
   "subLater": "Later, een halve seconde",
@@ -303,7 +318,10 @@ const nl: Record<Key, string> = {
   "patternAgain": "Voer het patroon opnieuw in",
   "patternWrong": "Verkeerd patroon",
   "patternMismatch": "De patronen kwamen niet overeen. Voer een nieuw patroon in.",
-  "patternProgress": "{0} stappen ingevoerd",
+  "patternProgress": {
+    "one": "{0} stap ingevoerd",
+    "other": "{0} stappen ingevoerd"
+  },
   "patternUp": "Omhoog",
   "patternDown": "Omlaag",
   "patternLeft": "Links",
@@ -396,7 +414,10 @@ const nl: Record<Key, string> = {
   "backupMaking": "De Apple TV bereidt het bestand voor… {0}",
   "backupReady": "Klaar om te bewaren",
   "backupLeftAddOns": "Te groot voor één bestand, weggelaten: {0}",
-  "backupLeftHistory": "Te groot voor één bestand: de oudste {0} pagina's van de geschiedenis zijn weggelaten",
+  "backupLeftHistory": {
+    "one": "Te groot voor één bestand: de oudste pagina van de geschiedenis is weggelaten ({0})",
+    "other": "Te groot voor één bestand: de oudste {0} pagina's van de geschiedenis zijn weggelaten"
+  },
   "backupNothing": "Nog niets",
   "sectionSettings": "Instellingen",
   "sectionBookmarks": "Bladwijzers en favorieten",
@@ -413,7 +434,6 @@ const nl: Record<Key, string> = {
   "partZooms": "Zoomniveaus",
   "partPreferences": "Keuzes in 'Deze website'",
   "partBlockingOff": "Reclameblokkering uit",
-  "partCookieBannersOff": "Cookiebanners met rust gelaten",
   "partTrackingKept": "Trackingparameters behouden",
   "partOn": "Ingeschakeld",
   "partOff": "Uitgeschakeld",
@@ -436,24 +456,75 @@ const nl: Record<Key, string> = {
   "restoreMergeText": "Voegt toe wat ontbreekt en behoudt wat er al is. Instellingen krijgen de waarde uit het bestand.",
   "restoreReplace": "Vervang",
   "restoreReplaceText": "Wist eerst elk gekozen onderdeel en zet daarna de inhoud uit het bestand erin.",
-  "restoreAdds": "Voegt {0} toe",
-  "restoreChanges": "Wijzigt {0}",
-  "restoreRemoves": "Verwijdert {0}",
-  "restoreKeeps": "Behoudt {0} die er al zijn",
-  "restoreReinstall": "{0} add-ons komen terug zonder code: installeer ze opnieuw in Instellingen",
-  "restoreSkipsInvalid": "Slaat {0} over: hier niet geldig",
-  "restoreSkipsFull": "Slaat {0} over: geen ruimte meer",
-  "restoreSkipsDigest": "Slaat {0} over: code komt niet overeen met de controlesom",
-  "restoreSkipsUnknown": "Slaat {0} over: niet in deze versie",
+  "restoreAdds": {
+    "one": "Voegt {0} toe",
+    "other": "Voegt {0} toe"
+  },
+  "restoreChanges": {
+    "one": "Wijzigt {0}",
+    "other": "Wijzigt {0}"
+  },
+  "restoreRemoves": {
+    "one": "Verwijdert {0}",
+    "other": "Verwijdert {0}"
+  },
+  "restoreKeeps": {
+    "one": "Behoudt {0} die er al is",
+    "other": "Behoudt {0} die er al zijn"
+  },
+  "restoreReinstall": {
+    "one": "{0} add-on komt terug zonder code: installeer hem opnieuw in Instellingen",
+    "other": "{0} add-ons komen terug zonder code: installeer ze opnieuw in Instellingen"
+  },
+  "restoreSkipsInvalid": {
+    "one": "Slaat {0} over: hier niet geldig",
+    "other": "Slaat {0} over: hier niet geldig"
+  },
+  "restoreSkipsFull": {
+    "one": "Slaat {0} over: geen ruimte meer",
+    "other": "Slaat {0} over: geen ruimte meer"
+  },
+  "restoreSkipsDigest": {
+    "one": "Slaat {0} over: code komt niet overeen met de controlesom",
+    "other": "Slaat {0} over: code komt niet overeen met de controlesom"
+  },
+  "restoreSkipsUnknown": {
+    "one": "Slaat {0} over: niet in deze versie",
+    "other": "Slaat {0} over: niet in deze versie"
+  },
   "restoreNoChange": "Geen wijziging",
-  "restoreAdded": "{0} toegevoegd",
-  "restoreChanged": "{0} gewijzigd",
-  "restoreRemoved": "{0} verwijderd",
-  "restoreKept": "{0} die er al waren behouden",
-  "restoreSkippedInvalid": "{0} overgeslagen: hier niet geldig",
-  "restoreSkippedFull": "{0} overgeslagen: geen ruimte meer",
-  "restoreSkippedDigest": "{0} overgeslagen: code komt niet overeen met de controlesom",
-  "restoreSkippedUnknown": "{0} overgeslagen: niet in deze versie",
+  "restoreAdded": {
+    "one": "{0} toegevoegd",
+    "other": "{0} toegevoegd"
+  },
+  "restoreChanged": {
+    "one": "{0} gewijzigd",
+    "other": "{0} gewijzigd"
+  },
+  "restoreRemoved": {
+    "one": "{0} verwijderd",
+    "other": "{0} verwijderd"
+  },
+  "restoreKept": {
+    "one": "{0} die er al was behouden",
+    "other": "{0} die er al waren behouden"
+  },
+  "restoreSkippedInvalid": {
+    "one": "{0} overgeslagen: hier niet geldig",
+    "other": "{0} overgeslagen: hier niet geldig"
+  },
+  "restoreSkippedFull": {
+    "one": "{0} overgeslagen: geen ruimte meer",
+    "other": "{0} overgeslagen: geen ruimte meer"
+  },
+  "restoreSkippedDigest": {
+    "one": "{0} overgeslagen: code komt niet overeen met de controlesom",
+    "other": "{0} overgeslagen: code komt niet overeen met de controlesom"
+  },
+  "restoreSkippedUnknown": {
+    "one": "{0} overgeslagen: niet in deze versie",
+    "other": "{0} overgeslagen: niet in deze versie"
+  },
   "restoreButton": "Zet terug",
   "restoreConfirmText": "De Apple TV schrijft de gekozen onderdelen naar {0} en opent het profiel opnieuw. De privétabbladen ervan worden gesloten.",
   "restoreApplying": "Terugzetten op de Apple TV…",
@@ -483,25 +554,30 @@ const nl: Record<Key, string> = {
   "addOnTVWaitingText": "Het installatievenster toont wat dit mag doen. Alleen de afstandsbediening van de Apple TV kan het bevestigen.",
   "addOnInstalled": "{0} geïnstalleerd. Het werkt vanaf de volgende keer dat een pagina laadt.",
   "addOnNothingInstalled": "Er is niets geïnstalleerd.",
-  "addOnEditedText": "Gewijzigd op de telefoon. 'Zoek naar update' vraagt het eerst voordat je wijzigingen worden vervangen.",
+  "addOnEditedText": "Gewijzigd op de telefoon. 'Zoek naar updates' vraagt het eerst voordat je wijzigingen worden vervangen.",
   "addOnBroken": "De bestanden ontbreken of zijn op de Apple TV gewijzigd, dus het werkt niet. Installeer het opnieuw.",
   "addOnInPrivate": "In privétabbladen",
   "addOnBuiltInText": "Het wordt met de app meegeleverd: het kan worden uitgeschakeld, maar niet verwijderd of gewijzigd.",
   "addOnReplaceEdits": "Je wijzigingen vervangen?",
   "addOnReplaceEditsText": "Als de Apple TV een nieuwere versie van {0} vindt, vervangt het installeren daarvan de code die je op de telefoon hebt gewijzigd.",
   "addOnUpdateTo": "Werk bij naar {0}",
-  "addOnCheckUpdate": "Zoek naar update",
+  "addOnCheckUpdate": "Zoek naar updates",
   "addOnDeleteText": "{0} van de Apple TV verwijderen? Wat het heeft opgeslagen, wordt ook verwijderd.",
   "addOnOpenOptions": "Open opties op de Apple TV",
   "addOnOpenPopup": "Open pop-up op de Apple TV",
   "addOnEditText": "Bij het bewaren wordt de header opnieuw gelezen. Als die verandert waar het script werkt, wat het mag gebruiken of wat het mag bereiken, toont de Apple TV eerst het installatievenster.",
   "addOnNewText": "Bij het bewaren toont de Apple TV het installatievenster, zoals bij elk nieuw script.",
   "addOnCode": "Code",
-  "addOnOneLine": "1 regel",
-  "addOnLines": "{0} regels",
+  "addOnLines": {
+    "one": "{0} regel",
+    "other": "{0} regels"
+  },
   "addOnCSSText": "CSS voor {0} en de subdomeinen ervan, in gewone en privétabbladen. Een pagina van de website die op de Apple TV open is, verandert meteen.",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0} bytes. De Apple TV bewaart ongeveer 400 bytes CSS per website.",
+  "addOnCSSSize": {
+    "one": "{0} byte. De Apple TV bewaart ongeveer 400 bytes CSS per website.",
+    "other": "{0} bytes. De Apple TV bewaart ongeveer 400 bytes CSS per website."
+  },
   "addOnHidden": "Verborgen elementen",
   "addOnNoHidden": "Er is niets verborgen op deze website. 'Verberg afleidende onderdelen' in het paginamenu van de Apple TV voegt hier een element toe.",
   "addOnUnhide": "Toon",
@@ -520,8 +596,10 @@ const nl: Record<Key, string> = {
   "addOnSites": "Websitestijlen en verborgen elementen",
   "addOnNoSites": "Geen enkele website heeft CSS of verborgen elementen.",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "1 verborgen element",
-  "addOnHiddenCount": "{0} verborgen elementen",
+  "addOnHiddenCount": {
+    "one": "{0} verborgen element",
+    "other": "{0} verborgen elementen"
+  },
   "addOnCSSFor": "CSS voor {0}",
   "addOnCSSNoSite": "CSS voor de website op de Apple TV",
   "guest-addons": "'Gast' installeert geen add-ons en bewaart geen websitestijlen",
@@ -547,7 +625,10 @@ const nl: Record<Key, string> = {
   "setSearch": "Zoek in instellingen",
   "setTVOnly": "De eigen instellingen van de telefoonbediening, profielen, pincodes en de knoppen 'Wis' en 'Herstel' staan alleen op de Apple TV.",
   "setEngines": "Zoekmachines",
-  "setEngineCount": "{0} zoekmachines",
+  "setEngineCount": {
+    "one": "{0} zoekmachine",
+    "other": "{0} zoekmachines"
+  },
   "setDefault": "Standaard",
   "setMakeDefault": "Maak standaard",
   "setKeywordLine": "Trefwoord: {0}",
@@ -586,14 +667,19 @@ const nl: Record<Key, string> = {
   "libFiltersHint": "Je eigen blokkeer- en verbergregels, en lijsten die via een adres zijn toegevoegd",
   "filtersAbout": "Regels in de syntaxis van de lijsten: ||ads.example^ blokkeert, example.com##.ad verbergt, @@ maakt een uitzondering",
   "filtersBlockingOff": "'Blokkeer reclame en trackers' staat uit op de Apple TV",
-  "filtersLines": "{0} regels",
+  "filtersLines": {
+    "one": "{0} regel",
+    "other": "{0} regels"
+  },
   "filtersBadLine": "Regel {0} kon niet worden gelezen; de eerder bewaarde regels blijven in gebruik",
   "filtersBadLineMore": "Regel {0} en andere konden niet worden gelezen; de eerder bewaarde regels blijven in gebruik",
   "filtersConverting": "De Apple TV converteert de regels…",
   "filtersEmpty": "Nog geen regels",
   "filtersWaiting": "Bewaard; de Apple TV converteert ze zolang 'Mijn filters' aanstaat",
-  "filtersInUse": "{0} regels in gebruik",
-  "filtersInUseOne": "1 regel in gebruik",
+  "filtersInUse": {
+    "one": "{0} regel in gebruik",
+    "other": "{0} regels in gebruik"
+  },
   "filtersLists": "Lijsten toegevoegd via adres",
   "filtersListsAbout": "De Apple TV haalt elke lijst op, ververst die zo vaak als de lijst vraagt en converteert die net als de andere.",
   "filtersNotFetched": "Nog niet opgehaald",
@@ -680,7 +766,10 @@ const nl: Record<Key, string> = {
   "diagLoading": "Logboek van de Apple TV lezen…",
   "diagFailed": "De Apple TV heeft het logboek niet gestuurd.",
   "diagBuild": "De Apple TV gebruikt {0}",
-  "diagLines": "{0} regels",
+  "diagLines": {
+    "one": "{0} regel",
+    "other": "{0} regels"
+  },
   "diagPrivacy": "adressen van andere profielen zijn verborgen",
   "diagReload": "Laad opnieuw",
   "diagSave": "Bewaar als bestand",

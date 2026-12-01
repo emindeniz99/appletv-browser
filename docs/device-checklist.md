@@ -580,7 +580,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     on the TV, save CSS for it from the phone and unhide an element
     hidden with Hide an Element: the page changes at once, without a
     reload. Turn a script off and on, edit it (a code change only), and
-    reload: the TV runs the edited code. Then Check for Update on the
+    reload: the TV runs the edited code. Then Check for Updates on the
     edited script: the phone asks first and the TV's sheet says the edits
     are replaced.
 54. **My Filters' conversion and compile on the TV.** In a private tab,

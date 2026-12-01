@@ -63,7 +63,11 @@ enum UserscriptFetchError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badResponse(let url, let status):
-            String(localized: "\(url.host() ?? url.absoluteString) answered \(status).")
+            String(
+                localized: "\(url.host() ?? url.absoluteString) answered \(status).",
+                comment:
+                    "A userscript download failed: the server, by its host name, answered with this HTTP status, such as 404"
+            )
         case .tooLarge(let url): String(localized: "\(url.lastPathComponent) is larger than 5 MB.")
         case .notText(let url): String(localized: "\(url.lastPathComponent) is not a text file.")
         case .metadata(.noMetadataBlock): String(localized: "This file has no userscript header.")

@@ -152,7 +152,9 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Smart Focus | 스마트 포커스 | ours; Apple keeps "스마트" in names (스마트 스택) |
 | Pointer, Pointer Mode | 포인터, 포인터 모드 | ours, after Apple's "포인터 제어" |
 | Read Aloud | 소리 내어 읽기 | ours |
-| Save for Later | 나중에 보기 | ours, for the action and the list: one English key names both (Share and the sidebar); it reads as both a place and an action. Safari's 읽기 목록 is a different feature |
+| Read Aloud (the Settings section of the voice) | 소리 내어 읽기 | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | 나중에 보기에 추가 | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | 나중에 보기 | ours |
 | Saved for Later | 나중에 보기에 저장됨 | ours |
 | Dark Pages | 다크 페이지 | ours, after Apple's "다크" |
 | Ad Blocking | 광고 차단 | ours |

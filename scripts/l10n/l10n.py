@@ -66,8 +66,8 @@ TABLES = {
         "source": "Packages/BrowserCore/PhonePanel/src/strings.ts",
         "opening": "const en = {",
         "folder": "Packages/BrowserCore/PhonePanel/src/languages",
-        "type": "Record<Key, string>",
-        "imports": "import type { Key } from '../strings';\n\n",
+        "type": "Record<Key, Text>",
+        "imports": "import type { Key, Text } from '../strings';\n\n",
         "about": "The phone remote's panel",
         "english": "`en` in ../strings.ts",
     },
@@ -110,7 +110,7 @@ TIGHT = {
 }
 TIGHT |= {
     ("Localizable", key): (BODY, PAGE_MENU_DISCLOSURE, "a page menu row with a chevron")
-    for key in ["Dark", "Theme", "Pointer Mode", "Website Settings"]
+    for key in ["pageMenu.dark", "Theme", "Pointer Mode", "Website Settings"]
 }
 TIGHT |= {("Localizable", key): (BODY, PAGE_MENU_HALF, "half a page menu row") for key in ["Top", "Bottom"]}
 TIGHT[("Localizable", "Search or enter website")] = (BODY, ADDRESS, "the address field beside the sidebar")
@@ -180,6 +180,9 @@ def catalog_entries(where, doc):
 
 
 JS_STRING = re.compile(r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\"""")
+# A count's forms on one line of the English table: `{ one: '{0} page', other: '{0} pages' }`.
+JS_FORMS = re.compile(r"\{\s*((?:[a-z]+\s*:\s*(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\s*,?\s*)+)\}")
+JS_FORM = re.compile(r"""([a-z]+)\s*:\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")""")
 TABLE_LINE = re.compile(r"""^\s+(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:\s*(.*?),?\s*$""")
 
 
@@ -221,8 +224,29 @@ def english_table(where, text, opening):
         if not match:
             raise Unsupported(f"{where}: cannot read this line of the English table: {line.strip()[:60]}")
         key = match.group(1) or match.group(2) or match.group(3)
-        rows.append((key, js_string(match.group(4), where, key), comment))
+        rows.append((key, js_value(match.group(4), where, key), comment))
     return rows
+
+
+def js_value(literal, where, key):
+    """One quoted string, or a count's forms ({"plural": {case: text}}) written on its line."""
+    forms = JS_FORMS.fullmatch(literal)
+    if not forms:
+        return js_string(literal, where, key)
+    cases_ = {case: js_string(text, where, key) for case, text in JS_FORM.findall(forms.group(1))}
+    if set(cases_) != PLURALS["en"]:
+        raise Unsupported(f"{where}: {key} has the forms {sorted(cases_)}; English needs exactly one and other")
+    return {"plural": cases_}
+
+
+def from_table(value):
+    """A table's value as the catalogs hold it: a count's forms become {"plural": forms}."""
+    return {"plural": value} if isinstance(value, dict) else value
+
+
+def to_table(value):
+    """The reverse of from_table: what a table file holds."""
+    return value["plural"] if isinstance(value, dict) else value
 
 
 def translation_file(path):
@@ -244,7 +268,7 @@ def table_entries(root, where):
         values = {"en": english}
         for lang, table in others.items():
             if key in table:
-                values[lang] = table[key]
+                values[lang] = from_table(table[key])
         entry = {"where": where, "key": key, "values": values, "done": {lang: True for lang in values}}
         if comment:
             entry["comment"] = comment
@@ -444,6 +468,7 @@ def validate_sources(root):
     errors += width_findings([(entry, lang, entry["values"].get(lang)) for entry in entries
                               for lang in ["en"] + languages])
     return errors, warnings
+
 
 
 def validate_file(root, path):
@@ -669,7 +694,7 @@ def merge(root, lang):
         for key, _, _ in rows:
             value = answers.get(entry_id(where, key))
             if value is not None:
-                table[key] = value
+                table[key] = to_table(value)
                 written[where] = written.get(where, 0) + 1
         ordered = {key: table[key] for key, _, _ in rows if key in table}
         folder.mkdir(exist_ok=True)

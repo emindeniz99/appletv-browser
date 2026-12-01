@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Button, GridList, GridListItem } from 'react-aria-components';
 import { ChevronRight, ListChecks, RotateCcw } from 'lucide-react';
-import { counted, fold, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
+import { fold, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
 import { loadWebsites, useLibrary, useList, type WebsiteSetting } from './libraryData';
 import { send } from './store';
 import { known, t, type Key } from './strings';
@@ -95,7 +95,7 @@ export function WebsitesPage({ detail, openDetail }: PageProps) {
         <SelectBar count={sites.length} total={shown.length} onAll={() => setSelected(new Set(shown.map((website) => website.site)))}
           onNone={() => setSelected(new Set())} onDone={() => { setSelecting(false); setSelected(new Set()); }}>
           <Button className="btn danger" id="libResetSelected" isDisabled={!sites.length} onPress={() => setAsk({
-            title: t('libResetSites'), text: t('libResetSitesText', counted(sites.length, 'libOneSite', 'libSiteCount')),
+            title: t('libResetSites'), text: t('libResetSitesText', sites.length),
             run: () => {
               // At most 200 sites a command, as the TV keeps at most 200 in a list.
               for (let at = 0; at < sites.length; at += 200) send({ t: 'web', op: 'reset', sites: sites.slice(at, at + 200) });

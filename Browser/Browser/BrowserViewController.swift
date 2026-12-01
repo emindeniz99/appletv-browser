@@ -5025,7 +5025,10 @@ final class BrowserViewController: UIViewController {
             let result = ClearOverlays.Result(
                 json: await tab.evaluatePointer(ClearOverlays.script, fallback: .client))
             guard let result else {
-                toast.show(String(localized: "This page can't be cleared"))
+                toast.show(
+                    String(
+                        localized: "This page can't be cleared",
+                        comment: "Clear Overlays could not run on this page, so nothing was removed"))
                 return
             }
             Diagnostics.log(
@@ -5063,7 +5066,7 @@ final class BrowserViewController: UIViewController {
         if mode != .normal { setMode(.normal, announce: false) }
         isPicking = true
         toast.show(
-            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."))
+            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Back to stop."))
         updateHover()
     }
 

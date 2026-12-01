@@ -150,10 +150,13 @@ the loader.
 | Smart Focus | Смарт-фокус | ours, after Apple's "смарт-поиск" (Smart Search field) |
 | Pointer | Указатель | ours, Apple's word for a pointer on macOS |
 | Read Aloud | Читать вслух | ours |
-| Save for Later | На потом | ours, for the action and the list: one English key names both (Share and the sidebar). In a sentence it is quoted: «На потом» |
+| Read Aloud (the Settings section of the voice) | Чтение вслух | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Сохранить на потом | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | На потом | ours |
 | Saved for Later | Сохранено на потом | ours |
 | Dark Pages | Темные страницы | ours |
-| Dark (page menu row; Reader theme) | Темная | ours; one key names the page menu's row for this page and the Reader theme, and both nouns (страница, тема) are feminine |
+| Dark (the page menu row, `pageMenu.dark`) | Темные страницы | ours, as Settings' Dark Pages; its own key since 2026-12-02 |
+| Dark, Light (Reader themes) | Темная, Светлая | ours; they agree with тема |
 | Theme; Light, Sepia, Gray, Dark | Тема; Светлая, Сепия, Серая, Темная | Тема is Apple's; values agree with it |
 | Ad Blocking | Блокировка рекламы | ours |
 | Block Ads and Trackers | Блокировать рекламу и трекеры | ours |

@@ -29,7 +29,7 @@ import Testing
     }
 
     /// Each other language's keys, from `languages/<lang>.ts`: one JSON object from the `const` line
-    /// to the last `};` (scripts/l10n/l10n.py writes them).
+    /// to the last `};` (scripts/l10n/l10n.py writes them). A value is a string or a count's forms.
     private static func otherLanguages() throws -> [String: Set<String>] {
         let folder = source.appending(path: "languages")
         var tables: [String: Set<String>] = [:]
@@ -40,7 +40,7 @@ import Testing
             let start = try #require(text.range(of: "= {", range: declaration.upperBound..<text.endIndex))
             let end = try #require(text.range(of: "};", options: .backwards))
             let json = Data(text[text.index(before: start.upperBound)..<text.index(after: end.lowerBound)].utf8)
-            let table = try #require(try JSONSerialization.jsonObject(with: json) as? [String: String])
+            let table = try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])
             tables[String(name.dropLast(3))] = Set(table.keys)
         }
         return tables

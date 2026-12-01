@@ -2,10 +2,13 @@
 // languages/<lang>.ts (with the app's own terms: "Bu Site", "Özel sekme", "Telefon Kumandası"),
 // which scripts/l10n/l10n.py merge writes (docs/localization.md). Each must have every key of `en`
 // (the type says so), and PanelStringsTests checks that each of This Site's settings and the word
-// values the TV sends are here. The phone's language picks the table.
+// values the TV sends are here. The phone's language picks the table. A count's forms sit on one
+// line, `key: { one: '{0} page', other: '{0} pages' },`: l10n.py and PanelStringsTests read the
+// table a line at a time, and `t` picks the form for the number.
 
 import { pickLanguage } from '../../Loader/src/language';
 import translations from './languages';
+import { formFor, type Text } from './plural';
 
 const en = {
   // Connection and the status pill
@@ -20,7 +23,7 @@ const en = {
   notProtected: 'Not protected against others on this network.',
   homeNetwork: 'Home network',
   protectedConnection: 'Protected connection',
-  homeNetworkText: "The TV's own page over your Wi-Fi. Others on this network cannot read it, but someone who can change traffic on it could.",
+  homeNetworkText: "The TV's own page over your Wi-Fi. Others on this network cannot read it, but someone who can change traffic on it could read it.",
   protectedText: "Pinned to this TV's certificate. Safe on a hotel, office or dorm network.",
   whichNetwork: 'Which network?',
   whichNetworkText: 'The TV decides, in Settings > Phone Remote > This Network. Home (private network) needs no internet and is faster; Shared or public network protects you on networks you don’t own.',
@@ -107,7 +110,7 @@ const en = {
   importAdd: 'Add {0}',
   importNothing: 'Nothing new to add',
   exportWaiting: 'Preparing the file…',
-  exportReady: '{0} bookmarks, ready to save',
+  exportReady: { one: '{0} bookmark, ready to save', other: '{0} bookmarks, ready to save' },
   exportSave: 'Save File',
   // The Library (docs/remote.md, The Library on the phone)
   library: 'Library',
@@ -126,7 +129,7 @@ const en = {
   libMarkUnread: 'Mark as Unread',
   libNoSaved: 'Choose Save for Later in Share on the TV to keep a page here.',
   libAllRead: 'You have read every page you saved.',
-  libDeleteSavedText: '{0} will leave Save for Later.',
+  libDeleteSavedText: { one: '{0} page will leave Save for Later.', other: '{0} pages will leave Save for Later.' },
   libWebsites: 'Websites',
   libWebsitesHint: 'Sites with settings of their own',
   libGuest: 'Guest keeps no bookmarks, history or website settings. Switch to a profile to manage them.',
@@ -134,7 +137,7 @@ const en = {
   libClearSearch: 'Clear Search',
   libMore: '{0}: More',
   libSelect: 'Select',
-  libSelected: '{0} selected',
+  libSelected: { one: '{0} selected', other: '{0} selected' },
   libSelectAll: 'Select All',
   libSelectNone: 'Deselect All',
   libDelete: 'Delete',
@@ -160,9 +163,7 @@ const en = {
   libDeleteAll: 'Delete All',
   libDeleteAllFavoritesText: 'Every favorite is deleted from the TV, with its bookmark. This cannot be undone.',
   libDeleteAllText: 'Every bookmark of this profile is deleted from the TV, favorites included. This cannot be undone.',
-  libDeleteText: '{0} will be deleted from the TV, favorites included.',
-  libOneBookmark: '1 bookmark',
-  libBookmarkCount: '{0} bookmarks',
+  libDeleteText: { one: '{0} bookmark will be deleted from the TV, favorites included.', other: '{0} bookmarks will be deleted from the TV, favorites included.' },
   libSearchHistory: 'Search history',
   libNoHistory: 'Pages you visit in normal tabs appear here. Private tabs leave nothing.',
   libToday: 'Today',
@@ -181,9 +182,7 @@ const en = {
   libClearTodayText: 'The pages visited today leave the TV’s history, with where their videos stopped.',
   libClearYesterdayText: 'The pages visited today and yesterday leave the TV’s history, with where their videos stopped.',
   libClearAllText: 'As Clear History on the TV: all of history, Continue Watching, Recently Closed, the tabs’ Back lists and every website’s own settings.',
-  libDeleteHistoryText: '{0} will leave the TV’s history.',
-  libOnePage: '1 page',
-  libPageCount: '{0} pages',
+  libDeleteHistoryText: { one: '{0} page will leave the TV’s history.', other: '{0} pages will leave the TV’s history.' },
   libDeleteSite: 'Delete All from {0}',
   libDeleteSiteText: 'Every page of {0} and its subdomains leaves the TV’s history.',
   libSearchWebsites: 'Search websites',
@@ -194,9 +193,7 @@ const en = {
   libResetSite: 'Reset Site',
   libResetSiteText: 'Every setting {0} has of its own goes back to Default.',
   libResetSites: 'Reset Sites',
-  libResetSitesText: '{0}: every setting of their own goes back to Default.',
-  libOneSite: '1 site',
-  libSiteCount: '{0} sites',
+  libResetSitesText: { one: '{0} site: every setting of its own goes back to Default.', other: '{0} sites: every setting of their own goes back to Default.' },
   libKindZoom: 'Page Zoom',
   libKindStrict: 'Strict Security',
   libKindReferrer: 'Referrer',
@@ -236,13 +233,13 @@ const en = {
   forward10: 'Forward 10 seconds',
   playPause: 'Play or pause',
   holdForMenu: 'Hold for the toolbar',
-  holdMenuHint: "Hold play/pause to show the TV's toolbar while it keeps playing.",
+  holdMenuHint: "Hold Play/Pause to show the TV's toolbar while it keeps playing.",
   // Subtitles from the phone (Media)
   subTitle: 'Subtitles',
   subAdd: 'Add Subtitles…',
   subRemove: 'Remove',
   subShow: 'Show these subtitles',
-  subCues: '{0} cues',
+  subCues: { one: '{0} cue', other: '{0} cues' },
   subDelay: 'Subtitle Delay',
   subEarlier: 'Earlier, half a second',
   subLater: 'Later, half a second',
@@ -272,7 +269,7 @@ const en = {
   autoplay: 'Autoplay',
   popups: 'Pop-ups',
   javaScript: 'JavaScript',
-  blocking: 'Block Ads and Trackers',
+  blocking: 'Block Ads & Trackers',
   cookieBanners: 'Answer Cookie Banners',
   trackingParameters: 'Remove Tracking Parameters',
   minimumFontSize: 'Minimum Font Size',
@@ -322,7 +319,7 @@ const en = {
   patternAgain: 'Enter the pattern again',
   patternWrong: 'Wrong pattern',
   patternMismatch: "The patterns didn't match. Enter a new pattern.",
-  patternProgress: '{0} steps entered',
+  patternProgress: { one: '{0} step entered', other: '{0} steps entered' },
   patternUp: 'Up',
   patternDown: 'Down',
   patternLeft: 'Left',
@@ -418,7 +415,7 @@ const en = {
   backupMaking: 'The TV is preparing the file… {0}',
   backupReady: 'Ready to save',
   backupLeftAddOns: 'Too large for one file, left out: {0}',
-  backupLeftHistory: 'Too large for one file: the oldest {0} pages of history were left out',
+  backupLeftHistory: { one: 'Too large for one file: the oldest {0} page of history was left out', other: 'Too large for one file: the oldest {0} pages of history were left out' },
   backupNothing: 'Nothing yet',
   sectionSettings: 'Settings',
   sectionBookmarks: 'Bookmarks & Favorites',
@@ -435,7 +432,6 @@ const en = {
   partZooms: 'Page zooms',
   partPreferences: 'This Site choices',
   partBlockingOff: 'Ad blocking off',
-  partCookieBannersOff: 'Cookie banners left alone',
   partTrackingKept: 'Tracking parameters kept',
   partOn: 'Turned on',
   partOff: 'Turned off',
@@ -458,24 +454,24 @@ const en = {
   restoreMergeText: 'Adds what is missing and keeps what is here. Settings take the file’s value.',
   restoreReplace: 'Replace',
   restoreReplaceText: 'Clears each chosen section first, then puts the file’s in.',
-  restoreAdds: 'Adds {0}',
-  restoreChanges: 'Changes {0}',
-  restoreRemoves: 'Removes {0}',
-  restoreKeeps: 'Keeps {0} already here',
-  restoreReinstall: '{0} add-ons come back without their code: reinstall them in Settings',
-  restoreSkipsInvalid: 'Skips {0}: not valid here',
-  restoreSkipsFull: 'Skips {0}: no room left',
-  restoreSkipsDigest: 'Skips {0}: code that does not match its digest',
-  restoreSkipsUnknown: 'Skips {0}: not in this version',
+  restoreAdds: { one: 'Adds {0}', other: 'Adds {0}' },
+  restoreChanges: { one: 'Changes {0}', other: 'Changes {0}' },
+  restoreRemoves: { one: 'Removes {0}', other: 'Removes {0}' },
+  restoreKeeps: { one: 'Keeps {0} already here', other: 'Keeps {0} already here' },
+  restoreReinstall: { one: '{0} add-on comes back without its code: reinstall it in Settings', other: '{0} add-ons come back without their code: reinstall them in Settings' },
+  restoreSkipsInvalid: { one: 'Skips {0}: not valid here', other: 'Skips {0}: not valid here' },
+  restoreSkipsFull: { one: 'Skips {0}: no room left', other: 'Skips {0}: no room left' },
+  restoreSkipsDigest: { one: 'Skips {0}: code that does not match its digest', other: 'Skips {0}: code that does not match its digest' },
+  restoreSkipsUnknown: { one: 'Skips {0}: not in this version', other: 'Skips {0}: not in this version' },
   restoreNoChange: 'No change',
-  restoreAdded: 'Added {0}',
-  restoreChanged: 'Changed {0}',
-  restoreRemoved: 'Removed {0}',
-  restoreKept: 'Kept {0} already here',
-  restoreSkippedInvalid: 'Skipped {0}: not valid here',
-  restoreSkippedFull: 'Skipped {0}: no room left',
-  restoreSkippedDigest: 'Skipped {0}: code that does not match its digest',
-  restoreSkippedUnknown: 'Skipped {0}: not in this version',
+  restoreAdded: { one: 'Added {0}', other: 'Added {0}' },
+  restoreChanged: { one: 'Changed {0}', other: 'Changed {0}' },
+  restoreRemoved: { one: 'Removed {0}', other: 'Removed {0}' },
+  restoreKept: { one: 'Kept {0} already here', other: 'Kept {0} already here' },
+  restoreSkippedInvalid: { one: 'Skipped {0}: not valid here', other: 'Skipped {0}: not valid here' },
+  restoreSkippedFull: { one: 'Skipped {0}: no room left', other: 'Skipped {0}: no room left' },
+  restoreSkippedDigest: { one: 'Skipped {0}: code that does not match its digest', other: 'Skipped {0}: code that does not match its digest' },
+  restoreSkippedUnknown: { one: 'Skipped {0}: not in this version', other: 'Skipped {0}: not in this version' },
   restoreButton: 'Restore',
   restoreConfirmText: 'The TV writes the chosen sections into {0} and opens it again. Its private tabs close.',
   restoreApplying: 'Restoring on the TV…',
@@ -506,25 +502,24 @@ const en = {
   addOnTVWaitingText: 'Its install sheet shows what this may do. Only the TV’s remote can confirm it.',
   addOnInstalled: 'Installed {0}. It runs from the next page load.',
   addOnNothingInstalled: 'Nothing was installed.',
-  addOnEditedText: 'Edited on the phone. Check for Update asks before it replaces your edits.',
+  addOnEditedText: 'Edited on the phone. Check for Updates asks before it replaces your edits.',
   addOnBroken: 'Its files are missing or changed on the TV, so it does not run. Install it again.',
   addOnInPrivate: 'In Private Tabs',
   addOnBuiltInText: 'It comes with the app: it can be turned off, not deleted or edited.',
   addOnReplaceEdits: 'Replace Your Edits?',
   addOnReplaceEditsText: 'If the TV finds a newer version of {0}, installing it replaces the code you edited on the phone.',
   addOnUpdateTo: 'Update to {0}',
-  addOnCheckUpdate: 'Check for Update',
+  addOnCheckUpdate: 'Check for Updates',
   addOnDeleteText: 'Delete {0} from the TV? What it stored is deleted too.',
   addOnOpenOptions: 'Open Options on the TV',
   addOnOpenPopup: 'Open Popup on the TV',
   addOnEditText: 'Saving reads the header again. If it changes where the script runs, what it may use or what it may reach, the TV shows its install sheet first.',
   addOnNewText: 'Saving shows the TV’s install sheet, as for any new script.',
   addOnCode: 'Code',
-  addOnOneLine: '1 line',
-  addOnLines: '{0} lines',
+  addOnLines: { one: '{0} line', other: '{0} lines' },
   addOnCSSText: 'CSS for {0} and its subdomains, in normal and private tabs. A page of the site open on the TV changes at once.',
   addOnCSS: 'CSS',
-  addOnCSSSize: '{0} bytes. The TV keeps about 400 bytes of CSS a site.',
+  addOnCSSSize: { one: '{0} byte. The TV keeps about 400 bytes of CSS a site.', other: '{0} bytes. The TV keeps about 400 bytes of CSS a site.' },
   addOnHidden: 'Hidden Elements',
   addOnNoHidden: 'Nothing is hidden on this site. Hide Distracting Items in the TV’s page menu adds an element here.',
   addOnUnhide: 'Unhide',
@@ -543,8 +538,7 @@ const en = {
   addOnSites: 'Site Styles and Hidden Elements',
   addOnNoSites: 'No site has CSS or hidden elements.',
   addOnHasCSS: 'CSS',
-  addOnOneHidden: '1 hidden element',
-  addOnHiddenCount: '{0} hidden elements',
+  addOnHiddenCount: { one: '{0} hidden element', other: '{0} hidden elements' },
   addOnCSSFor: 'CSS for {0}',
   addOnCSSNoSite: 'CSS for the TV’s Site',
   'guest-addons': 'Guest installs no add-ons and keeps no site styles',
@@ -571,7 +565,7 @@ const en = {
   setSearch: 'Search Settings',
   setTVOnly: 'The phone remote’s own settings, profiles, PINs and the Clear and Reset buttons are on the TV only.',
   setEngines: 'Search Engines',
-  setEngineCount: '{0} engines',
+  setEngineCount: { one: '{0} engine', other: '{0} engines' },
   setDefault: 'Default',
   setMakeDefault: 'Make Default',
   setKeywordLine: 'Keyword: {0}',
@@ -611,14 +605,13 @@ const en = {
   libFiltersHint: 'Your own block and hide rules, and lists added by address',
   filtersAbout: 'Rules in the lists’ syntax: ||ads.example^ blocks, example.com##.ad hides, @@ makes an exception',
   filtersBlockingOff: 'Block Ads & Trackers is off on the TV',
-  filtersLines: '{0} lines',
+  filtersLines: { one: '{0} line', other: '{0} lines' },
   filtersBadLine: 'Line {0} could not be read; the rules saved before stay in use',
   filtersBadLineMore: 'Line {0} and others could not be read; the rules saved before stay in use',
   filtersConverting: 'The TV is converting the rules…',
   filtersEmpty: 'No rules yet',
   filtersWaiting: 'Saved; the TV converts them while My Filters is on',
-  filtersInUse: '{0} rules in use',
-  filtersInUseOne: '1 rule in use',
+  filtersInUse: { one: '{0} rule in use', other: '{0} rules in use' },
   filtersLists: 'Lists Added by Address',
   filtersListsAbout: 'The TV fetches each list, refreshes it as often as the list asks, and converts it like the others.',
   filtersNotFetched: 'Not fetched yet',
@@ -708,7 +701,7 @@ const en = {
   diagLoading: 'Reading the TV’s log…',
   diagFailed: 'The TV did not send its log.',
   diagBuild: 'The TV runs {0}',
-  diagLines: '{0} lines',
+  diagLines: { one: '{0} line', other: '{0} lines' },
   diagPrivacy: 'other profiles’ addresses are hidden',
   diagReload: 'Reload',
   diagSave: 'Save as File',
@@ -739,17 +732,20 @@ const en = {
 };
 
 export type Key = keyof typeof en;
+export type { Text };
 
 
-const tables: Record<string, Record<Key, string>> = { en, ...translations };
+const tables: Record<string, Record<Key, Text>> = { en, ...translations };
 /** The phone's language among the tables' (`pickLanguage`, shared with the loader). */
 export const lang = pickLanguage(navigator.language || 'en', Object.keys(tables));
-const table: Record<Key, string> = tables[lang] ?? en;
+const table: Record<Key, Text> = tables[lang] ?? en;
+const plural = new Intl.PluralRules(lang);
 
-/** The string for `key` in the phone's language; `{0}` takes `arg`. */
-export function t(key: Key, arg?: string): string {
-  const text = table[key] ?? en[key] ?? key;
-  return arg === undefined ? text : text.replace('{0}', arg);
+/** The string for `key` in the phone's language; `{0}` takes `arg`. A count's forms take the one
+ *  its number needs ("1 page", "3 pages"; Russian "3 страницы", "5 страниц"). */
+export function t(key: Key, arg?: string | number): string {
+  const text = formFor(table[key] ?? en[key] ?? key, Number(arg), plural);
+  return arg === undefined ? text : text.replace('{0}', String(arg));
 }
 
 /** A key that comes from the TV (a notice code, a setting or one of its values), if the panel has it. */

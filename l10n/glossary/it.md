@@ -146,7 +146,9 @@ the loader.
 | Safe Area | Area sicura | ours |
 | userscript, in a sentence | lo userscript, gli userscript | ours |
 | Read Aloud | Leggi ad alta voce | ours |
-| Save for Later | Per dopo | ours, for the action and the list: one English key names both (Share and the sidebar), as German's "Für später". Safari's Elenco lettura is a different feature |
+| Read Aloud (the Settings section of the voice) | Lettura ad alta voce | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Salva per dopo | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Per dopo | ours |
 | Saved for Later | Salvato per dopo | ours |
 | Dark Pages | Pagine scure | ours |
 | Ad Blocking | Blocco pubblicità | ours |

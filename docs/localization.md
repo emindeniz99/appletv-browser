@@ -139,6 +139,28 @@ wrap.
 3. `mise run loader` if the panel or the loader changed, then
    `mise run lint`.
 
+## Counts
+
+A string with a number in it varies by plural, in the catalogs and in the
+panel, even where English says the same for one and many ("%lld blocked"):
+French, Spanish, Italian and Portuguese make the participle agree, and
+Russian has one form for 2 to 4 and another for 5 on.
+
+- In a catalog, English gets one and other (Vary by Plural in Xcode), and
+  each language its CLDR cases (`PLURALS`).
+- In the panel's `en`, a count sits on one line,
+  `key: { one: '{0} page', other: '{0} pages' },`, and takes the number:
+  `t(key, count)`. `plural.ts` picks the form with `Intl.PluralRules`. The
+  language tables hold the same object.
+- The number goes into the sentence that counts it: "{0} pages will leave
+  Save for Later". A counted phrase ("3 pages") dropped into another
+  sentence cannot agree with it.
+- One key per role. Where one English word has two roles that a language
+  names differently, each role has its own key and a comment: the command
+  Save for Later and the list (`savedPages.title`), Dark in the page menu
+  (`pageMenu.dark`) and the Reader theme, Read Aloud the command and the
+  Settings section, the Userscripts and Extensions rows' "%lld On".
+
 ## A new language
 
 1. Add its plural rule and name to `PLURALS` and `NAMES` in

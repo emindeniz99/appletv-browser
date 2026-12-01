@@ -30,7 +30,7 @@ export function SubtitlesCard() {
         <>
           <div className="row between">
             <span className="ellipsis" id="subName">{file.name || t('subTitle')}</span>
-            <span className="small muted nowrap" id="subCues">{t('subCues', String(file.cues))}</span>
+            <span className="small muted nowrap" id="subCues">{t('subCues', file.cues)}</span>
           </div>
           <Switch className="setting switch" id="subShow" isSelected={file.on} onChange={showSubtitles}>
             <span className="grow main">{t('subShow')}</span>
@@ -71,7 +71,7 @@ export function SubtitlesCard() {
               <progress max={sending.total || 1} value={sending.sent} />
             </>
           )}
-          {sending.phase === 'added' && <span>{t('subAdded', sending.name)} · {t('subCues', String(sending.cues))}</span>}
+          {sending.phase === 'added' && <span>{t('subAdded', sending.name)} · {t('subCues', sending.cues)}</span>}
           {sending.phase === 'failed' && <span>{known(sending.code) ? t(sending.code) : sending.code}</span>}
           {sending.phase !== 'sending' && (
             <Button className="btn plain small" id="subStatusClose" onPress={closeSubtitling}>{t('close')}</Button>

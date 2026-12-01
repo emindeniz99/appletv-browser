@@ -173,7 +173,9 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
         }
         view.addSubview(cursor)
         let hint = UILabel()
-        hint.text = String(localized: "Menu closes")
+        hint.text = String(
+            localized: "Back closes", comment: "The hint on an extension's own page: the remote's Back button closes it"
+        )
         hint.font = .preferredFont(forTextStyle: .caption2)
         hint.textColor = Theme.uiColor(.secondary)
         hint.tag = 1

@@ -239,7 +239,15 @@ struct UserscriptInstallView: View {
                         ? String(localized: "Top page only") : String(localized: "Page and its frames")
                 )
                 .infoRow()
-                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on")).infoRow()
+                LabeledContent(
+                    "Private Tabs",
+                    value: String(
+                        localized: "Off until you turn them on",
+                        comment:
+                            "An add-on's Private Tabs row: it does not run in private tabs until you turn that on in its settings"
+                    )
+                )
+                .infoRow()
             } header: {
                 FormNote {
                     Text("Runs On")

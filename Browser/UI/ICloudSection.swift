@@ -136,7 +136,7 @@ extension ICloudUnit {
         case .website: String(localized: "Website Settings")
         case .addOns: String(localized: "Add-ons", comment: "A profile's unit in iCloud")
         case .bookmarks: String(localized: "Bookmarks")
-        case .savedPages: String(localized: "Save for Later")
+        case .savedPages: SavedPagesWords.name
         }
     }
 }

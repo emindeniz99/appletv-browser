@@ -197,12 +197,19 @@ private struct EngineEditView: View {
                     } else {
                         FormTextField("Name", text: $name)
                             .accessibilityIdentifier("searchEngines.name")
-                        FormTextField(String(localized: "Address with \(SearchTemplate.placeholder)"), text: $template)
-                            .keyboardType(.URL)
-                            .textContentType(.URL)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .accessibilityIdentifier("searchEngines.address")
+                        FormTextField(
+                            String(
+                                localized: "Address with \(SearchTemplate.placeholder)",
+                                comment:
+                                    "A search engine's address field: its address, with this placeholder where the search words go"
+                            ),
+                            text: $template
+                        )
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("searchEngines.address")
                     }
                     FormTextField("Keyword (optional)", text: $keyword)
                         .autocorrectionDisabled()

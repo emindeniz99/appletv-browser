@@ -1,8 +1,8 @@
 // The phone remote's panel in Japanese; English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const ja: Record<Key, string> = {
+const ja: Record<Key, Text> = {
   "connecting": "Apple TVに接続中…",
   "connected": "Apple TVに接続済み",
   "offline": "Apple TVに接続されていません。再試行中…",
@@ -94,7 +94,9 @@ const ja: Record<Key, string> = {
   "importAdd": "{0}件を追加",
   "importNothing": "追加する新しい項目はありません",
   "exportWaiting": "ファイルを準備中…",
-  "exportReady": "{0}件のブックマークを保存できます",
+  "exportReady": {
+    "other": "{0}件のブックマークを保存できます"
+  },
   "exportSave": "ファイルを保存",
   "library": "ライブラリ",
   "libFavoritesHint": "Apple TVのスタートページに表示",
@@ -112,7 +114,9 @@ const ja: Record<Key, string> = {
   "libMarkUnread": "未読にする",
   "libNoSaved": "ページをここに残すには、Apple TVの“共有”で“あとで見る”を選択してください。",
   "libAllRead": "保存したページはすべて既読です。",
-  "libDeleteSavedText": "{0}は“あとで見る”から削除されます。",
+  "libDeleteSavedText": {
+    "other": "{0}ページが“あとで見る”から削除されます。"
+  },
   "libWebsites": "ウェブサイト",
   "libWebsitesHint": "独自の設定があるサイト",
   "libGuest": "ゲストでは、ブックマーク、履歴、ウェブサイトの設定は保存されません。管理するにはプロフィールを切り替えてください。",
@@ -120,7 +124,9 @@ const ja: Record<Key, string> = {
   "libClearSearch": "検索を消去",
   "libMore": "{0}: その他",
   "libSelect": "選択",
-  "libSelected": "{0}件を選択中",
+  "libSelected": {
+    "other": "{0}件を選択中"
+  },
   "libSelectAll": "すべてを選択",
   "libSelectNone": "すべての選択を解除",
   "libDelete": "削除",
@@ -146,9 +152,9 @@ const ja: Record<Key, string> = {
   "libDeleteAll": "すべて削除",
   "libDeleteAllFavoritesText": "すべてのお気に入りが、ブックマークと一緒にApple TVから削除されます。この操作は取り消せません。",
   "libDeleteAllText": "このプロフィールのすべてのブックマークが、お気に入りも含めてApple TVから削除されます。この操作は取り消せません。",
-  "libDeleteText": "{0}が、お気に入りも含めてApple TVから削除されます。",
-  "libOneBookmark": "1件のブックマーク",
-  "libBookmarkCount": "{0}件のブックマーク",
+  "libDeleteText": {
+    "other": "{0}件のブックマークが、お気に入りも含めてApple TVから削除されます。"
+  },
   "libSearchHistory": "履歴を検索",
   "libNoHistory": "通常のタブで閲覧したページがここに表示されます。プライベートタブの履歴は残りません。",
   "libToday": "今日",
@@ -167,9 +173,9 @@ const ja: Record<Key, string> = {
   "libClearTodayText": "今日閲覧したページが、ビデオの再生位置と一緒にApple TVの履歴から削除されます。",
   "libClearYesterdayText": "今日と昨日に閲覧したページが、ビデオの再生位置と一緒にApple TVの履歴から削除されます。",
   "libClearAllText": "Apple TVの“履歴を消去”と同じく、すべての履歴、“続きを観る”、“最近閉じたタブ”、タブの“戻る”リスト、各ウェブサイト独自の設定を消去します。",
-  "libDeleteHistoryText": "{0}がApple TVの履歴から削除されます。",
-  "libOnePage": "1ページ",
-  "libPageCount": "{0}ページ",
+  "libDeleteHistoryText": {
+    "other": "{0}ページがApple TVの履歴から削除されます。"
+  },
   "libDeleteSite": "{0}のページをすべて削除",
   "libDeleteSiteText": "{0}とそのサブドメインのすべてのページがApple TVの履歴から削除されます。",
   "libSearchWebsites": "ウェブサイトを検索",
@@ -180,9 +186,9 @@ const ja: Record<Key, string> = {
   "libResetSite": "サイトをリセット",
   "libResetSiteText": "{0}独自の設定がすべて“デフォルト”に戻ります。",
   "libResetSites": "選択したサイトをリセット",
-  "libResetSitesText": "{0}: 独自の設定がすべて“デフォルト”に戻ります。",
-  "libOneSite": "1サイト",
-  "libSiteCount": "{0}サイト",
+  "libResetSitesText": {
+    "other": "{0}サイト: 独自の設定がすべて“デフォルト”に戻ります。"
+  },
   "libKindZoom": "ページの拡大/縮小",
   "libKindStrict": "厳格なセキュリティ",
   "libKindReferrer": "リファラ",
@@ -225,7 +231,9 @@ const ja: Record<Key, string> = {
   "subAdd": "字幕を追加…",
   "subRemove": "削除",
   "subShow": "この字幕を表示",
-  "subCues": "{0}件の字幕",
+  "subCues": {
+    "other": "{0}件の字幕"
+  },
   "subDelay": "字幕の遅延",
   "subEarlier": "0.5秒早める",
   "subLater": "0.5秒遅らせる",
@@ -303,7 +311,9 @@ const ja: Record<Key, string> = {
   "patternAgain": "もう一度パターンを入力してください",
   "patternWrong": "パターンが違います",
   "patternMismatch": "パターンが一致しませんでした。新しいパターンを入力してください。",
-  "patternProgress": "{0}ステップを入力済み",
+  "patternProgress": {
+    "other": "{0}ステップを入力済み"
+  },
   "patternUp": "上",
   "patternDown": "下",
   "patternLeft": "左",
@@ -396,7 +406,9 @@ const ja: Record<Key, string> = {
   "backupMaking": "Apple TVがファイルを準備中… {0}",
   "backupReady": "保存できます",
   "backupLeftAddOns": "1つのファイルに収まらないため除外: {0}",
-  "backupLeftHistory": "1つのファイルに収まらないため、履歴の古いページ{0}件を除外しました",
+  "backupLeftHistory": {
+    "other": "1つのファイルに収まらないため、履歴の古いページ{0}件を除外しました"
+  },
   "backupNothing": "まだありません",
   "sectionSettings": "設定",
   "sectionBookmarks": "ブックマークとお気に入り",
@@ -413,7 +425,6 @@ const ja: Record<Key, string> = {
   "partZooms": "ページの拡大/縮小",
   "partPreferences": "“このサイト”の選択",
   "partBlockingOff": "広告ブロック: オフ",
-  "partCookieBannersOff": "Cookieバナーに応答しない",
   "partTrackingKept": "トラッキングパラメータを保持",
   "partOn": "オンにしたもの",
   "partOff": "オフにしたもの",
@@ -436,24 +447,58 @@ const ja: Record<Key, string> = {
   "restoreMergeText": "足りないものを追加し、現在の内容は残します。設定はファイルの値になります。",
   "restoreReplace": "置き換え",
   "restoreReplaceText": "選択した各項目を先に消去してから、ファイルの内容を入れます。",
-  "restoreAdds": "{0}件を追加",
-  "restoreChanges": "{0}件を変更",
-  "restoreRemoves": "{0}件を削除",
-  "restoreKeeps": "既存の{0}件を保持",
-  "restoreReinstall": "{0}件のアドオンはコードなしで戻ります。“設定”で再インストールしてください",
-  "restoreSkipsInvalid": "{0}件をスキップ: ここでは無効",
-  "restoreSkipsFull": "{0}件をスキップ: 空きなし",
-  "restoreSkipsDigest": "{0}件をスキップ: コードがダイジェストと一致しません",
-  "restoreSkipsUnknown": "{0}件をスキップ: このバージョンにはありません",
+  "restoreAdds": {
+    "other": "{0}件を追加"
+  },
+  "restoreChanges": {
+    "other": "{0}件を変更"
+  },
+  "restoreRemoves": {
+    "other": "{0}件を削除"
+  },
+  "restoreKeeps": {
+    "other": "既存の{0}件を保持"
+  },
+  "restoreReinstall": {
+    "other": "{0}件のアドオンはコードなしで戻ります。“設定”で再インストールしてください"
+  },
+  "restoreSkipsInvalid": {
+    "other": "{0}件をスキップ: ここでは無効"
+  },
+  "restoreSkipsFull": {
+    "other": "{0}件をスキップ: 空きなし"
+  },
+  "restoreSkipsDigest": {
+    "other": "{0}件をスキップ: コードがダイジェストと一致しません"
+  },
+  "restoreSkipsUnknown": {
+    "other": "{0}件をスキップ: このバージョンにはありません"
+  },
   "restoreNoChange": "変更なし",
-  "restoreAdded": "{0}件を追加しました",
-  "restoreChanged": "{0}件を変更しました",
-  "restoreRemoved": "{0}件を削除しました",
-  "restoreKept": "既存の{0}件を保持しました",
-  "restoreSkippedInvalid": "{0}件をスキップしました: ここでは無効",
-  "restoreSkippedFull": "{0}件をスキップしました: 空きなし",
-  "restoreSkippedDigest": "{0}件をスキップしました: コードがダイジェストと一致しません",
-  "restoreSkippedUnknown": "{0}件をスキップしました: このバージョンにはありません",
+  "restoreAdded": {
+    "other": "{0}件を追加しました"
+  },
+  "restoreChanged": {
+    "other": "{0}件を変更しました"
+  },
+  "restoreRemoved": {
+    "other": "{0}件を削除しました"
+  },
+  "restoreKept": {
+    "other": "既存の{0}件を保持しました"
+  },
+  "restoreSkippedInvalid": {
+    "other": "{0}件をスキップしました: ここでは無効"
+  },
+  "restoreSkippedFull": {
+    "other": "{0}件をスキップしました: 空きなし"
+  },
+  "restoreSkippedDigest": {
+    "other": "{0}件をスキップしました: コードがダイジェストと一致しません"
+  },
+  "restoreSkippedUnknown": {
+    "other": "{0}件をスキップしました: このバージョンにはありません"
+  },
   "restoreButton": "復元",
   "restoreConfirmText": "Apple TVが選択した項目を{0}に書き込み、プロフィールを開き直します。プライベートタブは閉じられます。",
   "restoreApplying": "Apple TVで復元中…",
@@ -497,11 +542,14 @@ const ja: Record<Key, string> = {
   "addOnEditText": "保存すると、ヘッダが再度読み込まれます。スクリプトの実行先、使用できる機能、アクセスできる範囲が変わる場合は、先にApple TVにインストール画面が表示されます。",
   "addOnNewText": "保存すると、新しいスクリプトと同様にApple TVにインストール画面が表示されます。",
   "addOnCode": "コード",
-  "addOnOneLine": "1行",
-  "addOnLines": "{0}行",
+  "addOnLines": {
+    "other": "{0}行"
+  },
   "addOnCSSText": "通常のタブとプライベートタブで、{0}とそのサブドメインに適用するCSSです。Apple TVで開いているこのサイトのページにはすぐに反映されます。",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0}バイト。Apple TVに保存できるCSSは、1サイトあたり約400バイトです。",
+  "addOnCSSSize": {
+    "other": "{0}バイト。Apple TVに保存できるCSSは、1サイトあたり約400バイトです。"
+  },
   "addOnHidden": "非表示の要素",
   "addOnNoHidden": "このサイトで非表示にしている要素はありません。Apple TVのページメニューで“気をそらす項目を非表示”を使うと、ここに要素が追加されます。",
   "addOnUnhide": "再表示",
@@ -520,8 +568,9 @@ const ja: Record<Key, string> = {
   "addOnSites": "サイトのスタイルと非表示の要素",
   "addOnNoSites": "CSSや非表示の要素があるサイトはありません。",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "非表示の要素1件",
-  "addOnHiddenCount": "非表示の要素{0}件",
+  "addOnHiddenCount": {
+    "other": "非表示の要素{0}件"
+  },
   "addOnCSSFor": "{0}のCSS",
   "addOnCSSNoSite": "Apple TVで表示中のサイトのCSS",
   "guest-addons": "ゲストではアドオンをインストールできず、サイトのスタイルも保存されません",
@@ -547,7 +596,9 @@ const ja: Record<Key, string> = {
   "setSearch": "設定を検索",
   "setTVOnly": "スマートフォンリモコン自体の設定、プロフィール、PIN、消去とリセットのボタンは、Apple TVにのみあります。",
   "setEngines": "検索エンジン",
-  "setEngineCount": "{0}個の検索エンジン",
+  "setEngineCount": {
+    "other": "{0}個の検索エンジン"
+  },
   "setDefault": "デフォルト",
   "setMakeDefault": "デフォルトにする",
   "setKeywordLine": "キーワード: {0}",
@@ -586,14 +637,17 @@ const ja: Record<Key, string> = {
   "libFiltersHint": "独自のブロックと非表示のルール、およびアドレスで追加したリスト",
   "filtersAbout": "リストの構文で書くルール: ||ads.example^ でブロック、example.com##.ad で非表示、@@ で例外",
   "filtersBlockingOff": "Apple TVで“広告とトラッカーをブロック”がオフになっています",
-  "filtersLines": "{0}行",
+  "filtersLines": {
+    "other": "{0}行"
+  },
   "filtersBadLine": "{0}行目を読み取れませんでした。以前に保存したルールを引き続き使用します",
   "filtersBadLineMore": "{0}行目などを読み取れませんでした。以前に保存したルールを引き続き使用します",
   "filtersConverting": "Apple TVがルールを変換中…",
   "filtersEmpty": "ルールはまだありません",
   "filtersWaiting": "保存しました。マイフィルタがオンの間にApple TVが変換します",
-  "filtersInUse": "{0}件のルールを使用中",
-  "filtersInUseOne": "1件のルールを使用中",
+  "filtersInUse": {
+    "other": "{0}件のルールを使用中"
+  },
   "filtersLists": "アドレスで追加したリスト",
   "filtersListsAbout": "Apple TVは各リストを取得し、リストが指定する間隔で更新して、ほかのリストと同じように変換します。",
   "filtersNotFetched": "未取得",
@@ -680,7 +734,9 @@ const ja: Record<Key, string> = {
   "diagLoading": "Apple TVのログを読み込み中…",
   "diagFailed": "Apple TVからログが送信されませんでした。",
   "diagBuild": "Apple TVのバージョン: {0}",
-  "diagLines": "{0}行",
+  "diagLines": {
+    "other": "{0}行"
+  },
   "diagPrivacy": "ほかのプロフィールのアドレスは非表示",
   "diagReload": "再読み込み",
   "diagSave": "ファイルとして保存",

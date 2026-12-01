@@ -2473,7 +2473,7 @@ list panel (DESIGN.md, Panels and Settings, 2026-11-14): the title
 centred, the site's icon and host on the leading half, a 780 pt list on
 the trailing half, and the focused row's explanation under the icon
 (`WebsiteSettingsPanel`, its rows `SiteSettingsForm`). Its first rows are
-the site's main choices: Block Ads and Trackers, Dark Pages, Request As,
+the site's main choices: Block Ads & Trackers, Dark Pages, Request As,
 Page Zoom and Fit to Width. They were a row of seven glass buttons until
 the page menu took the quick changes; as rows they step with Left and
 Right like the others. Page Zoom's list is Default, named for what the
@@ -4081,7 +4081,7 @@ not the temporary `.crx` one it redirects to), or a `.crx`, `.xpi` or
 by address or as a file of up to 32 MB (`ExtensionArchive.maxFileBytes`,
 the same limit as a download). One from a file has no address: its id
 comes from its manifest's name (`ExtensionID.forFile`), so a newer file of
-the same extension installs over it, and it has no Check for Update.
+the same extension installs over it, and it has no Check for Updates.
 
 - **Archive** (`ExtensionArchive`). A CRX2 or CRX3 header is skipped (the
   signature is not checked); the ZIP is read from its central directory,

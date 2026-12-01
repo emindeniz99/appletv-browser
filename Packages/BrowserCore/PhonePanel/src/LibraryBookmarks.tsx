@@ -11,7 +11,7 @@ import {
 } from 'react-aria-components';
 import { ArrowDownAZ, GripVertical, ListChecks, Plus, Star, Trash2 } from 'lucide-react';
 import { BookmarkFiles } from './Bookmarks';
-import { counted, fold, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
+import { fold, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
 import { loadBookmarks, sendIds, useLibrary, useList, type LibraryBookmark } from './libraryData';
 import { send, toast, useStore } from './store';
 import { t } from './strings';
@@ -116,7 +116,7 @@ function BookmarkList({ favorites }: { favorites: boolean }) {
   };
   const remove = (ids: string[]) => setAsk({
     title: t('libDelete'),
-    text: t('libDeleteText', counted(ids.length, 'libOneBookmark', 'libBookmarkCount')),
+    text: t('libDeleteText', ids.length),
     run: () => {
       sendIds({ t: 'bm', op: 'delete' }, ids);
       setSelected(new Set());

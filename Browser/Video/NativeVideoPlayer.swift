@@ -702,11 +702,15 @@ extension NativeVideoPlayer {
     private func subtitleDelayMenu() -> UIMenu {
         let step = SubtitleDelay.name(of: SubtitleDelay.step).replacingOccurrences(of: "+", with: "")
         let earlier = UIAction(
-            title: String(localized: "Earlier"), subtitle: step, image: UIImage(systemName: "minus.circle"),
+            title: String(
+                localized: "Earlier", comment: "Subtitle delay: show the subtitles sooner, by the step under it"),
+            subtitle: step, image: UIImage(systemName: "minus.circle"),
             attributes: subtitleDelay <= -SubtitleDelay.limit ? .disabled : []
         ) { [weak self] _ in self?.changeSubtitleDelay(bySteps: -1) }
         let later = UIAction(
-            title: String(localized: "Later"), subtitle: step, image: UIImage(systemName: "plus.circle"),
+            title: String(
+                localized: "Later", comment: "Subtitle delay: show the subtitles later, by the step under it"),
+            subtitle: step, image: UIImage(systemName: "plus.circle"),
             attributes: subtitleDelay >= SubtitleDelay.limit ? .disabled : []
         ) { [weak self] _ in self?.changeSubtitleDelay(bySteps: 1) }
         let reset = UIAction(

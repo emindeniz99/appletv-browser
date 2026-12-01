@@ -146,7 +146,9 @@ adds that folder name.
 | Pointer | Ponteiro | ours, as the Mac calls the mouse pointer |
 | Pointer Mode | Modo do Ponteiro | ours. The toast says "Modo do Ponteiro: %@". "Ponteiro" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Read Aloud | Ler em Voz Alta | ours |
-| Save for Later | Ver Depois | ours, for the action and the list: one English key names both (Share and the sidebar), as YouTube's Brazilian "Assistir mais tarde" names a button and a list. "Salvar para Depois" would read as an action in the sidebar; "Para Depois" reads oddly after a preposition ("Remover de Para Depois"). Safari's Lista de Leitura is a different feature. Quoted inside a sentence: “Ver Depois” |
+| Read Aloud (the Settings section of the voice) | Leitura em Voz Alta | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Salvar em Ver Depois | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Ver Depois | ours |
 | Saved for Later | Adicionado a “Ver Depois” | ours |
 | Dark Pages | Páginas Escuras | ours |
 | Ad Blocking | Bloqueio de Anúncios | ours |

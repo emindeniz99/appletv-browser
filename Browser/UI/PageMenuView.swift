@@ -276,7 +276,14 @@ struct PageMenuView: View {
                 .readerTheme, "Theme", "textformat", value: state.readerTheme.localizedName)
         } else {
             submenuRow(
-                .dark, "Dark", "moon", value: (state.darkChoice ?? state.darkFallback).localizedName,
+                .dark,
+                LocalizedStringKey(
+                    String(
+                        localized: "pageMenu.dark", defaultValue: "Dark",
+                        comment:
+                            "The page menu's row for darkening this site's pages (Dark Pages): Default, Off, On or Automatic beside it"
+                    )),
+                "moon", value: (state.darkChoice ?? state.darkFallback).localizedName,
                 isOn: state.isDark)
         }
         // These act on the page under the reader, so Reader dims them in their places.

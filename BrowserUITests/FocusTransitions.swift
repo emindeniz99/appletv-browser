@@ -1998,10 +1998,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(found, "focus is not on \(title): \(what)", file: file, line: line)
     }
 
-    /// Website Settings opens with focus on its first row, Block Ads and Trackers.
+    /// Website Settings opens with focus on its first row, Block Ads & Trackers.
     @MainActor
     private func expectWebsiteSettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let first = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Block Ads and Trackers'")
+        let first = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Block Ads & Trackers'")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(first).firstMatch.waitForExistence(timeout: 5),
             "Block Ads is not focused first in Website Settings", file: file, line: line)

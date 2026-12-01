@@ -30,7 +30,7 @@ function statusLine(filters: Filters): string {
     case 'converting': return t('filtersConverting');
     case 'empty': return t('filtersEmpty');
     case 'waiting': return t('filtersWaiting');
-    default: return filters.rules === 1 ? t('filtersInUseOne') : t('filtersInUse', String(filters.rules));
+    default: return t('filtersInUse', filters.rules);
   }
 }
 
@@ -139,7 +139,7 @@ export function FiltersPage() {
           placeholder={'||ads.example^\nexample.com##.banner\n@@||cdn.example/lib.js'} />
         <div className="row between">
           <span className={`small${tooLong ? ' danger-text' : ' muted'}`} id="filtersCount" data-lines={lines}>
-            {t('filtersLines', String(lines))} · {Math.ceil(bytes / 1024)} / {Math.floor(filters.max / 1024)} KB
+            {t('filtersLines', lines)} · {Math.ceil(bytes / 1024)} / {Math.floor(filters.max / 1024)} KB
           </span>
           <Button className="btn primary small-btn" id="filtersSave" isDisabled={!changed || tooLong || saving} onPress={save}>
             {t('nameSave')}

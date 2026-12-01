@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, GridList, GridListHeader, GridListItem, GridListSection, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { Eraser, ListChecks, Trash2 } from 'lucide-react';
-import { afterTap, counted, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
+import { afterTap, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
 import { loadHistory, moreHistory, sendIds, useLibrary, useList, type HistoryEntry } from './libraryData';
 import { send, toast } from './store';
 import { lang, t, type Key } from './strings';
@@ -85,7 +85,7 @@ export function HistoryPage(_: PageProps) {
     if (send({ t: 'open', text: entry.url, newTab })) toast(t(newTab ? 'openedNewTab' : 'opened'));
   };
   const remove = (ids: string[]) => setAsk({
-    title: t('libDelete'), text: t('libDeleteHistoryText', counted(ids.length, 'libOnePage', 'libPageCount')),
+    title: t('libDelete'), text: t('libDeleteHistoryText', ids.length),
     run: () => {
       sendIds({ t: 'hist', op: 'delete' }, ids);
       setSelected(new Set());

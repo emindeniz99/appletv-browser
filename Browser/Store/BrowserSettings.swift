@@ -799,10 +799,10 @@ extension ReaderTheme {
     var localizedName: String {
         switch self {
         case .automatic: String(localized: "Automatic")
-        case .light: String(localized: "Light")
+        case .light: String(localized: "Light", comment: "A Reader theme: dark text on a white page")
         case .sepia: String(localized: "Sepia")
         case .grey: String(localized: "Gray", comment: "A Reader theme: light text on dark gray")
-        case .dark: String(localized: "Dark")
+        case .dark: String(localized: "Dark", comment: "A Reader theme: light text on a black page")
         }
     }
 }

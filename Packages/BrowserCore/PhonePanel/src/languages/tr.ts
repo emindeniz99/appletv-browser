@@ -1,8 +1,8 @@
 // The phone remote's panel in Turkish; English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const tr: Record<Key, string> = {
+const tr: Record<Key, Text> = {
   "connecting": "TV’ye bağlanıyor…",
   "connected": "TV’ye bağlı",
   "offline": "TV’ye bağlı değil, yeniden deneniyor…",
@@ -94,7 +94,10 @@ const tr: Record<Key, string> = {
   "importAdd": "{0} Öğeyi Ekle",
   "importNothing": "Eklenecek yeni bir şey yok",
   "exportWaiting": "Dosya hazırlanıyor…",
-  "exportReady": "{0} yer imi, kaydedilmeye hazır",
+  "exportReady": {
+    "one": "{0} yer imi, kaydedilmeye hazır",
+    "other": "{0} yer imi, kaydedilmeye hazır"
+  },
   "exportSave": "Dosyayı Kaydet",
   "library": "Kitaplık",
   "libFavoritesHint": "TV’nin başlangıç sayfasında",
@@ -112,7 +115,10 @@ const tr: Record<Key, string> = {
   "libMarkUnread": "Okunmadı Olarak İşaretle",
   "libNoSaved": "Bir sayfayı burada saklamak için TV’de Paylaş’tan Sonraya Kaydet’i seçin.",
   "libAllRead": "Kaydettiğiniz her sayfayı okudunuz.",
-  "libDeleteSavedText": "{0} Sonraya Kaydet’ten çıkacak.",
+  "libDeleteSavedText": {
+    "one": "{0} sayfa Sonraya Kaydet’ten çıkacak.",
+    "other": "{0} sayfa Sonraya Kaydet’ten çıkacak."
+  },
   "libWebsites": "Web Siteleri",
   "libWebsitesHint": "Kendi ayarları olan siteler",
   "libGuest": "Misafir yer imi, geçmiş ve web sitesi ayarı tutmaz. Bunları yönetmek için bir profile geçin.",
@@ -120,7 +126,10 @@ const tr: Record<Key, string> = {
   "libClearSearch": "Aramayı Temizle",
   "libMore": "{0}: Diğer",
   "libSelect": "Seç",
-  "libSelected": "{0} seçili",
+  "libSelected": {
+    "one": "{0} seçili",
+    "other": "{0} seçili"
+  },
   "libSelectAll": "Tümünü Seç",
   "libSelectNone": "Seçimi Kaldır",
   "libDelete": "Sil",
@@ -146,9 +155,10 @@ const tr: Record<Key, string> = {
   "libDeleteAll": "Tümünü Sil",
   "libDeleteAllFavoritesText": "Her favori, yer imiyle birlikte TV’den silinir. Bu geri alınamaz.",
   "libDeleteAllText": "Bu profilin tüm yer imleri, favoriler dahil, TV’den silinir. Bu geri alınamaz.",
-  "libDeleteText": "{0}, favoriler dahil, TV’den silinecek.",
-  "libOneBookmark": "1 yer imi",
-  "libBookmarkCount": "{0} yer imi",
+  "libDeleteText": {
+    "one": "{0} yer imi, favoriler dahil, TV’den silinecek.",
+    "other": "{0} yer imi, favoriler dahil, TV’den silinecek."
+  },
   "libSearchHistory": "Geçmişte ara",
   "libNoHistory": "Normal sekmelerde ziyaret ettiğiniz sayfalar burada görünür. Özel sekmeler iz bırakmaz.",
   "libToday": "Bugün",
@@ -167,9 +177,10 @@ const tr: Record<Key, string> = {
   "libClearTodayText": "Bugün ziyaret edilen sayfalar, videolarının kaldığı yerlerle birlikte TV’nin geçmişinden çıkar.",
   "libClearYesterdayText": "Bugün ve dün ziyaret edilen sayfalar, videolarının kaldığı yerlerle birlikte TV’nin geçmişinden çıkar.",
   "libClearAllText": "TV’deki Geçmişi Temizle gibi: tüm geçmiş, İzlemeye Devam Et, son kapatılan sekmeler, sekmelerin Geri listeleri ve her web sitesinin kendi ayarları.",
-  "libDeleteHistoryText": "{0} TV’nin geçmişinden çıkacak.",
-  "libOnePage": "1 sayfa",
-  "libPageCount": "{0} sayfa",
+  "libDeleteHistoryText": {
+    "one": "{0} sayfa TV’nin geçmişinden çıkacak.",
+    "other": "{0} sayfa TV’nin geçmişinden çıkacak."
+  },
   "libDeleteSite": "{0} için Tümünü Sil",
   "libDeleteSiteText": "{0} ve alt alan adlarının her sayfası TV’nin geçmişinden çıkar.",
   "libSearchWebsites": "Web sitelerinde ara",
@@ -180,9 +191,10 @@ const tr: Record<Key, string> = {
   "libResetSite": "Siteyi Sıfırla",
   "libResetSiteText": "{0} sitesinin kendi ayarlarının hepsi Varsayılan’a döner.",
   "libResetSites": "Siteleri Sıfırla",
-  "libResetSitesText": "{0}: kendi ayarlarının hepsi Varsayılan’a döner.",
-  "libOneSite": "1 site",
-  "libSiteCount": "{0} site",
+  "libResetSitesText": {
+    "one": "{0} site: kendi ayarlarının hepsi Varsayılan’a döner.",
+    "other": "{0} site: kendi ayarlarının hepsi Varsayılan’a döner."
+  },
   "libKindZoom": "Sayfa Yakınlaştırma",
   "libKindStrict": "Sıkı Güvenlik",
   "libKindReferrer": "Yönlendiren",
@@ -220,12 +232,15 @@ const tr: Record<Key, string> = {
   "forward10": "10 saniye ileri",
   "playPause": "Oynat veya duraklat",
   "holdForMenu": "Araç çubuğu için basılı tutun",
-  "holdMenuHint": "Oynatma sürerken TV’nin araç çubuğunu göstermek için oynat/duraklat düğmesini basılı tutun.",
+  "holdMenuHint": "Oynatma sürerken TV’nin araç çubuğunu göstermek için Oynat/Duraklat düğmesini basılı tutun.",
   "subTitle": "Altyazılar",
   "subAdd": "Altyazı Ekle…",
   "subRemove": "Kaldır",
   "subShow": "Bu altyazıları göster",
-  "subCues": "{0} replik",
+  "subCues": {
+    "one": "{0} replik",
+    "other": "{0} replik"
+  },
   "subDelay": "Altyazı Gecikmesi",
   "subEarlier": "Daha erken, yarım saniye",
   "subLater": "Daha geç, yarım saniye",
@@ -303,7 +318,10 @@ const tr: Record<Key, string> = {
   "patternAgain": "Deseni yeniden girin",
   "patternWrong": "Yanlış desen",
   "patternMismatch": "Desenler eşleşmedi. Yeni bir desen girin.",
-  "patternProgress": "{0} adım girildi",
+  "patternProgress": {
+    "one": "{0} adım girildi",
+    "other": "{0} adım girildi"
+  },
   "patternUp": "Yukarı",
   "patternDown": "Aşağı",
   "patternLeft": "Sol",
@@ -396,7 +414,10 @@ const tr: Record<Key, string> = {
   "backupMaking": "TV dosyayı hazırlıyor… {0}",
   "backupReady": "Kaydedilmeye hazır",
   "backupLeftAddOns": "Tek dosyaya sığmadı, dışarıda bırakıldı: {0}",
-  "backupLeftHistory": "Tek dosyaya sığmadı: geçmişin en eski {0} sayfası dışarıda bırakıldı",
+  "backupLeftHistory": {
+    "one": "Tek dosyaya sığmadı: geçmişin en eski {0} sayfası dışarıda bırakıldı",
+    "other": "Tek dosyaya sığmadı: geçmişin en eski {0} sayfası dışarıda bırakıldı"
+  },
   "backupNothing": "Henüz bir şey yok",
   "sectionSettings": "Ayarlar",
   "sectionBookmarks": "Yer İmleri ve Favoriler",
@@ -413,7 +434,6 @@ const tr: Record<Key, string> = {
   "partZooms": "Sayfa yakınlaştırmaları",
   "partPreferences": "Bu Site seçimleri",
   "partBlockingOff": "Reklam engelleme kapalı",
-  "partCookieBannersOff": "Çerez bildirimlerine dokunulmayan",
   "partTrackingKept": "İzleme parametreleri korunan",
   "partOn": "Açılan",
   "partOff": "Kapatılan",
@@ -436,24 +456,75 @@ const tr: Record<Key, string> = {
   "restoreMergeText": "Eksik olanı ekler, burada olanı korur. Ayarlar dosyadaki değeri alır.",
   "restoreReplace": "Değiştir",
   "restoreReplaceText": "Seçilen her bölümü önce temizler, sonra dosyadakini koyar.",
-  "restoreAdds": "{0} ekler",
-  "restoreChanges": "{0} değiştirir",
-  "restoreRemoves": "{0} kaldırır",
-  "restoreKeeps": "Burada olan {0} öğeyi korur",
-  "restoreReinstall": "{0} eklenti kodu olmadan geri gelir: Ayarlar’da yeniden yükleyin",
-  "restoreSkipsInvalid": "{0} öğeyi atlar: burada geçerli değil",
-  "restoreSkipsFull": "{0} öğeyi atlar: yer kalmadı",
-  "restoreSkipsDigest": "{0} öğeyi atlar: kodu özetiyle uyuşmuyor",
-  "restoreSkipsUnknown": "{0} öğeyi atlar: bu sürümde yok",
+  "restoreAdds": {
+    "one": "{0} ekler",
+    "other": "{0} ekler"
+  },
+  "restoreChanges": {
+    "one": "{0} değiştirir",
+    "other": "{0} değiştirir"
+  },
+  "restoreRemoves": {
+    "one": "{0} kaldırır",
+    "other": "{0} kaldırır"
+  },
+  "restoreKeeps": {
+    "one": "Burada olan {0} öğeyi korur",
+    "other": "Burada olan {0} öğeyi korur"
+  },
+  "restoreReinstall": {
+    "one": "{0} eklenti kodu olmadan geri gelir: Ayarlar’da yeniden yükleyin",
+    "other": "{0} eklenti kodu olmadan geri gelir: Ayarlar’da yeniden yükleyin"
+  },
+  "restoreSkipsInvalid": {
+    "one": "{0} öğeyi atlar: burada geçerli değil",
+    "other": "{0} öğeyi atlar: burada geçerli değil"
+  },
+  "restoreSkipsFull": {
+    "one": "{0} öğeyi atlar: yer kalmadı",
+    "other": "{0} öğeyi atlar: yer kalmadı"
+  },
+  "restoreSkipsDigest": {
+    "one": "{0} öğeyi atlar: kodu özetiyle uyuşmuyor",
+    "other": "{0} öğeyi atlar: kodu özetiyle uyuşmuyor"
+  },
+  "restoreSkipsUnknown": {
+    "one": "{0} öğeyi atlar: bu sürümde yok",
+    "other": "{0} öğeyi atlar: bu sürümde yok"
+  },
   "restoreNoChange": "Değişiklik yok",
-  "restoreAdded": "{0} eklendi",
-  "restoreChanged": "{0} değişti",
-  "restoreRemoved": "{0} kaldırıldı",
-  "restoreKept": "Burada olan {0} öğe korundu",
-  "restoreSkippedInvalid": "{0} öğe atlandı: burada geçerli değil",
-  "restoreSkippedFull": "{0} öğe atlandı: yer kalmadı",
-  "restoreSkippedDigest": "{0} öğe atlandı: kodu özetiyle uyuşmuyor",
-  "restoreSkippedUnknown": "{0} öğe atlandı: bu sürümde yok",
+  "restoreAdded": {
+    "one": "{0} eklendi",
+    "other": "{0} eklendi"
+  },
+  "restoreChanged": {
+    "one": "{0} değişti",
+    "other": "{0} değişti"
+  },
+  "restoreRemoved": {
+    "one": "{0} kaldırıldı",
+    "other": "{0} kaldırıldı"
+  },
+  "restoreKept": {
+    "one": "Burada olan {0} öğe korundu",
+    "other": "Burada olan {0} öğe korundu"
+  },
+  "restoreSkippedInvalid": {
+    "one": "{0} öğe atlandı: burada geçerli değil",
+    "other": "{0} öğe atlandı: burada geçerli değil"
+  },
+  "restoreSkippedFull": {
+    "one": "{0} öğe atlandı: yer kalmadı",
+    "other": "{0} öğe atlandı: yer kalmadı"
+  },
+  "restoreSkippedDigest": {
+    "one": "{0} öğe atlandı: kodu özetiyle uyuşmuyor",
+    "other": "{0} öğe atlandı: kodu özetiyle uyuşmuyor"
+  },
+  "restoreSkippedUnknown": {
+    "one": "{0} öğe atlandı: bu sürümde yok",
+    "other": "{0} öğe atlandı: bu sürümde yok"
+  },
   "restoreButton": "Geri Yükle",
   "restoreConfirmText": "TV seçilen bölümleri {0} profiline yazar ve profili yeniden açar. Özel sekmeleri kapanır.",
   "restoreApplying": "TV’de geri yükleniyor…",
@@ -483,25 +554,30 @@ const tr: Record<Key, string> = {
   "addOnTVWaitingText": "Kurulum sayfası bunun neler yapabileceğini gösteriyor. Yalnızca TV’nin kumandası onaylayabilir.",
   "addOnInstalled": "{0} kuruldu. Bir sonraki sayfa yüklemesinden itibaren çalışır.",
   "addOnNothingInstalled": "Hiçbir şey kurulmadı.",
-  "addOnEditedText": "Telefonda düzenlendi. Güncellemeyi Denetle, düzenlemelerinizi değiştirmeden önce sorar.",
+  "addOnEditedText": "Telefonda düzenlendi. Güncellemeleri Denetle, düzenlemelerinizi değiştirmeden önce sorar.",
   "addOnBroken": "Dosyaları TV’de eksik ya da değişmiş, bu yüzden çalışmıyor. Yeniden kurun.",
   "addOnInPrivate": "Özel Sekmelerde",
   "addOnBuiltInText": "Uygulamayla gelir: kapatılabilir, silinemez ya da düzenlenemez.",
   "addOnReplaceEdits": "Düzenlemeleriniz Değiştirilsin mi?",
   "addOnReplaceEditsText": "TV {0} için daha yeni bir sürüm bulursa, onu kurmak telefonda düzenlediğiniz kodun yerini alır.",
   "addOnUpdateTo": "{0} sürümüne güncelle",
-  "addOnCheckUpdate": "Güncellemeyi Denetle",
+  "addOnCheckUpdate": "Güncellemeleri Denetle",
   "addOnDeleteText": "{0} TV’den silinsin mi? Kaydettikleri de silinir.",
   "addOnOpenOptions": "Seçenekleri TV’de Aç",
   "addOnOpenPopup": "Açılır Pencereyi TV’de Aç",
   "addOnEditText": "Kaydetmek başlığı yeniden okur. Betiğin çalıştığı yeri, kullanabileceklerini ya da ulaşabileceklerini değiştirirse TV önce kurulum sayfasını gösterir.",
   "addOnNewText": "Kaydetmek, her yeni betikte olduğu gibi TV’nin kurulum sayfasını gösterir.",
   "addOnCode": "Kod",
-  "addOnOneLine": "1 satır",
-  "addOnLines": "{0} satır",
+  "addOnLines": {
+    "one": "{0} satır",
+    "other": "{0} satır"
+  },
   "addOnCSSText": "{0} ve alt alan adları için CSS, normal ve özel sekmelerde. Sitenin TV’de açık bir sayfası hemen değişir.",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0} bayt. TV site başına yaklaşık 400 bayt CSS tutar.",
+  "addOnCSSSize": {
+    "one": "{0} bayt. TV site başına yaklaşık 400 bayt CSS tutar.",
+    "other": "{0} bayt. TV site başına yaklaşık 400 bayt CSS tutar."
+  },
   "addOnHidden": "Gizlenen Öğeler",
   "addOnNoHidden": "Bu sitede gizlenen bir şey yok. TV’nin sayfa menüsündeki Dikkat Dağıtan Öğeleri Gizle buraya öğe ekler.",
   "addOnUnhide": "Göster",
@@ -520,8 +596,10 @@ const tr: Record<Key, string> = {
   "addOnSites": "Site Stilleri ve Gizlenen Öğeler",
   "addOnNoSites": "Hiçbir sitede CSS ya da gizlenen öğe yok.",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "1 gizlenen öğe",
-  "addOnHiddenCount": "{0} gizlenen öğe",
+  "addOnHiddenCount": {
+    "one": "{0} gizlenen öğe",
+    "other": "{0} gizlenen öğe"
+  },
   "addOnCSSFor": "{0} için CSS",
   "addOnCSSNoSite": "TV’deki Site için CSS",
   "guest-addons": "Misafir eklenti kurmaz ve site stili tutmaz",
@@ -547,7 +625,10 @@ const tr: Record<Key, string> = {
   "setSearch": "Ayarlarda Ara",
   "setTVOnly": "Telefon Kumandası’nın kendi ayarları, profiller, PIN’ler ve Temizle ile Sıfırla düğmeleri yalnızca TV’dedir.",
   "setEngines": "Arama Motorları",
-  "setEngineCount": "{0} motor",
+  "setEngineCount": {
+    "one": "{0} motor",
+    "other": "{0} motor"
+  },
   "setDefault": "Varsayılan",
   "setMakeDefault": "Varsayılan Yap",
   "setKeywordLine": "Anahtar sözcük: {0}",
@@ -586,14 +667,19 @@ const tr: Record<Key, string> = {
   "libFiltersHint": "Kendi engelleme ve gizleme kuralların, adresiyle eklenen listeler",
   "filtersAbout": "Listelerin söz dizimiyle kurallar: ||ads.example^ engeller, example.com##.ad gizler, @@ istisna yapar",
   "filtersBlockingOff": "TV’de Reklamları ve İzleyicileri Engelle kapalı",
-  "filtersLines": "{0} satır",
+  "filtersLines": {
+    "one": "{0} satır",
+    "other": "{0} satır"
+  },
   "filtersBadLine": "{0}. satır okunamadı; önce kaydedilen kurallar kullanılmaya devam ediyor",
   "filtersBadLineMore": "{0}. satır ve başkaları okunamadı; önce kaydedilen kurallar kullanılmaya devam ediyor",
   "filtersConverting": "TV kuralları dönüştürüyor…",
   "filtersEmpty": "Henüz kural yok",
   "filtersWaiting": "Kaydedildi; Filtrelerim açıkken TV kuralları dönüştürür",
-  "filtersInUse": "{0} kural kullanımda",
-  "filtersInUseOne": "1 kural kullanımda",
+  "filtersInUse": {
+    "one": "{0} kural kullanımda",
+    "other": "{0} kural kullanımda"
+  },
   "filtersLists": "Adresiyle Eklenen Listeler",
   "filtersListsAbout": "TV her listeyi indirir, listenin istediği sıklıkta yeniler ve diğerleri gibi dönüştürür.",
   "filtersNotFetched": "Henüz indirilmedi",
@@ -680,7 +766,10 @@ const tr: Record<Key, string> = {
   "diagLoading": "TV’nin günlüğü okunuyor…",
   "diagFailed": "TV günlüğünü göndermedi.",
   "diagBuild": "TV’de çalışan sürüm: {0}",
-  "diagLines": "{0} satır",
+  "diagLines": {
+    "one": "{0} satır",
+    "other": "{0} satır"
+  },
   "diagPrivacy": "diğer profillerin adresleri gizlidir",
   "diagReload": "Yenile",
   "diagSave": "Dosya Olarak Kaydet",

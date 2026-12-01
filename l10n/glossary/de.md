@@ -93,7 +93,9 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | Smart Focus | Intelligenter Fokus | ours; Apple keeps "Smart" in some German names (Smart-Stapel) and says "intelligent" in others. "Smart-Fokus" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Pointer, Pointer Mode | Zeiger, Zeigermodus | ours |
 | Read Aloud | Vorlesen | ours |
-| Save for Later | Für später | ours, for the action and the list: one English key names both (Share and the sidebar), and "Für später speichern" read as an action in the sidebar. Safari's Leseliste is a different feature |
+| Read Aloud (the Settings section of the voice) | Vorlesen | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Für später speichern | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Für später | ours |
 | Saved for Later | Für später gespeichert | ours |
 | Dark Pages | Dunkle Seiten | ours |
 | Ad Blocking | Werbeblocker | ours |

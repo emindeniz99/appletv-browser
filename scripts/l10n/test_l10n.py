@@ -177,12 +177,25 @@ class TableTests(unittest.TestCase):
         with self.assertRaises(l10n.Unsupported):
             l10n.english_table("PhonePanel", "const en = {\n  a: 'x' + y,\n};\n", "const en = {")
 
+    def test_a_count_in_the_panel_is_read_with_its_forms(self):
+        # "{0} bookmarks will be deleted" put "1" into one form and read "1 bookmarks"; Russian needs
+        # a form for 2 to 4 and one for 5 on, which only the count's own forms can give.
+        text = "const en = {\n  deleted: { one: '{0} page will leave.', other: '{0} pages will leave.' },\n};\n"
+        rows = l10n.english_table("PhonePanel", text, "const en = {")
+        self.assertEqual(rows, [("deleted", {"plural": {"one": "{0} page will leave.", "other": "{0} pages will leave."}},
+                                 None)])
+
+    def test_an_english_count_without_one_and_other_fails_loudly(self):
+        with self.assertRaises(l10n.Unsupported):
+            l10n.english_table("PhonePanel", "const en = {\n  a: { other: '{0} pages' },\n};\n", "const en = {")
+
     def test_language_file_names_become_identifiers(self):
         self.assertEqual(l10n.identifier("zh-Hans"), "zhHans")
         self.assertIn("'pt-BR': ptBR", l10n.index_text("PhonePanel", ["de", "pt-BR"]))
 
 
-ENGLISH_PANEL = "const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n};\n"
+ENGLISH_PANEL = ("const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n"
+                 "  lines: { one: '{0} line', other: '{0} lines' },\n};\n")
 ENGLISH_LOADER = "const EN = {\n  approve: 'Check that the TV shows %s.',\n};\n"
 PROJECT = "\t\t\tknownRegions = (\n\t\t\t\tBase,\n\t\t\t\ten,\n\t\t\t\ttr,\n\t\t\t);\n"
 
@@ -207,7 +220,8 @@ class RepositoryTests(unittest.TestCase):
         self.write(l10n.TABLES["PhonePanel"]["source"], ENGLISH_PANEL)
         self.write(l10n.TABLES["Loader"]["source"], ENGLISH_LOADER)
         self.write(l10n.TABLES["PhonePanel"]["folder"] + "/tr.ts",
-                   l10n.table_text("PhonePanel", "tr", {"connecting": "Bağlanıyor…", "version": "Sürüm {0}"}))
+                   l10n.table_text("PhonePanel", "tr", {"connecting": "Bağlanıyor…", "version": "Sürüm {0}",
+                                                         "lines": {"one": "{0} satır", "other": "{0} satır"}}))
         self.write(l10n.TABLES["Loader"]["folder"] + "/tr.ts",
                    l10n.table_text("Loader", "tr", {"approve": "TV’nin %s gösterdiğini kontrol edin."}))
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
@@ -267,7 +281,7 @@ class RepositoryTests(unittest.TestCase):
         before = self.read("Browser/Resources/Localizable.xcstrings")
         l10n.export(self.root, "de", missing_only=False)
         work = json.loads(self.read("l10n/de.json"))
-        self.assertEqual(len(work["strings"]), 5)
+        self.assertEqual(len(work["strings"]), 6)
         pages = next(item for item in work["strings"] if item["key"] == "%lld pages on %@")
         # The translator sees English and Turkish side by side, and the cases German needs.
         self.assertEqual(pages["comment"], "A site's pages")
@@ -278,6 +292,7 @@ class RepositoryTests(unittest.TestCase):
             ("Localizable", "%lld pages on %@"): {"plural": {"one": "%lld Seite auf %@", "other": "%lld Seiten auf %@"}},
             ("PhonePanel", "connecting"): "Verbinde …",
             ("PhonePanel", "version"): "Version {0}",
+            ("PhonePanel", "lines"): {"plural": {"one": "{0} Zeile", "other": "{0} Zeilen"}},
         })), 0)
         # One string left: merge refuses a file with errors and changes nothing.
         with self.assertRaises(SystemExit):
@@ -297,6 +312,9 @@ class RepositoryTests(unittest.TestCase):
         # "Version {0}" is the same word in German: a warning to look at, never an error.
         self.assertEqual(l10n.validate_sources(self.root),
                          ([], ['PhonePanel: "version" [de] is the English text, where Turkish has its own']))
+        # The panel's table holds a count's forms as the panel reads them: {"one": …, "other": …}.
+        german = l10n.translation_file(self.root / l10n.TABLES["PhonePanel"]["folder"] / "de.ts")
+        self.assertEqual(german["lines"], {"one": "{0} Zeile", "other": "{0} Zeilen"})
         index = self.read(l10n.TABLES["PhonePanel"]["folder"] + "/index.ts")
         self.assertIn("export default { de, tr };", index)
         # A second merge changes nothing.
