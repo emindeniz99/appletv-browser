@@ -1,0 +1,41 @@
+// The phone remote's loader in Spanish; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const es: Record<string, string> = {
+  "connecting": "Conectando con el Apple TV…",
+  "offline": "Sin conexión con el Apple TV; reintentando…",
+  "unreachable": "No se puede acceder al Apple TV. Si muestra un código nuevo, vuelve a escanearlo.",
+  "unpairedTitle": "No enlazado",
+  "unpairedText": "En el Apple TV, abre el menú, selecciona “Mando en el teléfono” y escanea el código con la cámara del teléfono.",
+  "forgotten": "El Apple TV ha olvidado este teléfono. Vuelve a escanear el código del Apple TV.",
+  "full": "El Apple TV ya tiene todos los teléfonos que puede enlazar. Elimina uno en Ajustes > Mando en el teléfono del Apple TV y vuelve a escanear el código.",
+  "used": "Este código ya se ha usado. Vuelve a escanear el código del Apple TV.",
+  "expired": "Este código ya no es válido. Vuelve a escanear el código del Apple TV.",
+  "noSecure": "Este navegador no puede abrir una conexión protegida con el Apple TV.",
+  "openLocal": "Abre la página del propio Apple TV (sin protección) y escribe el código que se muestra en el Apple TV",
+  "codeLabel": "O escribe el código que aparece debajo en el Apple TV",
+  "codeHelp": "Siete letras y números. El Apple TV te pide que permitas este teléfono.",
+  "codeButton": "Enlazar",
+  "codeInvalid": "Escribe los 7 caracteres que aparecen debajo del código QR en el Apple TV.",
+  "codeWrong": "Ese código no es correcto o ya no es válido. Comprueba el código del Apple TV.",
+  "codeNeedsTV": "Para escribir un código, abre antes esta página una vez desde el código QR del Apple TV o usa la página del propio Apple TV.",
+  "waiting": "Esperando al Apple TV",
+  "approve": "Comprueba que el Apple TV muestra %s y selecciona “Permitir” en el Apple TV.",
+  "denied": "El Apple TV no ha permitido este teléfono.",
+  "homeSteps": "Compartir → Añadir a pantalla de inicio",
+  "homeOnly": "Esta pestaña solo lleva el pase de un solo uso para la copia de la pantalla de inicio. Aquí no enlaza nada.",
+  "homeNetwork": "Página del propio Apple TV · sin protección",
+  "secureNetwork": "Conexión protegida",
+  "shareSending": "Enviando al Apple TV · %s",
+  "sharePair": "Enlaza este teléfono y %s irá al Apple TV.",
+  "shareNotSetUp": "Open on TV no está configurado en este navegador. Enlaza este teléfono y, en el mando: Este teléfono > Añadir el atajo Open on TV.",
+  "shareNotYours": "Este enlace no procede de tu atajo. No se ha enviado nada.",
+  "shareOld": "Este enlace es antiguo. No se ha enviado nada. Vuelve a compartirlo.",
+  "shareBad": "Este enlace no se puede enviar al Apple TV.",
+  "mismatch": "Este código no coincide con el certificado del Apple TV. Vuelve a escanear el código del Apple TV.",
+  "panelVersion": "Esta página y el Apple TV usan versiones distintas del mando, así que no se ha ejecutado nada del Apple TV. Usa la página del propio Apple TV hasta que esta página se actualice.",
+  "newTVTitle": "¿Enlazar con otro Apple TV?",
+  "newTVText": "Esta página ya controla un Apple TV. Este código indica otro, en %s. Continúa solo si acabas de escanearlo en un Apple TV que tienes delante.",
+  "newTVCancel": "Cancelar"
+};
+
+export default es;

@@ -17,6 +17,12 @@
             "value" : "The Phone Remote lets a phone on your network control the browser. The Apple TV serves its page only while you have it turned on."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mando en el teléfono permite que un teléfono de tu red controle el navegador. El Apple TV solo sirve su página mientras lo tienes activado."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
