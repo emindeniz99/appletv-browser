@@ -7091,7 +7091,7 @@ off only its feature.
 ## Siri
 
 The app offers five App Shortcuts (`Browser/App/SiriIntents.swift`), with
-phrases in English and Turkish (`Browser/Resources/AppShortcuts.xcstrings`).
+phrases in every language of the app (`Browser/Resources/AppShortcuts.xcstrings`).
 They need no App ID, entitlement or setup: tvOS registers them when the app
 is installed.
 

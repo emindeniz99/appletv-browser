@@ -63,9 +63,9 @@ final class LanguageSettings {
         self.tvLanguages = tvLanguages
         self.runningWebsite = runningWebsite
         self.websiteSupported = websiteSupported
-        runningApp = Bundle.main.preferredLocalizations.first ?? AppLanguage.english.rawValue
+        runningApp = Bundle.main.preferredLocalizations.first ?? "en"
         websiteLanguage = WebsiteLanguage(stored: device.string(forKey: Keys.websiteLanguage))
-        appLanguage = AppLanguage(stored: device.string(forKey: Keys.appLanguage))
+        appLanguage = AppLanguage(stored: device.string(forKey: Keys.appLanguage), available: Bundle.main.localizations)
     }
 
     /// At launch, before WebKit launches any process: tells WebKit the website language and keeps
@@ -116,16 +116,17 @@ final class LanguageSettings {
         return [(automaticName, .automatic)] + named.prefix(3) + rest
     }
 
-    /// App Language's choices: each language in itself, so it reads whatever the menus show now.
+    /// App Language's choices: Automatic, then each language in itself, so it reads whatever the
+    /// menus show now, in the order of those names ("Deutsch", "English", "Türkçe").
     var appChoices: [(String, AppLanguage)] {
-        let automatic = AppLanguage.automatic.localization(available: Bundle.main.localizations, tv: tvLanguages)
-        return AppLanguage.allCases.map { choice in
-            switch choice {
-            case .automatic:
-                (String(localized: "Automatic: \(Self.ownName(automatic))", comment: "App Language: the TV's"), choice)
-            default: (Self.ownName(choice.rawValue), choice)
-            }
+        let available = Bundle.main.localizations
+        let automatic = AppLanguage.automatic.localization(available: available, tv: tvLanguages)
+        let named = AppLanguage.choices(available: available).compactMap { choice -> (String, AppLanguage)? in
+            guard let code = choice.stored else { return nil }
+            return (Self.ownName(code), choice)
         }
+        let name = String(localized: "Automatic: \(Self.ownName(automatic))", comment: "App Language: the TV's")
+        return [(name, .automatic)] + named.sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
     }
 
     /// `tag` named in the menus' language ("English (United Kingdom)").
@@ -133,9 +134,10 @@ final class LanguageSettings {
         Locale.current.localizedString(forIdentifier: tag) ?? tag
     }
 
-    /// A language named in itself ("Türkçe").
+    /// A language named in itself ("Türkçe"), with its script or region when the localization
+    /// names one ("Português (Brasil)", "中文（简体）").
     private static func ownName(_ code: String) -> String {
-        (Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).localizedCapitalized
+        (Locale(identifier: code).localizedString(forIdentifier: code) ?? code).localizedCapitalized
     }
 
     private func store(_ value: String?, forKey key: String) {

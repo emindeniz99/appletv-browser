@@ -46,7 +46,7 @@ nonisolated final class LanguageTests: XCTestCase {
         XCTAssertFalse(tvLanguage.hasPrefix("tr"), "the simulator's language must be English: \(tv)")
 
         let container = try XCTUnwrap(appContainer(), "no container for the app")
-        chooseAppLanguage(app, steps: 2, direction: .right, quitAfter: true)
+        chooseAppLanguage(app, to: "Türkçe", direction: .right, quitAfter: true)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "Quit Now did not end the app")
         let log = logText(in: container)
         XCTAssertTrue(log.contains("Quit Now: everything saved"), "the quit did not save first")
@@ -63,7 +63,7 @@ nonisolated final class LanguageTests: XCTestCase {
         // Back to Automatic, the same way: Settings is Turkish now.
         XCUIRemote.shared.press(.menu)
         Thread.sleep(forTimeInterval: 1)
-        chooseAppLanguage(app, steps: 2, direction: .left, quitAfter: true)
+        chooseAppLanguage(app, to: "Otomatik", direction: .left, quitAfter: true)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 15), "Quit Now did not end the app")
         app = launch([])
         ToolbarPath.openSettings(app)
@@ -86,12 +86,14 @@ nonisolated final class LanguageTests: XCTestCase {
         return app
     }
 
-    /// Opens Settings > General (closing Settings first if it is open), steps App Language
-    /// `steps` times, and checks Quit Now shows only once the choice differs from this run: one
-    /// step right from Automatic is English, which an English TV already shows.
+    /// Opens Settings > General (closing Settings first if it is open), steps App Language until
+    /// its row shows `target`, and checks Quit Now shows only once the choice differs from this
+    /// run: on the way right from Automatic, English, which an English TV already shows, offers no
+    /// Quit Now. The row is found by its value, not a count of steps, because the choices are
+    /// every language the app ships, in the order of their names (docs/localization.md).
     @MainActor
     private func chooseAppLanguage(
-        _ app: XCUIApplication, steps: Int, direction: XCUIRemote.Button, quitAfter: Bool,
+        _ app: XCUIApplication, to target: String, direction: XCUIRemote.Button, quitAfter: Bool,
         file: StaticString = #filePath, line: UInt = #line
     ) {
         if !app.buttons["settings.page.general"].exists { ToolbarPath.openSettings(app, file: file, line: line) }
@@ -102,13 +104,15 @@ nonisolated final class LanguageTests: XCTestCase {
         focus(app, row, file: file, line: line)
         let quit = app.buttons["settings.quitNow"]
         XCTAssertFalse(quit.exists, "Quit Now before anything changed", file: file, line: line)
-        for step in 1...steps {
+        for _ in 0..<15 where !row.label.contains(target) {
             XCUIRemote.shared.press(direction)
             Thread.sleep(forTimeInterval: 0.6)
-            if step < steps, direction == .right {
-                XCTAssertFalse(quit.exists, "Quit Now for a choice this run already shows", file: file, line: line)
+            if direction == .right, row.label.contains("English"), !row.label.contains("Automatic") {
+                XCTAssertFalse(quit.exists, "Quit Now for English, which this run shows", file: file, line: line)
             }
         }
+        XCTAssertTrue(
+            row.label.contains(target), "App Language never showed \(target): \(row.label)", file: file, line: line)
         XCTAssertTrue(quit.waitForExistence(timeout: 3), "no Quit Now after the change", file: file, line: line)
         guard quitAfter else { return }
         focus(app, quit, file: file, line: line)

@@ -179,11 +179,20 @@ import Testing
             #"\bhistory\s*\.\s*(pushState|replaceState|go|back|forward)\b|\bwindow\s*\.\s*history\b|\blocation\s*\.\s*(hash|href\s*=|assign|replace)\b"#
         )
         #expect(source.firstMatch(of: addressWrite) != nil, "the pattern finds the loader's own write")
+        // Every file of the panel, those in its folders (languages/) too.
         let panelFolder = Self.package.appending(path: "PhonePanel/src")
-        for file in try FileManager.default.contentsOfDirectory(atPath: panelFolder.path()) {
-            let text = try String(contentsOf: panelFolder.appending(path: file), encoding: .utf8)
+        let files = try #require(FileManager.default.enumerator(atPath: panelFolder.path()))
+        var read = 0
+        for case let file as String in files {
+            var isFolder: ObjCBool = false
+            let url = panelFolder.appending(path: file)
+            guard FileManager.default.fileExists(atPath: url.path(), isDirectory: &isFolder), !isFolder.boolValue
+            else { continue }
+            let text = try String(contentsOf: url, encoding: .utf8)
             #expect(text.firstMatch(of: addressWrite) == nil, "\(file) writes an address")
+            read += 1
         }
+        #expect(read > 20, "the panel's files were not found")
         // A transfer address in a tab pairs nothing; only the Home Screen copy does.
         #expect(source.contains("if (params.has('x') && !standalone()) return 'transfer';"))
         // Nor does a link: the fallback to the TV's own page carries no secret (the phone pairs there
@@ -250,20 +259,40 @@ import Testing
         #expect(!tv.contains("%SCRIPT%") && !tv.contains("%CSP%"), "built, not the template")
     }
 
-    @Test("The loader's English and Turkish strings have the same keys")
+    /// Each other language's keys, from `Loader/src/languages/<lang>.ts`: one JSON object from the
+    /// `const` line to the last `};` (scripts/l10n/l10n.py writes them).
+    private static func loaderLanguages() throws -> [String: Set<String>] {
+        let folder = package.appending(path: "Loader/src/languages")
+        var tables: [String: Set<String>] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path())
+        where name.hasSuffix(".ts") && name != "index.ts" {
+            let text = try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+            let declaration = try #require(text.range(of: "\nconst "))
+            let start = try #require(text.range(of: "= {", range: declaration.upperBound..<text.endIndex))
+            let end = try #require(text.range(of: "};", options: .backwards))
+            let json = Data(text[text.index(before: start.upperBound)..<text.index(after: end.lowerBound)].utf8)
+            let table = try #require(try JSONSerialization.jsonObject(with: json) as? [String: String])
+            tables[String(name.dropLast(3))] = Set(table.keys)
+        }
+        return tables
+    }
+
+    @Test("Every language of the loader has English's keys, and every key the loader uses is English's")
     func loaderStrings() throws {
         let source = try Self.read("Loader/src/loader.ts")
-        func keys(_ language: String) throws -> Set<String> {
-            let start = try #require(source.range(of: "\n  \(language): {"))
-            let rest = source[start.upperBound...]
-            let end = try #require(rest.range(of: "\n  },"))
-            let key = try Regex(#"\n\s+([A-Za-z]+):"#)
-            return Set(
-                String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
-        }
-        let english = try keys("en")
+        let start = try #require(source.range(of: "\nconst EN = {"))
+        let rest = source[start.upperBound...]
+        let end = try #require(rest.range(of: "\n};"))
+        let english = Set(
+            String(rest[..<end.lowerBound]).matches(of: try Regex(#"\n\s+([A-Za-z]+):"#)).compactMap {
+                $0.output[1].substring.map(String.init)
+            })
         #expect(english.count >= 9)
-        #expect(english == (try keys("tr")))
+        let others = try Self.loaderLanguages()
+        #expect(others["tr"] != nil, "no Loader/src/languages/tr.ts")
+        for (language, keys) in others {
+            #expect(english == keys, "\(language): only in one: \(english.symmetricDifference(keys).sorted())")
+        }
         let used = Set(
             source.matches(of: try Regex(#"\bt\('([A-Za-z]+)'\)"#)).compactMap {
                 $0.output[1].substring.map(String.init)

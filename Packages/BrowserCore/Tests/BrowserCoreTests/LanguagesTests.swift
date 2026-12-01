@@ -53,7 +53,7 @@ import Testing
 
     @Test("App Language: a choice is that localization whatever the TV says; Automatic follows the TV")
     func appLocalization() {
-        #expect(AppLanguage.turkish.localization(available: available, tv: tvUK) == "tr")
+        #expect(AppLanguage.language("tr").localization(available: available, tv: tvUK) == "tr")
         #expect(AppLanguage.english.localization(available: available, tv: ["tr-TR"]) == "en")
         #expect(AppLanguage.automatic.localization(available: available, tv: tvUK) == "en")
         #expect(AppLanguage.automatic.localization(available: available, tv: ["tr-TR", "en-GB"]) == "tr")
@@ -64,10 +64,23 @@ import Testing
     @Test("App Language writes AppleLanguages only for a choice; Automatic leaves the TV's list")
     func appleLanguages() {
         #expect(AppLanguage.automatic.appleLanguages == nil)
-        #expect(AppLanguage.turkish.appleLanguages == ["tr"])
+        #expect(AppLanguage.language("tr").appleLanguages == ["tr"])
         #expect(AppLanguage.english.appleLanguages == ["en"])
-        for choice in AppLanguage.allCases { #expect(AppLanguage(stored: choice.stored) == choice) }
-        #expect(AppLanguage(stored: "de") == .automatic)
+        for choice in AppLanguage.choices(available: available) {
+            #expect(AppLanguage(stored: choice.stored, available: available) == choice)
+        }
+        // A language this build does not have (a later build's, or a hand-edited value) is Automatic.
+        #expect(AppLanguage(stored: "de", available: available) == .automatic)
+        #expect(AppLanguage(stored: "Base", available: available) == .automatic)
+    }
+
+    @Test("App Language offers every localization the bundle has, so a new language needs no list in code")
+    func appChoices() {
+        #expect(AppLanguage.choices(available: available) == [.automatic, .language("en"), .language("tr")])
+        let german = ["Base", "de", "en", "tr"]
+        #expect(AppLanguage.choices(available: german).contains(.language("de")))
+        #expect(AppLanguage(stored: "de", available: german) == .language("de"))
+        #expect(AppLanguage.automatic.localization(available: german, tv: ["de-AT", "en-GB"]) == "de")
     }
 
     @Test("Quit Now shows only when the next launch would tell sites or show menus differently")
@@ -87,11 +100,11 @@ import Testing
         #expect(!pending(.language("en-GB"), .english))
         // Each setting on its own asks for the quit.
         #expect(pending(.language("tr-TR"), .automatic))
-        #expect(pending(.automatic, .turkish))
+        #expect(pending(.automatic, .language("tr")))
         // Back to what is running: the offer goes again.
         #expect(!pending(.language("tr-TR"), .automatic, website: "tr-TR"))
         // Without the override WebKit ignores the website choice, so a quit would not apply it.
         #expect(!pending(.language("tr-TR"), .automatic, website: nil, supported: false))
-        #expect(pending(.language("tr-TR"), .turkish, website: nil, supported: false))
+        #expect(pending(.language("tr-TR"), .language("tr"), website: nil, supported: false))
     }
 }

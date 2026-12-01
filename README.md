@@ -10,7 +10,7 @@ caption style, playback speeds and resume positions, sign-in prompts that work
 with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
 reader view, dark pages, larger and bolder text
 without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
-and English and Turkish. Logins are backed up
+and English, Turkish and German. Logins are backed up
 to the Keychain, and a small diagnostics log stays on the TV.
 
 ## Install
@@ -217,14 +217,16 @@ simulator or the TV.
 
 ## Strings
 
-UI text lives in `Browser/Resources/Localizable.xcstrings`, in English and
-Turkish; the Top Shelf extension uses the same catalog. After adding or
+UI text lives in `Browser/Resources/Localizable.xcstrings`, in English,
+Turkish and German; the Top Shelf extension uses the same catalog. After adding or
 changing text in code, run `bash scripts/strings-sync.sh` to pull it into the
 catalog (Xcode does this itself when you build in the IDE; set `DERIVED_DATA`
-to build somewhere other than `build/strings-sync`), then add the Turkish.
-`mise run lint` fails on any string of a committed catalog that has no
-translated Turkish (`lint:strings`, `scripts/lint/strings-turkish.py`).
-Log lines for the diagnostics log stay English.
+to build somewhere other than `build/strings-sync`), then add the
+translations. `mise run lint` fails on any string of a committed catalog, the
+phone panel or the loader that lacks a translation in a shipped language
+(`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
+diagnostics log stay English. [`docs/localization.md`](docs/localization.md)
+says how a string gets its translations and how a language is added.
 
 ## Formatting
 

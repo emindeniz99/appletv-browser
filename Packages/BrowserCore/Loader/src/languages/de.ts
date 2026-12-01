@@ -1,0 +1,41 @@
+// The phone remote's loader in German; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const de: Record<string, string> = {
+  "connecting": "Verbinde mit dem Apple TV …",
+  "offline": "Nicht mit dem Apple TV verbunden, neuer Versuch …",
+  "unreachable": "Das Apple TV ist nicht erreichbar. Zeigt es einen neuen Code, scanne ihn erneut.",
+  "unpairedTitle": "Nicht gekoppelt",
+  "unpairedText": "Öffne auf dem Apple TV das Menü, wähle „Telefon-Fernbedienung“ und scanne den Code mit der Kamera deines Telefons.",
+  "forgotten": "Das Apple TV hat dieses Telefon vergessen. Scanne den Code auf dem Apple TV erneut.",
+  "full": "Das Apple TV hat so viele Telefone gekoppelt, wie es kann. Entferne eines unter Einstellungen > Telefon-Fernbedienung und scanne dann den Code erneut.",
+  "used": "Dieser Code wurde schon verwendet. Scanne den Code auf dem Apple TV erneut.",
+  "expired": "Dieser Code ist nicht mehr gültig. Scanne den Code auf dem Apple TV erneut.",
+  "noSecure": "Dieser Browser kann keine geschützte Verbindung zum Apple TV öffnen.",
+  "openLocal": "Öffne die eigene Seite des Apple TV (nicht geschützt) und gib den Code ein, den das Apple TV zeigt",
+  "codeLabel": "Oder gib den Code ein, der darunter auf dem Apple TV steht",
+  "codeHelp": "Sieben Buchstaben und Ziffern. Das Apple TV bittet dich, dieses Telefon zu erlauben.",
+  "codeButton": "Koppeln",
+  "codeInvalid": "Gib die 7 Zeichen ein, die unter dem QR-Code auf dem Apple TV stehen.",
+  "codeWrong": "Dieser Code stimmt nicht oder ist nicht mehr gültig. Prüfe den Code auf dem Apple TV.",
+  "codeNeedsTV": "Um stattdessen einen Code einzugeben, öffne diese Seite einmal über den QR-Code des Apple TV oder nutze die eigene Seite des Apple TV.",
+  "waiting": "Warte auf das Apple TV",
+  "approve": "Prüfe, ob das Apple TV %s zeigt, und wähle dann auf dem Apple TV „Erlauben“.",
+  "denied": "Das Apple TV hat dieses Telefon nicht erlaubt.",
+  "homeSteps": "Teilen → Zum Home-Bildschirm",
+  "homeOnly": "Dieser Tab trägt nur den Einmalpass für die Kopie auf dem Home-Bildschirm. Er koppelt hier nichts.",
+  "homeNetwork": "Eigene Seite des Apple TV · nicht geschützt",
+  "secureNetwork": "Geschützte Verbindung",
+  "shareSending": "Wird an Apple TV gesendet · %s",
+  "sharePair": "Kopple dieses Telefon, und %s geht an das Apple TV.",
+  "shareNotSetUp": "„Open on TV“ ist in diesem Browser nicht eingerichtet. Kopple dieses Telefon, dann in der Fernbedienung: Dieses Telefon > Kurzbefehl „Open on TV“ hinzufügen.",
+  "shareNotYours": "Dieser Link kam nicht von deinem Kurzbefehl. Nichts wurde gesendet.",
+  "shareOld": "Dieser Link ist alt. Nichts wurde gesendet. Teile ihn erneut.",
+  "shareBad": "Dieser Link kann nicht an das Apple TV gesendet werden.",
+  "mismatch": "Dieser Code passt nicht zum Zertifikat des Apple TV. Scanne den Code auf dem Apple TV erneut.",
+  "panelVersion": "Diese Seite und das Apple TV nutzen verschiedene Versionen der Fernbedienung, daher wurde nichts vom Apple TV ausgeführt. Nutze die eigene Seite des Apple TV, bis diese Seite aktualisiert ist.",
+  "newTVTitle": "Mit einem anderen Apple TV koppeln?",
+  "newTVText": "Diese Seite steuert schon ein Apple TV. Dieser Code nennt ein anderes, unter %s. Fahre nur fort, wenn du ihn gerade auf einem Apple TV vor dir gescannt hast.",
+  "newTVCancel": "Abbrechen"
+};
+
+export default de;

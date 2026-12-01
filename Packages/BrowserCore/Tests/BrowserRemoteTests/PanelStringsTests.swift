@@ -3,8 +3,8 @@ import BrowserRemote
 import Foundation
 import Testing
 
-/// The phone's panel shows each string in the phone's language, English or Turkish
-/// (`PhonePanel/src/strings.ts`). The type checker holds the two tables to the same keys and every
+/// The phone's panel shows each string in the phone's language: English (`PhonePanel/src/strings.ts`)
+/// or one of `PhonePanel/src/languages`. The type checker holds the tables to the same keys and every
 /// `t('key')` to a key that exists; what it cannot see is the keys that come from the TV: each of
 /// This Site's settings, the words among their values, and the notice codes. Those must be in the
 /// tables, or the phone shows "hideStickyBars" instead of "Hide Sticky Bars". And the panel must
@@ -28,13 +28,33 @@ import Testing
             String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
     }
 
-    @Test("English and Turkish have the same keys, and each setting and word value the TV sends is in them")
-    func everyKeyInBothLanguages() throws {
-        let strings = try Self.read("strings.ts")
-        let english = try Self.table("const en = {", in: strings)
-        let turkish = try Self.table("const tr: Record<Key, string> = {", in: strings)
-        #expect(english.count > 100, "the tables were not found in strings.ts")
-        #expect(english == turkish, "only in one: \(english.symmetricDifference(turkish).sorted())")
+    /// Each other language's keys, from `languages/<lang>.ts`: one JSON object from the `const` line
+    /// to the last `};` (scripts/l10n/l10n.py writes them).
+    private static func otherLanguages() throws -> [String: Set<String>] {
+        let folder = source.appending(path: "languages")
+        var tables: [String: Set<String>] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path())
+        where name.hasSuffix(".ts") && name != "index.ts" {
+            let text = try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+            let declaration = try #require(text.range(of: "\nconst "))
+            let start = try #require(text.range(of: "= {", range: declaration.upperBound..<text.endIndex))
+            let end = try #require(text.range(of: "};", options: .backwards))
+            let json = Data(text[text.index(before: start.upperBound)..<text.index(after: end.lowerBound)].utf8)
+            let table = try #require(try JSONSerialization.jsonObject(with: json) as? [String: String])
+            tables[String(name.dropLast(3))] = Set(table.keys)
+        }
+        return tables
+    }
+
+    @Test("Every language has English's keys, and each setting and word value the TV sends is in them")
+    func everyKeyInEveryLanguage() throws {
+        let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
+        #expect(english.count > 100, "the English table was not found in strings.ts")
+        let others = try Self.otherLanguages()
+        #expect(others["tr"] != nil, "no languages/tr.ts")
+        for (language, keys) in others {
+            #expect(english == keys, "\(language): only in one: \(english.symmetricDifference(keys).sorted())")
+        }
 
         var fromTheTV = Set<String>()
         for setting in SiteSetting.allCases {

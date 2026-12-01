@@ -1,0 +1,176 @@
+# Localization
+
+The app and the phone remote ship in English, Turkish and German. Nine more
+languages are planned: French, Spanish, Italian, Portuguese (Brazil),
+Japanese, Dutch, Korean, Simplified Chinese and Russian. This page says where
+text lives, how a new string gets its translations, how a language is added,
+and what the lint checks.
+
+## Where text lives
+
+| Place | File | Strings (2026-12-01) |
+| --- | --- | ---: |
+| The app and Top Shelf | `Browser/Resources/Localizable.xcstrings` | 1,116 (13 with plural cases) |
+| Siri phrases | `Browser/Resources/AppShortcuts.xcstrings` | 12 |
+| The local network prompt | `Browser/Resources/InfoPlist.xcstrings` | 1 |
+| The phone remote's panel | `Packages/BrowserCore/PhonePanel/src/strings.ts` (English), `src/languages/<lang>.ts` | 705 |
+| The phone remote's loader | `Packages/BrowserCore/Loader/src/loader.ts` (`EN`), `src/languages/<lang>.ts` | 35 |
+
+That is 1,869 strings and about 11,300 English words. Alerts built in code,
+Top Shelf's two titles and the Settings descriptions the TV sends the phone
+all come from `Localizable.xcstrings`.
+
+The app's name is in none of them: it is `APP_DISPLAY_NAME` in
+`Config/App.xcconfig`, and strings take it as an argument. Two panel strings
+name it in the text ("That file is not a Web Browser backup" and the newer
+backup message), so a rename edits those two keys in every
+`languages/<lang>.ts`.
+
+The panel and the loader pick their table from the phone's language with
+`pickLanguage` (`Loader/src/language.ts`): the tag itself, then a language
+with the same base (`de-AT` reads German, `pt-PT` Brazilian Portuguese).
+Traditional Chinese never reads Simplified; it reads English.
+
+App Language in Settings offers every localization the bundle has, so a new
+language needs no code.
+
+### Text that stays English on purpose
+
+- **The diagnostics log.** Its lines are for finding bugs, not for reading
+  on the TV (README, Strings).
+- **Words the app matches on web pages and in Siri's text.** These follow
+  the website's or Siri's language, not the app's, and live in Swift:
+  `PageOffers.phrases` (the player buttons Skip Intro, Skip Recap, Skip Ad
+  and Next Episode, with the countdown units "sn" and "saniye", in English
+  and Turkish) and `SpokenInput.address` ("dot" and Turkish "nokta" in a
+  spoken address), and `BookmarkFiles.favoritesFolderNames` (the name
+  Safari gives the Favorites folder in an exported bookmarks file: English
+  and Turkish; German Safari writes "Favoriten" or "Favoritenleiste"). A
+  German site's "Intro überspringen" is not recognized yet. Each language
+  would edit the same Swift files, so they wait for a follow-up that moves
+  them into one data file per language.
+- **Vendored code.** AdGuard's pop-up blocker, Readability and Autoconsent
+  keep their own text.
+- **The README's screenshots.** `mise run screenshots` launches the app with
+  `-AppleLanguages (en)`, and `BrowserUITests/ReadmeScreenshots` finds five
+  controls by their English label, so it cannot run in another language as
+  it is.
+
+## The tools
+
+`scripts/l10n/l10n.py` (`mise run l10n -- <command>`) does all of it with the
+standard library. A translator works on one file, `l10n/<lang>.json`, so
+translators of different languages never edit the same file.
+
+| Command | What it does |
+| --- | --- |
+| `mise run l10n -- export <lang>` | writes `l10n/<lang>.json`: every string with its id, place, key, comment, English, Turkish and an empty answer of the right shape (plural cases are the language's own). Answers already in the file are kept. |
+| `mise run l10n -- export <lang> --missing` | only the strings the language does not have yet |
+| `mise run l10n -- todo <lang> --count 150` | the next untranslated entries, compact, to read in a batch |
+| `mise run l10n -- fill <lang> <answers.json>` | writes `{"<id>": "<text>"}` answers into the work file and checks each one |
+| `mise run l10n -- validate --file l10n/<lang>.json [--warnings]` | the work file's errors and warnings |
+| `mise run l10n -- merge <lang>` | the work file into the three catalogs, `languages/<lang>.ts` of the panel and the loader, both `languages/index.ts`, and the project's knownRegions. It refuses a file with errors. Run twice, it changes nothing. |
+| `mise run lint:strings` (`l10n.py validate`) | every shipped language in every place; part of `mise run lint` |
+| `mise run l10n:terms -- <lang> "<English>" …` | how Apple translates a term, from Safari's strings on the Mac and, while a tvOS simulator is booted, tvOS's own (`scripts/l10n/apple_terms.py`) |
+
+After a merge, `mise run loader` rebuilds the panel and the loader, which
+the TV serves, and `lint:loader` fails until it has run. The public copy of
+the loader (`Loader/site`) changes with them and is published again with the
+next release, as with any panel change.
+
+The catalogs are written as Xcode writes them (keys sorted, two-space indent,
+`" : "`), so a merge adds lines and moves none. `git diff --patience --stat`
+shows only insertions for a new language; git's default diff pairs a few
+closing braces differently and shows them as changed.
+
+## What the lint checks
+
+`lint:strings` reads the shipped languages from knownRegions (all but Base
+and English) and fails on:
+
+- a string with no translation, an empty one, or one not marked translated,
+  in any catalog, the panel or the loader. `strings-sync.sh` adds new
+  strings with English only, so a new string fails the lint until every
+  shipped language has it.
+- format specifiers that differ from English in type (`%@`, `%lld`), a
+  missing or extra argument, or reordered arguments without numbers (`%2$@`
+  before `%1$lld` is fine; `%@ … %lld` swapped is not). A literal `%%` must
+  stay where English has one.
+- `${applicationName}`, `${favorite}` and `{0}` placeholders that differ from
+  English. Siri drops a phrase without `${applicationName}`.
+- plural cases that are not exactly the language's CLDR categories: one and
+  other for German, Dutch and Turkish; one, many and other for French,
+  Spanish, Italian and Portuguese; one, few, many and other for Russian;
+  only other for Japanese, Korean and Chinese. The table is in `PLURALS`,
+  and a test compares it with the system's ICU.
+- a language present in a catalog or a `languages/` folder but missing from
+  knownRegions, or the reverse.
+
+It warns, without failing, on a translation that is the English text where
+Turkish has its own, and on one more than 1.5 times as wide as both English
+and Turkish and at least 6 columns wider (a CJK character counts two).
+German runs 1.23 times English at the median; 1.5 flags the outliers worth a
+look on screen. `-- --warnings` lists them.
+
+## A new string
+
+1. Add the English in code, run `bash scripts/strings-sync.sh` (or build in
+   Xcode), or add the key to the panel's `en` table or the loader's `EN`.
+2. For each shipped language: `mise run l10n -- export <lang> --missing`,
+   answer the few new entries (`todo`, then `fill`, or edit the file),
+   `mise run l10n -- merge <lang>`, then delete `l10n/<lang>.json`.
+   Turkish can also be typed into the catalog in Xcode as before.
+3. `mise run loader` if the panel or the loader changed, then
+   `mise run lint`.
+
+## A new language
+
+1. Add its plural rule and name to `PLURALS` and `NAMES` in
+   `scripts/l10n/l10n.py` if missing (the ICU test then checks the rule).
+2. Write `l10n/glossary/<lang>.md` from `l10n/glossary/de.md`.
+3. Translate as `l10n/TRANSLATOR-BRIEF.md` says, into `l10n/<lang>.json`.
+4. The coordinator merges, one language at a time:
+   `mise run l10n -- merge <lang>`, `mise run loader`, `mise run lint`,
+   delete `l10n/<lang>.json`, add the language to the README's first
+   paragraph and Strings section, and commit. Merging one at a time keeps
+   the knownRegions list and both `languages/index.ts` free of conflicts.
+5. Build for a simulator and look at the screens below in the language.
+
+## Seeing a language on screen
+
+Launch the build with agent access in the language and read or capture the
+screens:
+
+```bash
+WB_AGENT_REMOTE=<your-file> mise run wb -- launch --sim <udid> -- -AppleLanguages "(de)" -AppleLocale de_DE -settings.showHints NO
+mise run wb -- ui                       # every label on screen, in the language
+mise run wb -- key playpause            # the toolbar; again, the sidebar
+mise run wb -- press sidebar.settings   # Settings; settings.page.<name> for a page
+xcrun simctl io <udid> screenshot shot.png
+```
+
+`wb -- key menu` closes the whole Settings panel, not one page; open it again
+for the next page. `wb -- press` on a destructive Settings row runs it
+without the confirmation alert, so alerts cannot be captured this way.
+
+## Known layout limits
+
+Measured with German on 2026-12-01 (tvOS 27.2 simulator):
+
+- **The address field beside the open sidebar** shows about 24 characters
+  of its placeholder. Safari's German "Suchbegriff oder Websitenamen
+  eingeben" is cut; the app says "Suchen oder Website".
+- **The page menu** is 536 pt wide with one line per row. A row's label and
+  value share that line: "Zeigermodus" with "Intelligenter Fokus" was cut,
+  so Smart Focus is "Smart-Fokus". "Werbung auf dieser Website blockieren"
+  was cut; it is "Werbung hier blockieren".
+- **Settings rows** move a long value under the label and wrap a long label
+  to two lines, as DESIGN.md (Long labels) says. Nothing was cut there.
+- **The phone panel grows with each language.** Every table is bundled into
+  `Panel/app.js`, which the TV sends once per page load: German added
+  37.6 KB (11.7 KB gzipped) to 846 KB. Ten languages would add about
+  0.4 MB. Sending only the phone's table would keep it flat.
+
+Not seen in German yet: the phone panel on an iPhone, alerts, the profile
+picker and PIN pad, All Tabs, Reader, the native player's menus, the link
+menu, the install sheets and the Remote Controls Guide.

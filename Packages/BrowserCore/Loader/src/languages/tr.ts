@@ -1,0 +1,41 @@
+// The phone remote's loader in Turkish; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const tr: Record<string, string> = {
+  "connecting": "TV’ye bağlanıyor…",
+  "offline": "TV’ye bağlı değil, yeniden deneniyor…",
+  "unreachable": "TV’ye ulaşılamıyor. TV yeni bir kod gösteriyorsa yeniden okutun.",
+  "unpairedTitle": "Eşleşmedi",
+  "unpairedText": "TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.",
+  "forgotten": "TV bu telefonu unuttu. TV’deki kodu yeniden okutun.",
+  "full": "TV eşleştirebileceği kadar telefonla eşleşmiş. TV’de Ayarlar > Telefon Kumandası’ndan birini kaldırın, sonra kodu yeniden okutun.",
+  "used": "Bu kod zaten kullanıldı. TV’deki kodu yeniden okutun.",
+  "expired": "Bu kod artık geçerli değil. TV’deki kodu yeniden okutun.",
+  "noSecure": "Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.",
+  "openLocal": "TV’nin kendi sayfasını açın (korumasız) ve TV’de gösterilen kodu yazın",
+  "codeLabel": "Ya da TV’de onun altında gösterilen kodu yazın",
+  "codeHelp": "Yedi harf ve rakam. TV bu telefona izin vermenizi ister.",
+  "codeButton": "Eşleştir",
+  "codeInvalid": "TV’de QR kodun altında gösterilen 7 karakteri yazın.",
+  "codeWrong": "Bu kod doğru değil ya da artık geçerli değil. TV’deki kodu kontrol edin.",
+  "codeNeedsTV": "Kod yazmak için bu sayfayı bir kez TV’deki QR koddan açın ya da TV’nin kendi sayfasını kullanın.",
+  "waiting": "TV bekleniyor",
+  "approve": "TV’nin %s gösterdiğini kontrol edin, sonra TV’de İzin Ver’i seçin.",
+  "denied": "TV bu telefona izin vermedi.",
+  "homeSteps": "Paylaş → Ana Ekrana Ekle",
+  "homeOnly": "Bu sekme yalnızca Ana Ekran kopyası için tek kullanımlık geçişi taşır. Burada hiçbir şeyi eşleştirmez.",
+  "homeNetwork": "TV’nin kendi sayfası · korumasız",
+  "secureNetwork": "Korumalı bağlantı",
+  "shareSending": "TV’ye gönderiliyor · %s",
+  "sharePair": "Bu telefonu eşleştirin, %s TV’ye gitsin.",
+  "shareNotSetUp": "Open on TV bu tarayıcıda kurulu değil. Telefonu eşleştirin, sonra kumandada: Bu telefon > Open on TV Kestirmesini Ekle.",
+  "shareNotYours": "Bu bağlantı Kestirmenizden gelmedi. Hiçbir şey gönderilmedi.",
+  "shareOld": "Bu bağlantı eski. Hiçbir şey gönderilmedi. Yeniden paylaşın.",
+  "shareBad": "Bu bağlantı TV’ye gönderilemez.",
+  "mismatch": "Bu kod TV’nin sertifikasıyla eşleşmiyor. TV’deki kodu yeniden okutun.",
+  "panelVersion": "Bu sayfa ile TV kumandanın farklı sürümlerini çalıştırıyor; TV’den gelen hiçbir şey çalıştırılmadı. Bu sayfa güncellenene kadar TV’nin kendi sayfasını kullanın.",
+  "newTVTitle": "Başka bir TV ile eşleştirilsin mi?",
+  "newTVText": "Bu sayfa zaten bir TV’yi kontrol ediyor. Bu kod başka birini gösteriyor: %s. Yalnızca kodu önünüzdeki bir TV’den az önce okuttuysanız devam edin.",
+  "newTVCancel": "Vazgeç"
+};
+
+export default tr;

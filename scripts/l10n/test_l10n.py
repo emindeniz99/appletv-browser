@@ -1,0 +1,305 @@
+"""Tests for l10n.py. Each failing fixture is a way a language has shipped wrong somewhere: a string
+with no translation (five piled up in Turkish by 2026-11-12, scripts/lint history), a format
+argument of the wrong type (a crash, or another argument's text), a Siri phrase without
+${applicationName} (Siri drops the phrase), a Russian plural without "few" (21-24 read the "other"
+form). The round trip at the end is what a translator and the coordinator run: export, fill,
+merge, validate, with merge writing only additions and the same bytes the second time."""
+
+import contextlib
+import ctypes
+import importlib.util
+import io
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("l10n", pathlib.Path(__file__).with_name("l10n.py"))
+l10n = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(l10n)
+
+
+def unit(value, state="translated"):
+    return {"stringUnit": {"state": state, "value": value}}
+
+
+def plural(lang_cases, state="translated"):
+    return {"variations": {"plural": {case: unit(text, state) for case, text in lang_cases.items()}}}
+
+
+def errors(english, value, lang="de", turkish=None):
+    return l10n.findings(english, turkish, value, lang)[0]
+
+
+def warnings(english, value, lang="de", turkish=None):
+    return l10n.findings(english, turkish, value, lang)[1]
+
+
+class TextTests(unittest.TestCase):
+    def test_a_plain_translation_passes(self):
+        self.assertEqual(l10n.findings("Bookmarks", "Yer İmleri", "Lesezeichen", "de"), ([], []))
+
+    def test_a_missing_or_empty_translation_is_an_error(self):
+        self.assertEqual(errors("Bookmarks", None), ["is missing"])
+        self.assertEqual(errors("Bookmarks", "  "), ["is empty"])
+
+    def test_a_format_argument_of_another_type_is_an_error(self):
+        # %@ where English has %lld reads an integer as an object pointer: a crash.
+        self.assertTrue(errors("%lld pages", "%@ Seiten"))
+
+    def test_a_dropped_or_extra_argument_is_an_error(self):
+        self.assertTrue(errors("%@ blocked", "Blockiert"))
+        self.assertTrue(errors("%@ blocked", "%@ von %@ blockiert"))
+
+    def test_reordering_needs_numbered_arguments(self):
+        english = "%lld pages on %@"
+        # Plain specifiers in another order hand the integer to %@.
+        self.assertTrue(errors(english, "Auf %@: %lld Seiten"))
+        self.assertEqual(errors(english, "Auf %2$@: %1$lld Seiten"), [])
+        self.assertEqual(errors(english, "%lld Seiten auf %@"), [])
+
+    def test_mixing_numbered_and_plain_specifiers_is_an_error(self):
+        self.assertTrue(errors("%@ and %@", "%2$@ und %@"))
+
+    def test_english_with_numbered_arguments_accepts_plain_ones_in_order(self):
+        # Xcode writes "%1$@ … %2$@" for English when a key has several %@.
+        self.assertEqual(errors("%1$@\n%2$@", "%@\n%@"), [])
+
+    def test_a_literal_percent_must_stay_escaped_in_a_format(self):
+        self.assertEqual(errors("Zoom %lld%%", "Zoom %lld %%"), [])
+        self.assertTrue(errors("Zoom %lld%%", "Zoom %lld"))
+
+    def test_text_without_arguments_is_not_read_as_a_format(self):
+        # "100 % zu" would parse as %zu; the string has no arguments, so it is never formatted.
+        self.assertEqual(errors("Goes back to 100%", "Setzt auf 100 % zurück"), [])
+
+    def test_siri_and_panel_placeholders_must_stay(self):
+        self.assertTrue(errors("Go home in ${applicationName}", "Nach Hause in ${App-Name}"))
+        self.assertTrue(errors("Go home in ${applicationName}", "Nach Hause"))
+        self.assertEqual(errors("Go home in ${applicationName}", "In ${applicationName} zur Startseite"), [])
+        self.assertTrue(errors("Version {0}", "Version"))
+        self.assertEqual(errors("Version {0}", "Version {0}"), [])
+
+    def test_the_english_text_where_turkish_has_its_own_is_a_warning(self):
+        self.assertEqual(warnings("Bookmarks", "Bookmarks", turkish="Yer İmleri"),
+                         ["is the English text, where Turkish has its own"])
+        # Turkish kept the English word too: a name, not a leftover.
+        self.assertEqual(warnings("Wikipedia", "Wikipedia", turkish="Wikipedia"), [])
+        # Turkish itself is never warned about English it shares.
+        self.assertEqual(warnings("Bookmarks", "Bookmarks", lang="tr", turkish="Bookmarks"), [])
+
+    def test_a_much_longer_translation_is_a_warning_not_an_error(self):
+        found = l10n.findings("Save", "Kaydet", "Für später auf diesem Gerät speichern", "de")
+        self.assertEqual(found[0], [])
+        self.assertEqual(len(found[1]), 1)
+        self.assertEqual(warnings("Save", "Sichern", turkish="Kaydet"), [])
+
+    def test_wide_characters_count_twice_for_length(self):
+        # Eight Japanese characters take as much room as sixteen Latin ones.
+        self.assertEqual(l10n.width("ブックマーク一覧"), 16)
+
+
+class PluralTests(unittest.TestCase):
+    english = {"plural": {"one": "%lld page", "other": "%lld pages"}}
+
+    def test_each_language_has_exactly_its_cldr_cases(self):
+        self.assertEqual(errors(self.english, {"plural": {"one": "%lld Seite", "other": "%lld Seiten"}}), [])
+        russian = {"one": "%lld страница", "few": "%lld страницы", "other": "%lld страниц"}
+        found = errors(self.english, {"plural": russian}, lang="ru")
+        self.assertEqual(len(found), 1)
+        self.assertIn("many", found[0])
+        russian["many"] = "%lld страниц"
+        self.assertEqual(errors(self.english, {"plural": russian}, lang="ru"), [])
+        # Japanese has one form: an extra "one" is never chosen and hides a mistake.
+        self.assertTrue(errors(self.english, {"plural": {"one": "%lldページ", "other": "%lldページ"}}, lang="ja"))
+        self.assertEqual(errors(self.english, {"plural": {"other": "%lldページ"}}, lang="ja"), [])
+
+    def test_every_case_keeps_the_arguments(self):
+        found = errors(self.english, {"plural": {"one": "Eine Seite", "other": "%lld Seiten"}})
+        self.assertEqual(len(found), 1)
+        self.assertIn("(one)", found[0])
+
+    def test_a_language_without_a_known_rule_fails_loudly(self):
+        self.assertTrue(errors(self.english, {"plural": {"other": "%lld"}}, lang="xx"))
+
+    def test_a_single_form_language_may_drop_the_variation(self):
+        self.assertEqual(errors(self.english, "%lldページ", lang="ja"), [])
+        self.assertTrue(errors(self.english, "%lld Seiten", lang="de"))
+
+    def test_the_rules_are_the_systems(self):
+        # ICU decides which case Foundation picks at run time; the table must say the same.
+        icu = ctypes.CDLL("/usr/lib/libicucore.dylib")
+        icu.uplrules_open.restype = icu.uplrules_getKeywords.restype = ctypes.c_void_p
+        icu.uplrules_open.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+        icu.uplrules_getKeywords.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+        icu.uenum_next.restype = ctypes.c_char_p
+        icu.uenum_next.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+        for lang, expected in l10n.PLURALS.items():
+            status = ctypes.c_int(0)
+            rules = icu.uplrules_open(lang.replace("-", "_").encode(), ctypes.byref(status))
+            keywords = icu.uplrules_getKeywords(rules, ctypes.byref(status))
+            found = set()
+            while (word := icu.uenum_next(keywords, None, ctypes.byref(status))) is not None:
+                found.add(word.decode())
+            self.assertEqual(found, expected, lang)
+
+
+class TableTests(unittest.TestCase):
+    def test_english_tables_are_read_with_their_section_comments(self):
+        text = ("const en = {\n  // Connection\n  // and status\n  connecting: 'Connecting…',\n"
+                "  'diag-cleared': \"The TV's log\",\n  // Other\n  a: 'x\\'s',\n};\n")
+        rows = l10n.english_table("PhonePanel", text, "const en = {")
+        self.assertEqual(rows, [("connecting", "Connecting…", "Connection and status"),
+                                ("diag-cleared", "The TV's log", "Connection and status"), ("a", "x's", "Other")])
+
+    def test_a_value_that_is_not_one_literal_fails_loudly(self):
+        with self.assertRaises(l10n.Unsupported):
+            l10n.english_table("PhonePanel", "const en = {\n  a: 'x' + y,\n};\n", "const en = {")
+
+    def test_language_file_names_become_identifiers(self):
+        self.assertEqual(l10n.identifier("zh-Hans"), "zhHans")
+        self.assertIn("'pt-BR': ptBR", l10n.index_text("PhonePanel", ["de", "pt-BR"]))
+
+
+ENGLISH_PANEL = "const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n};\n"
+ENGLISH_LOADER = "const EN = {\n  approve: 'Check that the TV shows %s.',\n};\n"
+PROJECT = "\t\t\tknownRegions = (\n\t\t\t\tBase,\n\t\t\t\ten,\n\t\t\t\ttr,\n\t\t\t);\n"
+
+
+class RepositoryTests(unittest.TestCase):
+    """A small repository with every place a string lives, in English and Turkish."""
+
+    def setUp(self):
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.folder.name)
+        catalog = {"sourceLanguage": "en", "version": "1.0", "strings": {
+            "Bookmarks": {"localizations": {"tr": unit("Yer İmleri")}},
+            "%lld pages on %@": {"comment": "A site's pages", "localizations": {
+                "en": plural({"one": "%lld page on %@", "other": "%lld pages on %@"}),
+                "tr": plural({"one": "%2$@ sitesinde %1$lld sayfa", "other": "%2$@ sitesinde %1$lld sayfa"})}},
+            "Old": {"extractionState": "stale"},
+            " · ": {"shouldTranslate": False},
+        }}
+        self.write("Browser/Resources/Localizable.xcstrings", l10n.catalog_dump(catalog))
+        self.write(l10n.PROJECT, PROJECT)
+        self.write(l10n.TABLES["PhonePanel"]["source"], ENGLISH_PANEL)
+        self.write(l10n.TABLES["Loader"]["source"], ENGLISH_LOADER)
+        self.write(l10n.TABLES["PhonePanel"]["folder"] + "/tr.ts",
+                   l10n.table_text("PhonePanel", "tr", {"connecting": "Bağlanıyor…", "version": "Sürüm {0}"}))
+        self.write(l10n.TABLES["Loader"]["folder"] + "/tr.ts",
+                   l10n.table_text("Loader", "tr", {"approve": "TV’nin %s gösterdiğini kontrol edin."}))
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def read(self, name):
+        return (self.root / name).read_text(encoding="utf-8")
+
+    def answers(self, lang, values):
+        work = json.loads(self.read(f"l10n/{lang}.json"))
+        by_key = {(item["where"], item["key"]): item["id"] for item in work["strings"]}
+        path = self.root / "answers.json"
+        path.write_text(json.dumps({by_key[k]: v for k, v in values.items()}), encoding="utf-8")
+        return path
+
+    def test_the_turkish_repository_passes(self):
+        self.assertEqual(l10n.validate_sources(self.root), ([], []))
+
+    def test_a_string_strings_sync_just_added_fails_for_every_shipped_language(self):
+        # What xcstringstool sync writes for a new string: no localizations at all.
+        doc = json.loads(self.read("Browser/Resources/Localizable.xcstrings"))
+        doc["strings"]["Couldn't save the setting"] = {}
+        self.write("Browser/Resources/Localizable.xcstrings", l10n.catalog_dump(doc))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(found, ["Localizable: \"Couldn't save the setting\" has no Turkish"])
+
+    def test_a_value_not_marked_translated_is_an_error(self):
+        doc = json.loads(self.read("Browser/Resources/Localizable.xcstrings"))
+        doc["strings"]["Bookmarks"]["localizations"]["tr"] = unit("Yer İmleri", "needs_review")
+        self.write("Browser/Resources/Localizable.xcstrings", l10n.catalog_dump(doc))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn("not marked translated", found[0])
+
+    def test_a_language_outside_knownregions_is_an_error(self):
+        doc = json.loads(self.read("Browser/Resources/Localizable.xcstrings"))
+        doc["strings"]["Bookmarks"]["localizations"]["de"] = unit("Lesezeichen")
+        self.write("Browser/Resources/Localizable.xcstrings", l10n.catalog_dump(doc))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn("knownRegions", found[0])
+
+    def test_a_shipped_language_without_its_panel_file_is_one_error(self):
+        (self.root / l10n.TABLES["Loader"]["folder"] / "tr.ts").unlink()
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(found, [f"Loader has no Turkish: {l10n.TABLES['Loader']['folder']}/tr.ts (merge writes it)"])
+
+    def test_export_fill_merge_round_trip(self):
+        before = self.read("Browser/Resources/Localizable.xcstrings")
+        l10n.export(self.root, "de", missing_only=False)
+        work = json.loads(self.read("l10n/de.json"))
+        self.assertEqual(len(work["strings"]), 5)
+        pages = next(item for item in work["strings"] if item["key"] == "%lld pages on %@")
+        # The translator sees English and Turkish side by side, and the cases German needs.
+        self.assertEqual(pages["comment"], "A site's pages")
+        self.assertIn("tr", pages)
+        self.assertEqual(pages["de"], {"plural": {"one": "", "other": ""}})
+        self.assertEqual(l10n.fill(self.root, "de", self.answers("de", {
+            ("Localizable", "Bookmarks"): "Lesezeichen",
+            ("Localizable", "%lld pages on %@"): {"plural": {"one": "%lld Seite auf %@", "other": "%lld Seiten auf %@"}},
+            ("PhonePanel", "connecting"): "Verbinde …",
+            ("PhonePanel", "version"): "Version {0}",
+        })), 0)
+        # One string left: merge refuses a file with errors and changes nothing.
+        with self.assertRaises(SystemExit):
+            l10n.merge(self.root, "de")
+        self.assertEqual(self.read("Browser/Resources/Localizable.xcstrings"), before)
+        l10n.fill(self.root, "de", self.answers("de", {("Loader", "approve"): "Prüfe, ob der TV %s zeigt."}))
+        # A re-export keeps the answers.
+        l10n.export(self.root, "de", missing_only=False)
+        kept = {item["key"]: item["de"] for item in json.loads(self.read("l10n/de.json"))["strings"]}
+        self.assertEqual(kept["Bookmarks"], "Lesezeichen")
+        l10n.merge(self.root, "de")
+        after = self.read("Browser/Resources/Localizable.xcstrings")
+        # Only additions: every old line is still there, in order.
+        old, new = before.splitlines(), iter(after.splitlines())
+        self.assertTrue(all(line in new for line in old), "merge changed or moved existing lines")
+        self.assertIn("\t\t\t\tde,\n", self.read(l10n.PROJECT))
+        # "Version {0}" is the same word in German: a warning to look at, never an error.
+        self.assertEqual(l10n.validate_sources(self.root),
+                         ([], ['PhonePanel: "version" [de] is the English text, where Turkish has its own']))
+        index = self.read(l10n.TABLES["PhonePanel"]["folder"] + "/index.ts")
+        self.assertIn("export default { de, tr };", index)
+        # A second merge changes nothing.
+        snapshot = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file() and ".git" not in p.parts}
+        l10n.merge(self.root, "de")
+        self.assertEqual(snapshot, {p: p.read_bytes() for p in snapshot})
+
+    def test_missing_only_exports_what_a_language_still_lacks(self):
+        l10n.export(self.root, "tr", missing_only=True)
+        self.assertEqual(json.loads(self.read("l10n/tr.json"))["strings"], [])
+
+    def test_a_region_with_a_script_or_region_is_quoted_as_xcode_writes_it(self):
+        l10n.add_region(self.root, "zh-Hans")
+        self.assertIn('\t\t\t\t"zh-Hans",\n', self.read(l10n.PROJECT))
+        self.assertFalse(l10n.add_region(self.root, "zh-Hans"))
+
+
+class CommittedTests(unittest.TestCase):
+    def test_the_committed_strings_pass(self):
+        errors_, _ = l10n.validate_sources(l10n.ROOT)
+        self.assertEqual(errors_, [])
+        self.assertIn("Localizable", l10n.catalogs(l10n.ROOT))
+
+
+if __name__ == "__main__":
+    unittest.main()
