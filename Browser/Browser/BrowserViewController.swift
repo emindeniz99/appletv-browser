@@ -218,6 +218,8 @@ final class BrowserViewController: UIViewController {
     private weak var coveredTab: BrowserTab?
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
     private var mediaUpdate = 0
+    /// Set as the profile is being left (`silenceForLeave`): page full screen is no longer followed.
+    private var isLeavingProfile = false
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the toolbar keep working.
     private var isOverPageFullscreen = false
@@ -908,38 +910,88 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Leaving the profile for another (`ProfileSwitch`), steps 2 to 5 of the switch in
-    /// docs/design/profiles.md: the native player closes with its position saved, the session
-    /// (with each live tab's session storage), the bookmarks and the cookie copy are written,
-    /// then every tab goes, private ones included, and nothing of this browser keeps running.
-    /// The caller replaces the root view controller afterwards.
+    /// docs/design/profiles.md, in `ProfileLeave`'s order: everything of this profile goes silent
+    /// before anything waits (`silenceForLeave`); then the screens close, and the session (with
+    /// each live tab's session storage), the bookmarks and the cookie copy are written; then every
+    /// tab closes, private ones included, WebKit closes their pages, and nothing of this browser
+    /// keeps running. The caller replaces the root view controller afterwards.
     func leaveProfile() async {
-        cancelGrab()
-        if let player = nativePlayer {
-            if player.controller.presentingViewController != nil {
-                await withCheckedContinuation { continuation in
-                    dismiss(animated: false) { continuation.resume() }
+        for step in ProfileLeave.steps {
+            switch step {
+            case .silence:
+                silenceForLeave()
+            case .dismissScreens:
+                // A screen already on its way out (the native player, which its end dismissed)
+                // would never call back on a second dismissal.
+                if let presented = presentedViewController, !presented.isBeingDismissed {
+                    await withCheckedContinuation { continuation in
+                        dismiss(animated: false) { continuation.resume() }
+                    }
                 }
+            case .readSessionStorage:
+                for tab in tabManager.tabs where tab.webView != nil && !tab.isPrivate {
+                    await tab.refreshSessionStorage()
+                }
+            case .save:
+                tabManager.saveSession()
+                library.saveNow()
+                BrowserStore.shared.flush()
+            case .backUpCookies:
+                await CookieVault.backUpNow()
+            case .closeTabs:
+                for task in observations { task.cancel() }
+                observations = []
+                tabObservation?.cancel()
+                idleTabTimer?.invalidate()
+                tabManager.closeForProfileSwitch()
+                mediaUpdate += 1
+                _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
+                removePrivacyCover()
             }
-            player.end()
         }
-        if presentedViewController != nil {
-            await withCheckedContinuation { continuation in
-                dismiss(animated: false) { continuation.resume() }
-            }
-        }
-        for tab in tabManager.tabs where tab.webView != nil && !tab.isPrivate { await tab.refreshSessionStorage() }
-        tabManager.saveSession()
-        library.saveNow()
-        BrowserStore.shared.flush()
-        await CookieVault.backUpNow()
-        for task in observations { task.cancel() }
-        observations = []
-        tabObservation?.cancel()
+    }
+
+    /// The first step of a leave, and nothing in it waits. The display link stops: once a screen
+    /// over the page closes it lifts that screen's suspension, and while the leave waited for its
+    /// saves the old page played again (docs/bugs/2026-12-01-profile-switch-old-audio.md). Every
+    /// tab's media is suspended for good and its page full screen ends (`BrowserTab.silence`),
+    /// Read Aloud stops, and the native player ends, its position saved, without handing its video
+    /// back. A media update already asked of WebKit is dropped; the last one clears Now Playing as
+    /// the tabs close.
+    private func silenceForLeave() {
+        isLeavingProfile = true
+        cancelGrab()
         displayLink?.invalidate()
         displayLink = nil
-        tabManager.closeForProfileSwitch()
-        _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
-        removePrivacyCover()
+        fullScreenVideoCheck?.cancel()
+        mediaUpdate += 1
+        for tab in tabManager.tabs { tab.silence() }
+        readAloud.stop()
+        // After the tabs: the player's end lifts its own suspension of its page, which `.closing`
+        // keeps suspended. Full screen it dismisses itself.
+        nativePlayer?.end()
+        // The window goes back below WebKit's full-screen window, which is closing; the next
+        // browser shares the window (`tabFullscreenDidChange` no longer raises it).
+        if isOverPageFullscreen {
+            isOverPageFullscreen = false
+            (view.window ?? topController.view.window)?.windowLevel = .normal
+        }
+    }
+
+    /// The profile locked again (`SceneDelegate.lockIfAwayLong`), before its picker comes up:
+    /// whoever listened may have gone. Every tab's media is suspended until the right PIN, the
+    /// tabs playing behind included, which the picker does not cover, and Read Aloud stops.
+    func profileDidLock() {
+        for tab in tabManager.tabs {
+            if !tab.suspendMedia(true, for: .locked) { tab.pauseMedia() }
+        }
+        readAloud.stop()
+    }
+
+    /// The right PIN (`ProfileActions.unlock`): what played plays on, the shown tab once the
+    /// picker over it has closed.
+    func profileDidUnlock() {
+        for tab in tabManager.tabs { tab.suspendMedia(false, for: .locked) }
     }
 
     /// Covers the whole scene with a black window when private content is on screen
@@ -5354,6 +5406,8 @@ extension BrowserViewController: BrowserTabDelegate {
     /// it, clear, so the pointer, Back and the toolbar work as on any page. A tab in the background
     /// gets no full screen.
     func tabFullscreenDidChange(_ tab: BrowserTab) {
+        // Leaving the profile ends every full screen; the window is already back in place.
+        guard !isLeavingProfile else { return }
         guard tab === currentTab else {
             if fullScreenVideoTab === tab { fullScreenVideoTab = nil }
             tab.webView?.exitFullscreen()
@@ -5583,19 +5637,24 @@ extension BrowserViewController: BrowserTabDelegate {
         // Sound in the shown tab stops the sound playing behind it.
         if let shown = currentTab, shown.playsAudio { tabManager.silencePlayingBehind(shownPlaysAudio: true) }
         let tab = mediaTab
-        Task {
+        // Weak: a recheck waits up to seconds, and it must not keep a closed tab or a left
+        // profile's browser alive meanwhile.
+        Task { [weak self, weak tab] in
             // WebKit's own state is weighed against the page script's reports
             // (`PageMediaSession.verdict`); nil on a WebKit that cannot tell.
             let state = await tab?.webView?.mediaPlaybackState()
-            guard update == mediaUpdate else { return }
-            let recheck = mediaCenter.update(
-                tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
-                isNativePlayerShown: nativePlayer != nil)
+            let recheck: TimeInterval?
+            do {
+                guard let self, update == mediaUpdate else { return }
+                recheck = mediaCenter.update(
+                    tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
+                    isNativePlayerShown: nativePlayer != nil)
+            }
             // WebKit tells nobody when its state changes, and a grace period runs out silently:
             // ask again then, unless something newer asked first.
             guard let recheck else { return }
             try? await Task.sleep(for: .seconds(recheck))
-            guard update == mediaUpdate else { return }
+            guard let self, update == mediaUpdate else { return }
             updateMedia()
         }
     }

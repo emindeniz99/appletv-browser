@@ -84,6 +84,25 @@ import Testing
         #expect(switchEnds)
     }
 
+    @Test("A profile switch or lock hands no time back to the page, full screen or in the small window")
+    func switchAndLockHandNothingBack() {
+        // The hand-back lifts the player's suspension and can play a live stream in the page again.
+        // After a switch that page belongs to the profile being left, and after a lock to someone
+        // who may have gone: the next person heard it (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+        for event in [NativePlayerSession.Event.profileSwitched, .profileLocked] {
+            var full = NativePlayerSession(isPrivate: false)
+            let fullEnds = full.handle(event)
+            #expect(fullEnds)
+            #expect(!full.handsBack, "full screen, \(event)")
+
+            var pip = NativePlayerSession(isPrivate: false)
+            pip.pictureInPictureWillStart()
+            let pipEnds = pip.handle(event)
+            #expect(pipEnds)
+            #expect(!pip.handsBack, "Picture in Picture, \(event)")
+        }
+    }
+
     @Test("A private tab's video saves no position, wherever it plays")
     func privateSavesNothing() {
         // The resume key, the 10 s checkpoints and Continue Watching all hang on this: a private
