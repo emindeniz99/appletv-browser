@@ -540,6 +540,18 @@ nonisolated final class SidebarTests: XCTestCase {
         XCTAssertEqual(privateSide.label, "Private 1")
     }
 
+    /// Japanese's "プライベート12" does not fit its half of the switch, so the segment draws the hand
+    /// and the count alone. VoiceOver still reads the whole name: what the segment says is its
+    /// title, not the shorter text it draws.
+    @MainActor
+    func testShortPrivateCountKeepsItsName() {
+        let app = launch(tabs: 12, arguments: ["-WBTestPrivate", "YES", "-AppleLanguages", "(ja)"])
+        openSidebarFromStartPage(app)
+        let privateSide = app.buttons["sidebar.side.private"]
+        XCTAssertTrue(privateSide.isSelected, "the sidebar did not open on the Private side")
+        XCTAssertEqual(privateSide.label, "プライベート12")
+    }
+
     /// From the second profile on, the profile row comes first, above the switch. That none shows
     /// with one profile is `SidebarTests` in BrowserCore: a pool simulator keeps ProfileTests' test
     /// profiles, so it may never have one profile again.

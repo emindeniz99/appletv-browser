@@ -750,6 +750,10 @@ the safe area (y 60). One focus row. Leading to trailing:
   left and its address field narrows, to no less than 560 pt: 1140 pt from
   x 700, with a 616 pt field, beside the wide sidebar. Every control stays
   on screen, and the page menu and Share hang from it where it is.
+- **In a private tab the word "Private" goes before the host is cut**
+  (2026-12-02). Where the hand, the word and the whole host do not fit,
+  as in Japanese and Korean beside the open sidebar, the field shows the
+  hand and the host. VoiceOver still reads "Private".
 - **Share** is one glass menu drawn as the page menu is and for its
   reasons (a phone cannot press a system menu's items). tvOS has no
   system share sheet: SwiftUI's `ShareLink` is unavailable on tvOS and
@@ -992,6 +996,18 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Request Desktop Website is checked while the site gets the desktop
   agent,** which out of the box is every site (Settings' Request Websites
   As is Desktop); off then asks as an Apple TV.
+- **A value that does not fit beside its name goes under it** (2026-12-02),
+  where the blocked count sits under Block Ads, as Long labels says for
+  Settings and as a system menu shows a submenu's choice under its name.
+  German's "Zeigermodus" with "Intelligenter Fokus" and Japanese's
+  "ポインタモード" with "スマートフォーカス" take two lines; English and
+  Turkish keep one. The row keeps its height. The rejected ways: wrapping
+  the name gives the value no room in German and splits "ポインタ/モード";
+  a wider menu moves every language's menu toward the safe edge beside the
+  sidebar; shrinking the row's text to fit draws one row smaller than its
+  neighbours. A name may still shrink to 80% before it is cut, as since
+  the menu was built (`minimumScaleFactor`); Long labels says a label is
+  never scaled, so that is for the owner to settle.
 - **No Translate** (stage 5's test, 2026-11-14). The Translation
   framework ships in the tvOS 27.2 SDK, but its interface marks
   `TranslationSession`, `LanguageAvailability` and `TranslationError`
@@ -1031,7 +1047,10 @@ Top to bottom:
 2. A segmented switch, "7 Tabs | Private 2": the same control as All
    Tabs' header, built so tab groups can join it later. Focus enters it
    on the selected segment, from any side, as tvOS enters a segmented
-   control (focus audit, 2026-11-16).
+   control (focus audit, 2026-11-16). A side whose name does not fit its
+   half shows the count alone, after the hand on the Private side
+   (Japanese "プライベート12", Dutch "100 tabbladen" in the narrow
+   sidebar); VoiceOver reads the whole name.
 3. New Tab ("New Private Tab" on the Private side). It never scrolls
    away.
 4. The tab rows, scrolling.
@@ -1631,7 +1650,8 @@ gets.
   over a page, private chrome takes `chrome-tint-private`.
 - The sidebar's and All Tabs' Private side take the same look.
 - The address field and the reading pill show the hand symbol and
-  "Private" before the host.
+  "Private" before the host. The field drops the word where it would cut
+  the host (The toolbar).
 - No purple pill, no purple tint on thumbnails.
 - What a private tab keeps and shows is unchanged
   ([`docs/privacy.md`](docs/privacy.md#private-tabs)).

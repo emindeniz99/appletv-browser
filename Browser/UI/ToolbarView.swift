@@ -200,19 +200,18 @@ struct ToolbarView: View {
         Button {
             onPress(.address)
         } label: {
-            HStack(spacing: SpacingToken.sm.value) {
+            Group {
+                // In a private tab the word goes before the host's whole name does: beside the open
+                // sidebar Japanese's "プライベート" and Korean's "개인정보 보호" were cut, and the host
+                // shrank to "en.wi…ia.org" in four languages. The hand still says private, and
+                // VoiceOver still reads the word (`addressLabel`).
                 if model.isPrivate {
-                    Image(systemName: "hand.raised.fill").accessibilityHidden(true)
-                    Text("Private").foregroundStyle(Theme.color(.secondary))
-                }
-                if let host = model.host {
-                    Image(systemName: model.isSecure ? "lock.fill" : "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .accessibilityHidden(true)
-                    Text(verbatim: host).lineLimit(1).truncationMode(.middle)
+                    ViewThatFits(in: .horizontal) {
+                        addressLine(namesPrivate: true)
+                        addressLine(namesPrivate: false)
+                    }
                 } else {
-                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
-                    Text("Search or enter website").lineLimit(1)
+                    addressLine(namesPrivate: false)
                 }
             }
             .font(.body)
@@ -225,6 +224,26 @@ struct ToolbarView: View {
         .modifier(Reports(control: .address, frames: $frames))
         .accessibilityLabel(addressLabel)
         .accessibilityIdentifier(ToolbarControl.address.identifier)
+    }
+
+    private func addressLine(namesPrivate: Bool) -> some View {
+        HStack(spacing: SpacingToken.sm.value) {
+            if model.isPrivate {
+                Image(systemName: "hand.raised.fill").accessibilityHidden(true)
+                if namesPrivate {
+                    Text("Private").foregroundStyle(Theme.color(.secondary))
+                }
+            }
+            if let host = model.host {
+                Image(systemName: model.isSecure ? "lock.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .accessibilityHidden(true)
+                Text(verbatim: host).lineLimit(1).truncationMode(.middle)
+            } else {
+                Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                Text("Search or enter website").lineLimit(1)
+            }
+        }
     }
 
     private var addressLabel: Text {

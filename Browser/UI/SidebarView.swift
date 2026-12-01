@@ -191,10 +191,12 @@ struct SidebarView: View {
             segments: [
                 SwitchSegment(
                     id: TabSide.normal, title: TabSwitchWords.normal(tabManager.order.count(on: .normal)),
-                    identifier: "sidebar.side.normal"),
+                    identifier: "sidebar.side.normal",
+                    shortTitle: TabSwitchWords.short(tabManager.order.count(on: .normal))),
                 SwitchSegment(
                     id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
-                    identifier: "sidebar.side.private", systemImage: TabSwitchWords.privateSymbol),
+                    identifier: "sidebar.side.private", systemImage: TabSwitchWords.privateSymbol,
+                    shortTitle: TabSwitchWords.short(tabManager.order.count(on: .private))),
             ], selection: $side, fillsWidth: true
         )
         .disabled(moving != nil)

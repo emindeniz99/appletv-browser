@@ -109,10 +109,12 @@ struct TabSwitcherView: View {
                 segments: [
                     SwitchSegment(
                         id: TabSide.normal, title: TabSwitchWords.normal(tabManager.order.count(on: .normal)),
-                        identifier: "tabs.side.normal"),
+                        identifier: "tabs.side.normal",
+                        shortTitle: TabSwitchWords.short(tabManager.order.count(on: .normal))),
                     SwitchSegment(
                         id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
-                        identifier: "tabs.side.private", systemImage: TabSwitchWords.privateSymbol),
+                        identifier: "tabs.side.private", systemImage: TabSwitchWords.privateSymbol,
+                        shortTitle: TabSwitchWords.short(tabManager.order.count(on: .private))),
                 ], selection: $side)
             Button {
                 onNewTab(isPrivateSide)
