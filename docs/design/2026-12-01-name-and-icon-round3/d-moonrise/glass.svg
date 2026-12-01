@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Glass layer. A highlight over the dial's upper half, white at 18% fading to nothing, clipped to the face. It is its own layer, so it slides over the needle when the remote tilts the icon. -->
+  <defs>
+    <clipPath id="face"><circle cx="640.0" cy="300" r="166"/></clipPath>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="640.0" cy="217.0" rx="149.4" ry="93.0" fill="url(#shine)" clip-path="url(#face)"/>
+</svg>

@@ -3,6 +3,7 @@
     python3 -I docs/design/2026-11-21-name-and-icon/render.py
     python3 -I docs/design/2026-11-21-name-and-icon/render.py docs/design/2026-12-01-name-and-icon-round2
     python3 -I docs/design/2026-11-21-name-and-icon/render.py <folder> --compare <icon.png> <out.png>
+    python3 -I docs/design/2026-11-21-name-and-icon/render.py <folder> --only <concept>
 
 Each concept is three SVG layers (back, middle, front, 1280 x 768, the App Store size). The
 preview stacks them under a rounded mask, as tvOS draws an icon at rest, at the home screen's
@@ -11,9 +12,12 @@ to a row, on a dark screen 1920 px wide: at rest, focused (scaled, with the laye
 parallax does when the remote tilts it), and small, as seen from across a room, on dark and light.
 
 With no folder it draws round 1's concepts into this folder. A later round's folder lists its
-concepts and sheets in concepts.json. --compare draws every concept of the folder at the small
-sizes beside another icon, such as Safari's, into <out.png>: Apple's icon must not go into the
-repository, so give a path outside it.
+concepts and sheets in concepts.json: a concept may name its own layers (two to five, back
+first), a sheet may split its concepts into titled groups and set its columns, and "preview"
+may set the preview's size and which concepts get one. --compare draws every concept of the
+folder at the small sizes beside another icon, such as Safari's, into <out.png>: Apple's icon
+must not go into the repository, so give a path outside it. --only draws one concept's
+preview and nothing else, for quick iterations.
 
 The corner radius and the parallax shift are approximations: Apple publishes neither. Needs
 Google Chrome in /Applications (or CHROME=<path>); writes only into the folder, the --compare
@@ -45,13 +49,18 @@ RADIUS = 0.1  # of the icon's height; tvOS masks the corners, the value is not p
 
 
 def layers(base, concept, w, h, shift=0.0):
-    """The three layers, stacked; shift moves back and front apart as the parallax does."""
-    url = f"file://{base}/{concept}"
-    moves = {"back": -0.6 * shift, "middle": 0.0, "front": 1.0 * shift}
+    """The layers, back first, stacked; shift moves them apart as the parallax does.
+
+    concept is [id, title, line] or [id, title, line, [layer names]]; three layers by default.
+    The back moves against the tilt, the middle layers spread from still to the front's full move."""
+    cid, names = concept[0], concept[3] if len(concept) > 3 else ["back", "middle", "front"]
+    url = f"file://{base}/{cid}"
+    steps = len(names) - 1
+    moves = [-0.6 * shift] + ([shift] if steps == 1 else [shift * i / (steps - 1) for i in range(steps)])
     return "".join(
         f'<img src="{url}/{name}.svg" style="position:absolute;left:0;top:0;width:{w}px;height:{h}px;'
-        f'transform:translate({moves[name] * w:.1f}px,{-0.4 * moves[name] * h:.1f}px) scale({1 + abs(moves[name]) * 1.6:.3f})">'
-        for name in ("back", "middle", "front")
+        f'transform:translate({move * w:.1f}px,{-0.4 * move * h:.1f}px) scale({1 + abs(move) * 1.6:.3f})">'
+        for name, move in zip(names, moves)
     )
 
 
@@ -107,32 +116,43 @@ def shrink(png):
         subprocess.run(["oxipng", "-o", "4", "--strip", "safe", "-q", png], capture_output=True)
 
 
-ROW = 960  # one row of three columns, title excluded
+ROW = 960  # one row of columns, title excluded
+
+
+def column(base, concept, width):
+    _, title, line = concept[:3]
+    focused = min(460, width - 40)
+    return (
+        f'<div style="width:{width}px;display:flex;flex-direction:column;align-items:center">'
+        f'{icon(base, concept, 400, 240)}'
+        f'<div style="margin-top:22px;font-size:34px;font-weight:600">{title}</div>'
+        f'<div style="margin-top:6px;font-size:24px;color:rgba(235,235,245,.6);text-align:center">{line}</div>'
+        f'<div style="margin-top:56px">{icon(base, concept, focused, focused * 0.6, shift=0.025, shadow=True)}</div>'
+        '<div style="margin-top:18px;font-size:22px;color:rgba(235,235,245,.6)">Focused, tilted right</div>'
+        '<div style="margin-top:44px;display:flex;gap:24px">'
+        f'<div style="padding:22px;background:#0B0B0D;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
+        f'<div style="padding:22px;background:#E5E5EA;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
+        "</div>"
+        '<div style="margin-top:12px;font-size:22px;color:rgba(235,235,245,.6)">Small, on Dark and Light</div>'
+        "</div>"
+    )
 
 
 def contact_sheet(base, sheet):
-    rows = [sheet["concepts"][i:i + 3] for i in range(0, len(sheet["concepts"]), 3)]
-    bands = []
-    for row in rows:
-        cols = []
-        for concept, title, line in row:
-            cols.append(
-                '<div style="width:560px;display:flex;flex-direction:column;align-items:center">'
-                f'{icon(base, concept, 400, 240)}'
-                f'<div style="margin-top:22px;font-size:34px;font-weight:600">{title}</div>'
-                f'<div style="margin-top:6px;font-size:24px;color:rgba(235,235,245,.6)">{line}</div>'
-                f'<div style="margin-top:56px">{icon(base, concept, 460, 276, shift=0.025, shadow=True)}</div>'
-                '<div style="margin-top:18px;font-size:22px;color:rgba(235,235,245,.6)">Focused, tilted right</div>'
-                '<div style="margin-top:44px;display:flex;gap:24px">'
-                f'<div style="padding:22px;background:#0B0B0D;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
-                f'<div style="padding:22px;background:#E5E5EA;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
-                "</div>"
-                '<div style="margin-top:12px;font-size:22px;color:rgba(235,235,245,.6)">Small, on Dark and Light</div>'
-                "</div>"
-            )
-        cols += ['<div style="width:560px"></div>'] * (3 - len(row))
-        bands.append(f'<div style="display:flex;justify-content:space-between;padding:44px 40px 0;height:{ROW - 44}px">{"".join(cols)}</div>')
-    height = 120 + ROW * len(rows)
+    """Rows of `columns` (3 by default); a sheet with groups gives each group a heading and its own rows."""
+    n = sheet.get("columns", 3)
+    width = min(560, (1920 - 80) // n)  # 560 keeps round 1 and 2 as they were drawn
+    groups = sheet.get("groups") or [{"title": "", "concepts": sheet["concepts"]}]
+    bands, height = [], 120
+    for group in groups:
+        if group["title"]:
+            bands.append(f'<div style="padding:40px 80px 0;font-size:30px;font-weight:600;color:rgba(235,235,245,.6)">{group["title"]}</div>')
+            height += 76
+        for i in range(0, len(group["concepts"]), n):
+            row = group["concepts"][i:i + n]
+            cols = [column(base, c, width) for c in row] + [f'<div style="width:{width}px"></div>'] * (n - len(row))
+            bands.append(f'<div style="display:flex;justify-content:space-between;padding:44px 40px 0;height:{ROW - 44}px">{"".join(cols)}</div>')
+            height += ROW
     body = f'<div style="padding:56px 80px 0;font-size:40px;font-weight:600">{sheet["title"]}</div>{"".join(bands)}'
     return page(body, 1920, height, "#1C1C1E"), height
 
@@ -140,7 +160,7 @@ def contact_sheet(base, sheet):
 def comparison(base, concepts, other):
     """Every concept beside another icon at the small sizes, on dark and on light."""
     cells = [("Other", picture(other, 120, 72), picture(other, 60, 36))]
-    cells += [(title.split(",")[0], icon(base, c, 120, 72), icon(base, c, 60, 36)) for c, title, _ in concepts]
+    cells += [(c[1].split(",")[0], icon(base, c, 120, 72), icon(base, c, 60, 36)) for c in concepts]
     rows = []
     for background, ink in (("#0B0B0D", "rgba(235,235,245,.6)"), ("#E5E5EA", "rgba(60,60,67,.78)")):
         tiles = "".join(
@@ -158,7 +178,10 @@ def main(argv):
         sys.exit(f"Chrome not found at {CHROME}; set CHROME=<path>")
     base = os.path.abspath(argv[0]) if argv and not argv[0].startswith("--") else HERE
     spec = ROUND_1 if base == HERE else json.load(open(os.path.join(base, "concepts.json"), encoding="utf-8"))
-    concepts = [c for sheet in spec["sheets"] for c in sheet["concepts"]]
+    concepts = [c for sheet in spec["sheets"] for g in sheet.get("groups") or [sheet] for c in g["concepts"]]
+    pw, ph = spec.get("preview", {}).get("size", [800, 480])
+    previewed = spec.get("preview", {}).get("only", [c[0] for c in concepts])
+    only = argv[argv.index("--only") + 1] if "--only" in argv else None
     with tempfile.TemporaryDirectory() as tmp:
         if "--compare" in argv:
             i = argv.index("--compare")
@@ -166,8 +189,11 @@ def main(argv):
             html, width = comparison(base, concepts, other)
             shoot(html, out, width, 500, tmp)
             return
-        for concept, _, _ in concepts:
-            shoot(page(icon(base, concept, 800, 480), 800, 480), os.path.join(base, f"{concept}.png"), 800, 480, tmp)
+        for c in concepts:
+            if (c[0] == only) if only else (c[0] in previewed):
+                shoot(page(icon(base, c, pw, ph), pw, ph), os.path.join(base, f"{c[0]}.png"), pw, ph, tmp)
+        if only:
+            return
         for sheet in spec["sheets"]:
             html, height = contact_sheet(base, sheet)
             shoot(html, os.path.join(base, sheet["file"]), 1920, height, tmp)

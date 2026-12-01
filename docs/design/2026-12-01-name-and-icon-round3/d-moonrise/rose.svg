@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- D, Moonrise, rose. The dial's wind rose in gold (accent-gold-dark and accent-sunset-dark), half-winds in monogram-8 and accent-gold, north in coral. -->
+  <polygon points="640.0,300.0 640.0,279.0 700.8,239.2" fill="#FAC733"/>
+  <polygon points="640.0,300.0 700.8,239.2 661.0,300.0" fill="#A05A00"/>
+  <polygon points="640.0,300.0 661.0,300.0 700.8,360.8" fill="#FAC733"/>
+  <polygon points="640.0,300.0 700.8,360.8 640.0,321.0" fill="#A05A00"/>
+  <polygon points="640.0,300.0 640.0,321.0 579.2,360.8" fill="#FAC733"/>
+  <polygon points="640.0,300.0 579.2,360.8 619.0,300.0" fill="#A05A00"/>
+  <polygon points="640.0,300.0 619.0,300.0 579.2,239.2" fill="#FAC733"/>
+  <polygon points="640.0,300.0 579.2,239.2 640.0,279.0" fill="#A05A00"/>
+  <polygon points="640.0,300.0 619.5,279.5 640.0,176.0" fill="#FF8A7F"/>
+  <polygon points="640.0,300.0 640.0,176.0 660.5,279.5" fill="#D9443F"/>
+  <polygon points="640.0,300.0 660.5,279.5 764.0,300.0" fill="#FFD60A"/>
+  <polygon points="640.0,300.0 764.0,300.0 660.5,320.5" fill="#FF9E0A"/>
+  <polygon points="640.0,300.0 660.5,320.5 640.0,424.0" fill="#FFD60A"/>
+  <polygon points="640.0,300.0 640.0,424.0 619.5,320.5" fill="#FF9E0A"/>
+  <polygon points="640.0,300.0 619.5,320.5 516.0,300.0" fill="#FFD60A"/>
+  <polygon points="640.0,300.0 516.0,300.0 619.5,279.5" fill="#FF9E0A"/>
+  <circle cx="640.0" cy="300" r="12" fill="#FFD60A" stroke="#A05A00" stroke-width="4"/>
+</svg>
