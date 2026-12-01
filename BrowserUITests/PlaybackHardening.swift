@@ -62,6 +62,24 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertNotNil(back, "the live stream stayed paused: \(state()?["reattach"] ?? "nothing")")
     }
 
+    /// Play Video reaches a video in a same-origin frame, and the hand-back reaches it there: after
+    /// Menu, the framed video is paused at the player's time. The main frame's video bridge finds the
+    /// frame's videos through the frame's own bridge (`child.__wbVideo`), which lives in the
+    /// browser's world, not the page's, since docs/bugs/2026-11-21-video-bridge-names-identify-browser.md.
+    @MainActor
+    func testPlayVideoReachesAVideoInASameOriginFrame() throws {
+        resetState()
+        let app = launch(page: "/frame-video?report=1")
+        XCTAssertNotNil(waitForReport("frame-video") { $0["paused"] == "true" }, "the framed video does not report")
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("frame-video", timeout: 15) { (Double($0["t"] ?? "") ?? 0) >= 3 }
+        let report = try XCTUnwrap(
+            back, "the framed video is not at the player's time: \(state()?["frame-video"] ?? "nothing")")
+        XCTAssertEqual(report["paused"], "true", "a video handed back stays paused, as before")
+    }
+
     // MARK: When You Start a Video
 
     /// On a site set to Open the Native Player (owner, 2026-11-15: film sites), a player that
