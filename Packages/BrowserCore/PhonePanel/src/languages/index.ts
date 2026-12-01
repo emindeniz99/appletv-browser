@@ -4,6 +4,7 @@ import de from './de';
 import es from './es';
 import fr from './fr';
 import it from './it';
+import ptBR from './pt-BR';
 import tr from './tr';
 
-export default { de, es, fr, it, tr };
+export default { de, es, fr, it, 'pt-BR': ptBR, tr };

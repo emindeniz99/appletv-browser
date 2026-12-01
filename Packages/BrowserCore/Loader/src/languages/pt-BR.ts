@@ -1,0 +1,41 @@
+// The phone remote's loader in Portuguese (Brazil); English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const ptBR: Record<string, string> = {
+  "connecting": "Conectando à Apple TV…",
+  "offline": "Sem conexão com a Apple TV, tentando de novo…",
+  "unreachable": "Não é possível acessar a Apple TV. Se ela mostrar um novo código, escaneie-o de novo.",
+  "unpairedTitle": "Não emparelhado",
+  "unpairedText": "Na Apple TV, abra o menu, escolha “Controle pelo Celular” e escaneie o código com a câmera do celular.",
+  "forgotten": "A Apple TV esqueceu este celular. Escaneie de novo o código na Apple TV.",
+  "full": "A Apple TV já está emparelhada com o máximo de celulares. Remova um em Ajustes > Controle pelo Celular, na Apple TV, e escaneie o código de novo.",
+  "used": "Este código já foi usado. Escaneie de novo o código na Apple TV.",
+  "expired": "Este código não é mais válido. Escaneie de novo o código na Apple TV.",
+  "noSecure": "Este navegador não consegue abrir uma conexão protegida com a Apple TV.",
+  "openLocal": "Abra a página da própria Apple TV (sem proteção) e digite o código mostrado na Apple TV",
+  "codeLabel": "Ou digite o código mostrado abaixo dele na Apple TV",
+  "codeHelp": "Sete letras e números. A Apple TV pede que você permita este celular.",
+  "codeButton": "Emparelhar",
+  "codeInvalid": "Digite os 7 caracteres mostrados abaixo do código QR na Apple TV.",
+  "codeWrong": "Esse código não está certo ou não é mais válido. Confira o código na Apple TV.",
+  "codeNeedsTV": "Para digitar um código, abra esta página uma vez pelo código QR da Apple TV ou use a página da própria Apple TV.",
+  "waiting": "Aguardando a Apple TV",
+  "approve": "Confira se a Apple TV mostra %s e escolha Permitir na Apple TV.",
+  "denied": "A Apple TV não permitiu este celular.",
+  "homeSteps": "Compartilhar → Adicionar à Tela de Início",
+  "homeOnly": "Esta aba só leva o passe de uso único para a cópia na Tela de Início. Ela não emparelha nada aqui.",
+  "homeNetwork": "Página da própria Apple TV · sem proteção",
+  "secureNetwork": "Conexão protegida",
+  "shareSending": "Enviando para a Apple TV · %s",
+  "sharePair": "Emparelhe este celular e %s vai para a Apple TV.",
+  "shareNotSetUp": "Open on TV não está configurado neste navegador. Emparelhe este celular e, no controle, vá em: “Este celular” > “Adicionar o Atalho Open on TV”.",
+  "shareNotYours": "Este link não veio do seu atalho. Nada foi enviado.",
+  "shareOld": "Este link é antigo. Nada foi enviado. Compartilhe de novo.",
+  "shareBad": "Este link não pode ser enviado para a Apple TV.",
+  "mismatch": "Este código não corresponde ao certificado da Apple TV. Escaneie de novo o código na Apple TV.",
+  "panelVersion": "Esta página e a Apple TV estão com versões diferentes do controle, então nada da Apple TV foi executado. Use a página da própria Apple TV até esta página ser atualizada.",
+  "newTVTitle": "Emparelhar com outra Apple TV?",
+  "newTVText": "Esta página já controla uma Apple TV. Este código indica outra, em %s. Continue apenas se você acabou de escaneá-lo em uma Apple TV à sua frente.",
+  "newTVCancel": "Cancelar"
+};
+
+export default ptBR;

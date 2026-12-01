@@ -35,6 +35,12 @@
             "value" : "Il telecomando da telefono permette a un telefono sulla tua rete di controllare il browser. Apple TV rende disponibile la sua pagina solo mentre lo tieni attivo."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Controle pelo Celular permite que um celular da sua rede controle o navegador. A Apple TV só oferece a página do controle enquanto ele estiver ativado."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
