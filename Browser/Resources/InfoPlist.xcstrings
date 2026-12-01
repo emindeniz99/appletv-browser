@@ -29,6 +29,12 @@
             "value" : "La télécommande mobile permet à un téléphone de votre réseau de contrôler le navigateur. L’Apple TV ne sert sa page que lorsque vous l’avez activée."
           }
         },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il telecomando da telefono permette a un telefono sulla tua rete di controllare il browser. Apple TV rende disponibile la sua pagina solo mentre lo tieni attivo."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",

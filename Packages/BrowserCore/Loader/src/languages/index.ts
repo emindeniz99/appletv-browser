@@ -3,6 +3,7 @@
 import de from './de';
 import es from './es';
 import fr from './fr';
+import it from './it';
 import tr from './tr';
 
-export default { de, es, fr, tr };
+export default { de, es, fr, it, tr };
