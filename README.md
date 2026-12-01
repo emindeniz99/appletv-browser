@@ -11,8 +11,8 @@ with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
 reader view, dark pages, larger and bolder text
 without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
 and English, Turkish, German, French, Spanish, Italian, Portuguese (Brazil),
-Dutch, Russian and Japanese. Logins are backed up to the Keychain, and a small
-diagnostics log stays on the TV.
+Dutch, Russian, Japanese and Korean. Logins are backed up to the Keychain, and
+a small diagnostics log stays on the TV.
 
 ## Install
 
@@ -219,14 +219,14 @@ simulator or the TV.
 ## Strings
 
 UI text lives in `Browser/Resources/Localizable.xcstrings`, in English,
-Turkish, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Russian
-and Japanese; the Top Shelf extension uses the same catalog. After adding or
-changing text in code, run `bash scripts/strings-sync.sh` to pull it into the
-catalog (Xcode does this itself when you build in the IDE; set `DERIVED_DATA`
-to build somewhere other than `build/strings-sync`), then add the
-translations. `mise run lint` fails on any string of a committed catalog, the
-phone panel or the loader that lacks a translation in a shipped language
-(`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
+Turkish, German, French, Spanish, Italian, Portuguese (Brazil), Dutch,
+Russian, Japanese and Korean; the Top Shelf extension uses the same catalog.
+After adding or changing text in code, run `bash scripts/strings-sync.sh` to
+pull it into the catalog (Xcode does this itself when you build in the IDE;
+set `DERIVED_DATA` to build somewhere other than `build/strings-sync`), then
+add the translations. `mise run lint` fails on any string of a committed
+catalog, the phone panel or the loader that lacks a translation in a shipped
+language (`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
 diagnostics log stay English. [`docs/localization.md`](docs/localization.md)
 says how a string gets its translations and how a language is added.
 

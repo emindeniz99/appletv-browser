@@ -39,6 +39,12 @@
             "value" : "${applicationName}でホームページを開く"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 홈페이지로 이동"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -101,6 +107,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}で${favorite}に移動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 ${favorite} 사이트로 이동"
           }
         },
         "nl" : {
@@ -167,6 +179,12 @@
             "value" : "${applicationName}でウェブサイトに移動"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 웹사이트로 이동"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -229,6 +247,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}でスタートページに移動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 시작 페이지로 이동"
           }
         },
         "nl" : {
@@ -295,6 +319,12 @@
             "value" : "${applicationName}で新規プライベートタブ"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 새로운 개인정보 보호 탭"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -357,6 +387,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}で${favorite}を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 ${favorite} 열기"
           }
         },
         "nl" : {
@@ -423,6 +459,12 @@
             "value" : "${applicationName}でお気に入りを開く"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 즐겨찾기 열기"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -485,6 +527,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}でプライベートタブを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 개인정보 보호 탭 열기"
           }
         },
         "nl" : {
@@ -551,6 +599,12 @@
             "value" : "${applicationName}でウェブサイトを開く"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 웹사이트 열기"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -613,6 +667,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}で検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName} 검색"
           }
         },
         "nl" : {
@@ -679,6 +739,12 @@
             "value" : "${applicationName}で検索する"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 검색"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -741,6 +807,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName}でウェブを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}에서 웹 검색"
           }
         },
         "nl" : {

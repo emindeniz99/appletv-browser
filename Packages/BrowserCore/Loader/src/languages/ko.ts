@@ -1,0 +1,41 @@
+// The phone remote's loader in Korean; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const ko: Record<string, string> = {
+  "connecting": "Apple TV에 연결 중…",
+  "offline": "Apple TV에 연결되지 않음, 재시도 중…",
+  "unreachable": "Apple TV에 연결할 수 없습니다. Apple TV에 새로운 코드가 표시되면 다시 스캔하십시오.",
+  "unpairedTitle": "페어링되지 않음",
+  "unpairedText": "Apple TV에서 메뉴를 열고 ‘휴대폰 리모컨’을 선택한 다음 휴대폰 카메라로 코드를 스캔하십시오.",
+  "forgotten": "Apple TV에서 이 휴대폰을 지웠습니다. Apple TV의 코드를 다시 스캔하십시오.",
+  "full": "Apple TV에 페어링할 수 있는 최대 수의 휴대폰이 페어링되어 있습니다. Apple TV의 설정 > 휴대폰 리모컨에서 하나를 제거한 다음 코드를 다시 스캔하십시오.",
+  "used": "이미 사용된 코드입니다. Apple TV의 코드를 다시 스캔하십시오.",
+  "expired": "더 이상 유효하지 않은 코드입니다. Apple TV의 코드를 다시 스캔하십시오.",
+  "noSecure": "이 브라우저에서는 Apple TV에 대한 보호된 연결을 열 수 없습니다.",
+  "openLocal": "Apple TV 자체 페이지(보호되지 않음)를 열고 Apple TV에 표시된 코드를 입력하십시오",
+  "codeLabel": "또는 Apple TV의 QR 코드 아래에 표시된 코드를 입력하십시오",
+  "codeHelp": "문자와 숫자로 된 7자입니다. Apple TV에서 이 휴대폰을 허용할지 묻습니다.",
+  "codeButton": "페어링",
+  "codeInvalid": "Apple TV의 QR 코드 아래에 표시된 7자를 입력하십시오.",
+  "codeWrong": "코드가 올바르지 않거나 더 이상 유효하지 않습니다. Apple TV의 코드를 확인하십시오.",
+  "codeNeedsTV": "대신 코드를 입력하려면 Apple TV의 QR 코드로 이 페이지를 한 번 열거나 Apple TV 자체 페이지를 사용하십시오.",
+  "waiting": "Apple TV를 기다리는 중",
+  "approve": "Apple TV에 %s 숫자가 표시되는지 확인한 다음 Apple TV에서 ‘허용’을 선택하십시오.",
+  "denied": "Apple TV에서 이 휴대폰을 허용하지 않았습니다.",
+  "homeSteps": "공유 → 홈 화면에 추가",
+  "homeOnly": "이 탭은 홈 화면에 추가할 리모컨의 일회용 패스만 전달합니다. 여기에서는 아무것도 페어링하지 않습니다.",
+  "homeNetwork": "Apple TV 자체 페이지 · 보호되지 않음",
+  "secureNetwork": "보호된 연결",
+  "shareSending": "Apple TV로 보내는 중 · %s",
+  "sharePair": "이 휴대폰을 페어링하면 %s 주소가 Apple TV로 전송됩니다.",
+  "shareNotSetUp": "이 브라우저에 Open on TV가 설정되어 있지 않습니다. 이 휴대폰을 페어링한 다음 리모컨에서 이 휴대폰 > Open on TV 단축어 추가를 선택하십시오.",
+  "shareNotYours": "이 링크는 사용자의 단축어에서 온 것이 아닙니다. 아무것도 보내지 않았습니다.",
+  "shareOld": "오래된 링크입니다. 아무것도 보내지 않았습니다. 다시 공유하십시오.",
+  "shareBad": "이 링크는 Apple TV로 보낼 수 없습니다.",
+  "mismatch": "이 코드가 Apple TV의 인증서와 일치하지 않습니다. Apple TV의 코드를 다시 스캔하십시오.",
+  "panelVersion": "이 페이지와 Apple TV의 리모컨 버전이 달라 Apple TV에서 받은 내용을 실행하지 않았습니다. 이 페이지가 업데이트될 때까지 Apple TV 자체 페이지를 사용하십시오.",
+  "newTVTitle": "다른 Apple TV와 페어링하겠습니까?",
+  "newTVText": "이 페이지는 이미 Apple TV를 제어하고 있습니다. 이 코드는 %s에 있는 다른 Apple TV를 가리킵니다. 눈앞에 있는 Apple TV에서 방금 스캔한 경우에만 계속하십시오.",
+  "newTVCancel": "취소"
+};
+
+export default ko;

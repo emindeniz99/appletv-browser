@@ -5,9 +5,10 @@ import es from './es';
 import fr from './fr';
 import it from './it';
 import ja from './ja';
+import ko from './ko';
 import nl from './nl';
 import ptBR from './pt-BR';
 import ru from './ru';
 import tr from './tr';
 
-export default { de, es, fr, it, ja, nl, 'pt-BR': ptBR, ru, tr };
+export default { de, es, fr, it, ja, ko, nl, 'pt-BR': ptBR, ru, tr };
