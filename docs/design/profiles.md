@@ -275,7 +275,10 @@ focused, its pages hidden behind it. It does the same after the Apple TV
 slept while the app was in the background, however short the time and
 whatever Lock After (Never too) and Ask at Launch say (owner, 2026-11-15).
 A profile without a PIN just comes back. The privacy cover the private tabs use already hides the page in
-the app switcher; the same cover stays up until the PIN is right.
+the app switcher; the same cover stays up until the PIN is right. As it
+locks, every tab's media is suspended until the right PIN, the tabs
+playing behind included, Read Aloud stops, and a video in Picture in
+Picture ends without going back to its page.
 
 **A cold launch honours Lock After too** (2026-11-15). tvOS often ends an
 app in the background, and before this every launch asked for the PIN, even
@@ -508,16 +511,27 @@ behind it.
 
 What a switch does, in order:
 
-1. The picker comes up over the page. The page goes on (a video keeps
-   playing) until a card is chosen, so Menu can still back out.
-2. On a choice (and a right PIN): the current profile's session is saved
-   (`SaveSchedule`'s immediate save), its tab session storage read from the
-   live tabs, its cookie backup written.
-3. Media stops: the native player closes (its position saved first, as
-   when it closes normally), page media is paused, Now Playing is cleared.
-4. Every web view goes, private ones included; the private store is
-   dropped, Recently Closed and `PrivateSession` are emptied. Private tabs
-   never carry from one person to another.
+1. The picker comes up over the page. The page's media is suspended under
+   it, as under any panel ([`engine.md`](../engine.md#page-media),
+   "Suspended, not paused"), and plays on if Menu backs out.
+2. On a choice (and a right PIN), before anything waits, everything of the
+   old profile goes silent (`ProfileLeave` in BrowserCore,
+   `BrowserViewController.silenceForLeave`): every tab's media is suspended
+   for a reason nothing lifts, a page's element full screen ends, Read
+   Aloud stops, and the native player closes, its position saved as when
+   it closes normally, without handing its video back to the page. A
+   switch from the phone, iCloud or a deletion takes the same step.
+3. The current profile's session is saved (`SaveSchedule`'s immediate
+   save), its tab session storage read from the live tabs, its cookie
+   backup written.
+4. Every tab closes, private ones included (`BrowserTab.close`): its web
+   view goes and WebKit closes its page at once
+   ([`engine.md`](../engine.md#closing-a-page)). The private store is
+   dropped, Recently Closed and `PrivateSession` are emptied, and Now
+   Playing is cleared. Private tabs never carry from one person to another.
+   Until 2026-12-01 a page played on after the switch, for a moment after
+   the picker and for seconds after a switch from the phone
+   ([bug](../bugs/2026-12-01-profile-switch-old-audio.md)).
 5. Userscript and extension background pages of the old profile stop.
 6. The app's profile context is replaced: `BrowserSettings`, `LibraryStore`,
    `BrowserStore`, `UserscriptLibrary`, `ExtensionLibrary` and

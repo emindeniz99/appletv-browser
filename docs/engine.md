@@ -84,7 +84,9 @@ Only a class that passes adopts its protocol.
   rather than any of them going into the page's DOM;
   `-WBTestNoUserStyleSheets YES` acts so), the controller's
   `_removeUserStyleSheet:` (the style sheets are put back whole, and
-  extensions' `insertCSS` fails, [Extensions' CSS](#extensions-css)).
+  extensions' `insertCSS` fails, [Extensions' CSS](#extensions-css)),
+  `WKWebView`'s `_close` (a closed tab's page ends when its web view is
+  released, [Closing a page](#closing-a-page)).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -122,6 +124,7 @@ with the selector spelled out:
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
 | `WebKitWebViewFind` | `WKWebView`'s `_countStringMatches:options:maxCount:` and `_hideFindUI` (private) | Find on Page's highlight of every match |
+| `WebKitWebViewClose` | `WKWebView`'s `_close` (private) | ending a closed tab's page at once ([Closing a page](#closing-a-page)) |
 | `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
 
 WebKit calls delegates through `respondsToSelector:`, so our delegate objects
@@ -5997,9 +6000,10 @@ again within a second, which played and decoded it under AVKit with the
 sound doubled (docs/bugs/2026-11-08-watchdog-replay-under-player.md). The pause comes first, so the video
 stays paused when the player closes and is moved to the player's position
 as before; the suspension ends before that move. Suspensions come in pairs:
-the tab keeps its reasons (background, covered, native player) and resumes
-when none is left, so a menu opened and closed during Picture in Picture
-does not wake the page. Keep Playing is not affected: the player's tab
+the tab keeps its reasons (background, covered, native player, Reader, a
+locked profile, closing) and resumes when none is left, so a menu opened
+and closed during Picture in Picture does not wake the page. Nothing lifts
+closing ([Closing a page](#closing-a-page)). Keep Playing is not affected: the player's tab
 reports nothing playing while suspended, so it is never kept playing
 behind, and other tabs keep their own reasons. A WebKit
 without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
@@ -6216,6 +6220,48 @@ no player either, was resolved to WebKit's player during
 system sender is resolved to the page's player, as the remote's Play/Pause
 on the TV shows; whether Siri's commands take that route is the TV check,
 item 74 of [`device-checklist.md`](device-checklist.md).
+
+### Closing a page
+
+A tab that closes (Close, Close All, the phone's Close, a script closing
+its tab) and every tab of a profile being left go through one path,
+`BrowserTab.close`:
+
+1. `silence`: the page's media is suspended for `closing`, a reason
+   nothing lifts (paused on a WebKit that cannot suspend), and its element
+   full screen ends (`closeAllMediaPresentationsWithCompletionHandler:`).
+   A profile switch runs this for every tab first, before anything waits
+   (`ProfileLeave` in BrowserCore), and closes the tabs only after the
+   saves, which read the live pages.
+2. The web view leaves the screen, its delegate is cleared and WebKit's
+   `_close` closes the page in WebKit's own processes, on the next turn of
+   the run loop, so never inside one of WebKit's callbacks.
+3. The tab drops the web view. A dropped engine (an idle tab, a memory
+   warning, cleared website data, a background tab whose process ended)
+   lets go of its web view the same way.
+
+Before 2026-12-01 a close only took the view off the screen, and the page
+played on until the last reference to the view went
+([bug](bugs/2026-12-01-profile-switch-old-audio.md)). Two seconds after a
+close the diagnostics log says how many of the closed web views are still
+in memory: "Closed 1 tab: 0 of 1 web views still in memory 2 s later",
+"Old profile's tabs: 0 of 3 …" for a switch.
+
+Why this way, of the ways a page can be stopped:
+
+| Way | Stops | Public | Notes |
+| --- | --- | --- | --- |
+| `pauseAllMediaPlaybackWithCompletionHandler:` | media, until the page plays it again | yes (iOS 15) | a page with a watchdog plays again within a second ([bug](bugs/2026-11-08-watchdog-replay-under-player.md)) |
+| `setAllMediaPlaybackSuspended:completionHandler:` | media, until the app resumes it | yes (iOS 15) | already used under screens and for background tabs; held `play()` calls play once resumed, so nothing may resume it |
+| `closeAllMediaPresentationsWithCompletionHandler:` | element full screen, Picture in Picture | yes (iOS 15) | not a silencer by itself |
+| Load `about:blank` | the document, by navigating away | yes | a navigation the tab would see, `pagehide` and `unload` run the page's script, the old page may go into the back and forward cache, and it must come after the saves |
+| Release the web view | everything, when the last reference goes | yes | WebKit's full-screen window, a task or a callback in flight can keep the view |
+| `_close` | everything, now | no (WebKitWebViewClose) | what WebKit does when the view is released, without waiting for that |
+
+All of them are asynchronous: the call returns and WebKit's processes act
+on it. The suspension is sent before the leave waits for anything, and the
+close after the saves; the release stays the fallback where `_close` is
+missing.
 
 ## Keyboard shortcuts
 
