@@ -63,32 +63,51 @@ public enum WebsiteLanguage: Hashable, Sendable {
     }
 }
 
-/// The language of the app's own menus.
-public enum AppLanguage: String, CaseIterable, Hashable, Sendable {
+/// The language of the app's own menus: Automatic, or one of the app's localizations. The
+/// localizations are the bundle's (`Bundle.main.localizations`, one per language of the String
+/// Catalogs), so a language added to the catalogs is offered with no list here
+/// (docs/localization.md).
+public enum AppLanguage: Hashable, Sendable {
     /// The TV's language, or English when the app has none of the TV's languages.
     case automatic
-    case english = "en"
-    case turkish = "tr"
+    /// A localization of the app ("en", "tr", "de"), whatever the TV's language.
+    case language(String)
 
-    /// What the device's suite holds; anything else is Automatic.
-    public init(stored: String?) {
-        self = stored.flatMap(AppLanguage.init(rawValue:)) ?? .automatic
+    /// The development language, which every string has.
+    public static let english = AppLanguage.language("en")
+
+    /// What the device's suite holds: one of the `available` localizations. Anything else (nothing,
+    /// or a language this build does not have) is Automatic.
+    public init(stored: String?, available: [String]) {
+        if let stored, Self.offered(available).contains(stored) { self = .language(stored) } else { self = .automatic }
     }
 
     /// What to store: nil for Automatic, which removes the key.
-    public var stored: String? { self == .automatic ? nil : rawValue }
+    public var stored: String? {
+        switch self {
+        case .automatic: nil
+        case .language(let code): code
+        }
+    }
 
     /// The app's `AppleLanguages`, which the system reads at launch to pick the app's
     /// localization: nil for Automatic, so the TV's list applies.
-    public var appleLanguages: [String]? { self == .automatic ? nil : [rawValue] }
+    public var appleLanguages: [String]? { stored.map { [$0] } }
 
     /// The localization the menus show under this choice, from the bundle's `available` ones.
     /// Automatic picks as the system does from the TV's languages.
     public func localization(available: [String], tv: [String]) -> String {
-        let offered = available.filter { $0 != "Base" }
-        if self != .automatic { return rawValue }
-        return Bundle.preferredLocalizations(from: offered, forPreferences: tv).first ?? AppLanguage.english.rawValue
+        if case .language(let code) = self { return code }
+        return Bundle.preferredLocalizations(from: Self.offered(available), forPreferences: tv).first ?? "en"
     }
+
+    /// The choices Settings offers: Automatic, then each localization.
+    public static func choices(available: [String]) -> [AppLanguage] {
+        [.automatic] + offered(available).map(AppLanguage.language)
+    }
+
+    /// The bundle's localizations without Base, which is no language.
+    static func offered(_ available: [String]) -> [String] { available.filter { $0 != "Base" } }
 }
 
 public enum Languages {
