@@ -17,6 +17,12 @@
             "value" : "The Phone Remote lets a phone on your network control the browser. The Apple TV serves its page only while you have it turned on."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La télécommande mobile permet à un téléphone de votre réseau de contrôler le navigateur. L’Apple TV ne sert sa page que lorsque vous l’avez activée."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
