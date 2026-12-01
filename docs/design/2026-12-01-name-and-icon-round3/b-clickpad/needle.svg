@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- B, Clickpad, needle. The select button is the hub: a raised graphite disc; the needle crosses it, coral to the north and silver to the south, each in two facets. -->
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="button" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#545458"/><stop offset="1" stop-color="#1C1C1E"/></linearGradient>
+    <linearGradient id="hub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F2F7"/><stop offset="1" stop-color="#8E8E93"/></linearGradient>
+  </defs>
+  <circle cx="640.0" cy="390.0" r="70" fill="#000000" fill-opacity="0.35" filter="url(#soft)"/>
+  <circle cx="640.0" cy="384.0" r="66" fill="url(#button)"/>
+  <polygon points="640.0,226.0 664.0,384.0 640.0,542.0 616.0,384.0" fill="#000000" fill-opacity="0.35" transform="translate(0 8)" filter="url(#soft)"/>
+  <polygon points="640.0,226.0 616.0,384.0 640.0,384.0" fill="#FF8A7F"/>
+  <polygon points="640.0,226.0 640.0,384.0 664.0,384.0" fill="#D9443F"/>
+  <polygon points="640.0,542.0 640.0,384.0 616.0,384.0" fill="#E5E5EA"/>
+  <polygon points="640.0,542.0 664.0,384.0 640.0,384.0" fill="#8E8E93"/>
+  <circle cx="640.0" cy="384.0" r="12" fill="url(#hub)"/>
+</svg>

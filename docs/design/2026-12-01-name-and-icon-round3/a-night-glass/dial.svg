@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- A, Night glass, dial. A dark metal bezel (monogram-neutral to surface-raised-dark) around a face of smoked glass, lighter at the top. -->
+  <defs>
+    <linearGradient id="bezel" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#8E8E93"/><stop offset="0.45" stop-color="#48484A"/><stop offset="1" stop-color="#1C1C1E"/></linearGradient>
+    <radialGradient id="glassface" cx="0.5" cy="0.38" r="0.62"><stop offset="0" stop-color="#2C2C2E"/><stop offset="0.75" stop-color="#161618"/><stop offset="1" stop-color="#0B0B0D"/></radialGradient>
+  </defs>
+  <path d="M 372.0 384.0 a 268 268 0 1 0 536 0 a 268 268 0 1 0 -536 0 Z M 404.0 384.0 a 236 236 0 1 0 472 0 a 236 236 0 1 0 -472 0 Z" fill="url(#bezel)" fill-rule="evenodd"/>
+  <circle cx="640.0" cy="384.0" r="236" fill="url(#glassface)"/>
+  <circle cx="640.0" cy="384.0" r="233" fill="none" stroke="#0B0B0D" stroke-width="6"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- D, Moonrise, back. Opaque and full-bleed: night above, round 1's evening room at the floor (shades of accent-nebula), and a few stars. -->
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0B0D"/><stop offset="0.55" stop-color="#1E1B4B"/><stop offset="1" stop-color="#4B47C4"/></linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#night)"/>
+  <rect y="628" width="1280" height="140" fill="#1E1B4B" fill-opacity="0.45"/>
+  <circle cx="214" cy="150" r="5" fill="#FFFFFF" fill-opacity="0.55"/>
+  <circle cx="318" cy="254" r="4" fill="#FFFFFF" fill-opacity="0.4"/>
+  <circle cx="176" cy="342" r="3" fill="#FFFFFF" fill-opacity="0.35"/>
+  <circle cx="1044" cy="136" r="5" fill="#FFFFFF" fill-opacity="0.5"/>
+  <circle cx="968" cy="246" r="4" fill="#FFFFFF" fill-opacity="0.4"/>
+  <circle cx="1118" cy="312" r="3" fill="#FFFFFF" fill-opacity="0.35"/>
+  <circle cx="386" cy="128" r="3" fill="#FFFFFF" fill-opacity="0.35"/>
+  <circle cx="902" cy="108" r="3" fill="#FFFFFF" fill-opacity="0.3"/>
+</svg>

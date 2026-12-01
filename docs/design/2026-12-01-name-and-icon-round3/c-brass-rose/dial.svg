@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- C, Brass rose, dial. A brass bezel (accent-gold-dark to accent-gold and back) around a paper compass card. -->
+  <defs>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+    <linearGradient id="brass" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset="0.3" stop-color="#F0C24A"/><stop offset="0.62" stop-color="#A05A00"/><stop offset="0.85" stop-color="#D9A23A"/><stop offset="1" stop-color="#FFE08A"/></linearGradient>
+    <radialGradient id="card" cx="0.5" cy="0.42" r="0.6"><stop offset="0" stop-color="#FFFBF1"/><stop offset="0.8" stop-color="#F6EEDB"/><stop offset="1" stop-color="#E9DBBA"/></radialGradient>
+    <linearGradient id="bevel" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#6B3E00" stop-opacity="0.6"/><stop offset="0.5" stop-color="#6B3E00" stop-opacity="0"/><stop offset="1" stop-color="#FFF0B8" stop-opacity="0.8"/></linearGradient>
+  </defs>
+  <circle cx="640.0" cy="400.0" r="268" fill="#000000" fill-opacity="0.28" filter="url(#lift)"/>
+  <path d="M 372.0 384.0 a 268 268 0 1 0 536 0 a 268 268 0 1 0 -536 0 Z M 404.0 384.0 a 236 236 0 1 0 472 0 a 236 236 0 1 0 -472 0 Z" fill="url(#brass)" fill-rule="evenodd"/>
+  <circle cx="640.0" cy="384.0" r="266" fill="none" stroke="#6B3E00" stroke-width="4"/>
+  <circle cx="640.0" cy="384.0" r="242" fill="none" stroke="url(#bevel)" stroke-width="8"/>
+  <circle cx="640.0" cy="384.0" r="236" fill="url(#card)"/>
+  <circle cx="640.0" cy="384.0" r="233" fill="none" stroke="#6B3E00" stroke-width="6"/>
+</svg>

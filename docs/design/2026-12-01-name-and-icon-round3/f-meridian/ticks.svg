@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- F, Meridian, ticks. The cardinal ticks only, in white, where the meridians meet the rim. -->
+  <line x1="640.0" y1="162.0" x2="640.0" y2="196.0" stroke="#FFFFFF" stroke-opacity="1" stroke-width="10" stroke-linecap="round"/>
+  <line x1="862.0" y1="384.0" x2="828.0" y2="384.0" stroke="#FFFFFF" stroke-opacity="1" stroke-width="10" stroke-linecap="round"/>
+  <line x1="640.0" y1="606.0" x2="640.0" y2="572.0" stroke="#FFFFFF" stroke-opacity="1" stroke-width="10" stroke-linecap="round"/>
+  <line x1="418.0" y1="384.0" x2="452.0" y2="384.0" stroke="#FFFFFF" stroke-opacity="1" stroke-width="10" stroke-linecap="round"/>
+  <line x1="751.0" y1="191.7" x2="742.0" y2="207.3" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="832.3" y1="273.0" x2="816.7" y2="282.0" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="832.3" y1="495.0" x2="816.7" y2="486.0" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="751.0" y1="576.3" x2="742.0" y2="560.7" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="529.0" y1="576.3" x2="538.0" y2="560.7" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="447.7" y1="495.0" x2="463.3" y2="486.0" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="447.7" y1="273.0" x2="463.3" y2="282.0" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+  <line x1="529.0" y1="191.7" x2="538.0" y2="207.3" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="6" stroke-linecap="round"/>
+</svg>

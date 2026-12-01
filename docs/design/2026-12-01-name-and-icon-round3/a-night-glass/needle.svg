@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- A, Night glass, needle. Upright, in two facets per half: coral (monogram-1 and a tint) to the north, silver greys to the south; a pale hub. Its shadow falls on the glass. -->
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="hub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F2F7"/><stop offset="1" stop-color="#8E8E93"/></linearGradient>
+  </defs>
+  <polygon points="640.0,208.0 668.0,384.0 640.0,560.0 612.0,384.0" fill="#000000" fill-opacity="0.4" transform="translate(0 12)" filter="url(#soft)"/>
+  <polygon points="640.0,208.0 612.0,384.0 640.0,384.0" fill="#FF8A7F"/>
+  <polygon points="640.0,208.0 640.0,384.0 668.0,384.0" fill="#D9443F"/>
+  <polygon points="640.0,560.0 640.0,384.0 612.0,384.0" fill="#E5E5EA"/>
+  <polygon points="640.0,560.0 668.0,384.0 640.0,384.0" fill="#8E8E93"/>
+  <circle cx="640.0" cy="384.0" r="22" fill="url(#hub)"/>
+  <circle cx="640.0" cy="384.0" r="7" fill="#1C1C1E"/>
+</svg>

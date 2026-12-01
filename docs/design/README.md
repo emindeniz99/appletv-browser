@@ -33,6 +33,9 @@ before they are built. Neither is the product.
 - [`2026-12-01-name-and-icon-round2.md`](2026-12-01-name-and-icon-round2.md):
   round 2, names with a second meaning judged in the app's twelve
   languages, and six compass icons and two others, compared with Safari's.
+- [`2026-12-01-name-and-icon-round3.md`](2026-12-01-name-and-icon-round3.md):
+  round 3, six compass dials in two groups (own look, Safari-near), three
+  of them finished, with large previews.
 
 ## Phone remote, 2026-11-08
 

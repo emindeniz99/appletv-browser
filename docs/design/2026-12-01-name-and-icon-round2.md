@@ -3,6 +3,9 @@
 Status: a proposal for the owner. Nothing in the app or the repository is
 renamed. Pick a name and an icon, or ask for another round.
 
+Round 3, real compass dials drawn to a finished level:
+[`2026-12-01-name-and-icon-round3.md`](2026-12-01-name-and-icon-round3.md).
+
 The owner liked [round 1](2026-11-21-name-and-icon.md) and did not pick. On
 2026-12-01 they asked for cleverer options, with a second meaning or a
 visual pun, and named a compass; later that day: "make designs with a

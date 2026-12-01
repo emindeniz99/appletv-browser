@@ -1,0 +1,104 @@
+{
+  "preview": {
+    "size": [
+      1280,
+      768
+    ],
+    "only": [
+      "c-brass-rose",
+      "d-moonrise",
+      "e-ocean"
+    ]
+  },
+  "sheets": [
+    {
+      "file": "contact-sheet.png",
+      "title": "Compass dials, 2026-12-01",
+      "columns": 4,
+      "groups": [
+        {
+          "title": "Own look",
+          "concepts": [
+            [
+              "a-night-glass",
+              "A, Night glass",
+              "Smoked glass, a coral needle",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "b-clickpad",
+              "B, Clickpad",
+              "The remote's pad is the dial",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "c-brass-rose",
+              "C, Brass rose (finished)",
+              "A ship's compass card in brass",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "d-moonrise",
+              "D, Moonrise (finished)",
+              "A compass rising behind the sofa",
+              [
+                "back",
+                "dial",
+                "rose",
+                "sofa",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Safari-near",
+          "concepts": [
+            [
+              "e-ocean",
+              "E, Ocean (finished)",
+              "A blue dial, a classic needle",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "f-meridian",
+              "F, Meridian",
+              "A globe as the dial",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
