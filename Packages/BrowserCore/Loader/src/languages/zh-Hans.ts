@@ -1,0 +1,41 @@
+// The phone remote's loader in Chinese (Simplified); English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const zhHans: Record<string, string> = {
+  "connecting": "正在连接Apple TV…",
+  "offline": "未连接Apple TV，正在重试…",
+  "unreachable": "无法连接Apple TV。如果它显示了新的二维码，请重新扫描。",
+  "unpairedTitle": "未配对",
+  "unpairedText": "在Apple TV上打开菜单，选择“手机遥控器”，然后用手机相机扫描二维码。",
+  "forgotten": "Apple TV已忽略此手机。请重新扫描Apple TV上的二维码。",
+  "full": "Apple TV已配对的手机数量已达上限。请在其“设置”>“手机遥控器”中移除一部手机，然后重新扫描二维码。",
+  "used": "此二维码已被使用。请重新扫描Apple TV上的二维码。",
+  "expired": "此二维码已失效。请重新扫描Apple TV上的二维码。",
+  "noSecure": "此浏览器无法与Apple TV建立受保护的连接。",
+  "openLocal": "打开Apple TV自身的页面（未受保护），然后输入Apple TV上显示的配对码",
+  "codeLabel": "或输入Apple TV上二维码下方显示的配对码",
+  "codeHelp": "七个字母和数字。Apple TV会请求你允许此手机。",
+  "codeButton": "配对",
+  "codeInvalid": "输入Apple TV上二维码下方显示的7个字符。",
+  "codeWrong": "该配对码不正确或已失效。请检查Apple TV上的配对码。",
+  "codeNeedsTV": "若要改为输入配对码，请先通过Apple TV的二维码打开此页面一次，或使用Apple TV自身的页面。",
+  "waiting": "正在等待Apple TV",
+  "approve": "确认Apple TV显示%s，然后在Apple TV上选择“允许”。",
+  "denied": "Apple TV未允许此手机。",
+  "homeSteps": "共享 → 添加到主屏幕",
+  "homeOnly": "此标签页仅携带主屏幕副本的一次性通行凭证，不会在这里配对任何设备。",
+  "homeNetwork": "Apple TV自身的页面 · 未受保护",
+  "secureNetwork": "受保护的连接",
+  "shareSending": "正在发送到Apple TV · %s",
+  "sharePair": "配对此手机后，%s将发送到Apple TV。",
+  "shareNotSetUp": "此浏览器中尚未设置Open on TV。请配对此手机，然后在遥控器中前往“此手机”>“添加Open on TV快捷指令”。",
+  "shareNotYours": "此链接并非来自你的快捷指令。未发送任何内容。",
+  "shareOld": "此链接已过期。未发送任何内容。请重新共享。",
+  "shareBad": "此链接无法发送到Apple TV。",
+  "mismatch": "此二维码与Apple TV的证书不符。请重新扫描Apple TV上的二维码。",
+  "panelVersion": "此页面与Apple TV运行的遥控器版本不同，因此未运行来自Apple TV的任何内容。在此页面更新前，请使用Apple TV自身的页面。",
+  "newTVTitle": "要与另一台Apple TV配对吗？",
+  "newTVText": "此页面已在控制一台Apple TV。此二维码指向位于%s的另一台Apple TV。仅当你刚刚在面前的Apple TV上扫描了它时才继续。",
+  "newTVCancel": "取消"
+};
+
+export default zhHans;

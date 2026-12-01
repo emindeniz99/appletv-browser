@@ -10,5 +10,6 @@ import nl from './nl';
 import ptBR from './pt-BR';
 import ru from './ru';
 import tr from './tr';
+import zhHans from './zh-Hans';
 
-export default { de, es, fr, it, ja, ko, nl, 'pt-BR': ptBR, ru, tr };
+export default { de, es, fr, it, ja, ko, nl, 'pt-BR': ptBR, ru, tr, 'zh-Hans': zhHans };

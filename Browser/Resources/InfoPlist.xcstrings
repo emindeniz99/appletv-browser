@@ -70,6 +70,12 @@
             "state" : "translated",
             "value" : "Telefon Kumandası, ağınızdaki bir telefonun tarayıcıyı kontrol etmesini sağlar. Apple TV bu sayfayı yalnızca siz açtığınızda sunar."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“手机遥控器”可让你网络中的手机控制此浏览器。只有在你打开此功能期间，Apple TV才会提供它的页面。"
+          }
         }
       }
     }

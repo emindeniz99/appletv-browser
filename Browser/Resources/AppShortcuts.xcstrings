@@ -68,6 +68,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile ana sayfaya git"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中前往主页"
+          }
         }
       }
     },
@@ -137,6 +143,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile ${favorite} sitesine git"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中前往${favorite}"
           }
         }
       }
@@ -208,6 +220,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile bir siteye git"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中前往网站"
+          }
         }
       }
     },
@@ -277,6 +295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile başlangıç sayfasına git"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中前往起始页"
           }
         }
       }
@@ -348,6 +372,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile yeni özel sekme"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中新建无痕浏览标签页"
+          }
         }
       }
     },
@@ -417,6 +447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile ${favorite} aç"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中打开${favorite}"
           }
         }
       }
@@ -488,6 +524,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile bir favori aç"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中打开个人收藏"
+          }
         }
       }
     },
@@ -557,6 +599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile özel sekme aç"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中打开无痕浏览标签页"
           }
         }
       }
@@ -628,6 +676,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile bir web sitesi aç"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中打开网站"
+          }
         }
       }
     },
@@ -697,6 +751,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile arama yap"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用${applicationName}搜索"
           }
         }
       }
@@ -768,6 +828,12 @@
             "state" : "translated",
             "value" : "${applicationName} ile ara"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中搜索"
+          }
         }
       }
     },
@@ -837,6 +903,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "${applicationName} ile web'de ara"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在${applicationName}中搜索网页"
           }
         }
       }
