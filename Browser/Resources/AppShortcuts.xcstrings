@@ -33,6 +33,12 @@
             "value" : "Vai alla pagina iniziale in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar de homepage in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -77,6 +83,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vai su ${favorite} in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar ${favorite} in ${applicationName}"
           }
         },
         "pt-BR" : {
@@ -125,6 +137,12 @@
             "value" : "Vai a un sito web in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar een website in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -169,6 +187,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vai alla pagina di apertura in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar de startpagina in ${applicationName}"
           }
         },
         "pt-BR" : {
@@ -217,6 +241,12 @@
             "value" : "Nuovo pannello privato in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw privétabblad in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -261,6 +291,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri ${favorite} in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open ${favorite} in ${applicationName}"
           }
         },
         "pt-BR" : {
@@ -309,6 +345,12 @@
             "value" : "Apri un preferito in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een favoriet in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -353,6 +395,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri un pannello privato in ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een privétabblad in ${applicationName}"
           }
         },
         "pt-BR" : {
@@ -401,6 +449,12 @@
             "value" : "Apri un sito web in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open een website in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -445,6 +499,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerca con ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek met ${applicationName}"
           }
         },
         "pt-BR" : {
@@ -493,6 +553,12 @@
             "value" : "Cerca in ${applicationName}"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek in ${applicationName}"
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
@@ -537,6 +603,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerca sul web con ${applicationName}"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek op het web in ${applicationName}"
           }
         },
         "pt-BR" : {

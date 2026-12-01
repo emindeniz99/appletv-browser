@@ -1,0 +1,41 @@
+// The phone remote's loader in Dutch; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const nl: Record<string, string> = {
+  "connecting": "Verbinden met de Apple TV…",
+  "offline": "Niet verbonden met de Apple TV, opnieuw proberen…",
+  "unreachable": "Kan de Apple TV niet bereiken. Als die een nieuwe code toont, scan die dan opnieuw.",
+  "unpairedTitle": "Niet gekoppeld",
+  "unpairedText": "Open op de Apple TV het menu, kies 'Telefoonbediening' en scan de code met de camera van je telefoon.",
+  "forgotten": "De Apple TV is deze telefoon vergeten. Scan de code op de Apple TV opnieuw.",
+  "full": "De Apple TV heeft al zoveel telefoons gekoppeld als mogelijk is. Verwijder er een in 'Instellingen' > 'Telefoonbediening' op de Apple TV en scan de code daarna opnieuw.",
+  "used": "Deze code is al gebruikt. Scan de code op de Apple TV opnieuw.",
+  "expired": "Deze code is niet meer geldig. Scan de code op de Apple TV opnieuw.",
+  "noSecure": "Deze browser kan geen beveiligde verbinding met de Apple TV openen.",
+  "openLocal": "Open de eigen pagina van de Apple TV (niet beveiligd) en typ de code die op de Apple TV staat",
+  "codeLabel": "Of typ de code die eronder op de Apple TV staat",
+  "codeHelp": "Zeven letters en cijfers. De Apple TV vraagt je om deze telefoon toe te staan.",
+  "codeButton": "Koppel",
+  "codeInvalid": "Typ de 7 tekens die onder de QR-code op de Apple TV staan.",
+  "codeWrong": "Die code klopt niet of is niet meer geldig. Controleer de code op de Apple TV.",
+  "codeNeedsTV": "Wil je een code typen? Open deze pagina dan één keer via de QR-code van de Apple TV, of gebruik de eigen pagina van de Apple TV.",
+  "waiting": "Wachten op de Apple TV",
+  "approve": "Controleer of de Apple TV %s toont en kies daarna 'Sta toe' op de Apple TV.",
+  "denied": "De Apple TV heeft deze telefoon niet toegestaan.",
+  "homeSteps": "Deel → Zet op beginscherm",
+  "homeOnly": "Dit tabblad bevat alleen de eenmalige toegang voor de kopie op het beginscherm. Hier wordt niets gekoppeld.",
+  "homeNetwork": "Eigen pagina van Apple TV · niet beveiligd",
+  "secureNetwork": "Beveiligde verbinding",
+  "shareSending": "Naar Apple TV sturen · %s",
+  "sharePair": "Koppel deze telefoon en %s gaat naar de Apple TV.",
+  "shareNotSetUp": "'Open on TV' is niet ingesteld in deze browser. Koppel deze telefoon en kies daarna in de telefoonbediening: 'Deze telefoon' > 'Voeg opdracht Open on TV toe'.",
+  "shareNotYours": "Deze link kwam niet van je opdracht. Er is niets verstuurd.",
+  "shareOld": "Deze link is verouderd. Er is niets verstuurd. Deel het opnieuw.",
+  "shareBad": "Deze link kan niet naar de Apple TV worden gestuurd.",
+  "mismatch": "Deze code komt niet overeen met het certificaat van de Apple TV. Scan de code op de Apple TV opnieuw.",
+  "panelVersion": "Deze pagina en de Apple TV gebruiken verschillende versies van de telefoonbediening, dus er is niets van de Apple TV uitgevoerd. Gebruik de eigen pagina van de Apple TV totdat deze pagina is bijgewerkt.",
+  "newTVTitle": "Koppelen met een andere Apple TV?",
+  "newTVText": "Deze pagina bedient al een Apple TV. Deze code noemt een andere, op %s. Ga alleen door als je de code net hebt gescand op een Apple TV voor je.",
+  "newTVCancel": "Annuleer"
+};
+
+export default nl;

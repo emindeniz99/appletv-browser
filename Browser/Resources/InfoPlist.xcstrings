@@ -35,6 +35,12 @@
             "value" : "Il telecomando da telefono permette a un telefono sulla tua rete di controllare il browser. Apple TV rende disponibile la sua pagina solo mentre lo tieni attivo."
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met Telefoonbediening kan een telefoon in je netwerk de browser bedienen. De Apple TV biedt de pagina daarvoor alleen aan zolang je Telefoonbediening hebt ingeschakeld."
+          }
+        },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
