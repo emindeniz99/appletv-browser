@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- D, Clickpad, middle layer. A remote's direction pad, generic: a ring (surface-raised-2-dark) around a dark pad (surface-raised-dark), a centre button and a dot at three of the four presses. No remote body, no buttons below it. -->
+  <circle cx="640.0" cy="384.0" r="240" fill="#2C2C2E"/>
+  <circle cx="640.0" cy="384.0" r="206" fill="#1C1C1E"/>
+  <circle cx="640.0" cy="384.0" r="70" fill="#2C2C2E"/>
+  <circle cx="786.0" cy="384.0" r="24" fill="#FFFFFF" fill-opacity="0.85"/>
+  <circle cx="640.0" cy="530.0" r="24" fill="#FFFFFF" fill-opacity="0.85"/>
+  <circle cx="494.0" cy="384.0" r="24" fill="#FFFFFF" fill-opacity="0.85"/>
+</svg>

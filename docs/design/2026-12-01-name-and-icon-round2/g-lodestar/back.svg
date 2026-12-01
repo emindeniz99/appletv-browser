@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- G, Lodestar, back layer. Opaque and full-bleed: night above, round 1's evening room at the floor (shades of accent-nebula). -->
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0B0D"/><stop offset="0.55" stop-color="#1E1B4B"/><stop offset="1" stop-color="#4B47C4"/></linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#night)"/>
+  <rect y="628" width="1280" height="140" fill="#1E1B4B" fill-opacity="0.35"/>
+</svg>

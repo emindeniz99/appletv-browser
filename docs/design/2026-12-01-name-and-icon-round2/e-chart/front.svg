@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- E, Chart, front layer. The four cardinal points, north in coral (monogram-1 and a dark shade), the others in the Sepia page's ink; a small hub on top. -->
+  <polygon points="640.0,384.0 596.2,340.2 640.0,116.0" fill="#F2544F"/>
+  <polygon points="640.0,384.0 640.0,116.0 683.8,340.2" fill="#9E2A27"/>
+  <polygon points="640.0,384.0 683.8,340.2 908.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 908.0,384.0 683.8,427.8" fill="#6B5440"/>
+  <polygon points="640.0,384.0 683.8,427.8 640.0,652.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 640.0,652.0 596.2,427.8" fill="#6B5440"/>
+  <polygon points="640.0,384.0 596.2,427.8 372.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 372.0,384.0 596.2,340.2" fill="#6B5440"/>
+  <circle cx="640.0" cy="384.0" r="30" fill="#F6EEDB" stroke="#3A2A1A" stroke-width="12"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- E, Chart, middle layer. The rose's four half-winds (NE, SE, SW, NW), in gold (monogram-8 and accent-gold). -->
+  <polygon points="640.0,384.0 640.0,344.0 764.5,259.5" fill="#FAC733"/>
+  <polygon points="640.0,384.0 764.5,259.5 680.0,384.0" fill="#A05A00"/>
+  <polygon points="640.0,384.0 680.0,384.0 764.5,508.5" fill="#FAC733"/>
+  <polygon points="640.0,384.0 764.5,508.5 640.0,424.0" fill="#A05A00"/>
+  <polygon points="640.0,384.0 640.0,424.0 515.5,508.5" fill="#FAC733"/>
+  <polygon points="640.0,384.0 515.5,508.5 600.0,384.0" fill="#A05A00"/>
+  <polygon points="640.0,384.0 600.0,384.0 515.5,259.5" fill="#FAC733"/>
+  <polygon points="640.0,384.0 515.5,259.5 640.0,344.0" fill="#A05A00"/>
+</svg>

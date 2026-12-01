@@ -1,0 +1,24 @@
+{
+  "sheets": [
+    {
+      "file": "contact-sheet-compass.png",
+      "title": "Compass concepts, 2026-12-01",
+      "concepts": [
+        ["d-clickpad", "D, Clickpad", "The remote's Up press becomes north"],
+        ["e-chart", "E, Chart", "A wind rose on a chart's web of bearings"],
+        ["f-rose", "F, Rose", "A wind rose that is a rose"],
+        ["g-lodestar", "G, Lodestar", "Steering by a star from the sofa"],
+        ["h-globe", "H, Globe", "A wind rose around the web's globe"],
+        ["i-pocket", "I, Pocket", "A pocket compass in line art"]
+      ]
+    },
+    {
+      "file": "contact-sheet-others.png",
+      "title": "Other concepts, 2026-12-01",
+      "concepts": [
+        ["j-sofa-toolbar", "J, Sofa toolbar", "A sofa built from the toolbar"],
+        ["k-paper-boat", "K, Paper boat", "A web page folded into a boat"]
+      ]
+    }
+  ]
+}

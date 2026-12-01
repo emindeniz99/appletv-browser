@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- J, Sofa toolbar, back layer. Opaque and full-bleed: round 1's evening room in shades of accent-nebula. -->
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1B4B"/><stop offset="0.78" stop-color="#4B47C4"/><stop offset="1" stop-color="#5856D6"/></linearGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#room)"/>
+  <rect y="610" width="1280" height="158" fill="#1E1B4B" fill-opacity="0.35"/>
+</svg>

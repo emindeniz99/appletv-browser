@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- J, Sofa toolbar, front layer. The seat, and the arms are the toolbar's Back and Forward buttons: round, with their chevrons. Legs in the darkest coral. -->
+  <rect x="420" y="586" width="30" height="46" rx="10" fill="#9E2A27"/>
+  <rect x="830" y="586" width="30" height="46" rx="10" fill="#9E2A27"/>
+  <rect x="330" y="404" width="620" height="196" rx="56" fill="#D9443F"/>
+  <circle cx="312" cy="452" r="104" fill="#C93C38"/>
+  <circle cx="968" cy="452" r="104" fill="#C93C38"/>
+  <path d="M 327.4 408.0 L 292.2 452.0 L 327.4 496.0" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 952.6 408.0 L 987.8 452.0 L 952.6 496.0" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

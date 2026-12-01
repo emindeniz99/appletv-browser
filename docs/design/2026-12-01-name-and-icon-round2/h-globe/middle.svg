@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- H, Globe, middle layer. A wind rose behind the globe: north in white and Sepia, the rest in the Sepia ink. -->
+  <polygon points="640.0,384.0 594.7,338.7 640.0,112.0" fill="#FFFFFF"/>
+  <polygon points="640.0,384.0 640.0,112.0 685.3,338.7" fill="#F6EEDB"/>
+  <polygon points="640.0,384.0 685.3,338.7 912.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 912.0,384.0 685.3,429.3" fill="#5A4330"/>
+  <polygon points="640.0,384.0 685.3,429.3 640.0,656.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 640.0,656.0 594.7,429.3" fill="#5A4330"/>
+  <polygon points="640.0,384.0 594.7,429.3 368.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 368.0,384.0 594.7,338.7" fill="#5A4330"/>
+  <polygon points="640.0,384.0 640.0,334.0 797.0,227.0" fill="#5A4330"/>
+  <polygon points="640.0,384.0 797.0,227.0 690.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 690.0,384.0 797.0,541.0" fill="#5A4330"/>
+  <polygon points="640.0,384.0 797.0,541.0 640.0,434.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 640.0,434.0 483.0,541.0" fill="#5A4330"/>
+  <polygon points="640.0,384.0 483.0,541.0 590.0,384.0" fill="#3A2A1A"/>
+  <polygon points="640.0,384.0 590.0,384.0 483.0,227.0" fill="#5A4330"/>
+  <polygon points="640.0,384.0 483.0,227.0 640.0,334.0" fill="#3A2A1A"/>
+</svg>

@@ -30,6 +30,9 @@ before they are built. Neither is the product.
 - [`2026-11-21-name-and-icon.md`](2026-11-21-name-and-icon.md): five names
   ranked, checked against the App Store and GitHub, and three layered icon
   concepts with previews, for the owner to pick from.
+- [`2026-12-01-name-and-icon-round2.md`](2026-12-01-name-and-icon-round2.md):
+  round 2, names with a second meaning judged in the app's twelve
+  languages, and six compass icons and two others, compared with Safari's.
 
 ## Phone remote, 2026-11-08
 

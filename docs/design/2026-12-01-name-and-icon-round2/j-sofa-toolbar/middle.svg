@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- J, Sofa toolbar, middle layer. The sofa's back is the browser's toolbar: a coral capsule (monogram-1) with the address field's darker well in it. -->
+  <rect x="300" y="236" width="680" height="200" rx="100" fill="#F2544F"/>
+  <rect x="420" y="296" width="440" height="76" rx="38" fill="#9E2A27" fill-opacity="0.55"/>
+</svg>
