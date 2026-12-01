@@ -11,7 +11,7 @@ with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
 reader view, dark pages, larger and bolder text
 without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
 and English, Turkish, German, French, Spanish, Italian, Portuguese (Brazil),
-Dutch and Russian. Logins are backed up to the Keychain, and a small
+Dutch, Russian and Japanese. Logins are backed up to the Keychain, and a small
 diagnostics log stays on the TV.
 
 ## Install
@@ -219,8 +219,8 @@ simulator or the TV.
 ## Strings
 
 UI text lives in `Browser/Resources/Localizable.xcstrings`, in English,
-Turkish, German, French, Spanish, Italian, Portuguese (Brazil), Dutch and
-Russian; the Top Shelf extension uses the same catalog. After adding or
+Turkish, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Russian
+and Japanese; the Top Shelf extension uses the same catalog. After adding or
 changing text in code, run `bash scripts/strings-sync.sh` to pull it into the
 catalog (Xcode does this itself when you build in the IDE; set `DERIVED_DATA`
 to build somewhere other than `build/strings-sync`), then add the

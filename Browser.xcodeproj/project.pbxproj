@@ -290,6 +290,7 @@
 				es,
 				fr,
 				it,
+				ja,
 				nl,
 				"pt-BR",
 				ru,

@@ -33,6 +33,12 @@
             "value" : "Vai alla pagina iniziale in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でホームページを開く"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -89,6 +95,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vai su ${favorite} in ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}で${favorite}に移動"
           }
         },
         "nl" : {
@@ -149,6 +161,12 @@
             "value" : "Vai a un sito web in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でウェブサイトに移動"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -205,6 +223,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vai alla pagina di apertura in ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でスタートページに移動"
           }
         },
         "nl" : {
@@ -265,6 +289,12 @@
             "value" : "Nuovo pannello privato in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}で新規プライベートタブ"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -321,6 +351,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri ${favorite} in ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}で${favorite}を開く"
           }
         },
         "nl" : {
@@ -381,6 +417,12 @@
             "value" : "Apri un preferito in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でお気に入りを開く"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -437,6 +479,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri un pannello privato in ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でプライベートタブを開く"
           }
         },
         "nl" : {
@@ -497,6 +545,12 @@
             "value" : "Apri un sito web in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でウェブサイトを開く"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -553,6 +607,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerca con ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}で検索"
           }
         },
         "nl" : {
@@ -613,6 +673,12 @@
             "value" : "Cerca in ${applicationName}"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}で検索する"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -669,6 +735,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerca sul web con ${applicationName}"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "${applicationName}でウェブを検索"
           }
         },
         "nl" : {

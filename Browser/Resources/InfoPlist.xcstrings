@@ -35,6 +35,12 @@
             "value" : "Il telecomando da telefono permette a un telefono sulla tua rete di controllare il browser. Apple TV rende disponibile la sua pagina solo mentre lo tieni attivo."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンリモコンを使用すると、同じネットワーク上のスマートフォンでこのブラウザを操作できます。リモコンのページは、この機能がオンのときだけApple TVから提供されます。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",

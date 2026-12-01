@@ -1,0 +1,41 @@
+// The phone remote's loader in Japanese; English is `EN` in ../loader.ts. The object is JSON:
+// scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
+const ja: Record<string, string> = {
+  "connecting": "Apple TVに接続中…",
+  "offline": "Apple TVに接続されていません。再試行中…",
+  "unreachable": "Apple TVに接続できません。新しいコードが表示されている場合は、もう一度読み取ってください。",
+  "unpairedTitle": "ペアリングされていません",
+  "unpairedText": "Apple TVでメニューを開いて“スマートフォンリモコン”を選択し、スマートフォンのカメラでコードを読み取ってください。",
+  "forgotten": "Apple TVでこのスマートフォンの登録が解除されました。Apple TVのコードをもう一度読み取ってください。",
+  "full": "Apple TVにペアリングできるスマートフォンの数が上限に達しています。Apple TVの“設定”＞“スマートフォンリモコン”でどれかを削除してから、もう一度コードを読み取ってください。",
+  "used": "このコードはすでに使用されています。Apple TVのコードをもう一度読み取ってください。",
+  "expired": "このコードは無効になりました。Apple TVのコードをもう一度読み取ってください。",
+  "noSecure": "このブラウザでは、Apple TVへの保護された接続を開けません。",
+  "openLocal": "Apple TV自体のページ（保護なし）を開き、Apple TVに表示されたコードを入力してください",
+  "codeLabel": "または、Apple TVでその下に表示されているコードを入力",
+  "codeHelp": "英数字7文字です。Apple TVでこのスマートフォンの許可を求められます。",
+  "codeButton": "ペアリング",
+  "codeInvalid": "Apple TVのQRコードの下に表示されている7文字を入力してください。",
+  "codeWrong": "コードが正しくないか、無効になっています。Apple TVのコードを確認してください。",
+  "codeNeedsTV": "代わりにコードを入力するには、Apple TVのQRコードからこのページを一度開くか、Apple TV自体のページを使用してください。",
+  "waiting": "Apple TVを待機中",
+  "approve": "Apple TVに%sと表示されていることを確認してから、Apple TVで“許可”を選択してください。",
+  "denied": "Apple TVでこのスマートフォンは許可されませんでした。",
+  "homeSteps": "共有 → ホーム画面に追加",
+  "homeOnly": "このタブは、ホーム画面に追加したものに1回限りのパスを渡すためだけのものです。ここでは何もペアリングされません。",
+  "homeNetwork": "Apple TV自体のページ · 保護なし",
+  "secureNetwork": "保護された接続",
+  "shareSending": "Apple TVに送信中 · %s",
+  "sharePair": "このスマートフォンをペアリングすると、%sがApple TVに送信されます。",
+  "shareNotSetUp": "このブラウザでは“Open on TV”が設定されていません。このスマートフォンをペアリングしてから、リモコンで“このスマートフォン”＞“Open on TVショートカットを追加”を選択してください。",
+  "shareNotYours": "このリンクは、設定したショートカットから送られたものではありません。何も送信されませんでした。",
+  "shareOld": "このリンクは古いため、何も送信されませんでした。もう一度共有してください。",
+  "shareBad": "このリンクはApple TVに送信できません。",
+  "mismatch": "このコードはApple TVの証明書と一致しません。Apple TVのコードをもう一度読み取ってください。",
+  "panelVersion": "このページとApple TVでリモコンのバージョンが異なるため、Apple TVからの内容は実行されませんでした。このページがアップデートされるまでは、Apple TV自体のページを使用してください。",
+  "newTVTitle": "別のApple TVとペアリングしますか?",
+  "newTVText": "このページはすでにApple TVを操作しています。このコードは、%sにある別のApple TVを指しています。目の前のApple TVでコードを読み取った直後の場合にのみ続けてください。",
+  "newTVCancel": "キャンセル"
+};
+
+export default ja;
