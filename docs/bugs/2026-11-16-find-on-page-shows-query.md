@@ -1,6 +1,6 @@
 # Find on Page shows the page what the user looks for
 
-Status: open
+Status: closed
 
 Found on 2026-11-16 while going through everything the app's scripts put
 into a page's DOM (docs/bugs/2026-11-16-page-sees-site-rules-style.md).
@@ -99,3 +99,10 @@ each word it wants to test at a place of its own, can tell from that which
 one was searched for. Find in any browser scrolls the same way; showing the
 match without scrolling the page is the only way round it, and Find is
 there to show the match in the page. The bug stays open for that.
+
+## Closed (2026-12-01)
+
+The marks, the style element and the padding are gone (above), and the
+test keeps them gone. What is left is the scroll to each match, which
+Find needs in order to show the match. The roadmap lists it under Known
+limits, so this bug is closed.
