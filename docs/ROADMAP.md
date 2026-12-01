@@ -88,10 +88,22 @@ These are choices or platform limits, not planned work:
   load or This Site > Fit to Width.
 - Left and Right on a Settings choice row stop at the first and last
   choice; they do not wrap round.
+- Find on Page scrolls the page to each match, as Find does in any
+  browser. A page built for it, with each word at a place of its own, can
+  tell from the scroll which word was searched for
+  ([`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md),
+  closed on 2026-12-01 with the rest of it fixed).
 
 ## In progress
 
-Nothing is running (2026-11-22).
+Running (2026-12-01), each in its own worktree:
+
+- **The video bridge's names** (`fix/video-bridge-names`; owner,
+  2026-12-01: fix the privacy bugs before going public):
+  [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md).
+- **Sound from the old profile after a switch** (`docs/profile-switch-audio`;
+  heard by the owner on the TV): a reading of the switch path and of how
+  far a private profile is isolated, written as a bug file. No fix yet.
 
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
@@ -349,8 +361,23 @@ In this order (owner, 2026-11-07). Each step is built, checked on the
 Apple TV and pushed before the next starts. Open bugs
 (`mise run bugs -- --open`, [`BUGS.md`](BUGS.md)) come before new features.
 
-1. **Open bugs.** Fix what `mise run bugs -- --open` lists, starting
-   with text lost while typing from the phone remote.
+1. **Open bugs.** Fix what `mise run bugs -- --open` lists. That command
+   is the list to trust; the ten open on 2026-12-01 (owner: keep them on
+   the roadmap too) were:
+   - privacy, being fixed:
+     [`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md);
+   - on the TV:
+     [`select-lost-after-held-menu`](bugs/2026-11-14-select-lost-after-held-menu.md),
+     [`held-play-pause-missed`](bugs/2026-11-08-held-play-pause-missed.md),
+     [`control-center-no-audio`](bugs/2026-11-08-control-center-no-audio.md),
+     [`source-a-stuck-at-zero`](bugs/2026-11-08-source-a-stuck-at-zero.md),
+     [`page-process-keeps-ending`](bugs/2026-11-07-page-process-keeps-ending.md);
+   - possible, not seen yet:
+     [`safari-drops-pairing`](bugs/2026-11-08-safari-drops-pairing.md);
+   - in the tests:
+     [`player-watchdog-page-stops-reporting`](bugs/2026-11-22-player-watchdog-page-stops-reporting.md),
+     [`e2e-refusal-checks-pass-under-load`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md),
+     [`e2e-quick-agent-access-no-answer`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md).
 2. **Small items.** Done (2026-11-07); see
    [`roadmap/done/2026-11-07-small-items.md`](roadmap/done/2026-11-07-small-items.md). The stray-touch
    bug stays open in [`2026-11-07-stray-thumb-moves-pointer.md`](bugs/2026-11-07-stray-thumb-moves-pointer.md) until the owner's thumb has
@@ -482,7 +509,17 @@ Apple TV and pushed before the next starts. Open bugs
    inside the app dictates into its search, which works. The shortcuts
    stay.
 5. **More languages** after English and Turkish: German, Spanish, French
-   and others.
+   and others. Counted on 2026-12-01: one string catalog holds the app's
+   text (`Localizable.xcstrings`, 1117 strings, about 6800 English words),
+   plus 12 Siri phrases and the app's name. An agent can translate that
+   in one pass. What it costs afterwards: every new string then needs
+   each language, nobody here can read most of them, and long words
+   (German) need a look on every screen. The coordinator's order, for the
+   owner to confirm: German, French, Spanish, Italian, Portuguese
+   (Brazil), Japanese, then Dutch, Korean, Simplified Chinese and Russian.
+   Arabic and Hebrew wait, because right-to-left needs every custom
+   layout checked. Best done after the rename, since the name is in the
+   strings, and close to going public, so few new strings follow it.
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
@@ -639,7 +676,10 @@ Apple TV and pushed before the next starts. Open bugs
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
-    so compare against what the owner sees.
+    so compare against what the owner sees. Nothing was built for it.
+    Owner, 2026-12-01: it looks right now. Nothing is planned; a site
+    that shows bands again reopens this, with its address kept outside
+    the repository.
 8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
@@ -943,6 +983,11 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
   and the icon (owner; parked on 2026-11-22), then the rename, the README
   text and a last full check.
+- **The open privacy bug** (owner, 2026-12-01): every page can tell it
+  runs in this browser from the video bridge's names
+  ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md));
+  the fix is in progress. Find on Page's part is fixed, and what is left
+  of it is a known limit.
 - **A README with screenshots** (owner, 2026-11-16). One line on what the
   app is, a picture of it, then each feature with its own picture: the
   start page, the toolbar and sidebar, smart focus and the pointer, Reader
