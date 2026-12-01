@@ -396,11 +396,23 @@ own pointer and sends clicks into the page with JavaScript, as Webby did.
 ### Page scripts
 
 One `WKUserScript` of the browser's runs in the page's own world, at
-document start in every frame: `PageScripts.videoBridge` with
-`mediaSessionChain` (see Video and Page media). It posts to its own
-`__wbVideo` handler, which takes messages from subframes too. The other
-scripts every page gets run in WebKit's default client world, which shares
-the page's DOM but none of its JavaScript (`BrowserTab.clientScripts`).
+document start in every frame: `PageScripts.videoShim`, the full-screen
+methods a page calls and the wrapped media session `setActionHandler` (see
+Video and Page media). It puts no name on `window` and has no message
+handler in the page's world, so the page has no `window.webkit`. It tells
+the browser with an event of a type made at random each launch
+(`PageScripts.videoChannel`), dispatched at the video or element in
+question. The video bridge (`PageScripts.videoBridge`) listens for it in a
+world of the browser's (`BrowserWebView.videoWorld`: the pointer world,
+which reads closed shadow roots, where WebKit can make it, else the
+default client world), from document start, so before any listener of the
+page's, and stops it there; it posts to its `__wbVideo` handler, which only
+that world has and which takes messages from subframes too. The media
+session events go to `mediaState` in the client world the same way. The
+other scripts every page gets run in WebKit's default client world, which
+shares the page's DOM but none of its JavaScript (`BrowserTab.clientScripts`).
+Until 2026-12-01 the whole video bridge ran in the page's world
+([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
 
 - **New windows are WebKit's own.** `window.open`, `target=_blank` links
   and forms reach the UI delegate
@@ -4732,14 +4744,20 @@ the TV's subtitles, speeds and resume. So the browser plays videos in its
 own AVPlayerViewController
 (`Browser/Video/NativeVideoPlayer.swift`, behaviour modelled on Nebula's native player):
 
-- `PageScripts.videoBridge` runs in every frame. It replaces
-  `webkitEnterFullscreen` with a message to the browser carrying the video's
-  source (`currentSrc`, then its `<source>` children), time, duration, play
-  state and text tracks, and reports `webkitSupportsFullscreen` as true, so
-  players show their full-screen button.
-- The same script wraps `Element.prototype.requestFullscreen` (and
-  `webkitRequestFullscreen`): the element goes full screen in WebKit, and
-  the request also posts the same message for the video it means
+- `PageScripts.videoShim` runs in every frame, in the page's world. It
+  replaces `webkitEnterFullscreen` with a call that tells the video bridge,
+  in the browser's world (`PageFunctions.videoRequests`), which posts a
+  message to the browser carrying the video's source (`currentSrc`, then
+  its `<source>` children), time, duration, play state and text tracks. It
+  reports `webkitSupportsFullscreen` as true, so players show their
+  full-screen button (WebKit says false until the video has data, measured
+  2026-12-01), and `webkitDisplayingFullscreen` as true while the native
+  player shows the video, by asking the bridge, which keeps those videos in
+  a `WeakSet` (a `__wbNative` mark on the video until 2026-12-01).
+- The same shim wraps `Element.prototype.requestFullscreen` (and
+  `webkitRequestFullscreen`, `webkitRequestFullScreen`): the element goes
+  full screen in WebKit, and the request also posts the same message for
+  the video it means
   (`PageFunctions.fullscreenVideo`), so the native player opens over the
   full-screen page and ends its full screen when it closes. The page gets
   `fullscreenchange` both ways and `fullscreenElement` in between, so a
@@ -5535,18 +5553,24 @@ How the browser handles it:
 - **Page full screen.** A player opened over an element full screen (a
   page's request with Native Player) ends the page's full screen when its
   video goes into the small window, so the browser is usable under it.
-- **WebKit's own Picture in Picture** is never reached. The video script
-  answers `webkitSupportsPresentationMode('picture-in-picture')` with false
-  and ignores `webkitSetPresentationMode('picture-in-picture')`; where a
-  WebKit has the standard API, `requestPictureInPicture` rejects and
-  `document.pictureInPictureEnabled` is false. WebKit's small window would
-  be a second AVKit player the browser knows nothing about: no media
-  suspension, no saved position, no end on a lock or with a private tab. In
-  the 27.2 simulator WebKit has `webkitSetPresentationMode` but answers
-  false for Picture in Picture by itself, and has no
-  `requestPictureInPicture` or `pictureInPictureEnabled`; the device was
-  not checked. `FullScreenRequestScriptTests.pagePictureInPicture` checks
-  the script.
+- **WebKit's own Picture in Picture** is never reached. The web view's
+  configuration turns it off (`allowsPictureInPictureMediaPlayback`), so
+  WebKit itself answers `webkitSupportsPresentationMode('picture-in-picture')`
+  with false and ignores `webkitSetPresentationMode('picture-in-picture')`;
+  where a WebKit has the standard API, the video shim makes
+  `requestPictureInPicture` reject and `document.pictureInPictureEnabled`
+  false. WebKit's small window would be a second AVKit player the browser
+  knows nothing about: no media suspension, no saved position, no end on a
+  lock or with a private tab. Until 2026-12-01 the video script replaced
+  the two presentation mode methods instead, which every page could see
+  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)). In the
+  27.2 simulator WebKit answers false for Picture in Picture with the
+  setting and without it, and has no `requestPictureInPicture` or
+  `pictureInPictureEnabled`; the device was not checked
+  ([`device-checklist.md`](device-checklist.md), item 26).
+  `FullScreenRequestScriptTests.pagePictureInPicture` checks the shim, and
+  `PageIsolationTests.testTheNativePlayerLeavesNoTraceOnThePagesVideo` the
+  page's answer in the simulator.
 - **Subtitles.** The page's subtitles are a view in the player's content
   overlay, which the small window does not carry, so they do not show
   there; they are back with Full Screen, at the same delay. A stream's own
@@ -6112,14 +6136,17 @@ one is set, in place of playing or pausing the element itself.
   Block lets the media play.
 - **A page's own handlers.** A page may set its handlers in its own world,
   and there the last one set wins: before, a page's handler replaced the
-  browser's and the app heard nothing. `PageScripts.mediaSessionChain`
-  runs first in the page's world and wraps `MediaSession.prototype.
-  setActionHandler` for `play` and `pause`: the page's handler is set
-  inside a wrapper that first sends an event on the window, which the
-  client world turns into the same message, then calls the page's handler.
-  A page that sets `null` gets the browser's handler back. The page can
-  send the same event itself; all it gains is raising the toolbar. It can
-  also see that `setActionHandler` is not the native function.
+  browser's and the app heard nothing. `PageFunctions.mediaSessionChain`
+  runs first in the page's world (in `PageScripts.videoShim`) and wraps
+  `MediaSession.prototype.setActionHandler` for `play` and `pause`: the
+  page's handler is set inside a wrapper that first sends an event on the
+  window, which the client world turns into the same message, then calls
+  the page's handler. A page that sets `null` gets the browser's handler
+  back. The event's type is made at random each launch and `mediaState`
+  stops it before any listener of the page's, so the page neither hears it
+  nor can send it (until 2026-12-01 it was `__wbMediaSession.<action>`,
+  which a page could hear and send). It can still see that
+  `setActionHandler` is not the native function.
 - **Hide What's Playing** turns the Media Session API off
   (`NowPlayingPrivacy`), so neither script finds `navigator.mediaSession`,
   and a press only plays or pauses, as before. Keeping the double press
@@ -6192,8 +6219,8 @@ through `__wbMediaCommand` and logs `Media command seekforward: now at
 nothing to seek in) moves nothing and logs that. A page's own handler for
 one of these actions replaces the browser's, so the page decides, as in
 Safari; one the page removes brings the browser's back
-(`mediaSessionChain`). Hide What's Playing keeps the API off, and WebKit's
-default does the seeking there.
+(`PageFunctions.mediaSessionChain`). Hide What's Playing keeps the API off,
+and WebKit's default does the seeking there.
 
 Measured in the simulator (`/audio?autoplay=1&seeks=1`, 30 s file): with
 the app in front, skip forward 10 from 7.2 s landed on 17.3 s, skip back 5

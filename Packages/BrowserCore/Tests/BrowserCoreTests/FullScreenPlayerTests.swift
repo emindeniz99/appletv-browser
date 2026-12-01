@@ -81,34 +81,52 @@ import Testing
     }
 }
 
-/// The video script's full-screen entry points (`PageFunctions.fullscreenRequests`), run in
-/// JavaScriptCore against stand-in prototypes. Site's Player works only if an element request
-/// still makes the element full screen in WebKit and is told apart from a video's own request.
+/// The video shim's full-screen entry points (`PageFunctions.fullscreenRequests`, in the page's
+/// world) and the bridge's side of them (`PageFunctions.videoRequests`, in the browser's world),
+/// run in JavaScriptCore against stand-in prototypes. `tell` stands for the event between the two
+/// worlds. Site's Player works only if an element request still makes the element full screen in
+/// WebKit and is told apart from a video's own request; and the page must never hear the event
+/// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
 @Suite struct FullScreenRequestScriptTests {
     /// `vp`, `ep`, `dp` stand in for the video, element and document prototypes; `real` records
-    /// WebKit's own requests, `posted` the messages to the browser.
+    /// WebKit's own requests, `posted` the messages to the browser, `heard` what reached the page.
     private func context(elementFullScreen: Bool) throws -> JSContext {
         let context = try #require(JSContext())
         context.evaluateScript(
             """
-            var real = [], posted = [];
+            var real = [], posted = [], heard = [], listeners = {};
             var vp = {
               webkitEnterFullscreen: function() { real.push('enter'); },
-              webkitSupportsPresentationMode: function(mode) { return true; },
+              webkitEnterFullScreen: function() { real.push('enter'); },
+              webkitSupportsPresentationMode: function(mode) { return mode !== 'picture-in-picture'; },
               webkitSetPresentationMode: function(mode) { real.push('mode:' + mode); }
             };
             var ep = {};
             if (\(elementFullScreen)) {
               ep.requestFullscreen = function() { real.push('request:' + this.name); return 'promise'; };
               ep.webkitRequestFullscreen = function() { real.push('webkit:' + this.name); };
+              ep.webkitRequestFullScreen = function() { real.push('webkit:' + this.name); };
             }
             var dp = {};
-            var video = Object.create(vp); video.name = 'video'; video.src = 'a.mp4';
+            var video = Object.create(vp); video.name = 'video'; video.src = 'a.mp4'; video.tagName = 'VIDEO';
             var player = Object.create(ep); player.name = 'player';
             var empty = Object.create(ep); empty.name = 'empty';
+            var win = {addEventListener: function(type, f, capture) { if (capture) { listeners[type] = f; } }};
+            var native = new WeakSet();
             function post(v, via) { posted.push(JSON.stringify({id: v.name, src: v.src, via: via})); }
             function find(el) { return el === empty ? null : video; }
-            (\(PageFunctions.fullscreenRequests))(vp, ep, dp, post, find);
+            (\(PageFunctions.videoRequests))(win, 'ch', post, find, native);
+            // The event at `target`: the bridge's listener first, as at document start, then the page's.
+            function tell(target, kind) {
+              var stopped = false, cancelled = false, listener = listeners['ch' + kind];
+              if (listener) {
+                listener({composedPath: function() { return [target]; }, target: target,
+                  stopImmediatePropagation: function() { stopped = true; }, preventDefault: function() { cancelled = true; }});
+              }
+              if (!stopped) { heard.push(kind); }
+              return cancelled;
+            }
+            (\(PageFunctions.fullscreenRequests))(vp, ep, dp, tell);
             """)
         #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
         return context
@@ -137,6 +155,7 @@ import Testing
         // Site's Player: the page stays full screen with its own player, and nothing opens over it.
         #expect(!FullScreenPlayer.site.opensNativePlayer(for: .of(message: message)))
         #expect(FullScreenPlayer.native.opensNativePlayer(for: .of(message: message)))
+        #expect(try value(context, "heard.length").toInt32() == 0)
     }
 
     @Test("The webkit spellings of the request are element requests too")
@@ -150,28 +169,86 @@ import Testing
     @Test("A video's own webkitEnterFullscreen posts a video request, which no mode keeps on the page")
     func videoRequest() throws {
         let context = try context(elementFullScreen: true)
-        _ = try value(context, "video.webkitEnterFullscreen();")
+        _ = try value(context, "video.webkitEnterFullscreen(); video.webkitEnterFullScreen();")
         // WebKit's own video full screen is never called: it fails on tvOS.
         #expect(try value(context, "real.length").toInt32() == 0)
         let requests = try posted(context).map(FullScreenRequest.of(message:))
-        #expect(requests == [.video])
+        #expect(requests == [.video, .video])
         #expect(FullScreenPlayer.site.opensNativePlayer(for: .video))
         #expect(try value(context, "video.webkitSupportsFullscreen").toBool())
+        #expect(try value(context, "heard.length").toInt32() == 0)
     }
 
-    @Test("WebKit's own Picture in Picture is never reached: the native player's is the only one")
+    @Test("The page learns that its video shows in the native player from the browser's set, not from a mark on it")
+    func displaying() throws {
+        // `__wbNative` on the video told every page which browser it was in, until 2026-12-01.
+        let context = try context(elementFullScreen: true)
+        #expect(try !value(context, "video.webkitDisplayingFullscreen").toBool())
+        _ = try value(context, "native.add(video);")
+        #expect(try value(context, "video.webkitDisplayingFullscreen").toBool())
+        #expect(try value(context, "Object.keys(video).sort().join()").toString() == "name,src,tagName")
+        _ = try value(context, "native.delete(video);")
+        #expect(try !value(context, "video.webkitDisplayingFullscreen").toBool())
+        #expect(try value(context, "heard.length").toInt32() == 0)
+    }
+
+    @Test("Every replacement answers as a method or attribute of WebKit's does, but for its source")
+    func shapes() throws {
+        // WebKit's methods have only `length` and `name`, no prototype, cannot be called with
+        // `new`, and its attributes are enumerable getters (measured in tvOS 27.2's WebKit,
+        // docs/research/2026-12-01-video-bridge-names-probe). A plain `function` differed on all four.
+        let context = try context(elementFullScreen: true)
+        for (name, length) in [
+            ("vp.webkitEnterFullscreen", 0), ("vp.webkitEnterFullScreen", 0), ("ep.requestFullscreen", 0),
+            ("ep.webkitRequestFullscreen", 0), ("ep.webkitRequestFullScreen", 0),
+        ] {
+            #expect(try value(context, "Object.getOwnPropertyNames(\(name)).sort().join()").toString() == "length,name")
+            #expect(try value(context, "\(name).name").toString() == name.split(separator: ".").last.map(String.init))
+            #expect(try value(context, "\(name).length").toInt32() == Int32(length))
+            #expect(
+                try value(
+                    context, "(function() { try { new \(name)(); return 'made'; } catch (e) { return 'refused'; } })()"
+                ).toString() == "refused")
+            #expect(
+                try value(
+                    context,
+                    "Object.getOwnPropertyDescriptor(\(name.split(separator: ".")[0]), '\(name.split(separator: ".")[1])').enumerable"
+                ).toBool())
+        }
+        for getter in ["webkitSupportsFullscreen", "webkitDisplayingFullscreen"] {
+            let descriptor = "Object.getOwnPropertyDescriptor(vp, '\(getter)')"
+            #expect(
+                try value(context, "\(descriptor).enumerable && \(descriptor).configurable && !\(descriptor).set")
+                    .toBool())
+            #expect(try value(context, "\(descriptor).get.name").toString() == "get \(getter)")
+            #expect(try !value(context, "'prototype' in \(descriptor).get").toBool())
+        }
+    }
+
+    @Test("WebKit's own Picture in Picture is the configuration's to refuse; only a standard API is stood in for")
     func pagePictureInPicture() throws {
         // A second AVKit layer from WebKit would escape the media suspension, the saved position,
-        // the PIN lock and the private tab's end (NativePlayerSession).
+        // the PIN lock and the private tab's end (NativePlayerSession). The web view turns it off
+        // (`allowsPictureInPictureMediaPlayback`), so WebKit's own methods stay and answer.
         let context = try context(elementFullScreen: true)
-        #expect(try !value(context, "video.webkitSupportsPresentationMode('picture-in-picture')").toBool())
-        #expect(try value(context, "video.webkitSupportsPresentationMode('inline')").toBool())
-        _ = try value(context, "video.webkitSetPresentationMode('picture-in-picture');")
-        #expect(try value(context, "real.length").toInt32() == 0)
-        // Leaving a mode still works.
+        #expect(
+            try value(context, "Object.getOwnPropertyDescriptor(vp, 'webkitSupportsPresentationMode').value.toString()")
+                .toString()?.contains("mode !== 'picture-in-picture'") == true)
         _ = try value(context, "video.webkitSetPresentationMode('inline');")
         #expect(try value(context, "real.join()").toString() == "mode:inline")
-        #expect(try posted(context).isEmpty)
+        #expect(
+            try value(context, "'requestPictureInPicture' in vp || 'pictureInPictureEnabled' in dp").toBool() == false)
+        // A WebKit with the standard API: the page is told there is none.
+        let standard = try #require(JSContext())
+        standard.evaluateScript(
+            """
+            var vp = {requestPictureInPicture: function() { return 'started'; }}, dp = {pictureInPictureEnabled: true};
+            var rejected = '';
+            (\(PageFunctions.fullscreenRequests))(vp, null, dp, function() { return false; });
+            """)
+        #expect(standard.exception == nil)
+        #expect(standard.evaluateScript("dp.pictureInPictureEnabled").toBool() == false)
+        #expect(standard.evaluateScript("vp.requestPictureInPicture.toString().indexOf('started') < 0").toBool())
     }
 
     @Test("A request with no video still makes the element full screen, and posts nothing")
@@ -191,5 +268,70 @@ import Testing
         // The rejection for a request with no video must not go unhandled.
         _ = try value(context, "empty.requestFullscreen().catch(function() {});")
         #expect(try posted(context).count == 1)
+        #expect(try value(context, "heard.length").toInt32() == 0)
+    }
+}
+
+/// The media session chain (`PageFunctions.mediaSessionChain`), in the page's world, run in
+/// JavaScriptCore against a stand-in `MediaSession.prototype`. A Play/Pause press must still reach
+/// the app when the page set its own handler, and a handler the page removes must bring the
+/// browser's back, told through `tell`, never through a name or event the page can hear.
+@Suite struct MediaSessionChainScriptTests {
+    private func context() throws -> JSContext {
+        let context = try #require(JSContext())
+        context.evaluateScript(
+            """
+            var set = {}, told = [];
+            var proto = {setActionHandler: function(action, handler) { set[action] = handler; }};
+            var session = Object.create(proto);
+            (\(PageFunctions.mediaSessionChain))(proto, 'win', function(target, kind) { told.push(target + ' ' + kind); return true; });
+            """)
+        #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
+        return context
+    }
+
+    private func value(_ context: JSContext, _ script: String) throws -> JSValue {
+        let value = try #require(context.evaluateScript(script))
+        #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
+        return value
+    }
+
+    @Test("A page's play handler is wrapped: a press tells the app, then runs the page's handler")
+    func wrapsPlay() throws {
+        let context = try context()
+        _ = try value(context, "var ran = 0; session.setActionHandler('play', function(d) { ran++; return d; });")
+        #expect(try value(context, "told.length").toInt32() == 0)
+        #expect(try value(context, "set.play('details')").toString() == "details")
+        #expect(try value(context, "told.join() + ' ' + ran").toString() == "win session.play 1")
+    }
+
+    @Test("A removed play or seek handler brings the browser's back; a page's seek handler is set as it is")
+    func resets() throws {
+        let context = try context()
+        _ = try value(
+            context,
+            """
+            session.setActionHandler('pause', null);
+            var seek = function() {}; session.setActionHandler('seekto', seek);
+            session.setActionHandler('seekto', null);
+            session.setActionHandler('nexttrack', null);
+            """)
+        #expect(try value(context, "told.join()").toString() == "win session.reset.pause,win session.reset.seekto")
+        #expect(try value(context, "'seekto' in set && set.seekto === null").toBool())
+    }
+
+    @Test("The wrapper answers as WebKit's setActionHandler does, but for its source")
+    func shape() throws {
+        let context = try context()
+        #expect(
+            try value(context, "proto.setActionHandler.name + ' ' + proto.setActionHandler.length").toString()
+                == "setActionHandler 2")
+        #expect(
+            try value(context, "Object.getOwnPropertyNames(proto.setActionHandler).sort().join()").toString()
+                == "length,name")
+        let descriptor = "Object.getOwnPropertyDescriptor(proto, 'setActionHandler')"
+        #expect(
+            try value(context, "\(descriptor).enumerable && \(descriptor).writable && \(descriptor).configurable")
+                .toBool())
     }
 }

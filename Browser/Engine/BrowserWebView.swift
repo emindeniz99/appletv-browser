@@ -81,6 +81,9 @@ final class BrowserWebView: UIView {
     private let engineView: UIView
     private let userContentController: WebKitUserContentController
     private let videoMessageName: String
+    /// The world the video bridge and its handler live in (`PageScripts.videoBridge`), nil when
+    /// they run in the page's world on a WebKit without content worlds.
+    private let videoWorld: WebKitContentWorld?
     /// The client-world scripts' handlers and the world they listen in, nil when this WebKit
     /// cannot run a script in the client world.
     private let clientMessageNames: [String]
@@ -137,14 +140,16 @@ final class BrowserWebView: UIView {
         var messageName: String
     }
 
-    /// `allFramesScript` runs at document start in every frame, in the page's own world, and posts
-    /// to `window.webkit.messageHandlers[videoMessageName]`. `clientScripts` run in every frame in
-    /// the default client world; without content worlds they do not run. Returns nil when WebKit
+    /// `pageScript` runs at document start in every frame, in the page's own world, and has no
+    /// handler there. `videoScript` runs in every frame in the video bridge's world (`videoWorld`)
+    /// and posts to its handler, which only that world has; without content worlds it runs in the
+    /// page's world with its handler there, as before 2026-12-01. `clientScripts` run in every frame
+    /// in the default client world; without content worlds they do not run. Returns nil when WebKit
     /// cannot be loaded; for a private view, when it cannot get a non-persistent data store (a
     /// private page never falls back to the persistent one); and for a normal view, when the
     /// profile has no store of its own (Guest, or a WebKit that cannot keep profiles apart).
     init?(
-        userAgent: String?, allFramesScript: String, videoMessageName: String, clientScripts: [ClientScript],
+        userAgent: String?, pageScript: String, videoScript: ClientScript, clientScripts: [ClientScript],
         isPrivate: Bool
     ) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
@@ -171,9 +176,30 @@ final class BrowserWebView: UIView {
         }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
-        var baseUserScripts = [userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false)]
+        var baseUserScripts = [userScriptClass.init(source: pageScript, injectionTime: 0, forMainFrameOnly: false)]
+        // The video bridge: in a world of the browser's, which reads closed shadow roots where this
+        // WebKit can make one, so a video in one is still found; else the default client world. Its
+        // handler is there alone: a page's world with no handler has no `window.webkit`
+        // (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
+        var videoWorld: WebKitContentWorld?
+        if let (clientWorld, scriptClass) = WebKitRuntime.clientWorldScripts,
+            let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds
+        {
+            let world = WebKitRuntime.pointerWorld ?? clientWorld
+            if let script = scriptClass.init(
+                source: videoScript.source, injectionTime: 0, forMainFrameOnly: false, in: world) as? WebKitUserScript
+            {
+                baseUserScripts.append(script)
+                worlds.add(coordinator, contentWorld: world, name: videoScript.messageName)
+                videoWorld = world
+            }
+        }
+        if videoWorld == nil {
+            baseUserScripts.append(
+                userScriptClass.init(source: videoScript.source, injectionTime: 0, forMainFrameOnly: false))
+            userContentController.add(coordinator, name: videoScript.messageName)
+        }
         for script in baseUserScripts { userContentController.addUserScript(script) }
-        userContentController.add(coordinator, name: videoMessageName)
         var clientWorld: WebKitContentWorld?
         var clientMessageNames: [String] = []
         if let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
@@ -197,6 +223,10 @@ final class BrowserWebView: UIView {
             WebKitRuntime.canSetMinimumFontSize
             ? ((configuration as AnyObject) as? WebKitConfigurationPreferences)?.preferences : nil
         configuration.allowsInlineMediaPlayback = true
+        // No Picture in Picture of WebKit's own: it would be a second AVKit player the browser knows
+        // nothing of (docs/engine.md, Picture in Picture). WebKit's own answer, so the page's
+        // `webkitSupportsPresentationMode` stays WebKit's and gives nothing away.
+        configuration.setAllowsPictureInPictureMediaPlayback?(false)
         // Hide What's Playing from Other Devices: no Media Session API, so a page's title, artist
         // and artwork never reach Now Playing (`NowPlayingPrivacy`). Kept by the web view, so a
         // change of the setting reaches it (`setHidesNowPlaying`).
@@ -246,7 +276,8 @@ final class BrowserWebView: UIView {
         self.userContentController = userContentController
         ruleLists =
             WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
-        self.videoMessageName = videoMessageName
+        self.videoMessageName = videoScript.messageName
+        self.videoWorld = videoWorld
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
@@ -305,7 +336,11 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = nil
         engine.uiDelegate = nil
         // The controller keeps its handler alive; remove it so the coordinator can go.
-        userContentController.removeScriptMessageHandler(forName: videoMessageName)
+        if let videoWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
+            worlds.removeScriptMessageHandler(forName: videoMessageName, contentWorld: videoWorld)
+        } else {
+            userContentController.removeScriptMessageHandler(forName: videoMessageName)
+        }
         if let clientWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
             for name in clientMessageNames {
                 worlds.removeScriptMessageHandler(forName: name, contentWorld: clientWorld)
@@ -1019,6 +1054,25 @@ final class BrowserWebView: UIView {
         else { return nil }
         return await withCheckedContinuation { continuation in
             evaluateInFrame(script, frame, world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
+    /// Runs one of the video bridge's scripts (`PageScripts.pickVideo` and the rest) in `frame` (nil
+    /// for the main frame), in the bridge's world (`videoWorld`), as `evaluate(_:)` does; in the
+    /// page's world where the bridge runs there. A frame that has gone away gives nil.
+    func evaluateVideo(_ script: String, in frame: WebKitFrameInfo? = nil) async -> String? {
+        guard let videoWorld else { return await evaluate(script, in: frame) }
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:) else { return nil }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, frame, videoWorld) { result, _ in
                 let text: String? =
                     switch result {
                     case let string as String: string

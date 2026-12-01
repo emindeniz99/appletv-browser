@@ -1708,7 +1708,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// A page that sets its own media session play and pause handlers keeps them: the browser
-    /// wraps them (`PageScripts.mediaSessionChain`), so a press still runs the page's handler, and
+    /// wraps them (`PageFunctions.mediaSessionChain`), so a press still runs the page's handler, and
     /// the double press still reaches the app. Before the wrap, the page's handler replaced the
     /// browser's and the app never heard of the presses.
     @MainActor

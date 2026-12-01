@@ -3,9 +3,9 @@
 //  Browser
 //
 //  JavaScript that the browser injects into pages. Scripts the app runs return a string
-//  (often JSON). Only the video bridge runs among the page's own scripts; the others run in
-//  WebKit's client world, which shares the page's DOM but not its JavaScript, and talk back
-//  through handlers only that world has.
+//  (often JSON). Only the video shim runs among the page's own scripts; the others, the video
+//  bridge included, run in WebKit's client worlds, which share the page's DOM but not its
+//  JavaScript, and talk back through handlers only those worlds have.
 //
 
 import BrowserCore
@@ -41,24 +41,64 @@ enum PageScripts {
         })();
         """#
 
-    /// The script message handler any frame posts a video's full-screen request, and each video
-    /// that starts playing, to.
+    /// The random part of the event types the video shim and the media session chain tell the
+    /// browser's worlds with (`PageFunctions.videoRequests`, `mediaState`), made once per launch. The
+    /// page never hears such an event, and with a type it can name it could send one and watch it
+    /// vanish, so a fixed one would tell it which browser it is in
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
+    static let videoChannel = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+
+    /// Runs at document start in every frame, in the page's own world, before the page's scripts:
+    /// the only script of the browser's there. A page's own full-screen calls and media session
+    /// handlers can be caught only in its world, so the shim replaces the video and full-screen
+    /// methods (`PageFunctions.fullscreenRequests`) and wraps `setActionHandler`
+    /// (`PageFunctions.mediaSessionChain`). It leaves no name on `window` and no message handler in
+    /// the page's world (so no `window.webkit`): each call is told to the browser's world with an
+    /// event of a type made at random per launch (`videoChannel`) at the video or element in
+    /// question, composed so it leaves a shadow root, and that world stops it before any listener
+    /// of the page's. What it captures here (`Reflect.apply`, `dispatchEvent`, `Event`) is taken
+    /// before the page can replace it. Until 2026-12-01 the whole video bridge ran here
+    /// (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
+    static let videoShim = """
+        (function(){
+          var apply = Reflect.apply, dispatch = EventTarget.prototype.dispatchEvent, E = Event;
+          var channel = \(JavaScript.stringLiteral(videoChannel));
+          function tell(target, kind) {
+            return !apply(dispatch, target, [new E(channel + kind, {cancelable: true, composed: true})]);
+          }
+          (\(PageFunctions.fullscreenRequests))(window.HTMLVideoElement && HTMLVideoElement.prototype,
+            window.Element && Element.prototype, window.Document && Document.prototype, tell);
+          (\(PageFunctions.mediaSessionChain))(window.MediaSession && MediaSession.prototype, window, tell);
+        })();
+        """
+
+    /// The script message handler the video bridge posts a video's full-screen request, and each
+    /// video that starts playing, to, from any frame. It exists only in the bridge's world
+    /// (`BrowserWebView.videoWorld`), so the page can neither post to it nor see its name.
     static let videoBridgeName = "__wbVideo"
 
-    /// Runs at document start in every frame, embedded players included. tvOS WebKit hands a
-    /// video's full screen to AVPlayerViewController, which refuses it ("the feature is not
-    /// supported"), so the page then believes its video is full screen. Instead the page's
-    /// full-screen request goes to the browser, which plays the video's source in its own
-    /// AVPlayerViewController and writes the position back afterwards. `window.__wbVideo`
-    /// gives the browser's scripts the frame's videos; an id per element (in a WeakMap, so a
-    /// removed video can go) finds the same one again for the handback. The page gets no
-    /// `webkitbeginfullscreen` or `webkitendfullscreen`: in tvOS 27.2, one fired from script
-    /// stops WebKit drawing that video (see `PageFunctions.restoreEnlarged`).
+    /// Runs at document start in every frame, embedded players included, in the browser's own world
+    /// (`BrowserWebView.videoWorld`: one that reads closed shadow roots where WebKit can make it,
+    /// else the default client world), which shares the page's DOM but none of its JavaScript.
+    /// tvOS WebKit hands a video's full screen to AVPlayerViewController, which refuses it ("the
+    /// feature is not supported"), so the page then believes its video is full screen. Instead the
+    /// page's full-screen request, caught by the video shim (`videoShim`) and told here
+    /// (`PageFunctions.videoRequests`), goes to the browser, which plays the video's source in its
+    /// own AVPlayerViewController and writes the position back afterwards. `window.__wbVideo`, in
+    /// this world, gives the browser's scripts the frame's videos, and a frame's bridge reaches its
+    /// same-origin frames' bridges through their windows (`child.__wbVideo`), which reach this world
+    /// in each frame too. An id per element (in a WeakMap, so a removed video can go) finds the same
+    /// one again for the handback; the videos the native player shows are a WeakSet here, which the
+    /// shim asks for `webkitDisplayingFullscreen`. The page gets no `webkitbeginfullscreen` or
+    /// `webkitendfullscreen`: in tvOS 27.2, one fired from script stops WebKit drawing that video
+    /// (see `PageFunctions.restoreEnlarged`).
     static let videoBridge = #"""
         (function(){
           var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
           if (!proto || window.__wbVideo) { return; }
-          var ids = new WeakMap(), next = 1;
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbVideo;
+          if (!handler) { return; }
+          var ids = new WeakMap(), next = 1, native = new WeakSet();
           function idOf(v) { var id = ids.get(v); if (!id) { id = String(next++); ids.set(v, id); } return id; }
           function byId(id) {
             var all = document.querySelectorAll('video');
@@ -196,7 +236,7 @@ enum PageScripts {
               var v = r && byId(r.id);
               if (!v) { return '0'; }
               v.pause();
-              v.__wbNative = true;
+              native.add(v);
               return '1';
             },
             restore: function(id, time, rate) {
@@ -204,7 +244,7 @@ enum PageScripts {
               if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate); }
               var v = r && byId(r.id);
               if (!v) { return '0'; }
-              v.__wbNative = false;
+              native.delete(v);
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
               if (rate > 0) { try { v.playbackRate = rate; } catch (err) {} }
               return '1';
@@ -300,28 +340,27 @@ enum PageScripts {
               return '1';
             }
           };
-          // Every full-screen entry point posts the video with the API that asked ('video' or
-          // 'element'); the browser decides what opens (`FullScreenPlayer`). An element request
-          // also makes the element full screen in WebKit (`PageFunctions.fullscreenRequests`).
+          // Every full-screen request the shim tells posts the video with the API that asked
+          // ('video' or 'element'); the browser decides what opens (`FullScreenPlayer`). An element
+          // request also made the element full screen in WebKit (`PageFunctions.fullscreenRequests`).
           function post(v, via) {
             var message = info(v);
             message.via = via;
-            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(message)); } catch (err) {}
+            try { handler.postMessage(JSON.stringify(message)); } catch (err) {}
           }
           // The video a request means (`PageFunctions.fullscreenVideo`).
           var fullscreenVideo = \#(PageFunctions.fullscreenVideo), lastDown = null;
           ['pointerdown', 'mousedown'].forEach(function(type) {
             document.addEventListener(type, function(e) { lastDown = e.target; }, true);
           });
-          (\#(PageFunctions.fullscreenRequests))(proto, window.Element && Element.prototype,
-            window.Document && Document.prototype, post, function(el) {
-              return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
-            });
+          (\#(PageFunctions.videoRequests))(window, \#(JavaScript.stringLiteral(videoChannel)), post, function(el) {
+            return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
+          }, native);
           // Each video that starts playing, for When You Start a Video: the browser decides from
           // the site's choice and its last click whether it opens in the native player
           // (`NativeOnPlay`), and only then asks for the video (`describe`).
-          (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(message) {
-            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(message)); } catch (err) {}
+          (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(v) { return native.has(v); }, function(message) {
+            try { handler.postMessage(JSON.stringify(message)); } catch (err) {}
           });
         })();
         """#
@@ -468,9 +507,11 @@ enum PageScripts {
           // to WebKit, which calls the media session's play or pause handler. This handler does
           // what WebKit does without one, plays or pauses the media, and tells the app, which takes
           // two within half a second as a double press. A page that sets its own handler gets it
-          // wrapped in the page's world (`mediaSessionChain`), and the wrapper tells this script
-          // through an event on the window. `window.__wbMediaUndo(action)` does `action` the same
-          // way, to put back a press the app saw second.
+          // wrapped in the page's world (`PageFunctions.mediaSessionChain`, in `videoShim`), and the
+          // wrapper tells this script through an event on the window, of a type made at random per
+          // launch (`videoChannel`), which `heard` stops before any listener of the page's.
+          // `window.__wbMediaUndo(action)` does `action` the same way, to put back a press the app
+          // saw second.
           var session = navigator.mediaSession, lastPlayed = null, pausedByCommand = [];
           document.addEventListener('play', function(e) {
             var m = e.target;
@@ -501,10 +542,14 @@ enum PageScripts {
             if (!session || !session.setActionHandler) { return; }
             try { session.setActionHandler(action, function() { tell(action, false); act(action); }); } catch (err) {}
           }
+          var channel = \#(JavaScript.stringLiteral(videoChannel));
+          function heard(kind, then) {
+            window.addEventListener(channel + kind, function(e) { e.stopImmediatePropagation(); then(); }, true);
+          }
           ['play', 'pause'].forEach(function(action) {
             register(action);
-            window.addEventListener('__wbMediaSession.' + action, function() { tell(action, true); });
-            window.addEventListener('__wbMediaSession.reset.' + action, function() { register(action); });
+            heard('session.' + action, function() { tell(action, true); });
+            heard('session.reset.' + action, function() { register(action); });
           });
           window.__wbMediaUndo = function(action) { act(action === 'play' ? 'play' : 'pause'); return '1'; };
           // Siri's and Control Center's skip and seek (`MediaSeek.RemoteSeek`, C18): WebKit calls
@@ -512,7 +557,8 @@ enum PageScripts {
           // handler once the page has one for another action (the play and pause ones above), so
           // the browser sets these too. Each tells the app where the media stands; the app seeks
           // it by `MediaSeek.target` through `__wbMediaCommand`. A page's own handler replaces the
-          // browser's, and one the page removes brings the browser's back (`mediaSessionChain`).
+          // browser's, and one the page removes brings the browser's back
+          // (`PageFunctions.mediaSessionChain`).
           function seekTarget() {
             var last = lastPlayed && lastPlayed.deref(), playing = [];
             Object.keys(elements).forEach(function(id) {
@@ -538,7 +584,7 @@ enum PageScripts {
           }
           ['seekforward', 'seekbackward', 'seekto'].forEach(function(action) {
             registerSeek(action);
-            window.addEventListener('__wbMediaSession.reset.' + action, function() { registerSeek(action); });
+            heard('session.reset.' + action, function() { registerSeek(action); });
           });
         })();
         """#
@@ -583,41 +629,6 @@ enum PageScripts {
         "(function(){ var r = window.__wbSeekVideo, v = r && r.deref(); if (!v) { return '0'; }"
             + " try { v.currentTime = \(time.isFinite ? time : 0); } catch (err) { return '0'; } return '1'; })();"
     }
-
-    /// Runs at document start in every frame, in the page's own world, before the page's scripts:
-    /// a page that sets its own media session handler for `play` or `pause` gets it wrapped, so a
-    /// Play/Pause press still reaches the app (`mediaState`, `MediaDoublePress`) and then runs the
-    /// page's handler as before. A page that removes its handler gets the browser's back. The
-    /// wrapper tells the client world through an event on the window, which the page can send
-    /// too: the most a page gains by it is raising the toolbar. A page's own `seekforward`,
-    /// `seekbackward` or `seekto` handler is set as it is (it replaces the browser's, C18); one
-    /// the page removes brings the browser's back. Does nothing where the Media Session API is
-    /// off (Hide What's Playing).
-    static let mediaSessionChain = #"""
-        (function(){
-          var proto = window.MediaSession && window.MediaSession.prototype;
-          var original = proto && proto.setActionHandler;
-          if (typeof original !== 'function') { return; }
-          function tell(type) { try { window.dispatchEvent(new Event('__wbMediaSession.' + type)); } catch (err) {} }
-          var seeks = ['seekforward', 'seekbackward', 'seekto'];
-          Object.defineProperty(proto, 'setActionHandler', {configurable: true, enumerable: true, writable: true,
-            value: function setActionHandler(action, handler) {
-              if (seeks.indexOf(action) >= 0 && typeof handler !== 'function') {
-                var removed = original.apply(this, arguments);
-                tell('reset.' + action);
-                return removed;
-              }
-              if (action !== 'play' && action !== 'pause') { return original.apply(this, arguments); }
-              if (typeof handler === 'function') {
-                var own = handler;
-                return original.call(this, action, function() { tell(action); return own.apply(this, arguments); });
-              }
-              var done = original.apply(this, arguments);
-              tell('reset.' + action);
-              return done;
-            }});
-        })();
-        """#
 
     /// The page's share image (`og:image`, else `twitter:image`) as an absolute address, or ''.
     static let shareImage = #"""

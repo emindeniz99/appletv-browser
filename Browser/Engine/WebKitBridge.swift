@@ -702,6 +702,9 @@ enum WebKitRuntime {
     @objc(allowsInlineMediaPlayback) var allowsInlineMediaPlayback: Bool { get set }
     /// `WKAudiovisualMediaTypes`; 0 is `WKAudiovisualMediaTypeNone`.
     @objc(mediaTypesRequiringUserActionForPlayback) var mediaTypesRequiringUserActionForPlayback: UInt { get set }
+    /// Whether a page's video may go into WebKit's own Picture in Picture (iOS 9). Optional: the
+    /// browser turns it off where it can (`BrowserWebView`).
+    @objc(setAllowsPictureInPictureMediaPlayback:) optional func setAllowsPictureInPictureMediaPlayback(_ allows: Bool)
 }
 
 /// `WKWebViewConfiguration`'s preferences (WKWebViewConfiguration.h), checked on their own. The
