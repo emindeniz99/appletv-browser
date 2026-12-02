@@ -125,8 +125,8 @@ Merged on 2026-12-01 and 2026-12-02, each through the gate:
   the note: the phone still gets every language's table (it needs a new
   bundle format and a republished loader), the phone's round keys that
   wrap, and two count strings.
-- **A second and a third round of names and icons** (`dadbcc3`, `e5245eb`):
-  Later, Parked by the owner.
+- **A second, a third and a fourth round of names and icons** (`dadbcc3`,
+  `e5245eb`, `656cdcd`, `9147523`): Later, Parked by the owner.
 
 Merged since 2026-11-16, one branch each through the gate, while the owner
 picks the name and the icon:
@@ -1103,7 +1103,18 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   compass dials: Brass rose (the agent's pick), Moonrise (the compass
   behind the sofa) and Ocean (a blue dial, near Safari's). The coordinator
   told the owner that Apple's trade dress applies to a public repository
-  too. The owner has not picked.
+  too. On 2026-12-02 the owner said the Safari look is welcome and that
+  they liked Ocean. [Round 4](design/2026-12-02-name-and-icon-round4.md)
+  (`656cdcd`, `9147523`) changed Ocean one part at a time and finished five
+  icons, from closest to Safari to most its own: Closest, Closest glass,
+  Cousin quiet (the agent's pick: a navy tile, the needle north-west, four
+  small dots on the ring for the remote), Cousin and Own. It is the first
+  round seen on a real tvOS home screen, in the simulator: a tile is drawn
+  at 62% of its asset, and Ocean's near-black tile vanishes on Dark. The
+  note says how to keep a closer icon for the owner's own build outside
+  the repository; that is not built. DESIGN.md's "What we do not copy"
+  still lists Safari's compass, and changes with the pick. The owner has
+  not picked.
 - **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
   Adblock Plus's pickers, found by reading only on 2026-11-16; the local
   check was ended by the model's safety filter on 2026-11-21. What is
