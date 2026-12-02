@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Needle. Leaning to bearing 320 degrees (Safari's needle points to 45), in two facets a half: coral to the north (monogram-1 and tints), white and silver to the south; a white hub. Its shadow falls on the face. -->
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+    <linearGradient id="hub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C7C7CC"/></linearGradient>
+  </defs>
+  <polygon points="515.9,236.1 660.8,366.6 764.1,531.9 619.2,401.4" fill="#000000" fill-opacity="0.4" transform="translate(0 13.0)" filter="url(#soft)"/>
+  <polygon points="515.9,236.1 619.2,401.4 640.0,384.0" fill="#FF8A7F"/>
+  <polygon points="515.9,236.1 640.0,384.0 660.8,366.6" fill="#D9443F"/>
+  <polygon points="764.1,531.9 640.0,384.0 619.2,401.4" fill="#FFFFFF"/>
+  <polygon points="764.1,531.9 660.8,366.6 640.0,384.0" fill="#C7C7CC"/>
+  <circle cx="640" cy="384" r="19.5" fill="url(#hub)"/>
+</svg>

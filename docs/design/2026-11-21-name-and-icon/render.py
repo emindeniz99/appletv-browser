@@ -135,7 +135,8 @@ ROW = 960  # one row of columns, title excluded
 
 def column(base, concept, width):
     _, title, line = concept[:3]
-    focused, rest = min(460, width - 40), min(400, width - 40)  # five columns are 368 px wide
+    focused, rest = min(460, width - 40), min(400, width - 40)  # five columns are 368 px wide, six 306
+    small = min(120, (width - 136) // 2)  # two small icons, their padding and a gap fit the column
     return (
         f'<div style="width:{width}px;display:flex;flex-direction:column;align-items:center">'
         f'{icon(base, concept, rest, rest * 0.6)}'
@@ -144,8 +145,8 @@ def column(base, concept, width):
         f'<div style="margin-top:56px">{icon(base, concept, focused, focused * 0.6, shift=0.025, shadow=True)}</div>'
         '<div style="margin-top:18px;font-size:22px;color:rgba(235,235,245,.6)">Focused, tilted right</div>'
         '<div style="margin-top:44px;display:flex;gap:24px">'
-        f'<div style="padding:22px;background:#0B0B0D;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
-        f'<div style="padding:22px;background:#E5E5EA;border-radius:12px">{icon(base, concept, 120, 72)}</div>'
+        f'<div style="padding:22px;background:#0B0B0D;border-radius:12px">{icon(base, concept, small, small * 0.6)}</div>'
+        f'<div style="padding:22px;background:#E5E5EA;border-radius:12px">{icon(base, concept, small, small * 0.6)}</div>'
         "</div>"
         '<div style="margin-top:12px;font-size:22px;color:rgba(235,235,245,.6)">Small, on Dark and Light</div>'
         "</div>"

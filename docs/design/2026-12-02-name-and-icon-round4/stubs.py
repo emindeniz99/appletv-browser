@@ -1,20 +1,21 @@
 """Builds one stub tvOS app per icon, to see the icons on a simulator's real home screen.
 
-    python3 -I docs/design/2026-12-02-name-and-icon-round4/stubs.py <out-dir>
+    python3 -I docs/design/2026-12-02-name-and-icon-round4/stubs.py <out-dir> [<id> ...]
 
 Each stub is an empty SwiftUI view with its own bundle ID and name, and one icon: a real brand
 asset stack (the home screen's 400 x 240 at 1x and 2x, the App Store's 1280 x 768, and plain Top
 Shelf images) compiled by actool. The layers come from this folder's SVGs, drawn to PNG by
 headless Chrome, or for "Current" from the app's own asset catalogue, copied unchanged. No Xcode
-project and no xcodebuild: swiftc builds the one-file app once and every stub reuses it, so the
-whole output is a few megabytes. Writes only into <out-dir> (put it on the work disk, outside
-the repository's tracked files) and a temporary folder.
+project and no xcodebuild: swiftc builds the one-file app once and every stub reuses it, so each
+stub is a few megabytes. With IDs (the first column of STUBS) it builds only those. Writes only
+into <out-dir> (put it on the work disk, outside the repository's tracked files) and a temporary
+folder.
 
-Each stub is built twice, "<Name>.app" and "<Name> 2.app" (its ID ends in 2). On a simulator of
-your own (docs/testing.md, The simulator pool) whose home screen holds only Settings, install the
-five first ones in order, then the five second ones: the first five fill the dock's row, where
-the focused app's Top Shelf is the background, and the second five make the row below it, on the
-home screen's own Dark or Light background.
+Each stub is built twice, "<Name>.app" and "<Name> 2.app" (its ID ends in 2), so one icon can sit
+in two rows. On a simulator of your own (docs/testing.md, The simulator pool) whose home screen
+holds only Settings, the first five installed fill the dock's row, where the focused app's Top
+Shelf is the background, and the next six make the row below it, on the home screen's own Dark
+or Light background (after focusing Settings). STUBS says the order the note's pictures used.
 
     xcrun simctl install <udid> "<out-dir>/<Name>.app"          # then "<Name> 2.app"
     xcrun simctl io <udid> screenshot shot.png
@@ -40,13 +41,20 @@ APP_ASSETS = os.path.normpath(os.path.join(HERE, "../../../Browser/Resources/Ass
 BRAND = "App Icon & Top Shelf Image"
 TARGET = "27.0"
 
-# (bundle id suffix, home-screen name, the concept's folder, or None for the app's own icon), in install order.
+# (bundle id suffix, home-screen name, the concept's folder, or None for the app's own icon).
+# The note's pictures installed Current, Ocean and the three Quiet trials first (the dock's row),
+# then Ocean 2, Closest, Closest glass, Cousin, Cousin quiet and Own (the row below).
 STUBS = [
     ("current", "Current", None),
     ("ocean", "Ocean", "../2026-12-01-name-and-icon-round3/e-ocean"),
     ("closest", "Closest", "closest"),
+    ("closestglass", "Closest glass", "closest-glass"),
     ("cousin", "Cousin", "cousin"),
+    ("cousinquiet", "Cousin quiet", "cousin-quiet"),
     ("own", "Own", "own"),
+    ("quiet6", "Quiet 6", "quiet-6"),
+    ("quiet9", "Quiet 9", "quiet-9"),
+    ("quiet12", "Quiet 12", "quiet-12"),
 ]
 
 MAIN = """import SwiftUI
@@ -124,9 +132,9 @@ def brand_assets(folder, path, tmp):
 
 
 def main(argv):
-    if len(argv) != 1:
+    if not argv:
         sys.exit(__doc__)
-    out = os.path.abspath(argv[0])
+    out, chosen = os.path.abspath(argv[0]), set(argv[1:])
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "main.swift"), "w", encoding="utf-8") as f:
@@ -135,6 +143,8 @@ def main(argv):
         run(["xcrun", "-sdk", "appletvsimulator", "swiftc", "-parse-as-library", "-O",
              "-target", f"arm64-apple-tvos{TARGET}-simulator", os.path.join(tmp, "main.swift"), "-o", binary])
         for suffix, name, concept in STUBS:
+            if chosen and suffix not in chosen:
+                continue
             catalogue = os.path.join(tmp, suffix, "Assets.xcassets")
             contents(catalogue, {})
             if concept is None:
