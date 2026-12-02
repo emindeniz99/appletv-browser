@@ -156,10 +156,12 @@ the catalogs, the phone panel and the loader.
 | Web Browser | Web Browser | the app's name: never translated |
 | Smart Focus | Foco inteligente | ours; Apple translates "Smart" as "inteligente" (campo de búsqueda inteligente) |
 | Pointer | Puntero | ours |
-| Pointer Mode | Modo | ours, short on purpose. The page menu's row holds the label (body) and the value (caption) on one line. In SF Pro widths, "Modo puntero" + "Foco inteligente" comes to 337 units against German's 299 that fit and 353 that were cut; "Modo" + "Foco inteligente" is 237. The same key names the Settings row, the toast ("Modo: Puntero") and the phone's This Site row |
+| Pointer Mode | Modo de puntero | ours. The same key names the Settings row, the toast ("Modo de puntero: Puntero") and the phone's This Site row. "Modo" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Use Smart Focus, Use Pointer, Use Click Only (link menu) | Usar “Foco inteligente”, Usar el puntero, Usar “Solo hacer clic” | ours |
 | Read Aloud | Leer en voz alta | ours |
-| Save for Later | Para más tarde | ours, for the action and the list: one English key names both (Share and the sidebar), as German found |
+| Read Aloud (the Settings section of the voice) | Lectura en voz alta | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Guardar para más tarde | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Para más tarde | ours |
 | Saved for Later | Guardado para más tarde | ours |
 | Dark Pages | Páginas oscuras | ours |
 | Ad Blocking | Bloqueo de anuncios | ours |
@@ -180,7 +182,7 @@ the catalogs, the phone panel and the loader.
 | Background (an extension's page) | segundo plano | Apple |
 | Frames | marcos | ours |
 | Hover (setting) | Pasar el puntero | ours |
-| Menu closes (extension popup hint) | Atrás para cerrar | ours; the Menu button is "Atrás" on today's remote |
+| Back closes (extension page hint) | Atrás para cerrar | ours; the English said Menu, the old remote's name for Back, until 2026-12-02 |
 | Frequently Visited | Visitados con frecuencia | Apple, Safari |
 | Global Privacy Control | Control global de privacidad | ours (Apple also translates "No rastrear") |
 | Malware and Scams, Annoyances, Ads | Malware y estafas, Molestias, Anuncios | ours, block list kinds |

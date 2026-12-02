@@ -30,10 +30,15 @@ Work in your own worktree of `main` (after `feat/l10n-languages` is merged):
 
 ```bash
 git -C <repo> worktree add <your-worktree> -b feat/l10n-<lang> main
-cd <your-worktree>                       # once, in its own call
-mise trust && mise install
-mise run l10n -- export <lang>
+mise -C <your-worktree> trust
+mise -C <your-worktree> install
+mise -C <your-worktree> run l10n -- export <lang>
 ```
+
+A subagent's working directory goes back to where it started after each
+call, so a `cd` does not hold: name the worktree in every command with
+`mise -C <your-worktree>` (and `git -C`). The commands below leave it out
+for short.
 
 No build, simulator or lock is needed. `mise run l10n:terms` reads tvOS's
 own strings only while some tvOS simulator is booted (the pool usually keeps

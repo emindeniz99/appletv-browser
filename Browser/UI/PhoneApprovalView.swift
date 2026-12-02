@@ -25,7 +25,7 @@ struct PhoneApprovalView: View {
                 Text("Allow a new phone?")
                     .font(.title3)
                 Text(
-                    "\(name.isEmpty ? String(localized: "A phone") : name) wants to use this browser as a remote. Allow it only if the phone shows \(match)."
+                    "\(name.isEmpty ? String(localized: "A phone") : name) wants to control this browser. Allow it only if the phone shows \(match)."
                 )
                 .font(.callout)
                 .multilineTextAlignment(.center)

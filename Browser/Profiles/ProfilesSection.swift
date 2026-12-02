@@ -66,7 +66,7 @@ struct ProfilesSection: View {
                     String(
                         localized: "profiles.section.footer",
                         defaultValue:
-                            "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN."
+                            "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN or a pattern."
                     ))
             }
         }

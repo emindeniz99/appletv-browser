@@ -1,8 +1,8 @@
 // The phone remote's panel in Chinese (Simplified); English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const zhHans: Record<Key, string> = {
+const zhHans: Record<Key, Text> = {
   "connecting": "正在连接Apple TV…",
   "connected": "已连接Apple TV",
   "offline": "未连接Apple TV，正在重试…",
@@ -94,7 +94,9 @@ const zhHans: Record<Key, string> = {
   "importAdd": "添加{0}",
   "importNothing": "没有可添加的新内容",
   "exportWaiting": "正在准备文件…",
-  "exportReady": "{0}个书签，可以保存",
+  "exportReady": {
+    "other": "{0}个书签，可以保存"
+  },
   "exportSave": "保存文件",
   "library": "资料库",
   "libFavoritesHint": "在Apple TV的起始页上",
@@ -112,7 +114,9 @@ const zhHans: Record<Key, string> = {
   "libMarkUnread": "标记为未读",
   "libNoSaved": "在Apple TV上的“共享”中选择“稍后再看”，即可将页面保存在这里。",
   "libAllRead": "你已读完所有保存的页面。",
-  "libDeleteSavedText": "{0}将从“稍后再看”中移除。",
+  "libDeleteSavedText": {
+    "other": "{0}个页面将从“稍后再看”中移除。"
+  },
   "libWebsites": "网站",
   "libWebsitesHint": "拥有单独设置的网站",
   "libGuest": "访客不保留书签、历史记录或网站设置。切换到某个个人资料即可管理它们。",
@@ -120,7 +124,9 @@ const zhHans: Record<Key, string> = {
   "libClearSearch": "清除搜索",
   "libMore": "{0}：更多",
   "libSelect": "选择",
-  "libSelected": "已选择{0}项",
+  "libSelected": {
+    "other": "已选择{0}项"
+  },
   "libSelectAll": "全选",
   "libSelectNone": "取消全选",
   "libDelete": "删除",
@@ -146,9 +152,9 @@ const zhHans: Record<Key, string> = {
   "libDeleteAll": "全部删除",
   "libDeleteAllFavoritesText": "所有个人收藏都将连同其书签从Apple TV中删除。此操作无法撤销。",
   "libDeleteAllText": "此个人资料的所有书签都将从Apple TV中删除，包括个人收藏。此操作无法撤销。",
-  "libDeleteText": "{0}将从Apple TV中删除，包括个人收藏。",
-  "libOneBookmark": "1个书签",
-  "libBookmarkCount": "{0}个书签",
+  "libDeleteText": {
+    "other": "{0}个书签将从Apple TV中删除，包括个人收藏。"
+  },
   "libSearchHistory": "搜索历史记录",
   "libNoHistory": "你在普通标签页中访问的页面会显示在这里。无痕浏览标签页不会留下任何记录。",
   "libToday": "今天",
@@ -167,9 +173,9 @@ const zhHans: Record<Key, string> = {
   "libClearTodayText": "今天访问的页面及其视频的停止位置，都将从Apple TV的历史记录中移除。",
   "libClearYesterdayText": "今天和昨天访问的页面及其视频的停止位置，都将从Apple TV的历史记录中移除。",
   "libClearAllText": "与Apple TV上的“清除历史记录”相同：所有历史记录、“继续观看”、“最近关闭”、标签页的返回列表以及每个网站的单独设置。",
-  "libDeleteHistoryText": "{0}将从Apple TV的历史记录中移除。",
-  "libOnePage": "1个页面",
-  "libPageCount": "{0}个页面",
+  "libDeleteHistoryText": {
+    "other": "{0}个页面将从Apple TV的历史记录中移除。"
+  },
   "libDeleteSite": "删除{0}的所有页面",
   "libDeleteSiteText": "{0}及其子域名的所有页面都将从Apple TV的历史记录中移除。",
   "libSearchWebsites": "搜索网站",
@@ -180,9 +186,9 @@ const zhHans: Record<Key, string> = {
   "libResetSite": "还原网站设置",
   "libResetSiteText": "{0}的所有单独设置都将恢复为“默认”。",
   "libResetSites": "还原网站设置",
-  "libResetSitesText": "{0}：它们的所有单独设置都将恢复为“默认”。",
-  "libOneSite": "1个网站",
-  "libSiteCount": "{0}个网站",
+  "libResetSitesText": {
+    "other": "{0}个网站：它们的所有单独设置都将恢复为“默认”。"
+  },
   "libKindZoom": "页面缩放",
   "libKindStrict": "严格安全",
   "libKindReferrer": "引荐来源",
@@ -225,7 +231,9 @@ const zhHans: Record<Key, string> = {
   "subAdd": "添加字幕…",
   "subRemove": "移除",
   "subShow": "显示这些字幕",
-  "subCues": "{0}条字幕",
+  "subCues": {
+    "other": "{0}条字幕"
+  },
   "subDelay": "字幕延迟",
   "subEarlier": "提前半秒",
   "subLater": "推迟半秒",
@@ -303,7 +311,9 @@ const zhHans: Record<Key, string> = {
   "patternAgain": "再次输入图案",
   "patternWrong": "图案错误",
   "patternMismatch": "图案不一致。请输入新图案。",
-  "patternProgress": "已输入{0}步",
+  "patternProgress": {
+    "other": "已输入{0}步"
+  },
   "patternUp": "上",
   "patternDown": "下",
   "patternLeft": "左",
@@ -396,7 +406,9 @@ const zhHans: Record<Key, string> = {
   "backupMaking": "Apple TV正在准备文件…{0}",
   "backupReady": "可以保存",
   "backupLeftAddOns": "单个文件放不下，已省略：{0}",
-  "backupLeftHistory": "单个文件放不下：已省略历史记录中最早的{0}个页面",
+  "backupLeftHistory": {
+    "other": "单个文件放不下：已省略历史记录中最早的{0}个页面"
+  },
   "backupNothing": "暂无内容",
   "sectionSettings": "设置",
   "sectionBookmarks": "书签与个人收藏",
@@ -413,7 +425,6 @@ const zhHans: Record<Key, string> = {
   "partZooms": "页面缩放",
   "partPreferences": "“此网站”中的选择",
   "partBlockingOff": "广告拦截已关闭",
-  "partCookieBannersOff": "不回应Cookie横幅",
   "partTrackingKept": "保留追踪参数",
   "partOn": "已打开",
   "partOff": "已关闭",
@@ -436,24 +447,58 @@ const zhHans: Record<Key, string> = {
   "restoreMergeText": "添加缺少的内容，保留现有内容。设置采用文件中的值。",
   "restoreReplace": "替换",
   "restoreReplaceText": "先清除所选的每个部分，然后放入文件中的内容。",
-  "restoreAdds": "添加{0}",
-  "restoreChanges": "更改{0}",
-  "restoreRemoves": "移除{0}",
-  "restoreKeeps": "保留现有的{0}",
-  "restoreReinstall": "{0}个附加组件恢复后不含代码：请在“设置”中重新安装",
-  "restoreSkipsInvalid": "跳过{0}：在此无效",
-  "restoreSkipsFull": "跳过{0}：没有剩余空间",
-  "restoreSkipsDigest": "跳过{0}：代码与其摘要不符",
-  "restoreSkipsUnknown": "跳过{0}：此版本中没有",
+  "restoreAdds": {
+    "other": "添加{0}"
+  },
+  "restoreChanges": {
+    "other": "更改{0}"
+  },
+  "restoreRemoves": {
+    "other": "移除{0}"
+  },
+  "restoreKeeps": {
+    "other": "保留现有的{0}"
+  },
+  "restoreReinstall": {
+    "other": "{0}个附加组件恢复后不含代码：请在“设置”中重新安装"
+  },
+  "restoreSkipsInvalid": {
+    "other": "跳过{0}：在此无效"
+  },
+  "restoreSkipsFull": {
+    "other": "跳过{0}：没有剩余空间"
+  },
+  "restoreSkipsDigest": {
+    "other": "跳过{0}：代码与其摘要不符"
+  },
+  "restoreSkipsUnknown": {
+    "other": "跳过{0}：此版本中没有"
+  },
   "restoreNoChange": "无更改",
-  "restoreAdded": "已添加{0}",
-  "restoreChanged": "已更改{0}",
-  "restoreRemoved": "已移除{0}",
-  "restoreKept": "已保留现有的{0}",
-  "restoreSkippedInvalid": "已跳过{0}：在此无效",
-  "restoreSkippedFull": "已跳过{0}：没有剩余空间",
-  "restoreSkippedDigest": "已跳过{0}：代码与其摘要不符",
-  "restoreSkippedUnknown": "已跳过{0}：此版本中没有",
+  "restoreAdded": {
+    "other": "已添加{0}"
+  },
+  "restoreChanged": {
+    "other": "已更改{0}"
+  },
+  "restoreRemoved": {
+    "other": "已移除{0}"
+  },
+  "restoreKept": {
+    "other": "已保留现有的{0}"
+  },
+  "restoreSkippedInvalid": {
+    "other": "已跳过{0}：在此无效"
+  },
+  "restoreSkippedFull": {
+    "other": "已跳过{0}：没有剩余空间"
+  },
+  "restoreSkippedDigest": {
+    "other": "已跳过{0}：代码与其摘要不符"
+  },
+  "restoreSkippedUnknown": {
+    "other": "已跳过{0}：此版本中没有"
+  },
   "restoreButton": "恢复",
   "restoreConfirmText": "Apple TV会将所选部分写入“{0}”并重新打开它。其无痕浏览标签页将关闭。",
   "restoreApplying": "正在Apple TV上恢复…",
@@ -497,11 +542,14 @@ const zhHans: Record<Key, string> = {
   "addOnEditText": "保存时会重新读取头部信息。如果更改了脚本的运行位置、可使用的功能或可访问的网站，Apple TV会先显示安装界面。",
   "addOnNewText": "保存时会显示Apple TV的安装界面，与任何新脚本相同。",
   "addOnCode": "代码",
-  "addOnOneLine": "1行",
-  "addOnLines": "{0}行",
+  "addOnLines": {
+    "other": "{0}行"
+  },
   "addOnCSSText": "适用于{0}及其子域名的CSS，在普通和无痕浏览标签页中均有效。Apple TV上打开的该网站页面会立即更改。",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0}字节。Apple TV为每个网站保存约400字节的CSS。",
+  "addOnCSSSize": {
+    "other": "{0}字节。Apple TV为每个网站保存约400字节的CSS。"
+  },
   "addOnHidden": "隐藏的元素",
   "addOnNoHidden": "此网站上没有隐藏任何内容。在Apple TV页面菜单中使用“隐藏干扰项目”会在这里添加元素。",
   "addOnUnhide": "取消隐藏",
@@ -520,8 +568,9 @@ const zhHans: Record<Key, string> = {
   "addOnSites": "网站样式和隐藏的元素",
   "addOnNoSites": "没有网站拥有CSS或隐藏的元素。",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "1个隐藏的元素",
-  "addOnHiddenCount": "{0}个隐藏的元素",
+  "addOnHiddenCount": {
+    "other": "{0}个隐藏的元素"
+  },
   "addOnCSSFor": "{0}的CSS",
   "addOnCSSNoSite": "Apple TV当前网站的CSS",
   "guest-addons": "访客不安装附加组件，也不保留网站样式",
@@ -547,7 +596,9 @@ const zhHans: Record<Key, string> = {
   "setSearch": "搜索设置",
   "setTVOnly": "手机遥控器自身的设置、个人资料、PIN码以及“清除”和“还原”按钮仅在Apple TV上提供。",
   "setEngines": "搜索引擎",
-  "setEngineCount": "{0}个搜索引擎",
+  "setEngineCount": {
+    "other": "{0}个搜索引擎"
+  },
   "setDefault": "默认",
   "setMakeDefault": "设为默认",
   "setKeywordLine": "关键词：{0}",
@@ -586,14 +637,17 @@ const zhHans: Record<Key, string> = {
   "libFiltersHint": "你自己的拦截和隐藏规则，以及通过地址添加的列表",
   "filtersAbout": "使用列表语法的规则：||ads.example^表示拦截，example.com##.ad表示隐藏，@@表示例外",
   "filtersBlockingOff": "Apple TV上的“拦截广告和追踪器”已关闭",
-  "filtersLines": "{0}行",
+  "filtersLines": {
+    "other": "{0}行"
+  },
   "filtersBadLine": "无法读取第{0}行；之前保存的规则仍在使用",
   "filtersBadLineMore": "无法读取第{0}行及其他行；之前保存的规则仍在使用",
   "filtersConverting": "Apple TV正在转换规则…",
   "filtersEmpty": "还没有规则",
   "filtersWaiting": "已保存；“我的过滤规则”打开时，Apple TV会转换这些规则",
-  "filtersInUse": "{0}条规则正在使用",
-  "filtersInUseOne": "1条规则正在使用",
+  "filtersInUse": {
+    "other": "{0}条规则正在使用"
+  },
   "filtersLists": "通过地址添加的列表",
   "filtersListsAbout": "Apple TV会获取每个列表，按列表要求的频率刷新，并像其他列表一样转换。",
   "filtersNotFetched": "尚未获取",
@@ -680,7 +734,9 @@ const zhHans: Record<Key, string> = {
   "diagLoading": "正在读取Apple TV的日志…",
   "diagFailed": "Apple TV未发送日志。",
   "diagBuild": "Apple TV运行的是{0}",
-  "diagLines": "{0}行",
+  "diagLines": {
+    "other": "{0}行"
+  },
   "diagPrivacy": "其他个人资料的地址已隐藏",
   "diagReload": "重新加载",
   "diagSave": "保存为文件",

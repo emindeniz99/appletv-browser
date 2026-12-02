@@ -492,7 +492,9 @@ struct TabHistoryView: View {
         var note: Text?
         if focused.isPill {
             verb = Text("Show these \(focused.ids.count) pages")
-            note = Text("the run unfolds in place")
+            note = Text(
+                "the run unfolds in place",
+                comment: "Tab History: the pages this one pill stands for take its place in the list")
         } else {
             switch tree.relation(of: focused.node) {
             case .current:
@@ -505,7 +507,11 @@ struct TabHistoryView: View {
             case .branch:
                 verb = Text("Open this page")
                 if let parent = tree.node(focused.node)?.parent.flatMap(tree.node).map(Self.title) {
-                    note = Text("Back then goes to \(parent)")
+                    note = Text(
+                        "Back then goes to \(parent)",
+                        comment:
+                            "Tab History: after opening a page on another branch, the remote's Back returns to this page, by its title"
+                    )
                 }
             }
         }

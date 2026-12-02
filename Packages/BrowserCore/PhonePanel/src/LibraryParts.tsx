@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Button, Checkbox, Input, Menu, MenuItem, MenuTrigger, Popover, SearchField } from 'react-aria-components';
 import { Check, Ellipsis, Search as SearchIcon, X } from 'lucide-react';
-import { t, type Key } from './strings';
+import { t } from './strings';
 
 /** What a page gets: the detail it shows inside itself (a site of Websites), and a way to open one. */
 export interface PageProps {
@@ -64,7 +64,7 @@ export function SelectBar({ count, total, onAll, onNone, onDone, children }: {
   return (
     <div className="card glass lib-selectbar" id="libSelectBar" data-count={count}>
       <div className="row between">
-        <b className="small">{t('libSelected', String(count))}</b>
+        <b className="small">{t('libSelected', count)}</b>
         <div className="row">
           {count < total
             ? <Button className="btn plain small-btn" id="libSelectAll" onPress={onAll}>{t('libSelectAll')}</Button>
@@ -75,11 +75,6 @@ export function SelectBar({ count, total, onAll, onNone, onDone, children }: {
       <div className="btns wrap-btns">{children}</div>
     </div>
   );
-}
-
-/** "1 page", "3 pages": the counted noun in the phone's language. */
-export function counted(count: number, one: Key, many: Key): string {
-  return count === 1 ? t(one) : t(many, String(count));
 }
 
 /** Folds case and accents, so a search finds "Café" by "cafe". */

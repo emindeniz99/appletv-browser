@@ -109,10 +109,12 @@ struct TabSwitcherView: View {
                 segments: [
                     SwitchSegment(
                         id: TabSide.normal, title: TabSwitchWords.normal(tabManager.order.count(on: .normal)),
-                        identifier: "tabs.side.normal"),
+                        identifier: "tabs.side.normal",
+                        shortTitle: TabSwitchWords.short(tabManager.order.count(on: .normal))),
                     SwitchSegment(
                         id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
-                        identifier: "tabs.side.private", systemImage: TabSwitchWords.privateSymbol),
+                        identifier: "tabs.side.private", systemImage: TabSwitchWords.privateSymbol,
+                        shortTitle: TabSwitchWords.short(tabManager.order.count(on: .private))),
                 ], selection: $side)
             Button {
                 onNewTab(isPrivateSide)
@@ -519,7 +521,7 @@ struct SavedForLaterView: View {
     private var shown: [SavedPage] { unreadOnly ? library.savedPages.unread : library.savedPages.pages }
 
     var body: some View {
-        PanelContainer(title: "Save for Later", width: .list, dismiss: dismiss) {
+        PanelContainer(title: SavedPagesWords.title, width: .list, dismiss: dismiss) {
             if !library.savedPages.pages.isEmpty {
                 Button {
                     unreadOnly.toggle()
@@ -744,4 +746,18 @@ func emptyState(icon: String, title: LocalizedStringKey, text: LocalizedStringKe
         Spacer()
     }
     .frame(maxWidth: .infinity)
+}
+
+/// The list's name, apart from the command with the same English words: a language may name the
+/// list and the action differently ("Für später" and "Für später speichern").
+enum SavedPagesWords {
+    static var name: String {
+        String(
+            localized: "savedPages.title", defaultValue: "Save for Later",
+            comment:
+                "The name of the list of pages kept to read or watch later, as Safari's Reading List. The command that adds a page is the key \"Save for Later\"."
+        )
+    }
+
+    static var title: LocalizedStringKey { LocalizedStringKey(name) }
 }

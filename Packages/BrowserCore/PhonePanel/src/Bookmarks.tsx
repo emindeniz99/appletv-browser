@@ -60,7 +60,7 @@ function ExportReady() {
   if (exported === 'waiting') return <div className="card glass small" id="exportStatus">{t('exportWaiting')}</div>;
   if (!exported) return null;
   return <FileReady name={exported.name} data={exported.data} type="text/html" id="exportStatus" saveId="exportSave"
-    title={t('exportReady', String(exported.count))} onClose={closeExport} />;
+    title={t('exportReady', exported.count)} onClose={closeExport} />;
 }
 
 export function BookmarkFiles() {

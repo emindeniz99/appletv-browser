@@ -106,12 +106,30 @@ and English) and fails on:
   and a test compares it with the system's ICU.
 - a language present in a catalog or a `languages/` folder but missing from
   knownRegions, or the reverse.
+- a shipped language the README does not name in both its first paragraph
+  and its Strings section (lines are joined first, so a wrapped name
+  counts).
+- a label wider than the place that draws it on one line, in English or
+  any shipped language. `TIGHT` in `l10n.py` lists those places with the
+  room each has; `measure.swift` measures every label in one run, in the
+  system font at the weight tvOS draws (Body is SF Medium 29 pt), with
+  `%lld` as "100". The rooms come from the layout code: a page menu row's
+  name has 400 pt (536 less the padding, the checkmark and symbol columns
+  and the gaps), 371 pt beside a chevron, 148 pt in Top and Bottom's half
+  row, and each may shrink to 80%, so the check allows 500, 464 and 185.
+  The address field beside the open sidebar is 442 pt on the simulator,
+  which leaves 355 pt for its placeholder. German's "Werbung auf dieser
+  Website blockieren" measures 502 pt and was cut on screen. A place that
+  moves a long value under its name, or shows a shorter form (the tab
+  switch), is not listed.
 
-It warns, without failing, on a translation that is the English text where
-Turkish has its own, and on one more than 1.5 times as wide as both English
-and Turkish and at least 6 columns wider (a CJK character counts two).
-German runs 1.23 times English at the median; 1.5 flags the outliers worth a
-look on screen. `-- --warnings` lists them.
+The width check needs `xcrun swift`, as `lint:swift` needs `xcrun`; the
+whole `validate` takes about half a second. It warns, without failing, on
+a translation that is the English text where Turkish has its own;
+`-- --warnings` lists them. There is no length warning: the 1.5 times
+English rule flagged 635 strings across nine languages, most of them
+sentences that wrap, and the width check now covers the places that do not
+wrap.
 
 ## A new string
 
@@ -123,6 +141,28 @@ look on screen. `-- --warnings` lists them.
    Turkish can also be typed into the catalog in Xcode as before.
 3. `mise run loader` if the panel or the loader changed, then
    `mise run lint`.
+
+## Counts
+
+A string with a number in it varies by plural, in the catalogs and in the
+panel, even where English says the same for one and many ("%lld blocked"):
+French, Spanish, Italian and Portuguese make the participle agree, and
+Russian has one form for 2 to 4 and another for 5 on.
+
+- In a catalog, English gets one and other (Vary by Plural in Xcode), and
+  each language its CLDR cases (`PLURALS`).
+- In the panel's `en`, a count sits on one line,
+  `key: { one: '{0} page', other: '{0} pages' },`, and takes the number:
+  `t(key, count)`. `plural.ts` picks the form with `Intl.PluralRules`. The
+  language tables hold the same object.
+- The number goes into the sentence that counts it: "{0} pages will leave
+  Save for Later". A counted phrase ("3 pages") dropped into another
+  sentence cannot agree with it.
+- One key per role. Where one English word has two roles that a language
+  names differently, each role has its own key and a comment: the command
+  Save for Later and the list (`savedPages.title`), Dark in the page menu
+  (`pageMenu.dark`) and the Reader theme, Read Aloud the command and the
+  Settings section, the Userscripts and Extensions rows' "%lld On".
 
 ## A new language
 
@@ -162,13 +202,17 @@ Measured with German on 2026-12-01 and the nine others on 2026-12-02
 - **The address field beside the open sidebar** shows about 24 characters
   of its placeholder. Safari's German "Suchbegriff oder Websitenamen
   eingeben" is cut; the app says "Suchen oder Website". In a private tab
-  the "Private" label shares the field with the host: Japanese and Korean
-  cut the label, and the host is cut in the middle in Russian, Japanese,
-  Korean and Chinese.
-- **The page menu** is 536 pt wide with one line per row. A row's label and
-  value share that line: "Zeigermodus" with "Intelligenter Fokus" was cut,
-  so Smart Focus is "Smart-Fokus". "Werbung auf dieser Website blockieren"
-  was cut; it is "Werbung hier blockieren".
+  the word "Private" goes where it would cut the host (Japanese and Korean
+  cut it, and the host was cut in the middle in Russian, Japanese, Korean
+  and Chinese, before 2026-12-02).
+- **The page menu** is 536 pt wide. A row's name has about 400 pt and may
+  shrink to 80% before it is cut, so "Werbung auf dieser Website
+  blockieren" (502 pt) is "Werbung hier blockieren". A value goes under
+  the name when the two do not fit on one line (2026-12-02), so Pointer
+  Mode and Smart Focus keep their full names.
+- **The tab switch** shows a side's count alone where its name does not
+  fit: Japanese's Private side from ten tabs, Dutch's at a hundred in the
+  narrow sidebar.
 - **Settings rows** move a long value under the label and wrap a long label
   to two lines, as DESIGN.md (Long labels) says. Nothing was cut there.
 - **The phone panel grows with each language.** Every table is bundled into

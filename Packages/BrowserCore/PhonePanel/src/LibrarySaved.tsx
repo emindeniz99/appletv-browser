@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, GridList, GridListItem } from 'react-aria-components';
 import { CheckCheck, ListChecks, ListFilter, Trash2 } from 'lucide-react';
-import { counted, RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
+import { RowMenu, Search, SelectBar, SelectBox, type PageProps } from './LibraryParts';
 import { loadSaved, sendIds, useLibrary, useList, type SavedPage as Saved } from './libraryData';
 import { send, toast } from './store';
 import { t } from './strings';
@@ -46,7 +46,7 @@ export function SavedPage(_: PageProps) {
     setSelected(new Set());
   };
   const remove = (ids: string[]) => setAsk({
-    title: t('libDelete'), text: t('libDeleteSavedText', counted(ids.length, 'libOnePage', 'libPageCount')),
+    title: t('libDelete'), text: t('libDeleteSavedText', ids.length),
     run: () => {
       sendIds({ t: 'saved', op: 'delete' }, ids);
       setSelected(new Set());

@@ -1,8 +1,8 @@
 // The phone remote's panel in French; English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const fr: Record<Key, string> = {
+const fr: Record<Key, Text> = {
   "connecting": "Connexion à l’Apple TV…",
   "connected": "Connecté à l’Apple TV",
   "offline": "Non connecté à l’Apple TV, nouvelle tentative…",
@@ -94,7 +94,11 @@ const fr: Record<Key, string> = {
   "importAdd": "Ajouter {0}",
   "importNothing": "Rien de nouveau à ajouter",
   "exportWaiting": "Préparation du fichier…",
-  "exportReady": "{0} signets, prêts à être enregistrés",
+  "exportReady": {
+    "one": "{0} signet, prêt à être enregistré",
+    "many": "{0} signets, prêts à être enregistrés",
+    "other": "{0} signets, prêts à être enregistrés"
+  },
   "exportSave": "Enregistrer le fichier",
   "library": "Bibliothèque",
   "libFavoritesHint": "Sur la page de démarrage de l’Apple TV",
@@ -112,7 +116,11 @@ const fr: Record<Key, string> = {
   "libMarkUnread": "Marquer comme non lue",
   "libNoSaved": "Choisissez « Pour plus tard » dans Partager sur l’Apple TV pour conserver une page ici.",
   "libAllRead": "Vous avez lu toutes les pages enregistrées.",
-  "libDeleteSavedText": "À retirer de « Pour plus tard » : {0}.",
+  "libDeleteSavedText": {
+    "one": "{0} page sera retirée de « Pour plus tard ».",
+    "many": "{0} pages seront retirées de « Pour plus tard ».",
+    "other": "{0} pages seront retirées de « Pour plus tard »."
+  },
   "libWebsites": "Sites web",
   "libWebsitesHint": "Sites avec leurs propres réglages",
   "libGuest": "Le profil Invité ne conserve ni signets, ni historique, ni réglages de sites web. Passez à un profil pour les gérer.",
@@ -120,7 +128,11 @@ const fr: Record<Key, string> = {
   "libClearSearch": "Effacer la recherche",
   "libMore": "{0} : plus d’options",
   "libSelect": "Sélectionner",
-  "libSelected": "Sélection : {0}",
+  "libSelected": {
+    "one": "{0} sélectionné",
+    "many": "{0} sélectionnés",
+    "other": "{0} sélectionnés"
+  },
   "libSelectAll": "Tout sélectionner",
   "libSelectNone": "Tout désélectionner",
   "libDelete": "Supprimer",
@@ -146,9 +158,11 @@ const fr: Record<Key, string> = {
   "libDeleteAll": "Tout supprimer",
   "libDeleteAllFavoritesText": "Tous les favoris sont supprimés de l’Apple TV, avec leur signet. Cette action est irréversible.",
   "libDeleteAllText": "Tous les signets de ce profil sont supprimés de l’Apple TV, favoris compris. Cette action est irréversible.",
-  "libDeleteText": "À supprimer de l’Apple TV, favoris compris : {0}.",
-  "libOneBookmark": "1 signet",
-  "libBookmarkCount": "{0} signets",
+  "libDeleteText": {
+    "one": "{0} signet sera supprimé de l’Apple TV, favoris compris.",
+    "many": "{0} signets seront supprimés de l’Apple TV, favoris compris.",
+    "other": "{0} signets seront supprimés de l’Apple TV, favoris compris."
+  },
   "libSearchHistory": "Rechercher dans l’historique",
   "libNoHistory": "Les pages que vous consultez dans les onglets normaux apparaissent ici. Les onglets privés ne laissent rien.",
   "libToday": "Aujourd’hui",
@@ -167,9 +181,11 @@ const fr: Record<Key, string> = {
   "libClearTodayText": "Les pages consultées aujourd’hui sont retirées de l’historique de l’Apple TV, avec l’endroit où leurs vidéos se sont arrêtées.",
   "libClearYesterdayText": "Les pages consultées aujourd’hui et hier sont retirées de l’historique de l’Apple TV, avec l’endroit où leurs vidéos se sont arrêtées.",
   "libClearAllText": "Comme « Effacer l’historique » sur l’Apple TV : tout l’historique, « Continuer à regarder », « Récemment fermés », les listes Retour des onglets et les réglages propres à chaque site web.",
-  "libDeleteHistoryText": "À retirer de l’historique de l’Apple TV : {0}.",
-  "libOnePage": "1 page",
-  "libPageCount": "{0} pages",
+  "libDeleteHistoryText": {
+    "one": "{0} page sera retirée de l’historique de l’Apple TV.",
+    "many": "{0} pages seront retirées de l’historique de l’Apple TV.",
+    "other": "{0} pages seront retirées de l’historique de l’Apple TV."
+  },
   "libDeleteSite": "Tout supprimer de {0}",
   "libDeleteSiteText": "Toutes les pages de {0} et de ses sous-domaines sont retirées de l’historique de l’Apple TV.",
   "libSearchWebsites": "Rechercher dans les sites web",
@@ -180,9 +196,11 @@ const fr: Record<Key, string> = {
   "libResetSite": "Réinitialiser le site",
   "libResetSiteText": "Chaque réglage propre à {0} revient à « Par défaut ».",
   "libResetSites": "Réinitialiser les sites",
-  "libResetSitesText": "{0} : chacun de leurs réglages propres revient à « Par défaut ».",
-  "libOneSite": "1 site",
-  "libSiteCount": "{0} sites",
+  "libResetSitesText": {
+    "one": "{0} site : chacun de ses réglages propres revient à « Par défaut ».",
+    "many": "{0} sites : chacun de leurs réglages propres revient à « Par défaut ».",
+    "other": "{0} sites : chacun de leurs réglages propres revient à « Par défaut »."
+  },
   "libKindZoom": "Zoom de la page",
   "libKindStrict": "Sécurité stricte",
   "libKindReferrer": "Référent",
@@ -225,7 +243,11 @@ const fr: Record<Key, string> = {
   "subAdd": "Ajouter des sous-titres…",
   "subRemove": "Supprimer",
   "subShow": "Afficher ces sous-titres",
-  "subCues": "{0} répliques",
+  "subCues": {
+    "one": "{0} réplique",
+    "many": "{0} répliques",
+    "other": "{0} répliques"
+  },
   "subDelay": "Décalage des sous-titres",
   "subEarlier": "Plus tôt, une demi-seconde",
   "subLater": "Plus tard, une demi-seconde",
@@ -250,7 +272,7 @@ const fr: Record<Key, string> = {
   "privacyGroup": "Confidentialité et sécurité",
   "requestAs": "Se présenter comme",
   "dark": "Pages sombres",
-  "pointer": "Pointeur",
+  "pointer": "Mode pointeur",
   "autoplay": "Lecture automatique",
   "popups": "Pop-up",
   "javaScript": "JavaScript",
@@ -303,7 +325,11 @@ const fr: Record<Key, string> = {
   "patternAgain": "Saisissez de nouveau le schéma",
   "patternWrong": "Schéma incorrect",
   "patternMismatch": "Les schémas ne correspondent pas. Saisissez un nouveau schéma.",
-  "patternProgress": "Étapes saisies : {0}",
+  "patternProgress": {
+    "one": "{0} étape saisie",
+    "many": "{0} étapes saisies",
+    "other": "{0} étapes saisies"
+  },
   "patternUp": "Haut",
   "patternDown": "Bas",
   "patternLeft": "Gauche",
@@ -396,7 +422,11 @@ const fr: Record<Key, string> = {
   "backupMaking": "L’Apple TV prépare le fichier… {0}",
   "backupReady": "Prêt à être enregistré",
   "backupLeftAddOns": "Trop volumineux pour un seul fichier, laissé de côté : {0}",
-  "backupLeftHistory": "Trop volumineux pour un seul fichier : les {0} pages les plus anciennes de l’historique ont été laissées de côté",
+  "backupLeftHistory": {
+    "one": "Trop volumineux pour un seul fichier : la page la plus ancienne de l’historique a été laissée de côté ({0})",
+    "many": "Trop volumineux pour un seul fichier : les {0} pages les plus anciennes de l’historique ont été laissées de côté",
+    "other": "Trop volumineux pour un seul fichier : les {0} pages les plus anciennes de l’historique ont été laissées de côté"
+  },
   "backupNothing": "Rien pour l’instant",
   "sectionSettings": "Réglages",
   "sectionBookmarks": "Signets et favoris",
@@ -413,7 +443,6 @@ const fr: Record<Key, string> = {
   "partZooms": "Zooms des pages",
   "partPreferences": "Choix de « Ce site »",
   "partBlockingOff": "Blocage des publicités désactivé",
-  "partCookieBannersOff": "Bannières de cookies ignorées",
   "partTrackingKept": "Paramètres de suivi conservés",
   "partOn": "Activés",
   "partOff": "Désactivés",
@@ -436,24 +465,92 @@ const fr: Record<Key, string> = {
   "restoreMergeText": "Ajoute ce qui manque et conserve ce qui est ici. Les réglages prennent la valeur du fichier.",
   "restoreReplace": "Remplacer",
   "restoreReplaceText": "Vide d’abord chaque section choisie, puis y place celle du fichier.",
-  "restoreAdds": "Ajouts : {0}",
-  "restoreChanges": "Modifications : {0}",
-  "restoreRemoves": "Suppressions : {0}",
-  "restoreKeeps": "Déjà présents, conservés : {0}",
-  "restoreReinstall": "Modules complémentaires restaurés sans leur code : {0}. Réinstallez-les dans Réglages.",
-  "restoreSkipsInvalid": "À ignorer, non valides ici : {0}",
-  "restoreSkipsFull": "À ignorer, plus de place : {0}",
-  "restoreSkipsDigest": "À ignorer, code ne correspondant pas à son empreinte : {0}",
-  "restoreSkipsUnknown": "À ignorer, absents de cette version : {0}",
+  "restoreAdds": {
+    "one": "Ajout : {0}",
+    "many": "Ajouts : {0}",
+    "other": "Ajouts : {0}"
+  },
+  "restoreChanges": {
+    "one": "Modification : {0}",
+    "many": "Modifications : {0}",
+    "other": "Modifications : {0}"
+  },
+  "restoreRemoves": {
+    "one": "Suppression : {0}",
+    "many": "Suppressions : {0}",
+    "other": "Suppressions : {0}"
+  },
+  "restoreKeeps": {
+    "one": "Déjà présent, conservé : {0}",
+    "many": "Déjà présents, conservés : {0}",
+    "other": "Déjà présents, conservés : {0}"
+  },
+  "restoreReinstall": {
+    "one": "{0} module complémentaire restauré sans son code. Réinstallez-le dans Réglages.",
+    "many": "{0} modules complémentaires restaurés sans leur code. Réinstallez-les dans Réglages.",
+    "other": "{0} modules complémentaires restaurés sans leur code. Réinstallez-les dans Réglages."
+  },
+  "restoreSkipsInvalid": {
+    "one": "À ignorer, non valide ici : {0}",
+    "many": "À ignorer, non valides ici : {0}",
+    "other": "À ignorer, non valides ici : {0}"
+  },
+  "restoreSkipsFull": {
+    "one": "À ignorer, plus de place : {0}",
+    "many": "À ignorer, plus de place : {0}",
+    "other": "À ignorer, plus de place : {0}"
+  },
+  "restoreSkipsDigest": {
+    "one": "À ignorer, code ne correspondant pas à son empreinte : {0}",
+    "many": "À ignorer, code ne correspondant pas à son empreinte : {0}",
+    "other": "À ignorer, code ne correspondant pas à son empreinte : {0}"
+  },
+  "restoreSkipsUnknown": {
+    "one": "À ignorer, absent de cette version : {0}",
+    "many": "À ignorer, absents de cette version : {0}",
+    "other": "À ignorer, absents de cette version : {0}"
+  },
   "restoreNoChange": "Aucune modification",
-  "restoreAdded": "Ajoutés : {0}",
-  "restoreChanged": "Modifiés : {0}",
-  "restoreRemoved": "Supprimés : {0}",
-  "restoreKept": "Déjà présents, conservés : {0}",
-  "restoreSkippedInvalid": "Ignorés, non valides ici : {0}",
-  "restoreSkippedFull": "Ignorés, plus de place : {0}",
-  "restoreSkippedDigest": "Ignorés, code ne correspondant pas à son empreinte : {0}",
-  "restoreSkippedUnknown": "Ignorés, absents de cette version : {0}",
+  "restoreAdded": {
+    "one": "Ajouté : {0}",
+    "many": "Ajoutés : {0}",
+    "other": "Ajoutés : {0}"
+  },
+  "restoreChanged": {
+    "one": "Modifié : {0}",
+    "many": "Modifiés : {0}",
+    "other": "Modifiés : {0}"
+  },
+  "restoreRemoved": {
+    "one": "Supprimé : {0}",
+    "many": "Supprimés : {0}",
+    "other": "Supprimés : {0}"
+  },
+  "restoreKept": {
+    "one": "Déjà présent, conservé : {0}",
+    "many": "Déjà présents, conservés : {0}",
+    "other": "Déjà présents, conservés : {0}"
+  },
+  "restoreSkippedInvalid": {
+    "one": "Ignoré, non valide ici : {0}",
+    "many": "Ignorés, non valides ici : {0}",
+    "other": "Ignorés, non valides ici : {0}"
+  },
+  "restoreSkippedFull": {
+    "one": "Ignoré, plus de place : {0}",
+    "many": "Ignorés, plus de place : {0}",
+    "other": "Ignorés, plus de place : {0}"
+  },
+  "restoreSkippedDigest": {
+    "one": "Ignoré, code ne correspondant pas à son empreinte : {0}",
+    "many": "Ignorés, code ne correspondant pas à son empreinte : {0}",
+    "other": "Ignorés, code ne correspondant pas à son empreinte : {0}"
+  },
+  "restoreSkippedUnknown": {
+    "one": "Ignoré, absent de cette version : {0}",
+    "many": "Ignorés, absents de cette version : {0}",
+    "other": "Ignorés, absents de cette version : {0}"
+  },
   "restoreButton": "Restaurer",
   "restoreConfirmText": "L’Apple TV écrit les sections choisies dans {0} et le rouvre. Ses onglets privés se ferment.",
   "restoreApplying": "Restauration sur l’Apple TV…",
@@ -483,25 +580,32 @@ const fr: Record<Key, string> = {
   "addOnTVWaitingText": "Son écran d’installation indique ce que cela peut faire. Seule la télécommande de l’Apple TV peut confirmer.",
   "addOnInstalled": "{0} installé. Il s’exécutera dès le prochain chargement de page.",
   "addOnNothingInstalled": "Rien n’a été installé.",
-  "addOnEditedText": "Modifié sur le téléphone. « Rechercher une mise à jour » demande confirmation avant de remplacer vos modifications.",
+  "addOnEditedText": "Modifié sur le téléphone. « Rechercher des mises à jour » demande confirmation avant de remplacer vos modifications.",
   "addOnBroken": "Ses fichiers sont manquants ou ont été modifiés sur l’Apple TV : il ne s’exécute donc pas. Réinstallez-le.",
   "addOnInPrivate": "Dans les onglets privés",
   "addOnBuiltInText": "Il est fourni avec l’app : il peut être désactivé, mais ni supprimé ni modifié.",
   "addOnReplaceEdits": "Remplacer vos modifications ?",
   "addOnReplaceEditsText": "Si l’Apple TV trouve une version plus récente de {0}, son installation remplace le code que vous avez modifié sur le téléphone.",
   "addOnUpdateTo": "Mettre à jour vers {0}",
-  "addOnCheckUpdate": "Rechercher une mise à jour",
+  "addOnCheckUpdate": "Rechercher des mises à jour",
   "addOnDeleteText": "Supprimer {0} de l’Apple TV ? Ce qu’il a stocké est aussi supprimé.",
   "addOnOpenOptions": "Ouvrir les options sur l’Apple TV",
   "addOnOpenPopup": "Ouvrir la fenêtre pop-up sur l’Apple TV",
   "addOnEditText": "L’enregistrement relit l’en-tête. S’il modifie l’endroit où le script s’exécute, ce qu’il peut utiliser ou ce à quoi il peut accéder, l’Apple TV affiche d’abord son écran d’installation.",
   "addOnNewText": "L’enregistrement affiche l’écran d’installation de l’Apple TV, comme pour tout nouveau script.",
   "addOnCode": "Code",
-  "addOnOneLine": "1 ligne",
-  "addOnLines": "{0} lignes",
+  "addOnLines": {
+    "one": "{0} ligne",
+    "many": "{0} lignes",
+    "other": "{0} lignes"
+  },
   "addOnCSSText": "CSS pour {0} et ses sous-domaines, dans les onglets normaux et privés. Une page du site ouverte sur l’Apple TV change immédiatement.",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0} octets. L’Apple TV conserve environ 400 octets de CSS par site.",
+  "addOnCSSSize": {
+    "one": "{0} octet. L’Apple TV conserve environ 400 octets de CSS par site.",
+    "many": "{0} octets. L’Apple TV conserve environ 400 octets de CSS par site.",
+    "other": "{0} octets. L’Apple TV conserve environ 400 octets de CSS par site."
+  },
   "addOnHidden": "Éléments masqués",
   "addOnNoHidden": "Rien n’est masqué sur ce site. « Masquer les éléments gênants », dans le menu de la page sur l’Apple TV, ajoute un élément ici.",
   "addOnUnhide": "Afficher",
@@ -520,8 +624,11 @@ const fr: Record<Key, string> = {
   "addOnSites": "Styles de sites et éléments masqués",
   "addOnNoSites": "Aucun site n’a de CSS ou d’éléments masqués.",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "1 élément masqué",
-  "addOnHiddenCount": "{0} éléments masqués",
+  "addOnHiddenCount": {
+    "one": "{0} élément masqué",
+    "many": "{0} éléments masqués",
+    "other": "{0} éléments masqués"
+  },
   "addOnCSSFor": "CSS pour {0}",
   "addOnCSSNoSite": "CSS pour le site affiché sur l’Apple TV",
   "guest-addons": "Le profil Invité n’installe aucun module complémentaire et ne conserve aucun style de site",
@@ -547,7 +654,11 @@ const fr: Record<Key, string> = {
   "setSearch": "Rechercher dans les réglages",
   "setTVOnly": "Les réglages propres à la télécommande mobile, les profils, les codes PIN et les boutons Effacer et Réinitialiser se trouvent uniquement sur l’Apple TV.",
   "setEngines": "Moteurs de recherche",
-  "setEngineCount": "{0} moteurs",
+  "setEngineCount": {
+    "one": "{0} moteur",
+    "many": "{0} moteurs",
+    "other": "{0} moteurs"
+  },
   "setDefault": "Par défaut",
   "setMakeDefault": "Définir par défaut",
   "setKeywordLine": "Mot-clé : {0}",
@@ -586,14 +697,21 @@ const fr: Record<Key, string> = {
   "libFiltersHint": "Vos propres règles de blocage et de masquage, et les listes ajoutées par adresse",
   "filtersAbout": "Règles dans la syntaxe des listes : ||ads.example^ bloque, example.com##.ad masque, @@ crée une exception",
   "filtersBlockingOff": "« Bloquer publicités et traqueurs » est désactivé sur l’Apple TV",
-  "filtersLines": "{0} lignes",
+  "filtersLines": {
+    "one": "{0} ligne",
+    "many": "{0} lignes",
+    "other": "{0} lignes"
+  },
   "filtersBadLine": "La ligne {0} n’a pas pu être lue ; les règles enregistrées auparavant restent en vigueur",
   "filtersBadLineMore": "La ligne {0} et d’autres n’ont pas pu être lues ; les règles enregistrées auparavant restent en vigueur",
   "filtersConverting": "L’Apple TV convertit les règles…",
   "filtersEmpty": "Aucune règle pour l’instant",
   "filtersWaiting": "Enregistré ; l’Apple TV les convertit tant que Mes filtres est activé",
-  "filtersInUse": "{0} règles en vigueur",
-  "filtersInUseOne": "1 règle en vigueur",
+  "filtersInUse": {
+    "one": "{0} règle en vigueur",
+    "many": "{0} règles en vigueur",
+    "other": "{0} règles en vigueur"
+  },
   "filtersLists": "Listes ajoutées par adresse",
   "filtersListsAbout": "L’Apple TV récupère chaque liste, l’actualise aussi souvent que la liste le demande, et la convertit comme les autres.",
   "filtersNotFetched": "Pas encore récupérée",
@@ -680,7 +798,11 @@ const fr: Record<Key, string> = {
   "diagLoading": "Lecture du journal de l’Apple TV…",
   "diagFailed": "L’Apple TV n’a pas envoyé son journal.",
   "diagBuild": "Version sur l’Apple TV : {0}",
-  "diagLines": "{0} lignes",
+  "diagLines": {
+    "one": "{0} ligne",
+    "many": "{0} lignes",
+    "other": "{0} lignes"
+  },
   "diagPrivacy": "les adresses des autres profils sont masquées",
   "diagReload": "Recharger",
   "diagSave": "Enregistrer dans un fichier",

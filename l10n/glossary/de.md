@@ -90,15 +90,18 @@ everywhere it appears, in the catalogs, the phone panel and the loader.
 | English | German | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | Smart-Fokus | ours; "Intelligenter Fokus" was cut off in the page menu's Pointer Mode row (screenshot, 2026-12-01). Apple keeps "Smart" in some German names (Smart-Stapel) and says "intelligent" in others |
+| Smart Focus | Intelligenter Fokus | ours; Apple keeps "Smart" in some German names (Smart-Stapel) and says "intelligent" in others. "Smart-Fokus" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Pointer, Pointer Mode | Zeiger, Zeigermodus | ours |
 | Read Aloud | Vorlesen | ours |
-| Save for Later | Für später | ours, for the action and the list: one English key names both (Share and the sidebar), and "Für später speichern" read as an action in the sidebar. Safari's Leseliste is a different feature |
+| Read Aloud (the Settings section of the voice) | Vorlesen | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Für später speichern | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Für später | ours |
 | Saved for Later | Für später gespeichert | ours |
 | Dark Pages | Dunkle Seiten | ours |
 | Ad Blocking | Werbeblocker | ours |
 | Block Ads and Trackers | Werbung und Tracker blockieren | ours |
 | Block Ads on This Site (page menu) | Werbung hier blockieren | ours; the longer phrase was cut off in the page menu |
+| Allow Redirects on This Site (page menu) | Weiterleitungen hier erlauben | ours; "Weiterleitungen auf dieser Website erlauben" measures 566 pt, where the row holds 500, and was cut (the lint's width check, 2026-12-02) |
 | Search or enter website (address field) | Suchen oder Website | ours; Safari's "Suchbegriff oder Websitenamen eingeben" is cut off beside the sidebar |
 | block lists | Filterlisten | ours, as uBlock Origin's German says |
 | My Filters | Meine Filter | ours |

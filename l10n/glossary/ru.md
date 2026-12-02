@@ -146,18 +146,22 @@ the loader.
 | English | Russian | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Pointer Mode | Навигация | ours; "Режим указателя" with its value ("Смарт-фокус", "Только нажатия") measures 347 to 423 pt in the page menu row, where the German cut at 340 and fit at 316 |
+| Pointer Mode | Режим указателя | ours. "Навигация" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Smart Focus | Смарт-фокус | ours, after Apple's "смарт-поиск" (Smart Search field) |
 | Pointer | Указатель | ours, Apple's word for a pointer on macOS |
 | Read Aloud | Читать вслух | ours |
-| Save for Later | На потом | ours, for the action and the list: one English key names both (Share and the sidebar). In a sentence it is quoted: «На потом» |
+| Read Aloud (the Settings section of the voice) | Чтение вслух | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Сохранить на потом | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | На потом | ours |
 | Saved for Later | Сохранено на потом | ours |
 | Dark Pages | Темные страницы | ours |
-| Dark (page menu row; Reader theme) | Темная | ours; one key names the page menu's row for this page and the Reader theme, and both nouns (страница, тема) are feminine |
+| Dark (the page menu row, `pageMenu.dark`) | Темные страницы | ours, as Settings' Dark Pages; its own key since 2026-12-02 |
+| Dark, Light (Reader themes) | Темная, Светлая | ours; they agree with тема |
 | Theme; Light, Sepia, Gray, Dark | Тема; Светлая, Сепия, Серая, Темная | Тема is Apple's; values agree with it |
 | Ad Blocking | Блокировка рекламы | ours |
 | Block Ads and Trackers | Блокировать рекламу и трекеры | ours |
 | Block Ads on This Site (page menu) | Блокировать рекламу здесь | ours; 383 pt, between the German that fits (313) and the cut one (502) |
+| Allow Redirects on This Site (page menu) | Разрешить переадресацию здесь | ours; "… на этом сайте" measures 569 pt, where the row holds 500 (the lint's width check, 2026-12-02) |
 | block lists | списки фильтров | ours, as uBlock Origin's Russian says |
 | My Filters | Мои фильтры | ours, as uBlock Origin's Russian says |
 | Userscripts, userscript | Пользовательские скрипты, пользовательский скрипт | ours |

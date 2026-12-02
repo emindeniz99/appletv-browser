@@ -1,8 +1,8 @@
 // The phone remote's panel in Korean; English is `en` in ../strings.ts. The object is JSON:
 // scripts/l10n/l10n.py reads it, and merge writes it (docs/localization.md).
-import type { Key } from '../strings';
+import type { Key, Text } from '../strings';
 
-const ko: Record<Key, string> = {
+const ko: Record<Key, Text> = {
   "connecting": "Apple TV에 연결 중…",
   "connected": "Apple TV에 연결됨",
   "offline": "Apple TV에 연결되지 않음, 재시도 중…",
@@ -94,7 +94,9 @@ const ko: Record<Key, string> = {
   "importAdd": "{0}개 추가",
   "importNothing": "추가할 새로운 항목 없음",
   "exportWaiting": "파일 준비 중…",
-  "exportReady": "북마크 {0}개, 저장할 준비가 됨",
+  "exportReady": {
+    "other": "북마크 {0}개, 저장할 준비가 됨"
+  },
   "exportSave": "파일 저장",
   "library": "보관함",
   "libFavoritesHint": "Apple TV의 시작 페이지에 표시",
@@ -112,7 +114,9 @@ const ko: Record<Key, string> = {
   "libMarkUnread": "읽지 않음으로 표시",
   "libNoSaved": "페이지를 여기에 보관하려면 Apple TV의 ‘공유’에서 ‘나중에 보기’를 선택하십시오.",
   "libAllRead": "저장한 페이지를 모두 읽었습니다.",
-  "libDeleteSavedText": "{0}가 ‘나중에 보기’에서 제거됩니다.",
+  "libDeleteSavedText": {
+    "other": "페이지 {0}개가 ‘나중에 보기’에서 제거됩니다."
+  },
   "libWebsites": "웹사이트",
   "libWebsitesHint": "자체 설정이 있는 사이트",
   "libGuest": "게스트는 북마크, 방문 기록 또는 웹사이트 설정을 보관하지 않습니다. 관리하려면 프로필로 전환하십시오.",
@@ -120,7 +124,9 @@ const ko: Record<Key, string> = {
   "libClearSearch": "검색 지우기",
   "libMore": "{0}: 더 보기",
   "libSelect": "선택",
-  "libSelected": "{0}개 선택됨",
+  "libSelected": {
+    "other": "{0}개 선택됨"
+  },
   "libSelectAll": "모두 선택",
   "libSelectNone": "모두 선택 해제",
   "libDelete": "삭제",
@@ -146,9 +152,9 @@ const ko: Record<Key, string> = {
   "libDeleteAll": "모두 삭제",
   "libDeleteAllFavoritesText": "모든 즐겨찾기가 해당 북마크와 함께 Apple TV에서 삭제됩니다. 이 동작은 취소할 수 없습니다.",
   "libDeleteAllText": "즐겨찾기를 포함하여 이 프로필의 모든 북마크가 Apple TV에서 삭제됩니다. 이 동작은 취소할 수 없습니다.",
-  "libDeleteText": "즐겨찾기를 포함한 {0}가 Apple TV에서 삭제됩니다.",
-  "libOneBookmark": "북마크 1개",
-  "libBookmarkCount": "북마크 {0}개",
+  "libDeleteText": {
+    "other": "즐겨찾기를 포함한 북마크 {0}개가 Apple TV에서 삭제됩니다."
+  },
   "libSearchHistory": "방문 기록 검색",
   "libNoHistory": "일반 탭에서 방문한 페이지가 여기에 표시됩니다. 개인정보 보호 탭은 아무것도 남기지 않습니다.",
   "libToday": "오늘",
@@ -167,9 +173,9 @@ const ko: Record<Key, string> = {
   "libClearTodayText": "오늘 방문한 페이지가 비디오 재생 위치와 함께 Apple TV의 방문 기록에서 제거됩니다.",
   "libClearYesterdayText": "오늘과 어제 방문한 페이지가 비디오 재생 위치와 함께 Apple TV의 방문 기록에서 제거됩니다.",
   "libClearAllText": "Apple TV의 ‘방문 기록 지우기’와 같습니다: 모든 방문 기록, 계속 보기, 최근에 닫은 항목, 탭의 ‘뒤로’ 목록 및 모든 웹사이트의 자체 설정.",
-  "libDeleteHistoryText": "{0}가 Apple TV의 방문 기록에서 제거됩니다.",
-  "libOnePage": "페이지 1개",
-  "libPageCount": "페이지 {0}개",
+  "libDeleteHistoryText": {
+    "other": "페이지 {0}개가 Apple TV의 방문 기록에서 제거됩니다."
+  },
   "libDeleteSite": "{0}의 모든 항목 삭제",
   "libDeleteSiteText": "{0} 및 하위 도메인의 모든 페이지가 Apple TV의 방문 기록에서 제거됩니다.",
   "libSearchWebsites": "웹사이트 검색",
@@ -180,9 +186,9 @@ const ko: Record<Key, string> = {
   "libResetSite": "사이트 재설정",
   "libResetSiteText": "{0}의 모든 자체 설정이 ‘기본’으로 돌아갑니다.",
   "libResetSites": "사이트 재설정",
-  "libResetSitesText": "{0}: 모든 자체 설정이 ‘기본’으로 돌아갑니다.",
-  "libOneSite": "사이트 1개",
-  "libSiteCount": "사이트 {0}개",
+  "libResetSitesText": {
+    "other": "사이트 {0}개: 모든 자체 설정이 ‘기본’으로 돌아갑니다."
+  },
   "libKindZoom": "페이지 확대/축소",
   "libKindStrict": "엄격한 보안",
   "libKindReferrer": "리퍼러",
@@ -225,7 +231,9 @@ const ko: Record<Key, string> = {
   "subAdd": "자막 추가…",
   "subRemove": "제거",
   "subShow": "이 자막 보기",
-  "subCues": "자막 {0}개",
+  "subCues": {
+    "other": "자막 {0}개"
+  },
   "subDelay": "자막 지연",
   "subEarlier": "0.5초 앞당기기",
   "subLater": "0.5초 늦추기",
@@ -303,7 +311,9 @@ const ko: Record<Key, string> = {
   "patternAgain": "패턴을 다시 입력하십시오",
   "patternWrong": "잘못된 패턴",
   "patternMismatch": "패턴이 일치하지 않습니다. 새로운 패턴을 입력하십시오.",
-  "patternProgress": "{0}단계 입력됨",
+  "patternProgress": {
+    "other": "{0}단계 입력됨"
+  },
   "patternUp": "위",
   "patternDown": "아래",
   "patternLeft": "왼쪽",
@@ -396,7 +406,9 @@ const ko: Record<Key, string> = {
   "backupMaking": "Apple TV에서 파일을 준비하는 중… {0}",
   "backupReady": "저장할 준비가 됨",
   "backupLeftAddOns": "파일 하나에 담기에 너무 커서 제외됨: {0}",
-  "backupLeftHistory": "파일 하나에 담기에 너무 큼: 가장 오래된 방문 기록 페이지 {0}개가 제외됨",
+  "backupLeftHistory": {
+    "other": "파일 하나에 담기에 너무 큼: 가장 오래된 방문 기록 페이지 {0}개가 제외됨"
+  },
   "backupNothing": "아직 없음",
   "sectionSettings": "설정",
   "sectionBookmarks": "북마크 및 즐겨찾기",
@@ -413,7 +425,6 @@ const ko: Record<Key, string> = {
   "partZooms": "페이지 확대/축소",
   "partPreferences": "‘이 사이트’ 선택 사항",
   "partBlockingOff": "광고 차단 끔",
-  "partCookieBannersOff": "쿠키 배너 응답 안 함",
   "partTrackingKept": "추적 매개변수 유지",
   "partOn": "켠 항목",
   "partOff": "끈 항목",
@@ -436,24 +447,58 @@ const ko: Record<Key, string> = {
   "restoreMergeText": "없는 항목을 추가하고 이미 있는 항목은 유지합니다. 설정은 파일의 값을 따릅니다.",
   "restoreReplace": "대치",
   "restoreReplaceText": "선택한 각 섹션을 먼저 지운 다음 파일의 내용을 넣습니다.",
-  "restoreAdds": "{0}개 추가",
-  "restoreChanges": "{0}개 변경",
-  "restoreRemoves": "{0}개 제거",
-  "restoreKeeps": "이미 있는 {0}개 유지",
-  "restoreReinstall": "부가 기능 {0}개가 코드 없이 복원됨: 설정에서 다시 설치하십시오",
-  "restoreSkipsInvalid": "{0}개 건너뛰기: 여기에서 유효하지 않음",
-  "restoreSkipsFull": "{0}개 건너뛰기: 남은 공간 없음",
-  "restoreSkipsDigest": "{0}개 건너뛰기: 코드가 다이제스트와 일치하지 않음",
-  "restoreSkipsUnknown": "{0}개 건너뛰기: 이 버전에 없음",
+  "restoreAdds": {
+    "other": "{0}개 추가"
+  },
+  "restoreChanges": {
+    "other": "{0}개 변경"
+  },
+  "restoreRemoves": {
+    "other": "{0}개 제거"
+  },
+  "restoreKeeps": {
+    "other": "이미 있는 {0}개 유지"
+  },
+  "restoreReinstall": {
+    "other": "부가 기능 {0}개가 코드 없이 복원됨: 설정에서 다시 설치하십시오"
+  },
+  "restoreSkipsInvalid": {
+    "other": "{0}개 건너뛰기: 여기에서 유효하지 않음"
+  },
+  "restoreSkipsFull": {
+    "other": "{0}개 건너뛰기: 남은 공간 없음"
+  },
+  "restoreSkipsDigest": {
+    "other": "{0}개 건너뛰기: 코드가 다이제스트와 일치하지 않음"
+  },
+  "restoreSkipsUnknown": {
+    "other": "{0}개 건너뛰기: 이 버전에 없음"
+  },
   "restoreNoChange": "변경 사항 없음",
-  "restoreAdded": "{0}개 추가됨",
-  "restoreChanged": "{0}개 변경됨",
-  "restoreRemoved": "{0}개 제거됨",
-  "restoreKept": "이미 있는 {0}개 유지됨",
-  "restoreSkippedInvalid": "{0}개 건너뜀: 여기에서 유효하지 않음",
-  "restoreSkippedFull": "{0}개 건너뜀: 남은 공간 없음",
-  "restoreSkippedDigest": "{0}개 건너뜀: 코드가 다이제스트와 일치하지 않음",
-  "restoreSkippedUnknown": "{0}개 건너뜀: 이 버전에 없음",
+  "restoreAdded": {
+    "other": "{0}개 추가됨"
+  },
+  "restoreChanged": {
+    "other": "{0}개 변경됨"
+  },
+  "restoreRemoved": {
+    "other": "{0}개 제거됨"
+  },
+  "restoreKept": {
+    "other": "이미 있는 {0}개 유지됨"
+  },
+  "restoreSkippedInvalid": {
+    "other": "{0}개 건너뜀: 여기에서 유효하지 않음"
+  },
+  "restoreSkippedFull": {
+    "other": "{0}개 건너뜀: 남은 공간 없음"
+  },
+  "restoreSkippedDigest": {
+    "other": "{0}개 건너뜀: 코드가 다이제스트와 일치하지 않음"
+  },
+  "restoreSkippedUnknown": {
+    "other": "{0}개 건너뜀: 이 버전에 없음"
+  },
   "restoreButton": "복원",
   "restoreConfirmText": "Apple TV가 선택한 섹션을 {0} 프로필에 쓰고 프로필을 다시 엽니다. 해당 프로필의 개인정보 보호 탭은 닫힙니다.",
   "restoreApplying": "Apple TV에서 복원 중…",
@@ -497,11 +542,14 @@ const ko: Record<Key, string> = {
   "addOnEditText": "저장하면 헤더를 다시 읽습니다. 스크립트의 실행 위치, 사용할 수 있는 기능 또는 접근할 수 있는 곳이 바뀌면 Apple TV에 먼저 설치 시트가 표시됩니다.",
   "addOnNewText": "저장하면 새로운 스크립트와 마찬가지로 Apple TV에 설치 시트가 표시됩니다.",
   "addOnCode": "코드",
-  "addOnOneLine": "1줄",
-  "addOnLines": "{0}줄",
+  "addOnLines": {
+    "other": "{0}줄"
+  },
   "addOnCSSText": "일반 탭과 개인정보 보호 탭에서 {0} 및 하위 도메인에 적용되는 CSS입니다. Apple TV에 열려 있는 해당 사이트의 페이지가 즉시 바뀝니다.",
   "addOnCSS": "CSS",
-  "addOnCSSSize": "{0}바이트. Apple TV는 사이트당 약 400바이트의 CSS를 보관합니다.",
+  "addOnCSSSize": {
+    "other": "{0}바이트. Apple TV는 사이트당 약 400바이트의 CSS를 보관합니다."
+  },
   "addOnHidden": "가려진 요소",
   "addOnNoHidden": "이 사이트에서 가려진 항목이 없습니다. Apple TV 페이지 메뉴의 ‘방해 요소 가리기’를 사용하면 여기에 요소가 추가됩니다.",
   "addOnUnhide": "가리기 해제",
@@ -520,8 +568,9 @@ const ko: Record<Key, string> = {
   "addOnSites": "사이트 스타일 및 가려진 요소",
   "addOnNoSites": "CSS나 가려진 요소가 있는 사이트가 없습니다.",
   "addOnHasCSS": "CSS",
-  "addOnOneHidden": "가려진 요소 1개",
-  "addOnHiddenCount": "가려진 요소 {0}개",
+  "addOnHiddenCount": {
+    "other": "가려진 요소 {0}개"
+  },
   "addOnCSSFor": "{0}용 CSS",
   "addOnCSSNoSite": "Apple TV에 열린 사이트용 CSS",
   "guest-addons": "게스트는 부가 기능을 설치하지 않으며 사이트 스타일을 보관하지 않음",
@@ -547,7 +596,9 @@ const ko: Record<Key, string> = {
   "setSearch": "설정 검색",
   "setTVOnly": "휴대폰 리모컨 자체 설정, 프로필, PIN과 ‘지우기’ 및 ‘재설정’ 버튼은 Apple TV에만 있습니다.",
   "setEngines": "검색 엔진",
-  "setEngineCount": "검색 엔진 {0}개",
+  "setEngineCount": {
+    "other": "검색 엔진 {0}개"
+  },
   "setDefault": "기본",
   "setMakeDefault": "기본으로 설정",
   "setKeywordLine": "키워드: {0}",
@@ -586,14 +637,17 @@ const ko: Record<Key, string> = {
   "libFiltersHint": "직접 만든 차단 및 가리기 규칙, 주소로 추가한 목록",
   "filtersAbout": "목록 문법으로 작성하는 규칙: ||ads.example^는 차단하고, example.com##.ad는 가리며, @@는 예외를 만듭니다",
   "filtersBlockingOff": "Apple TV에서 ‘광고 및 추적기 차단’이 꺼져 있음",
-  "filtersLines": "{0}줄",
+  "filtersLines": {
+    "other": "{0}줄"
+  },
   "filtersBadLine": "{0}번째 줄을 읽을 수 없음. 이전에 저장된 규칙을 계속 사용합니다",
   "filtersBadLineMore": "{0}번째 줄 등을 읽을 수 없음. 이전에 저장된 규칙을 계속 사용합니다",
   "filtersConverting": "Apple TV에서 규칙을 변환하는 중…",
   "filtersEmpty": "아직 규칙 없음",
   "filtersWaiting": "저장됨. ‘내 필터’가 켜져 있으면 Apple TV에서 규칙을 변환합니다",
-  "filtersInUse": "규칙 {0}개 사용 중",
-  "filtersInUseOne": "규칙 1개 사용 중",
+  "filtersInUse": {
+    "other": "규칙 {0}개 사용 중"
+  },
   "filtersLists": "주소로 추가한 목록",
   "filtersListsAbout": "Apple TV는 각 목록을 가져와 목록이 요청하는 주기로 새로 고치고, 다른 목록과 마찬가지로 변환합니다.",
   "filtersNotFetched": "아직 가져오지 않음",
@@ -680,7 +734,9 @@ const ko: Record<Key, string> = {
   "diagLoading": "Apple TV의 로그를 읽는 중…",
   "diagFailed": "Apple TV에서 로그를 보내지 않았습니다.",
   "diagBuild": "Apple TV에서 실행 중인 버전: {0}",
-  "diagLines": "{0}줄",
+  "diagLines": {
+    "other": "{0}줄"
+  },
   "diagPrivacy": "다른 프로필의 주소는 숨겨짐",
   "diagReload": "다시 로드",
   "diagSave": "파일로 저장",

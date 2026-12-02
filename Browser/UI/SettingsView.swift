@@ -588,7 +588,14 @@ struct SettingsView: View {
             .disabled(voice == nil)
             .accessibilityIdentifier("settings.readAloudSample")
         } header: {
-            FormNote { Text("Read Aloud") }
+            FormNote {
+                Text(
+                    String(
+                        localized: "settings.readAloud.header", defaultValue: "Read Aloud",
+                        comment:
+                            "Settings section of the voice that reads Reader's articles aloud: the feature's name, not the command"
+                    ))
+            }
         } footer: {
             FormNote {
                 Text(
@@ -934,12 +941,20 @@ struct SettingsView: View {
 
     private var userscriptsValue: String {
         let on = UserscriptLibrary.shared.scripts.filter(\.isEnabled).count
-        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
+        return on == 0
+            ? String(localized: "Off")
+            : String(
+                localized: "settings.userscripts.on", defaultValue: "\(on) On",
+                comment: "Settings' Userscripts row: how many userscripts are turned on")
     }
 
     private var extensionsValue: String {
         let on = ExtensionLibrary.shared.extensions.filter(\.isEnabled).count
-        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
+        return on == 0
+            ? String(localized: "Off")
+            : String(
+                localized: "settings.extensions.on", defaultValue: "\(on) On",
+                comment: "Settings' Extensions row: how many extensions are turned on")
     }
 
     private var adBlockingValue: String {

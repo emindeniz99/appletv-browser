@@ -72,7 +72,7 @@ export function DiagnosticsPage(_: PageProps) {
     <>
       <div className="card glass" id="diagInfo" data-lines={entries.length}>
         <b className="small" id="diagBuild">{t('diagBuild', diag.build)}</b>
-        <span className="small muted">{t('diagLines', String(entries.length))} · {t('diagPrivacy')}</span>
+        <span className="small muted">{t('diagLines', entries.length)} · {t('diagPrivacy')}</span>
         <div className="btns wrap-btns">
           <Button className="btn" id="diagReload" onPress={requestLog}><RotateCw aria-hidden />{t('diagReload')}</Button>
           <Button className="btn" id="diagSaveFile" isDisabled={!entries.length} onPress={() => setSaving(true)}>

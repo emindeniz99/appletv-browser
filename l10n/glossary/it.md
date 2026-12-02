@@ -128,9 +128,9 @@ the loader.
 | English | Italian | Note |
 | --- | --- | --- |
 | Web Browser | Web Browser | the app's name: never translated |
-| Smart Focus | Focus smart | ours, after Apple's "campo di ricerca smart"; short for the page menu's Pointer Mode row |
+| Smart Focus | Focus smart | ours, after Apple's "campo di ricerca smart" |
 | Pointer | Puntatore | ours; puntatore is Apple's macOS word |
-| Pointer Mode | Navigazione | ours; "Modalità puntatore" with "Focus smart" makes the page menu row 29 characters, as long as German's row that was cut (30); "Navigazione" with "Focus smart" is 22, German's fixed length |
+| Pointer Mode | Modalità puntatore | ours. "Navigazione" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Reading (the Settings section with Text Size, Bolder Text, Hide Sticky Bars) | Leggibilità | ours; "Lettura" is Reader |
 | Tab History | Cronologia del pannello | ours |
 | overlay | sovrapposizione | ours |
@@ -146,12 +146,15 @@ the loader.
 | Safe Area | Area sicura | ours |
 | userscript, in a sentence | lo userscript, gli userscript | ours |
 | Read Aloud | Leggi ad alta voce | ours |
-| Save for Later | Per dopo | ours, for the action and the list: one English key names both (Share and the sidebar), as German's "Für später". Safari's Elenco lettura is a different feature |
+| Read Aloud (the Settings section of the voice) | Lettura ad alta voce | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | Salva per dopo | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | Per dopo | ours |
 | Saved for Later | Salvato per dopo | ours |
 | Dark Pages | Pagine scure | ours |
 | Ad Blocking | Blocco pubblicità | ours |
 | Block Ads and Trackers | Blocca pubblicità e tracker | ours |
 | Block Ads on This Site (page menu) | Blocca pubblicità qui | ours; short for the page menu, as German learned |
+| Allow Redirects on This Site (page menu) | Consenti reindirizzamenti qui | ours; "… su questo sito" measures 511 pt, where the row holds 500 (the lint's width check, 2026-12-02) |
 | Search or enter website (address field) | Cerca o inserisci sito | ours; Safari's "Cerca o inserisci il nome del sito web" is too long beside the sidebar |
 | block list, block lists | lista di filtri, liste di filtri | ours, after uBlock Origin's Italian "Liste dei filtri" |
 | rule | regola | ours |

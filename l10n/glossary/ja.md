@@ -171,9 +171,11 @@ the nearest one here.
 | Web Browser | Web Browser | the app's name: never translated |
 | Smart Focus | スマートフォーカス | ours; Apple keeps スマート in names (スマート検索フィールド) |
 | Pointer | ポインタ | Apple's katakana (macOS, iPadOS) |
-| Pointer Mode | 操作方法 | ours. "ポインタモード" with "スマートフォーカス" beside it is about 16 full-width characters, which do not fit the page menu's one line (about 13); "操作方法" with it does |
+| Pointer Mode | ポインタモード | ours. "操作方法" (2026-12-01) was short only to fit the page menu's row beside its value; the row now puts a value that does not fit under the name (2026-12-02) |
 | Read Aloud | 読み上げ | ours, after Apple's "画面の読み上げ" |
-| Save for Later | あとで見る | ours, for the action and the list: one English key names both, and "あとで見る" reads as either (as YouTube's "後で見る" list does). Safari's リーディングリスト is a different feature |
+| Read Aloud (the Settings section of the voice) | 読み上げ | ours; its own key (`settings.readAloud.header`) since 2026-12-02, so it can be the feature's name, not the command |
+| Save for Later (the command: Share, the held menus) | あとで見るに追加 | ours; since 2026-12-02 the list has its own key (`savedPages.title`), so the command can read as one |
+| Save for Later (the list: the sidebar, the start page, its panel) | あとで見る | ours |
 | Saved for Later | “あとで見る”に追加しました | ours |
 | Dark Pages | ダークページ | ours |
 | Ad Blocking | 広告ブロック | ours |

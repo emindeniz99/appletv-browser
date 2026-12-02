@@ -103,7 +103,7 @@ struct SiteSettingsForm: View {
     private var quickSection: some View {
         Section {
             SettingToggle(
-                "Block Ads and Trackers",
+                "Block Ads & Trackers",
                 isOn: Binding(get: { model.blocks }, set: { if model.setBlocks($0) { needsReload = true } })
             )
             .disabled(!model.canBlock)

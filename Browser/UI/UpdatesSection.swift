@@ -80,6 +80,10 @@ struct UpdatePage: View {
 
     private var versionName: String { release.version?.description ?? release.tag }
     private static let skipAbout: LocalizedStringKey = "No more notices for this version. A newer one shows again."
+    private static let sendAbout = LocalizedStringKey(
+        String(
+            localized: "Sends the release page to your connected phones.",
+            comment: "Update Available's Send to Phone: the release's web page opens on each phone paired as a remote"))
 
     var body: some View {
         Form {
@@ -88,9 +92,9 @@ struct UpdatePage: View {
                     Button {
                         Task { await send() }
                     } label: {
-                        RowTitle(title: "Send to Phone", about: "Sends the release page to your connected phones.")
+                        RowTitle(title: "Send to Phone", about: Self.sendAbout)
                     }
-                    .aboutHint("Sends the release page to your connected phones.")
+                    .aboutHint(Self.sendAbout)
                     .accessibilityIdentifier("update.sendToPhone")
                 }
                 Button {

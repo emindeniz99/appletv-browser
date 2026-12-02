@@ -30,6 +30,10 @@ struct SwitchSegment<ID: Hashable>: Identifiable {
     var identifier: String? = nil
     /// A symbol before the title: the hand on the Private side (DESIGN.md, The sidebar).
     var systemImage: String? = nil
+    /// What it says where the title does not fit: the count alone, beside the symbol if it has one.
+    /// Japanese's "プライベート12" was cut in the sidebar's half of the switch, and Dutch's "100
+    /// tabbladen" measures wider than the Narrow sidebar's.
+    var shortTitle: String? = nil
 }
 
 struct SegmentSwitch<ID: Hashable>: View {
@@ -58,7 +62,20 @@ struct SegmentSwitch<ID: Hashable>: View {
                     selection = segment.id
                 } label: {
                     if let symbol = segment.systemImage {
-                        Label(segment.title, systemImage: symbol)
+                        // The whole title when it fits, then the symbol with the count, then the
+                        // title alone: never a title cut short.
+                        ViewThatFits(in: .horizontal) {
+                            Label(segment.title, systemImage: symbol)
+                            if let short = segment.shortTitle {
+                                Label(short, systemImage: symbol)
+                            }
+                            Text(segment.title)
+                        }
+                    } else if let short = segment.shortTitle {
+                        ViewThatFits(in: .horizontal) {
+                            Text(segment.title)
+                            Text(short)
+                        }
                     } else {
                         Text(segment.title)
                     }
@@ -144,6 +161,11 @@ private struct SegmentButtonStyle: ButtonStyle {
 enum TabSwitchWords {
     /// Private uses the hand, Apple's sign for privacy features (DESIGN.md, The sidebar).
     static let privateSymbol = "hand.raised.fill"
+
+    /// Either side's count alone, where its title does not fit; nothing while the side is empty.
+    static func short(_ count: Int) -> String? {
+        count > 0 ? count.formatted() : nil
+    }
 
     static func normal(_ count: Int) -> String {
         String(localized: "\(count) Tabs", comment: "The first side of All Tabs' switch: how many tabs are open")

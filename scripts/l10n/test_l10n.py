@@ -89,15 +89,35 @@ class TextTests(unittest.TestCase):
         # Turkish itself is never warned about English it shares.
         self.assertEqual(warnings("Bookmarks", "Bookmarks", lang="tr", turkish="Bookmarks"), [])
 
-    def test_a_much_longer_translation_is_a_warning_not_an_error(self):
-        found = l10n.findings("Save", "Kaydet", "Für später auf diesem Gerät speichern", "de")
-        self.assertEqual(found[0], [])
-        self.assertEqual(len(found[1]), 1)
-        self.assertEqual(warnings("Save", "Sichern", turkish="Kaydet"), [])
+    def test_a_value_of_specifiers_alone_is_not_english_left_over(self):
+        # "%lld%%" has no word to translate: it is the same in every language.
+        self.assertEqual(warnings("%lld%%", "%lld%%", turkish="%%%lld"), [])
 
-    def test_wide_characters_count_twice_for_length(self):
-        # Eight Japanese characters take as much room as sixteen Latin ones.
-        self.assertEqual(l10n.width("ブックマーク一覧"), 16)
+
+class WidthTests(unittest.TestCase):
+    """The width check: a label in a fixed width is measured as tvOS draws it. The German pilot's
+    "Werbung auf dieser Website blockieren" was cut in the page menu; "Werbung hier blockieren" fits."""
+
+    @staticmethod
+    def check(key, value, lang="de"):
+        entry = {"where": "Localizable", "key": key, "values": {"en": key, lang: value}}
+        return l10n.width_findings([(entry, lang, value)])
+
+    def test_a_label_wider_than_its_place_fails(self):
+        found = self.check("Block Ads on This Site", "Werbung auf dieser Website blockieren")
+        self.assertEqual(len(found), 1)
+        self.assertIn("page menu row holds 500", found[0])
+
+    def test_a_label_that_fits_passes(self):
+        self.assertEqual(self.check("Block Ads on This Site", "Werbung hier blockieren"), [])
+
+    def test_wide_characters_are_measured_as_drawn(self):
+        # Twenty Japanese characters are about 580 pt at 29 pt: no longer a row's 500.
+        self.assertTrue(self.check("Find on Page", "ページ" * 7))
+        self.assertEqual(self.check("Find on Page", "ページを検索"), [])
+
+    def test_a_label_outside_the_table_is_not_measured(self):
+        self.assertEqual(self.check("Bookmarks", "Lesezeichen" * 20), [])
 
 
 class PluralTests(unittest.TestCase):
@@ -157,12 +177,25 @@ class TableTests(unittest.TestCase):
         with self.assertRaises(l10n.Unsupported):
             l10n.english_table("PhonePanel", "const en = {\n  a: 'x' + y,\n};\n", "const en = {")
 
+    def test_a_count_in_the_panel_is_read_with_its_forms(self):
+        # "{0} bookmarks will be deleted" put "1" into one form and read "1 bookmarks"; Russian needs
+        # a form for 2 to 4 and one for 5 on, which only the count's own forms can give.
+        text = "const en = {\n  deleted: { one: '{0} page will leave.', other: '{0} pages will leave.' },\n};\n"
+        rows = l10n.english_table("PhonePanel", text, "const en = {")
+        self.assertEqual(rows, [("deleted", {"plural": {"one": "{0} page will leave.", "other": "{0} pages will leave."}},
+                                 None)])
+
+    def test_an_english_count_without_one_and_other_fails_loudly(self):
+        with self.assertRaises(l10n.Unsupported):
+            l10n.english_table("PhonePanel", "const en = {\n  a: { other: '{0} pages' },\n};\n", "const en = {")
+
     def test_language_file_names_become_identifiers(self):
         self.assertEqual(l10n.identifier("zh-Hans"), "zhHans")
         self.assertIn("'pt-BR': ptBR", l10n.index_text("PhonePanel", ["de", "pt-BR"]))
 
 
-ENGLISH_PANEL = "const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n};\n"
+ENGLISH_PANEL = ("const en = {\n  // Status\n  connecting: 'Connecting…',\n  version: 'Version {0}',\n"
+                 "  lines: { one: '{0} line', other: '{0} lines' },\n};\n")
 ENGLISH_LOADER = "const EN = {\n  approve: 'Check that the TV shows %s.',\n};\n"
 PROJECT = "\t\t\tknownRegions = (\n\t\t\t\tBase,\n\t\t\t\ten,\n\t\t\t\ttr,\n\t\t\t);\n"
 
@@ -187,7 +220,8 @@ class RepositoryTests(unittest.TestCase):
         self.write(l10n.TABLES["PhonePanel"]["source"], ENGLISH_PANEL)
         self.write(l10n.TABLES["Loader"]["source"], ENGLISH_LOADER)
         self.write(l10n.TABLES["PhonePanel"]["folder"] + "/tr.ts",
-                   l10n.table_text("PhonePanel", "tr", {"connecting": "Bağlanıyor…", "version": "Sürüm {0}"}))
+                   l10n.table_text("PhonePanel", "tr", {"connecting": "Bağlanıyor…", "version": "Sürüm {0}",
+                                                         "lines": {"one": "{0} satır", "other": "{0} satır"}}))
         self.write(l10n.TABLES["Loader"]["folder"] + "/tr.ts",
                    l10n.table_text("Loader", "tr", {"approve": "TV’nin %s gösterdiğini kontrol edin."}))
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
@@ -247,7 +281,7 @@ class RepositoryTests(unittest.TestCase):
         before = self.read("Browser/Resources/Localizable.xcstrings")
         l10n.export(self.root, "de", missing_only=False)
         work = json.loads(self.read("l10n/de.json"))
-        self.assertEqual(len(work["strings"]), 5)
+        self.assertEqual(len(work["strings"]), 6)
         pages = next(item for item in work["strings"] if item["key"] == "%lld pages on %@")
         # The translator sees English and Turkish side by side, and the cases German needs.
         self.assertEqual(pages["comment"], "A site's pages")
@@ -258,6 +292,7 @@ class RepositoryTests(unittest.TestCase):
             ("Localizable", "%lld pages on %@"): {"plural": {"one": "%lld Seite auf %@", "other": "%lld Seiten auf %@"}},
             ("PhonePanel", "connecting"): "Verbinde …",
             ("PhonePanel", "version"): "Version {0}",
+            ("PhonePanel", "lines"): {"plural": {"one": "{0} Zeile", "other": "{0} Zeilen"}},
         })), 0)
         # One string left: merge refuses a file with errors and changes nothing.
         with self.assertRaises(SystemExit):
@@ -277,12 +312,25 @@ class RepositoryTests(unittest.TestCase):
         # "Version {0}" is the same word in German: a warning to look at, never an error.
         self.assertEqual(l10n.validate_sources(self.root),
                          ([], ['PhonePanel: "version" [de] is the English text, where Turkish has its own']))
+        # The panel's table holds a count's forms as the panel reads them: {"one": …, "other": …}.
+        german = l10n.translation_file(self.root / l10n.TABLES["PhonePanel"]["folder"] / "de.ts")
+        self.assertEqual(german["lines"], {"one": "{0} Zeile", "other": "{0} Zeilen"})
         index = self.read(l10n.TABLES["PhonePanel"]["folder"] + "/index.ts")
         self.assertIn("export default { de, tr };", index)
         # A second merge changes nothing.
         snapshot = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file() and ".git" not in p.parts}
         l10n.merge(self.root, "de")
         self.assertEqual(snapshot, {p: p.read_bytes() for p in snapshot})
+
+    def test_a_shipped_language_the_readme_does_not_name_twice_is_an_error(self):
+        # Shipping a language adds it to the README's first paragraph and its Strings section; a
+        # rewrap that splits "Portuguese (Brazil)" over two lines must not hide it.
+        self.write("README.md", "In English and Turkish.\n\n## Strings\n\nEnglish and\nTurkish.\n")
+        self.assertEqual(l10n.validate_sources(self.root), ([], []))
+        self.write("README.md", "In English and Turkish.\n\n## Strings\n\nEnglish only.\n")
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn("README.md does not name Turkish in both", found[0])
 
     def test_missing_only_exports_what_a_language_still_lacks(self):
         l10n.export(self.root, "tr", missing_only=True)

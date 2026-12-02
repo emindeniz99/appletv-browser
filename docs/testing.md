@@ -47,7 +47,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool and the docs lint (unittest, pinned Python), and the reference rule reader, the remote's language match and the PDF reader's sums and Find on Page (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool and the docs lint (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
@@ -84,7 +84,12 @@ kept `/opt/homebrew/bin` ahead of the pinned Bun, so `lint:ts` ran Bun
 1.3.14, which has no `bun check`, and failed after 70 ms with no message
 (2026-11-08). A script that runs tasks from such a shell puts
 `$(mise where bun)/bin` first on `PATH` itself, as `scripts/merge-gate.sh`
-does.
+does, or runs under `zsh -f`. A zsh script that read `~/.zshenv` ran
+`mise run loader` with Bun 1.3.14 on 2026-12-02, and `bun install
+--frozen-lockfile` failed with "lockfile had changes". The tasks that install
+Bun packages (`loader`, `deps:scripts`) now start with
+`scripts/bun-pinned.sh`, which stops with that explanation when the Bun first
+on `PATH` is not the pinned one.
 
 The only dependency is type declarations for `bun check`, which has no Bun
 or Node types built in: `scripts/package.json` lists `@types/bun`,

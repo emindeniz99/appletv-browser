@@ -146,7 +146,7 @@ export const removeAddOn = (kind: 'script' | 'ext', id: string) => send({ t: 'ad
 export const openPage = (id: string, page: 'options' | 'popup') => send({ t: 'addons', op: 'page', id, page });
 export const closeRequest = () => update({ request: null });
 
-/** Check for Update: the TV's sheet looks for a newer version. */
+/** Check for Updates: the TV's sheet looks for a newer version. */
 export function checkUpdate(kind: 'script' | 'ext', id: string, name: string): void {
   const request = randomID();
   if (send({ t: 'addons', op: 'update', kind, id, request })) update({ request: { id: request, kind: 'update', name, phase: 'waiting' } });

@@ -1,5 +1,5 @@
 // Add-ons in the Library (docs/remote.md, Add-ons on the phone): the TV's userscripts and extensions
-// with their switches, Check for Update and Delete; installing from a pasted address or a file from
+// with their switches, Check for Updates and Delete; installing from a pasted address or a file from
 // Files; a userscript editor; and each site's CSS and hidden elements. What installs goes through the
 // TV's install sheet: the page says the TV is waiting and lists the sheet's buttons (the screen list),
 // so the owner confirms there or here. A detail opens inside the page: `script:<id>`, `ext:<id>`,
@@ -175,7 +175,7 @@ function Editor({ id }: { id: string | null }) {
         onChange={(event) => setText(event.target.value)} autoCorrect="off" autoCapitalize="off" autoComplete="off"
         spellCheck={false} wrap="off" rows={18} />
       <div className="row between">
-        <span className="tiny muted" id="addOnLines">{lines === 1 ? t('addOnOneLine') : t('addOnLines', String(lines))}</span>
+        <span className="tiny muted" id="addOnLines">{t('addOnLines', lines)}</span>
         <Button className="btn primary" id="addOnSave" isDisabled={busy || !text.trim()}
           onPress={() => void saveCode(id, name || t('addOnNewScript'), text)}>{t('nameSave')}</Button>
       </div>
@@ -200,7 +200,7 @@ function SitePage({ site }: { site: string }) {
         onChange={(event) => setCSS(event.target.value)} autoCorrect="off" autoCapitalize="off" autoComplete="off"
         spellCheck={false} rows={8} placeholder=".banner { display: none }" />
       <div className="row between">
-        <span className="tiny muted">{t('addOnCSSSize', String(size))}</span>
+        <span className="tiny muted">{t('addOnCSSSize', size)}</span>
         <Button className="btn primary" id="addOnCSSSave" isDisabled={css === null || css === (entry?.css ?? '')}
           onPress={() => saveCSS(site, css ?? '')}>{t('nameSave')}</Button>
       </div>
@@ -320,7 +320,7 @@ export function AddOnsPage({ detail, openDetail }: PageProps) {
       <ul className="list" id="addOnSites">
         {sites.map((entry) => row(entry.site, [
           entry.css ? t('addOnHasCSS') : '',
-          entry.hidden.length === 1 ? t('addOnOneHidden') : entry.hidden.length ? t('addOnHiddenCount', String(entry.hidden.length)) : '',
+          entry.hidden.length ? t('addOnHiddenCount', entry.hidden.length) : '',
         ].filter(Boolean).join(' · '), [], () => openDetail(`site:${entry.site}`), { 'data-site': entry.site }))}
       </ul>
       <Button className="btn wide" id="addOnSiteCSS" isDisabled={!site} onPress={() => site && openDetail(`site:${site}`)}>

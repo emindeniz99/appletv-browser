@@ -175,7 +175,7 @@ export function PinPadBody({ pin, cancel, hint, keys = tvPad }: { pin: PinPad; c
   );
   const pattern = pin.kind === 'pattern';
   const length = pattern ? Math.min(Math.max(pin.of ?? 4, 4), 6) : LENGTH;
-  const progress = t(pattern ? 'patternProgress' : 'pinProgress', String(pin.digits));
+  const progress = t(pattern ? 'patternProgress' : 'pinProgress', pin.digits);
   // A pattern's arrows in a cross, Up on top; nothing on screen says which were pressed.
   const arrow = (dir: Direction, label: string, Icon: LucideIcon, area: string) => (
     <Button key={dir} className="btn round key pin-key" style={{ gridArea: area }} aria-label={label} data-dir={dir}

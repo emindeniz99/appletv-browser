@@ -162,7 +162,7 @@ struct SidebarView: View {
                 .accessibilityHidden(true)
             RowGroup(rows: 4, inset: width.inset, below: CGFloat(SpacingToken.safeTop.value)) {
                 pinnedRow(.bookmarks, "Bookmarks", "book", identifier: "sidebar.bookmarks")
-                pinnedRow(.savedForLater, "Save for Later", "eyeglasses", identifier: "sidebar.savedForLater")
+                pinnedRow(.savedForLater, SavedPagesWords.title, "eyeglasses", identifier: "sidebar.savedForLater")
                 pinnedRow(.history, "History", "clock", identifier: "sidebar.history")
                 pinnedRow(.settings, "Settings", "gearshape", identifier: "sidebar.settings")
             }
@@ -191,10 +191,12 @@ struct SidebarView: View {
             segments: [
                 SwitchSegment(
                     id: TabSide.normal, title: TabSwitchWords.normal(tabManager.order.count(on: .normal)),
-                    identifier: "sidebar.side.normal"),
+                    identifier: "sidebar.side.normal",
+                    shortTitle: TabSwitchWords.short(tabManager.order.count(on: .normal))),
                 SwitchSegment(
                     id: TabSide.private, title: TabSwitchWords.private(tabManager.order.count(on: .private)),
-                    identifier: "sidebar.side.private", systemImage: TabSwitchWords.privateSymbol),
+                    identifier: "sidebar.side.private", systemImage: TabSwitchWords.privateSymbol,
+                    shortTitle: TabSwitchWords.short(tabManager.order.count(on: .private))),
             ], selection: $side, fillsWidth: true
         )
         .disabled(moving != nil)

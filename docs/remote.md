@@ -1495,7 +1495,7 @@ state's `library.addOns` is a number that changes with any of it
 (`PhoneAddOns.revision`), so an open page asks again after a change on the
 TV.
 
-**Switches, Delete, Check for Update.** `switch` with `kind` (`script`,
+**Switches, Delete, Check for Updates.** `switch` with `kind` (`script`,
 `ext`), `id` and `on` or `priv` turns an add-on on or off, or on or off in
 private tabs. `delete` removes it with what it stored, after a question on
 the phone; a built-in script answers `addon-builtin` (it can only be turned

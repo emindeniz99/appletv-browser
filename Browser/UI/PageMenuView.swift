@@ -276,7 +276,14 @@ struct PageMenuView: View {
                 .readerTheme, "Theme", "textformat", value: state.readerTheme.localizedName)
         } else {
             submenuRow(
-                .dark, "Dark", "moon", value: (state.darkChoice ?? state.darkFallback).localizedName,
+                .dark,
+                LocalizedStringKey(
+                    String(
+                        localized: "pageMenu.dark", defaultValue: "Dark",
+                        comment:
+                            "The page menu's row for darkening this site's pages (Dark Pages): Default, Off, On or Automatic beside it"
+                    )),
+                "moon", value: (state.darkChoice ?? state.darkFallback).localizedName,
                 isOn: state.isDark)
         }
         // These act on the page under the reader, so Reader dims them in their places.
@@ -578,20 +585,26 @@ struct PageMenuView: View {
                     .frame(width: symbolColumn)
                     .accessibilityHidden(true)
             }
-            // A count goes under the name, as a system menu's subtitle: beside it, a long name
-            // (Turkish) was cut short. At the accessibility sizes a value goes there too.
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.body).lineLimit(titleLines).minimumScaleFactor(0.8)
-                if let subtitle {
-                    Text(verbatim: subtitle).font(.caption2).opacity(0.6).lineLimit(1)
-                }
-                if let value, typeSize.isAccessibilitySize {
-                    Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
-                }
-            }
-            Spacer(minLength: SpacingToken.sm.value)
+            // A value shares the name's line when both fit. When they do not ("Zeigermodus" with
+            // "Intelligenter Fokus", "ポインタモード" with "スマートフォーカス"), it goes under the name, where
+            // a system menu shows a submenu's current choice and where Settings puts a long row's
+            // value (DESIGN.md, Long labels), rather than cut short. At the accessibility sizes it is
+            // always under.
             if let value, !typeSize.isAccessibilitySize {
-                Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: SpacingToken.md.value) {
+                        names(title, subtitle: subtitle)
+                        Spacer(minLength: SpacingToken.sm.value)
+                        valueText(value)
+                    }
+                    HStack(spacing: 0) {
+                        names(title, subtitle: subtitle, value: value)
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                names(title, subtitle: subtitle, value: value)
+                Spacer(minLength: SpacingToken.sm.value)
             }
             if disclosure {
                 Image(systemName: "chevron.forward").font(.callout).accessibilityHidden(true)
@@ -600,6 +613,22 @@ struct PageMenuView: View {
         .padding(.horizontal, SpacingToken.md.value)
         .padding(.vertical, rowPadding)
         .frame(minHeight: SpacingToken.rowHeight.value)
+    }
+
+    /// The row's name, with a count (a system menu's subtitle: beside the name, a long Turkish name was
+    /// cut short) or the value under it.
+    private func names(_ title: LocalizedStringKey, subtitle: String?, value: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.body).lineLimit(titleLines).minimumScaleFactor(0.8)
+            if let subtitle {
+                Text(verbatim: subtitle).font(.caption2).opacity(0.6).lineLimit(1)
+            }
+            if let value { valueText(value) }
+        }
+    }
+
+    private func valueText(_ value: String) -> some View {
+        Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
     }
 
     private var divider: some View {

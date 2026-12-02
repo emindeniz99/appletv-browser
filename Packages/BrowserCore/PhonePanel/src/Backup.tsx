@@ -23,7 +23,7 @@ export const SECTION_NAMES: Record<SectionId, Key> = {
 const PART_NAMES: Record<string, Key> = {
   settings: 'partSettings', favorites: 'partFavorites', bookmarks: 'partBookmarks', savedPages: 'partSaved',
   zooms: 'partZooms',
-  preferences: 'partPreferences', blockingOff: 'partBlockingOff', cookieBannersOff: 'partCookieBannersOff',
+  preferences: 'partPreferences', blockingOff: 'partBlockingOff', cookieBannersOff: 'libKindBannersOff',
   trackingKept: 'partTrackingKept', on: 'partOn', off: 'partOff', userscripts: 'partUserscripts',
   extensions: 'partExtensions', siteRules: 'partSiteRules', tabs: 'partTabs', pages: 'partPages',
   positions: 'partPositions', subtitleDelays: 'partSubtitleDelays', rules: 'partRules', customLists: 'partCustomLists',
@@ -108,7 +108,7 @@ export function BackupSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () 
         <FileReady name={making.name} data={making.data} type="application/json" id="backupStatus" saveId="backupSave"
           title={`${t('backupReady')} · ${formatBytes(making.bytes)}`} onClose={closeBackup}>
           {making.left.addOns.length > 0 && <span className="small warn-text">{t('backupLeftAddOns', making.left.addOns.join(', '))}</span>}
-          {making.left.history > 0 && <span className="small warn-text">{t('backupLeftHistory', String(making.left.history))}</span>}
+          {making.left.history > 0 && <span className="small warn-text">{t('backupLeftHistory', making.left.history)}</span>}
         </FileReady>
       )}
     </Sheet>
@@ -128,7 +128,7 @@ export function effectLines(report: Counts, done = false): string[] {
     ['needsReinstall', 'restoreReinstall'], ['invalid', 'restoreSkipsInvalid'], ['full', 'restoreSkipsFull'],
     ['digest', 'restoreSkipsDigest'], ['unknown', 'restoreSkipsUnknown'],
   ];
-  const out = lines.filter(([field]) => (report[field] ?? 0) > 0).map(([field, key]) => t(key, String(report[field])));
+  const out = lines.filter(([field]) => (report[field] ?? 0) > 0).map(([field, key]) => t(key, report[field]));
   return out.length ? out : [t('restoreNoChange')];
 }
 

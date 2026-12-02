@@ -325,7 +325,7 @@ struct StartPageView: View {
     /// Select opens the page and marks it read, so it leaves the shelf; holding Select offers Mark
     /// as Read and Remove, which VoiceOver and the phone get as actions.
     private var savedForLaterShelf: some View {
-        shelf("Save for Later") {
+        shelf(SavedPagesWords.title) {
             LazyVGrid(
                 columns: StartPageGrid.columns(.textCell, typeSize), alignment: .leading,
                 spacing: StartPageGrid.gutter

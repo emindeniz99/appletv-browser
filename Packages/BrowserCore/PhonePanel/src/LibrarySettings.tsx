@@ -113,7 +113,7 @@ function EnginesRow({ engines, openDetail }: { engines: Engines; openDetail: (de
     <Button className="item glass lib-root set-engines" id="setEngines" onPress={() => openDetail(ENGINES)}>
       <span className="main">
         <span className="ellipsis">{t('setEngines')}</span>
-        <span className="small muted ellipsis">{[current?.name, t('setEngineCount', String(engines.list.length))].filter(Boolean).join(' · ')}</span>
+        <span className="small muted ellipsis">{[current?.name, t('setEngineCount', engines.list.length)].filter(Boolean).join(' · ')}</span>
       </span>
       <ChevronRight aria-hidden className="faint" />
     </Button>
