@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Back. Opaque and full-bleed: E's near-black, lighter again toward the edges, so the tile's edge shows on a black screen. -->
+  <defs>
+    <radialGradient id="room" cx="0.5" cy="0.46" r="0.75"><stop offset="0" stop-color="#3A3A3C"/><stop offset="0.55" stop-color="#1C1C1E"/><stop offset="1" stop-color="#38383B"/></radialGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#room)"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Dial. A silver bezel with a bevel, as in E, around a blue face, accent-sky-dark at the top to accent-ocean-dark and accent-ocean, deeper at the rim; a soft shadow below it. -->
+  <defs>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+    <radialGradient id="face" cx="0.5" cy="0.3" r="0.75"><stop offset="0" stop-color="#64D2FF"/><stop offset="0.45" stop-color="#0A85FF"/><stop offset="0.85" stop-color="#0066D6"/><stop offset="1" stop-color="#004C9E"/></radialGradient>
+    <linearGradient id="metal" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="#C7C7CC"/><stop offset="1" stop-color="#48484A"/></linearGradient>
+    <linearGradient id="bevel" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#48484A" stop-opacity="0.7"/><stop offset="0.5" stop-color="#48484A" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.9"/></linearGradient>
+  </defs>
+  <circle cx="640" cy="400" r="268" fill="#000000" fill-opacity="0.22" filter="url(#lift)"/>
+  <path d="M 372.0 384.0 a 268.0 268.0 0 1 0 536.0 0 a 268.0 268.0 0 1 0 -536.0 0 Z M 404.0 384.0 a 236.0 236.0 0 1 0 472.0 0 a 236.0 236.0 0 1 0 -472.0 0 Z" fill="url(#metal)" fill-rule="evenodd"/>
+  <circle cx="640" cy="384" r="242" fill="none" stroke="url(#bevel)" stroke-width="8"/>
+  <circle cx="640" cy="384" r="236" fill="url(#face)"/>
+  <circle cx="640" cy="384" r="233" fill="none" stroke="#003F84" stroke-opacity="0.6" stroke-width="6"/>
+</svg>

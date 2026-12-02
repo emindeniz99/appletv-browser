@@ -36,6 +36,10 @@ before they are built. Neither is the product.
 - [`2026-12-01-name-and-icon-round3.md`](2026-12-01-name-and-icon-round3.md):
   round 3, six compass dials in two groups (own look, Safari-near), three
   of them finished, with large previews.
+- [`2026-12-02-name-and-icon-round4.md`](2026-12-02-name-and-icon-round4.md):
+  round 4, round 3's Ocean changed one part at a time, three finished on a
+  scale of closeness to Safari, and all of them on the simulator's home
+  screen beside the current icon.
 
 ## Phone remote, 2026-11-08
 

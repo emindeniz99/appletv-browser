@@ -1,0 +1,636 @@
+{
+  "preview": {
+    "size": [
+      1280,
+      768
+    ],
+    "only": [
+      "closest",
+      "cousin",
+      "own"
+    ]
+  },
+  "sheets": [
+    {
+      "file": "variations.png",
+      "title": "E, Ocean, one part at a time, 2026-12-02",
+      "rows": [
+        {
+          "title": "Needle angle",
+          "line": "Safari's needle points to 45 degrees, red to the upper right",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-20",
+              "20 degrees",
+              "North-north-east, 25 off Safari's",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-340",
+              "-20 degrees",
+              "North-north-west",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-320",
+              "-40 degrees",
+              "North-west, Safari's mirror less 5",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-300",
+              "-60 degrees",
+              "West-north-west",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Needle shape",
+          "line": "Upright, as in E, so only the shape changes",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-slim",
+              "Slim",
+              "Narrower, two facets",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-broad",
+              "Broad",
+              "Wider, two facets",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-flat",
+              "Flat",
+              "One colour a half",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "needle-nohub",
+              "No hub",
+              "The halves meet bare",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Tile",
+          "line": "Judge each on the small Dark and Light screens",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "tile-rim",
+              "Lighter rim",
+              "E's black, lighter at the edges",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "tile-graphite",
+              "Graphite",
+              "A lighter grey",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "tile-navy",
+              "Navy",
+              "A deep navy gradient",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "tile-blue-white",
+              "Blue, white dial",
+              "The current icon's tile; Safari reversed",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "tile-blue-frosted",
+              "Blue, frosted dial",
+              "The current icon's tile, a glass face",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle"
+              ]
+            ],
+            [
+              "tile-light",
+              "Light",
+              "Safari's own tile colour",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Bezel",
+          "line": "The ring around the face",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "bezel-glass",
+              "White glass",
+              "A thin white ring",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "bezel-none",
+              "None",
+              "The face fills the dial",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "bezel-graphite",
+              "Graphite",
+              "A dark metal ring",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "bezel-brass",
+              "Brass",
+              "Round 3's C, for comparison",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Face",
+          "line": "The blue's direction and depth",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "face-flat",
+              "Flat",
+              "Nearly one blue",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "face-deep",
+              "Deep",
+              "Darker at the rim",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "face-side",
+              "From the left",
+              "Lit from the upper left",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "face-linear",
+              "Top to bottom",
+              "A plain linear gradient",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Ticks and glass",
+          "line": "How busy the ring is, and the highlight",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "ticks-winds",
+              "Eight winds",
+              "No 5-degree ticks",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "ticks-cardinals",
+              "Cardinals",
+              "Four ticks only",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "ticks-ring",
+              "Inner ring",
+              "A faint ring inside the ticks",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "glass-none",
+              "No highlight",
+              "The glass layer left out",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "Size and place",
+          "line": "The dial in the 5:3 tile; 280 is the largest the safe margin allows",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "size-small",
+              "Smaller",
+              "Radius 220",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "size-large",
+              "Largest",
+              "Radius 280",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "place-left",
+              "Left",
+              "Off-centre, the right side empty",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "place-low",
+              "Low",
+              "Sitting lower, a little sky above",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        },
+        {
+          "title": "A TV touch",
+          "line": "The Siri Remote's clickpad, generic: four dots and a centre button",
+          "concepts": [
+            [
+              "../2026-12-01-name-and-icon-round3/e-ocean",
+              "E, Ocean",
+              "Round 3, as drawn",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "dots-cardinals",
+              "Dots",
+              "Four dots for the cardinals",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "dots-button",
+              "Dots and button",
+              "With a select ring round the hub",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "dots-bezel",
+              "Dots on the bezel",
+              "The ring keeps its ticks",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "dots-pad",
+              "A pad inside",
+              "Dots around a select ring, inside the ticks",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "file": "contact-sheet.png",
+      "title": "Three finished, from closest to Safari to most its own",
+      "columns": 5,
+      "concepts": [
+        [
+          "current",
+          "Current",
+          "The globe and arrow today",
+          [
+            "../../../Browser/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Back.imagestacklayer/Content.imageset/back@2x.png",
+            "../../../Browser/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Middle.imagestacklayer/Content.imageset/middle@2x.png",
+            "../../../Browser/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/front@2x.png"
+          ]
+        ],
+        [
+          "../2026-12-01-name-and-icon-round3/e-ocean",
+          "E, Ocean",
+          "Round 3, as drawn",
+          [
+            "back",
+            "dial",
+            "ticks",
+            "needle",
+            "glass"
+          ]
+        ],
+        [
+          "closest",
+          "Closest",
+          "On navy, the needle north-west",
+          [
+            "back",
+            "dial",
+            "ticks",
+            "needle",
+            "glass"
+          ]
+        ],
+        [
+          "cousin",
+          "Cousin",
+          "Glass ring, the remote's pad",
+          [
+            "back",
+            "dial",
+            "ticks",
+            "needle",
+            "glass"
+          ]
+        ],
+        [
+          "own",
+          "Own",
+          "Reversed, on today's blue",
+          [
+            "back",
+            "dial",
+            "ticks",
+            "needle",
+            "glass"
+          ]
+        ]
+      ]
+    }
+  ]
+}
