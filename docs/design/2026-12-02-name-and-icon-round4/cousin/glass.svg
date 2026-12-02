@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Glass. A highlight over the face's upper half, white at 22% fading to nothing, clipped to the face; its own layer, so it slides over the needle when the icon tilts. -->
+  <defs>
+    <clipPath id="face"><circle cx="640" cy="384" r="256"/></clipPath>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/><stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="640" cy="256.0" rx="230.4" ry="143.4" fill="url(#shine)" clip-path="url(#face)"/>
+</svg>

@@ -3,6 +3,9 @@
 Status: a proposal for the owner. Nothing in the app or the repository is
 renamed or redrawn. Pick an icon, or ask for another round.
 
+Round 4, E studied one part at a time and tried on the simulator's home
+screen: [`2026-12-02-name-and-icon-round4.md`](2026-12-02-name-and-icon-round4.md).
+
 After [round 2](2026-12-01-name-and-icon-round2.md) the owner wrote: "let
 it be close to Safari, we are not putting it in the App Store anyway. Think
 more, let's make a beautiful design." So this round draws real compass dials,

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Dial. No bezel; the face fills the dial, around a blue face, accent-sky-dark at the top to accent-ocean-dark and accent-ocean, deeper at the rim; a soft shadow below it. -->
+  <defs>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+    <radialGradient id="face" cx="0.5" cy="0.3" r="0.75"><stop offset="0" stop-color="#64D2FF"/><stop offset="0.45" stop-color="#0A85FF"/><stop offset="0.85" stop-color="#0066D6"/><stop offset="1" stop-color="#004C9E"/></radialGradient>
+  </defs>
+  <circle cx="640" cy="400" r="268" fill="#000000" fill-opacity="0.5" filter="url(#lift)"/>
+  <circle cx="640" cy="384" r="268" fill="url(#face)"/>
+  <circle cx="640" cy="384" r="265" fill="none" stroke="#003F84" stroke-opacity="0.6" stroke-width="6"/>
+</svg>

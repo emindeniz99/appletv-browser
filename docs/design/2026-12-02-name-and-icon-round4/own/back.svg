@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Back. Opaque and full-bleed: the current icon's gradient, indigo to blue to cyan, corner to corner, with its soft glow. -->
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="1280" y2="768" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E1B4B"/><stop offset="0.55" stop-color="#1D4ED8"/><stop offset="1" stop-color="#06B6D4"/></linearGradient>
+    <radialGradient id="glow" cx="640.0" cy="384.0" r="496" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#room)"/>
+  <rect width="1280" height="768" fill="url(#glow)"/>
+</svg>
