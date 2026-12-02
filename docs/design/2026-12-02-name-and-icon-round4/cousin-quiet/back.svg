@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="768" viewBox="0 0 1280 768">
+  <!-- Back. Opaque and full-bleed: a deep navy, shades of accent-ocean, lighter behind the dial. -->
+  <defs>
+    <radialGradient id="room" cx="0.5" cy="0.46" r="0.75"><stop offset="0" stop-color="#24498F"/><stop offset="0.55" stop-color="#112A5E"/><stop offset="1" stop-color="#081733"/></radialGradient>
+  </defs>
+  <rect width="1280" height="768" fill="url(#room)"/>
+</svg>

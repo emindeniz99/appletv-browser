@@ -114,7 +114,8 @@ OCEAN_PARTS = {
     "hub": True,
     "r": 268,             # the dial's outer radius; 280 is the most the 104 px margin allows
     "cx": 640, "cy": 384,
-    "dots": None,         # the remote's four dots: None, cardinals, button, bezel
+    "dots": None,         # the remote's four dots: None, cardinals, button, bezel, pad, ring
+    "dot_r": 9,           # a ring dot's radius, for dots "ring"
 }
 
 TILE_NOTES = {
@@ -233,24 +234,27 @@ def ticks_layer(p):
     words = {"five": "a tick every 5 degrees, the eight winds longer, the cardinals longest",
              "winds": "the eight winds only, the cardinals longer", "cardinals": "the four cardinals only"}[p["ticks"]]
     dots, out, defs = p["dots"], [], []
-    if dots in ("cardinals", "button"):
+    if dots in ("cardinals", "button", "ring"):
         out.append(ticks(cx, cy, r, sets, skip=(0, 90, 180, 270)))
-        words += "; the remote's four dots in place of the cardinal ticks, north in coral"
+        if dots != "ring":
+            words += "; the remote's four dots in place of the cardinal ticks, north in coral"
     elif dots == "pad":
         out.append(ticks(cx, cy, r, sets[:2]))
     else:
         out.append(ticks(cx, cy, r, sets))
     if dots:
-        at = {"bezel": r_out - BEZEL_WIDTH[p["bezel"]] / 2, "pad": r * 0.6}.get(dots, r - 17 * k)
-        size = {"bezel": 11 * k, "pad": 19 * k}.get(dots, 16 * k)
+        size = {"bezel": 11 * k, "pad": 19 * k, "ring": p["dot_r"] * k}.get(dots, 16 * k)
+        at = {"bezel": r_out - BEZEL_WIDTH[p["bezel"]] / 2, "pad": r * 0.6, "ring": r - size}.get(dots, r - 17 * k)
         for bearing in (0, 90, 180, 270):
             x, y = pt(cx, cy, at, bearing)
-            fill = CORAL if bearing == 0 else (GREY_3 if dots == "bezel" else ink)
+            fill = ink if dots == "ring" else CORAL if bearing == 0 else (GREY_3 if dots == "bezel" else ink)
             out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{size:.1f}" fill="{fill}"/>')
         if dots == "bezel":
             words += "; the remote's four dots on the bezel, north in coral"
         if dots == "pad":
             words += "; the remote's four dots inside the ring, around a select button, north in coral"
+        if dots == "ring":
+            words += f"; the remote's four marks as dots on the ring in place of the cardinal ticks, all {'white' if ink == WHITE else 'blue'}, {p['dot_r']} px across the radius"
     if dots in ("button", "pad"):
         out.append(f'<circle cx="{cx}" cy="{cy}" r="{70 * k:.1f}" fill="{WHITE}" fill-opacity="0.08" stroke="{ink}" stroke-opacity="0.4" stroke-width="{5 * k:.1f}"/>')
         words += "; a ring for the select button round the hub"
@@ -323,7 +327,10 @@ def build(p):
     return layers
 
 
-# Each row varies one part of E, Ocean; E is every row's first cell. (id, title, line, changes)
+COUSIN = {"tile": "navy", "bezel": "glass", "angle": -30, "dots": "pad"}
+
+# Each row varies one part of E, Ocean; E is every row's first cell unless a row names another.
+# (title, line, [(id, title, line, changes)], first cell)
 ROWS = [
     ("Needle angle", "Safari's needle points to 45 degrees, red to the upper right", [
         ("needle-20", "20 degrees", "North-north-east, 25 off Safari's", {"angle": 20}),
@@ -377,12 +384,19 @@ ROWS = [
         ("dots-bezel", "Dots on the bezel", "The ring keeps its ticks", {"dots": "bezel"}),
         ("dots-pad", "A pad inside", "Dots around a select ring, inside the ticks", {"dots": "pad"}),
     ]),
+    ("Cousin, quiet: dot size", "The remote's marks on the ring, all white; Cousin first, for comparison", [
+        ("quiet-6", "Small dots", "Radius 6, about a tick's width", {**COUSIN, "dots": "ring", "dot_r": 6}),
+        ("quiet-9", "Medium dots", "Radius 9", {**COUSIN, "dots": "ring", "dot_r": 9}),
+        ("quiet-12", "Large dots", "Radius 12, a tick's length", {**COUSIN, "dots": "ring", "dot_r": 12}),
+    ], "cousin"),
 ]
 
 # The finished icons, on a scale of closeness to Safari. (id, title, line, changes)
 FINISHED = [
-    ("closest", "Closest", "On navy, the needle north-west", {"tile": "navy", "angle": -40}),
-    ("cousin", "Cousin", "Glass ring, the remote's pad", {"tile": "navy", "bezel": "glass", "angle": -30, "dots": "pad"}),
+    ("closest", "Closest", "Navy, needle north-west", {"tile": "navy", "angle": -40}),
+    ("closest-glass", "Closest, glass", "The same, a glass ring", {"tile": "navy", "angle": -40, "bezel": "glass"}),
+    ("cousin-quiet", "Cousin, quiet", "Four dots on the ring", {**COUSIN, "dots": "ring", "dot_r": 12}),
+    ("cousin", "Cousin", "The remote's pad inside", COUSIN),
     ("own", "Own", "Reversed, on today's blue", {"tile": "blue", "face": "white", "south": "navy", "bezel": "glass",
                                                             "angle": -30, "dots": "pad"}),
 ]
@@ -396,7 +410,7 @@ CURRENT = ["current", "Current", "The globe and arrow today",
 
 def main():
     icons = []
-    for _, _, cells in ROWS:
+    for _, _, cells, *_ in ROWS:
         icons += [(cid, {**OCEAN_PARTS, **changes}) for cid, _, _, changes in cells]
     icons += [(cid, {**OCEAN_PARTS, **changes}) for cid, _, _, changes in FINISHED]
     names = {}
@@ -410,14 +424,16 @@ def main():
             with open(os.path.join(HERE, cid, f"{name}.svg"), "w", encoding="utf-8") as f:
                 f.write(text)
         names[cid] = [name for name, _ in layers]
-    rows = [{"title": t, "line": line, "concepts": [E_OCEAN] + [[cid, ct, cl, names[cid]] for cid, ct, cl, _ in cells]}
-            for t, line, cells in ROWS]
-    finished = [CURRENT, E_OCEAN] + [[cid, ct, cl, names[cid]] for cid, ct, cl, _ in FINISHED]
+    done = {cid: [cid, ct, cl, names[cid]] for cid, ct, cl, _ in FINISHED}
+    rows = [{"title": t, "line": line,
+             "concepts": [done[first[0]] if first else E_OCEAN] + [[cid, ct, cl, names[cid]] for cid, ct, cl, _ in cells]}
+            for t, line, cells, *first in ROWS]
+    finished = [CURRENT] + list(done.values())
     spec = {
         "preview": {"size": [1280, 768], "only": [cid for cid, *_ in FINISHED]},
         "sheets": [
             {"file": "variations.png", "title": "E, Ocean, one part at a time, 2026-12-02", "rows": rows},
-            {"file": "contact-sheet.png", "title": "Three finished, from closest to Safari to most its own", "columns": 5,
+            {"file": "contact-sheet.png", "title": "Five finished, from closest to Safari to most its own", "columns": 6,
              "concepts": finished},
         ],
     }

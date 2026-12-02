@@ -6,6 +6,8 @@
     ],
     "only": [
       "closest",
+      "closest-glass",
+      "cousin-quiet",
       "cousin",
       "own"
     ]
@@ -564,13 +566,67 @@
               ]
             ]
           ]
+        },
+        {
+          "title": "Cousin, quiet: dot size",
+          "line": "The remote's marks on the ring, all white; Cousin first, for comparison",
+          "concepts": [
+            [
+              "cousin",
+              "Cousin",
+              "The remote's pad inside",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "quiet-6",
+              "Small dots",
+              "Radius 6, about a tick's width",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "quiet-9",
+              "Medium dots",
+              "Radius 9",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ],
+            [
+              "quiet-12",
+              "Large dots",
+              "Radius 12, a tick's length",
+              [
+                "back",
+                "dial",
+                "ticks",
+                "needle",
+                "glass"
+              ]
+            ]
+          ]
         }
       ]
     },
     {
       "file": "contact-sheet.png",
-      "title": "Three finished, from closest to Safari to most its own",
-      "columns": 5,
+      "title": "Five finished, from closest to Safari to most its own",
+      "columns": 6,
       "concepts": [
         [
           "current",
@@ -583,9 +639,9 @@
           ]
         ],
         [
-          "../2026-12-01-name-and-icon-round3/e-ocean",
-          "E, Ocean",
-          "Round 3, as drawn",
+          "closest",
+          "Closest",
+          "Navy, needle north-west",
           [
             "back",
             "dial",
@@ -595,9 +651,21 @@
           ]
         ],
         [
-          "closest",
-          "Closest",
-          "On navy, the needle north-west",
+          "closest-glass",
+          "Closest, glass",
+          "The same, a glass ring",
+          [
+            "back",
+            "dial",
+            "ticks",
+            "needle",
+            "glass"
+          ]
+        ],
+        [
+          "cousin-quiet",
+          "Cousin, quiet",
+          "Four dots on the ring",
           [
             "back",
             "dial",
@@ -609,7 +677,7 @@
         [
           "cousin",
           "Cousin",
-          "Glass ring, the remote's pad",
+          "The remote's pad inside",
           [
             "back",
             "dial",
