@@ -96,13 +96,7 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Running (2026-12-02):
-
-- **The localization clean-up** (`feat/l10n-cleanup`): the page menu's
-  label-and-value rows and the toolbar's Private label, which seven
-  languages bent their words to fit; plural forms for counts; a width check
-  in the lint; the English strings the translators found unclear. The list
-  is [`research/2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md).
+Nothing is running (2026-12-02).
 
 Merged on 2026-12-01 and 2026-12-02, each through the gate:
 
@@ -121,6 +115,16 @@ Merged on 2026-12-01 and 2026-12-02, each through the gate:
   show their source, so the bug stays open. Device checklist 26.
 - **Twelve languages** (`21f79b0` the tooling and German, `9c7912c` nine
   more): Next 5.
+- **The localization clean-up** (`4903b9b`,
+  [`research/2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md)):
+  a page menu value goes under its name when both do not fit, the toolbar
+  drops the word Private before it shortens the host, and a tab switch
+  shows the count alone; Pointer Mode has its literal name back in the
+  seven languages that bent it; counts have plural forms; the lint measures
+  24 tight labels in points and fails on one wider than its place. Left on
+  the note: the phone still gets every language's table (it needs a new
+  bundle format and a republished loader), the phone's round keys that
+  wrap, and two count strings.
 - **A second and a third round of names and icons** (`dadbcc3`, `e5245eb`):
   Later, Parked by the owner.
 
@@ -376,7 +380,10 @@ first open of `29ae3bc` or later, which moves the stored settings to format
 next install: 80 (a profile switch silences the old profile) and 26's five
 video checks after the bridge moved. Also the owner's: an icon and a name
 (Later, Parked by the owner), and deleting the old build folder on the
-external drive, which the agent's tools refuse to do.
+external drive, which the agent's tools refuse to do. From the clean-up:
+whether the page menu's names may shrink to 80% before they are cut, which
+DESIGN.md's Long labels rules out and five rows need (DESIGN.md, the page
+menu), and a native speaker's look at four wordings the note lists.
 
 ## Next
 
@@ -559,7 +566,7 @@ Apple TV and pushed before the next starts. Open bugs
    new English string now fails the lint until every language has it. Five
    screens were looked at in each language in the simulator; alerts, the
    profile picker, Reader, the player and the phone remote on an iPhone
-   were not. Left: the clean-up (In progress), the words the app matches on
+   were not. The clean-up merged as `4903b9b`. Left: the words the app matches on
    web pages (skip buttons, bookmark folder names), which are still English
    and Turkish only, and Arabic and Hebrew.
 6. **Design pass.** Review every screen against the tvOS guidelines:
