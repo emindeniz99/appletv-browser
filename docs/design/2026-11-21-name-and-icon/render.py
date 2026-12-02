@@ -19,7 +19,12 @@ folder at the small sizes beside another icon, such as Safari's, into <out.png>:
 must not go into the repository, so give a path outside it. --only draws one concept's
 preview and nothing else, for quick iterations.
 
-The corner radius and the parallax shift are approximations: Apple publishes neither. Needs
+A sheet with "rows" instead draws one titled row per part that changes, each icon at rest and
+small (round 4). A layer named "<path>.png" is read from that path, relative to the folder, so a
+sheet can show the app's current icon in place.
+
+The parallax shift is an approximation, and so was the corner radius until round 4 measured it
+on the simulator: Apple publishes neither. Needs
 Google Chrome in /Applications (or CHROME=<path>); writes only into the folder, the --compare
 output and a temporary folder of its own. When pngquant and oxipng are on PATH (Homebrew has
 both) it shrinks each PNG with them, so the committed pictures stay small.
@@ -31,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -45,7 +51,16 @@ ROUND_1 = {
         ],
     }],
 }
-RADIUS = 0.1  # of the icon's height; tvOS masks the corners, the value is not published
+# Of the icon's height. Apple does not publish it; rounds 1 to 3 guessed 0.1. Measured on the tvOS
+# 27.2 simulator's home screen on 2026-12-02 (round 4): about 0.18, at rest and focused.
+RADIUS = 0.18
+
+
+def layer_url(base, cid, name):
+    """A layer's file: <id>/<name>.svg, or a PNG path relative to the folder (the current icon's layers)."""
+    if name.endswith(".png"):
+        return "file://" + urllib.parse.quote(os.path.normpath(os.path.join(base, name)))
+    return f"file://{base}/{cid}/{name}.svg"
 
 
 def layers(base, concept, w, h, shift=0.0):
@@ -54,11 +69,10 @@ def layers(base, concept, w, h, shift=0.0):
     concept is [id, title, line] or [id, title, line, [layer names]]; three layers by default.
     The back moves against the tilt, the middle layers spread from still to the front's full move."""
     cid, names = concept[0], concept[3] if len(concept) > 3 else ["back", "middle", "front"]
-    url = f"file://{base}/{cid}"
     steps = len(names) - 1
     moves = [-0.6 * shift] + ([shift] if steps == 1 else [shift * i / (steps - 1) for i in range(steps)])
     return "".join(
-        f'<img src="{url}/{name}.svg" style="position:absolute;left:0;top:0;width:{w}px;height:{h}px;'
+        f'<img src="{layer_url(base, cid, name)}" style="position:absolute;left:0;top:0;width:{w}px;height:{h}px;'
         f'transform:translate({move * w:.1f}px,{-0.4 * move * h:.1f}px) scale({1 + abs(move) * 1.6:.3f})">'
         for name, move in zip(names, moves)
     )
@@ -121,10 +135,10 @@ ROW = 960  # one row of columns, title excluded
 
 def column(base, concept, width):
     _, title, line = concept[:3]
-    focused = min(460, width - 40)
+    focused, rest = min(460, width - 40), min(400, width - 40)  # five columns are 368 px wide
     return (
         f'<div style="width:{width}px;display:flex;flex-direction:column;align-items:center">'
-        f'{icon(base, concept, 400, 240)}'
+        f'{icon(base, concept, rest, rest * 0.6)}'
         f'<div style="margin-top:22px;font-size:34px;font-weight:600">{title}</div>'
         f'<div style="margin-top:6px;font-size:24px;color:rgba(235,235,245,.6);text-align:center">{line}</div>'
         f'<div style="margin-top:56px">{icon(base, concept, focused, focused * 0.6, shift=0.025, shadow=True)}</div>'
@@ -157,6 +171,33 @@ def contact_sheet(base, sheet):
     return page(body, 1920, height, "#1C1C1E"), height
 
 
+def rows_sheet(base, sheet):
+    """One titled row per part that changes, up to seven cells a row: each icon at rest, its title and
+    line, and small on Dark and Light. For reading variations side by side, not for focus."""
+    cell, bands, height = 250, [], 120
+    for row in sheet["rows"]:
+        cells = "".join(
+            f'<div style="width:{cell}px;display:flex;flex-direction:column;align-items:center">'
+            f'{icon(base, c, cell, cell * 0.6)}'
+            f'<div style="margin-top:12px;font-size:22px;font-weight:600;text-align:center">{c[1]}</div>'
+            f'<div style="margin-top:4px;height:44px;font-size:18px;line-height:22px;color:rgba(235,235,245,.6);text-align:center">{c[2]}</div>'
+            '<div style="margin-top:8px;display:flex;gap:10px">'
+            f'<div style="padding:12px;background:#0B0B0D;border-radius:8px">{icon(base, c, 90, 54)}</div>'
+            f'<div style="padding:12px;background:#E5E5EA;border-radius:8px">{icon(base, c, 90, 54)}</div>'
+            "</div></div>"
+            for c in row["concepts"]
+        )
+        fill = f'<div style="width:{cell}px"></div>' * (7 - len(row["concepts"]))
+        bands.append(
+            f'<div style="padding:34px 40px 0;font-size:28px;font-weight:600">{row["title"]}'
+            f'<span style="margin-left:18px;font-size:22px;font-weight:400;color:rgba(235,235,245,.6)">{row["line"]}</span></div>'
+            f'<div style="display:flex;justify-content:space-between;padding:18px 40px 0">{cells}{fill}</div>'
+        )
+        height += 418
+    body = f'<div style="padding:56px 40px 0;font-size:40px;font-weight:600">{sheet["title"]}</div>{"".join(bands)}'
+    return page(body, 1920, height, "#1C1C1E"), height
+
+
 def comparison(base, concepts, other):
     """Every concept beside another icon at the small sizes, on dark and on light."""
     cells = [("Other", picture(other, 120, 72), picture(other, 60, 36))]
@@ -178,7 +219,7 @@ def main(argv):
         sys.exit(f"Chrome not found at {CHROME}; set CHROME=<path>")
     base = os.path.abspath(argv[0]) if argv and not argv[0].startswith("--") else HERE
     spec = ROUND_1 if base == HERE else json.load(open(os.path.join(base, "concepts.json"), encoding="utf-8"))
-    concepts = [c for sheet in spec["sheets"] for g in sheet.get("groups") or [sheet] for c in g["concepts"]]
+    concepts = [c for sheet in spec["sheets"] for g in sheet.get("groups") or sheet.get("rows") or [sheet] for c in g["concepts"]]
     pw, ph = spec.get("preview", {}).get("size", [800, 480])
     previewed = spec.get("preview", {}).get("only", [c[0] for c in concepts])
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
@@ -195,7 +236,7 @@ def main(argv):
         if only:
             return
         for sheet in spec["sheets"]:
-            html, height = contact_sheet(base, sheet)
+            html, height = rows_sheet(base, sheet) if "rows" in sheet else contact_sheet(base, sheet)
             shoot(html, os.path.join(base, sheet["file"]), 1920, height, tmp)
 
 
