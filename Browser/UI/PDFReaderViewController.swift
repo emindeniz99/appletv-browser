@@ -138,6 +138,8 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         }
         Task { [weak self] in
             let rules = await PDFViewerRules.list()
+            // A web view made before the last profile's GPU process ended would share its cache.
+            await WebKitProcesses.ended()
             self?.makeEngine(rules: rules)
         }
     }
@@ -164,7 +166,7 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
     private func makeEngine(rules: WebKitContentRuleList?) {
         guard !isFinished else { return }
         guard WebKitRuntime.canServeSchemes, let configurationClass = WebKitRuntime.configuration,
-            let webViewClass = WebKitRuntime.webView,
+            WebKitRuntime.canMakeWebViews,
             let store = WebKitRuntime.websiteDataStore?.nonPersistentDataStore?()
         else { return fail(.unreadable, detail: "this WebKit cannot host the reader's page") }
         let configuration = configurationClass.init()
@@ -178,7 +180,10 @@ final class PDFReaderViewController: UIViewController, WebKitNavigationDelegate 
         let controller = configuration.userContentController
         if let rules, let lists = (controller as AnyObject) as? WebKitUserContentRuleLists { lists.add(rules) }
         controller.add(messages, name: PDFViewer.handlerName)
-        let engine = webViewClass.init(frame: surface.bounds, configuration: configuration)
+        guard
+            let engine = WebKitRuntime.makeWebView(
+                frame: surface.bounds, configuration: configuration, for: "the PDF reader")
+        else { return fail(.unreadable, detail: "no web view") }
         engine.navigationDelegate = self
         if TestMode.inspectable { engine.setInspectable?(true) }
         guard let engineView = engine as? UIView else { return fail(.unreadable, detail: "no web view") }

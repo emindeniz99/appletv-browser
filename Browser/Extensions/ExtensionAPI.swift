@@ -547,6 +547,8 @@ extension ExtensionHost {
     static func startBackgroundsAfterLaunch() {
         Task {
             try? await Task.sleep(for: .seconds(8))
+            // After a switch, never before the last profile's GPU process has ended (`WebKitProcesses`).
+            await WebKitProcesses.ended()
             let library = ExtensionLibrary.shared
             for record in library.extensions where record.isEnabled {
                 guard let loaded = library.load(record.id), loaded.manifest.background != .none,

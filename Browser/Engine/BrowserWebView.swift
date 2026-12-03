@@ -171,7 +171,7 @@ final class BrowserWebView: UIView {
     /// private page never falls back to the persistent one); and for a normal view, when the
     /// profile has no store of its own (Guest, or a WebKit that cannot keep profiles apart).
     init?(userAgent: String?, baseScripts: @escaping (String) -> BaseScripts, isPrivate: Bool) {
-        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
+        guard let configurationClass = WebKitRuntime.configuration, WebKitRuntime.canMakeWebViews,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
         let configuration = configurationClass.init()
@@ -272,8 +272,10 @@ final class BrowserWebView: UIView {
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
 
-        let engine = webViewClass.init(frame: .zero, configuration: configuration)
-        guard let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
+        guard
+            let engine = WebKitRuntime.makeWebView(
+                frame: .zero, configuration: configuration, for: isPrivate ? "a private tab" : "a tab"),
+            let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
         else { return nil }
         self.isPrivate = isPrivate
         self.engine = engine

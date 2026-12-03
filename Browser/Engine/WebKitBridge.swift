@@ -221,6 +221,12 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewClose.self, isRequired: false,
             feature: "ending a closed tab's page at once (it ends when its web view is released)"),
+        .init(
+            className: "WKProcessPool", proto: WebKitProcessPoolProcesses.self, isRequired: false,
+            feature: "a new GPU process for the next profile (the old one's shaders stay until it ends)"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitConfigurationProcessPool.self, isRequired: false,
+            feature: "a new GPU process for the next profile (the old one's shaders stay until it ends)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -269,8 +275,26 @@ enum WebKitRuntime {
         passes(name, proto) ? NSClassFromString(name) : nil
     }
 
-    static var webView: WebKitWebView.Type? {
+    /// Private: every web view is made by `makeWebView`, which checks that WebKit's processes of
+    /// the profile left last have ended (`WebKitProcesses`).
+    private static var webView: WebKitWebView.Type? {
         webKitClass("WKWebView", adopting: WebKitWebView.self) as? WebKitWebView.Type
+    }
+
+    /// Whether this WebKit can make a web view at all.
+    static var canMakeWebViews: Bool { webView != nil }
+
+    /// A new web view, for `owner` ("a tab", "an extension's background page"). The one place
+    /// the app makes them: one made while the last profile's GPU process is still ending would
+    /// share its shader cache, which `WebKitProcesses.willMakeWebView` logs and limits.
+    static func makeWebView(frame: CGRect, configuration: WebKitWebViewConfiguration, for owner: String)
+        -> WebKitWebView?
+    {
+        guard let webView else { return nil }
+        WebKitProcesses.willMakeWebView(for: owner)
+        let made = webView.init(frame: frame, configuration: configuration)
+        WebKitProcesses.didMakeWebView(made)
+        return made
     }
 
     static var configuration: WebKitWebViewConfiguration.Type? {
@@ -538,6 +562,18 @@ enum WebKitRuntime {
     /// (`WebKitWebViewClose`).
     static var canClosePages: Bool { isAvailable && passes("WKWebView", WebKitWebViewClose.self) }
 
+    /// The process pool `webView` runs in, when WebKit can end its web content processes and say
+    /// which GPU process it uses (`WebKitProcessPoolProcesses`). Each configuration the app makes
+    /// has a pool of its own: WebKit's `_sharedProcessPool` is another one, which knew no GPU
+    /// process and ended nothing (lldb on the simulator, 2026-12-03).
+    static func processPool(of webView: WebKitWebView) -> WebKitProcessPoolProcesses? {
+        guard isAvailable, passes("WKWebViewConfiguration", WebKitConfigurationProcessPool.self),
+            passes("WKProcessPool", WebKitProcessPoolProcesses.self),
+            let configuration = (webView.configuration as AnyObject) as? WebKitConfigurationProcessPool
+        else { return nil }
+        return configuration.processPool as? WebKitProcessPoolProcesses
+    }
+
     /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
     /// with. WebKit's saved state is its own format, so a state from another build is dropped.
     static let version: String = {
@@ -690,6 +726,23 @@ enum WebKitRuntime {
 /// before that (`BrowserTab.close`).
 @objc protocol WebKitWebViewClose: NSObjectProtocol {
     @objc(_close) func close()
+}
+
+/// `WKProcessPool`'s private process control (WKProcessPoolPrivate.h in WebKit's open source):
+/// ending the pool's web content processes (cached and prewarmed ones included), and the pid of
+/// the GPU process, 0 while the pool has used none. A profile leave ends them in every pool the
+/// app's web views ran in, so that WebKit's GPU process, whose shader cache every profile shares,
+/// ends too before the next profile makes a web view (`WebKitProcesses`). Without it the GPU
+/// process lives on while any process needs it.
+@objc protocol WebKitProcessPoolProcesses: NSObjectProtocol {
+    @objc(_terminateAllWebContentProcesses) func terminateAllWebContentProcesses()
+    @objc(_gpuProcessIdentifier) var gpuProcessIdentifier: Int32 { get }
+}
+
+/// `WKWebViewConfiguration.processPool` (WKWebViewConfiguration.h): the pool a web view made from
+/// the configuration runs in. Its `configuration` hands back a copy with the same pool.
+@objc protocol WebKitConfigurationProcessPool: NSObjectProtocol {
+    @objc(processPool) var processPool: AnyObject { get }
 }
 
 /// `_WKTextExtractionInteraction`, private WebKit API (_WKTextExtraction.h). Action 0 is
