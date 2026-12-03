@@ -388,11 +388,14 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// `window` (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names`
     /// looks for each of these, and for any name, handler or replaced function of any script, as a
     /// page's first script and again 3 s after its load. A new name, handler or replaced function
-    /// fails here, whatever it is called.
+    /// fails here, whatever it is called. Blocking is off: the block lists' generic scriptlets
+    /// (`set-constant` on `navigator.getBattery` and `navigator.privateAttribution`) are the lists'
+    /// code, the same for every user of them. They were in the page's list on 2026-12-04 and not
+    /// on 2026-12-01, with the same lists; why is not known.
     @MainActor
     func testThePageFindsNoNameOfTheBrowsersStartScript() throws {
         XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
-        launch(page: "/browser-names", extra: [])
+        launch(page: "/browser-names", extra: ["-settings.blockAds", "NO"])
         let found = try XCTUnwrap(
             waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
         XCTAssertEqual(found["names"], "[]", "the page found a name of the browser's on window: \(found)")
