@@ -155,15 +155,20 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     /// link a Guest visit to the owner's profile (docs/bugs/2026-12-01-profile-switch-old-audio.md).
     @MainActor
     func testGuestLeavesNothingBehindAfterASwitch() async throws {
-        let started = Date().addingTimeInterval(-1)
+        // Looked up once the app has run: alone after a fresh install, the test found an old
+        // container before the first launch, and with it an empty log and no tmp/PDFs. Then the
+        // window opens only once the suites are still: cfprefsd writes a suite's file a while
+        // after the app changed it, and in a class run the default profile's keep suite of the
+        // test before was written during Guest's session (2026-12-04).
+        launch(profile: "guest").terminate()
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        waitForStillPreferences(in: container)
+        let started = Date()
         let mark = "guest\(Int.random(in: 100_000...999_999))"
         let pairing = RemotePairing.generate()
         let app = launch(
             profile: "guest", page: "/shader-cache?mark=\(mark)",
             arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
-        // Looked up once the app runs: run alone after a fresh install, the test found an old
-        // container before the first launch, and with it an empty log and no tmp/PDFs.
-        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         guard let cold = expectShader(mark, count: 1, "Guest's first compile"),
             let phone = await connect(pairing)
         else { return }
@@ -449,6 +454,18 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             return file.standardizedFileURL.path.replacingOccurrences(of: root, with: "")
         }
         .sorted()
+    }
+
+    /// Up to 15 s until no file of `Library/Preferences` was written in the last 3 s.
+    @MainActor
+    func waitForStillPreferences(in container: URL) {
+        let folder = container.appending(path: "Library/Preferences")
+        _ = waitFor(seconds: 15) {
+            let newest = self.files(in: folder).compactMap {
+                (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            }.max() ?? .distantPast
+            return Date().timeIntervalSince(newest) > 3
+        }
     }
 
     /// What Guest's session may write without keeping anything of Guest's pages: the device's and
