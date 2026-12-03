@@ -1,6 +1,6 @@
 # The converter's update script writes upstream's tag and version text into a shell script and a Swift file
 
-Status: open
+Status: fixed (62fc4341)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), L4), low. Line

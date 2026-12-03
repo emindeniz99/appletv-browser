@@ -1,6 +1,6 @@
 # The launch-flag lint does not read the packages
 
-Status: open
+Status: fixed (ada81e11)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), L5), low. Nothing

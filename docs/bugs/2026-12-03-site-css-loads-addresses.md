@@ -1,6 +1,6 @@
 # Hand-written site CSS may load addresses, and a paired phone can write it
 
-Status: open
+Status: fixed (3925fa1f)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), L3), low. Read from

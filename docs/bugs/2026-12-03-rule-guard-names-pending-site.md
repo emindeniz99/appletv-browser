@@ -1,6 +1,6 @@
 # The rule guard's question names the site of a load that has not committed
 
-Status: open
+Status: fixed (83ad8f9d)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), L2), low. Read from
