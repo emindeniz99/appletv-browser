@@ -40,6 +40,15 @@ enum WebKitProcesses {
     /// Which leave `ending` belongs to: a second switch soon after a first chains a new wait.
     private static var leaves = 0
 
+    /// The process pools of the web views made since the last leave, held weakly: each
+    /// configuration has a pool of its own, and a pool that is gone took its processes with it.
+    private static var pools: [WeakPool] = []
+
+    private final class WeakPool {
+        weak var pool: WebKitProcessPoolProcesses?
+        init(_ pool: WebKitProcessPoolProcesses) { self.pool = pool }
+    }
+
     /// True from a profile leave until its GPU process has ended (or `gpuExitLimit` passed) and the
     /// folder is gone: a web view made meanwhile would share the old profile's shader cache.
     private(set) static var isEnding = false
@@ -55,12 +64,14 @@ enum WebKitProcesses {
     /// returns; the wait goes on in the background (`ended()`).
     static func beginEnding() {
         ExtensionHost.stopAllBackgrounds()
-        guard let pool = WebKitRuntime.processPool else {
-            Diagnostics.log(
-                .engine, "WebKit cannot end its processes here; its GPU process and shader cache stay until it ends")
-            return
-        }
-        pool.terminateAllWebContentProcesses()
+        let live = pools.compactMap(\.pool)
+        pools = []
+        // No web view since the last leave, or a WebKit that cannot say which pool one ran in
+        // (the bridge's check logs that at launch): nothing of the old profile is known to run.
+        guard !live.isEmpty else { return }
+        // The GPU process is one for the app; a pool that used it knows its pid.
+        let gpu = live.map(\.gpuProcessIdentifier).first { $0 > 0 } ?? 0
+        for pool in live { pool.terminateAllWebContentProcesses() }
         isEnding = true
         leaves += 1
         let leave = leaves
@@ -70,7 +81,7 @@ enum WebKitProcesses {
             await previous?.value
             let outcome = await ProcessExit.wait(
                 limit: gpuExitLimit, interval: .milliseconds(100), clock: ContinuousClock()
-            ) { isRunning(pool.gpuProcessIdentifier) }
+            ) { isRunning(gpu) }
             // Removed in either case. Under a process that still runs this frees the disk but not
             // its memory, and Metal did not mind in the simulator; the log says which it was.
             try? FileManager.default.removeItem(at: shaderCache)
@@ -95,6 +106,14 @@ enum WebKitProcesses {
     /// shader cache is removed; at once when no leave is ending.
     static func ended() async {
         await ending?.value
+    }
+
+    /// Called by `WebKitRuntime.makeWebView` after each web view: its pool is one the next leave
+    /// ends the processes of. Without the bridge part the leave knows no pool and ends nothing.
+    static func didMakeWebView(_ webView: WebKitWebView) {
+        guard let pool = WebKitRuntime.processPool(of: webView) else { return }
+        pools.removeAll { $0.pool == nil || $0.pool === pool }
+        pools.append(WeakPool(pool))
     }
 
     /// Called by `WebKitRuntime.makeWebView` before each web view. One made while the old

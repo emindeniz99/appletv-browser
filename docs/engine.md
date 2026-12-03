@@ -6284,7 +6284,10 @@ setting for the folder and no call that ends the GPU process; the process
 ends by itself once no web content process needs it, and a web content
 process can stay after its page in WebKit's process cache. So the step
 ends every web content process (`_terminateAllWebContentProcesses`, a
-private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`)
+private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`) in
+the pool of every web view made since the last leave: each configuration
+the app makes has a pool of its own, and WebKit's `_sharedProcessPool` is
+yet another, which knew no GPU process and ended nothing
 and goes on; in the background the app waits up to 5 s for the GPU
 process to end (`_gpuProcessIdentifier`), then removes the folder. The
 next profile shows at once, but makes no web view before that: the new
