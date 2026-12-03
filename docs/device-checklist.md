@@ -881,11 +881,13 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Guest before that, open `/shader-cache?mark=tv1` and read the time it
     shows (the first compile); switch, open the same address in the other
     profile, and the time must be about as long again, not a tenth of it.
-    The log reads "WebKit's GPU process ended N ms after the old profile's
-    pages; its shader cache was removed" before "Switched to profile"; write
-    down N, which is how much longer the switch takes. A line "still ran"
-    instead means the TV's WebKit kept its GPU process, and the cache with
-    it.
+    The other profile shows at once; its first page may come a second or
+    two later. The log reads "WebKit's GPU process ended N ms after the old
+    profile's pages; its shader cache was removed" around "Switched to
+    profile"; write down N, which is how long the first page waited. A line
+    "still ran" instead means the TV's WebKit kept its GPU process, and what
+    it compiled in its memory; a line "was made before WebKit's GPU process"
+    is a bug.
 
 ## Results
 

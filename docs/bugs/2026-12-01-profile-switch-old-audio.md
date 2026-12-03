@@ -473,72 +473,77 @@ Ways compared:
 | Leave it, a known limit | no | no | none | the timing link stays within a run and across launches |
 | Remove the folder at each launch | across launches | no | the first WebGL program and WebKit's own shaders compile again once per launch | none: no GPU process runs at launch |
 | Remove the folder at each switch, under the live process | partly (what is written later may come back) | no (measured: still 40 ms) | as above, per switch | unknown what Metal does when its folder goes under it; it did not crash in the simulator |
-| End the web content processes at a switch, wait for the GPU process to end, then remove the folder | yes | yes | the switch waits for the GPU process (1 to 3 s by hand, after the web content process was killed; the built fix not yet measured); every switch starts the next profile with a cold cache | private API (`_terminateAllWebContentProcesses`, `_gpuProcessIdentifier`), checked by the bridge, so a WebKit without them leaves things as before; a web view still alive would lose its process, and at that point the old profile has none |
-| Kill the GPU process from the app | yes | yes | as above | no API for it; a sandbox may refuse the signal; WebKit would treat it as a crash |
+| End the web content processes at a switch; the next profile's first web view waits for the GPU process to end and the folder to go | yes | yes | the next profile shows at once; its first page, its extensions' background pages and the PDF reader wait for the GPU process, beside the cookie restore that already holds them (1 to 3 s by hand, at most 5 s); every switch starts the next profile with a cold cache | private API (`_terminateAllWebContentProcesses`, `_gpuProcessIdentifier`), checked by the bridge, so a WebKit without them leaves things as before; a web view still alive would lose its process, and at that point the old profile has none |
+| The same, but the leave itself waits for the GPU process before the next profile shows | yes | yes | the switch takes 1 to 3 s longer (at most 5 s), with the old profile's browser on screen meanwhile: its pages gone, a start page and its favourites still drawn, the picker already closed | as above |
+| Kill the GPU process from the app | yes | yes | as the two above | no API for it; a sandbox may refuse the signal; WebKit would treat it as a crash |
 | Turn WebGL off for Guest | for Guest's own programs | for Guest's own | WebGL sites break in Guest | leaves the other direction open: a Guest page can still time the owner's programs |
 | A cache per profile | yes | yes | none | not possible: WebKit has no setting for the GPU process's folder, and one GPU process serves every store |
 
-Chosen: the fourth, with the second for a launch; the runner-up is the
-second alone, which costs nothing at a switch but leaves the within-run
-link. Chromium does the like for Incognito (no GPU disk cache for an
-off-the-record profile); WebKit and Safari have nothing per store (read).
+Chosen (coordinator, 2026-12-03): the fourth, with the second for a
+launch. The runner-up is the fifth, the same privacy with a slower
+switch: it was built first, and moved behind the next profile's gate so
+that the old profile's start page does not stay on screen for seconds.
+The cheapest, the second alone, costs nothing at a switch but leaves the
+within-run link (below). Chromium does the like for Incognito (no GPU
+disk cache for an off-the-record profile); WebKit and Safari have
+nothing per store (read).
 
-What the leave does now: its last step (`ProfileLeave.Step.endProcesses`,
-`WebKitProcesses.endForLeave`) stops the extensions' background pages,
-ends every web content process through the shared `WKProcessPool`, waits
-up to 5 s for the GPU process to end (`ProcessExit` in BrowserCore, asking
-`_gpuProcessIdentifier` and `kill(pid, 0)` every 100 ms), then removes
-the folder and logs "WebKit's GPU process ended N ms after the old
-profile's pages; its shader cache was removed". A process that still runs
-after 5 s keeps the folder (removing it under the process frees nothing)
-and the log says so. A launch removes the folder before the first web
-view (`WebKitProcesses.removeShaderCacheAtLaunch`).
+What the leave does now. Its last step (`ProfileLeave.Step.endProcesses`,
+`WebKitProcesses.beginEnding`) stops the extensions' background pages,
+ends every web content process through the shared `WKProcessPool`, and
+goes on: the next profile shows at once. In the background it waits up
+to 5 s for the GPU process to end (`ProcessExit` in BrowserCore, asking
+`_gpuProcessIdentifier` and `kill(pid, 0)` every 100 ms), removes the
+folder and logs "WebKit's GPU process ended N ms after the old profile's
+pages; its shader cache was removed". Meanwhile no web view is made:
 
-The leave also closes any tab a phone opened while it waited, so no page
-of the old profile outlives it.
+- the new browser's engine gate (`isEngineReady`), which already waits
+  for the cookie restore, waits for it too (`WebKitProcesses.ended()`),
+  so the new profile's start page and toolbar show at once and its first
+  page loads once the cache is gone;
+- the extensions' background pages (8 s after a switch) and the PDF
+  reader wait for it as well; an extension's popup or options page does
+  not open while it runs (`isEnding`; a few seconds after a switch);
+- every web view of the app is made by `WebKitRuntime.makeWebView` (the
+  bridge's web view class is private to it, so the compiler holds every
+  later one to it). One made while the end runs is logged as "A web view
+  (…) was made before WebKit's GPU process of the old profile had ended",
+  and the folder is removed at once. `ClosedPagesTests` fails on that
+  line and on a warm compile in the next profile.
 
-#### What the wait costs, and where it could go
+The upper bound: 5 s from the leave. A GPU process that still runs then
+is not waited for further: the folder is removed anyway (removing it
+under a live process frees the disk but not its memory, and Metal did not
+mind in the simulator), the log says "still ran … its folder was
+removed, and what it compiled stays in its memory until it ends", and the
+next profile's pages go on. That much the code can guarantee; it cannot
+end a process WebKit keeps. A launch removes the folder before the first
+web view (`WebKitProcesses.removeShaderCacheAtLaunch`).
 
-Read from the code, not yet seen in the simulator (the runs wait for a
-quieter Mac):
+A switch to a profile that opens locked behind the picker (a deletion of
+the open profile, a restore, iCloud) runs the same leave and the same
+gate, so it ends with the cache removed. A lock does not end WebKit's
+processes, by choice: the locked profile's pages stay behind the picker,
+suspended, and ending their processes would reload every tab after the
+PIN. Nothing runs a page for anyone else until a profile is chosen, and
+choosing another profile is a switch, which removes the cache; the right
+PIN brings back the same person.
 
-- **What is on screen during the wait.** The leave closes the picker in
-  its second step, before the saves, so the picker is gone. The old
-  profile's browser stays on screen with its observations stopped: after
-  its tabs close, a page tab's area is the browser's plain background
-  (`webContainer`, `Theme.neutral`) under the old toolbar or pill as they
-  were, and a start page stays as it was drawn, the old profile's
-  favourites included. That lasts the wait, 1 to 3 s by hand and at most
-  5 s, where before it lasted no time at all. A switch from the phone
-  shows the same.
-- **The wait could come after the new profile is shown.** A new browser
-  already makes no web view until the new profile's cookie restore has
-  run (`isEngineReady`, up to 3 s at a launch and a switch), and the
-  extensions' background pages start 8 s after a switch. So the leave
-  could start the end (stop the background pages, end the web content
-  processes) and go on at once, and the new browser's gate could wait for
-  the GPU process too, beside the cookie restore. The new profile's
-  start page and toolbar would show at once; only its first page would
-  load up to 1 to 3 s later, on the plain background. About fifteen lines
-  (`WebKitProcesses` keeps the task, the gate awaits it). Nothing else
-  makes a web view in those seconds unless a page is already open (the
-  PDF reader, an extension's panel), so the privacy is the same. Not
-  built: it is the owner's call between the two.
-- **What the runner-up costs in privacy.** Removing the folder at launch
-  only, with no wait at a switch: until the app quits, and tvOS can keep
-  it for days, any page in any later profile or in Guest can time
-  whether a WebGL program was compiled since the launch (measured: 28 ms
-  against 1614 ms). A site can plant a program of its own for each
-  visitor in Guest and find it again from the owner's profile, which
-  links the two, and a page can test for the programs of sites that use
-  WebGL (maps, games, some players) to learn that the previous person
-  visited them. Guest's shader source also stays on disk until the next
-  launch. Sites without WebGL leave nothing to find.
+What the runner-up that costs nothing at a switch (the folder removed at
+launch only) would leave open: until the app quits, and tvOS can keep it
+for days, any page in any later profile or in Guest can time whether a
+WebGL program was compiled since the launch (measured: 28 ms against
+1614 ms). A site can plant a program of its own for each visitor in
+Guest and find it again from the owner's profile, which links the two,
+and a page can test for the programs of sites that use WebGL (maps,
+games, some players) to learn that the previous person visited them.
+Guest's shader source also stays on disk until the next launch. Sites
+without WebGL leave nothing to find.
 
 Still open (known limits, [`ROADMAP.md`](../ROADMAP.md#known-limits)):
 within one profile, normal and private tabs share the cache while the
 GPU process lives; and a WebKit without the two private methods, or a GPU
-process that outlives the 5 s, keeps it until it ends.
+process that outlives the 5 s, keeps it in memory until it ends.
 
 ### The rest of the class
 
@@ -568,8 +573,9 @@ cache; and with the test server reading the simulator's Now Playing
 anything of the old page is still published after a switch or a lock.
 
 Runs on this branch (2026-12-03): the Debug build of the app and the UI
-tests for the simulator passed (build-for-testing). Not yet run: the
-three new `ClosedPagesTests`, `ProcessExitTests` and the changed
+tests for the simulator passed (build-for-testing), for the blocking
+version and again for the gated one. Not yet run: the three new
+`ClosedPagesTests`, `ProcessExitTests` and the changed
 `ProfileLeaveTests`; the Mac was overloaded and the runs wait for it. The
 measurements above were taken by hand on main's build, with the test
 server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now Playing
