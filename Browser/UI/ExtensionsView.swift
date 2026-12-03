@@ -108,10 +108,7 @@ struct ExtensionInstallView: View {
                     let entry = manifest.contentScripts[index]
                     VStack(alignment: .leading, spacing: 4) {
                         Text(patterns(entry))
-                        Text(
-                            "\(entry.js.count) scripts, \(entry.css.count) style sheets, \(entry.allFrames ? String(localized: "page and frames") : String(localized: "top page only"))\(entry.mainWorld ? String(localized: ", among the page's scripts") : "")"
-                        )
-                        .font(.caption).foregroundStyle(Theme.color(.secondary))
+                        Text(contentScriptLine(entry)).font(.caption).foregroundStyle(Theme.color(.secondary))
                     }
                     .infoRow()
                 }
@@ -228,6 +225,23 @@ struct ExtensionInstallView: View {
             : entry.matcher.includes.map(\.regex).contains("^(?:https?|wss?|ftp|file)://")
                 ? String(localized: "Every website")
                 : String(localized: "Pages matching \(entry.matcher.includes.count) patterns")
+    }
+
+    /// "2 scripts, 1 style sheet, top page only": each count with its own plural form, which one
+    /// string with two counts cannot give, and the pattern each language punctuates.
+    private func contentScriptLine(_ entry: ExtensionManifest.ContentScript) -> String {
+        let scripts = String(
+            localized: "\(entry.js.count) scripts", comment: "An extension's content script: how many scripts it adds")
+        let sheets = String(
+            localized: "\(entry.css.count) style sheets",
+            comment: "An extension's content script: how many style sheets it adds")
+        let frames = entry.allFrames ? String(localized: "page and frames") : String(localized: "top page only")
+        let world = entry.mainWorld ? String(localized: ", among the page's scripts") : ""
+        return String(
+            localized: "extensions.contentScript", defaultValue: "\(scripts), \(sheets), \(frames)\(world)",
+            comment:
+                "An extension's content script: its scripts (\"2 scripts\"), its style sheets (\"1 style sheet\"), where it runs (page and frames, or top page only), and \", among the page's scripts\" when it runs in the page's world"
+        )
     }
 
     private func backgroundText(_ background: ExtensionManifest.Background) -> String {

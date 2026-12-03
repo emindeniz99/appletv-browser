@@ -173,6 +173,11 @@ Russian has one form for 2 to 4 and another for 5 on.
 - The number goes into the sentence that counts it: "{0} pages will leave
   Save for Later". A counted phrase ("3 pages") dropped into another
   sentence cannot agree with it.
+- Two counts in one line need two plural strings and a pattern that joins
+  them, as an extension's content script does: `%lld scripts`, `%lld style
+  sheets` and `extensions.contentScript` ("%1$@, %2$@, %3$@%4$@", which
+  Japanese writes with 、). A catalog string chooses its form by one
+  number, and `l10n.py` reads no substitutions.
 - One key per role. Where one English word has two roles that a language
   names differently, each role has its own key and a comment: the command
   Save for Later and the list (`savedPages.title`), Dark in the page menu

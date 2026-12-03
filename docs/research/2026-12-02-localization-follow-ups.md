@@ -383,10 +383,15 @@ real overflows above. **Done** (The width check, above).
   against the compiled catalog `\(rules) rules` reads "12.345 Regeln",
   "12 345 правил" and "1 правило". Both places now pass the count to the
   existing `%lld rules`, the `%@ rules` key is gone, and `lint:strings`
-  fails on a `.formatted()` count in a localized string. **Open,** found on
-  the way: "%lld scripts, %lld style sheets" in an extension's details has
-  two counts in one string, which needs substitutions that `l10n.py` does
-  not read yet.
+  fails on a `.formatted()` count in a localized string. Found on the way:
+  "%lld scripts, %lld style sheets" in an extension's details has two
+  counts in one string, which needs substitutions that `l10n.py` does not
+  read yet. **Done** on the same branch without them: one plural string
+  per count (`%lld scripts`, `%lld style sheets`) and a keyed pattern that
+  joins them with the place and the world
+  (`extensions.contentScript`), in all twelve languages. Russian now reads
+  "2 скрипта, 5 таблиц стилей" where it read "Скриптов: 2, таблиц стилей:
+  5".
 - **Counts dropped into sentences:** the panel's `counted()` puts "3
   bookmarks" into "{0} will leave Save for Later" and "{0} will be
   deleted…", which cannot agree in gender or number. **Done.**
