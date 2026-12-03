@@ -44,6 +44,10 @@ before they are built. Neither is the product.
   name alone: words in Safari's style (a journey, or the compass) judged as
   the project's name, with the look-ups for 58 of them and the reason each
   of 315 was kept or cut.
+- [`2026-12-03-name-round6-familiar-words.md`](2026-12-03-name-round6-familiar-words.md):
+  round 6, names from words all twelve languages already know (Caravan,
+  Gondola, Panorama, Surf, Gulliver), whether to translate a "Browser"
+  tile, and a plain project name if no word wins.
 
 ## Phone remote, 2026-11-08
 
