@@ -5131,7 +5131,7 @@ final class BrowserViewController: UIViewController {
         case .full:
             toast.show(
                 String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."))
-        case .invalid:
+        case .invalid, .loadsAddress:
             toast.show(String(localized: "That element can't be hidden with a rule"))
         }
     }

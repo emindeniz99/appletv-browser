@@ -617,6 +617,7 @@ const nl: Record<Key, Text> = {
   "addon-upload-failed": "Het bestand is niet bij de Apple TV aangekomen. Probeer het opnieuw.",
   "addon-upload-gone": "De Apple TV wacht niet meer op dat bestand. Probeer het opnieuw.",
   "site-css-full": "Die CSS is te lang voor de websitestijlen van de Apple TV",
+  "site-css-loads": "Deze CSS laadt een webadres (url, image-set of @import). Dat kan niet in CSS voor een website.",
   "site-css-saved": "CSS bewaard",
   "site-css-removed": "CSS verwijderd",
   "unhidden": "Weer getoond",

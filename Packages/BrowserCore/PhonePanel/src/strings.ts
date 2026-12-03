@@ -558,6 +558,7 @@ const en = {
   'addon-upload-failed': 'The file did not reach the TV. Try again.',
   'addon-upload-gone': 'The TV no longer waits for that file. Try again.',
   'site-css-full': 'That CSS is too long for the TV’s site styles',
+  'site-css-loads': 'This CSS loads a web address (url, image-set or @import). Site CSS can’t do that.',
   'site-css-saved': 'CSS saved',
   'site-css-removed': 'CSS removed',
   unhidden: 'Shown again',

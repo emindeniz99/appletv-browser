@@ -394,6 +394,14 @@ has every step and what holds here).
 - A page cannot choose what the rule says beyond one plain selector for
   its own site, cannot have a rule kept for another site, and cannot put
   anything into My Filters.
+- A site's own CSS never loads an address. CSS that names `url(`,
+  `image-set(`, `image(`, `src(` or `@import`, in any case and through
+  CSS escapes, is refused when it is saved in Settings or from the phone,
+  and a stored sheet with one (kept before 2026-12-04, or from a backup or
+  iCloud) is left out of the page. Before, every visit to the site asked
+  that address, private tabs too, with the page's address as the Referer,
+  and a paired phone could write it
+  (docs/bugs/2026-12-03-site-css-loads-addresses.md).
 
 ### What a page can see of Reader
 
@@ -1135,7 +1143,10 @@ profiles, typing a PIN on the TV's pad when one is asked for, with the
 same attempt count and waits. It can add, rename, repicture, delete and
 copy profiles, after the PIN of each profile with one; never in Guest. It cannot read a page, cookies, or what a
 field holds, and cannot select or close a private tab. Its Back never
-leaves the app.
+leaves the app. It can write a site's CSS, which applies to that site's
+pages in every tab, private ones too, and stays after the phone is
+removed. That CSS cannot load an address
+([What a page can see of hidden elements](#what-a-page-can-see-of-hidden-elements)).
 
 To list a screen's controls the app runs its accessibility runtime while
 the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));

@@ -172,6 +172,7 @@ def index(handler, query):
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
             ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked; ?kind=steered: a page that locks itself once its promo is hidden; &leave=1: it starts a slow load of the other name first)"),
+            ("/site-css", "A page for a site's hand-written CSS: reports #styled's colour and background image; /site-css/seen records each request"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
             ("/demo/home?site=sky", "README demo site: a front page of story cards, with a manifest and an icon (?site=garden, kitchen, trails, film, weather)"),
             ("/demo/article?site=sky&n=0", "README demo site: an article for Reader"),
@@ -2450,6 +2451,25 @@ def rule_guard(handler, query):
         " " + report("ran + '-of-10-ran'") + " }, 1000); });</script>"
         "<p>Expect with the test rule: the first load reports 0-of-10-ran and the TV asks; Turn Off on"
         " This Site reloads it, and the reload reports 10-of-10-ran.</p>",
+    )
+
+
+@route("/site-css")
+def site_css(handler, query):
+    # A page for a site's hand-written CSS (docs/bugs/2026-12-03-site-css-loads-addresses.md):
+    # #styled, whose colour and background image it reports 0.5 s after its load, to
+    # /site-css/report. PageIsolationTests stores CSS that colours it and CSS that gives it a
+    # background from /site-css/seen, which records each request; GET /site-css/state lists both,
+    # ?reset=1 empties it.
+    return page(
+        "Site CSS",
+        "<div id=styled style='width:300px;height:120px'>styled</div>"
+        "<script>addEventListener('load', function () { setTimeout(function () {"
+        " var s = getComputedStyle(document.getElementById('styled'));"
+        " fetch('/site-css/report?color=' + encodeURIComponent(s.color) + '&image=' + encodeURIComponent(s.backgroundImage));"
+        " }, 500); });</script>"
+        "<p>Expect with the stored CSS: the colour applies, the background does not, and /site-css/seen is never"
+        " asked.</p>",
     )
 
 
@@ -6060,6 +6080,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("advanced-css", None)
             return self.send(200, json.dumps(STATE.get("advanced-css", [])), "application/json")
+        if url.path in ("/site-css/report", "/site-css/seen"):
+            STATE.setdefault("site-css", []).append(
+                {k: v[0] for k, v in parse_qs(url.query).items()} | ({"seen": "1"} if url.path.endswith("seen") else {}))
+            return self.send(204, "")
+        if url.path == "/site-css/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("site-css", None)
+            return self.send(200, json.dumps(STATE.get("site-css", [])), "application/json")
         if url.path == "/rule-guard/report":
             STATE.setdefault("rule-guard", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

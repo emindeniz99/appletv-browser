@@ -42,6 +42,41 @@ async function freePort(): Promise<number> {
   });
 }
 
+/** Site CSS that loads an address is refused with its own notice, and the CSS saved before it
+ *  stays (docs/bugs/2026-12-03-site-css-loads-addresses.md): a paired phone could make every visit
+ *  to a site, private tabs too, tell an address's owner. Each step is proved by the TV's answer to
+ *  it, in order: a control save, each refusal, then the list. In the quick tier: no page needed. */
+export async function checkSiteCSSRefusal({ watcher, check }: {
+  watcher: LibraryWatcher; check: (name: string, ok: boolean, detail?: string | number) => void;
+}): Promise<void> {
+  const site = 'css-refusal.example';
+  const control = '#wb-e2e { color: rgb(1, 2, 3) }';
+  const save = async (css: string): Promise<string | null> => {
+    const answer = watcher.next((m: Message) => m.t === 'notice', 8000);
+    watcher.send({ t: 'addons', op: 'css', site, css });
+    return ((await answer)?.code ?? null) as string | null;
+  };
+  const stored = async (): Promise<string | null> => {
+    const answer = watcher.next((m: Message) => m.t === 'addons' && m.op === 'list', 8000);
+    watcher.send({ t: 'addons', op: 'list' });
+    const sites = ((await answer)?.sites ?? []) as Site[];
+    return sites.find((entry) => entry.site === site)?.css ?? null;
+  };
+  const saved = await save(control);
+  check('site CSS that loads nothing is saved (the control)', saved === 'site-css-saved', saved ?? 'no answer');
+  for (const css of [
+    'html { background: url(https://tracker.example/seen) }',
+    '@import "https://tracker.example/x.css"; p { color: red }',
+  ]) {
+    const code = await save(css);
+    check(`site CSS that loads an address is refused: ${css}`, code === 'site-css-loads', code ?? 'no answer');
+  }
+  const kept = await stored();
+  check('the refused saves left the CSS saved before them', kept === control, JSON.stringify(kept));
+  const removed = await save('');
+  check('the control CSS is removed again', removed === 'site-css-removed', removed ?? 'no answer');
+}
+
 export async function checkAddOns({ page, watcher, check, root, work, sim }: {
   page: LibraryPage; watcher: LibraryWatcher; root: string; work: string; sim: string;
   check: (name: string, ok: boolean, detail?: string | number) => void;

@@ -238,6 +238,9 @@ public enum AddOnNotice {
     public static let uploadGone = "addon-upload-gone"
     /// A site's style sheet does not fit the site rules' share.
     public static let cssFull = "site-css-full"
+    /// A site's style sheet loads an address (`url(`, `image-set(`, `@import`), which site CSS may
+    /// not (docs/bugs/2026-12-03-site-css-loads-addresses.md). Nothing changed.
+    public static let cssLoads = "site-css-loads"
     /// Done: the site's style sheet is saved, or removed.
     public static let cssSaved = "site-css-saved"
     public static let cssRemoved = "site-css-removed"
@@ -247,6 +250,6 @@ public enum AddOnNotice {
     public static let done: Set<String> = [saved, cssSaved, cssRemoved, unhidden]
     public static let all = [
         guest, gone, builtIn, full, saved, noHeader, noName, unknownFile, noUpdate, sheetOpen, noPage, tooLarge,
-        broken, uploadGone, cssFull, cssSaved, cssRemoved, unhidden,
+        broken, uploadGone, cssFull, cssLoads, cssSaved, cssRemoved, unhidden,
     ]
 }

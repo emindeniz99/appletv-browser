@@ -15,7 +15,8 @@
 //    the server's host, `#plain` hidden and a colour for `#styled`, and opens
 //    `/picker-attack?undo=1`, which looks for them in every style sheet it can reach, then
 //    removes every style element and adopted sheet and sets `display: block !important` on
-//    `#plain` (`/picker-attack/state`).
+//    `#plain` (`/picker-attack/state`). A site's CSS that loads an address is left out, so no
+//    visit tells that address (docs/bugs/2026-12-03-site-css-loads-addresses.md; `/site-css`).
 //  - What is typed in the address field: the search screen counts the words on the open page,
 //    and the page must not see them (docs/bugs/2026-11-16-page-reads-typed-address.md).
 //    `/typed-leak` replaces `String.prototype.toLowerCase` and others and reports any string
@@ -79,6 +80,32 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(after["plain"], "none", "the page showed its hidden element again: \(after)")
         XCTAssertEqual(after["styled"], "rgb(1, 2, 3)", "the page removed the site's CSS: \(after)")
         XCTAssertEqual(after["leak"], "0", "\(after)")
+    }
+
+    /// Site CSS kept before the address check (or restored from a backup) that gives `#styled` a
+    /// background from the test server: the sheet is built without it, so the page shows the
+    /// colour from the other rule and no background, and the server never hears the address.
+    /// Until 2026-12-04 every visit asked it, private tabs too, and a paired phone could write it
+    /// (docs/bugs/2026-12-03-site-css-loads-addresses.md). The colour is the barrier: it proves
+    /// the site's sheet was built and applied before the page reported.
+    @MainActor
+    func testStoredSiteCSSThatLoadsAnAddressIsLeftOut() throws {
+        XCTAssertNotNil(reports("site-css", reset: true), "No test server answers at \(server)")
+        let host = try XCTUnwrap(URL(string: server)?.host())
+        let seen = server + "/site-css/seen?from=stored"
+        launch(
+            page: "/site-css",
+            extra: try storedRules([
+                ["site": host, "kind": "css", "text": "#styled { color: rgb(1, 2, 3) !important; }"],
+                ["site": host, "kind": "css", "text": "#styled { background-image: url(\(seen)) !important; }"],
+            ]))
+        let report = try XCTUnwrap(
+            waitForReport("site-css") { $0["color"] != nil }, "the page never reported: \(reports("site-css") ?? [])")
+        XCTAssertEqual(report["color"], "rgb(1, 2, 3)", "the site's sheet did not apply: \(report)")
+        XCTAssertEqual(report["image"], "none", "the sheet gave the page a background from an address: \(report)")
+        XCTAssertFalse(
+            (reports("site-css") ?? []).contains { $0["seen"] != nil },
+            "the site's CSS asked the address: \(reports("site-css") ?? [])")
     }
 
     /// The rules reach an open page as soon as they change, with no script in the page: Unhide
@@ -793,6 +820,14 @@ nonisolated final class PageIsolationTests: XCTestCase {
             ]
         ]
         let data = try JSONSerialization.data(withJSONObject: rules)
+        return ["-addOns.siteRules", "<" + data.map { String(format: "%02x", $0) }.joined() + ">"]
+    }
+
+    /// Launch arguments that store `rules` as the site rules, each given an id: what an older
+    /// build, a backup or iCloud left there, unchecked.
+    private func storedRules(_ rules: [[String: String]]) throws -> [String] {
+        let stored = ["rules": rules.map { $0.merging(["id": UUID().uuidString]) { old, _ in old } }]
+        let data = try JSONSerialization.data(withJSONObject: stored)
         return ["-addOns.siteRules", "<" + data.map { String(format: "%02x", $0) }.joined() + ">"]
     }
 

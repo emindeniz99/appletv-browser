@@ -284,6 +284,9 @@ private struct SiteCSSEditor: View {
             dismiss()
         case .full: message = String(localized: "There's no room for more site rules. Delete one first.")
         case .invalid: message = String(localized: "Type the CSS to add.")
+        case .loadsAddress:
+            message = String(
+                localized: "This CSS loads a web address (url, image-set or @import). Site CSS can't do that.")
         }
     }
 }

@@ -588,6 +588,7 @@ const ko: Record<Key, Text> = {
   "addon-upload-failed": "파일이 Apple TV에 전달되지 않았습니다. 다시 시도하십시오.",
   "addon-upload-gone": "Apple TV가 더 이상 해당 파일을 기다리지 않습니다. 다시 시도하십시오.",
   "site-css-full": "Apple TV의 사이트 스타일에 저장하기에는 CSS가 너무 김",
+  "site-css-loads": "이 CSS는 웹 주소를 불러옵니다(url, image-set 또는 @import). 사이트 CSS에서는 이렇게 할 수 없습니다.",
   "site-css-saved": "CSS 저장됨",
   "site-css-removed": "CSS 제거됨",
   "unhidden": "다시 표시됨",
