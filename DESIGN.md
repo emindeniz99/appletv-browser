@@ -386,8 +386,9 @@ references set the look, in this order:
    Liquid Glass.
 
 The app follows Apple's design language. It does not pretend to be Safari:
-its name stays "Web Browser", it never shows the word Safari or Safari's
-compass, and it never uses Apple's screenshots or artwork.
+its name stays "Web Browser", it never shows the word Safari, and it never
+uses Apple's screenshots or artwork. Its icon is a compass close to
+Safari's, drawn from scratch ([The app icon](#the-app-icon)).
 
 Five principles, each with its reason:
 
@@ -1769,6 +1770,31 @@ its title; a video in Continue Watching is a 16:9 card with a progress
 bar. Guest, PIN profiles and private tabs put nothing there. The layouts
 are being built separately.
 
+### The app icon
+
+The icon is Closest, glass from
+[round 4](docs/design/2026-12-02-name-and-icon-round4.md): a blue compass
+dial with a thin glass ring on a navy tile. On 2026-12-02 the owner decided
+that a look near Safari's is welcome, so the icon is close to Safari's on
+purpose.
+
+- **Close to Safari's:** a round blue dial, lighter at the top; ticks all
+  round it; a needle in two colours, red to the north and white to the
+  south, on a round hub; a white edge round the dial.
+- **Ours:** the dark navy tile, where Safari's is white; the needle leaning
+  north-west, where Safari's points north-east; ticks of three lengths
+  (every 5 degrees, the eight winds, the four cardinals), where Safari's
+  are nearly all one length; five layers that tvOS moves apart when the
+  icon tilts.
+- **Not taken:** the name and Apple's artwork. Every shape is drawn from
+  scratch by round 4's `draw.py`, from this file's tokens and tints and
+  shades of them. Nothing is traced from Safari's icon, and no Apple
+  artwork is in the repository.
+- **Made by one command:** `mise run icon` (`scripts/icon/build.py`) draws
+  both image stacks, the Top Shelf images and `docs/icon.png` from
+  `draw.py`; `mise run lint:icon` checks their layers and pixel sizes
+  ([`testing.md`](docs/testing.md#the-app-icon)).
+
 ## Accessibility
 
 - **Larger Text (tvOS 27).** All text uses text styles. At the
@@ -1845,7 +1871,7 @@ are being built separately.
 | iPadOS, macOS | A collapsed, icon-only rail of tabs | It would take about 100 pt from every page and video; the sidebar here is an overlay that closes |
 | iPadOS, visionOS | Tab groups, iCloud Tabs, Shared with You, Summarize | Not in the app. They get a place when they exist; the tab switch is built so groups can join it |
 | Safari | The Reading List's offline copies and its preview text | Save for Later keeps the address and title only: a TV is always online, a copy would live in Caches, which tvOS empties, and Reader view reads a saved page when it is opened |
-| Safari | The name, the compass, Apple's artwork | The app is "Web Browser" |
+| Safari | The name; Apple's artwork, Safari's icon among it | The app is "Web Browser". Its compass icon is drawn from scratch, close to Safari's on purpose ([The app icon](#the-app-icon)) |
 
 ## Tokens in code
 
@@ -1949,4 +1975,5 @@ only Node's built-in modules, so none of them is loaded.
 - Don't style a dialog yourself; `TVDialog` is a fallback, not a design.
 - Don't rely on a system menu the phone remote cannot press.
 - Don't show engine internals outside Settings > Advanced.
-- Don't use the name Safari, its icon, or Apple's screenshots.
+- Don't use the name Safari, Apple's artwork (Safari's icon among it), or
+  Apple's screenshots.

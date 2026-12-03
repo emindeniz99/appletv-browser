@@ -5,10 +5,16 @@
   },
   "layers": [
     {
-      "filename": "Front.imagestacklayer"
+      "filename": "Glass.imagestacklayer"
     },
     {
-      "filename": "Middle.imagestacklayer"
+      "filename": "Needle.imagestacklayer"
+    },
+    {
+      "filename": "Ticks.imagestacklayer"
+    },
+    {
+      "filename": "Dial.imagestacklayer"
     },
     {
       "filename": "Back.imagestacklayer"

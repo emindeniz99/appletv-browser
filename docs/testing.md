@@ -1970,6 +1970,16 @@ nothing else. On screen, `ProfileTests/testPictureAndColourAreSaved` and
 
 ## The app icon
 
+`mise run icon` (`scripts/icon/build.py`) redraws every file of the brand
+assets (`Browser/Resources/Assets.xcassets/App Icon & Top Shelf
+Image.brandassets`) and `docs/icon.png` from round 4's
+`docs/design/2026-12-02-name-and-icon-round4/draw.py`
+([DESIGN.md, The app icon](../DESIGN.md#the-app-icon)). Never edit these
+PNGs by hand. It needs Google Chrome, which draws the SVG layers as it drew
+round 4's pictures, and oxipng; it takes a few minutes. Before it writes,
+it fails when a layer above the back shows a pixel in a corner the home
+screen rounds off or puts a solid shape within `draw.py`'s margin.
+
 `lint:icon` (`scripts/lint/image-stacks.py`) checks the files however they
 were made: two to five layers per image stack, each listed layer present
 and no other, an image at every scale the role needs (the home screen's
