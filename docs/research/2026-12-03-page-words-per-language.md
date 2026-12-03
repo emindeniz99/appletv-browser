@@ -238,6 +238,6 @@ site that words a control differently is not offered, which is the safe
 way to miss. The package tests ran; the Debug build for the simulator
 carries the words in `BrowserCore_BrowserCore.bundle`, in the app and in
 Top Shelf. The test page `/skip-controls` has a German "Rückblick
-überspringen" now, and `testPageMenuPressesTheSitesSkipIntro` expects it
-offered in the English app, but that UI test has not run with it (the Mac
-was overloaded on 2026-12-03). Nothing was tried on the TV.
+überspringen" now, and `testPageMenuPressesTheSitesSkipIntro` found it
+offered in the English app (tvOS 27.2 simulator, 2026-12-04). Nothing was
+tried on the TV.

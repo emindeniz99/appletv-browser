@@ -2156,11 +2156,10 @@ value the note, which is how the phone's screen list shows it.
   clicks the control's middle as Select would, counted as the user's click
   (pop-ups, redirects, the native player). A cross-site player frame's own
   Skip Intro is therefore not offered. In the simulator (`/skip-controls`):
-  Skip Intro and Sonraki Bölüm 5 sn were offered, the other site's frame's
-  Skip Ad, the link to another site and the heading were not, and the row
-  pressed Skip Intro (`testPageMenuPressesTheSitesSkipIntro`). The page's
-  German "Rückblick überspringen" (2026-12-03) is in the test, which has
-  not run with it yet.
+  Skip Intro, Sonraki Bölüm 5 sn and German Rückblick überspringen (in the
+  English app, 2026-12-04) were offered, the other site's frame's Skip Ad,
+  the link to another site and the heading were not, and the row pressed
+  Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
 - **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
