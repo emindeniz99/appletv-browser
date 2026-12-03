@@ -37,6 +37,8 @@ enum WebKitProcesses {
 
     /// The wait for the last profile's GPU process and the folder's removal, while it runs.
     private static var ending: Task<Void, Never>?
+    /// Which leave `ending` belongs to: a second switch soon after a first chains a new wait.
+    private static var leaves = 0
 
     /// True from a profile leave until its GPU process has ended (or `gpuExitLimit` passed) and the
     /// folder is gone: a web view made meanwhile would share the old profile's shader cache.
@@ -60,6 +62,8 @@ enum WebKitProcesses {
         }
         pool.terminateAllWebContentProcesses()
         isEnding = true
+        leaves += 1
+        let leave = leaves
         let previous = ending
         ending = Task {
             // A switch right after another waits for the first one's end.
@@ -82,7 +86,8 @@ enum WebKitProcesses {
                     "WebKit's GPU process still ran \(gpuExitLimit) after the old profile's pages; its folder was "
                         + "removed, and what it compiled stays in its memory until it ends")
             }
-            isEnding = false
+            // Only the last leave's end opens the way; an earlier one's would open it too soon.
+            if leave == leaves { isEnding = false }
         }
     }
 
