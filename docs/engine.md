@@ -6182,7 +6182,11 @@ one is set, in place of playing or pausing the element itself.
   the window instead of playing or pausing itself; the shim stops it and
   runs the page's handler a microtask later. Run at once, the page's
   handler read the event's type from `window.event` (measured in tvOS
-  27.2, docs/research/2026-12-03-prepared-frame-fix). The events' type
+  27.2, docs/research/2026-12-03-prepared-frame-fix). The page's handler
+  gets what WebKit would give it (`{action}`, no `window.event`, its
+  exception on the page's `error` event), within the same task as
+  WebKit's call: under 1 µs per press in the Mac's WebKit (the bug file
+  has the numbers and what else changed for such a site). The events' type
   starts with the navigation's channel and the listening world stops each
   before any listener of the page's (until 2026-12-01 they were
   `__wbMediaSession.<action>`, which a page could hear and send). A page

@@ -199,9 +199,40 @@ bridge.
   profile); it waits for a rerun, with the package tests and the video,
   full-screen and double-press UI tests.
 - No round trip is added on the way to full screen: the shim's
-  full-screen tells are the same one synchronous event as before. A page's
-  own media session handler runs a microtask after the press, inside
-  WebKit's call.
+  full-screen tells are the same one synchronous event as before.
+
+### What a site with its own media session handlers sees
+
+Measured in the Mac's WebKit with the chain as the app runs it
+([`ChainProbe.swift`](../research/2026-12-03-prepared-frame-fix/ChainProbe.swift),
+[`chain-results.log`](../research/2026-12-03-prepared-frame-fix/chain-results.log);
+the Mac has no Play/Pause press to send, so the probe calls the browser's
+handler as WebKit would):
+
+- **When its handler runs.** A microtask after the browser's handler, in
+  the same task as WebKit's call: 301 presses, each its own task, all ran
+  the page's handler within the clock's 1 ms step, and 20 000 presses in one
+  task cost 0.6 to 0.85 µs each with the page's handler and 0.05 to 0.1 µs
+  without one, on a Mac at load average 170 to 190. Before, it ran inside
+  WebKit's call, right after the wrapper told the browser. Nothing a person
+  could see; not timed on the Apple TV, whose slower CPU may make it a few
+  microseconds.
+- **What it gets.** The same as from WebKit: `{action: "play"}` (or
+  `"pause"`), `this` as WebKit gives a callback (the window for a sloppy
+  function), no `window.event`, and an exception it throws reaches the
+  page's `error` event. `setActionHandler` returns nothing and throws the
+  same `TypeError` for a missing or wrong handler.
+- **What changed for it.** Its handler is no longer the one in WebKit's
+  slot; the browser's is, which no page can read. A page that removes its
+  handler gets the browser's play and pause back, as before. A handler set
+  through another frame's `setActionHandler` on this frame's session goes
+  into WebKit's slot as it is, so a press there runs only the page's handler
+  and the app hears nothing; before, that frame's wrapper told its own
+  frame. Its `seekforward`, `seekbackward` and `seekto` handlers are as
+  before.
+- **What it can do with the channel** it read in a frame it prepared:
+  run its own handler, or tell the browser it has one or not. Not press
+  Play/Pause: the app hears a press only from the browser's handler.
 
 ## The class swept
 
