@@ -212,7 +212,11 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let root = container.standardizedFileURL.path + "/"
         let gpu = files(in: container, changedSince: .distantPast, before: switched)
             .filter { $0.hasPrefix("Library/Caches/com.apple.WebKit.GPU/") }
+        // WebKit's content rule list compiler writes `tmp/SerializedNFA…` while it compiles the
+        // block lists, which a fresh install does in its first minute; they hold the lists' rules,
+        // nothing of a page, and the compiler deletes them (seen 2026-12-04).
         let kept = files(in: container.appending(path: "tmp"))
+            .filter { !$0.lastPathComponent.hasPrefix("SerializedNFA") }
             .map { $0.standardizedFileURL.path.replacingOccurrences(of: root, with: "") }
         XCTAssertEqual(Set(wrote + gpu + kept).sorted(), [], "Guest left these in the app's container after the switch")
         phone.close()
