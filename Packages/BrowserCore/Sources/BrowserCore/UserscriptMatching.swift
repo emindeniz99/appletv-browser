@@ -233,12 +233,16 @@ public struct ScriptMatcher: Equatable, Sendable, Codable {
     }
 
     /// A JavaScript function expression `function (href) { … }` that answers what `matches`
-    /// answers, for a frame to decide for itself.
+    /// answers, for a frame to decide for itself. It is strict, so a page that replaced `split`,
+    /// `test` or `some` gets no `caller` past it: in sloppy mode the walk reached the userscript
+    /// wrapper that called it, whose source holds the script's hook and secret
+    /// (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
     public var javaScriptTest: String {
         if matchesNothing { return "function () { return false; }" }
         func list(_ rules: [URLMatchRule]) -> String { "[" + rules.map(\.javaScript).joined(separator: ", ") + "]" }
         return """
             function (href) {
+              'use strict';
               var a = String(href).split('#')[0];
               var hit = function (r) { try { return r.test(a); } catch (e) { return false; } };
               var inc = \(list(includes)), req = \(list(requiredGlobs)), exc = \(list(excludes));
