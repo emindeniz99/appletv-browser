@@ -238,32 +238,37 @@ Translations to check with a native reader: Russian "Заблокирован %l
 command Save for Later ("나중에 보기에 추가", "あとで見るに追加"), and the
 Italian "Focus smart" kept as Smart Focus.
 
-### The phone's own table only: not done
+### The phone's own table only: done
 
-The panel is one pinned bundle, so sending a phone only its table needs a
-redesign, not a build change. Today the loader asks `{"t":"bundle"}` and
-the TV answers with one `html`, `css` and `js` (`RemoteLoader.bundle`).
-On the secure transport the loader runs only a panel whose SHA-512 over
-`panelText(html, css, js)` equals the `PANEL_SHA512` built into it
-(`scripts/remote/loader.mts`), and the public loader in `Loader/site`
-carries that one hash. A per-language panel would need:
+**Done** on `feat/panel-language-tables` (2026-12-03); the options
+compared and the choice are in
+[`2026-12-03-panel-language-tables.md`](../design/2026-12-03-panel-language-tables.md).
+The panel is one pinned bundle, so this was a redesign, not a build
+change. The four parts, as built:
 
-1. a panel built without tables, plus one table file per language,
-   `PhonePanel/src/languages/<lang>.ts` as JSON (the tables are JSON
-   already);
-2. the loader to name its language in the request (`{"t":"bundle","lang"}`,
-   with `pickLanguage`, which it shares with the panel), and the TV to add
-   that table to the bundle: protocol version 2 beside version 1;
-3. a pinned hash per table in the loader, checked like the panel's, and a
-   new public loader published, since its pins change;
-4. the panel to take its table from the bundle instead of importing all
-   twelve, and `RemoteLoaderTests`, `PanelStringsTests`, `lint:loader` and
-   `e2e-secure` to follow.
+1. `scripts/remote/loader.mts` builds the panel without any table and
+   writes each language's, English's included, to
+   `BrowserRemote/Panel/strings/<lang>.json`. The build fails when a
+   sentence of a table is in `app.js`.
+2. The loader names its language in the request
+   (`{"t":"bundle","lang":"de"}`, `pickLanguage` over the languages it
+   holds pins for) and the TV adds that table to the bundle (`lang`,
+   `strings`): bundle v2. There is no version 1 beside it: in Home mode
+   the TV serves the loader itself, so the two always match.
+3. The loader holds a SHA-512 per table (`TABLE_SHA512`) and, on the
+   secure transport, uses a table only when it matches the pin of the
+   language it asked for, as it does the panel. On either transport the
+   table must read as one (`tableOf`). The public loader changed, so it is
+   published again with the next release.
+4. The panel reads its table from `tvRemote.strings`. `RemoteLoaderTests`,
+   `PanelStringsTests` (with a new check that strings reach the page only
+   as text), `RemoteServerTests`, `loader-pairing.test.mts`, `lint:loader`,
+   `e2e` and `e2e-secure` follow.
 
-It would bring a phone from 1,268,816 bytes (368,530 gzipped) to about
-0.85 MB plus its 34 to 55 KB table. On `main` the bundle was 1,247,656
-bytes (365,362 gzipped); this branch added the count forms (+21,160,
-+3,168 gzipped) and nothing for this item.
+A phone now gets 840,945 to 868,945 bytes (240,509 to 244,337 gzipped),
+where it got 1,295,870 (375,215 gzipped): the panel, 807,177 bytes, and
+its table, 33,768 (English) to 61,768 (Russian). The loader grew from
+61,437 to 63,390 bytes. Per language: the design note's Sizes table.
 
 ### Tooling
 
@@ -312,7 +317,21 @@ they were, so the width check and the captures are their guard.
 3. **Toolbar's "Private" beside the host.** Long in Korean and Japanese
    (above). **Done:** the word goes before the host is cut.
 4. **Phone panel round keys.** "Toolbar" wraps in Portuguese, Italian and
-   French, "Select" in French. **Open:** not in the clean-up's scope.
+   French, "Select" in French. **Done** on `feat/panel-language-tables`:
+   the four columns stay equal (a long word widened its column and moved
+   the keys: Spanish "Herramientas", Dutch "Knoppenbalk", German
+   "Symbolleiste", French "Sélectionner"), a label may use 8 pt of the
+   gaps beside its column, then wraps into two balanced lines, and a word
+   still too long breaks with a hyphen in the page's language, which the
+   loader now sets on `<html lang>`. Laid out in WebKit on the Mac at the
+   iPhone's default text size (17 pt body) and 375 and 393 pt wide: French
+   and Turkish "Toolbar" now fit on one line; Italian "Barra strumenti"
+   and Portuguese "Barra de Ferramentas" take two balanced lines, as long
+   names do under Control Center's buttons. One line for those two needs
+   a shorter word, which is the translators' call. At a large text size
+   (23 pt body) Spanish reads "Herra-/mientas" and "Seleccio-/nar" with the
+   keys evenly spaced, where the columns were 110 and 95 pt against 64.
+   Not seen on an iPhone.
 5. **Address field beside the open sidebar.** About 24 characters for the
    placeholder, fewer for a private tab's label and host together. **Done**
    for the private tab; the placeholder's 355 pt is now in the width check.
@@ -358,10 +377,21 @@ real overflows above. **Done** (The width check, above).
   Translators wrote "Label: N" to avoid a wrong form. Make them plural
   entries. **Done,** except `%@ rules`, whose number arrives already
   formatted ("12,345 rules"), so the catalog has no number to choose a form
-  by; passing the count instead loses the grouping. **Open,** found on the
-  way: "%lld scripts, %lld style sheets" in an extension's details has two
+  by; passing the count instead loses the grouping. **Done** for `%@
+  rules` on `feat/panel-language-tables`: passing the count does not lose
+  the grouping. `String(localized:)` formats `%lld` with the locale, so
+  against the compiled catalog `\(rules) rules` reads "12.345 Regeln",
+  "12 345 правил" and "1 правило". Both places now pass the count to the
+  existing `%lld rules`, the `%@ rules` key is gone, and `lint:strings`
+  fails on a `.formatted()` count in a localized string. Found on the way:
+  "%lld scripts, %lld style sheets" in an extension's details has two
   counts in one string, which needs substitutions that `l10n.py` does not
-  read yet.
+  read yet. **Done** on the same branch without them: one plural string
+  per count (`%lld scripts`, `%lld style sheets`) and a keyed pattern that
+  joins them with the place and the world
+  (`extensions.contentScript`), in all twelve languages. Russian now reads
+  "2 скрипта, 5 таблиц стилей" where it read "Скриптов: 2, таблиц стилей:
+  5".
 - **Counts dropped into sentences:** the panel's `counted()` puts "3
   bookmarks" into "{0} will leave Save for Later" and "{0} will be
   deleted…", which cannot agree in gender or number. **Done.**
@@ -410,8 +440,8 @@ real overflows above. **Done** (The width check, above).
 - **The phone panel carries every language** in `Panel/app.js`: 1,247,656
   bytes (365,369 gzipped) with the eleven tables, against 846,850 with
   Turkish alone. Each language adds 34 to 55 KB (11 to 14 KB gzipped). Send
-  a phone only its own table. **Open:** it needs a redesign (The phone's
-  own table only, above).
+  a phone only its own table. **Done** (The phone's own table only,
+  above): 0.84 to 0.87 MB per phone.
 - `Loader/site` changed again: publish the public loader with the next
   release.
 - "Web Browser" appears literally in two panel strings.

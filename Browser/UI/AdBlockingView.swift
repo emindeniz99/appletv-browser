@@ -134,7 +134,7 @@ struct AdBlockingView: View {
         if list.kind == .custom { return customDetail(list) }
         var parts: [String] = []
         if let rules = library.ruleCount(for: list) {
-            parts.append(String(localized: "\(rules.formatted()) rules"))
+            parts.append(String(localized: "\(rules) rules"))
         } else if library.isConverted(list) {
             parts.append(String(localized: "Converted on this Apple TV"))
         } else {
@@ -229,7 +229,7 @@ struct BlockingInternals: View {
         case .didNotCompile?: return String(localized: "Did not compile")
         case nil: break
         }
-        let rules = String(localized: "\((outcome.source?.rules ?? 0).formatted()) rules")
+        let rules = String(localized: "\(outcome.source?.rules ?? 0) rules")
         if let seconds = outcome.compileSeconds {
             return String(
                 localized: "\(rules), compiled in \(seconds.formatted(.number.precision(.fractionLength(1)))) s")

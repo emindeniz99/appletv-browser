@@ -139,8 +139,8 @@ private final class Received: Sendable {
 
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
-        files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentPhone: String? = nil,
-        keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
+        files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], tables: [String: String] = [:],
+        agentPhone: String? = nil, keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
         approvalTimeout: Double = RemoteServer.approvalTimeout,
         typedGuessBudget: Double = RemoteServer.typedGuessBudget,
         // A serial queue of its own, as the app's main queue is. Each delivery takes whatever commands
@@ -153,7 +153,7 @@ private final class Received: Sendable {
         let received = Received()
         let server = RemoteServer(
             keys: keys ?? RemoteKeys(code: code, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
-            files: files,
+            files: files, tables: tables,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: deliver,
             onCommand: { command, client in
@@ -596,16 +596,19 @@ private final class Received: Sendable {
         #expect(commands == [.share(link)], "the refused one never reached the app; the phone is the paired one")
     }
 
-    @Test("The loader asks for the panel over the paired socket and gets the panel's three files, sealed")
+    @Test(
+        "The loader asks for the panel in its language over the paired socket and gets the panel's three files and that one table, sealed"
+    )
     func bundle() async throws {
         let files: [PanelFile: [UInt8]] = [
             .loader: Array("<p>loader</p>".utf8), .markup: Array("<nav></nav>".utf8), .style: Array("nav{}".utf8),
             .script: Array("run()".utf8),
         ]
-        let (server, port, received) = try await start(files: files)
+        let tables = ["en": #"{"back":"Back"}"#, "ja": #"{"back":"戻る"}"#, "tr": #"{"back":"Geri"}"#]
+        let (server, port, received) = try await start(files: files, tables: tables)
         defer { server.stop() }
         let (client, challenge) = try await pair(port: port)
-        client.send(frame(["t": "bundle"], challenge: challenge, counter: 1))
+        client.send(frame(["t": "bundle", "lang": "ja"], challenge: challenge, counter: 1))
         var bundle: [String: Any]?
         for _ in 0..<5 where bundle == nil {
             guard let next = await client.nextFrame(), let message = open(next.payload) else { break }
@@ -613,6 +616,7 @@ private final class Received: Sendable {
         }
         #expect(bundle?["html"] as? String == "<nav></nav>")
         #expect(bundle?["css"] as? String == "nav{}" && bundle?["js"] as? String == "run()")
+        #expect(bundle?["lang"] as? String == "ja" && bundle?["strings"] as? String == tables["ja"])
         #expect(received.commands.withLock { $0 }.isEmpty, "asking for the panel is not a command")
     }
 
@@ -1087,13 +1091,23 @@ private final class Received: Sendable {
         #expect(await waitForEvent(received) { $0 == .sessionEnded(session) })
     }
 
-    @Test("The bundled panel files are all there")
-    func bundledFiles() {
+    @Test("The bundled panel files are all there, and the panel's script holds no language's table")
+    func bundledFiles() throws {
         let files = RemoteServer.panelFiles()
         #expect(Set(files.keys) == Set(PanelFile.allCases))
         #expect(files[.nacl]?.count == 32_657, "tweetnacl-js 1.0.3 nacl.js, unmodified")
         #expect(
             String(decoding: files[.loader] ?? [], as: UTF8.self).contains(
                 "<meta name=\"tvremote-loader\" content=\"v2\">"))
+        // Each phone gets its own language's table beside the panel, so the script the TV sends every
+        // phone carries none: a sentence of each table is not in it.
+        let script = String(decoding: files[.script] ?? [], as: UTF8.self)
+        let tables = RemoteServer.panelTables()
+        #expect(tables.count >= 12 && tables["en"] != nil)
+        for (language, text) in tables {
+            let table = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            let sentence = try #require(table["homeNetworkText"] as? String)
+            #expect(sentence.count > 40 && !script.contains(sentence), "app.js holds \(language)'s table")
+        }
     }
 }

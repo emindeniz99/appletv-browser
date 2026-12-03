@@ -332,6 +332,22 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("README.md does not name Turkish in both", found[0])
 
+    def test_a_count_formatted_before_the_catalog_sees_it_is_an_error(self):
+        # "\(rules.formatted()) rules" is the key "%@ rules": the catalog gets text, not a number,
+        # so it cannot pick "1 Regel" or "5 правил". The number itself (%lld) gets its plural form,
+        # and String(localized:) still groups its digits by the locale.
+        self.write("Browser/UI/Lists.swift", 'let a = String(localized: "\\(rules.formatted()) rules")\n'
+                   'let b = Text("\\(name) has \\((list.rules ?? 0).formatted()) rules")\n')
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual([f.split(" ", 1)[0] for f in found], ["Browser/UI/Lists.swift:1", "Browser/UI/Lists.swift:2"])
+        self.assertIn("plural", found[0])
+        # The number itself, a date with its style, and a number formatted outside a localized
+        # string are fine.
+        self.write("Browser/UI/Lists.swift", 'let a = String(localized: "\\(rules) rules")\n'
+                   'let b = String(localized: "updated \\(date.formatted(date: .abbreviated, time: .omitted))")\n'
+                   'let c = rules.formatted()\n')
+        self.assertEqual(l10n.validate_sources(self.root), ([], []))
+
     def test_missing_only_exports_what_a_language_still_lacks(self):
         l10n.export(self.root, "tr", missing_only=True)
         self.assertEqual(json.loads(self.read("l10n/tr.json"))["strings"], [])
