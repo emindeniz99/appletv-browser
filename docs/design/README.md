@@ -40,6 +40,10 @@ before they are built. Neither is the product.
   round 4, round 3's Ocean changed one part at a time, five finished on a
   scale of closeness to Safari, and all of them on the simulator's home
   screen beside the current icon.
+- [`2026-12-03-name-round5.md`](2026-12-03-name-round5.md): round 5, the
+  name alone: words in Safari's style (a journey, or the compass) judged as
+  the project's name, with the look-ups for 58 of them and the reason each
+  of 315 was kept or cut.
 
 ## Phone remote, 2026-11-08
 
