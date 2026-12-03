@@ -43,7 +43,7 @@ the phone's token for that TV, which S5 then turned into a session.
 | --- | --- | --- |
 | **On the LAN** (sees and can change traffic: Wi-Fi, ARP, mDNS) | Home: reads the token off the WebSocket (S5) and opens a secure session as the phone; serves a fake page at the TV's name (M8) or address and reads the credential. Shared: with a crafted link and a spoof, gets the token (above). | Home: unchanged, the accepted home-LAN risk (M8 stays open, below). The token from Home opens no secure session: a session needs a proof made with the key. Shared: a relay through a fake TV fails, because the proof names the certificates the phone pinned and the TV refuses one that is not its own. The attacker can still show a fake TV to a phone that opens their link (no credential, no proof it can use; the user could type into it). |
 | **A page at the loader's origin** (a changed loader, a compromised host, or another page on the same origin) | Reads every pairing in `localStorage` and drives each TV from anywhere its port answers. | The same for a page that runs in the origin. Nothing in code can stop same-origin script. What changes: hosting must give the loader an origin of its own (below), and a stolen token alone no longer opens a session (it still has the credential next to it). |
-| **A fake TV** (any host that answers WebTransport with a pinned self-signed certificate) | Runs its script in the loader's origin (S6): every TV's credential. | Its panel is not run unless it is byte for byte the panel this loader was built with. Its address must be a `.local` name or a private, link-local, CGNAT or loopback IPv4 address, so a host on the internet is refused before any connection. A link that names a TV other than the one this page already uses asks first. A link that names a known TV cannot add a certificate hash while the stored ones are fresh. |
+| **A fake TV** (any host that answers WebTransport with a pinned self-signed certificate) | Runs its script in the loader's origin (S6): every TV's credential. Until 2026-12-04 (M2): its hello opened the session, its hashes were stored as the TV's for ten days, and it could replace the phone's credential. | Its panel is not run unless it is byte for byte the panel this loader was built with. Its address must be a `.local` name or a private, link-local, CGNAT or loopback IPv4 address, so a host on the internet is refused before any connection. A link that names a TV other than the one this page already uses asks first. Its hello must prove the pairing's key, so without the secret it opens nothing and stores nothing ([M2](#m2-the-tv-proves-the-key-too)). |
 
 ## How to compare
 
@@ -140,14 +140,14 @@ device's code. Plex gives each server its own origin (E).
   100.64/10 (CGNAT, some shared networks) or 127/8. The TV writes nothing
   else. A host on the internet cannot pose as a TV.
 - **Per-TV records that a link cannot rewrite.** A link that names a TV the
-  page already holds keeps that TV's credential and, while its certificate
-  hashes were confirmed by the TV within the last ten days (the longest a
-  confirmed pair stays in use, `CertificateSchedule`), pins only the hashes
-  the link shares with them; a link with none of them is ignored for its
-  hashes. Older records take the link's hashes (a TV not seen for weeks has
-  new certificates), which the proof makes safe: a foreign hash makes the
-  TV refuse, with 4409, and the loader keeps the pairing and asks for a
-  fresh scan.
+  page already holds, on any port, keeps that TV's credential. While a TV
+  that proved the key sent its certificate hashes within the last ten days
+  (the longest a confirmed pair stays in use, `CertificateSchedule`), the
+  link changes none of them. Until 2026-12-04 it could narrow them, which
+  locked a phone out (L1). Older records take the link's hashes, at most
+  four (a TV not seen for weeks has new certificates), which the proofs make
+  safe: a foreign hash makes the TV refuse, with 4409, and a host that
+  answers at it cannot prove the key ([M2](#m2-the-tv-proves-the-key-too)).
 - **A new TV asks first** when the page already uses a different one:
   "Pair with another TV?", with its address. The first pairing on a phone
   does not ask: there is nothing on the page to take, and a scan stays one
@@ -182,6 +182,50 @@ DHCP risk and lose a pairing every time the router gives the TV a new
 address. The threat model in `remote.md` now names mDNS next to ARP, and
 [`bugs/2026-11-16-home-mode-mdns-spoof.md`](../bugs/2026-11-16-home-mode-mdns-spoof.md)
 keeps the choice open for the owner.
+
+## M2: the TV proves the key too
+
+Added 2026-12-04 for the security review's M2 and L1
+([`bugs/2026-12-03-loader-trusts-unproven-tv.md`](../bugs/2026-12-03-loader-trusts-unproven-tv.md),
+[`bugs/2026-12-03-loader-link-locks-out-phone.md`](../bugs/2026-12-03-loader-link-locks-out-phone.md);
+the options compared are in the first). S5's proof protects the TV. The
+phone took whoever held a certificate it pinned, and a link can name any
+certificate. Now the TV's hello carries an HMAC under the same proof key
+over its own label, the session's challenge, a nonce the phone sent with
+its proof and the hashes the hello names (`SecureAuth.helloMAC`,
+`isTVProof` in `Loader/src/pairing.ts`). The loader opens the session,
+and stores hashes as proven (`provenAt`), only after that MAC checks out.
+
+For a first pairing the secret is the link's code, so the hello proves
+only that the TV knows what the link says: whoever wrote the link does.
+A page that holds nothing still pairs with the TV its link names, as
+before, and a page that holds another TV asks first.
+
+### What the loader reads before the TV proves itself
+
+On the secure transport a message reaches the loader before the TV could
+prove anything: the TLS end is whoever holds a pinned certificate. The
+loader reads exactly these, and drops every other message unread
+(`PRE_PROOF` in `Loader/src/pairing.ts`):
+
+| Message | What it may do |
+| --- | --- |
+| `challenge` | Once per session: the loader answers with its proof (`proof`, with its nonce). A second one ends the session. Nothing is stored. |
+| `hello` | Opens the session only when its MAC proves the key over this session's challenge and nonce; then its hashes are stored with `provenAt`, and a page that holds a code enrols. Without the proof the session ends, nothing is stored, and the page asks for a scan, as for 4409. A page that holds a credential ignores `enrol`, and takes an `enrolled` only when its session asked to enrol. |
+| `close` (and the session's own close code) | 4409: the pairing stays, the page asks for a scan. 4403, 4410, 4429: they answer a code, so a page holding a code forgets it; a page holding a credential keeps its pairing and asks for a scan. 4401: the page forgets the pairing; it tries the code it kept from a scan only when a TV that proved the key sent its hashes in the last ten days, since with hashes from a link the refusal may be the link's author and the code theirs. |
+
+`loader-fake-tv.test.mts` runs the real loader against a fake TV and sends,
+before the proof, every message type the loader and the panel read (taken
+from their sources) and one nobody does; it fails if any has an effect.
+`loader-pairing.test.mts` fails if `PRE_PROOF` gains a member, and
+`RemoteLoaderTests` if the loader stops consulting it before the hello's
+check. Home mode needs none of this: every WebSocket message is sealed
+under the pairing's key, so a hello that opens came from someone who holds
+it, and the page itself came from the TV.
+
+What a refusal can still do is the runner-up's ground (B in the bug file):
+a fake TV can make a page whose hashes came from a link forget its
+pairing, which costs a scan. Signed refusals would need a TV identity key.
 
 ## Not verified
 
