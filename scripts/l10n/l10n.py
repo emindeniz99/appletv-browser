@@ -19,8 +19,10 @@ The shipped languages are the project's knownRegions. `validate` (mise run lint:
 when a string of any of them is missing, empty or not marked translated, when its format
 specifiers (%@, %lld, %1$@), `${...}` or `{0}` placeholders differ from English, or when its
 plural cases are not exactly its language's CLDR categories, when a label is wider than the
-place that draws it on one line (TIGHT, measured with measure.swift), or when the README does not
-name a shipped language. It warns when a translation is the English text where Turkish has its own.
+place that draws it on one line (TIGHT, measured with measure.swift), when the README does not
+name a shipped language, or when a shipped language has no file of words matched on pages
+(PAGE_WORDS/<lang>.json) with every list English's has and a source for each. It warns when a
+translation is the English text where Turkish has its own.
 Standard library only; the width check runs measure.swift with xcrun swift (validate takes about 0.5 s).
 """
 
@@ -35,6 +37,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PROJECT = "Browser.xcodeproj/project.pbxproj"
 WORK = "l10n"
+# The words the app matches on pages, in bookmarks files and in Siri's text, one file per language
+# (BrowserCore's PageWords.swift; docs/localization.md, Words matched on pages).
+PAGE_WORDS = "Packages/BrowserCore/Sources/BrowserCore/PageWords"
 
 # Each language's plural categories (CLDR, as ICU 78 in macOS 27 reports them; the tests compare
 # this with the system's ICU). A plural variation must have exactly these cases: one missing shows
@@ -468,7 +473,52 @@ def validate_sources(root):
     errors += width_findings([(entry, lang, entry["values"].get(lang)) for entry in entries
                               for lang in ["en"] + languages])
     errors += readme_findings(root, languages)
+    errors += page_words_findings(root, languages)
     return errors, warnings
+
+
+def page_words_findings(root, languages):
+    """English and each shipped language have PAGE_WORDS/<lang>.json, with English's lists, each a list of
+    words, and a source for every list ("none: ..." for an empty one). A file for a language that is not
+    shipped is an error too, so the folder and knownRegions cannot drift apart."""
+    folder = root / PAGE_WORDS
+    where = f"{PAGE_WORDS}/"
+    english = folder / "en.json"
+    if not english.exists():
+        return [f"{where}en.json is missing: the English words matched on pages (docs/localization.md)"]
+    errors = []
+    try:
+        lists = [k for k in json.loads(english.read_text(encoding="utf-8")) if k not in ("language", "sources")]
+    except ValueError as error:
+        return [f"{where}en.json is not JSON: {error}"]
+    wanted = ["en"] + languages
+    for path in sorted(folder.glob("*.json")):
+        if path.stem not in wanted:
+            errors.append(f"{where}{path.name} is for {path.stem}, which is not in knownRegions")
+    for lang in wanted:
+        path = folder / f"{lang}.json"
+        name = NAMES.get(lang, lang)
+        if not path.exists():
+            errors.append(f"{where} has no {name}: write {lang}.json from en.json, each word from a source "
+                          "(docs/localization.md, A new language)")
+            continue
+        try:
+            words = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            errors.append(f"{where}{path.name} is not JSON: {error}")
+            continue
+        if words.get("language") != lang:
+            errors.append(f"{where}{path.name} says it is {words.get('language')!r}")
+        sources = words.get("sources") or {}
+        for key in lists:
+            value = words.get(key)
+            if not isinstance(value, list) or not all(isinstance(w, str) and w.strip() for w in value):
+                errors.append(f"{where}{path.name} has no list {key} of words ([] when none is confirmed)")
+            if not str(sources.get(key, "")).strip():
+                errors.append(f"{where}{path.name} gives no source for {key} (or, for an empty list, why)")
+        for key in sorted(set(words) - set(lists) - {"language", "sources"}):
+            errors.append(f"{where}{path.name} has {key}, which en.json does not")
+    return errors
 
 
 def readme_findings(root, languages):
