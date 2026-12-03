@@ -33,29 +33,48 @@ with the same base (`de-AT` reads German, `pt-PT` Brazilian Portuguese).
 Traditional Chinese never reads Simplified; it reads English.
 
 App Language in Settings offers every localization the bundle has, so a new
-language needs no code.
+language needs no code. Website Language lists its 26 languages by their
+names in the menus' language, after Automatic, which names the TV's; none
+comes first (English and Turkish did until 2026-12-03).
 
 ### Text that stays English on purpose
 
 - **The diagnostics log.** Its lines are for finding bugs, not for reading
   on the TV (README, Strings).
-- **Words the app matches on web pages and in Siri's text.** These follow
-  the website's or Siri's language, not the app's, and live in Swift:
-  `PageOffers.phrases` (the player buttons Skip Intro, Skip Recap, Skip Ad
-  and Next Episode, with the countdown units "sn" and "saniye", in English
-  and Turkish) and `SpokenInput.address` ("dot" and Turkish "nokta" in a
-  spoken address), and `BookmarkFiles.favoritesFolderNames` (the name
-  Safari gives the Favorites folder in an exported bookmarks file: English
-  and Turkish; German Safari writes "Favoriten" or "Favoritenleiste"). A
-  German site's "Intro überspringen" is not recognized yet. Each language
-  would edit the same Swift files, so they wait for a follow-up that moves
-  them into one data file per language.
+- **Words the app matches on web pages and in Siri's text.** These are not
+  translations of the app's text; [Words matched on pages](#words-matched-on-pages)
+  says where they live.
 - **Vendored code.** AdGuard's pop-up blocker, Readability and Autoconsent
   keep their own text.
 - **The README's screenshots.** `mise run screenshots` launches the app with
   `-AppleLanguages (en)`, and `BrowserUITests/ReadmeScreenshots` finds five
   controls by their English label, so it cannot run in another language as
   it is.
+
+## Words matched on pages
+
+Some words are not shown but matched: a site's Skip Intro, Skip Recap,
+Skip Ad and Next Episode buttons and the countdown after them, a player's
+Play label and its Pause and Close labels, the word for the dot in a
+spoken address, Safari's name for its Favorites folder in an exported
+bookmarks file, and a consent banner's words for cookies and privacy. They
+live in `Packages/BrowserCore/Sources/BrowserCore/PageWords/<lang>.json`,
+one file per language, read by `PageWords` in BrowserCore.
+
+Every list is read in every language at once: a German site says "Intro
+überspringen" whatever the app's language is, Siri's language is set apart
+from the app's, and a bookmarks file comes in the language of the Mac that
+exported it. Each match stays whole (a page control's name, a play label, a
+folder's name), except the privacy words, which are found inside a bar's
+text, and the spoken dot, which counts only when the result is an address.
+
+Each word comes from a product's own localized strings (the Apple TV app,
+Safari, Chromium, Shaka Player, Video.js, Jellyfin, Apple's dictation
+commands) or from two skip extensions by different authors. A list with no
+confirmed word is empty, and the file's `sources` says why for each list.
+The sources, the empty lists and the alternatives are in
+[`2026-12-03-page-words-per-language.md`](research/2026-12-03-page-words-per-language.md).
+No native speaker has read them.
 
 ## The tools
 
@@ -109,6 +128,9 @@ and English) and fails on:
 - a shipped language the README does not name in both its first paragraph
   and its Strings section (lines are joined first, so a wrapped name
   counts).
+- a shipped language with no `PageWords/<lang>.json`, a file that lacks a
+  list English's file has, a list with no source (or, when empty, no
+  reason), or a file for a language not in knownRegions.
 - a label wider than the place that draws it on one line, in English or
   any shipped language. `TIGHT` in `l10n.py` lists those places with the
   room each has; `measure.swift` measures every label in one run, in the
@@ -175,7 +197,11 @@ Russian has one form for 2 to 4 and another for 5 on.
    delete `l10n/<lang>.json`, add the language to the README's first
    paragraph and Strings section, and commit. Merging one at a time keeps
    the knownRegions list and both `languages/index.ts` free of conflicts.
-5. Build for a simulator and look at the screens below in the language.
+5. Write `PageWords/<lang>.json` from `en.json` ([Words matched on
+   pages](#words-matched-on-pages)): each word from a source, an empty list
+   with its reason where none is confirmed. `lint:strings` fails until it
+   exists.
+6. Build for a simulator and look at the screens below in the language.
 
 ## Seeing a language on screen
 
