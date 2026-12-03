@@ -26,16 +26,19 @@ TABLE = """# Testing
 """
 
 
-def checkout(code: str, name: str = "TestMode.swift") -> pathlib.Path:
-    """A checkout whose distribution build leaves out TestMode.swift, with `code` in `name`."""
+def checkout(code: str, name: str = "TestMode.swift", folder: str = "Browser") -> pathlib.Path:
+    """A checkout whose distribution build leaves out TestMode.swift, with `code` in `folder/name`."""
     root = pathlib.Path(tempfile.mkdtemp())
     (root / "docs").mkdir()
     (root / launch_flags.DOC).write_text(TABLE)
     (root / "Config").mkdir()
     (root / launch_flags.DISTRIBUTION).write_text("EXCLUDED_SOURCE_FILE_NAMES = TestMode.swift Probe.swift\n")
-    (root / "Browser").mkdir()
-    (root / "Browser" / name).write_text(code)
+    (root / folder).mkdir(parents=True)
+    (root / folder / name).write_text(code)
     return root
+
+
+PACKAGE = "Packages/BrowserCore/Sources/BrowserCore"
 
 
 class LaunchFlagsTests(unittest.TestCase):
@@ -134,6 +137,69 @@ class LaunchFlagsTests(unittest.TestCase):
             "enum TestMode {\n    static let privateTabs = false\n    static func runIfAsked() {}\n}\n"
         )
         self.assertEqual(launch_flags.findings(root), [])
+
+    # The environment is the launch's input as much as the arguments are: `simctl launch` and Xcode
+    # set it, and a read of it is a switch the docs' table does not list.
+    def test_the_environment_is_a_way_at_the_launch(self):
+        for code in (
+            'let a = ProcessInfo.processInfo.environment["WB_TEST"]\n',
+            'let b = getenv("WB_TEST")\n',
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(len(launch_flags.findings(checkout(code, name="Tab.swift"))), 1)
+
+    # The packages are compiled into the app, the distribution build too. The audit of 2026-12-03
+    # (L5) found the lint walked Browser and TopShelf only, so a read added to BrowserCore passed.
+    def test_a_read_in_a_package_is_a_finding(self):
+        for code in (
+            'let a = LaunchArguments.current.bool("WBTestPrivate")\n',
+            "let all = ProcessInfo.processInfo.arguments\n",
+            'let b = ProcessInfo.processInfo.environment["WB_TEST"]\n',
+        ):
+            with self.subTest(code=code):
+                found = launch_flags.findings(checkout(code, name="Tab.swift", folder=PACKAGE))
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0].startswith(f"{PACKAGE}/Tab.swift:1:"), found)
+
+    def test_an_undocumented_flag_in_a_package_is_a_finding(self):
+        root = checkout('let a = LaunchArguments.current.bool("WBSecretSwitch")\n', name="Tab.swift", folder=PACKAGE)
+        self.assertTrue(any("-WBSecretSwitch is not in" in line for line in launch_flags.findings(root)))
+
+    # A package file has no EXCLUDED_SOURCE_FILE_NAMES: the one reader it may hold is kept out of
+    # the distribution build by `#if !DISTRIBUTION`, so that guard is what the lint asks for.
+    def test_the_package_reader_passes_under_its_guard(self):
+        code = (
+            "#if !DISTRIBUTION\n"
+            "    public struct LaunchArguments {\n"
+            "        public static let current = LaunchArguments(ProcessInfo.processInfo.arguments)\n"
+            "    }\n"
+            "#endif\n"
+        )
+        root = checkout(code, name=launch_flags.PACKAGE_READER, folder=PACKAGE)
+        self.assertEqual(launch_flags.findings(root), [])
+
+    def test_the_package_reader_without_its_guard_is_a_finding(self):
+        for code in (
+            "public struct LaunchArguments {\n"
+            "    public static let current = LaunchArguments(ProcessInfo.processInfo.arguments)\n"
+            "}\n",
+            "#if DISTRIBUTION\n#else\n#endif\n"
+            "let all = ProcessInfo.processInfo.arguments\n",
+            "#if !DISTRIBUTION\n#else\n"
+            "let all = ProcessInfo.processInfo.arguments\n"
+            "#endif\n",
+        ):
+            with self.subTest(code=code):
+                root = checkout(code, name=launch_flags.PACKAGE_READER, folder=PACKAGE)
+                found = launch_flags.findings(root)
+                self.assertTrue(found and all("#if !DISTRIBUTION" in line for line in found), found)
+
+    def test_this_checkout_passes(self):
+        # The real tree, packages included: the lint's own run, kept here so a change to the walk
+        # that misses a folder shows as a test, not only as a quiet lint.
+        self.assertEqual(launch_flags.findings(launch_flags.ROOT), [])
+        walked = {path.relative_to(launch_flags.ROOT).parts[0] for path in launch_flags.swift_files(launch_flags.ROOT)}
+        self.assertIn("Packages", walked)
 
     def test_comments_are_not_reads(self):
         root = checkout('// `UserDefaults.standard.bool(forKey: "WBOld")` was how it was read\n')

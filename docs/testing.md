@@ -1316,7 +1316,10 @@ simulator's global defaults (`RemotePorts.key`); it only moves the phone
 remote's ports. Every flag is read in `Browser/App/TestMode.swift` (the
 storage probes' in `StorageProbe.swift`), and nowhere else.
 `mise run lint:launch-flags` fails on a flag read any other way or in any
-other file, and on one missing from this table.
+other file, and on one missing from this table. It reads `Browser`,
+`TopShelf` and every package's `Sources`. The process's environment counts
+as launch input too. In a package only `LaunchArguments.swift` may read it,
+inside `#if !DISTRIBUTION`.
 
 They stay in the Release build (owner, 2026-11-15): with source distribution
 each person builds their own app, and only their own paired Mac can pass a
