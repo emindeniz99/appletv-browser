@@ -5358,18 +5358,27 @@ def hover_frame(handler, query):
 def watchdog(handler, query):
     # A page whose player has a watchdog: whenever its video pauses, the script plays it again 300
     # ms later, as some sites' players do. Every second it reports the video's state to
-    # /watchdog/report, which /test-state shows as "watchdog". Under the native player the video
-    # must stay paused (docs/bugs/2026-11-08-watchdog-replay-under-player.md): before the fix it
-    # played on under AVKit, decoding twice.
+    # /watchdog/report, which /test-state shows as "watchdog" (the latest) and "watchdog-log" (the
+    # last 120, each with the server's time). Under the native player the video must stay paused
+    # (docs/bugs/2026-11-08-watchdog-replay-under-player.md): before the fix it played on under
+    # AVKit, decoding twice. Each report also carries its number `n`, the page's own clock `pt` (ms)
+    # and `vis` (document.visibilityState). The page also reports at once on a pause, on its
+    # watchdog's result (`restarts` or `blocked` counts it) and when its visibility changes: WebKit
+    # suspends the page soon after the native player hides it, so the interval's reports stop
+    # (docs/bugs/2026-11-22-player-watchdog-page-stops-reporting.md).
     return page(
         "Watchdog video",
         "<video id=v playsinline muted autoplay width=640 src=/test.mp4?watchdog=1></video>"
-        "<p id=s></p><script>var v = document.getElementById('v'), restarts = 0, blocked = 0;"
-        "v.addEventListener('pause', function() { setTimeout(function() {"
-        " v.play().then(function() { restarts++; }, function() { blocked++; }); }, 300); });"
-        "setInterval(function() { var q = 'paused=' + v.paused + '&t=' + v.currentTime.toFixed(1) +"
-        " '&restarts=' + restarts + '&blocked=' + blocked; document.getElementById('s').textContent = q;"
-        " fetch('/watchdog/report?' + q); }, 1000);</script>",
+        "<p id=s></p><script>var v = document.getElementById('v'), restarts = 0, blocked = 0, n = 0;"
+        "v.addEventListener('pause', function() { report('pause'); setTimeout(function() {"
+        " v.play().then(function() { restarts++; report('restarted'); },"
+        " function() { blocked++; report('blocked'); }); }, 300); });"
+        "function report(ev) { var q = 'paused=' + v.paused + '&t=' + v.currentTime.toFixed(1) +"
+        " '&restarts=' + restarts + '&blocked=' + blocked + '&n=' + (++n) + '&pt=' + Date.now() +"
+        " '&vis=' + document.visibilityState + (ev ? '&ev=' + ev : '');"
+        " document.getElementById('s').textContent = q; fetch('/watchdog/report?' + q); }"
+        "document.addEventListener('visibilitychange', function() { report('visibility'); });"
+        "setInterval(function() { report(''); }, 1000);</script>",
     )
 
 
@@ -6188,7 +6197,11 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.pop("hover", None)
             return self.send(200, json.dumps(STATE.get("hover", {})), "application/json")
         if url.path == "/watchdog/report":
-            STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
+            report = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
+            STATE["watchdog"] = report
+            log = STATE.setdefault("watchdog-log", [])
+            log.append(report)
+            del log[:-120]
             return self.send(204, "")
         if url.path == "/shader-cache/report":
             report = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}

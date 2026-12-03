@@ -32,12 +32,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, ports, PROTOCOL, raw as rawRequest, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { b64url, Channel, closeCode, enrol, findPort, fixedWait, pairingKeys, ports, PROTOCOL, raw as rawRequest, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { bundleID } from '../bundle-id.mts';
 import { leftBehind } from './e2e-tabs.mts';
+import { linesSince, logLines } from './app-log.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -150,16 +151,40 @@ launch();
  *  `since` on: the remote's lines say when its server listened and stopped, when the app went to
  *  the background and what it refused. Empty when there is no log to read. */
 function appLogSince(since: number): string[] {
+  const from = iso(Math.floor(since / 1000) * 1000).replace(/\.\d+Z$/, 'Z');
+  return appLog().filter((line) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /.test(line) && line.slice(0, 20) >= from);
+}
+
+/** The app's diagnostics log in the simulator, line by line (`logLines`); empty on a device or
+ *  with no log. */
+function appLog(): string[] {
   if (!sim) return [];
   try {
     const data = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
-    const from = iso(Math.floor(since / 1000) * 1000).replace(/\.\d+Z$/, 'Z');
-    return readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8').split('\n')
-      .filter((line) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /.test(line) && line.slice(0, 20) >= from);
+    return logLines(readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8'));
   } catch {
     return [];
   }
 }
+
+/** Where the log ends now, for `refusedInLog`. */
+const logMark = () => appLog().length;
+
+/** The TV's own word that it refused something: `count` lines since `mark` with `Refused: <reason>`
+ *  (RemoteServer's refusals, written when the message is turned away, at the point where an
+ *  accepted one would go on to the app). A refusal check that only waits for nothing to happen
+ *  passes when the thing happens late (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md);
+ *  this is the positive answer. Null on a device, whose log the script does not read: the check
+ *  then rests on its barrier alone, and says so. */
+async function refusedInLog(mark: number, reason: string, count = 1, ms = 10000): Promise<boolean | null> {
+  if (!sim) return null;
+  for (const start = Date.now(); ; await sleep(250)) {
+    if (linesSince(appLog(), mark, `Refused: ${reason}`).length >= count) return true;
+    if (Date.now() - start > ms) return false;
+  }
+}
+const logWord = (refused: boolean | null) =>
+  refused === null ? 'the TV\'s log is not read on a device' : refused ? 'the TV logged the refusal' : 'no refusal in the TV\'s log';
 
 /** After a failure that followed a relaunch: when the relaunch ran, and what the app logged since. */
 function explainRelaunch(asked: number) {
@@ -218,12 +243,28 @@ timing.section('enrolment');
   const enrolling = new Channel({ host: tvHost, port, ...pairingKeys(code) });
   await enrolling.open();
   check("the code's secret opens a socket that is told to enrol", enrolling.hello?.enrol === true);
-  const early = enrolling.next((m) => m.t === 'state' || m.t === 'bundle', 1500);
+  // Before it enrols, the code's socket gets neither the panel nor the state. Proven, not waited
+  // out (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md): the TV's log must say it
+  // refused the panel request; a state the TV publishes meanwhile (to the test phone, which opens
+  // a session now) must not reach this socket; and its own enrol, sent after both, is the barrier:
+  // the server reads a socket's messages and sends to it in order, so whatever the TV sent this
+  // socket before came before `enrolled`. A wait of 1.5 s passed whenever the answer was later.
+  const seen: string[] = [];
+  enrolling.listeners.push((m) => seen.push(m.t));
+  const mark = logMark();
   enrolling.send({ t: 'bundle' });
-  check("before it enrols, the code's socket gets neither the panel nor the state", (await early) === null);
+  const other = new Channel({ host: tvHost, port, key, token });
+  await other.open();
+  const published = await other.next((m) => m.t === 'state', 8000);
   const answer = enrolling.next((m) => m.t === 'enrolled');
   enrolling.send({ t: 'enrol', name: 'e2e phone' });
   const enrolled = await answer;
+  other.close();
+  const early = seen.slice(0, seen.indexOf('enrolled')).filter((t) => t === 'state' || t === 'bundle');
+  const refused = await refusedInLog(mark, 'message before enrolment');
+  check("before it enrols, the code's socket gets neither the panel nor the state",
+    !!enrolled && !!published && early.length === 0 && refused !== false,
+    `${early.join(', ') || 'nothing'} before enrolled; the test phone ${published ? 'got' : 'got no'} a state meanwhile; ${logWord(refused)}`);
   const credential = typeof enrolled?.secret === 'string' ? new Uint8Array(Buffer.from(enrolled.secret, 'base64url')) : null;
   check('enrolling gives the phone a credential of its own', credential?.length === 32
     && b64url(credential) !== b64url(code) && b64url(credential) !== b64url(secret));
@@ -291,17 +332,17 @@ class Phone extends Channel {
 }
 
 // A test page from this Mac: four quadrants that name themselves in the title when clicked (with
-// the click's detail), a field whose submitted value goes to the title, and a tall body that
-// reports its scroll position. The field fills its quadrant: the page's place on screen depends
-// on Settings > Page Margins, and a smaller field, placed for the Safe Area margins, ended up
-// above the click once pages filled the screen.
+// the click's detail and the page's count of clicks so far, `A 1 #3`), a field whose submitted
+// value goes to the title, and a tall body that reports its scroll position. The field fills its
+// quadrant: the page's place on screen depends on Settings > Page Margins, and a smaller field,
+// placed for the Safe Area margins, ended up above the click once pages filled the screen.
 const page = `<!doctype html><html><head><meta charset="utf-8"><title>ready</title>
 <style>body{margin:0;height:400vh} div,form{position:fixed;width:50vw;height:50vh}
 #a{left:0;top:0;background:#335} #b{left:50vw;top:0;background:#353} #c{left:0;top:50vh;background:#533}
 input{font-size:40px;position:absolute;left:0;top:0;width:100%;height:100%;margin:0;box-sizing:border-box}
-</style></head><body>
-<div id="a" onclick="document.title='A '+event.detail"></div>
-<div id="b" onclick="document.title='B '+event.detail"></div>
+</style></head><body><script>var clicks=0;</script>
+<div id="a" onclick="document.title='A '+event.detail+' #'+(++clicks)"></div>
+<div id="b" onclick="document.title='B '+event.detail+' #'+(++clicks)"></div>
 <form id="c" onsubmit="event.preventDefault();document.title='typed '+document.getElementById('f').value">
 <input id="f" name="f" type="text"></form>
 <script>addEventListener('scroll',function(){document.title='scrolled '+Math.round(scrollY)});
@@ -367,17 +408,27 @@ check('the TV publishes its state', !!first && Array.isArray(first.tabs), first 
 if (first?.profile?.id === 'default' && !first.phoneLocked) startTabs = first.tabs.map((tab) => tab.id);
 
 // An ordinary pairing must not read the screen or press anything: agent requests need a launch
-// with -WBAgentAccess.
-// Both would answer at once with agent access (`ui`, and a press that asks for no settle).
-const unanswered = phone.next((m) => m.t === 'ui', 1000);
+// with -WBAgentAccess. Both would answer at once with agent access (`ui`, and a press that asks
+// for no settle). The TV's log must say it refused both, and no answer may come before the state
+// of the page opened after them: the TV handles a phone's messages in order, and an agent answer
+// goes out a main-thread turn after its message, long before that page has loaded. A wait of 1 s
+// for no answer passed whenever the answer was later
+// (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
+const agentMark = logMark();
+const agentAnswers: Message[] = [];
+const collectAnswers = (m: Message) => { if (m.t === 'ui') agentAnswers.push(m); };
+phone.listeners.push(collectAnswers);
 phone.send({ t: 'ui' });
 phone.send({ t: 'press', id: 'toolbar.allTabs', settle: 0 });
-check('without agent access, ui and press are refused', (await unanswered) === null);
 
 // Open the page in a tab of the test's own: on the owner's Apple TV, the tabs already there are
 // theirs (docs/testing.md). The test closes it at the end.
 phone.send({ t: 'open', text: pageURL, newTab: true });
 let state = await phone.until((s) => s.page && s.page.url.startsWith(pageURL) && s.page.title === 'ready', 15000);
+phone.listeners = phone.listeners.filter((listener) => listener !== collectAnswers);
+const agentRefused = await refusedInLog(agentMark, 'agent command without agent access', 2);
+check('without agent access, ui and press are refused', !!state && agentAnswers.length === 0 && agentRefused !== false,
+  `${agentAnswers.length} answers before the page's state${state ? '' : ' (no page state came)'}; ${logWord(agentRefused)}`);
 check('an opened address loads on the TV', !!state, state ? state.page!.url : JSON.stringify(phone.state?.page));
 const testTab = phone.state?.tabs.find((tab) => tab.active);
 await sleep(800);
@@ -389,30 +440,46 @@ async function moveBy(dx: number, dy: number) {
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 400);
   for (let i = 0; i < steps; i++) { phone.send({ t: 'm', dx: dx / steps, dy: dy / steps }); await sleep(20); }
 }
+/** The quadrant, detail and click count in the test page's title (`A 1 #3`), or null. */
+const clicked = (s: State | null) => {
+  const match = /^([AB]) (\d) #(\d+)$/.exec(s?.page?.title || '');
+  return match ? { where: match[1], detail: Number(match[2]), count: Number(match[3]) } : null;
+};
 await moveBy(-2400, -1400);
 await moveBy(300, 250);
 await sleep(300);
 phone.send({ t: 'c' });
-state = await phone.until((s) => s.page?.title === 'A 1');
+state = await phone.until((s) => clicked(s)?.where === 'A' && clicked(s)?.detail === 1);
 check('the pointer moved and the click landed in A', !!state, phone.state?.page?.title);
 await moveBy(1100, 0);
 await sleep(300);
 phone.send({ t: 'c' });
 phone.send({ t: 'd' });
-state = await phone.until((s) => s.page?.title === 'B 2');
+state = await phone.until((s) => clicked(s)?.where === 'B' && clicked(s)?.detail === 2);
 check('a double tap is a double click in B (detail 2)', !!state, phone.state?.page?.title);
 
-// Replays: the recorded double click again, byte for byte, must do nothing. A fresh single click
-// in A first, so an accepted replay would turn "A 1" into "A 2".
+// Replays: the recorded double click again, byte for byte, must do nothing (that the same message,
+// fresh, clicks is the check above). The page counts every click it gets, so an accepted replay
+// shows in the count however late it lands. After the replay, a fresh click in B on the same
+// connection is the barrier: the TV handles a phone's messages in order, so once that click's
+// title is there, the replay was handled before it. In a simulator the TV's log must also say it
+// refused it. A wait of 1 s for the title to stay passed whenever an accepted replay was slower
+// (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
 const replayed = phone.recorded.at(-1);
 await moveBy(-1100, 0);
 await sleep(500);
 phone.send({ t: 'c' });
-await phone.until((s) => s.page?.title === 'A 1');
-await sleep(400);
+state = await phone.until((s) => clicked(s)?.where === 'A' && clicked(s)?.detail === 1);
+const clicksBefore = clicked(state)?.count ?? NaN;
+const replayMark = logMark();
 phone.sendRaw(replayed!);
-await sleep(1000);
-check('a replayed message is refused', phone.state?.page?.title === 'A 1', phone.state?.page?.title);
+await moveBy(1100, 0);
+phone.send({ t: 'c' });
+state = await phone.until((s) => clicked(s)?.where === 'B' && (clicked(s)?.count ?? 0) > clicksBefore);
+const replayRefused = await refusedInLog(replayMark, 'message refused: replay');
+check('a replayed message is refused', !!state && clicked(state)?.count === clicksBefore + 1 && replayRefused !== false,
+  `${phone.state?.page?.title} after #${clicksBefore}, the barrier's click ${state ? 'came' : 'never came'}; ${logWord(replayRefused)}`);
+await moveBy(-1100, 0);
 
 // Scroll with two fingers.
 phone.send({ t: 's', dx: 0, dy: 300 });
@@ -432,9 +499,11 @@ check('pushing the pointer past the bottom edge scrolls the page down', !!state,
 await moveBy(0, -300);
 await sleep(600);
 const stopped = phone.state ? scrolledBy(phone.state) : 0;
-await sleep(800);
+// The scroll also ends 0.3 s after the last push (EdgePush.holdTime), so this sees only that
+// nothing scrolls on; EdgePushTests hold the rule that a move away ends it.
+const edgeWait = await fixedWait(800, 'no answer marks the end of a scroll');
 check('moved away from the edge, the page stops', !!phone.state && scrolledBy(phone.state) === stopped,
-  `${stopped} then ${phone.state?.page?.title}`);
+  `${stopped} then ${phone.state?.page?.title}; ${edgeWait}`);
 await moveBy(0, -1400);
 phone.send({ t: 's', dx: 0, dy: -20000 });
 await phone.until((s) => s.page?.title === 'scrolled 0', 5000);
@@ -537,18 +606,24 @@ const minimumChoices = setting('minimumFontSize')?.choices ?? [];
 check('the TV sends the reading sizes it offers, up to 800% and 96 px, so the panel holds no list',
   textChoices[0] === '50' && textChoices.at(-1) === '800' && minimumChoices[0] === '0' && minimumChoices.at(-1) === '96',
   JSON.stringify([textChoices, minimumChoices]));
+// The TV takes a phone's messages in order: once the change sent after a refused one shows, the
+// refused one would have shown too. Each refusal also has the TV's own answer: a size it does not
+// offer is answered `dimmed`, and a value no setting has is refused before the app sees it (the log).
+const dimmed = phone.next((m) => m.t === 'notice' && m.code === 'dimmed', 8000);
 phone.send({ t: 'site', key: 'textSize', value: '60' });
 phone.send({ t: 'site', key: 'minimumFontSize', value: '96' });
 state = await phone.until(() => setting('minimumFontSize')?.value === '96');
-check('a size the TV offers is written and one it does not (60%) is refused', !!state && setting('textSize')?.value === '75',
-  JSON.stringify([setting('minimumFontSize')?.value, setting('textSize')?.value]));
-// The TV takes a phone's messages in order: once the change sent after it shows, the refused one
-// would have shown too.
+const dimmedNotice = await dimmed;
+check('a size the TV offers is written and one it does not (60%) is refused', !!state && setting('textSize')?.value === '75'
+  && !!dimmedNotice, `${JSON.stringify([setting('minimumFontSize')?.value, setting('textSize')?.value])}, `
+  + `${dimmedNotice ? 'answered dimmed' : 'no dimmed notice'}`);
+const toasterMark = logMark();
 phone.send({ t: 'site', key: 'requestAs', value: 'toaster' });
 phone.send({ t: 'site', key: 'textSize', value: '90' });
-await phone.until(() => setting('textSize')?.value === '90');
-check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad'
-  && setting('textSize')?.value === '90', setting('requestAs')?.value);
+state = await phone.until(() => setting('textSize')?.value === '90');
+const toasterRefused = await refusedInLog(toasterMark, 'unknown command');
+check('a value This Site does not offer is refused', !!state && setting('requestAs')?.value === 'iPad'
+  && toasterRefused !== false, `${setting('requestAs')?.value}; ${logWord(toasterRefused)}`);
 const resetNotice = phone.next((m) => m.t === 'notice' && m.code === 'reset', 5000);
 phone.send({ t: 'site', op: 'reset' });
 state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value && !setting('minimumFontSize')?.value);
@@ -564,13 +639,22 @@ if (!quick) {
   state = await phone.until((s) => s.page?.url.endsWith('?first') && s.page.title === 'ready', 15000);
   const firstTab = phone.state!.tabs.find((tab) => tab.active);
   const tabCount = phone.state!.tabs.length;
+  // The barrier, after the two Backs (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md):
+  // an address opened in the tab on screen, which the TV handles after them. Once it has loaded,
+  // the Backs are done: the same tab must be on screen, with as many tabs as before, the socket
+  // open, and in a simulator no "App in the background" in the log. A wait of 1.5 s passed
+  // whenever a closed tab or a left app came later.
+  let backMark = logMark();
   phone.send({ t: 'btn', b: 'back' });
   phone.send({ t: 'btn', b: 'back' });
-  await sleep(1500);
+  const afterBack = pageURL + '?first&after-back';
+  phone.send({ t: 'open', text: afterBack, newTab: false });
+  state = await phone.until((s) => s.page?.url === afterBack && s.page.title === 'ready', 15000);
+  const leftApp = () => appLog().slice(backMark).some((line) => line.includes('App in the background'));
   check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone',
-    !!(phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === firstTab?.id
-      && phone.state!.page?.url.endsWith('?first') && phone.closed === null),
-    `${phone.state!.tabs.length} tabs, ${tabCount} before`);
+    !!state && phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === firstTab?.id
+      && phone.closed === null && !leftApp(),
+    `${phone.state!.tabs.length} tabs, ${tabCount} before; the address opened after the Backs ${state ? 'loaded' : 'did not load'}`);
 
   // Menu raises the toolbar (design stage 6a); the phone then lists its controls, focus marked.
   const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
@@ -630,11 +714,11 @@ if (!quick) {
   phone.send({ t: 'btn', b: 'back' });
   state = await phone.until((s) => !s.screen);
   phone.send({ t: 'btn', b: 'home' });
-  state = await phone.until((s) => !s.page?.url.endsWith('?first'));
+  state = await phone.until((s) => s.page?.url !== afterBack);
   check('Home leaves the page for the start page (or the home page)', !!state, phone.state?.page?.url || 'start page');
   if (state && !state.page) {
     phone.send({ t: 'btn', b: 'back' });
-    state = await phone.until((s) => s.page?.url.endsWith('?first'));
+    state = await phone.until((s) => s.page?.url === afterBack);
     check('Back on the start page goes back to the page it covered', !!state);
   }
   phone.send({ t: 'tab', op: 'close', id: firstTab!.id });
@@ -643,11 +727,16 @@ if (!quick) {
   state = await phone.until((s) => s.tabs.length === tabCount);
   const emptyTab = phone.state!.tabs.find((tab) => tab.active);
   if (!phone.state!.page) {
+    // The same barrier: an address opened in the tab on screen after the Back.
+    backMark = logMark();
     phone.send({ t: 'btn', b: 'back' });
-    await sleep(1500);
+    const afterStartBack = pageURL + '?after-start-back';
+    phone.send({ t: 'open', text: afterStartBack, newTab: false });
+    state = await phone.until((s) => s.page?.url === afterStartBack && s.page.title === 'ready', 15000);
     check('Back on a new tab\'s start page does nothing (the remote\'s would leave the app)',
-      phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === emptyTab?.id
-        && phone.closed === null);
+      !!state && phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === emptyTab?.id
+        && phone.closed === null && !leftApp(),
+      `${phone.state!.tabs.length} tabs, ${tabCount} before; the address opened after the Back ${state ? 'loaded' : 'did not load'}`);
   }
   phone.send({ t: 'tab', op: 'close', id: emptyTab!.id });
   await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab!.id));
@@ -724,10 +813,48 @@ if (!quick) {
 timing.section('agent access');
 const agent = new Phone();
 await agent.open();
+/** The agent socket's messages since it opened, kinds and times, for `explainSilence`. */
+const agentHeard: string[] = [];
+agent.listeners.push((m) => agentHeard.push(`${new Date().toISOString().slice(11, 23)} ${m.t}${m.t === 'notice' ? ` ${m.code}` : ''}`));
 async function ask(message: Record<string, unknown>): Promise<Message> {
+  const asked = Date.now();
   const answer = agent.next((m) => m.t === 'ui', 15000);
   agent.send(message);
-  return (await answer) || { t: 'ui', text: '', error: 'no answer' };
+  const reply = await answer;
+  if (!reply) explainSilence(asked, message);
+  return reply || { t: 'ui', text: '', error: 'no answer' };
+}
+/** After the first agent request with no answer, once: what the TV did since the relaunch. The
+ *  quick tier failed every agent check this way, and on 2026-12-01 twice after a first answer,
+ *  when nothing printed (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md). It tells a
+ *  closed socket from an open one, an app that died (no process) or went to the background (its
+ *  log, tvOS's PineBoard) from one that runs in front and does not answer. */
+let explained = false;
+function explainSilence(asked: number, message: Record<string, unknown>) {
+  if (explained) return;
+  explained = true;
+  console.log(`NOTE  no answer in 15 s to ${JSON.stringify(message)}, asked at ${iso(asked)}; `
+    + `the socket is ${agent.closed === null ? 'open' : `closed with ${agent.closed}`}`);
+  console.log(`NOTE  the agent socket heard, last 15: ${agentHeard.slice(-15).join(' | ') || 'nothing'}`);
+  explainRelaunch(asked);
+  if (!sim) return;
+  try {
+    const running = execFileSync('xcrun', ['simctl', 'spawn', sim, 'launchctl', 'list'], { timeout: 30000 }).toString()
+      .split('\n').find((line) => line.includes(bundle));
+    console.log(`NOTE  the app's process: ${running ? running.trim() : 'none (not running)'}`);
+  } catch (error) {
+    console.log(`NOTE  the app's process: launchctl failed (${String(error).slice(0, 80)})`);
+  }
+  try {
+    const seconds = Math.ceil((Date.now() - (lastLaunch?.began ?? asked)) / 1000) + 5;
+    const lines = execFileSync('xcrun', ['simctl', 'spawn', sim, 'log', 'show', '--style', 'compact', '--last', `${seconds}s`,
+      '--predicate', `process == "PineBoard" AND (eventMessage CONTAINS "${bundle}" OR eventMessage CONTAINS "kiosk")`],
+    { timeout: 90000, maxBuffer: 64 * 1024 * 1024 }).toString().split('\n').filter((line) => /^\d{4}-/.test(line));
+    console.log(`NOTE  tvOS (PineBoard) on the app and the Home screen since the relaunch, ${lines.length} lines${lines.length > 25 ? ' (the last 25)' : ''}:`);
+    for (const line of lines.slice(-25)) console.log(`        ${line.slice(0, 240)}`);
+  } catch (error) {
+    console.log(`NOTE  tvOS's log could not be read (${String(error).slice(0, 80)})`);
+  }
 }
 /** A press or key answered at once (`settle: 0`), then `ui` until `ready` holds for the screen, for
  *  at most `ms`: as long as the app needs, where the default answer waits a fixed 1.5 s. The answer
@@ -759,14 +886,10 @@ async function openAllTabs(): Promise<Message> {
 }
 const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
-const asked = Date.now();
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.error ? `${reply.error}${agent.closed === null ? ', socket open' : `, socket closed with ${agent.closed}`}`
     : reply.text.split('\n')[0]);
-// The quick tier once failed every check from here on with no answer and the log was lost
-// (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md): say what the app saw.
-if (reply.error) explainRelaunch(asked);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
 // check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
 // sidebar and both checks failed whenever an earlier run had left only a start page open
@@ -1048,11 +1171,35 @@ if (sim && !quick) {
   check('a wrong PIN says so and switches nothing', !!s && p.state?.profile?.id === 'default', JSON.stringify(p.state?.pin));
   p.send({ t: 'pin', cancel: true });
   s = await p.until((x) => !x.pin);
+  // The barrier for the stray key: the next switch's pad, asked for after it on the same
+  // connection. Every state until that pad shows must have no pad and the default profile, and
+  // the pad must open empty (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md; a wait of
+  // 0.8 s before).
+  const strayStates: State[] = [];
+  const keepStates = (m: Message) => { if (m.t === 'state') strayStates.push(m as State); };
+  p.listeners.push(keepStates);
   p.send({ t: 'pin', digit: 1 });
-  await sleep(800);
-  check('cancel closes the pad; a key with no pad up does nothing', !!s && !p.state?.pin && p.state?.profile?.id === 'default');
-  p.send({ t: 'profile', id: testProfile });
-  await p.until((x) => x.pin?.step === 'current');
+  // While the cancelled pad is still closing, the TV answers a switch `busy` (`switchProfile`): ask
+  // again then. The first ask already came after the stray key, so the order holds.
+  let pad: State | null = null;
+  let busyAnswers = 0;
+  for (let tries = 0; tries < 10 && !pad; tries++) {
+    const busy = p.next((m) => m.t === 'notice' && m.code === 'busy', 8000);
+    p.send({ t: 'profile', id: testProfile });
+    const shown = p.until((x) => x.pin?.step === 'current');
+    if ((await Promise.race([shown, busy.then((m) => (m ? 'busy' : null))])) === 'busy') {
+      busyAnswers++;
+      await sleep(300);
+    } else {
+      pad = await shown;
+    }
+  }
+  p.listeners = p.listeners.filter((listener) => listener !== keepStates);
+  const beforePad = strayStates.slice(0, strayStates.findIndex((x) => !!x.pin));
+  check('cancel closes the pad; a key with no pad up does nothing', !!s && !!pad && pad.pin?.digits === 0
+    && beforePad.every((x) => !x.pin && x.profile?.id === 'default'),
+    `${beforePad.length} states before the next pad, which has ${pad?.pin?.digits ?? 'no'} digits; `
+      + `the switch was answered busy ${busyAnswers} time${busyAnswers === 1 ? '' : 's'}`);
   typePIN('1234');
   s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
   check('the right PIN from the phone switches to the profile, and that phone, which typed it, stays unlocked',

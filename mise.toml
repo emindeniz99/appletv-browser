@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -82,6 +82,10 @@ run = "python -I scripts/lint/page-world.py"
 [tasks."lint:devlock"]
 description = "Every lock goes through scripts/lock.sh, which runs without devlock too: no direct call of it elsewhere (scripts/lint/devlock-run.py)"
 run = "python -I scripts/lint/devlock-run.py"
+
+[tasks."lint:refusals"]
+description = "A phone-remote e2e check that something did not happen proves it (the TV's answer, a barrier) or says it rests on a fixed wait (scripts/lint/refusal-checks.py)"
+run = "python -I scripts/lint/refusal-checks.py"
 
 [tasks."lint:concurrency"]
 description = "Code that can stop the app (scripts/lint/concurrency-callbacks.py)"

@@ -377,9 +377,12 @@ every 5 s, the first look and one after the end included; its `[load]` line
   the gate with `E2E FAILED twice, each time while the Mac was busy: not
   yet a verdict on the branch`: run the gate again when the Mac is quieter.
 - A pass counts on any Mac. When the load reached the limit, the gate adds
-  `passed on a busy Mac`: a check that waits a fixed time for something not
-  to happen can pass then
-  ([`2026-11-21-e2e-refusal-checks-pass-under-load.md`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md)).
+  `passed on a busy Mac`. A check that proves a refusal with the TV's
+  answer, its log or a barrier cannot pass by mistake there; the few that
+  rest on a fixed wait say so at the end of their line (`a fixed wait of
+  N s: <why>`), and those can
+  ([`2026-11-21-e2e-refusal-checks-pass-under-load.md`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md),
+  [Refusal checks](#refusal-checks)).
 
 `WB_GATE_LOAD_MAX` and `WB_GATE_LOAD_WAIT_S` change the limit and the longest
 wait. The limit is a judgement: failures were seen from a load of 41 up
@@ -1712,6 +1715,23 @@ The watchdog test opens the player from the toolbar's Play Video: a held
 Play/Pause over a playing page raises the toolbar instead
 (`testHoldPlayPauseRaisesTheToolbarWhileMediaPlays`).
 
+Under the player the page cannot be asked at a moment of the test's
+choosing. The player takes the browser's view out of its window, and
+WebKit then suspends the page's process (its log: `ProcessThrottler`,
+"Updating process assertion to allow suspension", 0.2 s after "View is
+visible" ends). The page runs again only when something wakes it, and its
+timers and fetches stall until then: for 9 s, or until the player closed
+([`2026-11-22-player-watchdog-page-stops-reporting.md`](bugs/2026-11-22-player-watchdog-page-stops-reporting.md)).
+So the page reports at once on the pause and on its watchdog's try 300 ms
+later, before it is hidden, with its own clock, and the server keeps every
+report (`watchdog-log`). The test judges the reports the page made while
+the player was up, whenever they arrived: all paused at one time, none a
+restart, and one of them the watchdog's refused try (`blocked`). It prints
+them, pass or fail, with the server's time and the page's
+(`WB-WATCHDOG-BEGIN`). `TEST_RUNNER_WB_LAUNCH_ARGS='-WBScriptMediaPause YES'`
+turns the media suspension off, as on a WebKit without it: the test must
+then fail with "the page's video plays under the native player".
+
 ## Now Playing
 
 `scripts/sim/now-playing.py` launches the app in your simulator on a page,
@@ -2436,9 +2456,19 @@ Things that misled checks on 2026-11-07:
   launch reached tvOS first, the Home screen covered the new copy a second
   or two later (2026-11-14, [`bugs/2026-11-08-e2e-failed-under-load.md`](bugs/2026-11-08-e2e-failed-under-load.md)).
   The scripts relaunch through `scripts/sim/relaunch.mts`, which waits for
-  that Home screen request in the simulator's log before it launches. On the Apple TV,
+  that Home screen request in the simulator's log before it launches. It
+  counts only log entries written after the terminate: `log stream`'s
+  filter line quotes the request, and until 2026-12-04 that line ended
+  the wait at once, so the race came back
+  ([`2026-11-16-e2e-quick-agent-access-no-answer.md`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md)). On the Apple TV,
   `devicectl process launch --terminate-existing` over the app in front did
   the same (tvOS 27.2); the script terminates the running copy by pid first.
+  When an agent-access request after the relaunch gets no answer, `e2e.mts`
+  prints, once, `NOTE` lines that tell the causes apart: whether the socket
+  is still open, what it heard last, the relaunch and the app's log since,
+  whether the app has a process, and tvOS's (PineBoard's) lines about the
+  app and the Home screen
+  ([`2026-11-16-e2e-quick-agent-access-no-answer.md`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md)).
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
   large, so the test page divides the zoom back out.
 - Page Margins moves the page on screen, so a target the pointer reaches
@@ -2495,9 +2525,12 @@ secret, runs the panel, clears the fragment and keeps the pairing; a Menu
 press in the panel opens the TV's menu; the profile picture in the
 status pill opens Profiles, whose Guest switches the TV (the watcher sees
 it) and the default profile back, and a `pin` handed to the page opens
-the PIN sheet with four dots and sends one digit per key (a closing
-sheet counts as closed: its exit animation may never run in a window
-nobody sees), and on Guest an export is refused (`guest-bookmarks`);
+the PIN sheet with four dots and sends one digit per key (the TV's own
+states keep that `pin` meanwhile, or the first one after the switch
+closed the sheet:
+[`2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md);
+a closing sheet counts as closed: its exit animation may never run in a
+window nobody sees), and on Guest an export is refused (`guest-bookmarks`);
 Tabs > Library > Favorites adds the page on the TV as a favourite, a
 bookmark file handed to Bookmarks' file input goes in three parts without
 its 40 KB icon, the TV's preview counts two new, one already there and one
@@ -2653,6 +2686,37 @@ the Swift tests hold, from the vendored `nacl.js`; its output is
 `Packages/BrowserCore/Tests/BrowserRemoteTests/Resources/interop-vectors.json`
 byte for byte.
 
+### Refusal checks
+
+A check that waits for something to happen fails late on a busy Mac,
+which is safe. A check that waits a fixed time for something not to happen
+passes when the thing happens after it looked
+([`2026-11-21-e2e-refusal-checks-pass-under-load.md`](bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md)).
+So a refusal is proven, in this order of preference:
+
+1. **The TV's answer**: a notice (`dimmed`, `locked`, `busy`,
+   `screen-changed`), a close code, an HTTP status.
+2. **Its log**, in a simulator: `RemoteServer` writes `Refused: <reason>`
+   where it turns a message away (`refusedInLog` in `e2e.mts`, `logged` in
+   `e2e-secure.mts`).
+3. **A barrier**: a later message on the same connection whose effect the
+   check waits for, then a look. The TV keeps one connection's order: the
+   server reads a socket's frames in order on its serial queue, the main
+   thread gets the commands in that order, and every message to a phone
+   goes out through the same queue in the order the main thread made it.
+   The test page counts its clicks (`A 1 #3`), so a replay that was
+   accepted shows in the count after the next click. Other connections
+   have no order with this one.
+4. **A fixed wait**, only where none of these exists (a second connection,
+   a handshake WebKit leaves pending), through `fixedWait`
+   (`scripts/remote/channel.mts`), so the line says `a fixed wait of N s:
+   <why>`.
+
+`mise run lint` (`lint:refusals`, `scripts/lint/refusal-checks.py`) fails
+on a bare `sleep` right before a `check(` in `scripts/remote/e2e*.mts`, and
+on `(await x) === null` inside one. The bug file lists every refusal check
+and how it is proven.
+
 ### Two tiers, and how long the checks take
 
 Each check prints its time since the one before (`PASS  +1.4s  …`), and a
@@ -2688,8 +2752,8 @@ What made them faster, so the next check does not bring it back:
 
 - Wait for what the check expects, not for a guess: `phone.until` on the
   state, `page.until` in the WKWebView, the diagnostics log, or `ui`. A
-  fixed `sleep` is only for a check that something does not happen, and
-  is as short as the positive case allows.
+  check that something does not happen proves it too
+  ([Refusal checks](#refusal-checks)).
 - Agent presses send `settle: 0` and read the screen with `ui` until the
   expected screen is there (`act` in the scripts); the default answer
   waits 1.5 s.
