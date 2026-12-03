@@ -11,7 +11,8 @@
 //    the loader sends a short name for this phone, and keeps the credential the TV answers with in
 //    place of the code's secret. (v2's one change from v1.) The TV then shows a new code; one
 //    already used is answered with 4410.
-// 4. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
+// 4. Ask the TV for the panel and this phone's language's table (bundle v2), and run the panel with
+//    one transport object (`window.tvRemote`), which hands it the table.
 //
 // Open on TV (docs/design/open-on-tv.md): an iOS Shortcut opens this page with a link in the
 // fragment and a key this browser made for it; the link goes to the TV over the paired session.
@@ -24,19 +25,26 @@
 //
 // Everything from the TV goes through textContent, except the panel's markup. On the secure
 // transport the panel runs only if it is byte for byte the one this loader was built with
-// (`PANEL_SHA512`, set by scripts/remote/loader.mts): any host that answers with a certificate a
+// (`PANEL_SHA512`, set by scripts/remote/loader.mts), and with the table only if it is byte for byte
+// the one built for the language asked (`TABLE_SHA512`): any host that answers with a certificate a
 // link names counts as a TV, and its script would run in the origin that holds every TV's
-// credential (docs/design/2026-11-16-loader-transport-security.md). The TV's own copy talks only to
-// the TV that served it, which serves the page itself too.
+// credential (docs/design/2026-11-16-loader-transport-security.md,
+// docs/design/2026-12-03-panel-language-tables.md). The TV's own copy talks only to the TV that
+// served it, which serves the page itself too.
 
 import {
-  base64url, concat, fromBase64url, fromLink, isAnotherTV, isPinnedPanel, onLocalNetwork, proofOf, utf8, type Pairing,
+  base64url, concat, fromBase64url, fromLink, isAnotherTV, isPinnedPanel, isPinnedTable, onLocalNetwork, proofOf,
+  tableOf, utf8, type Pairing, type Table,
 } from './pairing';
 import { pickLanguage } from './language';
 import translations from './languages';
 
 /** The SHA-512 of the panel this loader runs (`panelText` in pairing.ts), base64url. */
 declare const PANEL_SHA512: string;
+/** The SHA-512 of each language's table, by language (`en`, `de`, `pt-BR`…), base64url. */
+declare const TABLE_SHA512: Record<string, string>;
+/** The same, named once: the build writes the object wherever the name above appears. */
+const tablePins: Record<string, string> = TABLE_SHA512;
 
 type Message = { t?: string; [field: string]: unknown };
 type Status = 'connecting' | 'open' | 'offline' | 'forgotten';
@@ -98,6 +106,10 @@ const EN = {
 };
 const STRINGS: Record<string, Record<string, string>> = { en: EN, ...translations };
 const lang = pickLanguage(navigator.language || 'en', Object.keys(STRINGS));
+/** The panel's language: the one whose table this page asks the TV for. The same choice as `lang`
+ *  over the tables this page pinned (lint:strings keeps the two lists the same); English when the
+ *  phone's language has none. */
+const language = pickLanguage(navigator.language || 'en', Object.keys(tablePins));
 const t = (key: string): string => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -414,6 +426,8 @@ class Transport {
   share: ShareOffer = share;
   /** For the panel: This phone's Add Open on TV Shortcut and its choices; set with the panel. */
   shortcut: ShortcutSetup | null = null;
+  /** For the panel: its language and table, checked and read as data; set with the panel. */
+  strings: { lang: string; table: Table } | null = null;
   onstatus: ((status: Status) => void) | null = null;
   private handler: ((message: Message) => void) | null = null;
   private waiting: Message[] = [];
@@ -521,15 +535,23 @@ let ran = false;
 
 /** Puts the TV's panel in the page and runs it. Its script and style become blob: URLs, which the
  *  page's CSP allows; nothing is evaluated as a string. On the secure transport only the panel
- *  this loader was built with runs; any other ends the session and nothing of it runs. */
+ *  this loader was built with runs, and only with the table it pinned for its language; anything
+ *  else ends the session and nothing of it runs. The table is data on either transport: parsed,
+ *  never run, and the panel shows its strings as text. */
 async function run(bundle: Message, transport: Transport): Promise<void> {
   if (ran || typeof bundle.html !== 'string' || typeof bundle.css !== 'string' || typeof bundle.js !== 'string') return;
   ran = true;
   const files = { html: bundle.html, css: bundle.css, js: bundle.js };
-  if (transport.secure && !(await isPinnedPanel(files, PANEL_SHA512, sha512).catch(() => false))) {
+  // The table the TV sent for the language this page asked for; any other is not this page's.
+  const strings = typeof bundle.strings === 'string' && bundle.lang === language ? bundle.strings : '';
+  const pinned = !transport.secure || (await isPinnedPanel(files, PANEL_SHA512, sha512).catch(() => false)
+    && await isPinnedTable(strings, tablePins[language], sha512).catch(() => false));
+  const table = pinned ? tableOf(strings) : null;
+  if (!table) {
     transport.halt();
     const p = paired && current(paired);
-    return show(null, t('panelVersion'), p ? { href: `http://${p.host}:${p.web}/`, label: t('openLocal') } : undefined, 'error');
+    const way = p && transport.secure ? { href: `http://${p.host}:${p.web}/`, label: t('openLocal') } : undefined;
+    return show(null, t('panelVersion'), way, 'error');
   }
   document.body.textContent = '';
   document.body.insertAdjacentHTML('afterbegin', bundle.html);
@@ -543,6 +565,7 @@ async function run(bundle: Message, transport: Transport): Promise<void> {
   transport.phone = { name: deviceName(), justPaired, standalone: standalone() };
   transport.home = offerHomeScreen(transport);
   transport.shortcut = shortcutSetup(bundle.shortcut);
+  transport.strings = { lang: language, table };
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));
@@ -990,7 +1013,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
     // A new session may be locked to a profile's PIN: its first state says.
     shareSession = transport;
     sessionLock = 'unknown';
-    if (!ran) transport?.send({ t: 'bundle' });
+    if (!ran) transport?.send({ t: 'bundle', lang: language });
   };
   const control = (m: Message): boolean => {
     if (shareMessage(m)) return true;
@@ -1021,7 +1044,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
     paired = current(pairing);
     shareSession = transport;
     sessionLock = 'unknown';
-    if (!ran) transport?.send({ t: 'bundle' });
+    if (!ran) transport?.send({ t: 'bundle', lang: language });
     return true;
   };
   // A removed phone that was scanned again tries the code once; otherwise the pairing is gone. A

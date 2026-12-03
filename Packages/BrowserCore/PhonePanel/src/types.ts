@@ -1,6 +1,8 @@
 // What the loader hands the panel (`window.tvRemote`) and what the TV sends (docs/remote.md,
 // Protocol). The TV's side is RemoteState.swift and RemoteScreen.swift.
 
+import type { Text } from './plural';
+
 export type Message = { t?: string; [field: string]: unknown };
 export type Status = 'connecting' | 'open' | 'offline' | 'forgotten';
 
@@ -52,6 +54,9 @@ export interface TVRemote {
   home: HomeOffer | null;
   share: ShareOffer;
   shortcut: ShortcutSetup | null;
+  /** The phone's language and its table, from the bundle: on the secure transport only the table
+   *  pinned for that language (strings.ts reads it). */
+  strings: { lang: string; table: Record<string, Text> };
 }
 
 export interface Page {
