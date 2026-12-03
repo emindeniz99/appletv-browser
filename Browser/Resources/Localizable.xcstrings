@@ -66210,6 +66210,76 @@
         }
       }
     },
+    "This CSS loads a web address (url, image-set or @import). Site CSS can't do that." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses CSS lädt eine Webadresse (url, image-set oder @import). Website-CSS kann das nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este CSS carga una dirección web (url, image-set o @import). El CSS de un sitio no puede hacerlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce CSS charge une adresse web (url, image-set ou @import). Le CSS d’un site ne peut pas le faire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo CSS carica un indirizzo web (url, image-set o @import). Il CSS dei siti non può farlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このCSSはWebアドレスを読み込みます（url、image-set、@import）。サイトのCSSではこれを使用できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 CSS는 웹 주소를 불러옵니다(url, image-set 또는 @import). 사이트 CSS에서는 이렇게 할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze CSS laadt een webadres (url, image-set of @import). Dat kan niet in CSS voor een website."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este CSS carrega um endereço da web (url, image-set ou @import). O CSS de sites não pode fazer isso."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот CSS загружает веб-адрес (url, image-set или @import). CSS для сайтов так не может."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu CSS bir web adresi yüklüyor (url, image-set veya @import). Site CSS'i bunu yapamaz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此CSS会载入网址（url、image-set或@import）。网站CSS不能这样做。"
+          }
+        }
+      }
+    },
     "This Connection Is Not Secure" : {
       "localizations" : {
         "de" : {

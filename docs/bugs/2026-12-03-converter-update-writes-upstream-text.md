@@ -1,6 +1,6 @@
 # The converter's update script writes upstream's tag and version text into a shell script and a Swift file
 
-Status: open
+Status: fixed (62fc4341)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), L4), low. Line
@@ -55,3 +55,35 @@ upstream's and only prints its name. It still exits 0.
 The script stops unless the tag matches `^v[0-9]+(\.[0-9]+){1,3}$` and
 each version `^[0-9][0-9A-Za-z.+-]*$`. It exits with a status of its own
 when a local change needs a merge by hand.
+
+## Fix
+
+- **The tag.** Looking for the newest, the script sorts only the tags that
+  match `^v[0-9]+(\.[0-9]+){1,3}$` and prints the others it passed over. A
+  tag or commit given as the argument must be such a tag or 40 hex digits,
+  or the script stops with status 2 before it fetches anything. For a
+  commit, the README's tag is the newest plain one at that commit, or
+  `none`.
+- **The versions.** The CHANGELOG heading and the two package versions
+  must match `^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?$`, or the script
+  stops with status 2 before it changes a file. No quote, `$`, backslash or
+  space can pass.
+- **The writing.** `build.sh`'s label is now single-quoted, so text there
+  is never expanded. The Python that writes the Swift file passes a
+  function to `re.sub`, so a backslash in the value is not read as a group.
+- **The merge.** The script ends with status 3 when a local change needs a
+  merge by hand.
+
+`scripts/vendor/test_update_safariconverter.py` runs the real script
+against a local stand-in for upstream (`WB_CONVERTER_UPSTREAM`, a new
+variable for the tests). On main with only that variable added, 7 of its 8
+tests failed: the hostile newest tag went into `build.sh` and the README;
+a hostile tag as the argument was fetched; three hostile headings and a
+package version went into the Swift file; the merge case exited 0; and the
+double-quoted label ran `touch`. The plain release passed on both.
+
+The class guard is the same test file, now in `mise run test:scripts`:
+every input upstream chooses has a hostile case, and the label has a test
+that it stays a literal. A search of `scripts/` for `ls-remote`, `sort -V`
+and `CHANGELOG` found no other script that writes upstream's tag or
+version into a file.

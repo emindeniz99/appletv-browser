@@ -17,7 +17,12 @@ The distribution build (docs/testing.md, The distribution build) has no testing 
 out the files Config/Distribution.xcconfig names in EXCLUDED_SOURCE_FILE_NAMES (TestMode.swift and
 the storage probes) and compiles TestModeDistribution.swift, with each flag's normal value, in their
 place. A flag read anywhere else (a `LaunchArguments` call, a `"-WB…"` literal, the process's
-arguments) would be in that build too, or stop it, so it is a finding here, before any build.
+arguments or environment) would be in that build too, or stop it, so it is a finding here, before
+any build.
+
+The packages are compiled into every build and have no EXCLUDED_SOURCE_FILE_NAMES. Their one way at
+the launch's input is `LaunchArguments.swift`, inside `#if !DISTRIBUTION`; any other read there is
+a finding. The lint walked only Browser and TopShelf until the 2026-12-03 audit (L5).
 
     python -I scripts/lint/launch-flags.py      (mise run lint:launch-flags)
 """
@@ -28,6 +33,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCES = ("Browser", "TopShelf")
+# Every package's sources, which the app and the distribution build compile whole.
+PACKAGES = "Packages/*/Sources"
+# The one package file that may read the launch's input, and only inside `#if !DISTRIBUTION`.
+PACKAGE_READER = "LaunchArguments.swift"
 DOC = "docs/testing.md"
 SECTION = "## Launch flags in Release builds"
 
@@ -44,8 +53,11 @@ ARGUMENT_READS = (
 )
 # A flag named inside a string, such as a log line: its name would be in the distribution build.
 STRING_MENTION = re.compile(r'"[^"]*-(WB[A-Za-z]+)')
-# Any other way at the arguments, which only the files the distribution build leaves out may use.
-ARGUMENT_ACCESS = re.compile(r"\bLaunchArguments\b|ProcessInfo\.processInfo\.arguments|CommandLine\.arguments")
+# Any other way at the launch's input (its arguments or its environment), which only the files the
+# distribution build leaves out may use.
+ARGUMENT_ACCESS = re.compile(
+    r"\bLaunchArguments\b|ProcessInfo\.processInfo\.(?:arguments|environment)|CommandLine\.|\bgetenv\("
+)
 DISTRIBUTION = "Config/Distribution.xcconfig"
 STAND_IN = "TestModeDistribution.swift"
 # A top-level declaration, which names the type the members under it belong to.
@@ -55,7 +67,31 @@ MEMBER = re.compile(r"^    (?:@\w+(?:\([^)]*\))? )*(?:nonisolated )?static (?:le
 
 
 def swift_files(root: pathlib.Path) -> list[pathlib.Path]:
-    return sorted(path for folder in SOURCES for path in (root / folder).rglob("*.swift"))
+    folders = [root / folder for folder in SOURCES] + sorted(root.glob(PACKAGES))
+    return sorted(path for folder in folders for path in folder.rglob("*.swift"))
+
+
+def in_package(root: pathlib.Path, path: pathlib.Path) -> bool:
+    return path.relative_to(root).parts[0] == "Packages"
+
+
+def kept_out(lines: list[str]) -> list[bool]:
+    """For each line, whether it sits in a branch the distribution build does not compile: under
+    `#if !DISTRIBUTION`, or the `#else` of `#if DISTRIBUTION`."""
+    branches: list[str] = []
+    out = []
+    for line in lines:
+        directive = line.strip()
+        if directive.startswith("#if "):
+            branches.append(directive[4:].strip())
+        elif directive.startswith("#elseif ") and branches:
+            branches[-1] = directive[8:].strip()
+        elif directive == "#else" and branches:
+            branches[-1] = "else " + branches[-1]
+        elif directive == "#endif" and branches:
+            branches.pop()
+        out.append(any(branch in ("!DISTRIBUTION", "else DISTRIBUTION") for branch in branches))
+    return out
 
 
 def documented(root: pathlib.Path) -> set[str]:
@@ -80,7 +116,7 @@ def stand_in_findings(root: pathlib.Path, left_out: set[str]) -> list[str]:
     wanted: dict[str, str] = {}
     declared: set[str] = set()
     for path in swift_files(root):
-        if path.name not in left_out and path.name != STAND_IN:
+        if in_package(root, path) or (path.name not in left_out and path.name != STAND_IN):
             continue
         owner = None
         for number, line in enumerate(path.read_text().splitlines(), 1):
@@ -104,7 +140,10 @@ def findings(root: pathlib.Path) -> list[str]:
     left_out = left_out_of_distribution(root)
     for path in swift_files(root):
         name = path.relative_to(root).as_posix()
-        for number, line in enumerate(path.read_text().splitlines(), 1):
+        lines = path.read_text().splitlines()
+        package = in_package(root, path)
+        guarded = kept_out(lines)
+        for number, line in enumerate(lines, 1):
             if line.lstrip().startswith("//"):
                 continue
             for match in DEFAULTS_READ.finditer(line):
@@ -114,7 +153,19 @@ def findings(root: pathlib.Path) -> list[str]:
             reads = [match[1] for pattern in ARGUMENT_READS for match in pattern.finditer(line)]
             for flag in reads:
                 flags.setdefault(flag, f"{name}:{number}")
-            if path.name not in left_out and (reads or ARGUMENT_ACCESS.search(line)):
+            if package:
+                compiled = not guarded[number - 1]
+                if (reads or ARGUMENT_ACCESS.search(line)) and (path.name != PACKAGE_READER or compiled):
+                    found.append(
+                        f"{name}:{number}: reads the launch's input in a package; only {PACKAGE_READER} may,"
+                        " inside `#if !DISTRIBUTION`, and the flag is read in TestMode.swift"
+                    )
+                elif compiled and (mention := STRING_MENTION.search(line)):
+                    found.append(
+                        f"{name}:{number}: names -{mention[1]} in a string the distribution build compiles;"
+                        " leave the flag's name out of it"
+                    )
+            elif path.name not in left_out and (reads or ARGUMENT_ACCESS.search(line)):
                 found.append(
                     f"{name}:{number}: reads the launch arguments in a file the distribution build compiles;"
                     f" read the flag in TestMode.swift and give it its normal value in TestModeDistribution.swift"

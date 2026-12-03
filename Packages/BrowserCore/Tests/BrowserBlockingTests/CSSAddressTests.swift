@@ -98,6 +98,20 @@ import Testing
             twin: place.replacingOccurrences(of: "STYLE", with: style.twin))
     }
 
+    /// The user's own site CSS has a check of its own (`SiteStyleRules.loadsAddress`): a phone can
+    /// write it and it applies on every visit (docs/bugs/2026-12-03-site-css-loads-addresses.md).
+    /// Every form this corpus holds must be refused there too, so a form added here for the lists
+    /// is checked against site CSS as well.
+    @Test("Site CSS refuses every loading form the lists' check refuses", arguments: declarations + imports)
+    func siteCSSRefusesTheSameForms(style: Style) {
+        #expect(SiteStyleRules.loadsAddress(style.loads), "site CSS would load: \(style.loads)")
+    }
+
+    @Test("A twin that calls nothing is not a loading function for site CSS either", arguments: declarations)
+    func siteCSSTwinPasses(style: Style) {
+        #expect(!SiteStyleRules.loadsAddress(style.twin), "site CSS refused a harmless twin: \(style.twin)")
+    }
+
     @Test("@import is rejected in any case and through a CSS escape", arguments: imports)
     func importRejected(rule: Style) async throws {
         try await expectRejected(rule.loads, twin: rule.twin)

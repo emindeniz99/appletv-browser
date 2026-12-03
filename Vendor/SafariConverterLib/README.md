@@ -63,6 +63,13 @@ commit here, in `Package.swift`, `docs/SOURCES.md`,
 prints the files added, removed and changed, the line delta, upstream's
 dependency pins and `git diff --stat`. It never commits.
 
+The tag and the versions are upstream's text, and they land in a script
+that runs and in Swift. So the script takes only a plain release tag
+(`vX.Y.Z`) or a full commit, passes over any other tag when it looks for the
+newest, and stops with status 2, before it changes anything, on a version
+that is not plain. It ends with status 3 when a local change needs a merge
+by hand.
+
 Then:
 
 1. Read the diff to the audit's standard and add what you found to

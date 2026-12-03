@@ -253,8 +253,12 @@ final class TabManager {
             // media is suspended, and plays on from there when the tab is shown again. A WebKit
             // that cannot suspend pauses it instead. With Keep Playing (Settings or This Site),
             // a tab that plays sound goes on behind the new one (`BackgroundMedia`).
-            let choice = settings.tabSwitchMedia(for: previous.url, isPrivate: previous.isPrivate)
-            if BackgroundMedia.keepsPlaying(choice: choice, playsAudio: previous.playsAudio) {
+            // The page on screen's choice, and the one of a site it started loading too: a page
+            // cannot borrow another site's Keep Playing by starting a load of it (`ShownPage`).
+            let keeps = previous.shownPage.allows {
+                settings.tabSwitchMedia(for: $0, isPrivate: previous.isPrivate) == .keepPlaying
+            }
+            if BackgroundMedia.keepsPlaying(choice: keeps ? .keepPlaying : .pause, playsAudio: previous.playsAudio) {
                 playingBehind.removeAll { $0 == previous.id }
                 playingBehind.insert(previous.id, at: 0)
                 previous.playsBehind = true

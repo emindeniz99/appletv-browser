@@ -588,6 +588,7 @@ const ja: Record<Key, Text> = {
   "addon-upload-failed": "ファイルがApple TVに届きませんでした。もう一度試してください。",
   "addon-upload-gone": "Apple TVはそのファイルを待機していません。もう一度試してください。",
   "site-css-full": "このCSSは長すぎて、Apple TVのサイトのスタイルに保存できません",
+  "site-css-loads": "このCSSはWebアドレスを読み込みます（url、image-set、@import）。サイトのCSSではこれを使用できません。",
   "site-css-saved": "CSSを保存しました",
   "site-css-removed": "CSSを削除しました",
   "unhidden": "再表示しました",

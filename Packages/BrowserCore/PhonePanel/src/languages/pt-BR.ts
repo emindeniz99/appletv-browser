@@ -646,6 +646,7 @@ const ptBR: Record<Key, Text> = {
   "addon-upload-failed": "O arquivo não chegou à Apple TV. Tente de novo.",
   "addon-upload-gone": "A Apple TV não está mais esperando esse arquivo. Tente de novo.",
   "site-css-full": "Esse CSS é longo demais para os estilos de sites da Apple TV",
+  "site-css-loads": "Este CSS carrega um endereço da web (url, image-set ou @import). O CSS de sites não pode fazer isso.",
   "site-css-saved": "CSS salvo",
   "site-css-removed": "CSS removido",
   "unhidden": "Visível de novo",

@@ -617,6 +617,7 @@ const tr: Record<Key, Text> = {
   "addon-upload-failed": "Dosya TV’ye ulaşmadı. Yeniden deneyin.",
   "addon-upload-gone": "TV artık o dosyayı beklemiyor. Yeniden deneyin.",
   "site-css-full": "Bu CSS, TV’nin site stilleri için çok uzun",
+  "site-css-loads": "Bu CSS bir web adresi yüklüyor (url, image-set veya @import). Site CSS'i bunu yapamaz.",
   "site-css-saved": "CSS kaydedildi",
   "site-css-removed": "CSS kaldırıldı",
   "unhidden": "Yeniden gösteriliyor",
