@@ -85,9 +85,12 @@ The third row is the case the earlier fix measured
 before the page can touch it"). It holds for a frame with no `src`. It does
 not hold for a frame whose first load is still on its way.
 
-**Not run in the tvOS simulator or in the app.** The autoplay and toolbar
-effects are read from the code; the probe shows only that the client world
-takes the page's event.
+**Not run in the tvOS simulator or in the app** by the review; both are
+below. The autoplay and toolbar effects are read from the code; the probe
+shows only that the client world takes the page's event. The probe
+measures WebKit, not the app: it composes the shim and a listener as main
+had them at `00282b28`, so run again with the fix in place (2026-12-03) it
+reports the same rows.
 
 What was ruled out: `window.open` gives a page no such window
 (`createWebViewWith` returns nil, so the page gets `null`). No function the
