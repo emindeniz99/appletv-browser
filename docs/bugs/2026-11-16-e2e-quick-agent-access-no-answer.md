@@ -115,8 +115,24 @@ per app that died. If a second request can follow the launch, the Home
 screen opens over the new copy after its first answer, which is the shape
 of the 2026-12-01 failures.
 
-**Not reproduced yet.** Three `e2e.mts --quick` runs on fresh installs were
-refused the `remote-e2e` lock on 2026-12-03 at 23:04 (devlock exit 3: another
-worktree's `e2e-secure` held it past its ttl), and the coordinator then
-stopped heavy runs while the Mac was at a load of about 350 with 19 GB
-free.
+**Not reproduced.** Three `e2e.mts --quick` runs on 2026-12-03 at 23:04 never
+started: devlock answered exit 3, because another worktree's `e2e-secure`
+held the `remote-e2e` lock past its ttl. Heavy runs were then held while
+the Mac was at a load of about 350 with 19 GB free. On 2026-12-04,
+`mise run e2e:quick` ran 6 times on WB-Pool-tv3 (main `d8b9f696` merged
+into `fix/test-flakes`, a Debug build, a fresh install each time) at
+one-minute loads of 5 to 40. All 6 passed: 63 of 63 and 79 of 79 checks.
+"with agent access, ui describes the screen" answered in 0.2 to 0.7 s, and
+no `NOTE` line printed. The gate's failures were on a new simulator with a
+Release build, both of which differ from these runs.
+
+PineBoard's log of those runs has every relaunch in the order
+`relaunch.mts` expects: "App died", the Home screen opened in about
+25 ms, then the launch. Once, when the app died 13 ms after its own open
+transition ended (two relaunches 1 s apart, in `e2e-secure`), PineBoard
+asked for the Home screen twice, "Reached top of deep link stack" and then
+"App died", 7 ms apart, both before the launch. A second request that came
+after a launch would cover the new copy. `e2e.mts` relaunches a minute
+after its launch, where every request was single. The lead stays
+unconfirmed, and the printed PineBoard lines include both kinds of
+request.

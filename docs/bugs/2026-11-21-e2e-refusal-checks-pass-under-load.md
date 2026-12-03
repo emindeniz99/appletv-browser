@@ -129,3 +129,24 @@ promise) right before a `check(`, and on `(await x) === null` inside one.
 On the scripts before this fix it reported the thirteen checks above. Its
 tests (`scripts/lint/test_refusal_checks.py`) hold the old replay and
 enrolment checks as findings.
+
+## Checked, 2026-12-04
+
+On `fix/test-flakes` with main `d8b9f696` merged, a Debug build,
+WB-Pool-tv3:
+
+- **The replay check fails when a replay is accepted.** With a fresh
+  double click sent in place of the replayed bytes (a local change, not
+  committed), "a replayed message is refused" failed on its count: `B 1 #6
+  after #4`, two clicks where one was allowed.
+- **That run found a bug in the new log reading.** Three other checks
+  failed too, with "no refusal in the TV's log", although the TV had
+  logged each refusal. The mark counted the empty string after the log's
+  last newline, so it was one line too high, and the first line written
+  after it was never read. Fixed in `6f2024f0` (`app-log.mts`, with tests
+  that hold the old reading as wrong).
+- **Then `mise run e2e:quick` passed 6 of 6 times**, each on a fresh
+  install, at one-minute loads of 5 to 40: 63 of 63 and 79 of 79 checks.
+  Each changed check passed on its own proof: "the TV logged the refusal",
+  "answered dimmed", `B 1 #5 after #4`, "nothing before enrolled; the test
+  phone got a state meanwhile".

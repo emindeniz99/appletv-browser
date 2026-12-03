@@ -68,3 +68,23 @@ it succeeded and the video played on. The first playing report must have a
 time past 0. A failure prints every report with the server's time, the
 page's clock and its visibility, so the next one names the part that
 stalled.
+
+## Checked, 2026-12-04
+
+On `fix/test-flakes` with main `d8b9f696` merged, a Debug build, a fresh
+install for each run (`ui:only`), WB-Pool-tv3:
+
+- With the media suspension off (`TEST_RUNNER_WB_LAUNCH_ARGS='-WBScriptMediaPause
+  YES'`, as on a WebKit without it) the test failed, as it must: "the page's
+  video plays under the native player (watchdog restarts: 1)", at a load of
+  15 to 32.
+- Then it passed five times in a row, in 15.9 to 16.9 s, at loads of 2.5
+  to 5.6. In each run the page reported its pause at once, its watchdog's
+  try refused 0.3 s later (`blocked` 1), went `hidden` 0.7 s after Select,
+  and its reports then stalled for up to 2.2 s while suspended.
+
+The final version was not run under load: the coordinator kept the Mac
+free of extra load while other branches ran. It no longer needs the page
+to report after its try, which is all a busy Mac took away in the runs
+above. The "no process" failure can still happen to any UI test on a Mac
+that busy.
