@@ -33,15 +33,29 @@ import Testing
         #expect(WebsiteLanguage(stored: "x-evil,en;q=1") == .automatic)
     }
 
-    @Test("The offered languages: the app's own two first, no duplicates, each a language with a region")
+    @Test("The offered languages: every app language, no duplicates, each a language with a region")
     func choices() {
-        #expect(Array(WebsiteLanguage.choices.prefix(3)) == ["en-GB", "en-US", "tr-TR"])
+        for language in ["en", "tr", "de", "fr", "es", "it", "pt", "nl", "ru", "ja", "ko", "zh"] {
+            #expect(WebsiteLanguage.choices.contains { $0.hasPrefix(language + "-") }, "no \(language)")
+        }
         #expect(Set(WebsiteLanguage.choices).count == WebsiteLanguage.choices.count)
         for tag in WebsiteLanguage.choices {
             let locale = Locale(identifier: tag)
             #expect(locale.language.languageCode != nil, "\(tag) has no language")
             #expect(locale.region != nil, "\(tag) has no region")
         }
+    }
+
+    @Test("Settings lists them by name in the menus' language, none first: the app has twelve languages")
+    func order() {
+        let german = Locale(identifier: "de")
+        let name = { (tag: String) in german.localizedString(forIdentifier: tag) ?? tag }
+        let ordered = WebsiteLanguage.ordered(named: name)
+        #expect(Set(ordered) == Set(WebsiteLanguage.choices) && ordered.count == WebsiteLanguage.choices.count)
+        #expect(ordered.map(name) == ordered.map(name).sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+        // "Arabisch (Saudi-Arabien)" first in German; English and Turkish where their names fall.
+        #expect(ordered.first == "ar-SA")
+        #expect(ordered.firstIndex(of: "tr-TR")! > ordered.firstIndex(of: "es-ES")!)
     }
 
     @Test("An extension's getAcceptLanguages says what WebKit sends: the tag, then its language")
