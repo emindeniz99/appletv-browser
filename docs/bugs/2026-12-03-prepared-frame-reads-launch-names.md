@@ -1,6 +1,6 @@
 # A page reads the launch's secret names through a frame it prepared
 
-Status: open
+Status: fixed (3497d676)
 
 Found on 2026-12-03 by the security review of everything since `603f6ef`
 ([audit](../audits/2026-12-03-review-since-1116.md), M1), medium. Line
@@ -186,18 +186,31 @@ bridge.
   tells the app and either plays or pauses as before or asks the shim to
   run the page's handler ('session.run.'), after a microtask. The shim
   keeps the chain out where no client world runs the browser's handlers.
-- With the fix (`3497d676`, `4e797c0b`), in the tvOS 27.2 simulator on
-  2026-12-03, `PageIsolationTests` passed
-  `testAPreparedFrameLinksNothingAndFakesNoPress` (three loads, three
-  different channels, no toolbar), `testAPreparedFrameGetsNoLaunchNameOfAUserscript`
-  (no part shared between the two sites, `hook=0`, the script answered in
-  the prepared frame), `testTwoSitesFindNoNameOfAPageWorldScript` and
-  `testTheNativePlayerLeavesNoTraceOnThePagesVideo`.
-  `testThePageFindsNoNameOfTheBrowsersStartScript` failed only because the
-  case before it left its test profile, with a userscript that runs in
-  frames, as the one the next launch opened (`8c0cb3e9` opens the default
-  profile); it waits for a rerun, with the package tests and the video,
-  full-screen and double-press UI tests.
+- With the fix, merged with main at `8390168d`, in the tvOS 27.2
+  simulator on 2026-12-04: the 130 package tests of the changed suites
+  passed, among them `MediaSessionChainScriptTests` (nothing the page's
+  world sends is a press) and `PageWorldNamesTests`. `PageIsolationTests`
+  passed 17 of 18: `testAPreparedFrameLinksNothingAndFakesNoPress` (three
+  loads, three channels, no toolbar), `testAPreparedFrameGetsNoLaunchNameOfAUserscript`
+  (no part shared between two sites, `hook=0`, the script answered in the
+  prepared frame), `testTwoSitesFindNoNameOfAPageWorldScript` and
+  `testTheNativePlayerLeavesNoTraceOnThePagesVideo` among them.
+  `testThePageFindsNoNameOfTheBrowsersStartScript` found, besides the
+  shim's eight functions, `navigator.getBattery` and
+  `navigator.privateAttribution`, which the privacy list's generic
+  `set-constant` scriptlets replace; `webkit` was `undefined` and no name
+  was found. It passed on 2026-12-01 with the same lists, and why the
+  scriptlets reach it now is not known; it now runs with blocking off
+  (`13bfc182`), not yet rerun. `FocusTransitions`
+  `testDoublePlayPauseKeepsThePagesOwnMediaHandlers` (the page's own
+  handler ran, two presses raised the toolbar),
+  `testDoublePlayPauseRaisesTheToolbarWhileMediaPlays`,
+  `testPageFullScreenOpensTheNativePlayer`,
+  `testSitesPlayerKeepsThePageFullScreen` and `testNativePlayer`;
+  `PlaybackHardening` `testPlayVideoReachesAVideoInASameOriginFrame` and
+  `testStartedVideoOpensTheNativePlayerOnItsSite`; and `InstallSheetTests`
+  `testUnsafeWindowWithRequestsRunsInItsOwnWorld` (a userscript in its own
+  world, with its request and the page-value helper) all passed.
 - No round trip is added on the way to full screen: the shim's
   full-screen tells are the same one synchronous event as before.
 
