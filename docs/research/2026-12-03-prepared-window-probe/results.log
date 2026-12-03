@@ -1,0 +1,5 @@
+macOS Version 27.2.1 (Build 26B131), WebKit 22625.2.8.11.9
+prepared: first document about:blank, shim there at once: 0, mark survived the load: 1, page read the channel: true, page read the handler's name: true, client world took the page's forged tell: true
+control: first document about:blank, shim there at once: 0, mark survived the load: 0, page read the channel: false, page read the handler's name: false, client world took the page's forged tell: false
+blank-first: first document about:blank, shim there at once: 1, mark survived the load: 0, page read the channel: false, page read the handler's name: false, client world took the page's forged tell: false
+RESULT: a prepared window gives the page the launch's names
