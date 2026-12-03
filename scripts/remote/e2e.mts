@@ -1179,13 +1179,27 @@ if (sim && !quick) {
   const keepStates = (m: Message) => { if (m.t === 'state') strayStates.push(m as State); };
   p.listeners.push(keepStates);
   p.send({ t: 'pin', digit: 1 });
-  p.send({ t: 'profile', id: testProfile });
-  const pad = await p.until((x) => x.pin?.step === 'current');
+  // While the cancelled pad is still closing, the TV answers a switch `busy` (`switchProfile`): ask
+  // again then. The first ask already came after the stray key, so the order holds.
+  let pad: State | null = null;
+  let busyAnswers = 0;
+  for (let tries = 0; tries < 10 && !pad; tries++) {
+    const busy = p.next((m) => m.t === 'notice' && m.code === 'busy', 8000);
+    p.send({ t: 'profile', id: testProfile });
+    const shown = p.until((x) => x.pin?.step === 'current');
+    if ((await Promise.race([shown, busy.then((m) => (m ? 'busy' : null))])) === 'busy') {
+      busyAnswers++;
+      await sleep(300);
+    } else {
+      pad = await shown;
+    }
+  }
   p.listeners = p.listeners.filter((listener) => listener !== keepStates);
   const beforePad = strayStates.slice(0, strayStates.findIndex((x) => !!x.pin));
   check('cancel closes the pad; a key with no pad up does nothing', !!s && !!pad && pad.pin?.digits === 0
     && beforePad.every((x) => !x.pin && x.profile?.id === 'default'),
-    `${beforePad.length} states before the next pad, which has ${pad?.pin?.digits ?? 'no'} digits`);
+    `${beforePad.length} states before the next pad, which has ${pad?.pin?.digits ?? 'no'} digits; `
+      + `the switch was answered busy ${busyAnswers} time${busyAnswers === 1 ? '' : 's'}`);
   typePIN('1234');
   s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
   check('the right PIN from the phone switches to the profile, and that phone, which typed it, stays unlocked',
