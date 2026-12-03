@@ -2507,9 +2507,12 @@ secret, runs the panel, clears the fragment and keeps the pairing; a Menu
 press in the panel opens the TV's menu; the profile picture in the
 status pill opens Profiles, whose Guest switches the TV (the watcher sees
 it) and the default profile back, and a `pin` handed to the page opens
-the PIN sheet with four dots and sends one digit per key (a closing
-sheet counts as closed: its exit animation may never run in a window
-nobody sees), and on Guest an export is refused (`guest-bookmarks`);
+the PIN sheet with four dots and sends one digit per key (the TV's own
+states keep that `pin` meanwhile, or the first one after the switch
+closed the sheet:
+[`2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md);
+a closing sheet counts as closed: its exit animation may never run in a
+window nobody sees), and on Guest an export is refused (`guest-bookmarks`);
 Tabs > Library > Favorites adds the page on the TV as a favourite, a
 bookmark file handed to Bookmarks' file input goes in three parts without
 its 40 KB icon, the TV's preview counts two new, one already there and one

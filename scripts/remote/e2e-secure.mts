@@ -586,8 +586,21 @@ async function checkProfiles(page: Page) {
   const back = await watcher.until((s) => s.profile?.id === 'default', 15000);
   check('the default profile comes back from the panel the same way', !!back && (await page.until(isOpen, 5000)) !== null);
 
-  await page.run(`tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [],
-    pin: { profile: 'Kids', digits: 2, step: 'current' } }); return true;`);
+  // The panel takes each state whole, and the TV goes on sending states after the switch back (its
+  // tabs and page come back over seconds): one that came after the handed state closed the sheet
+  // before its dots were counted, and the check failed at random (0 filled,
+  // docs/bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md). So the TV's states keep the
+  // handed `pin` while the check runs, as the TV's own would while its pad is up, and are counted.
+  await page.run(`const pin = { profile: 'Kids', digits: 2, step: 'current' };
+    const panel = tvRemote.onmessage;
+    window.wbPinCheck = { panel, real: 0 };
+    tvRemote.onmessage = (m) => {
+      if (m.t !== 'state') return panel(m);
+      window.wbPinCheck.real++;
+      panel({ ...m, pin });
+    };
+    panel({ t: 'state', tabs: [], favorites: [], profiles: [], pin });
+    return true;`);
   const sheet = await page.until("document.querySelectorAll('#pinSheet .pin-dot').length === 4", 5000);
   const filled = await page.run("return document.querySelectorAll('#pinSheet .pin-dot.on').length;");
   // No key when the sheet never opened (a busy Mac, 2026-11-14): then nothing is sent and the check
@@ -598,11 +611,13 @@ async function checkProfiles(page: Page) {
     await new Promise((done) => setTimeout(done, 300));
     tvRemote.send = original;
     return sent;`);
+  const real: number = await page.run('const { panel, real } = window.wbPinCheck; tvRemote.onmessage = panel; '
+    + 'delete window.wbPinCheck; return real;');
   check('a pin in the state opens the PIN sheet with four dots, and a key sends that one digit',
     // Compared field by field: the key order of a message is not part of the protocol.
     sheet !== null && filled === 2 && sent.length === 1 && Object.keys(sent[0] as object).length === 2
       && (sent[0] as { t?: unknown }).t === 'pin' && (sent[0] as { digit?: unknown }).digit === 7,
-    `${filled} filled, sent ${JSON.stringify(sent)}`);
+    `${filled} filled, sent ${JSON.stringify(sent)}; ${real} state${real === 1 ? '' : 's'} from the TV meanwhile, each kept the pin`);
   await page.run("tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [] }); return true;");
   check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
 }
