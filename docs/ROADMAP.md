@@ -96,7 +96,30 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-12-02).
+Started on 2026-12-03, five branches at the same time, none of which
+needs a decision from the owner:
+
+- `docs/security-review-1203`: a security and privacy review of everything
+  since the last one (`603f6ef`, 2026-11-16; 358 commits). A report and bug
+  files only; fixes follow as their own branches. One of the publishing
+  checks (Before the repository goes public).
+- `feat/panel-language-tables`: a phone gets the panel and its own
+  language's table only, with a pinned hash per table
+  ([`research/2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md)),
+  then the clean-up's three small panel items.
+- `feat/l10n-page-words`: the words the app matches on pages and in
+  dictated text (a site's skip offers, "dot", the favourites folder's name)
+  for all twelve languages, each phrase from a source that can be cited.
+- `fix/profile-switch-leftovers`: what
+  [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md)
+  left open (a Guest page's media session metadata, the PDF in the
+  temporary folder, the shared shader cache) and anything else one profile
+  leaves for the next.
+- `fix/test-flakes`: the three open bugs in the tests (Next 1), first the
+  refusal checks that can pass on a busy Mac.
+
+After they merge: `mise run full-check` on main, the last one before the
+rename.
 
 Merged on 2026-12-01 and 2026-12-02, each through the gate:
 
