@@ -1,6 +1,6 @@
 # A page reads a page-world userscript's secret through `caller`
 
-Status: open
+Status: fixed (4e797c0b)
 
 Found on 2026-12-03 by the sweep of
 [`prepared-frame-reads-launch-names`](2026-12-03-prepared-frame-reads-launch-names.md),
@@ -62,6 +62,11 @@ runtime that calls them.
 
 `UserscriptWorldTests.noCallerPastTheAddressCheck` runs a page-world
 script after a page that replaced the three built-ins: the check calls
-them and the page reaches no function of the browser's. The secret and
+them and the page reaches no function of the browser's. With the fix, on
+2026-12-03, it passed with the other userscript suites (113 package tests
+in 15 suites), and in the tvOS 27.2 simulator
+`testTwoSitesFindNoNameOfAPageWorldScript` and
+`testAPreparedFrameGetsNoLaunchNameOfAUserscript` passed: neither site
+read the hook or the secret. The secret and
 the hook stay per launch: no page reaches them any more.
 `scripts/lint/page-world.py` lists every page-world script with its test.
