@@ -41,6 +41,10 @@ public enum AdvancedRuleGuard {
 
     /// What the check saw on one page.
     public struct Report: Equatable, Sendable {
+        /// The address of the document the check measured, read there in the client world, where
+        /// the page cannot change `location`. WebKit's own `url` may already name a load the page
+        /// started, with this page still on screen (`ShownPage`).
+        public var page: URL?
         public var inlineScripts: Int
         /// Per remove-node-text rule (its key): the inline scripts it matched that are now empty.
         public var emptiedScripts: [String: Int]
@@ -52,9 +56,10 @@ public enum AdvancedRuleGuard {
         public var blurred: Bool
 
         public init(
-            inlineScripts: Int, emptiedScripts: [String: Int] = [:], hiddenCover: [String: Double] = [:],
-            scrollLocked: Bool = false, blurred: Bool = false
+            page: URL? = nil, inlineScripts: Int, emptiedScripts: [String: Int] = [:],
+            hiddenCover: [String: Double] = [:], scrollLocked: Bool = false, blurred: Bool = false
         ) {
+            self.page = page
             self.inlineScripts = inlineScripts
             self.emptiedScripts = emptiedScripts
             self.hiddenCover = hiddenCover
@@ -76,7 +81,8 @@ public enum AdvancedRuleGuard {
                 }
             }
             self.init(
-                inlineScripts: inline, emptiedScripts: emptied, hiddenCover: cover,
+                page: (body["page"] as? String).flatMap { URL(string: $0) }, inlineScripts: inline,
+                emptiedScripts: emptied, hiddenCover: cover,
                 scrollLocked: body["locked"] as? Bool ?? false, blurred: body["blurred"] as? Bool ?? false)
         }
     }
@@ -247,7 +253,7 @@ public enum AdvancedRuleGuard {
                 if (!html || !vw || !vh) return;
                 document.querySelectorAll('script:not([src])').forEach(function (s) { if (!originals.has(s)) originals.set(s, s.textContent); });
                 var scripts = Array.from(originals.keys());
-                var report = { inline: scripts.length, nodeText: [], hidden: [], locked: false, blurred: false };
+                var report = { page: location.href, inline: scripts.length, nodeText: [], hidden: [], locked: false, blurred: false };
                 nodeRules.forEach(function (rule) {
                   var re = pattern(rule.pattern), emptied = 0;
                   if (!re) return;

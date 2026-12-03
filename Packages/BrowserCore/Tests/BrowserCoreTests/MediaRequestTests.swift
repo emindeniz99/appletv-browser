@@ -26,6 +26,22 @@ import Testing
         #expect(MediaRequest.sendsCookies(mediaURL: try url("https://www.example.com/a.mp4"), pageURL: page))
     }
 
+    // A page started a load of the video's site that never answers: WebKit's url names that site,
+    // and the page on screen kept asking with it (docs/bugs/2026-12-03-rule-guard-names-pending-site.md).
+    @Test("A page waiting for a load of another site sends that site no cookies with its own video")
+    func pendingLoadLendsNoCookies() throws {
+        let onScreen = try url("https://a.example/watch")
+        let waiting = try url("https://b.example:81/")
+        let video = try url("https://media.b.example/statement.mp4")
+        let jar = [try cookie("sid", domain: ".b.example")]
+        let leaving = ShownPage(committed: onScreen, loading: waiting)
+        #expect(MediaRequest.cookies(jar, for: video, page: leaving).isEmpty)
+        // b.example's own page still sends them, with nothing waiting.
+        #expect(MediaRequest.cookies(jar, for: video, page: ShownPage(committed: waiting, loading: waiting)).count == 1)
+        // And loses them while it waits for a load of another site.
+        #expect(MediaRequest.cookies(jar, for: video, page: ShownPage(committed: waiting, loading: onScreen)).isEmpty)
+    }
+
     @Test(
         "A video on another site gets no cookies, as with third-party cookie blocking, but the page's origin as Referer",
         arguments: [

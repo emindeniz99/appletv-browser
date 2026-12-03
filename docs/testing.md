@@ -47,7 +47,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool and the docs lint (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool, the docs lint and the converter update against hostile tags (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
@@ -1319,7 +1319,10 @@ simulator's global defaults (`RemotePorts.key`); it only moves the phone
 remote's ports. Every flag is read in `Browser/App/TestMode.swift` (the
 storage probes' in `StorageProbe.swift`), and nowhere else.
 `mise run lint:launch-flags` fails on a flag read any other way or in any
-other file, and on one missing from this table.
+other file, and on one missing from this table. It reads `Browser`,
+`TopShelf` and every package's `Sources`. The process's environment counts
+as launch input too. In a package only `LaunchArguments.swift` may read it,
+inside `#if !DISTRIBUTION`.
 
 They stay in the Release build (owner, 2026-11-15): with source distribution
 each person builds their own app, and only their own paired Mac can pass a
@@ -2550,7 +2553,10 @@ pad says `pattern` and 5 dots, ignores digits, says a wrong pattern, and
 is unlocked by the lock screen's arrows; a sheet opened again in a
 window nobody sees can keep its `data-exiting` mark, so these checks press
 inside it anyway (`$open`) and wait for the edit sheet's `data-editing`
-before typing; outside the quick tier,
+before typing; `checkSiteCSSRefusal` (`e2e-addons.mts`, both tiers)
+saves a site's CSS from the phone, has CSS with `url(` and with `@import`
+refused with `site-css-loads` by the TV's answer, reads the saved CSS back
+unchanged and removes it; outside the quick tier,
 `checkLibrary` (`e2e-library.mts`) makes each of the Library's edits from
 the phone and reads it back from the TV (typed addresses, Edit, Move to
 Top, Sort A–Z, Select's Remove from Favorites, Make Favorite and Delete,

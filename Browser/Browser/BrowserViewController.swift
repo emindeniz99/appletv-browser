@@ -4762,10 +4762,15 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "This video has no source the player can open"))
             return
         }
-        let pageURL = tab.webView?.url ?? tab.url
+        // The page on screen, not a load it started and still waits for (`ShownPage`): its
+        // address is the Referer, the key of the remembered position and choices, and the site
+        // Now Playing names.
+        let shown = tab.shownPage
+        let pageURL = shown.committed
         let storedCookies = await tab.storedCookies()
-        // Only the cookies the page's own site would send with this URL, from a frame of that site.
-        var cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
+        // Only the cookies the page's own site would send with this URL, from a frame of that site,
+        // and none while it waits for a load of another site.
+        var cookies = MediaRequest.cookies(storedCookies, for: url, page: shown, frameURL: mediaFrameURL)
         let referrer = MediaRequest.referrer(mediaURL: url, referrerURL: mediaFrameURL ?? pageURL)
         Diagnostics.log(
             .video,
@@ -4780,7 +4785,7 @@ final class BrowserViewController: UIViewController {
             let moved = await MediaRedirects.crossHostTarget(of: url, headers: headers, userAgent: userAgent)
         {
             headers = MediaRequest.redirectHeaders(headers, from: url, to: moved)
-            cookies = MediaRequest.cookies(storedCookies, for: moved, pageURL: pageURL, frameURL: mediaFrameURL)
+            cookies = MediaRequest.cookies(storedCookies, for: moved, page: shown, frameURL: mediaFrameURL)
             playURL = moved
             Diagnostics.log(.video, "The video's address redirects to another host; playing it there without a Referer")
         }
@@ -4797,8 +4802,7 @@ final class BrowserViewController: UIViewController {
                 name: track.localizedDisplayName, language: track.language,
                 request: track.url.map {
                     subtitleRequest(
-                        for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
-                        userAgent: userAgent)
+                        for: $0, page: shown, frameURL: videoFrameURL, cookies: storedCookies, userAgent: userAgent)
                 },
                 cues: track.inlineTimeline)
         }
@@ -5005,17 +5009,17 @@ final class BrowserViewController: UIViewController {
     private static let sniffSession = URLSession(configuration: .browserEphemeral(resourceTimeout: 8))
 
     /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
-    /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and
-    /// the page's user agent.
+    /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page on
+    /// screen; and the page's user agent.
     private func subtitleRequest(
-        for url: URL, pageURL: URL?, frameURL: URL?, cookies: [HTTPCookie], userAgent: String?
+        for url: URL, page: ShownPage, frameURL: URL?, cookies: [HTTPCookie], userAgent: String?
     ) -> URLRequest {
         var request = URLRequest(url: url)
         if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
-        for (field, value) in MediaRequest.headers(mediaURL: url, referrerURL: frameURL ?? pageURL) {
+        for (field, value) in MediaRequest.headers(mediaURL: url, referrerURL: frameURL ?? page.committed) {
             request.setValue(value, forHTTPHeaderField: field)
         }
-        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL, frameURL: frameURL)
+        let matching = MediaRequest.cookies(cookies, for: url, page: page, frameURL: frameURL)
         for (field, value) in HTTPCookie.requestHeaderFields(with: matching) {
             request.setValue(value, forHTTPHeaderField: field)
         }
@@ -5127,7 +5131,7 @@ final class BrowserViewController: UIViewController {
         case .full:
             toast.show(
                 String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."))
-        case .invalid:
+        case .invalid, .loadsAddress:
             toast.show(String(localized: "That element can't be hidden with a rule"))
         }
     }

@@ -1703,6 +1703,17 @@ holds only the user's answers, so it is a new key, not the old one read
 again: a build from before it never reads it, and step 3 to 4 cannot
 remove an answer.
 
+**Site CSS that loads an address (2026-12-04): no step.** Hand-written
+site CSS may no longer load an address (`url(`, `image-set(`, `image(`,
+`src(`, `@import`; docs/bugs/2026-12-03-site-css-loads-addresses.md). The
+format of `addOns.siteRules` does not change, so no step runs: a stored
+sheet with an address stays as it was typed, Settings and the phone still
+show it, and `SiteStyleRules.styleSheets` leaves it out of every page. The
+same check covers a backup and an iCloud value, which a store step would
+not reach, so `BackupFile` and `ICloudRecords` stay at version 1. Dropping
+the sheet would delete what the user typed although it no longer reaches
+a page.
+
 **Save for Later (2026-11-15): no step.** It is a new key in the keep
 suite (`library.savedPages`), a new optional section field in a backup
 (`savedPages`, read as absent from older files) and a new iCloud key, so

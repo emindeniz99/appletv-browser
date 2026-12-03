@@ -1625,7 +1625,11 @@ become one style sheet when it is saved from the phone
 (`SiteStyleRules.setCSS`). The site rules keep their 3 KB share
 ([`storage.md`](storage.md#the-keep-suites-shares)), so one site's CSS holds
 about 400 bytes; past that the TV answers `site-css-full` and keeps the
-old sheet. A change applies at once to every open tab on that site and its
+old sheet. CSS that loads an address (`url(`, `image-set(`, `image(`,
+`src(`, `@import`, through escapes too) gets `site-css-loads` and the old
+sheet stays: site CSS applies on every visit, private tabs included, so an
+address there would tell its owner of each one
+([`privacy.md`](privacy.md#what-a-page-can-see-of-hidden-elements)). A change applies at once to every open tab on that site and its
 subdomains, private ones included (the saved rules apply there too): every
 web view holds the rules as WebKit user style sheets and replaces them when
 they change (`BrowserWebView.applyStyleSheets`), and WebKit restyles the

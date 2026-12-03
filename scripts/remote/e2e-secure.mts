@@ -49,7 +49,7 @@ import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
-import { checkAddOns } from './e2e-addons.mts';
+import { checkAddOns, checkSiteCSSRefusal } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
 import { checkManage, checkManagePIN, deleteFromPhone, makeRoom } from './e2e-profiles.mts';
 import { checkFilters } from './e2e-filters.mts';
@@ -796,6 +796,7 @@ timing.section('secure transport');
     await group(check, 'bookmarks', () => checkBookmarks(page));
     timing.section('the address from the phone');
     await group(check, 'the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
+    await group(check, 'site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
     if (!quick) {
       timing.section('the Library');
       await group(check, 'the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));

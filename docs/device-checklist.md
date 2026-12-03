@@ -398,6 +398,15 @@ Record the tvOS build (Settings > General > About) with every result.
     a different channel on each, and the toolbar never comes up.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
+81. **A page that leaves for another site, and site CSS with an address**
+    (2026-12-04, run in the simulator only). Test page 36 steered with
+    `&leave=1`, launched with its test rule: the slow load goes to the
+    Mac's `.local` name over the network, and no "A block list rule may be
+    breaking" question comes before or after it arrives. Test page 12k
+    with its stored CSS: the colour applies, no background, and the
+    server's log has no `/site-css/seen`
+    (docs/bugs/2026-12-03-rule-guard-names-pending-site.md,
+    docs/bugs/2026-12-03-site-css-loads-addresses.md).
 
 ## Polish
 

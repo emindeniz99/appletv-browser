@@ -167,6 +167,7 @@ final class PhoneAddOns {
             case .removed: notice(Notice.cssRemoved, to: client)
             case .full: return notice(Notice.cssFull, to: client)
             case .invalid: return notice(LibraryNotice.siteGone, to: client)
+            case .loadsAddress: return notice(Notice.cssLoads, to: client)
             }
             // Open pages of the site take it at once: every web view's style sheets follow the
             // rules (`BrowserWebView.applyStyleSheets`), private ones too.

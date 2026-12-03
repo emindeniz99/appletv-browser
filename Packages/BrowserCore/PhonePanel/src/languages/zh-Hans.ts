@@ -588,6 +588,7 @@ const zhHans: Record<Key, Text> = {
   "addon-upload-failed": "文件未能发送到Apple TV。请重试。",
   "addon-upload-gone": "Apple TV已不再等待该文件。请重试。",
   "site-css-full": "该CSS太长，无法存入Apple TV的网站样式",
+  "site-css-loads": "此CSS会载入网址（url、image-set或@import）。网站CSS不能这样做。",
   "site-css-saved": "CSS已保存",
   "site-css-removed": "CSS已移除",
   "unhidden": "已重新显示",

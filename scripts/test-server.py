@@ -171,7 +171,8 @@ def index(handler, query):
             ("/strict", "What strict security turns off (WebAssembly, WebGL, AudioContext...), sent to the log"),
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
-            ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked; ?kind=steered: a page that locks itself once its promo is hidden)"),
+            ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked; ?kind=steered: a page that locks itself once its promo is hidden; &leave=1: it starts a slow load of the other name first)"),
+            ("/site-css", "A page for a site's hand-written CSS: reports #styled's colour and background image; /site-css/seen records each request"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
             ("/demo/home?site=sky", "README demo site: a front page of story cards, with a manifest and an icon (?site=garden, kitchen, trails, film, weather)"),
             ("/demo/article?site=sky&n=0", "README demo site: an article for Reader"),
@@ -2360,9 +2361,13 @@ def rule_guard(handler, query):
     # to scroll, for a rule that hides the gate. kind=steered: a page the rule does not break that
     # arranges to look broken: once its promo layer (sized to the screen) is hidden, it locks its
     # own scrolling; with &again=1 it then loads itself again once, 4 s after its report, as a page
-    # that wants the question again would. Each reports /rule-guard/report?kind=...&guard=... 1 s
-    # after the load, before the guard checks (2 s); GET /rule-guard/state lists the reports,
-    # ?reset=1 empties it.
+    # that wants the question again would. With &leave=1 the steered page starts a load of
+    # /rule-guard/slow on the server's other name 0.3 s after its load, which answers only 8 s
+    # later: the guard measures this page while WebKit's url already names the other site, as a
+    # page that borrows another site's name for the question would arrange it
+    # (docs/bugs/2026-12-03-rule-guard-names-pending-site.md). Each reports
+    # /rule-guard/report?kind=...&guard=... 1 s after the load, before the guard checks (2 s);
+    # GET /rule-guard/state lists the reports, ?reset=1 empties it.
     # ?wait=0 first shows a small page that goes on to the same kind once the kind's test rule
     # (steered: or a rule hiding .wb-ready) applies to it, and loads itself again every second until then (at most 180 times): a fresh
     # install builds the advanced rules some 25 s after launch (simulator, 2026-11-21), 40 to 90 s
@@ -2372,6 +2377,7 @@ def rule_guard(handler, query):
     if kind not in ("scripts", "cover", "steered"):
         kind = "scripts"
     again = "&again=1" if query.get("again", [""])[0] == "1" else ""
+    leave = "&leave=1" if kind == "steered" and query.get("leave", [""])[0] == "1" else ""
     wait = query.get("wait", [""])[0]
     if wait.isdigit():
         # Whether the rule applies: the probe is hidden, or (scripts) its script was emptied. No
@@ -2387,8 +2393,8 @@ def rule_guard(handler, query):
         return page(
             "Rule guard: waiting",
             probe + "<script>addEventListener('load', function () {"
-            f" if ({applied} || {tries} >= 180) location.replace('/rule-guard?kind={kind}{again}');"
-            f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}{again}&wait={tries + 1}'); }}, 1000); }});</script>",
+            f" if ({applied} || {tries} >= 180) location.replace('/rule-guard?kind={kind}{again}{leave}');"
+            f" else setTimeout(function () {{ location.replace('/rule-guard?kind={kind}{again}{leave}&wait={tries + 1}'); }}, 1000); }});</script>",
         )
 
     def report(value):
@@ -2396,6 +2402,7 @@ def rule_guard(handler, query):
         return f"fetch('/rule-guard/report?kind={kind}&guard=' + {value});"
 
     if kind == "steered":
+        slow = f"//{other_host(handler)}:{handler.server.server_port}/rule-guard/slow?s=8"
         return page(
             "Rule guard: steered",
             "<style>.wb-promo { position: fixed; inset: 0; background: #135; color: #fff; display: flex;"
@@ -2406,7 +2413,8 @@ def rule_guard(handler, query):
             " var promo = document.querySelector('.wb-promo');"
             " var hidden = getComputedStyle(promo).display === 'none';"
             " if (hidden) document.documentElement.style.overflow = 'hidden';"
-            " setTimeout(function () { " + report("(hidden ? 'promo-hidden' : 'promo-shown')")
+            + (f" setTimeout(function () {{ location.href = '{slow}'; }}, 300);" if leave else "")
+            + " setTimeout(function () { " + report("(hidden ? 'promo-hidden' : 'promo-shown')")
             + (" if (!sessionStorage.wbAgain) { sessionStorage.wbAgain = '1';"
                " setTimeout(function () { location.reload(); }, 4000); }" if again else "")
             + " }, 1000); });</script>"
@@ -2443,6 +2451,38 @@ def rule_guard(handler, query):
         " " + report("ran + '-of-10-ran'") + " }, 1000); });</script>"
         "<p>Expect with the test rule: the first load reports 0-of-10-ran and the TV asks; Turn Off on"
         " This Site reloads it, and the reload reports 10-of-10-ran.</p>",
+    )
+
+
+@route("/site-css")
+def site_css(handler, query):
+    # A page for a site's hand-written CSS (docs/bugs/2026-12-03-site-css-loads-addresses.md):
+    # #styled, whose colour and background image it reports 0.5 s after its load, to
+    # /site-css/report. PageIsolationTests stores CSS that colours it and CSS that gives it a
+    # background from /site-css/seen, which records each request; GET /site-css/state lists both,
+    # ?reset=1 empties it.
+    return page(
+        "Site CSS",
+        "<div id=styled style='width:300px;height:120px'>styled</div>"
+        "<script>addEventListener('load', function () { setTimeout(function () {"
+        " var s = getComputedStyle(document.getElementById('styled'));"
+        " fetch('/site-css/report?color=' + encodeURIComponent(s.color) + '&image=' + encodeURIComponent(s.backgroundImage));"
+        " }, 500); });</script>"
+        "<p>Expect with the stored CSS: the colour applies, the background does not, and /site-css/seen is never"
+        " asked.</p>",
+    )
+
+
+@route("/rule-guard/slow")
+def rule_guard_slow(handler, query):
+    # The other site /rule-guard?kind=steered&leave=1 starts loading: it answers after `s` seconds
+    # (at most 30), and once it has loaded reports guard=slow-arrived, on its own name.
+    time.sleep(min(30, max(0, int(query.get("s", ["8"])[0] or 0))))
+    return page(
+        "Rule guard: the other site",
+        "<p>The site the steered page left for.</p>"
+        "<script>addEventListener('load', function () {"
+        " fetch('/rule-guard/report?kind=slow&guard=slow-arrived'); });</script>",
     )
 
 
@@ -6049,6 +6089,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("advanced-css", None)
             return self.send(200, json.dumps(STATE.get("advanced-css", [])), "application/json")
+        if url.path in ("/site-css/report", "/site-css/seen"):
+            STATE.setdefault("site-css", []).append(
+                {k: v[0] for k, v in parse_qs(url.query).items()} | ({"seen": "1"} if url.path.endswith("seen") else {}))
+            return self.send(204, "")
+        if url.path == "/site-css/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("site-css", None)
+            return self.send(200, json.dumps(STATE.get("site-css", [])), "application/json")
         if url.path == "/rule-guard/report":
             STATE.setdefault("rule-guard", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")

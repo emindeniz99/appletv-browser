@@ -646,6 +646,7 @@ const fr: Record<Key, Text> = {
   "addon-upload-failed": "Le fichier n’est pas parvenu à l’Apple TV. Réessayez.",
   "addon-upload-gone": "L’Apple TV n’attend plus ce fichier. Réessayez.",
   "site-css-full": "Ce CSS est trop long pour les styles de sites de l’Apple TV",
+  "site-css-loads": "Ce CSS charge une adresse web (url, image-set ou @import). Le CSS d’un site ne peut pas le faire.",
   "site-css-saved": "CSS enregistré",
   "site-css-removed": "CSS supprimé",
   "unhidden": "De nouveau affiché",

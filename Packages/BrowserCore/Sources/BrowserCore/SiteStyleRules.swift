@@ -8,6 +8,11 @@
 //  neither read nor remove them (docs/bugs/2026-11-16-page-sees-site-rules-style.md). Kept in
 //  UserDefaults within their share of the defaults budget, newest first.
 //
+//  Hand-written CSS never loads an address (`loadsAddress`): it applies on every visit to the
+//  site, in private tabs too, and a paired phone can write it, so a `url()` in it would tell the
+//  address's owner of each visit and, behind attribute selectors, parts of the page
+//  (docs/bugs/2026-12-03-site-css-loads-addresses.md).
+//
 
 import Foundation
 
@@ -57,6 +62,8 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         case full
         /// The selector or style sheet is empty, or a selector that is not one.
         case invalid
+        /// The style sheet loads an address (`loadsAddress`).
+        case loadsAddress
     }
 
     /// Adds `rule` first. Nothing the user added is pushed out: past the share it is refused.
@@ -66,6 +73,7 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         // A hidden element is one selector on one line, as the picker writes it. The page chose
         // its tag, id and classes, so nothing else passes: no second selector, rule or line.
         if rule.kind == .hide, !ElementPicker.isSelector(text) { return .invalid }
+        if rule.kind == .css, Self.loadsAddress(text) { return .loadsAddress }
         var clean = rule
         clean.text = text
         guard !rules.contains(where: { $0.site == clean.site && $0.kind == clean.kind && $0.text == clean.text })
@@ -121,6 +129,8 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         case full
         /// Not a site.
         case invalid
+        /// The style sheet loads an address (`loadsAddress`). Nothing changed.
+        case loadsAddress
     }
 
     /// Sets `site`'s style sheet to `css`: its hand-written rules become this one, first (an empty
@@ -134,6 +144,7 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
             rules = kept
             return .removed
         }
+        guard !Self.loadsAddress(text) else { return .loadsAddress }
         let rule = SiteStyleRule(site: site, kind: .css, text: text)
         guard DefaultsBudget.canAdd(rule, to: kept, in: DefaultsBudget.siteRules) else { return .full }
         kept.insert(rule, at: 0)
@@ -169,10 +180,11 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
     }
 
     /// A hidden element that is not one plain selector (kept before 2026-11-16, or from a backup
-    /// file written by hand) is left out: its text would be read as CSS of its own.
+    /// file written by hand) is left out: its text would be read as CSS of its own. So is CSS that
+    /// loads an address, kept before 2026-12-04 or restored from a backup or iCloud.
     public static func styleSheetRules(_ rules: [SiteStyleRule]) -> [String] {
         rules.compactMap { rule in
-            guard rule.kind == .hide else { return rule.text }
+            guard rule.kind == .hide else { return loadsAddress(rule.text) ? nil : rule.text }
             return ElementPicker.isSelector(rule.text) ? "\(rule.text) { display: none !important; }" : nil
         }
     }
@@ -193,7 +205,7 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
             let patterns = PageStyleSheet.patterns(forSite: site)
             guard !patterns.isEmpty, let own = bySite[site] else { return [] }
             let hidden = styleSheetRules(own.filter { $0.kind == .hide })
-            let css = own.filter { $0.kind == .css }.map(\.text)
+            let css = own.filter { $0.kind == .css && !loadsAddress($0.text) }.map(\.text)
             var sheets: [PageStyleSheet] = []
             if !hidden.isEmpty {
                 sheets.append(PageStyleSheet(source: hidden.joined(separator: "\n"), level: .user, patterns: patterns))
@@ -202,6 +214,72 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
                 sheets.append(PageStyleSheet(source: css.joined(separator: "\n"), level: .author, patterns: patterns))
             }
             return sheets
+        }
+    }
+
+    // MARK: Addresses
+
+    /// Whether `css` may make WebKit load an address: a name in `addressNames`, in any case and
+    /// through CSS escapes (`\75 rl(` is `url(`). Strings and comments are not skipped, so such a
+    /// name in a selector, a string or a comment is refused too. Hand-written CSS loses nothing it
+    /// needs by that, and a scanner that skips them is one a crafted sheet can get past: the block
+    /// lists' converter found two such bypasses before 4.3.2 stopped skipping them.
+    public static func loadsAddress(_ css: String) -> Bool {
+        let text = String(String.UnicodeScalarView(decodingEscapes(css)))
+        return addressNames.contains { text.contains($0) }
+    }
+
+    /// What loads an address in CSS, lowercase: the functions that take one (`image-set(` is in
+    /// `-webkit-image-set(`; `image(` and `src(` are in the specs, not yet in WebKit) and the
+    /// at-rule that takes a whole sheet.
+    public static let addressNames = ["url(", "image-set(", "image(", "src(", "@import"]
+
+    /// `css` with each escape replaced by the character it stands for (CSS Syntax 3, "Consume an
+    /// escaped code point") and ASCII letters lowercased, as CSS compares names.
+    static func decodingEscapes(_ css: String) -> [Unicode.Scalar] {
+        let scalars = Array(css.unicodeScalars)
+        var out: [Unicode.Scalar] = []
+        var index = 0
+        func lowered(_ scalar: Unicode.Scalar) -> Unicode.Scalar {
+            ("A"..."Z").contains(scalar) ? Unicode.Scalar(scalar.value + 32) ?? scalar : scalar
+        }
+        while index < scalars.count {
+            let scalar = scalars[index]
+            index += 1
+            guard scalar == "\\" else {
+                out.append(lowered(scalar))
+                continue
+            }
+            var value: UInt32 = 0
+            var digits = 0
+            while digits < 6, index < scalars.count, let digit = hexValue(scalars[index]) {
+                value = value * 16 + digit
+                digits += 1
+                index += 1
+            }
+            if digits > 0 {
+                // One whitespace after the digits belongs to the escape; CR LF counts as one.
+                if index < scalars.count, [" ", "\t", "\n", "\r", "\u{0C}"].contains(scalars[index]) {
+                    index += scalars[index] == "\r" && index + 1 < scalars.count && scalars[index + 1] == "\n" ? 2 : 1
+                }
+                // Zero, a surrogate or past U+10FFFF is U+FFFD, as the tokenizer makes it.
+                out.append(lowered((value == 0 ? nil : Unicode.Scalar(value)) ?? "\u{FFFD}"))
+            } else if index < scalars.count {
+                out.append(lowered(scalars[index]))
+                index += 1
+            } else {
+                out.append("\u{FFFD}")
+            }
+        }
+        return out
+    }
+
+    private static func hexValue(_ scalar: Unicode.Scalar) -> UInt32? {
+        switch scalar {
+        case "0"..."9": scalar.value - 48
+        case "a"..."f": scalar.value - 87
+        case "A"..."F": scalar.value - 55
+        default: nil
         }
     }
 }
