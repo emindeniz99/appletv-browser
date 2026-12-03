@@ -171,6 +171,9 @@ import Testing
         #expect(source.contains("pickLanguage(navigator.language || 'en', Object.keys(tablePins))"))
         #expect(source.components(separatedBy: "send({ t: 'bundle', lang: language })").count - 1 == 2)
         #expect(!source.contains("send({ t: 'bundle' })"), "every request names its language")
+        // The page says which language its text is in, for VoiceOver and the round keys' hyphens.
+        #expect(source.contains("document.documentElement.lang = lang;"))
+        #expect(body.contains("document.documentElement.lang = language;"))
         // The built page carries the hashes, not the names.
         let built = try Self.read("Loader/site/index.html")
         #expect(!built.contains("PANEL_SHA512") && !built.contains("TABLE_SHA512"))

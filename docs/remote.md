@@ -584,7 +584,9 @@ three directions of the
   takes the trackpad's place (title, the line under it, value; the TV's
   focus as a tint, a selected choice as a check, destructive buttons last
   and in red, dimmed rows with a dashed edge). Under both, A's round
-  Back, Menu, Home and Select.
+  Back, Menu, Home and Select, in four equal columns; a long label wraps
+  into two balanced lines and hyphenates in the page's language rather
+  than widen its column.
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to

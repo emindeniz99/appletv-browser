@@ -110,6 +110,9 @@ const lang = pickLanguage(navigator.language || 'en', Object.keys(STRINGS));
  *  over the tables this page pinned (lint:strings keeps the two lists the same); English when the
  *  phone's language has none. */
 const language = pickLanguage(navigator.language || 'en', Object.keys(tablePins));
+// The page's language is the one its text is in: VoiceOver reads it with that voice, and the
+// panel's round keys hyphenate a long word by its rules.
+document.documentElement.lang = lang;
 const t = (key: string): string => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -566,6 +569,7 @@ async function run(bundle: Message, transport: Transport): Promise<void> {
   transport.home = offerHomeScreen(transport);
   transport.shortcut = shortcutSetup(bundle.shortcut);
   transport.strings = { lang: language, table };
+  document.documentElement.lang = language;
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));

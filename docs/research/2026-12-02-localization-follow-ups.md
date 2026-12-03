@@ -317,7 +317,21 @@ they were, so the width check and the captures are their guard.
 3. **Toolbar's "Private" beside the host.** Long in Korean and Japanese
    (above). **Done:** the word goes before the host is cut.
 4. **Phone panel round keys.** "Toolbar" wraps in Portuguese, Italian and
-   French, "Select" in French. **Open:** not in the clean-up's scope.
+   French, "Select" in French. **Done** on `feat/panel-language-tables`:
+   the four columns stay equal (a long word widened its column and moved
+   the keys: Spanish "Herramientas", Dutch "Knoppenbalk", German
+   "Symbolleiste", French "Sélectionner"), a label may use 8 pt of the
+   gaps beside its column, then wraps into two balanced lines, and a word
+   still too long breaks with a hyphen in the page's language, which the
+   loader now sets on `<html lang>`. Laid out in WebKit on the Mac at the
+   iPhone's default text size (17 pt body) and 375 and 393 pt wide: French
+   and Turkish "Toolbar" now fit on one line; Italian "Barra strumenti"
+   and Portuguese "Barra de Ferramentas" take two balanced lines, as long
+   names do under Control Center's buttons. One line for those two needs
+   a shorter word, which is the translators' call. At a large text size
+   (23 pt body) Spanish reads "Herra-/mientas" and "Seleccio-/nar" with the
+   keys evenly spaced, where the columns were 110 and 95 pt against 64.
+   Not seen on an iPhone.
 5. **Address field beside the open sidebar.** About 24 characters for the
    placeholder, fewer for a private tab's label and host together. **Done**
    for the private tab; the placeholder's 355 pt is now in the width check.

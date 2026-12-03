@@ -222,9 +222,14 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; display: block; }
   background: color-mix(in srgb, var(--bg) 55%, transparent); color: var(--text2); font-weight: 600; }
 
 /* ---- The four keys --------------------------------------------------------------------------- */
-.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; flex: none; padding: 4px 0 2px; }
-.keys .k { display: flex; flex-direction: column; align-items: center; }
-.keys .lbl { font-size: 0.75rem; font-weight: 600; color: color-mix(in srgb, var(--text) 78%, transparent); text-align: center; margin-top: 6px; }
+/* Four equal columns whatever the labels say: a long word no longer widens its column and pushes
+   the keys off their spacing. A label may use its column and most of the gaps beside it, then wraps
+   into two balanced lines; a word still too long breaks with a hyphen in the page's language (the
+   loader sets <html lang>), or anywhere, but never runs into the next label. */
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; justify-items: center; flex: none; padding: 4px 0 2px; }
+.keys .k { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.keys .lbl { width: calc(100% + 8px); font-size: 0.75rem; font-weight: 600; color: color-mix(in srgb, var(--text) 78%, transparent);
+  text-align: center; text-wrap: balance; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; margin-top: 6px; }
 /* The four keys: a solid glass disc with an edge, a top highlight and a soft drop, so they read as
    keys on a light background too (owner, 2026-11-08: white on near-white had no edge). */
 .btn.round.key { background: var(--key); border: 0.5px solid var(--key-line);
