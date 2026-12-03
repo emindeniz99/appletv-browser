@@ -2520,7 +2520,10 @@ pad says `pattern` and 5 dots, ignores digits, says a wrong pattern, and
 is unlocked by the lock screen's arrows; a sheet opened again in a
 window nobody sees can keep its `data-exiting` mark, so these checks press
 inside it anyway (`$open`) and wait for the edit sheet's `data-editing`
-before typing; outside the quick tier,
+before typing; `checkSiteCSSRefusal` (`e2e-addons.mts`, both tiers)
+saves a site's CSS from the phone, has CSS with `url(` and with `@import`
+refused with `site-css-loads` by the TV's answer, reads the saved CSS back
+unchanged and removes it; outside the quick tier,
 `checkLibrary` (`e2e-library.mts`) makes each of the Library's edits from
 the phone and reads it back from the TV (typed addresses, Edit, Move to
 Top, Sort A–Z, Select's Remove from Favorites, Make Favorite and Delete,
