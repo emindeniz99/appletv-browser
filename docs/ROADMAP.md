@@ -96,13 +96,21 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Started on 2026-12-03, five branches at the same time, none of which
-needs a decision from the owner:
+Started on 2026-12-03, none of which needs a decision from the owner:
 
-- `docs/security-review-1203`: a security and privacy review of everything
-  since the last one (`603f6ef`, 2026-11-16; 358 commits). A report and bug
-  files only; fixes follow as their own branches. One of the publishing
-  checks (Before the repository goes public).
+- **The security review is merged** (`4b18664`,
+  [`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)):
+  everything since `603f6ef` (358 commits). No high finding, two medium,
+  five low, each with a bug file; Before the repository goes public lists
+  them. `fix/prepared-frame-channel` is fixing the first medium one. The
+  loader's two wait for `feat/panel-language-tables`, which holds the
+  loader; the other four lows start when a simulator is free.
+- `feat/icon-closest-glass`: round 4's Closest glass built into the app,
+  with pictures of the real app on the home screen. The owner leans to it
+  (2026-12-03); it merges on the owner's yes.
+- `docs/name-round5` and `docs/name-round6`: two more rounds of names. The
+  owner wants a word in Safari's style, did not like Kerte, and is weighing
+  plain "Browser" under the tile with a word of its own for the project.
 - `feat/panel-language-tables`: a phone gets the panel and its own
   language's table only, with a pinned hash per table
   ([`research/2026-12-02-localization-follow-ups.md`](research/2026-12-02-localization-follow-ups.md)),
@@ -1055,6 +1063,24 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
   and the icon (owner; parked on 2026-11-22), then the rename, the README
   text and a last full check.
+- **The review of 2026-12-03's findings**
+  ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)).
+  Before going public:
+  [`prepared-frame-reads-launch-names`](bugs/2026-12-03-prepared-frame-reads-launch-names.md)
+  (medium, any page can do it today: a value that links sites, private
+  tabs and profiles until the app restarts, and a Play/Pause press a page
+  can fake). Before the public loader is turned on:
+  [`loader-trusts-unproven-tv`](bugs/2026-12-03-loader-trusts-unproven-tv.md)
+  (medium) and
+  [`loader-link-locks-out-phone`](bugs/2026-12-03-loader-link-locks-out-phone.md).
+  Low, to fix in one branch:
+  [`rule-guard-names-pending-site`](bugs/2026-12-03-rule-guard-names-pending-site.md),
+  [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md),
+  [`converter-update-writes-upstream-text`](bugs/2026-12-03-converter-update-writes-upstream-text.md),
+  [`launch-flag-lint-skips-packages`](bugs/2026-12-03-launch-flag-lint-skips-packages.md).
+  The review ran no test in the simulator and did not cover the Apple TV,
+  the extension runtime or most of the focus code; its last section says
+  what else.
 - **The open privacy bug** (owner, 2026-12-01): every page can tell it
   runs in this browser from the video bridge's names
   ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
