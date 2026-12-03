@@ -40,6 +40,10 @@ before they are built. Neither is the product.
   round 4, round 3's Ocean changed one part at a time, five finished on a
   scale of closeness to Safari, and all of them on the simulator's home
   screen beside the current icon.
+- [`2026-12-03-name-round6-familiar-words.md`](2026-12-03-name-round6-familiar-words.md):
+  round 6, names from words all twelve languages already know (Caravan,
+  Gondola, Panorama, Surf, Gulliver), whether to translate a "Browser"
+  tile, and a plain project name if no word wins.
 
 ## Phone remote, 2026-11-08
 
