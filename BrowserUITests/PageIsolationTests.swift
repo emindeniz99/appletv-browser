@@ -765,12 +765,18 @@ nonisolated final class PageIsolationTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
+    /// Launches the app on `page`. A launch without `-WBProfile` in `extra` opens the default
+    /// profile: the app opens the profile used last, and a test's own profile with a userscript in
+    /// it made `window.webkit` show on the next test's page (seen 2026-12-03, when the prepared-frame
+    /// userscript case came to run first).
     @MainActor
     @discardableResult
     private func launch(page: String, extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
+        let profile = extra.contains("-WBProfile") ? [] : ["-WBProfile", "default"]
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + extra
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + profile
+            + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app
