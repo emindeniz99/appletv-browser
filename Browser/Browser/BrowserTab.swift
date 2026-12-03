@@ -279,13 +279,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @discardableResult
     func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
+        let frameProbe = TestMode.frameProbe && (!isPrivate || TestMode.privateTabs)
         guard
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url),
-                pageScript: PageScripts.videoShim,
-                videoScript: BrowserWebView.ClientScript(
-                    source: PageScripts.videoBridge, messageName: PageScripts.videoBridgeName),
-                clientScripts: clientScripts, isPrivate: isPrivate)
+                baseScripts: { Self.baseScripts(channel: $0, frameProbe: frameProbe) }, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -490,15 +488,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The scripts every page gets in WebKit's client world: the page-change notifier, the stream
-    /// capture, the media state, the frame registry, and the cookie banner script when the app has
-    /// it. The advanced-rule guard's check comes with a page's advanced rules (`AdvancedBlocker`);
-    /// only its handler is set up here.
+    /// The scripts every page gets in WebKit's client world but the media state, which takes the
+    /// navigation's channel (`baseScripts`): the page-change notifier, the stream capture, the
+    /// frame registry, and the cookie banner script when the app has it. The advanced-rule guard's
+    /// check comes with a page's advanced rules (`AdvancedBlocker`); only its handler is set up here.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
             BrowserWebView.ClientScript(source: PageScripts.pageChanges, messageName: PageScripts.changesBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
-            BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
             BrowserWebView.ClientScript(
                 source: "// The advanced-rule guard's handler.", messageName: AdvancedRuleGuard.messageName),
@@ -510,13 +507,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
             ?? [])
 
-    /// The client scripts this tab's pages get: the shared ones, and the frame probe when testing
-    /// asked for it (`-WBFrameProbe`), never in a private tab unless `-WBTestPrivate` says so.
-    private var clientScripts: [BrowserWebView.ClientScript] {
-        guard TestMode.frameProbe, !isPrivate || TestMode.privateTabs else { return Self.clientScripts }
-        return Self.clientScripts + [
-            BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)
-        ]
+    /// What every page of a web view gets, for the channel of one main-frame navigation
+    /// (`PageWorldNames`): the video shim in the page's world, the video bridge, the media state and
+    /// the client scripts above, and the frame probe when testing asked for it (`-WBFrameProbe`,
+    /// never in a private tab unless `-WBTestPrivate` says so). The media session chain goes into
+    /// the shim only where the client world runs the media state, which keeps WebKit's handlers.
+    private static func baseScripts(channel: String, frameProbe: Bool) -> BrowserWebView.BaseScripts {
+        BrowserWebView.BaseScripts(
+            page: PageScripts.videoShim(channel: channel, sessionChain: WebKitRuntime.clientWorldScripts != nil),
+            video: BrowserWebView.ClientScript(
+                source: PageScripts.videoBridge(channel: channel), messageName: PageScripts.videoBridgeName),
+            client: [
+                BrowserWebView.ClientScript(
+                    source: PageScripts.mediaState(channel: channel), messageName: PageScripts.mediaBridgeName)
+            ] + clientScripts
+                + (frameProbe
+                    ? [BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)]
+                    : []))
     }
 
     /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a

@@ -17,8 +17,8 @@ import Foundation
 
 @MainActor
 enum UserscriptHost {
-    /// Every userscript handler's name starts with this (`UserscriptLibrary.channel`).
-    static let handlerPrefix = "__wbUS_"
+    /// Every userscript handler's name starts with this (`UserscriptRuntime.handlerName`).
+    static let handlerPrefix = UserscriptRuntime.handlerPrefix
 
     /// What scripts stored from private tabs, over their stored values, for this run only (nil
     /// for a deleted key). Nothing a private tab stores reaches the disk.

@@ -105,8 +105,9 @@ enum PageAddOns {
     }
 
     /// The scripts for a main-frame load of `page`. `log` writes the advanced-rule lookup to the
-    /// diagnostics log (never for a private tab).
-    static func scripts(for page: URL, isPrivate: Bool, log: Bool) -> [PageScript] {
+    /// diagnostics log (never for a private tab). `names` are the load's page-world names
+    /// (`PageWorldNames`), for the userscripts' handlers and their page-value helper.
+    static func scripts(for page: URL, isPrivate: Bool, log: Bool, names: PageWorldNames) -> [PageScript] {
         var scripts: [PageScript] = []
         if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page, isPrivate: isPrivate) {
             let advanced = AdvancedBlocker.scripts(for: page, isPrivate: isPrivate, log: log && !isPrivate)
@@ -135,7 +136,7 @@ enum PageAddOns {
                 PageScript(
                     source: ReadingScript.source(for: options), injectionTime: 0, mainFrameOnly: true, world: .client))
         }
-        for (_, injection) in UserscriptLibrary.shared.injections(for: page, isPrivate: isPrivate) {
+        for (_, injection) in UserscriptLibrary.shared.injections(for: page, isPrivate: isPrivate, names: names) {
             let world: PageScript.World =
                 switch injection.world {
                 case .page: .page
