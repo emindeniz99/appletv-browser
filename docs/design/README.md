@@ -51,6 +51,9 @@ before they are built. Neither is the product.
   round 6, names from words all twelve languages already know (Caravan,
   Gondola, Panorama, Surf, Gulliver), whether to translate a "Browser"
   tile, and a plain project name if no word wins.
+- [`2026-12-03-icon-in-the-app.md`](2026-12-03-icon-in-the-app.md):
+  round 4's Closest, glass built into the app, and the app on the
+  simulator's home screen beside round 4's stub of the same icon.
 
 ## Phone remote, 2026-11-08
 
