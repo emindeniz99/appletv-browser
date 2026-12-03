@@ -144,8 +144,10 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     // MARK: What a profile leaves behind
 
     /// Guest compiles a WebGL program and downloads a PDF, then the phone switches to the default
-    /// profile: nothing Guest did may stay in the app's container, and the next profile's page
-    /// must not find Guest's program in WebKit's shader cache. On main at 00282b28 the GPU
+    /// profile and at once asks it for the same program: nothing Guest did may stay in the app's
+    /// container, no web view of the next profile may be made before the old GPU process has
+    /// ended, and the next profile's page must not find Guest's program in WebKit's shader cache.
+    /// On main at 00282b28 the GPU
     /// process, which every profile shares, kept Guest's program: on disk in
     /// `Library/Caches/com.apple.WebKit.GPU`, the mark in its files, and in memory, so the same
     /// program compiled in 28 ms in the default profile against 1614 ms the first time. A page
@@ -176,23 +178,13 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         XCTAssertTrue(downloading, "the slow PDF never reached tmp/PDFs: the download did not start")
 
         let switched = Date()
+        let logBefore = logText(in: container).count
         await phone.send(["t": "profile", "id": "default"])
         XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
-        try await Task.sleep(for: .seconds(3))
-        // What Guest's session wrote and is still there: the default profile writes its own after
-        // the switch, site icons for its start page among them. The temporary folder and WebKit's
-        // GPU folder must hold nothing at all, whoever wrote it.
-        let wrote = files(in: container, changedSince: started, before: switched).filter { !Self.mayChange($0) }
-        let root = container.standardizedFileURL.path + "/"
-        let kept = (files(in: container.appending(path: "tmp"))
-            + files(in: container.appending(path: "Library/Caches/com.apple.WebKit.GPU")))
-            .map { $0.standardizedFileURL.path.replacingOccurrences(of: root, with: "") }
-        XCTAssertEqual(Set(wrote + kept).sorted(), [], "Guest left these in the app's container after the switch")
-        let shaders = files(in: container.appending(path: "Library/Caches/com.apple.WebKit.GPU"))
-            .filter { (try? Data(contentsOf: $0))?.range(of: Data(mark.utf8)) != nil }
-        XCTAssertEqual(shaders.map(\.lastPathComponent), [], "Guest's program is still in WebKit's shader cache")
-
-        // The next profile compiles the same program: it must not come from Guest's cache.
+        // At once, while the old GPU process may still be ending: the default profile asks for the
+        // same program. Its page must wait for the end (the new browser's engine gate), so the
+        // program compiles in a new process with an empty cache. Made sooner, it would be warm and
+        // `WebKitRuntime.makeWebView` would log the web view as made too early.
         await phone.send(["t": "open", "text": server + "/shader-cache?mark=\(mark)"])
         if let next = expectShader(mark, count: 3, "the default profile's compile") {
             XCTAssertGreaterThan(
@@ -200,6 +192,23 @@ nonisolated final class ClosedPagesTests: XCTestCase {
                 "the default profile compiled Guest's program in \(next) ms, against \(cold) ms the first time: "
                     + "it came from Guest's shader cache")
         }
+        let log = String(logText(in: container).dropFirst(logBefore))
+        XCTAssertTrue(
+            log.contains("its shader cache was removed") || log.contains("its folder was removed"),
+            "the switch did not remove WebKit's shader cache:\n\(log)")
+        let early = log.split(separator: "\n").filter { $0.contains("was made before WebKit's GPU process") }
+        XCTAssertEqual(early, [], "a web view of the next profile was made before the old GPU process had ended")
+
+        // What Guest's session wrote and is still there: the default profile writes its own after
+        // the switch (site icons for its start page, its page's compiled programs). The temporary
+        // folder must hold nothing at all, and WebKit's GPU folder nothing written before the switch.
+        let wrote = files(in: container, changedSince: started, before: switched).filter { !Self.mayChange($0) }
+        let root = container.standardizedFileURL.path + "/"
+        let gpu = files(in: container, changedSince: .distantPast, before: switched)
+            .filter { $0.hasPrefix("Library/Caches/com.apple.WebKit.GPU/") }
+        let kept = files(in: container.appending(path: "tmp"))
+            .map { $0.standardizedFileURL.path.replacingOccurrences(of: root, with: "") }
+        XCTAssertEqual(Set(wrote + gpu + kept).sorted(), [], "Guest left these in the app's container after the switch")
         phone.close()
         app.terminate()
     }
