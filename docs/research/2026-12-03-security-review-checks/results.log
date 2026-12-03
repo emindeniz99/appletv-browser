@@ -1,0 +1,17 @@
+== link-rules.mts
+1. fresh record, link names only the next hash: pinned next only
+2. the real code scanned after that: pinned next only, still
+3. stale record takes the link's hash: true
+4. stale record takes five hashes from a link: true
+5. record a fake TV's hello filled, then the real code: pinned the fake's hash, still
+6. same host on another web port asks first: false
+== table-placeholders.mts
+panel: 11 languages, 8107 texts, 0 problems
+loader: 11 languages, 385 texts, 0 problems
+== catalog-formats.py
+catalogs: 12950 texts, 0 problems
+== vendor-text.py
+build.sh after the update:       CONVERTER_LABEL="SafariConverterLib v99.0.0$(touch${IFS}x) (175c4b8), Safari 26"
+version file after the update:   public static let library = "4.4.0"; print("x") //"
+== git check-ref-format on the tag vendor-text.py uses
+git accepts it as a tag name
