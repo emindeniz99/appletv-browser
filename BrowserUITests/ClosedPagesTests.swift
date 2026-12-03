@@ -15,7 +15,7 @@
 //  are still in memory two seconds later.
 //
 //  What a profile leaves behind once it is left or locked: the files of the app's container
-//  written since Guest's launch (`mayChange` lists what a switch may write), WebKit's shader cache
+//  Guest's session wrote (`mayChange` lists what it may write), WebKit's shader cache
 //  and what the next profile's page can time of it (`/shader-cache?mark=`), and what the
 //  simulator's Now Playing still shows, which the test server reads from mediaremoted's log
 //  (`--now-playing-sim`, as `mise run ui:only` starts it).
@@ -175,11 +175,19 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let downloading = waitFor(seconds: 15) { !self.files(in: container.appending(path: "tmp/PDFs")).isEmpty }
         XCTAssertTrue(downloading, "the slow PDF never reached tmp/PDFs: the download did not start")
 
+        let switched = Date()
         await phone.send(["t": "profile", "id": "default"])
         XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
         try await Task.sleep(for: .seconds(3))
-        let left = files(in: container, changedSince: started).filter { !Self.mayChange($0, next: "default") }
-        XCTAssertEqual(left, [], "Guest left these in the app's container after the switch")
+        // What Guest's session wrote and is still there: the default profile writes its own after
+        // the switch, site icons for its start page among them. The temporary folder and WebKit's
+        // GPU folder must hold nothing at all, whoever wrote it.
+        let wrote = files(in: container, changedSince: started, before: switched).filter { !Self.mayChange($0) }
+        let root = container.standardizedFileURL.path + "/"
+        let kept = (files(in: container.appending(path: "tmp"))
+            + files(in: container.appending(path: "Library/Caches/com.apple.WebKit.GPU")))
+            .map { $0.standardizedFileURL.path.replacingOccurrences(of: root, with: "") }
+        XCTAssertEqual(Set(wrote + kept).sorted(), [], "Guest left these in the app's container after the switch")
         let shaders = files(in: container.appending(path: "Library/Caches/com.apple.WebKit.GPU"))
             .filter { (try? Data(contentsOf: $0))?.range(of: Data(mark.utf8)) != nil }
         XCTAssertEqual(shaders.map(\.lastPathComponent), [], "Guest's program is still in WebKit's shader cache")
@@ -408,31 +416,31 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         }
     }
 
-    /// The files of the app's container written since `date`, as paths inside it.
-    nonisolated func files(in container: URL, changedSince date: Date) -> [String] {
+    /// The files of the app's container last written between `start` and `end`, as paths inside it.
+    nonisolated func files(in container: URL, changedSince start: Date, before end: Date) -> [String] {
         let root = container.standardizedFileURL.path + "/"
         return files(in: container).compactMap { file in
             guard let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate, changed >= date
+                .contentModificationDate, changed >= start, changed < end
             else { return nil }
             return file.standardizedFileURL.path.replacingOccurrences(of: root, with: "")
         }
         .sorted()
     }
 
-    /// What Guest's session and a switch to profile `next` may write without leaving anything of
-    /// Guest's pages: the device's suite and the next profile's places, the diagnostics log (which
-    /// writes a private tab as "(private tab)"), the block lists and the PDF reader's rule list
-    /// (which name no page), the app's own Metal cache for its interface, and the system's picture
-    /// of the app (which `PrivacyCover` blacks out over a private tab; not read here). Everything
-    /// else, `tmp/`, site icons and WebKit's GPU and network folders included, is a leftover.
-    nonisolated static func mayChange(_ path: String, next: String) -> Bool {
+    /// What Guest's session may write without keeping anything of Guest's pages: the device's and
+    /// the standard suite and the device suite's last good copy, the diagnostics log (which writes
+    /// a private tab as "(private tab)"), the block lists and the PDF reader's rule list (which
+    /// name no page), the app's own Metal cache for its interface, and the system's picture of the
+    /// app (which `PrivacyCover` blacks out over a private tab; not read here). Everything else is
+    /// a leftover: any profile's suites, cookies or folder, site icons, `tmp/`, and WebKit's GPU
+    /// and network folders.
+    nonisolated static func mayChange(_ path: String) -> Bool {
         let bundle = (Bundle(for: ClosedPagesTests.self).bundleIdentifier ?? "").replacingOccurrences(
             of: ".uitests", with: "")
         let allowed = [
             "Library/Preferences/\(bundle).plist", "Library/Preferences/\(bundle).device.plist",
-            "Library/Preferences/\(bundle).p.\(next).", "Library/Cookies/\(next).binarycookies",
-            "Library/Caches/Profiles/\(next)/", "Library/Caches/Device/", "Library/Caches/Diagnostics/",
+            "Library/Caches/Device/", "Library/Caches/Diagnostics/",
             "Library/Caches/Blocklists/", "Library/Caches/ContentRuleLists/", "Library/Caches/PDFViewerRules/",
             "Library/Caches/\(bundle)/", "Library/SplashBoard/",
         ]
