@@ -1136,8 +1136,18 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   at 62% of its asset, and Ocean's near-black tile vanishes on Dark. The
   note says how to keep a closer icon for the owner's own build outside
   the repository; that is not built. DESIGN.md's "What we do not copy"
-  still lists Safari's compass, and changes with the pick. The owner has
-  not picked.
+  still lists Safari's compass, and changes with the pick. On 2026-12-03
+  the owner asked for a word in Safari's style, close to a compass or like
+  safari, turned Kerte down, leaned to Closest glass, and kept coming back
+  to plain "Browser" for the tile, which leaves the new name for the
+  project: the repository, the README and the loader's address.
+  [Round 5](design/2026-12-03-name-round5.md) weighed 315 words and
+  checked 58 in the twelve storefronts, on GitHub and in the dictionaries
+  (its order: Meander, Couchette, Maestro, Tafiya, Periplo). It found Paseo,
+  Caravel and Portolan taken, and that the icon's needle points at the wind
+  called Maestro, in Turkish Karayel, which is also a military drone.
+  Near-spellings of Safari (Safar, Sefer and the like) are listed there and
+  not ranked. The owner has not picked.
 - **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
   Adblock Plus's pickers, found by reading only on 2026-11-16; the local
   check was ended by the model's safety filter on 2026-11-21. What is
