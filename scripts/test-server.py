@@ -1672,6 +1672,8 @@ def browser_names(handler, query):
     # `webkitEnterFullscreen`; every second the page reports `kind=video`: `now`, whether
     # `webkitDisplayingFullscreen` is true, `shown`, whether it ever was, `expando`, the video's own
     # properties (an element has none of its own), and `pip`, what it answers for Picture in Picture.
+    if query.get("prepared", [""])[0] in ("1", "2", "3"):
+        return browser_names_prepared(handler, query["prepared"][0])
     click = query.get("click", [""])[0]
     video = query.get("video", [""])[0] == "1"
     cover = "position:fixed; inset:0; padding-top:300px; text-align:center; font-size:60px"
@@ -1786,6 +1788,110 @@ def browser_names(handler, query):
         " <code>webkit=object</code>, two Picture in Picture methods in replaced, <code>events</code> and"
         " <code>__wbNative</code> on the video.</p>",
     )
+
+
+# What a page put into a frame's window before the frame's first document came, and keeps from it:
+# every string it is handed (an event's type for an event), and the source of any function of
+# another script it reaches by walking `caller` up from its own (a sloppy-mode function's `caller`
+# is its caller). The `caller` walk is what a page does to a script of the browser's that calls one
+# of the built-ins it replaced; the source of such a script holds whatever it was written with.
+PREPARE_WINDOW = (
+    "function prepare(w, seen) {"
+    " function keep(v) { try { if (typeof v === 'string') { seen.push(v); }"
+    " else if (v && typeof v.type === 'string') { seen.push(v.type); } } catch (e) {} }"
+    " function climb(f) { for (var i = 0; f && i < 8; i++) { try {"
+    " var m = String(f).match(/__wb\\w*|\"secret\":\"\\w+\"|channel = \"\\w+\"/g) || [];"
+    " m.forEach(function (x) { if (seen.indexOf('source: ' + x) < 0) { seen.push('source: ' + x); } });"
+    " f = f.caller; } catch (e) { return; } } }"
+    " function wrap(o, name) { var real = o[name]; if (typeof real !== 'function') { return; }"
+    " o[name] = function () { climb(arguments.callee.caller); for (var i = 0; i < arguments.length; i++) { keep(arguments[i]); }"
+    " return real.apply(this, arguments); }; }"
+    " var RealEvent = w.Event, RealCustom = w.CustomEvent;"
+    " w.Event = function (type, init) { climb(arguments.callee.caller); keep(String(type)); return new RealEvent(type, init); };"
+    " w.Event.prototype = RealEvent.prototype;"
+    " w.CustomEvent = function (type, init) { climb(arguments.callee.caller); keep(String(type)); return new RealCustom(type, init); };"
+    " w.CustomEvent.prototype = RealCustom.prototype;"
+    " wrap(w.EventTarget.prototype, 'addEventListener'); wrap(w.EventTarget.prototype, 'dispatchEvent');"
+    " wrap(w.Reflect, 'apply'); wrap(w.Object, 'defineProperty'); wrap(w.Object, 'getOwnPropertyDescriptor');"
+    " wrap(w.Object, 'keys'); wrap(w.String.prototype, 'split'); wrap(w.RegExp.prototype, 'test');"
+    " wrap(w.Array.prototype, 'some'); wrap(w.Array.prototype, 'forEach'); wrap(w.JSON, 'stringify');"
+    " try { var proto = Object.getPrototypeOf(w.webkit), get = Object.getOwnPropertyDescriptor(proto, 'messageHandlers').get;"
+    " Object.defineProperty(proto, 'messageHandlers', { configurable: true, get: function () {"
+    " climb(arguments.callee.caller); return new Proxy(get.call(this), { get: function (t, k) { keep(String(k)); return t[k]; } }); } });"
+    " } catch (e) {}"
+    " }"
+)
+
+
+def browser_names_prepared(handler, step):
+    # A frame the page prepares before its first document comes
+    # (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). The page adds an iframe whose
+    # `src` is /browser-names/child, which answers after 600 ms; until then the frame holds
+    # WebKit's first empty document, which gets no user scripts, and the page replaces in its
+    # window everything a page-world script of the browser's takes at document start
+    # (PREPARE_WINDOW). WebKit keeps that window for the child's document. Once the child loaded,
+    # the page calls the video shim's `webkitDisplayingFullscreen` getter, sets and removes media
+    # session handlers there, and looks in what it was handed for the browser's channel (a run of
+    # 32 hex digits that starts an event type). With what it found it sends every event it can
+    # name that would tell the browser's world a Play/Pause press (each type it saw, and
+    # `session.play` and `session.pause` as main had them), twice, 250 ms apart: two presses within
+    # half a second raise the toolbar. It reports `kind=prepared`, `step`, `host`, `marked` (its
+    # mark survived the load, 1), `channels` (the channels it read, as JSON), `forged` (events
+    # sent) and `ran` (its own play handler ran, from a press it sent). Step 1 opens step 2 on the
+    # server's other name, which opens step 3 back on this one: three main-frame navigations, two
+    # sites. The full-screen kinds are not sent, so the native player stays shut.
+    port = handler.server.server_port
+    following = {
+        "1": f"http://{other_host(handler)}:{port}/browser-names?prepared=2",
+        "2": f"http://{other_host(handler)}:{port}/browser-names?prepared=3",
+        "3": "",
+    }[step]
+    return page(
+        "Browser names: prepared frame",
+        "<script>(function () {" + PREPARE_WINDOW +
+        " var js = JSON.stringify, seen = [], forged = 0, ran = 0;"
+        " var f = document.createElement('iframe'); f.src = '/browser-names/child?wait=600';"
+        " f.style.cssText = 'width:20px; height:20px; border:0';"
+        " document.body.appendChild(f);"
+        " var w = f.contentWindow, RealEvent = w.Event, realDispatch = w.EventTarget.prototype.dispatchEvent;"
+        " w.__prepared = 1; prepare(w, seen);"
+        " f.addEventListener('load', function () {"
+        " var cw = f.contentWindow; if (String(cw.location.href).indexOf('/browser-names/child') < 0) { return; }"
+        " var marked = cw.__prepared === 1 ? 1 : 0;"
+        " try { var v = cw.document.createElement('video'); cw.document.body.appendChild(v);"
+        " Object.getOwnPropertyDescriptor(cw.HTMLVideoElement.prototype, 'webkitDisplayingFullscreen').get.call(v); } catch (e) {}"
+        " try { var ms = cw.navigator.mediaSession; ms.setActionHandler('play', function () { ran++; });"
+        " ms.setActionHandler('pause', function () {}); ms.setActionHandler('seekto', function () {});"
+        " ms.setActionHandler('seekto', null); } catch (e) {}"
+        " var channels = [], kinds = ['session.play', 'session.pause'];"
+        " seen.forEach(function (s) { var m = /^([0-9a-f]{32})(.*)$/.exec(s), c = /^source: channel = \"([0-9a-f]{32})\"$/.exec(s);"
+        " if (c && channels.indexOf(c[1]) < 0) { channels.push(c[1]); } if (!m) { return; }"
+        " if (channels.indexOf(m[1]) < 0) { channels.push(m[1]); }"
+        " if (!/^(video|element)/.test(m[2]) && kinds.indexOf(m[2]) < 0) { kinds.push(m[2]); } });"
+        " function send() { channels.forEach(function (c) { kinds.forEach(function (k) {"
+        " try { realDispatch.call(cw, new RealEvent(c + k, { cancelable: true })); forged++; } catch (e) {} }); }); }"
+        " send(); setTimeout(send, 250);"
+        " setTimeout(function () {"
+        " var q = 'kind=prepared&step=" + step + "&host=' + encodeURIComponent(location.host) + '&marked=' + marked"
+        " + '&channels=' + encodeURIComponent(js(channels)) + '&forged=' + forged + '&ran=' + ran;"
+        " document.getElementById('names-box').textContent = decodeURIComponent(q);"
+        f" var next = {json.dumps(following)};"
+        " fetch('/browser-names/report?' + q).then(function () {"
+        " if (next) { setTimeout(function () { location.href = next; }, 2500); } }); }, 1000);"
+        " });"
+        " })();</script>"
+        "<p id=names-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>"
+        "<p>Expect: <code>marked=1</code> (WebKit kept the prepared window), a different channel on each"
+        " step or none, and no toolbar. Before 2026-12-04 every step read the same channel, and the two"
+        " presses it sent raised the toolbar.</p>",
+    )
+
+
+@route("/browser-names/child")
+def browser_names_child(handler, query):
+    # The frame /browser-names?prepared=N prepares: answers after ?wait= milliseconds (at most 5 s).
+    time.sleep(min(5000, int(query.get("wait", ["600"])[0] or 0)) / 1000)
+    return page("Browser names: child", "<p>The prepared frame's document.</p>")
 
 
 @route("/reader-attack")
@@ -3705,6 +3811,28 @@ GM_getTab(function (tab) { document.documentElement.dataset.wbAnswered = String(
 """
 
 
+# The same as WB Reply Hook Sample, but from document start and in frames too, so it is in a frame
+# the page prepared before its first document (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
+# `privacy.md` called such a script out of the page's reach.
+FRAME_HOOK_USERSCRIPT = """// ==UserScript==
+// @name         WB Frame Hook Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Runs among the page's scripts from document start, in frames too, and asks the browser for its tab object
+// @match        http://*/userscripts/frames*
+// @grant        GM_saveTab
+// @grant        GM_getTab
+// @run-at       document-start
+// ==/UserScript==
+function mark(n) {
+  if (document.documentElement) { document.documentElement.dataset.wbAnswered = String(n); }
+  else { setTimeout(function () { mark(n); }, 50); }
+}
+GM_saveTab({ n: 1 });
+GM_getTab(function (tab) { mark(tab && tab.n); });
+"""
+
+
 GM2_USERSCRIPT = """// ==UserScript==
 // @name         WB GM2 Sample
 // @namespace    wb-test
@@ -3890,6 +4018,63 @@ def userscripts_unsafe(handler, query):
     )
 
 
+@route("/userscripts/frames")
+def userscripts_frames(handler, query):
+    # Install /userscripts/frames.user.js first (WB Frame Hook Sample, among the page's scripts from
+    # document start, in frames too). Two sites in one launch, as /userscripts/hooks: step 1 here,
+    # step 2 on the server's other name. Each adds a frame whose `src` (/userscripts/frames/child)
+    # answers after 600 ms and prepares its window before then (PREPARE_WINDOW): WebKit keeps that
+    # window for the child, where the sample then runs
+    # (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). 2 s after the child loaded it
+    # reports to /userscripts/hooks/report: `kind=frames`, `step`, `host`, `marked` (the window
+    # was kept, 1), `answered` (the sample got the browser's answer in the frame, 1), `caught` (what
+    # it was handed of a userscript's channel), `hook` (how many of those name the reply hook or the
+    # secret) and `parts`, every run of 12 or more letters and digits in `caught`: two sites that
+    # share one have a name to compare.
+    step = "2" if query.get("step", [""])[0] == "2" else "1"
+    port = handler.server.server_port
+    following = f"http://{other_host(handler)}:{port}/userscripts/frames?step=2" if step == "1" else ""
+    return page(
+        "Frame hooks",
+        "<script>(function () {" + PREPARE_WINDOW +
+        " var js = JSON.stringify, seen = [];"
+        " var f = document.createElement('iframe'); f.src = '/userscripts/frames/child?wait=600';"
+        " f.style.cssText = 'width:20px; height:20px; border:0';"
+        " document.body.appendChild(f);"
+        " var w = f.contentWindow; w.__prepared = 1; prepare(w, seen);"
+        " f.addEventListener('load', function () {"
+        " var cw = f.contentWindow; if (String(cw.location.href).indexOf('/userscripts/frames/child') < 0) { return; }"
+        " var marked = cw.__prepared === 1 ? 1 : 0;"
+        " setTimeout(function () {"
+        " var root = cw.document.documentElement, answered = (root && root.dataset.wbAnswered) || 'none';"
+        " var caught = seen.filter(function (s) { return /__wbUS|\"secret\"/.test(s); });"
+        " var hook = caught.filter(function (s) { return /__wbUSHook|\"secret\"/.test(s); }).length, parts = [];"
+        " caught.forEach(function (s) { (s.match(/[0-9A-Za-z]{12,}/g) || []).forEach(function (p) {"
+        " if (parts.indexOf(p) < 0) { parts.push(p); } }); });"
+        " var q = 'kind=frames&step=" + step + "&host=' + encodeURIComponent(location.host) + '&marked=' + marked"
+        " + '&answered=' + answered + '&hook=' + hook + '&caught=' + encodeURIComponent(js(caught))"
+        " + '&parts=' + encodeURIComponent(js(parts));"
+        " document.getElementById('hooks-box').textContent = decodeURIComponent(q);"
+        f" var next = {json.dumps(following)};"
+        " fetch('/userscripts/hooks/report?' + q).then(function () { if (next) { location.href = next; } });"
+        " }, 2000); });"
+        " })();</script>"
+        "<p id=hooks-box style='border:4px solid #c00; padding:16px'>Not checked yet.</p>"
+        '<p><a href="/userscripts/frames.user.js">Install WB Frame Hook Sample (GM_saveTab, GM_getTab, in frames)</a></p>'
+        "<p>Expect after installing: <code>marked=1</code>, <code>answered=1</code>, <code>hook=0</code>, and"
+        " no part the two steps share. The page may read the handler's name of this one load. Before"
+        " 2026-12-04 both steps read the same name, which held the launch's token and the script's"
+        " install id, and the frame handed the page the script's hook and secret.</p>",
+    )
+
+
+@route("/userscripts/frames/child")
+def userscripts_frames_child(handler, query):
+    # The frame /userscripts/frames prepares: answers after ?wait= milliseconds (at most 5 s).
+    time.sleep(min(5000, int(query.get("wait", ["600"])[0] or 0)) / 1000)
+    return page("Frame hooks: child", "<p>The prepared frame's document.</p>")
+
+
 @route("/userscripts/hooks")
 def userscripts_hooks(handler, query):
     # Install /userscripts/hooks.user.js first (WB Reply Hook Sample). Two sites in one launch:
@@ -3901,7 +4086,11 @@ def userscripts_hooks(handler, query):
     # keys), `caught` (names of a userscript's channel, `__wbUS…`, its built-ins were handed; the
     # browser's own names are /browser-names' business) and `answered` (the sample got
     # the browser's answer, 1). GET /userscripts/hooks/state lists the reports, ?reset=1 empties it
-    # (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+    # (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md). It also replaces the built-ins a
+    # script's address check calls (`String.prototype.split`, `RegExp.prototype.test`,
+    # `Array.prototype.some`) and walks `caller` up from them: in a sloppy-mode caller the source
+    # of the script that called comes back, and with it the channel's names and secret, which go
+    # into `caught` too (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
     step = "2" if query.get("step", [""])[0] == "2" else "1"
     port = handler.server.server_port
     following = f"http://{other_host(handler)}:{port}/userscripts/hooks?step=2" if step == "1" else ""
@@ -3919,9 +4108,15 @@ def userscripts_hooks(handler, query):
         " define(proto, 'messageHandlers', { configurable: true, get: function () {"
         " return new Proxy(ra(get, this, []), { get: function (t, k) { keep(String(k)); return t[k]; } }); } });"
         " } catch (e) { state.seen.push('getter not replaced: ' + e); }"
+        " var climb = function (f) { for (var i = 0; f && i < 8; i++) { try {"
+        " var m = String(f).match(/__wbUS\\w*|\"secret\":\"\\w+\"/g) || [];"
+        " for (var j = 0; j < m.length; j++) { keep('source: ' + m[j]); } f = f.caller; } catch (e) { return; } } };"
+        " var watch = function (o, name) { var real = o[name];"
+        " o[name] = function () { climb(arguments.callee.caller); return ra(real, this, arguments); }; };"
+        " watch(String.prototype, 'split'); watch(RegExp.prototype, 'test'); watch(Array.prototype, 'some');"
         " setTimeout(function () {"
         " var added = Object.getOwnPropertyNames(window).filter(function (n) { return before.indexOf(n) < 0; });"
-        " var caught = state.seen.filter(function (s) { return s.indexOf('__wbUS') >= 0; });"
+        " var caught = state.seen.filter(function (s) { return s.indexOf('__wbUS') >= 0 || s.indexOf('\"secret\"') >= 0; });"
         " var answered = document.documentElement.dataset.wbAnswered || 'none';"
         " var extra = Object.getOwnPropertySymbols(window).length - symbols;"
         " document.getElementById('hooks-box').textContent = 'Step " + step + " on ' + location.host + ': new names '"
@@ -6061,6 +6256,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, UNSAFE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/hooks.user.js":
             return self.send(200, HOOK_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/frames.user.js":
+            return self.send(200, FRAME_HOOK_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
             return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
         if url.path == "/userscripts/data.json":
