@@ -19,8 +19,9 @@ import { join } from 'node:path';
 export interface RelaunchTools {
   /** Runs `xcrun <args>`; true when it exited 0. */
   run(args: string[]): boolean;
-  /** Starts watching the simulator's log for PineBoard's Home screen request. */
-  watchHome(udid: string): { ready(): boolean; seen(): boolean; stop(): void };
+  /** Starts watching the simulator's log for PineBoard's Home screen requests: how many it logged
+   *  since the watch began. */
+  watchHome(udid: string): { ready(): boolean; requests(): number; stop(): void };
   sleep(ms: number): void;
   now(): number;
 }
@@ -30,6 +31,16 @@ export interface RelaunchTools {
 export type RelaunchOutcome = 'home' | 'not running' | 'no home request';
 
 const HOME_REQUEST = 'Request to launch kiosk app';
+
+/** Whether `log stream` has started: it prints its filter line first. */
+export const streamReady = (text: string): boolean => text.includes('Filtering the log data');
+
+/** How many Home screen requests PineBoard logged in `log stream`'s output. Only log entries count,
+ *  the lines that start with a date: the filter line `log stream` prints first quotes the predicate,
+ *  which names the request, so a plain search found one before anything died, and relaunch() never
+ *  waited (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md). */
+export const homeRequests = (text: string): number =>
+  text.split('\n').filter((line) => /^\d{4}-\d\d-\d\d /.test(line) && line.includes(HOME_REQUEST)).length;
 
 export const systemTools: RelaunchTools = {
   run(args) {
@@ -49,9 +60,8 @@ export const systemTools: RelaunchTools = {
     closeSync(fd);
     const text = () => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
     return {
-      // `log stream` prints its filter line once it streams.
-      ready: () => text().includes('Filtering the log data'),
-      seen: () => text().includes(HOME_REQUEST),
+      ready: () => streamReady(text()),
+      requests: () => homeRequests(text()),
       stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true }); },
     };
   },
@@ -70,12 +80,15 @@ export function relaunch(udid: string, bundle: string, args: string[], tools: Re
   try {
     const start = tools.now();
     while (!home.ready() && tools.now() - start < 5000) tools.sleep(100);
+    // A request logged before the terminate is not this death's.
+    const before = home.requests();
+    const seen = () => home.requests() > before;
     if (!tools.run(['simctl', 'terminate', udid, bundle])) {
       outcome = 'not running';
     } else {
       const died = tools.now();
-      while (!home.seen() && tools.now() - died < waitMs) tools.sleep(100);
-      outcome = home.seen() ? 'home' : 'no home request';
+      while (!seen() && tools.now() - died < waitMs) tools.sleep(100);
+      outcome = seen() ? 'home' : 'no home request';
     }
   } finally {
     home.stop();
