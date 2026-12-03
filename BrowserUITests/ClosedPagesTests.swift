@@ -217,11 +217,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         let root = container.standardizedFileURL.path + "/"
         let gpu = files(in: container, changedSince: .distantPast, before: switched)
             .filter { $0.hasPrefix("Library/Caches/com.apple.WebKit.GPU/") }
-        // WebKit's content rule list compiler writes `tmp/SerializedNFA…` while it compiles the
-        // block lists, which a fresh install does in its first minute; they hold the lists' rules,
-        // nothing of a page, and the compiler deletes them (seen 2026-12-04).
-        let kept = files(in: container.appending(path: "tmp"))
-            .filter { !$0.lastPathComponent.hasPrefix("SerializedNFA") }
+        let kept = tmpFiles(in: container)
             .map { $0.standardizedFileURL.path.replacingOccurrences(of: root, with: "") }
         XCTAssertEqual(Set(wrote + gpu + kept).sorted(), [], "Guest left these in the app's container after the switch")
         phone.close()
@@ -292,8 +288,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         XCTAssertTrue(waitForLog(in: container, containing: "locked after"), "the profile did not lock")
         expectNowPlayingClear("after the lock")
         XCTAssertEqual(
-            files(in: container.appending(path: "tmp")).map(\.lastPathComponent), [],
-            "the temporary folder holds files after the lock")
+            tmpFiles(in: container).map(\.lastPathComponent), [], "the temporary folder holds files after the lock")
         app.terminate()
     }
 
@@ -454,6 +449,14 @@ nonisolated final class ClosedPagesTests: XCTestCase {
             return file.standardizedFileURL.path.replacingOccurrences(of: root, with: "")
         }
         .sorted()
+    }
+
+    /// The files in the app's `tmp/` but WebKit's content rule list compiler's: it writes
+    /// `SerializedNFA…` while it compiles the block lists for a profile, the first time in a fresh
+    /// install; they hold the lists' rules, nothing of a page, and it deletes them (seen in both
+    /// the switch and the lock test, 2026-12-04).
+    nonisolated func tmpFiles(in container: URL) -> [URL] {
+        files(in: container.appending(path: "tmp")).filter { !$0.lastPathComponent.hasPrefix("SerializedNFA") }
     }
 
     /// Up to 15 s until no file of `Library/Preferences` was written in the last 3 s.
