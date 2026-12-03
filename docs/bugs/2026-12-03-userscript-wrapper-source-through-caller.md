@@ -67,6 +67,6 @@ them and the page reaches no function of the browser's. With the fix, on
 in 15 suites), and in the tvOS 27.2 simulator
 `testTwoSitesFindNoNameOfAPageWorldScript` and
 `testAPreparedFrameGetsNoLaunchNameOfAUserscript` passed: neither site
-read the hook or the secret. The secret and
-the hook stay per launch: no page reaches them any more.
+read the hook or the secret. The secret and the hook stay per launch: no
+page reaches them any more.
 `scripts/lint/page-world.py` lists every page-world script with its test.
