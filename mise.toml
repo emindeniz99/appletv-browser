@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -123,6 +123,10 @@ run = "python -I scripts/lint/bundle-id.py"
 [tasks."lint:version"]
 description = "Config/Version.xcconfig names the version of .release-please-manifest.json, with release-please's marker, and the project file sets no version (scripts/lint/version.py)"
 run = "python -I scripts/lint/version.py"
+
+[tasks."lint:icon"]
+description = "The app icon's image stacks and Top Shelf images: two to five layers, each listed one present and no other, every image the pixel size its role and scale need, the back layer and the Top Shelf opaque (scripts/lint/image-stacks.py)"
+run = "python -I scripts/lint/image-stacks.py"
 
 [tasks."lint:strings"]
 description = "Every string of the catalogs, the phone panel and the loader in every shipped language, with English's format specifiers, placeholders and the language's plural cases (scripts/l10n/l10n.py validate; -- --warnings lists the warnings)"

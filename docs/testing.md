@@ -1968,6 +1968,19 @@ is not a row. On the code before the two fixes it reported both rows and
 nothing else. On screen, `ProfileTests/testPictureAndColourAreSaved` and
 `ExtensionPagesTests` press each control and check that only it acted.
 
+## The app icon
+
+`lint:icon` (`scripts/lint/image-stacks.py`) checks the files however they
+were made: two to five layers per image stack, each listed layer present
+and no other, an image at every scale the role needs (the home screen's
+400 × 240 at 1x and 2x, the App Store's 1280 × 768 at 1x, the Top Shelf's
+at 1x and 2x), each the right size in pixels, and the back layer and the
+Top Shelf images opaque. The build does not catch all of these: on
+2026-12-03 `actool` compiled a 2x layer drawn at 400 × 240 without an
+error, a warning or a notice. A layer folder left out of `Contents.json`
+it counts as one more layer, last, so the build fails only when that makes
+more than five layers or puts a transparent one at the back.
+
 ## Sanitizers
 
 `scripts/sanitizers.sh` builds the app and the UI tests in Debug with one
