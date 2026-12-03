@@ -47,7 +47,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool and the docs lint (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool, the docs lint and the converter update against hostile tags (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
 | `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |

@@ -274,4 +274,5 @@ run = [
   "python -I -m unittest discover -s scripts/docs",
   "python -I -m unittest discover -s scripts/lint",
   "python -I -m unittest discover -s scripts/l10n",
+  "python -I -m unittest discover -s scripts/vendor",
 ]

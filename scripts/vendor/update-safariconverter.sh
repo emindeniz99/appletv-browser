@@ -23,14 +23,28 @@
 #    upstream's dependency pins (PunycodeSwift and swift-psl stay SwiftPM dependencies; move
 #    their pins by hand if upstream did) and `git diff --stat`.
 #
+# The tag and the three versions are text upstream chooses, and they land in build.sh (which
+# runs) and in Swift. So the script takes only a plain tag (vX.Y.Z), passes over any other when
+# it looks for the newest, and stops with status 2, before it changes anything, on a tag or a
+# version that is not plain (docs/bugs/2026-12-03-converter-update-writes-upstream-text.md).
+# It ends with status 3 when a local change needs a merge by hand: the files are written, but
+# the update is not done.
+#
 # Read docs/audits/2026-11-07-safariconverterlib.md first: a new revision is unread code.
 
 set -euo pipefail
 
-UPSTREAM="https://github.com/AdguardTeam/SafariConverterLib.git"
+# WB_CONVERTER_UPSTREAM: another repository in its place, for the script's tests.
+UPSTREAM="${WB_CONVERTER_UPSTREAM:-https://github.com/AdguardTeam/SafariConverterLib.git}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VENDOR="${REPO}/Vendor/SafariConverterLib"
 VERSION_FILE="${VENDOR}/Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift"
+# A release tag, and a version as CHANGELOG.md and Extension/package.json give it: digits and
+# dots, a version's optional "-suffix" of letters, digits and dots. No quote, `$`, `\` or space
+# can reach build.sh or the Swift file.
+TAG_PATTERN='^v[0-9]+(\.[0-9]+){1,3}$'
+VERSION_PATTERN='^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.]+)?$'
+COMMIT_PATTERN='^[0-9a-f]{40}$'
 PINNED_FILES=(
     "${VENDOR}/README.md"
     "${VENDOR}/Package.swift"
@@ -47,9 +61,23 @@ if [[ -z "${OLD_COMMIT}" || -z "${OLD_TAG}" ]]; then
     exit 1
 fi
 
+# Upstream's tags that are plain releases, from `git ls-remote --tags` on stdin.
+plain_tags() {
+    sed -e 's#^[0-9a-f]*[[:space:]]*refs/tags/##' -e 's#\^{}$##' | grep -E "${TAG_PATTERN}" || true
+}
+
 REF="${1:-}"
 if [[ -z "${REF}" ]]; then
-    REF="$(git ls-remote --tags --refs "${UPSTREAM}" 'v*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1)"
+    TAGS="$(git ls-remote --tags --refs "${UPSTREAM}" 'v*')"
+    REF="$(plain_tags <<<"${TAGS}" | sort -V | tail -1)"
+    if grep -qvE "${TAG_PATTERN}" < <(sed 's#^.*refs/tags/##' <<<"${TAGS}"); then
+        echo "note: passed over upstream tags that are not plain releases (vX.Y.Z):" >&2
+        sed 's#^.*refs/tags/##' <<<"${TAGS}" | grep -vE "${TAG_PATTERN}" | sed 's/^/  /' >&2
+    fi
+fi
+if ! [[ "${REF}" =~ ${COMMIT_PATTERN} || "${REF}" =~ ${TAG_PATTERN} ]]; then
+    echo "error: not a release tag (vX.Y.Z) or a full commit: ${REF}" >&2
+    exit 2
 fi
 
 TMP_ROOT="${WB_WORK_ROOT:-${REPO}/build}/vendor-tmp"
@@ -59,7 +87,7 @@ trap 'rm -rf "${WORK}"' EXIT
 
 git -C "${WORK}" init --quiet src
 git -C "${WORK}/src" remote add origin "${UPSTREAM}"
-if [[ "${REF}" =~ ^[0-9a-f]{40}$ ]]; then
+if [[ "${REF}" =~ ${COMMIT_PATTERN} ]]; then
     git -C "${WORK}/src" fetch --quiet --depth 1 origin "${REF}"
 else
     git -C "${WORK}/src" fetch --quiet --depth 1 origin "refs/tags/${REF}:refs/tags/${REF}"
@@ -68,9 +96,9 @@ git -C "${WORK}/src" checkout --quiet --detach FETCH_HEAD
 SRC="${WORK}/src"
 NEW_COMMIT="$(git -C "${SRC}" rev-parse HEAD)"
 # The release tag for the README: the one asked for, or the newest one at that commit.
-if [[ "${REF}" =~ ^[0-9a-f]{40}$ ]]; then
-    NEW_TAG="$(git ls-remote --tags "${UPSTREAM}" | awk -v c="${NEW_COMMIT}" '$1 == c {print $2}' \
-        | sed -e 's#refs/tags/##' -e 's#\^{}##' | sort -V | tail -1)"
+if [[ "${REF}" =~ ${COMMIT_PATTERN} ]]; then
+    NEW_TAG="$(git ls-remote --tags "${UPSTREAM}" | awk -v c="${NEW_COMMIT}" '$1 == c' | plain_tags \
+        | sort -V | tail -1)"
     NEW_TAG="${NEW_TAG:-none}"
 else
     NEW_TAG="${REF}"
@@ -91,6 +119,12 @@ if [[ -z "${LIBRARY_VERSION}" || -z "${SCRIPTLETS_VERSION}" || -z "${EXTENDED_CS
     echo "error: could not read the versions from CHANGELOG.md and Extension/package.json" >&2
     exit 1
 fi
+for version in "${LIBRARY_VERSION}" "${SCRIPTLETS_VERSION}" "${EXTENDED_CSS_VERSION}"; do
+    if ! [[ "${version}" =~ ${VERSION_PATTERN} ]]; then
+        echo "error: upstream's version text is not a plain version: ${version}" >&2
+        exit 2
+    fi
+done
 
 # What is there now, to compare with what comes in.
 snapshot() {
@@ -131,9 +165,10 @@ done < <(cd "${WORK}/ours" && find ContentBlockerConverter FilterEngine -type f 
 import re, sys
 path, library, scriptlets, extended, commit, tag = sys.argv[1:]
 text = open(path, encoding="utf-8").read()
+# A function, not a template, as the replacement: re.sub reads nothing in the value.
 for name, value in (("library", library), ("scriptlets", scriptlets), ("extendedCSS", extended)):
-    text = re.sub(r'(public static let %s = ")[^"]*(")' % name, r"\g<1>%s\g<2>" % value, text)
-text = re.sub(r"generated at [0-9a-f]{7} \([^)]*\)", "generated at %s (%s)" % (commit, tag), text)
+    text = re.sub(r'(public static let %s = ")[^"]*(")' % name, lambda m, v=value: m[1] + v + m[2], text)
+text = re.sub(r"generated at [0-9a-f]{7} \([^)]*\)", lambda m: "generated at %s (%s)" % (commit, tag), text)
 open(path, "w", encoding="utf-8").write(text)
 PY
 
@@ -179,3 +214,7 @@ echo
 git -C "${REPO}" diff --stat -- Vendor docs/SOURCES.md Packages/BrowserCore/Package.swift scripts/blocklists/build.sh
 echo
 echo "Nothing was committed. Read the diff, run the tests, then commit."
+if [[ ${#MERGE[@]} -gt 0 ]]; then
+    echo "Not done: ${#MERGE[@]} local change(s) to merge by hand, listed above." >&2
+    exit 3
+fi
