@@ -1740,6 +1740,17 @@ default one turned it around. WebKit's
 `_nowPlayingMediaTitleAndArtist:` answered an empty title in every case
 on tvOS, so it cannot stand in for this log.
 
+A UI test cannot read that log from inside the simulator, and
+MediaRemote answers a process without its entitlement nothing (tried
+2026-12-03). So the test server reads it for them: started with
+`--now-playing-sim <udid>`, which `mise run ui:only` passes, it streams
+`mediaremoted`'s Now Playing log of that simulator and keeps, per player
+of the app, whether it may be the now playing app, whether it has an item,
+and the item's title and artist, with every change, in `/test-state`'s
+`now-playing`. `ClosedPagesTests` reads it after a profile switch and a
+lock; a test run against a server without it skips those checks and says
+why.
+
 ## Media commands
 
 Siri cannot be driven in the simulator, but the MediaRemote commands it

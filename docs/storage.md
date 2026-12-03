@@ -30,8 +30,10 @@ suite's last good copy among it), a cookie file
 id. The default profile's id is `default`; others are 8 hex digits.
 `ProfileStorage` in the app is the one place these are named, and the only
 door feature code uses (so encryption can be added there later). Guest
-writes nothing: its settings and lists live in memory, its store is in
-memory and its tabs are private.
+writes nothing of its own: its settings and lists live in memory, its store
+is in memory and its tabs are private. While it is open, a PDF on its way
+sits in `tmp/PDFs/` and WebKit's GPU process caches what its pages compile;
+leaving Guest removes both ([`privacy.md`](privacy.md#profiles-and-guest)).
 
 Each Apple TV user has their own copy of all of it (owner, 2026-11-12):
 the app and the Top Shelf extension carry
@@ -200,7 +202,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | The advanced-rule engine, one for each set of groups a profile uses: its rules, its index and their SHA-256; `<key>` is a digest of the groups' advanced rules' digests | `Library/Caches/Blocklists/advanced/rules-<key>.bin`, `index-<key>.bin`, `engine-<key>.json` (a few MB each) | yes |
 | WebKit's HTTP cache, Cache API | `Library/Caches/Profiles/<id>/WebKit/NetworkCache`, `.../CacheStorage` | yes |
 | WebKit's HSTS hosts, HTTP/3 hints, tracking prevention's database, media keys and the other folders WebKit keeps for a store | `Library/Caches/Profiles/<id>/WebKit/HSTS`, `AlternativeServices`, `ResourceLoadStatistics`, `MediaKeys`, `DeviceIdHashSalts`, … (`initWithDirectory:`; before 2026-11-12 WebKit's default folders, shared by every profile) | yes |
-| WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
+| WebKit's shader cache: Metal's compiled programs of WebKit's GPU process, one for every profile, with the source of each page's WebGL program | `Library/Caches/com.apple.WebKit.GPU/com.apple.metal/`, `.../com.apple.metalfe/` | yes; removed at every launch and at every profile switch, once the GPU process has ended (`WebKitProcesses`, [`privacy.md`](privacy.md#profiles-and-guest)) |
+| WebKit's per-process folders: no files, only empty `BlobRegistryFiles-…` folders of the network process (measured 2026-12-03 after Guest and normal sessions) | `tmp/com.apple.WebKit.WebContent`, `.Networking`, `.GPU` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |

@@ -605,6 +605,10 @@ final class BrowserViewController: UIViewController {
         }
         Task {
             await CookieVault.restoreMissingCookies()
+            // After a switch, the last profile's GPU process ends and its shader cache goes first
+            // (`WebKitProcesses`): a page made sooner could time what that profile compiled. The
+            // wait began with the leave, so it runs beside the cookie restore; at most 5 s.
+            await WebKitProcesses.ended()
             isEngineReady = true
             syncContent()
         }
@@ -914,7 +918,9 @@ final class BrowserViewController: UIViewController {
     /// before anything waits (`silenceForLeave`); then the screens close, and the session (with
     /// each live tab's session storage), the bookmarks and the cookie copy are written; then every
     /// tab closes, private ones included, WebKit closes their pages, and nothing of this browser
-    /// keeps running. The caller replaces the root view controller afterwards.
+    /// keeps running. Last, WebKit's processes are told to end; the shader cache every profile
+    /// shares goes once they have, and the next browser makes no web view before that
+    /// (`WebKitProcesses`). The caller replaces the root view controller afterwards.
     func leaveProfile() async {
         for step in ProfileLeave.steps {
             switch step {
@@ -947,6 +953,8 @@ final class BrowserViewController: UIViewController {
                 mediaUpdate += 1
                 _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
                 removePrivacyCover()
+            case .endProcesses:
+                WebKitProcesses.beginEnding()
             }
         }
     }
