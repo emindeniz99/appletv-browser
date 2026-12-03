@@ -14,6 +14,12 @@
 //  it should have stopped. The app's diagnostics log says how many of the closed pages' web views
 //  are still in memory two seconds later.
 //
+//  What a profile leaves behind once it is left or locked: the files of the app's container
+//  written since Guest's launch (`mayChange` lists what a switch may write), WebKit's shader cache
+//  and what the next profile's page can time of it (`/shader-cache?mark=`), and what the
+//  simulator's Now Playing still shows, which the test server reads from mediaremoted's log
+//  (`--now-playing-sim`, as `mise run ui:only` starts it).
+//
 //  Needs the test server (`mise run ui:only` starts one). Simulator only.
 //
 
@@ -23,6 +29,8 @@ import XCTest
 nonisolated final class ClosedPagesTests: XCTestCase {
     /// The test profile a switch goes to (ProfileTests' alpha, made by `-WBProfile`).
     static let alpha = "aaaaaaa1"
+    /// A test profile with a PIN, for the lock (made by `-WBProfile` and `-WBProfilePIN`).
+    static let locked = "c1c1c1c1"
     static let surface = "browser.surface"
     /// A report up to this long after the command may have been on its way before it.
     static let grace = 0.75
@@ -133,6 +141,126 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: What a profile leaves behind
+
+    /// Guest compiles a WebGL program and downloads a PDF, then the phone switches to the default
+    /// profile: nothing Guest did may stay in the app's container, and the next profile's page
+    /// must not find Guest's program in WebKit's shader cache. On main at 00282b28 the GPU
+    /// process, which every profile shares, kept Guest's program: on disk in
+    /// `Library/Caches/com.apple.WebKit.GPU`, the mark in its files, and in memory, so the same
+    /// program compiled in 28 ms in the default profile against 1614 ms the first time. A page
+    /// that times its compiles can tell what the previous person's pages compiled, and a site can
+    /// link a Guest visit to the owner's profile (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+    @MainActor
+    func testGuestLeavesNothingBehindAfterASwitch() async throws {
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        let started = Date().addingTimeInterval(-1)
+        let mark = "guest\(Int.random(in: 100_000...999_999))"
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            profile: "guest", page: "/shader-cache?mark=\(mark)",
+            arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        guard let cold = expectShader(mark, count: 1, "Guest's first compile"),
+            let phone = await connect(pairing)
+        else { return }
+        // The probe sees a cache: the same program again, in the same profile, comes from it.
+        await phone.send(["t": "open", "text": server + "/shader-cache?mark=\(mark)"])
+        guard let again = expectShader(mark, count: 2, "Guest's second compile") else { return }
+        XCTAssertLessThan(again, cold / 5, "the shader cache did not serve a program compiled a moment ago")
+
+        // A PDF still on its way at the switch: its file is in tmp/PDFs/ while it downloads.
+        await phone.send(["t": "open", "text": server + "/pdf?only=slow.pdf", "newTab": true])
+        try await Task.sleep(for: .seconds(4))
+        await phone.send(["t": "c"])
+        let downloading = waitFor(seconds: 15) { !self.files(in: container.appending(path: "tmp/PDFs")).isEmpty }
+        XCTAssertTrue(downloading, "the slow PDF never reached tmp/PDFs: the download did not start")
+
+        await phone.send(["t": "profile", "id": "default"])
+        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        try await Task.sleep(for: .seconds(3))
+        let left = files(in: container, changedSince: started).filter { !Self.mayChange($0, next: "default") }
+        XCTAssertEqual(left, [], "Guest left these in the app's container after the switch")
+        let shaders = files(in: container.appending(path: "Library/Caches/com.apple.WebKit.GPU"))
+            .filter { (try? Data(contentsOf: $0))?.range(of: Data(mark.utf8)) != nil }
+        XCTAssertEqual(shaders.map(\.lastPathComponent), [], "Guest's program is still in WebKit's shader cache")
+
+        // The next profile compiles the same program: it must not come from Guest's cache.
+        await phone.send(["t": "open", "text": server + "/shader-cache?mark=\(mark)"])
+        if let next = expectShader(mark, count: 3, "the default profile's compile") {
+            XCTAssertGreaterThan(
+                next, cold / 5,
+                "the default profile compiled Guest's program in \(next) ms, against \(cold) ms the first time: "
+                    + "it came from Guest's shader cache")
+        }
+        phone.close()
+        app.terminate()
+    }
+
+    /// While a page plays with Media Session metadata, Now Playing shows it to the TV's Control
+    /// Center and every iPhone remote in the house. Guest's is published without a title or artist
+    /// (WebKit's check for a non-persistent store), and once the phone switches profiles nothing of
+    /// Guest's page may stay published. Measured before this test on 2026-12-03: cleared within a
+    /// second. Needs the test server to read the simulator's Now Playing (`--now-playing-sim`, as
+    /// `mise run ui:only` starts it).
+    @MainActor
+    func testNowPlayingIsClearAfterASwitch() async throws {
+        try skipWithoutNowPlaying()
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        let id = "np\(Int.random(in: 1000...9999))"
+        let since = Date().timeIntervalSince1970
+        let pairing = RemotePairing.generate()
+        let app = launch(
+            profile: "guest", page: "/audio?autoplay=1&session=1&report=\(id)",
+            arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        guard expectAudio(id, "playing", "Guest's page before the switch") != nil,
+            let phone = await connect(pairing)
+        else { return }
+        XCTAssertFalse(
+            nowPlaying(atLeast: 1).isEmpty, "WebKit published nothing for the playing page: the check sees no player")
+        // This launch's items only: the server keeps what earlier tests published.
+        let titles = nowPlayingEvents().filter { $0["at"] as? Double ?? 0 >= since }
+            .flatMap { [$0["title"] as? String ?? "", $0["artist"] as? String ?? ""] }
+        XCTAssertFalse(
+            titles.contains("Secret Song") || titles.contains("Secret Artist"),
+            "Guest's Media Session title reached Now Playing: \(Set(titles))")
+
+        await phone.send(["t": "profile", "id": "default"])
+        XCTAssertTrue(waitForLog(in: container, containing: "Switched to profile"), "no switch in the log")
+        expectNowPlayingClear("after the switch")
+        phone.close()
+        app.terminate()
+    }
+
+    /// A profile with a PIN locks while its page plays: the page goes quiet behind the picker, and
+    /// whoever stands at the TV must not see its title in Control Center or on an iPhone. With Hide
+    /// What's Playing off the title is the page's own ("Secret Song"). The lock is checked when the
+    /// app comes back after Lock After (`-WBProfileLockSeconds 1`). The temporary folder holds
+    /// nothing of the page.
+    @MainActor
+    func testNowPlayingIsClearAfterALock() async throws {
+        try skipWithoutNowPlaying()
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        let id = "lock\(Int.random(in: 1000...9999))"
+        let app = launch(
+            profile: Self.locked, page: "/audio?autoplay=1&session=1&report=\(id)",
+            arguments: ["-WBProfilePIN", "1234", "-WBProfileLockSeconds", "1", "-settings.hideNowPlaying", "NO"])
+        guard expectAudio(id, "playing", "the profile's page before the lock") != nil else { return }
+        let titled = waitFor(seconds: 10) {
+            self.nowPlaying().contains { $0["title"] as? String == "Secret Song" }
+        }
+        XCTAssertTrue(titled, "Now Playing never showed the page's title: the check cannot tell a cleared title from none")
+
+        XCUIRemote.shared.press(.home)
+        try await Task.sleep(for: .seconds(4))
+        app.activate()
+        XCTAssertTrue(waitForLog(in: container, containing: "locked after"), "the profile did not lock")
+        expectNowPlayingClear("after the lock")
+        XCTAssertEqual(
+            files(in: container.appending(path: "tmp")).map(\.lastPathComponent), [],
+            "the temporary folder holds files after the lock")
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     var server: String {
@@ -156,7 +284,13 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     /// playing), the position `t` and the server's time `at`.
     @MainActor
     func audioReport() -> [String: Any]? {
-        guard let url = URL(string: server + "/test-state") else { return nil }
+        testState()["audio"] as? [String: Any]
+    }
+
+    /// What the pages reported to the test server, and what it saw of Now Playing.
+    @MainActor
+    func testState() -> [String: Any] {
+        guard let url = URL(string: server + "/test-state") else { return [:] }
         let done = XCTestExpectation(description: "test state")
         let box = Box()
         let task = URLSession.shared.dataTask(with: url) { data, _, _ in
@@ -166,7 +300,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         task.resume()
         _ = XCTWaiter().wait(for: [done], timeout: 5)
         task.cancel()
-        return box.value?["audio"] as? [String: Any]
+        return box.value ?? [:]
     }
 
     /// Up to 15 s for a report of `event` from the page `id`; its time, or nil after a failure.
@@ -235,6 +369,120 @@ nonisolated final class ClosedPagesTests: XCTestCase {
         }
         let found = logText(in: container).split(separator: "\n").last { $0.contains(prefix) } ?? ""
         XCTAssertTrue(found.contains(prefix + "0 of "), "a closed page's web view is still in memory: \(found)", line: line)
+    }
+
+    /// Up to `seconds` for `check` to hold, asked every half second.
+    @MainActor
+    func waitFor(seconds: Double, _ check: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        repeat {
+            if check() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return check()
+    }
+
+    /// Up to 30 s for the `count`th report of `/shader-cache?mark=` (a compile, a draw and a pixel
+    /// read back); its total in milliseconds, or nil after a failure.
+    @MainActor
+    func expectShader(_ mark: String, count: Int, _ what: String, line: UInt = #line) -> Double? {
+        let deadline = Date().addingTimeInterval(30)
+        var reports: [[String: Any]] = []
+        repeat {
+            reports = (testState()["shader-cache"] as? [[String: Any]] ?? []).filter { $0["mark"] as? String == mark }
+            if reports.count >= count { break }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        guard reports.count >= count, let total = (reports[count - 1]["total"] as? String).flatMap(Double.init) else {
+            XCTFail("no compile report: \(what) (reports: \(reports))", line: line)
+            return nil
+        }
+        return total
+    }
+
+    /// The regular files under `folder`, at any depth.
+    nonisolated func files(in folder: URL) -> [URL] {
+        let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
+        return (walk?.allObjects as? [URL] ?? []).filter {
+            (try? $0.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        }
+    }
+
+    /// The files of the app's container written since `date`, as paths inside it.
+    nonisolated func files(in container: URL, changedSince date: Date) -> [String] {
+        let root = container.standardizedFileURL.path + "/"
+        return files(in: container).compactMap { file in
+            guard let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate, changed >= date
+            else { return nil }
+            return file.standardizedFileURL.path.replacingOccurrences(of: root, with: "")
+        }
+        .sorted()
+    }
+
+    /// What Guest's session and a switch to profile `next` may write without leaving anything of
+    /// Guest's pages: the device's suite and the next profile's places, the diagnostics log (which
+    /// writes a private tab as "(private tab)"), the block lists and the PDF reader's rule list
+    /// (which name no page), the app's own Metal cache for its interface, and the system's picture
+    /// of the app (which `PrivacyCover` blacks out over a private tab; not read here). Everything
+    /// else, `tmp/`, site icons and WebKit's GPU and network folders included, is a leftover.
+    nonisolated static func mayChange(_ path: String, next: String) -> Bool {
+        let bundle = (Bundle(for: ClosedPagesTests.self).bundleIdentifier ?? "").replacingOccurrences(
+            of: ".uitests", with: "")
+        let allowed = [
+            "Library/Preferences/\(bundle).plist", "Library/Preferences/\(bundle).device.plist",
+            "Library/Preferences/\(bundle).p.\(next).", "Library/Cookies/\(next).binarycookies",
+            "Library/Caches/Profiles/\(next)/", "Library/Caches/Device/", "Library/Caches/Diagnostics/",
+            "Library/Caches/Blocklists/", "Library/Caches/ContentRuleLists/", "Library/Caches/PDFViewerRules/",
+            "Library/Caches/\(bundle)/", "Library/SplashBoard/",
+        ]
+        return allowed.contains { path.hasPrefix($0) }
+    }
+
+    /// The test server watches the simulator's Now Playing only when started for it.
+    @MainActor
+    func skipWithoutNowPlaying() throws {
+        guard testState()["now-playing"] != nil else {
+            throw XCTSkip(
+                "The test server does not read this simulator's Now Playing: start it with --now-playing-sim "
+                    + "<udid>, as mise run ui:only does")
+        }
+    }
+
+    /// The app's players that hold an item or may be the now playing app (WebKit's for page media,
+    /// the app's own for the native player), waiting up to 10 s for at least `count` of them.
+    @MainActor
+    func nowPlaying(atLeast count: Int = 0) -> [[String: Any]] {
+        let deadline = Date().addingTimeInterval(count > 0 ? 10 : 0)
+        var published: [[String: Any]] = []
+        repeat {
+            let players = (testState()["now-playing"] as? [String: Any])?["players"] as? [String: [String: Any]] ?? [:]
+            published = players.map { $0.value.merging(["player": $0.key as Any]) { old, _ in old } }
+                .filter { $0["item"] as? Bool == true || $0["can"] as? Bool == true }
+            if published.count >= count { break }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return published
+    }
+
+    /// Every change the server saw: each item with its title and artist, each clear.
+    @MainActor
+    func nowPlayingEvents() -> [[String: Any]] {
+        (testState()["now-playing"] as? [String: Any])?["events"] as? [[String: Any]] ?? []
+    }
+
+    /// Within 5 s no player of the app holds an item or may be the now playing app.
+    @MainActor
+    func expectNowPlayingClear(_ when: String, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(5)
+        var published = nowPlaying()
+        while !published.isEmpty, Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.5)
+            published = nowPlaying()
+        }
+        XCTAssertEqual(
+            published.map { "\($0["player"] ?? ""): \($0["title"] ?? "") / \($0["artist"] ?? "")" }, [],
+            "Now Playing still shows the old page \(when)", line: line)
     }
 
     @MainActor
