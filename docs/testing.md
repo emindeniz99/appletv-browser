@@ -2422,6 +2422,12 @@ Things that misled checks on 2026-11-07:
   that Home screen request in the simulator's log before it launches. On the Apple TV,
   `devicectl process launch --terminate-existing` over the app in front did
   the same (tvOS 27.2); the script terminates the running copy by pid first.
+  When an agent-access request after the relaunch gets no answer, `e2e.mts`
+  prints, once, `NOTE` lines that tell the causes apart: whether the socket
+  is still open, what it heard last, the relaunch and the app's log since,
+  whether the app has a process, and tvOS's (PineBoard's) lines about the
+  app and the Home screen
+  ([`2026-11-16-e2e-quick-agent-access-no-answer.md`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md)).
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
   large, so the test page divides the zoom back out.
 - Page Margins moves the page on screen, so a target the pointer reaches

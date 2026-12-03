@@ -795,10 +795,48 @@ if (!quick) {
 timing.section('agent access');
 const agent = new Phone();
 await agent.open();
+/** The agent socket's messages since it opened, kinds and times, for `explainSilence`. */
+const agentHeard: string[] = [];
+agent.listeners.push((m) => agentHeard.push(`${new Date().toISOString().slice(11, 23)} ${m.t}${m.t === 'notice' ? ` ${m.code}` : ''}`));
 async function ask(message: Record<string, unknown>): Promise<Message> {
+  const asked = Date.now();
   const answer = agent.next((m) => m.t === 'ui', 15000);
   agent.send(message);
-  return (await answer) || { t: 'ui', text: '', error: 'no answer' };
+  const reply = await answer;
+  if (!reply) explainSilence(asked, message);
+  return reply || { t: 'ui', text: '', error: 'no answer' };
+}
+/** After the first agent request with no answer, once: what the TV did since the relaunch. The
+ *  quick tier failed every agent check this way, and on 2026-12-01 twice after a first answer,
+ *  when nothing printed (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md). It tells a
+ *  closed socket from an open one, an app that died (no process) or went to the background (its
+ *  log, tvOS's PineBoard) from one that runs in front and does not answer. */
+let explained = false;
+function explainSilence(asked: number, message: Record<string, unknown>) {
+  if (explained) return;
+  explained = true;
+  console.log(`NOTE  no answer in 15 s to ${JSON.stringify(message)}, asked at ${iso(asked)}; `
+    + `the socket is ${agent.closed === null ? 'open' : `closed with ${agent.closed}`}`);
+  console.log(`NOTE  the agent socket heard, last 15: ${agentHeard.slice(-15).join(' | ') || 'nothing'}`);
+  explainRelaunch(asked);
+  if (!sim) return;
+  try {
+    const running = execFileSync('xcrun', ['simctl', 'spawn', sim, 'launchctl', 'list'], { timeout: 30000 }).toString()
+      .split('\n').find((line) => line.includes(bundle));
+    console.log(`NOTE  the app's process: ${running ? running.trim() : 'none (not running)'}`);
+  } catch (error) {
+    console.log(`NOTE  the app's process: launchctl failed (${String(error).slice(0, 80)})`);
+  }
+  try {
+    const seconds = Math.ceil((Date.now() - (lastLaunch?.began ?? asked)) / 1000) + 5;
+    const lines = execFileSync('xcrun', ['simctl', 'spawn', sim, 'log', 'show', '--style', 'compact', '--last', `${seconds}s`,
+      '--predicate', `process == "PineBoard" AND (eventMessage CONTAINS "${bundle}" OR eventMessage CONTAINS "kiosk")`],
+    { timeout: 90000, maxBuffer: 64 * 1024 * 1024 }).toString().split('\n').filter((line) => /^\d{4}-/.test(line));
+    console.log(`NOTE  tvOS (PineBoard) on the app and the Home screen since the relaunch, ${lines.length} lines${lines.length > 25 ? ' (the last 25)' : ''}:`);
+    for (const line of lines.slice(-25)) console.log(`        ${line.slice(0, 240)}`);
+  } catch (error) {
+    console.log(`NOTE  tvOS's log could not be read (${String(error).slice(0, 80)})`);
+  }
 }
 /** A press or key answered at once (`settle: 0`), then `ui` until `ready` holds for the screen, for
  *  at most `ms`: as long as the app needs, where the default answer waits a fixed 1.5 s. The answer
@@ -830,14 +868,10 @@ async function openAllTabs(): Promise<Message> {
 }
 const inTabs = (text: string) => text.includes('TabSwitcherView');
 const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
-const asked = Date.now();
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.error ? `${reply.error}${agent.closed === null ? ', socket open' : `, socket closed with ${agent.closed}`}`
     : reply.text.split('\n')[0]);
-// The quick tier once failed every check from here on with no answer and the log was lost
-// (docs/bugs/2026-11-16-e2e-quick-agent-access-no-answer.md): say what the app saw.
-if (reply.error) explainRelaunch(asked);
 // The Play/Pause checks start from a page, in a tab of the test's own (closed with the held-menu
 // check's tabs). Over the start page the toolbar is already up, so Play/Pause went on to the
 // sidebar and both checks failed whenever an earlier run had left only a start page open

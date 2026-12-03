@@ -86,3 +86,37 @@ Load is not the whole story. The first run started at a load of 237
 (36 at the end), and its `e2e-secure` also failed one PIN-sheet check
 (73 of 74). The second ran at a load of 18 to 28 and failed the same ten
 checks, with `e2e-secure` at 74 of 74.
+
+## 2026-12-03: the evidence on the first silence
+
+`e2e.mts` now prints, once, on the first agent-access request of the run
+that gets no answer in 15 s, whichever check it belongs to:
+
+- the request and when it went, and whether the agent's socket is still
+  open or closed (with the close code);
+- the last 15 messages the socket heard, with their times;
+- the relaunch and the app's log since it, as before;
+- whether the app has a process (`launchctl list` in the simulator);
+- tvOS's PineBoard lines about the app and the Home screen since the
+  relaunch.
+
+That tells the causes apart. A server stopped by the app going to the
+background closes the socket, logs "App in the background" and "Server
+stopped", and PineBoard shows the Home screen opening after the launch. An
+app that died has no process. An app in front that does not answer keeps
+the socket open, has a process and logs nothing.
+
+One lead from today's simulator logs, not yet checked against a failure:
+`relaunch.mts` launches as soon as PineBoard logs its Home screen request,
+but PineBoard finishes that transition later ("Did complete open app
+transition", 0.06 to 0.35 s later on WB-Pool-tv3, at loads from 17 to 530).
+At the end of a UI test it logged two requests 0.14 to 0.18 s apart, one
+per app that died. If a second request can follow the launch, the Home
+screen opens over the new copy after its first answer, which is the shape
+of the 2026-12-01 failures.
+
+**Not reproduced yet.** Three `e2e.mts --quick` runs on fresh installs were
+refused the `remote-e2e` lock on 2026-12-03 at 23:04 (devlock exit 3: another
+worktree's `e2e-secure` held it past its ttl), and the coordinator then
+stopped heavy runs while the Mac was at a load of about 350 with 19 GB
+free.
