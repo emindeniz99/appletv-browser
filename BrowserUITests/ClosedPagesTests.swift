@@ -155,13 +155,15 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     /// link a Guest visit to the owner's profile (docs/bugs/2026-12-01-profile-switch-old-audio.md).
     @MainActor
     func testGuestLeavesNothingBehindAfterASwitch() async throws {
-        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         let started = Date().addingTimeInterval(-1)
         let mark = "guest\(Int.random(in: 100_000...999_999))"
         let pairing = RemotePairing.generate()
         let app = launch(
             profile: "guest", page: "/shader-cache?mark=\(mark)",
             arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        // Looked up once the app runs: run alone after a fresh install, the test found an old
+        // container before the first launch, and with it an empty log and no tmp/PDFs.
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         guard let cold = expectShader(mark, count: 1, "Guest's first compile"),
             let phone = await connect(pairing)
         else { return }
@@ -226,13 +228,15 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     @MainActor
     func testNowPlayingIsClearAfterASwitch() async throws {
         try skipWithoutNowPlaying()
-        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         let id = "np\(Int.random(in: 1000...9999))"
         let since = Date().timeIntervalSince1970
         let pairing = RemotePairing.generate()
         let app = launch(
             profile: "guest", page: "/audio?autoplay=1&session=1&report=\(id)",
             arguments: ["-WBPhoneRemoteSecret", Base64URL.encode(pairing.secret)])
+        // Looked up once the app runs: run alone after a fresh install, the test found an old
+        // container before the first launch, and with it an empty log and no tmp/PDFs.
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         guard expectAudio(id, "playing", "Guest's page before the switch") != nil,
             let phone = await connect(pairing)
         else { return }
@@ -260,11 +264,13 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     @MainActor
     func testNowPlayingIsClearAfterALock() async throws {
         try skipWithoutNowPlaying()
-        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         let id = "lock\(Int.random(in: 1000...9999))"
         let app = launch(
             profile: Self.locked, page: "/audio?autoplay=1&session=1&report=\(id)",
             arguments: ["-WBProfilePIN", "1234", "-WBProfileLockSeconds", "1", "-settings.hideNowPlaying", "NO"])
+        // Looked up once the app runs: run alone after a fresh install, the test found an old
+        // container before the first launch, and with it an empty log and no tmp/PDFs.
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
         guard expectAudio(id, "playing", "the profile's page before the lock") != nil else { return }
         let titled = waitFor(seconds: 10) {
             self.nowPlaying().contains { $0["title"] as? String == "Secret Song" }

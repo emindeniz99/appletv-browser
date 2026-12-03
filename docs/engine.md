@@ -6297,8 +6297,8 @@ made by `WebKitRuntime.makeWebView`, which logs one made too early. After
 5 s the folder goes whether or not the process has ended; removed under a
 live process it frees nothing of what the process holds in memory
 (measured: the same program was still warm). A launch removes the folder
-before the first web view. The log line is "WebKit's GPU process ended N
-ms after the old profile's pages; its shader cache was removed".
+before the first web view. The log line is "WebKit's GPU process ended
+within N ms of the old profile's pages; its shader cache was removed".
 
 Why this way, of the ways a page can be stopped:
 

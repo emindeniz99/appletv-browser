@@ -73,6 +73,7 @@ enum WebKitProcesses {
         // (the bridge's check logs that at launch): nothing of the old profile is known to run.
         if gpu == .noPages { return }
         for pool in live { pool.terminateAllWebContentProcesses() }
+        let leftAt = ContinuousClock.now
         isEnding = true
         leaves += 1
         let leave = leaves
@@ -98,11 +99,13 @@ enum WebKitProcesses {
             // its memory, and Metal did not mind in the simulator; the log says which it was.
             try? FileManager.default.removeItem(at: shaderCache)
             switch outcome {
-            case .ended(let after):
+            case .ended:
+                // From the leave, not from this wait's start: the wait may begin after the switch's
+                // other work, when the process has already gone.
                 Diagnostics.log(
                     .engine,
-                    "WebKit's GPU process ended \(milliseconds(after)) ms after the old profile's pages; "
-                        + "its shader cache was removed")
+                    "WebKit's GPU process ended within \(milliseconds(leftAt.duration(to: .now))) ms of the old "
+                        + "profile's pages; its shader cache was removed")
             case .stillRunning:
                 Diagnostics.log(
                     .engine,

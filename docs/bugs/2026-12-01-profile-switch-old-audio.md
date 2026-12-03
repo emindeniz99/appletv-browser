@@ -496,8 +496,8 @@ the last leave (each configuration the app makes has a pool of its own;
 goes on: the next profile shows at once. In the background it waits up
 to 5 s for the GPU process to end (`ProcessExit` in BrowserCore, asking
 `_gpuProcessIdentifier` and `kill(pid, 0)` every 100 ms), removes the
-folder and logs "WebKit's GPU process ended N ms after the old profile's
-pages; its shader cache was removed". Meanwhile no web view is made:
+folder and logs "WebKit's GPU process ended within N ms of the old
+profile's pages; its shader cache was removed". Meanwhile no web view is made:
 
 - the new browser's engine gate (`isEngineReady`), which already waits
   for the cookie restore, waits for it too (`WebKitProcesses.ended()`),
