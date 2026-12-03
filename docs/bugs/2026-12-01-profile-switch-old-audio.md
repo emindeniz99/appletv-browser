@@ -605,6 +605,20 @@ GPU process are a logged fault ("None of the old profile's N process
 pools named WebKit's GPU process"), never an end (`LeaveGPUProcess` in
 BrowserCore, with its tests). The test fails on that line too.
 
+The runs after the fix (2026-12-04, tvOS 27.2 simulator, Debug, load
+about 10 to 30): `testGuestLeavesNothingBehindAfterASwitch` alone passed
+at 1339395a, then the whole class, `ClosedPagesTests`, passed 6 of 6 at
+00547944. On the way three failures came from the test, not the app, and
+were fixed in it: run alone after a fresh install it read a stale
+container before the first launch; WebKit's content rule list compiler
+leaves `tmp/SerializedNFA…` while it compiles the block lists (no page in
+it, deleted afterwards); and cfprefsd wrote the previous test's default
+profile suite during Guest's session, so the window now opens once the
+suites are still. The log's "ended within N ms" read 50, 67, 60, 63 and
+61 ms in five switches; no "named WebKit's GPU process" or "made before"
+line. `ProcessExitTests`, `LeaveGPUProcessTests` and `ProfileLeaveTests`
+passed (11 tests).
+
 ## What is left
 
 - The Apple TV: [`device-checklist.md`](../device-checklist.md) item 80,
