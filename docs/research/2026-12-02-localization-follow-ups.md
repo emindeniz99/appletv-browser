@@ -436,7 +436,11 @@ real overflows above. **Done** (The width check, above).
 - Words matched on web pages or in Siri's text are hard-coded for English
   and Turkish: `PageOffers.phrases`, the "dot" and "nokta" of
   `SpokenInput`, `BookmarkFiles.favoritesFolderNames`. Move them to data
-  per language.
+  per language. **Done** (`feat/l10n-page-words`): one file per language
+  in `BrowserCore/PageWords/`, read in every language at once, with the
+  play overlay's labels and the consent banner's words that Reading keeps;
+  sources, empty lists and what was left in code in
+  [`2026-12-03-page-words-per-language.md`](2026-12-03-page-words-per-language.md).
 - **The phone panel carries every language** in `Panel/app.js`: 1,247,656
   bytes (365,369 gzipped) with the eleven tables, against 846,850 with
   Turkish alone. Each language adds 34 to 55 KB (11 to 14 KB gzipped). Send
@@ -445,7 +449,10 @@ real overflows above. **Done** (The width check, above).
 - `Loader/site` changed again: publish the public loader with the next
   release.
 - "Web Browser" appears literally in two panel strings.
-- Website Language still lists en-GB, en-US and tr-TR first.
+- Website Language still lists en-GB, en-US and tr-TR first. **Done**
+  (`feat/l10n-page-words`): all 26 by name in the menus' language, after
+  Automatic, which already names the TV's language
+  (`WebsiteLanguage.ordered`).
 - `mise run screenshots` forces English and finds five controls by label.
 
 ## Not seen on screen in any language

@@ -1,0 +1,63 @@
+{
+  "language": "en",
+  "skipIntro": [
+    "Skip Intro",
+    "Skip the Intro",
+    "Skip Opening",
+    "Skip Credits Intro"
+  ],
+  "skipRecap": [
+    "Skip Recap",
+    "Skip the Recap",
+    "Skip Summary"
+  ],
+  "skipAd": [
+    "Skip Ad",
+    "Skip Ads",
+    "Skip Advert"
+  ],
+  "nextEpisode": [
+    "Next Episode",
+    "Play Next Episode",
+    "Watch Next Episode"
+  ],
+  "countdownBefore": [
+    "in"
+  ],
+  "seconds": [
+    "s",
+    "sec",
+    "secs",
+    "second",
+    "seconds"
+  ],
+  "playLabels": [],
+  "notPlayLabels": [],
+  "spokenDot": [
+    "dot"
+  ],
+  "favoritesFolders": [
+    "Favorites",
+    "Favourites",
+    "Favorites Bar",
+    "Favourites Bar"
+  ],
+  "privacyWords": [
+    "cookie",
+    "consent",
+    "privacy"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2 (SKIP_INTRO); Jellyfin web; Skippy (skip opening). The other two were in the list before 2026-12-03, with no source recorded",
+    "skipRecap": "Jellyfin web; Skippy and Streaming Skips (Skip Recap). The other two were in the list before 2026-12-03, with no source recorded",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button; Shaka Player's SKIP_AD. The other two were in the list before 2026-12-03, with no source recorded",
+    "nextEpisode": "Apple TV app on macOS 27.2 (TV.UpNext.NextEpisode, TV.PostPlay.PlayNextEpisode); Skippy (play next episode, watch next episode)",
+    "countdownBefore": "in the list before 2026-12-03 (\"Skip Ad in 5\")",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2; secs was in the list before 2026-12-03",
+    "playLabels": "none needed: English is matched word by word in the id, class, label and title, in code (PageFunctions.looksLikePlayControl)",
+    "notPlayLabels": "none needed: English is matched word by word in code, as for playLabels",
+    "spokenDot": "Apple's dictation commands for the Mac (period/point/dot/full stop); only dot is said in an address",
+    "favoritesFolders": "Safari 27.2, English and English (UK)",
+    "privacyWords": "in the list before 2026-12-03; Safari 27.2 says Cookies and Privacy"
+  }
+}

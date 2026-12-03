@@ -110,10 +110,8 @@ final class LanguageSettings {
         let automaticName =
             automatic.map { String(localized: "Automatic: \($0)", comment: "Website Language: the TV's language") }
             ?? String(localized: "Automatic")
-        // The app's own languages first, as `choices` lists them; the rest by name.
-        let named = WebsiteLanguage.choices.map { (Self.name($0), WebsiteLanguage.language($0)) }
-        let rest = named.dropFirst(3).sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
-        return [(automaticName, .automatic)] + named.prefix(3) + rest
+        let named = WebsiteLanguage.ordered(named: Self.name).map { (Self.name($0), WebsiteLanguage.language($0)) }
+        return [(automaticName, .automatic)] + named
     }
 
     /// App Language's choices: Automatic, then each language in itself, so it reads whatever the

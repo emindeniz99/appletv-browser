@@ -281,6 +281,29 @@ import Testing
         #expect(try keeps("el({textContent: 'We value your privacy. Agree'})"))
     }
 
+    @Test(
+        "A consent banner in another language stays, by its words for cookies or privacy, inflected too",
+        arguments: [
+            "Wir verwenden Cookies. Datenschutzerklärung", "Datenschutz-Einstellungen", "Politique de confidentialité",
+            "Política de privacidad", "Informativa sulla privacy", "Política de Privacidade", "Privacyverklaring",
+            "Мы используем файлы cookie", "Политика конфиденциальности", "プライバシーポリシー", "쿠키 설정", "개인정보처리방침",
+            "隐私政策", "Gizlilik politikası",
+        ])
+    func consentInOtherLanguages(text: String) throws {
+        #expect(try keeps("el({textContent: \(JavaScript.stringLiteral(text))})"))
+    }
+
+    @Test(
+        "A site's own bar in those languages is not kept for nothing: it is what Hide Sticky Bars is for",
+        arguments: [
+            "Startseite Nachrichten Sport", "Accueil Actualités Sport", "Inicio Noticias Deportes",
+            "Главная Новости Спорт",
+            "ホーム ニュース スポーツ", "홈 뉴스 스포츠", "首页 新闻 体育",
+        ])
+    func plainBarsInOtherLanguages(text: String) throws {
+        #expect(try !keeps("el({tagName: 'HEADER', textContent: \(JavaScript.stringLiteral(text))})"))
+    }
+
     @Test("A video player, a player's frame, a field being typed in and the browser's own elements stay")
     func players() throws {
         #expect(try keeps("el({}, [el({tagName: 'VIDEO'})])"))

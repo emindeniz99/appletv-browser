@@ -1,0 +1,55 @@
+{
+  "language": "zh-Hans",
+  "skipIntro": [
+    "跳过简介",
+    "跳过片头",
+    "跳过 片头"
+  ],
+  "skipRecap": [
+    "跳过 剧情回顾"
+  ],
+  "skipAd": [
+    "跳过广告"
+  ],
+  "nextEpisode": [
+    "下一集"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "秒",
+    "秒钟"
+  ],
+  "playLabels": [
+    "播放",
+    "播放视频"
+  ],
+  "notPlayLabels": [
+    "暂停",
+    "关闭"
+  ],
+  "spokenDot": [
+    "点",
+    "圆点",
+    "。"
+  ],
+  "favoritesFolders": [
+    "个人收藏",
+    "个人收藏栏"
+  ],
+  "privacyWords": [
+    "隐私"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2 (简介); Skippy and auto-skip (跳过片头); Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro) (跳过 片头)",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap)",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button; Shaka Player's SKIP_AD",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode)",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in Chinese (句点/点/圆点/句号 give 。); 点 and 圆点 name a dot, and 。 is what dictation writes for them",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Privacy); its Cookies is the English word"
+  }
+}

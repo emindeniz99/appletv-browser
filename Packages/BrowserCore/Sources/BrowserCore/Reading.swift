@@ -97,9 +97,9 @@ public enum ReadingScript {
     }
 
     /// `function(element) -> bool`: whether a bar fixed at the screen's edge must stay as it is,
-    /// because the user needs it: a dialog or one with a modal inside, a consent banner (cookies,
-    /// privacy, KVKK), anything with a video or audio player or a player's frame, a bar with the
-    /// focused field in it, and the browser's own elements.
+    /// because the user needs it: a dialog or one with a modal inside, a consent banner (by its
+    /// id, class or first 600 characters: `consentWords`), anything with a video or audio player
+    /// or a player's frame, a bar with the focused field in it, and the browser's own elements.
     public static let mustKeep = #"""
         function(el) {
           var doc = el.ownerDocument;
@@ -111,7 +111,7 @@ public enum ReadingScript {
           for (var i = 0; i < frames.length; i++) {
             if (/youtube|vimeo|dailymotion|twitch|jwplayer|player|video/i.test(frames[i].src || '')) { return true; }
           }
-          var words = /cookie|consent|gdpr|ccpa|privacy|onetrust|didomi|cookiebot|usercentrics|truste|quantcast|sp_message|cmp|çerez|cerez|kvkk|gizlilik/i;
+          var words = /__WORDS__/i;
           var name = (el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '');
           if (words.test(name) || words.test((el.textContent || '').slice(0, 600))) { return true; }
           var active = doc && doc.activeElement;
@@ -121,7 +121,27 @@ public enum ReadingScript {
           }
           return false;
         }
-        """#
+        """#.replacingOccurrences(of: "__WORDS__", with: consentWords.map(regexEscaped).joined(separator: "|"))
+
+    /// What marks a consent banner, inside its id, class or text: the names of consent platforms
+    /// and privacy laws, which sites use in ids and classes whatever their language ("cerez" is
+    /// Turkish "çerez" as a class name writes it), then every language's words for cookies,
+    /// consent and privacy (`PageWords.privacyWords`: a page's language is not the app's).
+    static let consentWords =
+        [
+            "gdpr", "ccpa", "onetrust", "didomi", "cookiebot", "usercentrics", "truste", "quantcast", "sp_message",
+            "cmp", "cerez", "kvkk",
+        ] + PageWords.union(\.privacyWords).map { $0.lowercased() }
+
+    /// `word` as a JavaScript regular expression that matches it literally.
+    private static func regexEscaped(_ word: String) -> String {
+        var out = ""
+        for character in word {
+            if "\\^$.*+?()[]{}|/".contains(character) { out.append("\\") }
+            out.append(character)
+        }
+        return out
+    }
 
     /// `function(rect, viewWidth, viewHeight) -> string`: what a fixed or sticky element with
     /// `rect` is: "top" or "bottom" for a bar along that edge of the screen (at least half its

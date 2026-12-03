@@ -2141,22 +2141,25 @@ value the note, which is how the phone's screen list shows it.
   (`PageFunctions.linkTargets`: drawn, on screen, not covered, not
   disabled; under a modal only the modal's) and changes nothing on the page
   (`PageScripts.pageControls`). A button or link is taken when its name
-  (`linkName`: `aria-label`, text, title) is one of the kinds in English or
-  Turkish, at most a countdown after it ("Skip Ad in 5", "Sonraki Bölüm 5
-  sn"), at most 40 characters, case and accents ignored
+  (`linkName`: `aria-label`, text, title) is one of the kinds in any of the
+  twelve languages, whatever the app's language, at most a countdown after
+  it ("Skip Ad in 5", "Sonraki Bölüm 5 sn", "Werbung überspringen 5
+  Sek."), at most 40 characters, case and accents ignored
   (`PageControl.kind(named:)`): Skip Intro, Skip Recap, Skip Ad, Next
-  Episode, İntroyu Atla, Jeneriği Atla, Özeti Atla, Reklamı Atla, Reklamı
-  Geç, Sonraki Bölüm, Sıradaki Bölüm, and a few more. A bare "Skip" names no
-  kind and is left out. Only the site's own controls count: the main frame
+  Episode, İntroyu Atla, Reklamı Atla, Sonraki Bölüm, Intro überspringen,
+  Saltar anuncio, 下一集 and the rest of `PageWords/<lang>.json`
+  ([localization.md](localization.md#words-matched-on-pages)). A bare
+  "Skip" names no kind and is in no list. Only the site's own controls count: the main frame
   and its same-origin frames, and frames of the page's own site; another
   site's frame is an ad's creative and is never asked, and a link to
   another site is an ad's click-through. Pressing the row scans again and
   clicks the control's middle as Select would, counted as the user's click
   (pop-ups, redirects, the native player). A cross-site player frame's own
   Skip Intro is therefore not offered. In the simulator (`/skip-controls`):
-  Skip Intro and Sonraki Bölüm 5 sn were offered, the other site's frame's
-  Skip Ad, the link to another site and the heading were not, and the row
-  pressed Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
+  Skip Intro, Sonraki Bölüm 5 sn and German Rückblick überspringen (in the
+  English app, 2026-12-04) were offered, the other site's frame's Skip Ad,
+  the link to another site and the heading were not, and the row pressed
+  Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
 - **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
@@ -4932,8 +4935,9 @@ own AVPlayerViewController
   video is played and paused, and the browser asks for its source every
   0.1 s for up to 0.75 s; then the play control nearest the video's middle
   among its four nearest ancestors (`PageFunctions.looksLikePlayControl`:
-  play, watch or resume in its id, class, label or title, not close or
-  pause), else what is under the pointer, gets the browser's click, with up
+  play, watch or resume in its id, class, label or title, or a player's
+  whole label for Play in another language, "Wiedergabe" or "再生"; not
+  close or pause, in any language), else what is under the pointer, gets the browser's click, with up
   to 1.5 s for a source. These clicks do not count as the user's for
   pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
   played after the overlay click and `?kind=preload` after the priming.
@@ -6363,8 +6367,9 @@ Website Settings lists them):
   along the bottom is hidden. A bar is at least half the screen wide and at
   most 30% of its height. Kept as they are: dialogs (`role=dialog`,
   `aria-modal`, `<dialog>`, or one inside), consent banners (cookie,
-  consent, privacy, GDPR, çerez, KVKK, gizlilik, or a known consent
-  platform, in the bar's id, class or text), anything holding a `<video>`,
+  consent, privacy, GDPR, KVKK, a known consent platform, or a language's
+  word for cookies or privacy such as çerez, Datenschutz or 개인정보, in
+  the bar's id, class or text), anything holding a `<video>`,
   `<audio>` or a player's frame, a bar with the focused field in it, the
   full-screen element, and the browser's own `__wb` elements.
 
@@ -7153,8 +7158,9 @@ link (the start page's tab, or a new tab). New Private Tab and Go to Start
 Page run the menu's own actions, so a private tab from Siri records no
 history, as from the menu. If an intent launches the app, the command waits
 until the scene has its browser. `SpokenInput` (BrowserCore) turns what Siri
-heard into an address: "YouTube dot com" and "youtube nokta com" open
-`https://youtube.com`, other words search, and favourite names match without
+heard into an address: "YouTube dot com", "youtube nokta com" and
+"youtube Punkt com" open `https://youtube.com` (each language's word for
+the dot, when the result is an address), other words search, and favourite names match without
 case, accents, spaces or punctuation.
 
 What the simulator showed (tvOS 27.2, 2026-11-07): `linkd` indexed the five

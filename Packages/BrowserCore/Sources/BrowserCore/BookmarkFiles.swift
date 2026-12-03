@@ -16,7 +16,8 @@
 //  links directly in the browser's bar become favourites: the folder marked
 //  `PERSONAL_TOOLBAR_FOLDER="true"` (Chrome, Firefox, Edge, and this app's own export), or Safari's
 //  Favorites folder, which its export does not mark: the first top-level folder of a file that
-//  holds Safari's Reading List, or one named Favorites. Links in folders under the bar, and every
+//  holds Safari's Reading List, or one with Safari's name for it in any language (`PageWords`:
+//  the file comes in the exporting Mac's language). Links in folders under the bar, and every
 //  other link, become bookmarks. Every line of a plain list is a favourite. Only `http` and
 //  `https` addresses come in; bookmarklets and the like are counted as skipped.
 //
@@ -106,8 +107,9 @@ public enum BookmarkFile {
         var folder: Int?
     }
 
-    /// Names Safari gives its bar's folder in an export, in the app's two languages.
-    static let favoritesFolderNames: Set<String> = ["favorites", "favourites", "favoriler", "favorites bar"]
+    /// Names Safari gives its bar's folder in an export, in every language of `PageWords`, folded
+    /// (`PageWords.fold`): the file comes in the language of the Mac that exported it.
+    static let favoritesFolderNames = Set(PageWords.union(\.favoritesFolders).map(PageWords.fold))
 
     static func parseHTML(_ text: String) -> Parsed {
         var scanner = TagScanner(text)
@@ -152,7 +154,7 @@ public enum BookmarkFile {
 
         let favorites =
             folders.firstIndex(where: \.isToolbar)
-            ?? folders.firstIndex { $0.isTopLevel && favoritesFolderNames.contains($0.name.lowercased()) }
+            ?? folders.firstIndex { $0.isTopLevel && favoritesFolderNames.contains(PageWords.fold($0.name)) }
             ?? (folders.contains(where: \.isSafari) ? folders.firstIndex(where: \.isTopLevel) : nil)
         for link in links {
             guard let url = webURL(link.href) else {
