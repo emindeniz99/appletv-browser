@@ -1,0 +1,54 @@
+{
+  "language": "de",
+  "skipIntro": [
+    "Intro überspringen",
+    "Vorspann überspringen"
+  ],
+  "skipRecap": [
+    "Rückblick überspringen"
+  ],
+  "skipAd": [
+    "Werbung überspringen"
+  ],
+  "nextEpisode": [
+    "Nächste Folge"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "s",
+    "Sek.",
+    "Sekunde",
+    "Sekunden"
+  ],
+  "playLabels": [
+    "Wiedergabe",
+    "Video abspielen"
+  ],
+  "notPlayLabels": [
+    "Pause",
+    "Schließen"
+  ],
+  "spokenDot": [
+    "Punkt"
+  ],
+  "favoritesFolders": [
+    "Favoriten",
+    "Favoritenleiste"
+  ],
+  "privacyWords": [
+    "Datenschutz"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2; Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro), also in Skippy, auto-skip and Streaming Skips",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap), also in auto-skip",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button. Shaka Player's says only Überspringen, which names no kind",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode); Skippy",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in this language (the word for \".\")",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Privacy); its Cookies is the English word"
+  }
+}

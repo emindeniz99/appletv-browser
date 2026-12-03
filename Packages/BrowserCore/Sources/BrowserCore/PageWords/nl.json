@@ -1,0 +1,53 @@
+{
+  "language": "nl",
+  "skipIntro": [
+    "Sla intro over",
+    "Intro overslaan"
+  ],
+  "skipRecap": [
+    "Terugblik overslaan"
+  ],
+  "skipAd": [
+    "Advertentie overslaan"
+  ],
+  "nextEpisode": [
+    "Volgende aflevering"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "s",
+    "sec",
+    "seconde",
+    "seconden"
+  ],
+  "playLabels": [
+    "Afspelen",
+    "Video afspelen"
+  ],
+  "notPlayLabels": [
+    "Pauzeren",
+    "Onderbreken",
+    "Sluiten"
+  ],
+  "spokenDot": [],
+  "favoritesFolders": [
+    "Favorieten",
+    "Favorietenbalk"
+  ],
+  "privacyWords": [
+    "privacy"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2; Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro), also in Skippy and auto-skip",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap)",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button; Shaka Player's SKIP_AD",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode)",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close) (Pauzeren, Sluiten); Shaka Player (PLAY; PAUSE) (Onderbreken)",
+    "spokenDot": "none: Apple's Dutch page of dictation commands lists the English words (period/point/dot/full stop)",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Privacy); its Cookies is the English word"
+  }
+}

@@ -471,8 +471,9 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: The site's own Skip Intro (C23)
 
-    /// The page menu offers the site's own Skip Intro and Next Episode (Turkish, with a countdown)
-    /// and presses them; not a Skip Ad in another site's frame, a link to another site, or a heading.
+    /// The page menu offers the site's own Skip Intro, Next Episode (Turkish, with a countdown) and
+    /// Skip Recap (German, in an English app: the page's words count in every language) and presses
+    /// them; not a Skip Ad in another site's frame, a link to another site, or a heading.
     @MainActor
     func testPageMenuPressesTheSitesSkipIntro() throws {
         resetState()
@@ -481,6 +482,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         let intro = app.buttons["page.offer.skipIntro"].firstMatch
         XCTAssertTrue(intro.waitForExistence(timeout: 4), "the page menu does not offer Skip Intro")
         XCTAssertTrue(app.buttons["page.offer.nextEpisode"].exists, "Sonraki Bölüm is not offered")
+        XCTAssertTrue(app.buttons["page.offer.skipRecap"].exists, "German Rückblick überspringen is not offered")
         XCTAssertFalse(app.buttons["page.offer.skipAd"].exists, "an ad frame's Skip Ad is offered")
         moveFocus(app, to: intro)
         XCUIRemote.shared.press(.select)

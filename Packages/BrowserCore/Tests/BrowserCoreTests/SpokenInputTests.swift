@@ -20,6 +20,29 @@ import Testing
         #expect(url.absoluteString == "https://youtube.com")
     }
 
+    @Test(
+        "Each language's dot, as Apple's dictation lists it, joins an address",
+        arguments: [
+            "youtube Punkt com", "youtube point com", "youtube punto com", "youtube ponto com", "YouTube Nokta Com",
+            "youtube ドット com", "youtubeドットcom", "youtube 점 com", "youtube点com", "youtube 圆点 com", "youtube。com",
+            "youtube.com。",
+        ])
+    func spokenDotInOtherLanguages(spoken: String) throws {
+        let url = try #require(SpokenInput.address(spoken, engine: .google))
+        #expect(url.absoluteString == "https://youtube.com")
+    }
+
+    @Test(
+        "A dot word that would not make an address leaves the words as said: a search for them",
+        arguments: [
+            "le point de vente", "punto de venta", "connect the dot to the line", "Punkt für Punkt", "3点5",
+            "youtubepunktcom", "dot com",
+        ])
+    func spokenDotOnlyInAnAddress(spoken: String) throws {
+        let url = try #require(SpokenInput.address(spoken, engine: .duckDuckGo))
+        #expect(url == SearchEngine.duckDuckGo.searchURL(for: spoken))
+    }
+
     @Test("A path keeps its case, since servers tell /Watch from /watch")
     func pathKeepsItsCase() throws {
         let url = try #require(SpokenInput.address("example.com/About", engine: .google))

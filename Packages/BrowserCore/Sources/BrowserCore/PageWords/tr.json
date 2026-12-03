@@ -1,0 +1,69 @@
+{
+  "language": "tr",
+  "skipIntro": [
+    "İntroyu Atla",
+    "İntro Atla",
+    "Girişi Atla",
+    "Jeneriği Atla",
+    "Açılışı Atla",
+    "Açılışı Geç",
+    "Atla: Açılış"
+  ],
+  "skipRecap": [
+    "Özeti Atla",
+    "Özet Atla",
+    "Tekrarı Atla",
+    "Atla: Özet"
+  ],
+  "skipAd": [
+    "Reklamı Atla",
+    "Reklam Atla",
+    "Reklamları Atla",
+    "Reklamı Geç"
+  ],
+  "nextEpisode": [
+    "Sonraki Bölüm",
+    "Sonraki Bölüme Geç",
+    "Sıradaki Bölüm",
+    "Sonraki Bölümü İzle"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "sn",
+    "sn.",
+    "saniye",
+    "saniyede"
+  ],
+  "playLabels": [
+    "Oynat",
+    "Videoyu Oynat"
+  ],
+  "notPlayLabels": [
+    "Duraklat",
+    "Kapat"
+  ],
+  "spokenDot": [
+    "nokta"
+  ],
+  "favoritesFolders": [
+    "Favoriler",
+    "Favoriler Çubuğu"
+  ],
+  "privacyWords": [
+    "çerez",
+    "gizlilik"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2 (Açılışı Geç); Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro). The first five were in the list before 2026-12-03; auto-skip has Jeneriği Atla",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap). The first three were in the list before 2026-12-03; auto-skip has Özeti Atla",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button and Shaka Player's SKIP_AD (Reklamı Atla). The other three were in the list before 2026-12-03",
+    "nextEpisode": "Apple TV app on macOS 27.2 and Jellyfin web (HeaderNextEpisode) (Sonraki Bölüm). The other three were in the list before 2026-12-03",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2; saniyede was in the list before 2026-12-03",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in this language (the word for \".\")",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "in the list before 2026-12-03; Safari 27.2 says Çerezler and Gizlilik"
+  }
+}

@@ -1071,7 +1071,8 @@ session ends or the profile switches (`import-gone`, `PendingPreviews`).
   become favourites: the folder marked `PERSONAL_TOOLBAR_FOLDER="true"`
   (Chrome, Firefox, Edge, this app's export), or Safari's Favorites, which
   its export does not mark (the first top-level folder of a file with
-  Safari's Reading List, or one named Favorites). Links in folders under
+  Safari's Reading List, or one with Safari's name for Favorites in any
+  of the twelve languages, `PageWords`). Links in folders under
   the bar, and all others, become bookmarks only. Every line of a list
   becomes a favourite.
 - Only `http` and `https` addresses with a host, at most 2,048

@@ -407,18 +407,30 @@ public enum PageFunctions {
     /// id, class, `aria-label` and `title`: the word play, watch or resume on its own ("Play
     /// video", `vjs-big-play-button`), or a usual play-button class (`ytp-large-play-button`,
     /// `playbutton`). "player", "playlist", "autoplay" and "display" do not count, nor does a
-    /// close or dismiss control. After Nebula's `browserMatchesVideoIntent`.
+    /// close or dismiss control. In another language a label or title counts when it is, whole,
+    /// a player's word for Play ("Wiedergabe", "再生"), and an element whose label or title is its
+    /// word for Pause or Close never does (`PageWords.playLabels`, `notPlayLabels`, every language:
+    /// the page's language is not the app's). The English words stay here because ids and
+    /// classes are English whatever the page's language. After Nebula's `browserMatchesVideoIntent`.
     public static let looksLikePlayControl = """
-        function(el) {
-          if (!el || !el.getAttribute) { return false; }
-          var cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
-          var text = [el.id || '', cls, el.getAttribute('aria-label') || '', el.getAttribute('title') || '']
-            .join(' ').toLowerCase();
-          if (!text.trim()) { return false; }
-          if (/(^|[^a-z])(close|dismiss|cancel|pause|stop)([^a-z]|$)/.test(text)) { return false; }
-          if (/(^|[^a-z])(play|watch|resume)([^a-z]|$)/.test(text)) { return true; }
-          return /play-?(button|btn|icon)|large-play|big-play/.test(text);
-        }
+        (function() {
+          var fold = \(PageWords.foldScript);
+          var play = \(PageWords.jsonArray(PageWords.union(\.playLabels).map(PageWords.fold)));
+          var notPlay = \(PageWords.jsonArray(PageWords.union(\.notPlayLabels).map(PageWords.fold)));
+          return function(el) {
+            if (!el || !el.getAttribute) { return false; }
+            var cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
+            var labels = [fold(el.getAttribute('aria-label')), fold(el.getAttribute('title'))].filter(Boolean);
+            var text = [el.id || '', cls, el.getAttribute('aria-label') || '', el.getAttribute('title') || '']
+              .join(' ').toLowerCase();
+            if (!text.trim()) { return false; }
+            if (labels.some(function(l) { return notPlay.indexOf(l) >= 0; })) { return false; }
+            if (/(^|[^a-z])(close|dismiss|cancel|pause|stop)([^a-z]|$)/.test(text)) { return false; }
+            if (labels.some(function(l) { return play.indexOf(l) >= 0; })) { return true; }
+            if (/(^|[^a-z])(play|watch|resume)([^a-z]|$)/.test(text)) { return true; }
+            return /play-?(button|btn|icon)|large-play|big-play/.test(text);
+          };
+        })()
         """
 
     /// The players in frames from another origin that take a pause command by `postMessage`, for

@@ -782,24 +782,24 @@ enum PageScripts {
     /// The site's own Skip Intro, Skip Recap, Skip Ad and Next Episode controls (C23), from what
     /// smart focus can reach in this frame (`PageFunctions.linkTargets`: drawn, on screen, not
     /// covered, not disabled; under a modal only the modal's): each button or link whose name
-    /// (`PageFunctions.linkName`) is at most 40 characters and has one of the words the kinds use,
-    /// with its middle and, for a link, where it goes, as `PageControlScan` JSON. The words are
-    /// a loose first pass; `PageControl.kind(named:)` decides. Nothing on the page changes: the
-    /// ring's own list (`__wbLinks`) is left alone. `path` names a frame from another origin; nil
-    /// is the main frame, in the pointer world like the click.
+    /// (`PageFunctions.linkName`) is at most 40 characters and starts with one of the kinds' names
+    /// in any language (`PageControl.nameFilter`), with its middle and, for a link, where it goes,
+    /// as `PageControlScan` JSON. That is a first pass; `PageControl.kind(named:)` decides.
+    /// Nothing on the page changes: the ring's own list (`__wbLinks`) is left alone. `path` names
+    /// a frame from another origin; nil is the main frame, in the pointer world like the click.
     static func pageControls(path: String?) -> String {
         """
         (function(path){
           if (path !== null && (\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
           var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
             \(PageFunctions.framePath));
-          var out = [], words = /skip|next|atla|sonraki|s\\u0131radaki|ge\\u00e7/i;
+          var out = [], named = \(PageControl.nameFilter);
           for (var i = 0; i < res.items.length && out.length < 24; i++) {
             var m = res.items[i];
             if (m.o || (m.k !== 'b' && m.k !== 'l')) { continue; }
             var n = '';
             try { n = (\(PageFunctions.linkName))(res.els[i]); } catch (err) {}
-            if (!n || n.length > 40 || !words.test(n)) { continue; }
+            if (!n || n.length > 40 || !named(n)) { continue; }
             var el = res.els[i], h = el.tagName === 'A' ? String(el.href || '') : '';
             out.push({n: n, x: (m.l + m.r) / 2, y: (m.t + m.b) / 2, h: h});
           }

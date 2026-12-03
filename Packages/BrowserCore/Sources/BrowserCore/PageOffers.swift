@@ -53,11 +53,21 @@ public enum PageOffer: Hashable, Sendable {
 }
 
 /// A site's own player control the page menu can press for the viewer: Skip Intro, Skip Recap,
-/// Skip Ad or Next Episode, found by its name in English or Turkish among what smart focus can
-/// reach (`PageFunctions.linkTargets`: drawn, on screen, not covered, not disabled).
+/// Skip Ad or Next Episode, found by its name in any language of `PageWords` among what smart
+/// focus can reach (`PageFunctions.linkTargets`: drawn, on screen, not covered, not disabled).
 public struct PageControl: Equatable, Sendable {
     public enum Kind: String, CaseIterable, Sendable {
         case skipIntro, skipRecap, skipAd, nextEpisode
+
+        /// The kind's names in `PageWords`.
+        var names: KeyPath<PageWords, [String]> {
+            switch self {
+            case .skipIntro: \.skipIntro
+            case .skipRecap: \.skipRecap
+            case .skipAd: \.skipAd
+            case .nextEpisode: \.nextEpisode
+            }
+        }
     }
 
     public var kind: Kind
@@ -73,29 +83,17 @@ public struct PageControl: Equatable, Sendable {
     /// begin with "Next episode" is not one.
     public static let maxNameLength = 40
 
-    /// The phrases, folded (`fold`), each kind's in English and Turkish. Bare "Skip" or "Atla" is
-    /// left out: it names no kind, and an ad's own "Skip" is the commonest fake.
-    static let phrases: [(Kind, [String])] = [
-        (
-            .skipIntro,
-            [
-                "skip intro", "skip the intro", "skip opening", "skip credits intro", "introyu atla", "intro atla",
-                "girisi atla", "jenerigi atla", "acilisi atla",
-            ]
-        ),
-        (.skipRecap, ["skip recap", "skip the recap", "skip summary", "ozeti atla", "ozet atla", "tekrari atla"]),
-        (
-            .skipAd,
-            ["skip ad", "skip ads", "skip advert", "reklami atla", "reklam atla", "reklamlari atla", "reklami gec"]
-        ),
-        (
-            .nextEpisode,
-            [
-                "next episode", "play next episode", "watch next episode", "sonraki bolum", "sonraki bolume gec",
-                "siradaki bolum", "sonraki bolumu izle",
-            ]
-        ),
-    ]
+    /// The phrases, folded (`PageWords.fold`), each kind's in every language at once: a site's
+    /// language is not the app's. Bare "Skip" or "Atla" is in no list: it names no kind, and an
+    /// ad's own "Skip" is the commonest fake.
+    static let phrases: [(Kind, [String])] = Kind.allCases.map { kind in
+        (kind, PageWords.union(kind.names).map(PageWords.fold))
+    }
+
+    /// A word before a countdown's number ("in 5") and the units after it ("5 s", "5 Sek."),
+    /// folded, every language's; the longest unit first, so "seconds" is not read as "s".
+    static let countdownBefore = Set(PageWords.union(\.countdownBefore).map(PageWords.fold))
+    static let seconds = PageWords.union(\.seconds).map(PageWords.fold).sorted { $0.count > $1.count }
 
     /// The kind a control's name (its `aria-label`, text or title, `PageFunctions.linkName`)
     /// means, or nil. The name must be the phrase, followed at most by a countdown ("Skip Ad in
@@ -103,7 +101,7 @@ public struct PageControl: Equatable, Sendable {
     /// mentions it is not pressed.
     public static func kind(named name: String) -> Kind? {
         guard name.count <= maxNameLength else { return nil }
-        let folded = fold(name)
+        let folded = PageWords.fold(name)
         for (kind, list) in phrases {
             for phrase in list where folded == phrase || folded.hasPrefix(phrase + " ") {
                 if isCountdown(String(folded.dropFirst(phrase.count))) { return kind }
@@ -131,44 +129,38 @@ public struct PageControl: Equatable, Sendable {
         return MediaRequest.site(of: host) == MediaRequest.site(of: pageHost)
     }
 
-    /// Lowercased, without accents, with the Turkish dotted and dotless i read as i and every
-    /// run of other characters as one space.
-    static func fold(_ text: String) -> String {
-        let mapped = text.replacingOccurrences(of: "İ", with: "i").replacingOccurrences(of: "I", with: "i")
-            .replacingOccurrences(of: "ı", with: "i").replacingOccurrences(of: "'", with: "")
-            .replacingOccurrences(of: "’", with: "")
-        let plain = mapped.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        var out = ""
-        var space = false
-        for scalar in plain.unicodeScalars {
-            if CharacterSet.alphanumerics.contains(scalar) {
-                if space, !out.isEmpty { out.append(" ") }
-                out.unicodeScalars.append(scalar)
-                space = false
-            } else {
-                space = true
+    /// `function(name) -> bool`: whether a control's name may be one of the kinds, the page
+    /// control scan's first pass in the page (`PageScripts.pageControls`): its folded name is one
+    /// of `phrases` or starts with one and a space. `kind(named:)` decides, the countdown included.
+    public static let nameFilter = """
+        (function() {
+          var fold = \(PageWords.foldScript), phrases = \(PageWords.jsonArray(phrases.flatMap(\.1)));
+          return function(name) {
+            var f = fold(name);
+            for (var i = 0; i < phrases.length; i++) {
+              if (f === phrases[i] || f.indexOf(phrases[i] + ' ') === 0) { return true; }
             }
-        }
-        return out
-    }
+            return false;
+          };
+        })()
+        """
 
-    /// Empty, or a countdown: "in 5", "5", "5s", "5 sec", "5 seconds", "5 sn", "5 saniye".
+    /// Empty, or a countdown: "in 5", "5", "5s", "5 sec", "5 seconds", "5 sn", "5 Sek.", "5秒",
+    /// with any language's word and units (`PageWords.countdownBefore`, `PageWords.seconds`).
     private static func isCountdown(_ rest: String) -> Bool {
         let words = rest.split(separator: " ").map(String.init)
         guard !words.isEmpty else { return true }
         var index = 0
-        if words[index] == "in" { index += 1 }
+        if countdownBefore.contains(words[index]) { index += 1 }
         guard index < words.count else { return false }
         var number = words[index]
-        for unit in ["seconds", "second", "sec", "s", "sn", "saniye"] where number.hasSuffix(unit) {
+        for unit in seconds where number.hasSuffix(unit) {
             number.removeLast(unit.count)
             break
         }
         guard !number.isEmpty, number.allSatisfy(\.isNumber) else { return false }
         index += 1
-        if index < words.count, ["s", "sec", "secs", "seconds", "sn", "saniye", "saniyede"].contains(words[index]) {
-            index += 1
-        }
+        if index < words.count, seconds.contains(words[index]) { index += 1 }
         return index == words.count
     }
 }

@@ -1,0 +1,55 @@
+{
+  "language": "pt-BR",
+  "skipIntro": [
+    "Pular Introdução",
+    "Pular Abertura"
+  ],
+  "skipRecap": [
+    "Pular Resumo"
+  ],
+  "skipAd": [
+    "Pular anúncio"
+  ],
+  "nextEpisode": [
+    "Próximo Episódio"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "s",
+    "seg",
+    "segundo",
+    "segundos"
+  ],
+  "playLabels": [
+    "Reproduzir",
+    "Tocar",
+    "Tocar Vídeo"
+  ],
+  "notPlayLabels": [
+    "Pausar",
+    "Fechar"
+  ],
+  "spokenDot": [
+    "ponto"
+  ],
+  "favoritesFolders": [
+    "Preferidos",
+    "Barra de Preferidos"
+  ],
+  "privacyWords": [
+    "privacidade"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2; Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro), also in Skippy, auto-skip and Streaming Skips",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap), also in Skippy and auto-skip",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button; Shaka Player's SKIP_AD",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode); Skippy",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Shaka Player (PLAY; PAUSE) (Reproduzir); Video.js (Play, Play Video; Pause, Close) (Tocar, Tocar Vídeo)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in this language (the word for \".\"); ponto final ends a sentence",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar) (macOS keeps Brazilian Portuguese in pt.lproj)",
+    "privacyWords": "Safari 27.2 (Privacy); its Cookies is the English word"
+  }
+}
