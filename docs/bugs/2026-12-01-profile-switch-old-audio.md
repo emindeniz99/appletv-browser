@@ -239,10 +239,10 @@ PINs).
 | Cookies, cache, localStorage | In the non-persistent store's memory; one store for a session's private tabs, dropped at the switch (`TabManager.swift:378`) | yes |
 | History, suggestions | `recordVisit` and the icon fetch run for normal tabs only (`BrowserTab.swift:1779-1783`); the search screen passes `isPrivate` to suggestions (`AddressSearchView.swift:307`) | yes |
 | Tabs and session on disk | The saved session leaves private tabs out (`TabManager.swift:193`); Guest's store and settings are memory (`ProfileStorage.swift:64-65`, `96-101`), its snapshots too (147) | yes |
-| Downloads | Only PDFs: a private tab's file sits in `tmp/PDFs/` until the download is checked | as documented, but gap 5 |
+| Downloads | Only PDFs: a private tab's file sits in `tmp/PDFs/` until the download is checked | as documented, but gap 5 (2026-12-03: nothing left after a switch, [The leftovers, measured](#the-leftovers-measured-2026-12-03)) |
 | Userscripts, extensions | Guest has no folder, so an install throws (`UserscriptLibrary.swift:406`). Private values end at the switch (`ProfileContext.swift:55`) | yes |
 | Content blocker | The compiled lists are shared and name no site; a private tab's per-site choices stay in `PrivateSession`, ended at the switch | yes |
-| Now Playing | WebKit publishes it; for a private tab it sends an empty document title (measured, [`engine.md`](../engine.md), "Now Playing has one owner"). Hide What's Playing is off for Guest | gap 2 |
+| Now Playing | WebKit publishes it; for a private tab it sends an empty document title (measured, [`engine.md`](../engine.md), "Now Playing has one owner"). Hide What's Playing is off for Guest | gap 2 (2026-12-03: not a leak, [The leftovers, measured](#the-leftovers-measured-2026-12-03)) |
 | App switcher snapshot | `PrivacyCover.isNeeded` covers a private tab on screen (`Packages/BrowserCore/Sources/BrowserCore/PrivacyCover.swift:41-44`), and every Guest tab is private | yes |
 | Top Shelf | Cleared for Guest and for a PIN profile at each switch (`ProfileContext.swift:80-86`) | yes |
 | Logs | `DiagnosticsLog.page` writes "(private tab)"; a search of the log lines that name a host found none for a private tab outside test flags | none found (a search, not a proof) |
@@ -272,16 +272,22 @@ PINs).
    TV's Control Center and every iPhone remote in the house. Measure it with
    `scripts/sim/now-playing.py` and a Media Session test page in a private
    tab. Also, a change of Hide What's Playing reaches open normal tabs only
-   (`BrowserViewController.swift:504`).
+   (`BrowserViewController.swift:504`). **2026-12-03: not a leak.** WebKit
+   blanks the Media Session title, artist and artwork for a non-persistent
+   store, so the open private tabs the setting misses publish nothing of
+   the page either; measured in [The leftovers, measured](#the-leftovers-measured-2026-12-03).
 3. **Read Aloud of the old profile's article** may go on after the switch,
    a private tab's included (above).
 4. **WebKit's GPU shader cache** (`Library/Caches/com.apple.WebKit.GPU/`,
    [`storage.md`](../storage.md), Files) is one folder for every profile and
-   Guest. What it holds was not examined; probably low.
+   Guest. What it holds was not examined; probably low. **2026-12-03:
+   real, and not low.** It held Guest's WebGL source, and a page in the
+   next profile could time it; fixed, [The leftovers, measured](#the-leftovers-measured-2026-12-03).
 5. **"Guest writes nothing"** ([`storage.md`](../storage.md),
    [`privacy.md`](../privacy.md)) leaves out the PDF that sits in
    `tmp/PDFs/` while it downloads. The private-tab section says it; the
-   Guest sentences do not.
+   Guest sentences do not. **2026-12-03:** the sentences now say it, and a
+   switch leaves no file ([The leftovers, measured](#the-leftovers-measured-2026-12-03)).
 
 ## Proposed fix (not built)
 
@@ -408,13 +414,135 @@ No UI test covers Read Aloud, page full screen or the native player at a
 switch, nor the lock: those parts are read from the code, with the
 hand-back's rule tested in BrowserCore.
 
+## The leftovers, measured (2026-12-03)
+
+The three gaps that stayed open after f3550e25, each checked in the tvOS
+27.2 simulator (Debug, main at `00282b28`) before any change, and the rest
+of the class looked for. "Measured" means a run in the simulator; "read"
+means WebKit's source (main at `c72cd68cd37d`,
+[`research/2026-12-03-profile-leftovers-webkit.md`](../research/2026-12-03-profile-leftovers-webkit.md)),
+which may differ from the WebKit tvOS 27.2 ships.
+
+| What | Real? | How we know | Now |
+| --- | --- | --- | --- |
+| Guest's or a private tab's Media Session title, artist and artwork in Now Playing | no | measured: `/audio?autoplay=1&session=1` in Guest gave WebKit's player an item with `title = ""`, `trackArtistName = ""` and no artwork, while the same page in the default profile showed "Secret Song". Read: WebKit drops the metadata for a non-persistent store (280914@main), unless the app sets `_allowPrivacySensitiveOperationsInNonPersistentDataStores`, which it never does | not a leak; `ClosedPagesTests.testNowPlayingIsClearAfterASwitch` checks it |
+| Any page's Now Playing item after a switch, a tab close or a lock | no | measured: after the phone's switch WebKit set `CanBeNowPlaying` false and the item to null within 0.5 to 1 s, and removed its player 2 s later; the same within a second after the phone's Close and after Lock After (a profile with a PIN and Hide What's Playing off). Read: a suspended element is no longer eligible for Now Playing, and the leave suspends every tab first | not a leak; `ClosedPagesTests` checks the switch and the lock |
+| The native player's Now Playing item after a switch | no | measured: AVKit's player (`avkit-…` under the app) set `CanBeNowPlaying` false a second after the phone's switch | not a leak |
+| The PDF in `tmp/PDFs/` after a switch | no | measured, four ways: Guest's PDF in the reader (in memory, never in `tmp/PDFs/` once checked), Guest's download on its way (589 KB of 3 MB when the switch came), a normal tab's PDF in the reader, and a normal tab's download on its way: `tmp/PDFs/` was empty 1 s after the switch every time. The tab's close cancels the download and removes the file; the reader's file goes when the last owner lets it go. Read: a cancelled `WKDownload` leaves its partial file for resuming, which is why the app removes it itself | not a leak at a switch; still on disk while it downloads, and after a crash until the next launch (as documented). `ClosedPagesTests.testGuestLeavesNothingBehindAfterASwitch` switches with a download on its way |
+| WebKit's GPU shader cache | yes | measured, below | fixed: ended and removed at every switch, removed at every launch |
+
+### The shader cache
+
+WebKit runs one GPU process for the app. Metal keeps what it compiles for
+that process in `Library/Caches/com.apple.WebKit.GPU/com.apple.metal/`
+(and `com.apple.metalfe/`), and the process keeps more in memory (read:
+ANGLE's program cache, keyed by the shader's source). Nothing in either
+knows the profile or the store. `/shader-cache?mark=<mark>` compiles a
+WebGL program named after the mark and reports how long the compile, the
+draw and a pixel read back took:
+
+| Run | First compile | The same program again |
+| --- | --- | --- |
+| Guest, then the default profile after the phone's switch | 1614 ms in Guest | 28 ms in the default profile |
+| a second program in the default profile | 1072 ms | 25 ms |
+| after the app was killed and launched again (a new GPU process) | | 21 to 29 ms |
+| the folder deleted while the app was not running, then launched | | 1445 ms |
+| the folder deleted under the running GPU process, then the switch | 1577 ms in Guest | 40 ms in the default profile |
+
+The mark itself was in `functions.data` and `libraries.data` after
+Guest's compile. So a page in the next profile, or after a relaunch, could
+tell by timing which programs the previous person's pages had compiled,
+and a site could plant one in Guest and look for it from the owner's
+profile (the method of the ShaderGhost write-up and of arXiv 2606.26412,
+neither tried on private modes). Guest's "writes nothing" was untrue for
+it: the page's shader source stayed on disk until tvOS emptied Caches.
+
+The GPU process ends by itself once no web content process needs it.
+After a switch to a start page with no web view it ended within 2 s, and
+the next program was cold. But in two other runs a web content process of
+Guest's lived on after its page closed (WebKit's process cache), and the
+GPU process with it: deleting the folder then freed nothing of what the
+process held. Killing that web content process by hand ended the GPU
+process 3 s later, and with the folder deleted the next profile compiled
+Guest's program cold again (1889 ms).
+
+Ways compared:
+
+| Way | Closes the disk part | Closes the memory part | Cost | Risk |
+| --- | --- | --- | --- | --- |
+| Leave it, a known limit | no | no | none | the timing link stays within a run and across launches |
+| Remove the folder at each launch | across launches | no | the first WebGL program and WebKit's own shaders compile again once per launch | none: no GPU process runs at launch |
+| Remove the folder at each switch, under the live process | partly (what is written later may come back) | no (measured: still 40 ms) | as above, per switch | unknown what Metal does when its folder goes under it; it did not crash in the simulator |
+| End the web content processes at a switch, wait for the GPU process to end, then remove the folder | yes | yes | the switch waits for the GPU process (1 to 3 s by hand, after the web content process was killed; the built fix not yet measured); every switch starts the next profile with a cold cache | private API (`_terminateAllWebContentProcesses`, `_gpuProcessIdentifier`), checked by the bridge, so a WebKit without them leaves things as before; a web view still alive would lose its process, and at that point the old profile has none |
+| Kill the GPU process from the app | yes | yes | as above | no API for it; a sandbox may refuse the signal; WebKit would treat it as a crash |
+| Turn WebGL off for Guest | for Guest's own programs | for Guest's own | WebGL sites break in Guest | leaves the other direction open: a Guest page can still time the owner's programs |
+| A cache per profile | yes | yes | none | not possible: WebKit has no setting for the GPU process's folder, and one GPU process serves every store |
+
+Chosen: the fourth, with the second for a launch; the runner-up is the
+second alone, which costs nothing at a switch but leaves the within-run
+link. Chromium does the like for Incognito (no GPU disk cache for an
+off-the-record profile); WebKit and Safari have nothing per store (read).
+
+What the leave does now: its last step (`ProfileLeave.Step.endProcesses`,
+`WebKitProcesses.endForLeave`) stops the extensions' background pages,
+ends every web content process through the shared `WKProcessPool`, waits
+up to 5 s for the GPU process to end (`ProcessExit` in BrowserCore, asking
+`_gpuProcessIdentifier` and `kill(pid, 0)` every 100 ms), then removes
+the folder and logs "WebKit's GPU process ended N ms after the old
+profile's pages; its shader cache was removed". A process that still runs
+after 5 s keeps the folder (removing it under the process frees nothing)
+and the log says so. A launch removes the folder before the first web
+view (`WebKitProcesses.removeShaderCacheAtLaunch`).
+
+The leave also closes any tab a phone opened while it waited, so no page
+of the old profile outlives it.
+
+Still open (known limits, [`ROADMAP.md`](../ROADMAP.md#known-limits)):
+within one profile, normal and private tabs share the cache while the
+GPU process lives; and a WebKit without the two private methods, or a GPU
+process that outlives the 5 s, keeps it until it ends.
+
+### The rest of the class
+
+Checked after a Guest session that loaded pages, played audio with Media
+Session metadata, compiled WebGL, opened PDFs and switched away:
+
+| Where | Found | Verdict |
+| --- | --- | --- |
+| `tmp/` | `PDFs/` empty after the switch; `com.apple.WebKit.WebContent`, `.Networking` and `.GPU` with no files, only empty `BlobRegistryFiles-…` folders (read: WebKit unlinks each blob file right after mapping it; a non-persistent store keeps blobs in memory) | not a leak |
+| `Library/Caches` | the profiles' own folders, the shared block lists and the reader's rule list (no site), the diagnostics log (a private tab as "(private tab)"), `Favicons/` (written by normal tabs only; Guest added none), the app's own Metal cache for its interface (`Library/Caches/<bundle id>/com.apple.metal`), and the GPU process's folder | only the GPU folder was a leak (above) |
+| `Library/Cookies`, `Library/WebKit`, `Library/HTTPStorages` | no cookie file for Guest; the other two absent | not a leak |
+| Now Playing | above | not a leak |
+| Tab pictures and Tab History's snapshots | Guest's and private tabs' stay in memory (`PageSnapshots`, `BrowserTab.snapshot`) and go with the old browser; `Library/Caches/Profiles/<id>/TabSnapshots` exists only for normal profiles, none for Guest | not a leak |
+| The system's picture of the app (`Library/SplashBoard/Snapshots`) | one `.ktx`, black: `PrivacyCover` covered the profile with a PIN when the app left the front (one sample; tvOS did not take a new one for a Guest session in the same run) | not a leak as far as seen; its file is the system's |
+| The pasteboard | tvOS has no `UIPasteboard` (unavailable in the SDK); the app keeps no copied text of its own | not a leak |
+| The keyboard's learned words | measured: two made-up words typed into a Guest page's field through the app's prompt; the simulator's keyboard store (`Library/Keyboard/user_model_database.sqlite`, the system's, outside the app) gained counts only (`tium.wordsTyped`, `tium.totalWordsTyped`) and neither word, and no suggestion row showed | not a leak in the simulator; the TV's keyboard not checked |
+| Downloads | only PDFs exist, above; Guest's PDF places (`PDFPlaces`) are `PrivateSession`'s and end with it, normal ones are emptied at every switch (`ProfileContext.activate`) | not a leak |
+| Memory of the app | the Keep Blocking answers, private site choices, private values of userscripts and extensions and the private store end at the switch (`ProfileContext.activate`); the old browser and its web views go ("0 of N web views still in memory") | not a leak (read from the code, the web views measured) |
+
+The class check is `ClosedPagesTests`: after Guest's session and the
+switch it lists every file of the app's container written since Guest's
+launch and fails on any outside the device's places, the next profile's
+places, the log, the block lists and the system's picture of the app;
+it fails when the next profile compiles Guest's WebGL program from a
+cache; and with the test server reading the simulator's Now Playing
+(`--now-playing-sim`, which `mise run ui:only` passes) it fails when
+anything of the old page is still published after a switch or a lock.
+
+Not yet run on this branch (2026-12-03): the three new `ClosedPagesTests`,
+`ProcessExitTests` and the changed `ProfileLeaveTests`, and a Debug build
+with the fix. The Mac was overloaded and the runs were stopped before they
+started. The measurements above were taken by hand on main's build, with
+the test server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now
+Playing reader that the tests use.
+
 ## What is left
 
-- Gaps 2, 4 and 5 of the private-profile table above: Guest's Media
-  Session metadata (Hide What's Playing is off for Guest), WebKit's shared
-  GPU shader cache, and the PDF in `tmp/PDFs/` while it downloads. Not
-  touched here.
-- The Apple TV: [`device-checklist.md`](../device-checklist.md) item 80.
+- The Apple TV: [`device-checklist.md`](../device-checklist.md) item 80,
+  now with the Now Playing tile, the shader timing and how long the
+  switch waits for the GPU process.
+- The known limits above: the shader cache within one profile, and a
+  WebKit that cannot end its processes.
 - The first side finding: each `PageMediaCenter` still adds an
   interruption observer it never removes.
 - The leave still waits, without a limit, for each screen's dismissal, for

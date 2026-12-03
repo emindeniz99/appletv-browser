@@ -93,6 +93,12 @@ These are choices or platform limits, not planned work:
   tell from the scroll which word was searched for
   ([`find-on-page-shows-query`](bugs/2026-11-16-find-on-page-shows-query.md),
   closed on 2026-12-01 with the rest of it fixed).
+- WebKit's shader cache is one for the app: within a profile, a normal
+  tab's page can time what the profile's private tabs compiled while
+  WebKit's GPU process lives, and a WebKit without the process control
+  the leave uses keeps the cache until its GPU process ends. Across
+  profiles a switch ends the process and removes the cache
+  ([bug](bugs/2026-12-01-profile-switch-old-audio.md), "What is left").
 
 ## In progress
 

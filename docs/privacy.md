@@ -91,10 +91,16 @@ with a scheme load as they are.
 Now Playing: while a page's audio or video plays, Control Center, the
 iPhone remote and anyone with the TV's Control Center see what WebKit
 publishes for it: the document's title, or the page's own Media Session
-metadata and artwork. For a private tab WebKit publishes an empty title.
-The native player shows the tab's title, the site and the page's image
-("Private Tab" alone in a private tab). Nothing about it is stored
-([`engine.md`](engine.md#page-media)).
+metadata and artwork. For a private tab, and so for every Guest tab,
+WebKit publishes an empty title and no Media Session title, artist or
+artwork (its check for a non-persistent store; measured in the simulator
+on 2026-12-03 with a page that sets them). The native player shows the
+tab's title, the site and the page's image ("Private Tab" alone in a
+private tab). Nothing about it is stored
+([`engine.md`](engine.md#page-media)). When the tab closes, its profile
+locks or another profile opens, WebKit and AVKit take their item down
+within a second (measured the same day; `ClosedPagesTests` checks the
+switch and the lock).
 
 **Hide What's Playing from Other Devices** (Settings > Privacy, per
 profile, on by default for a profile with a PIN; owner, 2026-11-08: "while
@@ -414,7 +420,8 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile for good (Recently Deleted: after 30 days, or Delete Now); deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > Advanced; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
-| A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing; every launch empties `tmp/PDFs/` |
+| A PDF link's file, while its reader is up | a normal tab's in `tmp/PDFs/`, under a random name; a private tab's in memory only, its file removed once the download is checked ([`engine.md`](engine.md#pdfs)) | the reader closing, the tab going elsewhere or closing (a switch closes every tab: measured gone within a second, a download on its way included); every launch empties `tmp/PDFs/` |
+| What pages and WebKit's own drawing compiled for the GPU (WebGL programs, with their source) | WebKit's GPU process, in its memory and in `Library/Caches/com.apple.WebKit.GPU`, one for every profile, Guest and private tab | each profile switch, once the old profile's pages have closed and the process has ended (at most 5 s later); each launch; tvOS may empty Caches. Within a profile, normal and private tabs share it while the process lives |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | Save for Later: each page's address and title, when it was saved and when it was read, at most 500 | the profile's keep suite beside the bookmarks ([`storage.md`](storage.md#save-for-later)); in a backup's Bookmarks & Favorites and in iCloud with the bookmarks | Delete in Save for Later (the TV's list, the start page's shelf, the phone's Library), Remove from Save for Later in Share; deleting the profile for good. Clear History and Reset Everything keep it, as they keep bookmarks; Guest keeps none |
@@ -574,6 +581,13 @@ a kill and relaunch.
   close, so the next person hears nothing of them. Until 2026-12-01 a page
   played on after the switch, a private one included
   ([bug](bugs/2026-12-01-profile-switch-old-audio.md)).
+- The switch then ends WebKit's processes and removes the GPU process's
+  shader cache, which every profile shares, so the next person's pages
+  cannot time what the previous person's pages compiled. Before
+  2026-12-03 a WebGL program Guest compiled was over 30 times faster for the
+  next profile, and its source stayed on disk until tvOS emptied Caches
+  (the same bug, "What is left"). Now Playing holds nothing of the old
+  pages once the switch is done.
 - The diagnostics log names a profile by its place in the list ("Switched
   to profile 3", "Profile 2 locked after 1830 s away"), never by its name.
 - A profile with a PIN is covered in the app switcher whatever is on screen
@@ -592,7 +606,12 @@ a kill and relaunch.
   or the app ending, drops all of it; a launch never opens Guest again by
   itself. `ProfileTests.testGuestLeavesNothing` checks that a site's data
   from one Guest session is gone in the next and never reaches the default
-  profile.
+  profile. While Guest is open, two things of it are on disk: a PDF while
+  it downloads (`tmp/PDFs/`, read into memory once checked) and what
+  WebKit's GPU process compiles for its pages (above). Leaving Guest
+  removes both, and `ClosedPagesTests.testGuestLeavesNothingBehindAfterASwitch`
+  lists every file of the app's container Guest's session wrote and fails
+  on any but the device's and the next profile's.
 
 ## Profile PINs
 
@@ -763,6 +782,14 @@ private tab with the hand symbol and "Private · not saved", not a purple pill.
 - A PDF a private tab opens is on disk only while it downloads: once the
   download is checked, it lives in memory and its file in `tmp/PDFs/` is
   gone, before the reader opens ([`engine.md`](engine.md#pdfs)).
+- What a private tab's pages compile for the GPU (a WebGL program, with its
+  source) goes into WebKit's GPU process and its shader cache, which the
+  profile's normal tabs share while the process lives, in memory and in
+  `Library/Caches/com.apple.WebKit.GPU`. A normal tab's page can time
+  whether a program was compiled before. WebKit keeps no cache per store;
+  leaving the profile and the next launch remove it
+  ([Profiles and Guest](#profiles-and-guest)). A known limit
+  ([`ROADMAP.md`](ROADMAP.md#known-limits)).
 - All private tabs share one non-persistent WebKit store, so a sign-in
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a
