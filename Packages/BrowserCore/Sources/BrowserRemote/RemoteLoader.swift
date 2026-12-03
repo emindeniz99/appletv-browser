@@ -151,9 +151,10 @@ public enum LoaderProtocol {
     }
 
     /// The TV's answer to an accepted `proof`: the certificates the phone should pin from now on,
-    /// and `enrol` when the token was the code's.
-    public static func hello(certificates: [String], enrol: Bool) -> [String: any Sendable] {
-        var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates]
+    /// `enrol` when the token was the code's, and `mac`, the TV's own proof of the key
+    /// (`SecureAuth.helloMAC`), without which the loader opens nothing.
+    public static func hello(certificates: [String], enrol: Bool, mac: String) -> [String: any Sendable] {
+        var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates, "mac": mac]
         if enrol { hello["enrol"] = true }
         return hello
     }

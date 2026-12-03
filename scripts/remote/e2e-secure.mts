@@ -40,8 +40,8 @@
 // see each press land. Exit status 0 when every check passed.
 
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
@@ -57,6 +57,7 @@ import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { checkEditAddress } from './e2e-address.mts';
 import { pickLanguage } from '../../Packages/BrowserCore/Loader/src/language.ts';
+import { installFakeTV, type FakeTVScenario } from './fake-tv.mts';
 import { group } from './e2e-panel.mts';
 import { bundleID } from '../bundle-id.mts';
 import { cleanUp } from './e2e-secure-cleanup.mts';
@@ -295,8 +296,9 @@ class Page {
   private lines: string[] = [];
   private waiting: ((line: string) => void)[] = [];
 
-  constructor(url: string, standalone = false) {
-    this.child = spawn(wk, standalone ? [url, '--standalone'] : [url]);
+  /** `script`: a file of JavaScript that runs before the page's own (a fake TV). */
+  constructor(url: string, standalone = false, script?: string) {
+    this.child = spawn(wk, [url, ...(standalone ? ['--standalone'] : []), ...(script ? ['--script', script] : [])]);
     let buffer = '';
     this.child.stdout.on('data', (chunk: Buffer) => {
       buffer += chunk.toString();
@@ -310,8 +312,10 @@ class Page {
     });
   }
 
-  /** Runs the body of an async function in the page and returns its value. */
+  /** Runs the body of an async function in the page and returns its value. The body travels as
+   *  one line, so a `//` comment on a line of its own would end the script there: it is refused. */
   async run(js: string): Promise<any> {
+    if (/^\s*\/\/ /m.test(js)) throw new Error('page.run sends one line: a // comment ends the script there; use /* */');
     this.child.stdin.write(js.replace(/\n/g, ' ') + '\n');
     const line = this.lines.shift() ?? await new Promise<string>((resolve) => this.waiting.push(resolve));
     const answer = JSON.parse(line);
@@ -1382,13 +1386,62 @@ timing.section('delete the open profile');
   await findPort('127.0.0.1', 20000, token);
 }
 
+timing.section('a fake TV');
+// 7b. A host that holds a certificate the page pinned but not the pairing's key
+//     (docs/bugs/2026-12-03-loader-trusts-unproven-tv.md): the built loader in WebKit, with a fake TV
+//     (fake-tv.mts) in place of WebTransport before its script runs, and a pairing in its storage.
+//     The TV is not involved. A refusal shows as the loader ending the session on the "scan again"
+//     screen, a take as its asking for the panel; each check waits for one or the other.
+{
+  const hash = (label: string) => b64url(new Uint8Array(createHash('sha256').update(label).digest()));
+  const [inUse, next, fakeA, fakeB] = ['in use', 'next', 'fake', 'fake next'].map(hash);
+  const credential = b64url(new Uint8Array(randomBytes(32)));
+  const now = Date.now();
+  const stored = { 'tv.local:47801': { host: 'tv.local', web: 47801, port: 47801, certs: [inUse, next], provenAt: now - 3_600_000,
+    certsAt: now - 3_600_000, secret: credential, enrolled: true, used: now } };
+  const settled = "window.__fakeTV && (__fakeTV.closedByLoader || __fakeTV.sent.includes('bundle') || __fakeTV.sent.includes('enrol'))";
+  const play = async (name: string, scenario: FakeTVScenario) => {
+    const script = join(work, `fake-tv-${name}.js`);
+    writeFileSync(script, `(${installFakeTV.toString()})(${JSON.stringify({ stored, ...scenario })});`);
+    const page = new Page(`${loaderOrigin}/`, false, script);
+    const took = await page.until(settled, 10000);
+    const seen = await page.run(`const p = JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}')['tv.local:47801'] || {};
+      return { sent: __fakeTV.sent, closedByLoader: __fakeTV.closedByLoader, secret: p.secret, certs: p.certs,
+        provenAt: p.provenAt, scan: /match the TV's certificate/.test((document.getElementById('boot') || {}).textContent || '') };`)
+      .catch((error) => ({ error: String(error) }));
+    page.close();
+    return { took, ...seen } as { took: number | null; sent: string[]; closedByLoader: boolean; secret: string; certs: string[];
+      provenAt: number; scan: boolean; error?: string };
+  };
+  const refused = (got: Awaited<ReturnType<typeof play>>) => got.took !== null && got.closedByLoader && got.scan
+    && JSON.stringify(got.sent) === '["auth","proof"]' && got.secret === credential
+    && JSON.stringify(got.certs) === JSON.stringify([inUse, next]) && got.provenAt === stored['tv.local:47801'].provenAt;
+  const detail = (got: Awaited<ReturnType<typeof play>>) => got.error ?? `sent ${JSON.stringify(got.sent)}, closed by the loader `
+    + `${got.closedByLoader}, scan screen ${got.scan}, credential kept ${got.secret === credential}, hashes ${JSON.stringify(got.certs)}`;
+  const control = await play('proven', { secret: credential, afterProof: [{ hello: { mac: 'valid', certs: [inUse, next] } }] });
+  check('a positive control: the built loader opens a session with a TV that proves the key, and asks for the panel',
+    control.took !== null && control.sent.includes('bundle') && control.secret === credential, detail(control));
+  const noProof = await play('no-proof', { afterProof: [{ hello: { mac: 'none', certs: [fakeA, fakeB] } }] });
+  check('a hello without the TV\'s proof opens nothing: the loader ends the session, keeps the pairing and its hashes, and asks for a scan',
+    refused(noProof), detail(noProof));
+  const wrongProof = await play('wrong-proof', { afterProof: [{ hello: { mac: 'wrong', certs: [fakeA, fakeB] } }] });
+  check('a hello whose proof another secret made is refused the same way', refused(wrongProof), detail(wrongProof));
+  const enrolled = await play('enrolled', {
+    afterProof: [{ hello: { mac: 'none', certs: [fakeA, fakeB], enrol: true } }],
+    afterEnrol: [{ send: { t: 'enrolled', secret: b64url(new Uint8Array(randomBytes(32))) } }],
+  });
+  check('a fake TV that asks a paired phone to enrol gets no enrolment, and its credential replaces nothing',
+    refused(enrolled) && !enrolled.sent.includes('enrol'), detail(enrolled));
+}
+
 timing.section('refusals: the token alone');
 // 8. The secure transport wants a proof made with the secret, not the token (S5,
 //    docs/design/2026-11-16-loader-transport-security.md). The test phone's token is what its Home
 //    WebSocket shows in the clear (the watcher sends it as a protocol name). Last, so the two failed
 //    pairings it counts cannot lock out a later check. A page at the loader's origin runs its own
-//    WebTransport client: with the right proof it gets a hello (so the client works), with only the
-//    token no session. Then the loader, from a link that pins a hash that is not the TV's, gets 4409.
+//    WebTransport client: with the right proof it gets a hello that proves the key back (so the
+//    client works, and the TV proves itself), with only the token no session. Then the loader, from
+//    a link that pins a hash that is not the TV's, gets 4409.
 {
   const probe = (wrongMac: boolean) => `
     const b = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
@@ -1408,6 +1461,9 @@ timing.section('refusals: the token alone');
     const reader = stream.readable.getReader();
     let buffer = new Uint8Array();
     const seen = [];
+    const nonce = crypto.getRandomValues(new Uint8Array(32));
+    let challenge = null;
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(await crypto.subtle.digest('SHA-512', join(enc.encode('tvremote/v2/auth'), secret))).slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
       const { value, done } = await Promise.race([reader.read().catch((e) => { seen.push('read error ' + (e && (e.message || e.name))); return { done: true }; }), new Promise((r) => setTimeout(() => r({ done: true }), Math.max(0, deadline - Date.now())))]);
@@ -1420,11 +1476,18 @@ timing.section('refusals: the token alone');
         buffer = buffer.slice(4 + n);
         seen.push(m.t === 'close' ? 'close ' + m.code : m.t);
         if (m.t === 'challenge') {
-          const key = await crypto.subtle.importKey('raw', new Uint8Array(await crypto.subtle.digest('SHA-512', join(enc.encode('tvremote/v2/auth'), secret))).slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-          const mac = ${wrongMac} ? token : u(new Uint8Array(await crypto.subtle.sign('HMAC', key, join(enc.encode('tvremote/v2/proof\\n'), b(m.ch), enc.encode(certs.join(','))))));
-          await writer.write(frame({ t: 'proof', certs, mac }));
+          challenge = b(m.ch);
+          const mac = ${wrongMac} ? token : u(new Uint8Array(await crypto.subtle.sign('HMAC', key, join(enc.encode('tvremote/v2/proof\\n'), challenge, enc.encode(certs.join(','))))));
+          await writer.write(frame({ t: 'proof', certs, mac, nonce: u(nonce) }));
         }
-        if (m.t === 'hello') { try { wt.close(); } catch {} return seen; }
+        if (m.t === 'hello') {
+          /* The TV's proof of the key: its MAC over the challenge, this nonce and the hashes it names. */
+          const proven = typeof m.mac === 'string' && Array.isArray(m.certs) && await crypto.subtle.verify('HMAC', key, b(m.mac),
+            join(enc.encode('tvremote/v2/hello\\n'), challenge, nonce, enc.encode(m.certs.join(','))));
+          seen.push(proven ? 'proven' : 'not proven');
+          try { wt.close(); } catch {}
+          return seen;
+        }
       }
     }
     const closed = await Promise.race([wt.closed.then((info) => info.closeCode ?? 0, (e) => 'rejected ' + (e && (e.message || e.name)) + ' ' + (e && e.streamErrorCode)), new Promise((r) => setTimeout(() => r(-2), 3000))]);
@@ -1438,8 +1501,8 @@ timing.section('refusals: the token alone');
   const page = new Page(`${loaderOrigin}/`);
   await page.until("document.getElementById('boot')");
   const right = await page.run(probe(false)).catch(String);
-  check('the secure transport opens for a proof made with the secret (the probe works)',
-    JSON.stringify(right) === '["challenge","hello"]', JSON.stringify(right));
+  check('the secure transport opens for a proof made with the secret (the probe works), and the TV\'s hello proves the key back',
+    JSON.stringify(right) === '["challenge","hello","proven"]', JSON.stringify(right));
   let mark = tvLog().length;
   const tokenOnly = await page.run(probe(true)).catch(String);
   // The refusal's code must reach the page on the stream: with the FIN sent alongside it, WebKit

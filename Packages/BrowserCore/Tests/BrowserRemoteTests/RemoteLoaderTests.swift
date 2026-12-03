@@ -104,9 +104,10 @@ import Testing
             let answer = LoaderProtocol.bundle(panel, request: request, tables: tables)
             #expect(answer["lang"] as? String == "en" && answer["strings"] as? String == tables["en"], "\(request)")
         }
-        let hello = LoaderProtocol.hello(certificates: ["A", "B"], enrol: false)
+        let hello = LoaderProtocol.hello(certificates: ["A", "B"], enrol: false, mac: "M")
         #expect(hello["certs"] as? [String] == ["A", "B"] && hello["v"] as? Int == 2 && hello["enrol"] == nil)
-        #expect(LoaderProtocol.hello(certificates: [], enrol: true)["enrol"] as? Bool == true)
+        #expect(hello["mac"] as? String == "M", "the TV's proof travels in its hello")
+        #expect(LoaderProtocol.hello(certificates: [], enrol: true, mac: "M")["enrol"] as? Bool == true)
         let credential = RemotePairing(secret: secret)!
         #expect(LoaderProtocol.enrolled(credential)["secret"] as? String == Base64URL.encode(secret))
         #expect(LoaderProtocol.certificates(["B", "C"])["t"] as? String == "certs")
@@ -149,7 +150,20 @@ import Testing
         let rules = try Self.read("Loader/src/pairing.ts")
         // The proof (SecureAuth): the challenge the TV sends, the message the loader answers with,
         // over exactly the hashes it pinned, under the key and label the TV uses.
-        #expect(source.contains("message.t === 'challenge'") && source.contains("t: 'proof', certs: pinned, mac"))
+        #expect(
+            source.contains("message.t === 'challenge'")
+                && source.contains("t: 'proof', certs: pinned, mac, nonce: base64url(nonce)"))
+        // The TV's proof (SecureAuth.helloMAC) is checked before the session opens, and before the
+        // loader reads anything but a challenge, a hello or a refusal (PRE_PROOF).
+        let link = try #require(source.range(of: "function secureLink("))
+        let linkBody = source[link.lowerBound...]
+        let gate = try #require(linkBody.range(of: "if (!isOpen && !PRE_PROOF.has(String(message.t))) continue;"))
+        let verified = try #require(linkBody.range(of: "isTVProof(secret, challenge, nonce, named, message.mac)"))
+        let opens = try #require(linkBody.range(of: "isOpen = true;"))
+        #expect(gate.lowerBound < verified.lowerBound && verified.lowerBound < opens.lowerBound)
+        #expect(
+            rules.contains("utf8('tvremote/v2/hello\\n')") && SecureAuth.helloLabel == Array("tvremote/v2/hello\n".utf8)
+        )
         #expect(rules.contains("utf8('tvremote/v2/auth')") && rules.contains("utf8('tvremote/v2/proof\\n')"))
         #expect(SecureAuth.label == Array("tvremote/v2/proof\n".utf8))
         #expect(LoaderProtocol.challenge([1])["t"] as? String == "challenge")

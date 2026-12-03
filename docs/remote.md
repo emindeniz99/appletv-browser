@@ -421,13 +421,14 @@ It always runs the same steps:
    names only a TV on the local network: `a` must be a `.local` name or an
    IPv4 address in 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10 or
    127/8 (`onLocalNetwork` in `Loader/src/pairing.ts`); any other link is
-   ignored. A link to a TV the page already holds keeps that TV's
-   credential, and while the TV confirmed its certificate hashes less than
-   ten days ago (the longest a confirmed pair stays in use) it may only
-   narrow them, never add one (`fromLink`). A link to a TV on another
-   address while the page holds one asks first: "Pair with another TV?",
-   with the address, and Cancel goes back to the last TV used. The first
-   pairing on a phone does not ask.
+   ignored. A link to a TV the page already holds, on any port, keeps that
+   TV's credential (`heldFor`). While a TV that proved the key sent its
+   certificate hashes less than ten days ago (the longest a confirmed pair
+   stays in use) the link changes none of them; older ones take the link's,
+   at most four (`fromLink`). A link to a TV on another address while the
+   page holds one asks first: "Pair with another TV?", with the address, and
+   Cancel goes back to the last TV used. The first pairing on a phone does
+   not ask.
 2. Connect. A page whose address is the TV's own (`a` and `w`) uses the
    TV's WebSocket with `nacl.js`, which it fetches from the TV and runs as
    a `blob:` script, and shows "Not protected against others on this
@@ -470,8 +471,12 @@ with an `onchange` the panel sets; null on the Home Screen copy) and
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
 forgets the pairing on 4401, and on 4403, 4410 and 4429, each with its own
-message. On 4409 (a pinned hash that is not the TV's) it keeps the pairing
-and asks for a new scan.
+message. On 4409 (a pinned hash that is not the TV's, or a hello without
+the TV's proof) it keeps the pairing and asks for a new scan. On the secure
+transport these come before the TV can prove anything, so a paired page
+keeps its pairing on 4403, 4410 and 4429, which answer a code and never a
+credential, and on 4401 tries the code it kept from a scan only when a TV
+that proved the key sent its hashes in the last ten days.
 
 ### Protocol v2
 
@@ -703,35 +708,47 @@ CONNECT only if:
 - the address is within the request limit and not locked out.
 
 The session's first bidirectional stream carries the messages: a 4-byte
-big-endian length, then a JSON object. Authentication takes three
-messages, all within 10 s (`SecureAuth`; [design
-note](design/2026-11-16-loader-transport-security.md), S5):
+big-endian length, then a JSON object. Authentication takes four
+messages, the first three within 10 s (`SecureAuth`; [design
+note](design/2026-11-16-loader-transport-security.md), S5 and M2):
 
 1. The phone: `{"t":"auth","v":2,"token":<token>}`. The token only names
    the secret: Home mode sends it in the clear, so it opens nothing here.
 2. The TV, for a token it knows: `{"t":"challenge","ch":<32 random
    bytes>}`, one per session.
-3. The phone: `{"t":"proof","certs":[the hashes it pinned],"mac"}`, the
-   MAC being HMAC-SHA-256 under the proof key over `tvremote/v2/proof`, a
-   newline, the challenge and the hashes joined by commas.
+3. The phone: `{"t":"proof","certs":[the hashes it pinned],"mac","nonce"}`,
+   the MAC being HMAC-SHA-256 under the proof key over `tvremote/v2/proof`,
+   a newline, the challenge and the hashes joined by commas, and the nonce
+   32 random bytes for this session.
+4. The TV: `{"t":"hello","v":2,"certs":[in use, next],"mac"}`, with
+   `"enrol": true` for a code's. Its MAC is HMAC-SHA-256 under the same
+   proof key over `tvremote/v2/hello`, a newline, the challenge, the
+   phone's nonce and the hashes it names joined by commas.
 
 The TV accepts the proof once. A wrong one, someone holding only the
 token, counts as a failed pairing and ends with 4401. A right one over a
 hash that is not one of the TV's certificates (in use, next, or one of the
-last eight it retired) means the phone's TLS may have ended at someone
-else, who relays the TV's challenge: a failed pairing, closed with 4409,
-and the loader keeps its pairing and asks for a new scan. A token the TV
+last eight it retired), or over more than four, means the phone's TLS may
+have ended at someone else, who relays the TV's challenge: a failed
+pairing, closed with 4409, and the loader keeps its pairing and asks for a
+new scan. A token the TV
 does not know, or a v1 `auth`, counts as a failed pairing at step 1; the TV
 answers `{"t":"close","code":4401}`, and half a second later ends the
 stream and closes the session (WebKit drops unread stream bytes when a
 session closes, and dropped the message when the stream's end came with
 it after an earlier message), and the loader forgets the pairing. A used code ends the
-same way with 4410, and a refused enrolment with 4429. After an accepted
-proof the TV answers `{"t":"hello","v":2,"certs":[in use, next]}`, with
-`"enrol": true` for a code's, and the loader stores those hashes and when
-it got them. After that the messages are
-the commands and the state below, with no `ch` or `n`: TLS already ties
-them to this session. `{"t":"certs"}` announces a new next certificate.
+same way with 4410, and a refused enrolment with 4429.
+
+The loader opens the session only when the hello's MAC checks out: a
+certificate it pinned proves the TV only while the pin came from the TV,
+and a link can name any. Without the proof it ends the session as for
+4409. Until then it reads only the challenge, the hello and a refusal
+([design note](design/2026-11-16-loader-transport-security.md#what-the-loader-reads-before-the-tv-proves-itself),
+`PRE_PROOF` in `Loader/src/pairing.ts`). It then stores the hello's hashes
+with the time (`provenAt`). After that the messages are the commands and
+the state below, with no `ch` or `n`: TLS already ties them to this
+session. `{"t":"certs"}` announces a new next certificate, and the loader
+stores it as the hello's.
 
 Limits: 4 QUIC connections, one session each, 4 secure phones; 32 open
 streams, 4 KB control frames, 8 KB header frames and 8 KB of decoded
@@ -2142,9 +2159,10 @@ on and the app is in front.
 **Shared** (the public loader over WebTransport) is safe against anyone on
 the network: the phone accepts only the certificate whose hash the code
 carried, so a man in the middle cannot finish the TLS handshake, the
-loader's code comes from an HTTPS origin the network cannot change, and a
+loader's code comes from an HTTPS origin the network cannot change, a
 session opens only with a proof made with the secret over the pinned
-hashes. It trusts the host of the public loader, whoever can change the
+hashes, and the phone opens it only when the TV proves the same secret
+back. It trusts the host of the public loader, whoever can change the
 repository's copy of it, and every page on the loader's origin: any of
 them could read the secrets. The service worker keeps a copy, so a change
 reaches a phone on its next visit after it, not later. The design note
@@ -2163,7 +2181,8 @@ otherwise.
 | A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403), and so does a WebTransport session from any origin but the public loader's; `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
 | A man in the middle (Shared) | The phone pins the TV's certificate by hash: a wrong one fails the handshake, and the TV never sees a request (`e2e-secure.mts`). The certificate's hash is not a secret, and neither is the token on its own. |
 | The token, seen on a Home-mode WebSocket | It names the phone's secret and opens nothing: the secure transport wants a proof made with the secret for a fresh challenge (`SecureAuth`; 4401), and on the WebSocket nothing opens without the key. |
-| A crafted link to the public loader (an attacker's address and certificate hash) | The address must be on the local network, so a host on the internet is refused. A link to another TV than the one the page uses asks first. A link to a known TV cannot add a hash while the TV's are fresh. A fake TV that answers gets a proof naming its own certificate, which the real TV refuses (4409), and its panel does not run: only the panel the loader was built with does. It can still show a page that looks like a TV to a phone that opens its link and agrees to pair. |
+| A crafted link to the public loader (an attacker's address and certificate hash) | The address must be on the local network, so a host on the internet is refused. A link to another TV than the one the page uses asks first; a link to the held TV's address on another port is that TV and keeps its credential. While a TV that proved the key sent the hashes in the last ten days, a link changes none of them; older ones take at most four from the link. A fake TV that answers gets a proof naming its own certificate, which the real TV refuses (4409), and its panel does not run: only the panel the loader was built with does. |
+| A fake TV: a host that holds a certificate the page pinned, from a link, but not the pairing's secret | Its hello cannot carry the TV's proof, so the loader opens nothing, stores none of its hashes and ends the session asking for a scan; before the proof it reads nothing else ([design note](design/2026-11-16-loader-transport-security.md#what-the-loader-reads-before-the-tv-proves-itself)). A paired page never enrols again, nor takes a credential it did not ask for. What is left: its refusal (4401, before any proof is possible) makes a page whose hashes came from a link forget the pairing, without trying the link's code; and a page that holds nothing pairs with whoever wrote the link it opens, as any first pairing does. Both need the owner to open the attacker's link. (`loader-fake-tv.test.mts`, `e2e-secure.mts`) |
 | DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its own `.local` names with the server's port (421 otherwise). Case and a final dot after the name are ignored; another `.local` name, a name that only ends with ours and a public name are refused. Accepting our own `.local` name keeps the protection: a page on the internet cannot make a phone send that Host to us, because it would have to answer for the name in mDNS on this LAN, which is the active LAN attacker already accepted below. |
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
 | Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated (secretbox on the WebSocket, TLS on the secure transport). Message sizes and timing are visible; the loader and the panel are the same for every TV anyway. |
