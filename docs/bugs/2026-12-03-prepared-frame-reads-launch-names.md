@@ -59,7 +59,10 @@ Ten lines of script, with no click.
   every site in a launch, and takes the handler of a script that goes in
   at document start, which [`privacy.md`](../privacy.md) calls out of a
   page's reach. The page-value helper's event name (`:55`) can be read the
-  same way.
+  same way. The `<id>` is the script's install id, a UUID kept in the
+  profile's records, the same in every launch and on every Apple TV a
+  backup or iCloud brings the script to (found by the fix, 2026-12-03), so
+  that part of the name lasts longer than the launch.
 
 ## How it was checked
 
@@ -91,22 +94,137 @@ What was ruled out: `window.open` gives a page no such window
 page can reach holds the channel in its source, and `caller` leads nowhere
 from the page's code.
 
-## Suggested fix
+## Reproduced in tvOS and in the app
 
-Two parts.
+[`research/2026-12-03-prepared-frame-fix`](../research/2026-12-03-prepared-frame-fix/TVProbe.swift)
+is the same probe as a one-file tvOS app, run in the tvOS 27.2 simulator
+([`results.log`](../research/2026-12-03-prepared-frame-fix/results.log)).
+tvOS's WebKit behaves as the Mac's: the prepared frame had no shim at once,
+kept the page's mark through the load, and the page read the channel and
+the handler's name; the client world took the page's own tell. The control
+frame and the blank-first frame gave the page nothing.
 
-1. Make the names worthless to compare (small to medium). A new channel
-   for each main-frame navigation, in the shim, the bridge and
-   `mediaState` together; the web view already replaces its page scripts
-   at each navigation. The userscript token and the page-value event the
-   same way, per web view at least.
-2. Keep a prepared window from undermining the page-world scripts
-   (medium). Measure whether the app can turn on WebKit's
-   `ShouldInjectUserScriptsInInitialEmptyDocument`. With it the shim runs
-   in the first empty document, before any page script reaches the window,
-   and its second run in the kept window must skip. Without it, a session
-   tell cannot count as the user's press for Autoplay.
+Three UI tests reproduce it in the app (commit `f9d2a56d`), and all three
+failed on main in the tvOS 27.2 simulator on 2026-12-03:
 
-With the fix: `/browser-names` gets a frame prepared before its first
-load, and `PageIsolationTests` fails when the page reads an event type or a
-handler name there.
+- `PageIsolationTests.testAPreparedFrameLinksNothingAndFakesNoPress`
+  opens `/browser-names?prepared=1` ([`test-pages.md`](../test-pages.md),
+  row 12j). The page read the channel (`marked=1`, one channel, `forged=8`)
+  and the two tells it sent 250 ms apart raised the toolbar on the first
+  step.
+- `PageIsolationTests.testAPreparedFrameGetsNoLaunchNameOfAUserscript`
+  installs WB Frame Hook Sample, a page-world userscript that runs from
+  document start in frames, and opens `/userscripts/frames` (row 20f). In
+  the prepared frame the page read `__wbUS_<launch token>_<install id>`
+  and, through `caller`, the script's secret and its hook's name
+  (`hook=2`). The script still got its answer (`answered=1`).
+- `PageIsolationTests.testTwoSitesFindNoNameOfAPageWorldScript`, with
+  `/userscripts/hooks` now walking `caller`, failed in a window the page
+  did not prepare: see
+  [`userscript-wrapper-source-through-caller`](2026-12-03-userscript-wrapper-source-through-caller.md),
+  which the sweep below found.
+
+## The ways compared
+
+What must keep working: a page's full-screen requests reach the native
+player, from frames too; Play Video and the hand-back; the page believes
+its video is full screen while the native player shows it; a Play/Pause
+press over a page with its own media session handlers still runs them,
+reaches the app, and two raise the toolbar; Autoplay > Block lets a pressed
+page play; userscripts among the page's scripts keep their GM functions.
+
+| Way | Closes | Leaves | Cost and risk | Checked |
+| --- | --- | --- | --- | --- |
+| (a) WebKit gives the first empty document the user scripts (`ShouldInjectUserScriptsInInitialEmptyDocument`), and the second run in the kept window skips | the prepared window, for every page-world script | nothing, if it could be had | Not reachable. It is a WebCore setting only (`Source/WebCore/page/Settings.yaml`, default off); `UnifiedWebPreferences.yaml` has no such key, so no `WKPreferences` key, public or private, sets it. tvOS 27.2's `_features`, `_experimentalFeatures` and `_internalDebugFeatures` (552, 203 and 136 keys) name nothing of the kind. Even so, every user script would run twice in every frame with a `src`, and the client world's scripts, whose guards are names on `window`, could skip their second run and keep their listeners on the empty document (not measured: the setting cannot be had) | WebKit's source on GitHub (2026-12-03); the probe's `features` lines |
+| (b) A channel for each main-frame navigation; the userscript handlers' names and the page-value event too, the handler's name keyed so it holds no install id | linking: what a page reads names that one load | the page still reads that load's names, and with the channel could send the media session chain's tell | WebKit gets the base scripts again (about 200 KB, most of it the cookie banner script) at each navigation that leaves the document, where before it got them only when the page's add-on scripts changed; a page-world userscript gets a new handler at each navigation | UI tests |
+| (c) A media session tell from the page's world does not count as the user's press | the forged press | the linking | The app cannot see the press itself: on the TV tvOS gives it to WebKit's player as a MediaRemote command ([`MediaDoublePress`](../../Packages/BrowserCore/Sources/BrowserCore/MediaDoublePress.swift)), so there is no record of the app's own to check the tell against. Dropping the tell from pages with their own handlers breaks the double press and Autoplay > Block there, which design C of [`held-play-pause-missed`](2026-11-08-held-play-pause-missed.md) fixed | reading |
+| (d) The shim refuses to run, or runs without the channel, in a window that is not pristine | the prepared window for the shim | | Not possible. Everything the shim could test (a mark, `toString`, a built-in's identity, `performance`) is a property the page replaced first. The client world shares only the DOM, and sees nothing of the reuse that the page cannot also forge | reading |
+| (e) **The browser's world keeps WebKit's own media session handlers; the shim only keeps the page's and runs them when that world asks (chosen, with (b))** | the forged press: a press reaches the app only through a function of the browser's world that WebKit called | (b)'s part | The page's handler runs a microtask later, still inside WebKit's call. Run at once from the shim's listener it read the channel from `window.event.type`; after a microtask `window.event` was gone (the probe's `event` line) | package tests, UI tests, probe |
+
+(e) is (c) done another way: it keeps the press, and takes from the page's
+world the one tell the app took for the user's act. The other tells (a
+video's or element's full-screen request, the question whether a video
+shows in the native player, a page setting or removing its own handler)
+each stand for a call the page can make anyway, so a page that sends them
+itself gains nothing. (b) and (e) together close the class for the shim.
+
+**Choice:** (b) and (e). **Runner-up:** (b) with (c) as written, the tell
+no longer counted. It is a smaller change, but the toolbar's double press
+and Autoplay > Block's press stop working on every site that sets its own
+media session handlers, YouTube among them.
+
+What other engines do: WebKit's own web extensions inject their content
+scripts as the same user scripts, so they miss the first empty document
+too (`LocalFrame::injectUserScripts` returns before it unless the WebCore
+setting is on); older copies of the legacy `WebView` turn the setting on
+(`WebView.mm`). No other browser was measured. The way out here is to keep
+secrets and acts out of the page's world, as the 2026-12-01 fix did for the
+bridge.
+
+## Fixed
+
+- **Page-world names per navigation** (`PageWorldNames`): the web view
+  makes new names whenever the main frame leaves the document
+  (`BrowserWebView.willLoadPage`; a fragment step keeps them,
+  `PageWorldNames.staysInDocument`) and gives WebKit its base scripts
+  again with them (`applyPageScripts`). The channel of the shim, the
+  bridge and `mediaState`, the userscript handlers' token and the
+  page-value event come from there. A handler's name is the token and an
+  HMAC of the token and the script's id under a key that never leaves the
+  app (`UserscriptRuntime.handlerName`), so it holds no install id; the
+  app finds the script by working the HMAC out again
+  (`UserscriptRuntime.scriptID(ofHandler:)`). A WebKit that cannot replace
+  user scripts keeps the names the web view was made with.
+- **No press from the page's world** (`PageFunctions.mediaSessionChain`,
+  `PageScripts.mediaState`): the browser's `play` and `pause` handlers stay
+  in WebKit's slot. A page's own handler is kept in the page's world, which
+  tells the browser's world that the page has one ('session.set.',
+  'session.unset.'). On a press WebKit calls the browser's handler, which
+  tells the app and either plays or pauses as before or asks the shim to
+  run the page's handler ('session.run.'), after a microtask. The shim
+  keeps the chain out where no client world runs the browser's handlers.
+- Measured with the fix: see the commit and below.
+
+## The class swept
+
+Every script the app puts into a page's own world, and what it takes at
+document start or keeps longer than one document:
+
+| Script | Built-ins taken at document start | Kept beyond one document | Now |
+| --- | --- | --- | --- |
+| Video shim, every frame | `Reflect.apply`, `dispatchEvent`, `addEventListener`, `Event` and its `stopImmediatePropagation`, `queueMicrotask` | the channel (per launch) | per navigation; no tell is a press |
+| Userscript binding (page world, document start) | the `messageHandlers` getter, through `window.webkit` | handler name: launch token and install id | per navigation, keyed HMAC |
+| Userscript wrapper and runtime (page world) | many, in its strict core | the secret and the hook's name, per launch, in the wrapper's source | still per launch, but no page function is called from sloppy code that holds them: the address check is strict ([bug](2026-12-03-userscript-wrapper-source-through-caller.md)) |
+| Page-value helper (page world, document start, strict) | `addEventListener`, `dispatchEvent`, `CustomEvent`, `JSON` and more | its event (per launch) | per navigation |
+| Block lists' scriptlets | the scriptlets' own | nothing of the browser's | main frame only, which no page prepares; listed |
+| An extension's `world: "MAIN"` script | the extension's own | nothing of the browser's | listed |
+| Evaluations in the page's world (icons, manifest, share picture, user agent, cookie banner snippets, `GM_addElement`, userscript answers) | none: they run after the page's scripts | a userscript answer names the hook and the secret | the answer calls the hook directly and hands the secret to no function of the page's; listed |
+| The extensions' handler names (`ExtensionLibrary.launchToken`) | | per launch | in each extension's own world only, never the page's; listed |
+
+`scripts/lint/page-world.py` (`mise run lint`, `lint:page-world`) keeps
+it so: every place that puts a script into the page's world must be in
+`scripts/lint/page-world.allow` with the test that tries it in a prepared
+frame (which must exist) or the reason no page can prepare its window, and
+a random value kept in a property or a `static` fails unless it is listed
+with the reason it never reaches a page's world.
+
+## What is left
+
+- **A page-world userscript's handler**, in a frame the page prepared: the
+  page reads that load's handler name and can take the handler, as it
+  already could from a script that goes in at document end. It can then use
+  the script's page-safe grants (its values, menu commands and notices, tab
+  objects, a tab after a click); with Run Among the Page's Scripts on,
+  every grant, as the switch's warning says. [`privacy.md`](../privacy.md)
+  no longer says a script that goes in at document start is out of reach.
+- **The shim's channel**, in a frame the page prepared: the page reads it
+  for that load and can send the shim's other tells, each no more than a
+  call it can make anyway.
+- **On a WebKit without content worlds** the bridge runs in the page's
+  world with its handler there, as before 2026-12-01, and no client world
+  runs the browser's media session handlers, so the shim leaves the page's
+  own as they are.
+- What
+  [`video-bridge-names-identify-browser`](2026-11-21-video-bridge-names-identify-browser.md)
+  leaves is unchanged: the shim's functions show their source.
+- The TV: [`device-checklist.md`](../device-checklist.md), item 26.
