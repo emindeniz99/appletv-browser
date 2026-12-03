@@ -312,8 +312,10 @@ class Page {
     });
   }
 
-  /** Runs the body of an async function in the page and returns its value. */
+  /** Runs the body of an async function in the page and returns its value. The body travels as
+   *  one line, so a `//` comment on a line of its own would end the script there: it is refused. */
   async run(js: string): Promise<any> {
+    if (/^\s*\/\/ /m.test(js)) throw new Error('page.run sends one line: a // comment ends the script there; use /* */');
     this.child.stdin.write(js.replace(/\n/g, ' ') + '\n');
     const line = this.lines.shift() ?? await new Promise<string>((resolve) => this.waiting.push(resolve));
     const answer = JSON.parse(line);
@@ -1479,7 +1481,7 @@ timing.section('refusals: the token alone');
           await writer.write(frame({ t: 'proof', certs, mac, nonce: u(nonce) }));
         }
         if (m.t === 'hello') {
-          // The TV's proof of the key: its MAC over the challenge, this nonce and the hashes it names.
+          /* The TV's proof of the key: its MAC over the challenge, this nonce and the hashes it names. */
           const proven = typeof m.mac === 'string' && Array.isArray(m.certs) && await crypto.subtle.verify('HMAC', key, b(m.mac),
             join(enc.encode('tvremote/v2/hello\\n'), challenge, nonce, enc.encode(m.certs.join(','))));
           seen.push(proven ? 'proven' : 'not proven');
