@@ -2,12 +2,14 @@
 // languages/<lang>.ts (with the app's own terms: "Bu Site", "Özel sekme", "Telefon Kumandası"),
 // which scripts/l10n/l10n.py merge writes (docs/localization.md). Each must have every key of `en`
 // (the type says so), and PanelStringsTests checks that each of This Site's settings and the word
-// values the TV sends are here. The phone's language picks the table. A count's forms sit on one
-// line, `key: { one: '{0} page', other: '{0} pages' },`: l10n.py and PanelStringsTests read the
-// table a line at a time, and `t` picks the form for the number.
+// values the TV sends are here. A count's forms sit on one line,
+// `key: { one: '{0} page', other: '{0} pages' },`: l10n.py and PanelStringsTests read the table a
+// line at a time, and `t` picks the form for the number.
+//
+// The panel holds none of the tables, English's included. scripts/remote/loader.mts writes each to
+// its own file, the TV sends a phone the panel with its language's table only, and the loader hands
+// it over as `tvRemote.strings` once it has checked it (docs/remote.md, The loader).
 
-import { pickLanguage } from '../../Loader/src/language';
-import translations from './languages';
 import { formFor, type Text } from './plural';
 
 const en = {
@@ -733,22 +735,29 @@ const en = {
 
 export type Key = keyof typeof en;
 export type { Text };
+/** English's table, for scripts/remote/loader.mts, which writes it to a file of its own. Nothing
+ *  in the panel reads it, so the panel's bundle leaves it out. */
+export { en };
 
-
-const tables: Record<string, Record<Key, Text>> = { en, ...translations };
-/** The phone's language among the tables' (`pickLanguage`, shared with the loader). */
-export const lang = pickLanguage(navigator.language || 'en', Object.keys(tables));
-const table: Record<Key, Text> = tables[lang] ?? en;
+/** The table the loader took from the bundle: the phone's language (`pickLanguage` over the
+ *  languages it pinned) and its strings. Read through `globalThis`, so the build can import `en`
+ *  from this file where there is no page. */
+const given = (globalThis as { tvRemote?: { strings?: { lang: string; table: Partial<Record<Key, Text>> } } })
+  .tvRemote?.strings;
+/** The phone's language, as the loader picked it. */
+export const lang = given?.lang ?? 'en';
+const table: Partial<Record<Key, Text>> = given?.table ?? {};
 const plural = new Intl.PluralRules(lang);
 
 /** The string for `key` in the phone's language; `{0}` takes `arg`. A count's forms take the one
- *  its number needs ("1 page", "3 pages"; Russian "3 страницы", "5 страниц"). */
+ *  its number needs ("1 page", "3 pages"; Russian "3 страницы", "5 страниц"). Every table has every
+ *  key (lint:strings), so the key itself shows only if the loader handed over none. */
 export function t(key: Key, arg?: string | number): string {
-  const text = formFor(table[key] ?? en[key] ?? key, Number(arg), plural);
+  const text = formFor(table[key] ?? key, Number(arg), plural);
   return arg === undefined ? text : text.replace('{0}', String(arg));
 }
 
 /** A key that comes from the TV (a notice code, a setting or one of its values), if the panel has it. */
 export function known(key: string): key is Key {
-  return Object.hasOwn(en, key);
+  return Object.hasOwn(table, key);
 }

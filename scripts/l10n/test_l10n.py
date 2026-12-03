@@ -200,6 +200,11 @@ ENGLISH_LOADER = "const EN = {\n  approve: 'Check that the TV shows %s.',\n};\n"
 PROJECT = "\t\t\tknownRegions = (\n\t\t\t\tBase,\n\t\t\t\ten,\n\t\t\t\ttr,\n\t\t\t);\n"
 
 
+def page_words(lang, skip_ad, dot):
+    return json.dumps({"language": lang, "skipAd": skip_ad, "spokenDot": dot,
+                       "sources": {"skipAd": "a player's strings", "spokenDot": "none: no source"}})
+
+
 class RepositoryTests(unittest.TestCase):
     """A small repository with every place a string lives, in English and Turkish."""
 
@@ -224,6 +229,8 @@ class RepositoryTests(unittest.TestCase):
                                                          "lines": {"one": "{0} satır", "other": "{0} satır"}}))
         self.write(l10n.TABLES["Loader"]["folder"] + "/tr.ts",
                    l10n.table_text("Loader", "tr", {"approve": "TV’nin %s gösterdiğini kontrol edin."}))
+        self.write(f"{l10n.PAGE_WORDS}/en.json", page_words("en", ["Skip Ad"], ["dot"]))
+        self.write(f"{l10n.PAGE_WORDS}/tr.json", page_words("tr", ["Reklamı Atla"], []))
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
 
@@ -277,6 +284,27 @@ class RepositoryTests(unittest.TestCase):
         found, _ = l10n.validate_sources(self.root)
         self.assertEqual(found, [f"Loader has no Turkish: {l10n.TABLES['Loader']['folder']}/tr.ts (merge writes it)"])
 
+    def test_a_shipped_language_needs_its_words_matched_on_pages(self):
+        # Without tr.json a Turkish site's "Reklamı Atla" would stop being found, with no error anywhere.
+        (self.root / l10n.PAGE_WORDS / "tr.json").unlink()
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(len(found), 1)
+        self.assertIn("has no Turkish: write tr.json", found[0])
+
+    def test_every_list_of_english_needs_a_source_or_a_reason(self):
+        words = json.loads(self.read(f"{l10n.PAGE_WORDS}/tr.json"))
+        del words["spokenDot"]
+        words["sources"]["skipAd"] = ""
+        self.write(f"{l10n.PAGE_WORDS}/tr.json", json.dumps(words))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(sorted(found), [f"{l10n.PAGE_WORDS}/tr.json gives no source for skipAd (or, for an empty list, why)",
+                                         f"{l10n.PAGE_WORDS}/tr.json has no list spokenDot of words ([] when none is confirmed)"])
+
+    def test_words_for_a_language_that_is_not_shipped_are_an_error(self):
+        self.write(f"{l10n.PAGE_WORDS}/de.json", page_words("de", ["Werbung überspringen"], ["Punkt"]))
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual(found, [f"{l10n.PAGE_WORDS}/de.json is for de, which is not in knownRegions"])
+
     def test_export_fill_merge_round_trip(self):
         before = self.read("Browser/Resources/Localizable.xcstrings")
         l10n.export(self.root, "de", missing_only=False)
@@ -309,6 +337,9 @@ class RepositoryTests(unittest.TestCase):
         old, new = before.splitlines(), iter(after.splitlines())
         self.assertTrue(all(line in new for line in old), "merge changed or moved existing lines")
         self.assertIn("\t\t\t\tde,\n", self.read(l10n.PROJECT))
+        # Merging ships the language, which then needs its words matched on pages, written by hand.
+        self.assertIn(f"{l10n.PAGE_WORDS}/ has no German", l10n.validate_sources(self.root)[0][0])
+        self.write(f"{l10n.PAGE_WORDS}/de.json", page_words("de", ["Werbung überspringen"], ["Punkt"]))
         # "Version {0}" is the same word in German: a warning to look at, never an error.
         self.assertEqual(l10n.validate_sources(self.root),
                          ([], ['PhonePanel: "version" [de] is the English text, where Turkish has its own']))
@@ -331,6 +362,22 @@ class RepositoryTests(unittest.TestCase):
         found, _ = l10n.validate_sources(self.root)
         self.assertEqual(len(found), 1)
         self.assertIn("README.md does not name Turkish in both", found[0])
+
+    def test_a_count_formatted_before_the_catalog_sees_it_is_an_error(self):
+        # "\(rules.formatted()) rules" is the key "%@ rules": the catalog gets text, not a number,
+        # so it cannot pick "1 Regel" or "5 правил". The number itself (%lld) gets its plural form,
+        # and String(localized:) still groups its digits by the locale.
+        self.write("Browser/UI/Lists.swift", 'let a = String(localized: "\\(rules.formatted()) rules")\n'
+                   'let b = Text("\\(name) has \\((list.rules ?? 0).formatted()) rules")\n')
+        found, _ = l10n.validate_sources(self.root)
+        self.assertEqual([f.split(" ", 1)[0] for f in found], ["Browser/UI/Lists.swift:1", "Browser/UI/Lists.swift:2"])
+        self.assertIn("plural", found[0])
+        # The number itself, a date with its style, and a number formatted outside a localized
+        # string are fine.
+        self.write("Browser/UI/Lists.swift", 'let a = String(localized: "\\(rules) rules")\n'
+                   'let b = String(localized: "updated \\(date.formatted(date: .abbreviated, time: .omitted))")\n'
+                   'let c = rules.formatted()\n')
+        self.assertEqual(l10n.validate_sources(self.root), ([], []))
 
     def test_missing_only_exports_what_a_language_still_lacks(self):
         l10n.export(self.root, "tr", missing_only=True)

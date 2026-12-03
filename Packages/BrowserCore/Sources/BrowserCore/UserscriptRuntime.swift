@@ -40,13 +40,22 @@
 //  Neither the hook nor a name of the channel is ever on `window`: both live in a top-level `let`
 //  binding (`binding`), which no reflection lists, and a script that goes in at document end gets
 //  that binding, with its handler, at document start, so not even a page that replaced the
-//  built-ins sees a name (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+//  built-ins sees a name (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md). Except in a
+//  frame the page prepared before its first document: WebKit gives that first empty document no
+//  user scripts and keeps its window, so the runtime there takes the page's built-ins at document
+//  start, hands the page the handler, and the page sees the handler's name go by. The name is
+//  made per main-frame navigation (`handlerName`), so it links nothing
+//  (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). The wrapper (`wrap`) is sloppy
+//  mode, as the script's own code must be, and its source holds the secret, so it calls nothing
+//  but strict functions: a page function's `caller` stops at them
+//  (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
 //
 //  GM storage is synchronous in the API, so the script starts with a copy of its values taken
 //  when the page began loading; writes go to that copy at once and to the app's store by message,
 //  and the app passes them on to the same script in other tabs (`remote`).
 //
 
+import CryptoKit
 import Foundation
 
 /// The limits on one script's (or one extension's) stored values, checked in the page and again
@@ -98,11 +107,15 @@ public struct UserscriptInjection: Equatable, Sendable {
     public var binding: String? = nil
 }
 
-/// The names and the secret one script gets for this launch. None of them is ever a property of
-/// the page's `window`, and none passes through a function the page's scripts could have
-/// replaced (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md): the handler is looked up
-/// before the page's scripts run, and the hook lives in a top-level binding named `hookName`
-/// (`UserscriptRuntime.binding`), which must be a JavaScript identifier.
+/// The names and the secret one script gets. None of them is ever a property of the page's
+/// `window` (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md). The hook lives in a
+/// top-level binding named `hookName` (`UserscriptRuntime.binding`), which must be a JavaScript
+/// identifier; it and the secret are made once per launch and pass through no function of the
+/// page's, nor through code a page reaches with `caller` (the runtime and the address check are
+/// strict, docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md). The handler is looked
+/// up before the page's scripts run, but in a frame the page prepared before its first document
+/// the page sees its name go by, so that name is made per main-frame navigation
+/// (`UserscriptRuntime.handlerName`, docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
 public struct UserscriptChannel: Equatable, Sendable {
     public var handlerName: String
     public var hookName: String
@@ -208,11 +221,38 @@ public enum UserscriptRuntime {
     /// The name of the script's content world when it gets one.
     public static func worldName(id: String) -> String { "wb-userscript-" + id }
 
+    /// Every userscript handler's name starts with this (`handlerName`).
+    public static let handlerPrefix = "__wbUS_"
+
+    /// The name of the handler a script posts to in one main-frame navigation: the navigation's
+    /// token (`PageWorldNames.userscripts`), then an HMAC of the token and the script's id under
+    /// `key`, which never leaves the app. A page reads the name in a frame it prepared, where the
+    /// script's binding takes the page's `messageHandlers` getter
+    /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-04 it held a token
+    /// made once per launch and the script's id, which stays the same across launches and comes
+    /// back from a backup or iCloud, so two sites compared it; now it names one page load.
+    public static func handlerName(scriptID: String, token: String, key: String) -> String {
+        let code = HMAC<SHA256>.authenticationCode(
+            for: Data((token + "\n" + scriptID).utf8), using: SymmetricKey(data: Data(key.utf8)))
+        return handlerPrefix + token + "_" + code.prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The script among `scriptIDs` whose handler `name` is (`handlerName` with the same `key`), or
+    /// nil for any other name.
+    public static func scriptID(ofHandler name: String, among scriptIDs: [String], key: String) -> String? {
+        guard name.hasPrefix(handlerPrefix) else { return nil }
+        let rest = name.dropFirst(handlerPrefix.count)
+        guard let end = rest.firstIndex(of: "_") else { return nil }
+        let token = String(rest[..<end])
+        return scriptIDs.first { handlerName(scriptID: $0, token: token, key: key) == name }
+    }
+
     /// The injection for one script. `id` names its world; `channel` gives the names and the
-    /// secret for this launch; `values` are its stored values (key to JSON text); `code` is its
-    /// `@require` files in order, then its own source; `resources` its `@resource` files by name.
-    /// `amongPageScripts` is the user's switch (`runsInPageWorld`); `pageValues` the event the
-    /// page's world helper answers for this launch (`pageValueHelper`), nil to read no page values.
+    /// secret (the handler's name is this navigation's); `values` are its stored values (key to
+    /// JSON text); `code` is its `@require` files in order, then its own source; `resources` its
+    /// `@resource` files by name. `amongPageScripts` is the user's switch (`runsInPageWorld`);
+    /// `pageValues` the event the page's world helper answers in this navigation
+    /// (`pageValueHelper`), nil to read no page values.
     public static func injection(
         metadata: UserscriptMetadata, matcher: ScriptMatcher, id: String, channel: UserscriptChannel, code: [String],
         values: [String: String], resources: [String: UserscriptResource] = [:], metadataBlock: String,

@@ -273,18 +273,34 @@ import Testing
 }
 
 /// The media session chain (`PageFunctions.mediaSessionChain`), in the page's world, run in
-/// JavaScriptCore against a stand-in `MediaSession.prototype`. A Play/Pause press must still reach
-/// the app when the page set its own handler, and a handler the page removes must bring the
-/// browser's back, told through `tell`, never through a name or event the page can hear.
+/// JavaScriptCore against a stand-in `MediaSession.prototype`. A Play/Pause press must reach the app
+/// only through a function of the browser's world that WebKit called, so the chain never puts a
+/// handler of the page's world in WebKit's slot for play or pause and never tells of a press: a page
+/// that read the channel in a frame it prepared before its first document sent the old tell itself,
+/// and the app took it for the user's press
+/// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). The page's own handler still runs on
+/// a press, when the browser's world asks, and a handler the page removes brings the browser's back,
+/// told through `tell`, never through a name or event the page can hear.
 @Suite struct MediaSessionChainScriptTests {
+    /// `set` is WebKit's slot per action, with the browser's handlers in it as the client world
+    /// leaves them; `told` what reached the browser's world; `listening` the kinds the chain asked to
+    /// hear from it; `queued` what it put off to a microtask (`flush` runs it).
     private func context() throws -> JSContext {
         let context = try #require(JSContext())
         context.evaluateScript(
             """
-            var set = {}, told = [];
-            var proto = {setActionHandler: function(action, handler) { set[action] = handler; }};
-            var session = Object.create(proto);
-            (\(PageFunctions.mediaSessionChain))(proto, 'win', function(target, kind) { told.push(target + ' ' + kind); return true; });
+            var set = {play: 'browser', pause: 'browser'}, told = [], listening = {}, queued = [];
+            var proto = {setActionHandler: function(action, handler) {
+              if (arguments.length < 2 || (handler !== null && handler !== undefined && typeof handler !== 'function')) {
+                throw new TypeError('WebKit refuses it');
+              }
+              set[action] = handler;
+            }};
+            var session = Object.create(proto), other = Object.create(proto);
+            var win = {navigator: {mediaSession: session}, toString: function() { return 'win'; }};
+            (\(PageFunctions.mediaSessionChain))(proto, win, function(target, kind) { told.push(target + ' ' + kind); return true; },
+              function(kind, then) { listening[kind] = then; }, function(then) { queued.push(then); });
+            function flush() { var q = queued; queued = []; q.forEach(function(f) { f(); }); }
             """)
         #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
         return context
@@ -296,28 +312,78 @@ import Testing
         return value
     }
 
-    @Test("A page's play handler is wrapped: a press tells the app, then runs the page's handler")
-    func wrapsPlay() throws {
+    @Test("A page's play handler stays in the page's world: WebKit's slot keeps the browser's, which is told")
+    func keepsThePagesHandler() throws {
         let context = try context()
-        _ = try value(context, "var ran = 0; session.setActionHandler('play', function(d) { ran++; return d; });")
-        #expect(try value(context, "told.length").toInt32() == 0)
-        #expect(try value(context, "set.play('details')").toString() == "details")
-        #expect(try value(context, "told.join() + ' ' + ran").toString() == "win session.play 1")
+        _ = try value(context, "var ran = []; session.setActionHandler('play', function(d) { ran.push(d.action); });")
+        #expect(try value(context, "set.play").toString() == "browser", "the page's handler went into WebKit's slot")
+        #expect(try value(context, "told.join()").toString() == "win session.set.play")
     }
 
-    @Test("A removed play or seek handler brings the browser's back; a page's seek handler is set as it is")
+    @Test("A press runs the page's handler when the browser's world asks, after the event is over")
+    func runsWhenAsked() throws {
+        let context = try context()
+        _ = try value(context, "var ran = []; session.setActionHandler('play', function(d) { ran.push(d.action); });")
+        _ = try value(context, "listening['session.run.play']();")
+        // Not during the event: there the page's handler read the channel from `window.event`
+        // (measured in tvOS 27.2, docs/research/2026-12-03-prepared-frame-fix).
+        #expect(try value(context, "ran.length").toInt32() == 0)
+        _ = try value(context, "flush();")
+        #expect(try value(context, "ran.join()").toString() == "play")
+        // The pause handler was never set: asking for it runs nothing.
+        _ = try value(context, "listening['session.run.pause'](); flush();")
+        #expect(try value(context, "ran.join()").toString() == "play")
+    }
+
+    @Test("Nothing the page's world sends tells the browser of a press")
+    func tellsNoPress() throws {
+        // Whatever the page does with the chain, every tell is about its own handlers, none is a
+        // press. Before 2026-12-04 a page's handler sent 'session.play' when it ran.
+        let context = try context()
+        _ = try value(
+            context,
+            """
+            session.setActionHandler('play', function() {}); session.setActionHandler('pause', function() {});
+            listening['session.run.play'](); listening['session.run.pause'](); flush();
+            session.setActionHandler('play', null); session.setActionHandler('pause', undefined);
+            """)
+        let told = try value(context, "told.join()").toString() ?? ""
+        #expect(
+            told == "win session.set.play,win session.set.pause,win session.unset.play,win session.unset.pause",
+            "\(told)")
+        #expect(try value(context, "set.play + ' ' + set.pause").toString() == "browser browser")
+    }
+
+    @Test("A removed play handler runs no more; a removed seek handler brings the browser's back")
     func resets() throws {
         let context = try context()
         _ = try value(
             context,
             """
-            session.setActionHandler('pause', null);
+            var ran = 0; session.setActionHandler('play', function() { ran++; });
+            session.setActionHandler('play', null);
+            listening['session.run.play'](); flush();
             var seek = function() {}; session.setActionHandler('seekto', seek);
             session.setActionHandler('seekto', null);
             session.setActionHandler('nexttrack', null);
             """)
-        #expect(try value(context, "told.join()").toString() == "win session.reset.pause,win session.reset.seekto")
-        #expect(try value(context, "'seekto' in set && set.seekto === null").toBool())
+        #expect(try value(context, "ran").toInt32() == 0)
+        #expect(
+            try value(context, "told.join()").toString()
+                == "win session.set.play,win session.unset.play,win session.reset.seekto")
+        #expect(try value(context, "'seekto' in set && set.seekto === null && set.nexttrack === null").toBool())
+    }
+
+    @Test("What WebKit would refuse, and another frame's session, go to WebKit's own as they are")
+    func passesThrough() throws {
+        let context = try context()
+        for call in ["session.setActionHandler('play')", "session.setActionHandler('play', 5)"] {
+            #expect(
+                try value(context, "(function() { try { \(call); return 'set'; } catch (e) { return e.name; } })()")
+                    .toString() == "TypeError", "\(call)")
+        }
+        _ = try value(context, "var theirs = function() {}; other.setActionHandler('play', theirs);")
+        #expect(try value(context, "set.play === theirs && told.length === 0").toBool())
     }
 
     @Test("The wrapper answers as WebKit's setActionHandler does, but for its source")

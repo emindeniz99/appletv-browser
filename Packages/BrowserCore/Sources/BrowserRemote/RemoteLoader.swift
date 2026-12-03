@@ -11,8 +11,8 @@
 //  Protocol v2 (2026-11-08) differs from v1 in one thing: the code's secret only enrols. A session
 //  opened with it gets `"enrol": true` in its hello, the loader answers `enrol` with a short name
 //  for the phone, and the TV answers `enrolled` with the phone's own credential, which the loader
-//  keeps in place of the code's secret. The framing, the derivation of the token and key, the
-//  bundle and every command are v1's.
+//  keeps in place of the code's secret. The framing, the derivation of the token and key, and
+//  every command are v1's. The bundle has a version of its own (`LoaderProtocol.bundleVersion`).
 //
 
 import CryptoKit
@@ -151,9 +151,10 @@ public enum LoaderProtocol {
     }
 
     /// The TV's answer to an accepted `proof`: the certificates the phone should pin from now on,
-    /// and `enrol` when the token was the code's.
-    public static func hello(certificates: [String], enrol: Bool) -> [String: any Sendable] {
-        var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates]
+    /// `enrol` when the token was the code's, and `mac`, the TV's own proof of the key
+    /// (`SecureAuth.helloMAC`), without which the loader opens nothing.
+    public static func hello(certificates: [String], enrol: Bool, mac: String) -> [String: any Sendable] {
+        var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates, "mac": mac]
         if enrol { hello["enrol"] = true }
         return hello
     }
@@ -201,17 +202,41 @@ public enum LoaderProtocol {
         ["t": "close", "code": code]
     }
 
-    /// The panel the loader runs, asked for with `{"t":"bundle"}` over either transport, with the
-    /// Open on TV Shortcut's iCloud link when the build names one (`shortcut`, not a secret: the
-    /// Shortcut holds none until a phone adds it).
+    /// The bundle's format. Version 2 (2026-12-03) carries one language's table beside the panel,
+    /// where version 1's script held all of them; there is no version 1 any more
+    /// (docs/design/2026-12-03-panel-language-tables.md).
+    public static let bundleVersion = 2
+    /// The table a request that names no language the TV has gets.
+    public static let fallbackLanguage = "en"
+
+    /// The panel the loader runs, without its strings, with the Open on TV Shortcut's iCloud link
+    /// when the build names one (`shortcut`, not a secret: the Shortcut holds none until a phone
+    /// adds it). `bundle(_:request:tables:)` adds the table a request asks for.
     public static func bundle(
         markup: [UInt8], style: [UInt8], script: [UInt8], shortcut: String? = nil
     ) -> [String: any Sendable] {
         var bundle: [String: any Sendable] = [
-            "t": "bundle", "v": 1, "html": String(decoding: markup, as: UTF8.self),
+            "t": "bundle", "v": bundleVersion, "html": String(decoding: markup, as: UTF8.self),
             "css": String(decoding: style, as: UTF8.self), "js": String(decoding: script, as: UTF8.self),
         ]
         if let shortcut = ShortcutLink.of(shortcut) { bundle["shortcut"] = shortcut }
+        return bundle
+    }
+
+    /// The answer to `{"t":"bundle","lang":<language>}` over either transport: `panel` with the
+    /// table of the language the loader names (`strings`, the JSON text the build wrote, which the
+    /// loader checks against its pin for that language) and its name (`lang`). A language the TV has
+    /// no table for, or a request that names none, gets English's: the loader names only languages
+    /// it holds a pin for, so that happens only when the page and the TV are different builds, and
+    /// the loader then refuses it.
+    public static func bundle(
+        _ panel: [String: any Sendable], request: [String: Any], tables: [String: String]
+    ) -> [String: any Sendable] {
+        let asked = request["lang"] as? String
+        let language = asked.flatMap { tables[$0] == nil ? nil : $0 } ?? fallbackLanguage
+        var bundle = panel
+        bundle["lang"] = language
+        bundle["strings"] = tables[language] ?? ""
         return bundle
     }
 }

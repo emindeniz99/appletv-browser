@@ -1,0 +1,7 @@
+# chain-run.sh on the Mac, 2026-12-03, two runs, load average 170 to 190 (other sessions building):
+macOS Version 27.2.1 (Build 26B131)
+301 presses, each in its own task: the page's handler ran 301 times, 0 of them more than 1 ms (the clock's step) after the browser's
+run 1: per press, in microseconds: 0.85 with the page's handler, 0.10 without one
+run 2: per press, in microseconds: 0.60 with the page's handler, 0.05 without one
+the page's handler saw: {"self":"[object Window]","details":"{\"action\":\"play\"}","event":"undefined"}
+errors the page heard: ["Error: the page handler threw"]

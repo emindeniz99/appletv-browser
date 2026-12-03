@@ -124,8 +124,10 @@ public final class RemoteServer: @unchecked Sendable {
     /// launched for agent testing.
     private let agentPhone: String?
     private let secure: SecureOptions?
-    /// The panel, as the loader asks for it (`LoaderProtocol.bundle`).
+    /// The panel, as the loader asks for it (`LoaderProtocol.bundle`), without its strings.
     private let bundle: [String: any Sendable]
+    /// Each language's table for the panel, by language (`panelTables`); a bundle carries one.
+    private let tables: [String: String]
 
     // Queue only.
     private var keys: RemoteKeys
@@ -263,6 +265,7 @@ public final class RemoteServer: @unchecked Sendable {
     public init(
         keys: RemoteKeys, ports: [UInt16] = RemoteServer.defaultPorts, agentPhone: String? = nil,
         files: [PanelFile: [UInt8]] = RemoteServer.panelFiles(),
+        tables: [String: String] = RemoteServer.panelTables(),
         allowedHosts: @escaping @Sendable (UInt16) -> Set<String> = RemoteServer.deviceHosts,
         secure: SecureOptions? = nil,
         deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = {
@@ -290,6 +293,7 @@ public final class RemoteServer: @unchecked Sendable {
         bundle = LoaderProtocol.bundle(
             markup: files[.markup] ?? [], style: files[.style] ?? [], script: files[.script] ?? [],
             shortcut: shortcutLink)
+        self.tables = tables
     }
 
     /// The panel's files from this package's bundle.
@@ -300,6 +304,22 @@ public final class RemoteServer: @unchecked Sendable {
             if let data = try? Data(contentsOf: folder.appending(path: file.rawValue)) { files[file] = Array(data) }
         }
         return files
+    }
+
+    /// The panel's tables from this package's bundle, `Panel/strings/<lang>.json` by language, as
+    /// scripts/remote/loader.mts wrote them: the TV sends each byte for byte, since the loader
+    /// checks the SHA-512 of the text.
+    public static func panelTables() -> [String: String] {
+        guard let folder = Bundle.module.url(forResource: "Panel", withExtension: nil)?.appending(path: "strings"),
+            let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path())
+        else { return [:] }
+        var tables: [String: String] = [:]
+        for name in names where name.hasSuffix(".json") {
+            if let data = try? Data(contentsOf: folder.appending(path: name)) {
+                tables[String(name.dropLast(".json".count))] = String(decoding: data, as: UTF8.self)
+            }
+        }
+        return tables
     }
 
     /// The device's IPv4 addresses and `.local` name, with `port`.
@@ -825,7 +845,9 @@ public final class RemoteServer: @unchecked Sendable {
             default: return onEvent(.refused("message before enrolment"))
             }
         case .phone(let id):
-            if kind == "bundle" { return reply(bundle, to: link) }
+            if kind == "bundle" {
+                return reply(LoaderProtocol.bundle(bundle, request: object, tables: tables), to: link)
+            }
             if kind == "transfer" { return transfer(for: id, to: link) }
             if kind == "name" {
                 let name = RemoteKeys.name(object["name"])
@@ -1284,6 +1306,7 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("secure session whose token stopped working"))
             return close(client, code: found?.holder == .usedCode ? Self.closeUsed : Self.closeForgotten)
         }
+        let proven: (challenge: [UInt8], nonce: [UInt8])
         switch client.auth.answer(object, pairing: pairing, own: identity?.known ?? []) {
         case .wrongProof:
             failed(client.address, at: time)
@@ -1293,17 +1316,19 @@ public final class RemoteServer: @unchecked Sendable {
             failed(client.address, at: time)
             onEvent(.refused("secure session pinned to a certificate that is not the TV's"))
             return close(client, code: Self.closeMismatch)
-        case .accepted:
-            break
+        case .accepted(let challenge, let nonce):
+            proven = (challenge, nonce)
         }
         let holder = match.holder
         client.isShort = match.isShort
         client.holder = holder
         client.lastMessage = time
-        send(
-            LoaderProtocol.hello(
-                certificates: identity?.certificates ?? [], enrol: Self.enrols(holder)),
-            to: client)
+        // The TV proves the same key back, over the phone's nonce: the loader opens nothing for a
+        // host that holds a certificate it pinned but not this secret.
+        let certificates = identity?.certificates ?? []
+        let mac = SecureAuth.helloMAC(
+            pairing, challenge: proven.challenge, nonce: proven.nonce, certificates: certificates)
+        send(LoaderProtocol.hello(certificates: certificates, enrol: Self.enrols(holder), mac: mac), to: client)
         opened(client)
     }
 

@@ -234,10 +234,12 @@ public enum PageFunctions {
     /// browser's world. The shim tells by dispatching an event of type `channel` + kind at the
     /// video or the element, composed and cancelable. This listens for each kind on `window`,
     /// capturing, from document start, so it runs before any listener of the page's, and stops the
-    /// event there: the page never hears it. `channel` is made at random per launch
-    /// (`PageScripts.videoChannel`), so a page cannot send such an event itself and see it vanish
-    /// (with a known type it could, measured 2026-12-01). The node is the first of the event's
-    /// composed path, so a video in a shadow root counts where this world may read the root.
+    /// event there: the page never hears it. `channel` is made at random per main-frame navigation
+    /// (`PageWorldNames.channel`), so a page cannot send such an event itself and see it vanish
+    /// (with a known type it could, measured 2026-12-01). A page that read it in a frame it
+    /// prepared can send these events: each asks no more than the call it stands for, which the
+    /// page can make anyway. The node is the first of the event's composed path, so a video in a
+    /// shadow root counts where this world may read the root.
     /// 'video' posts the video with `post(video, 'video')`; 'element' posts the video the request
     /// means (`find(element)`, `fullscreenVideo`) as 'element' and answers whether there was one;
     /// 'native' answers whether `native`, the WeakSet of videos the native player shows, holds it.
@@ -263,23 +265,40 @@ public enum PageFunctions {
         }
         """
 
-    /// `function(sessionProto, window, tell)`: the media session chain, run in the page's own world
-    /// in every frame before the page's scripts. A page that sets its own handler for `play` or
-    /// `pause` gets it wrapped, so a Play/Pause press still reaches the app (`mediaState`,
-    /// `MediaDoublePress`) and then runs the page's handler as before; a page that removes its
-    /// handler gets the browser's back. A page's own `seekforward`, `seekbackward` or `seekto`
-    /// handler is set as it is (it replaces the browser's, C18); one the page removes brings the
-    /// browser's back. The wrapper tells the browser's world with `tell(window, kind)`:
-    /// 'session.play', 'session.pause' and 'session.reset.<action>' (`fullscreenRequests` says how).
-    /// The replacement is a method of an object literal with WebKit's own attributes, so its name,
-    /// length and `new` answer as WebKit's do. Does nothing where the Media Session API is off
-    /// (Hide What's Playing).
+    /// `function(sessionProto, window, tell, listen, later)`: the media session chain, run in the
+    /// page's own world in every frame before the page's scripts. WebKit gives a Play/Pause press to
+    /// the media session's `play` or `pause` handler, and the browser's own handlers for those two
+    /// stay WebKit's (`mediaState`, in the browser's world): a press reaches the app only through
+    /// a function of the browser's world that WebKit called. A page that sets its own `play` or
+    /// `pause` handler gets it kept here instead, and the browser's world is told it has one
+    /// ('session.set.<action>', 'session.unset.<action>' when it removes it); on a press that world
+    /// asks for it to run ('session.run.<action>', heard through `listen(kind, then)`), and it runs
+    /// after a microtask (`later`), once the event is over. Run at once, the page's handler read the
+    /// event's type, the channel, from `window.event` (measured in tvOS 27.2,
+    /// docs/research/2026-12-03-prepared-frame-fix). A page that sends these events itself, having
+    /// read the channel in a frame it prepared, only runs or drops its own handler: nothing here
+    /// tells the app of a press (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md; until
+    /// 2026-12-04 the wrapper in the slot told 'session.play', and the app took a page's own
+    /// event for the user's press). A call from another frame's session, or with a handler that is
+    /// neither a function nor null, goes to WebKit's own `setActionHandler` as it is. A page's own
+    /// `seekforward`, `seekbackward` or `seekto` handler is set as it is (it replaces the browser's,
+    /// C18); one the page removes brings the browser's back ('session.reset.<action>').
+    /// `tell(window, kind)` dispatches as `fullscreenRequests` says. The replacement is a method of
+    /// an object literal with WebKit's own attributes, so its name, length and `new` answer as
+    /// WebKit's do. Does nothing where the Media Session API is off (Hide What's Playing).
     public static let mediaSessionChain = """
-        function(proto, win, tell) {
+        function(proto, win, tell, listen, later) {
           var original = proto && proto.setActionHandler;
           if (typeof original !== 'function') { return; }
-          var apply = Reflect.apply;
+          var apply = Reflect.apply, session = win.navigator && win.navigator.mediaSession;
+          var pages = {play: null, pause: null};
           function seek(action) { return action === 'seekforward' || action === 'seekbackward' || action === 'seekto'; }
+          ['play', 'pause'].forEach(function(action) {
+            listen('session.run.' + action, function() {
+              var page = pages[action];
+              if (page) { later(function() { apply(page, undefined, [{action: action}]); }); }
+            });
+          });
           var own = {
             setActionHandler(action, handler) {
               if (seek(action) && typeof handler !== 'function') {
@@ -287,17 +306,17 @@ public enum PageFunctions {
                 tell(win, 'session.reset.' + action);
                 return removed;
               }
-              if (action !== 'play' && action !== 'pause') { return apply(original, this, arguments); }
-              if (typeof handler === 'function') {
-                var page = handler;
-                return apply(original, this, [action, function() {
-                  tell(win, 'session.' + action);
-                  return apply(page, this, arguments);
-                }]);
+              if ((action !== 'play' && action !== 'pause') || this !== session || arguments.length < 2) {
+                return apply(original, this, arguments);
               }
-              var done = apply(original, this, arguments);
-              tell(win, 'session.reset.' + action);
-              return done;
+              if (typeof handler === 'function') {
+                pages[action] = handler;
+                tell(win, 'session.set.' + action);
+                return;
+              }
+              if (handler !== null && handler !== undefined) { return apply(original, this, arguments); }
+              pages[action] = null;
+              tell(win, 'session.unset.' + action);
             }
           };
           Object.defineProperty(proto, 'setActionHandler', Object.getOwnPropertyDescriptor(own, 'setActionHandler'));
@@ -407,18 +426,30 @@ public enum PageFunctions {
     /// id, class, `aria-label` and `title`: the word play, watch or resume on its own ("Play
     /// video", `vjs-big-play-button`), or a usual play-button class (`ytp-large-play-button`,
     /// `playbutton`). "player", "playlist", "autoplay" and "display" do not count, nor does a
-    /// close or dismiss control. After Nebula's `browserMatchesVideoIntent`.
+    /// close or dismiss control. In another language a label or title counts when it is, whole,
+    /// a player's word for Play ("Wiedergabe", "再生"), and an element whose label or title is its
+    /// word for Pause or Close never does (`PageWords.playLabels`, `notPlayLabels`, every language:
+    /// the page's language is not the app's). The English words stay here because ids and
+    /// classes are English whatever the page's language. After Nebula's `browserMatchesVideoIntent`.
     public static let looksLikePlayControl = """
-        function(el) {
-          if (!el || !el.getAttribute) { return false; }
-          var cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
-          var text = [el.id || '', cls, el.getAttribute('aria-label') || '', el.getAttribute('title') || '']
-            .join(' ').toLowerCase();
-          if (!text.trim()) { return false; }
-          if (/(^|[^a-z])(close|dismiss|cancel|pause|stop)([^a-z]|$)/.test(text)) { return false; }
-          if (/(^|[^a-z])(play|watch|resume)([^a-z]|$)/.test(text)) { return true; }
-          return /play-?(button|btn|icon)|large-play|big-play/.test(text);
-        }
+        (function() {
+          var fold = \(PageWords.foldScript);
+          var play = \(PageWords.jsonArray(PageWords.union(\.playLabels).map(PageWords.fold)));
+          var notPlay = \(PageWords.jsonArray(PageWords.union(\.notPlayLabels).map(PageWords.fold)));
+          return function(el) {
+            if (!el || !el.getAttribute) { return false; }
+            var cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
+            var labels = [fold(el.getAttribute('aria-label')), fold(el.getAttribute('title'))].filter(Boolean);
+            var text = [el.id || '', cls, el.getAttribute('aria-label') || '', el.getAttribute('title') || '']
+              .join(' ').toLowerCase();
+            if (!text.trim()) { return false; }
+            if (labels.some(function(l) { return notPlay.indexOf(l) >= 0; })) { return false; }
+            if (/(^|[^a-z])(close|dismiss|cancel|pause|stop)([^a-z]|$)/.test(text)) { return false; }
+            if (labels.some(function(l) { return play.indexOf(l) >= 0; })) { return true; }
+            if (/(^|[^a-z])(play|watch|resume)([^a-z]|$)/.test(text)) { return true; }
+            return /play-?(button|btn|icon)|large-play|big-play/.test(text);
+          };
+        })()
         """
 
     /// The players in frames from another origin that take a pause command by `postMessage`, for

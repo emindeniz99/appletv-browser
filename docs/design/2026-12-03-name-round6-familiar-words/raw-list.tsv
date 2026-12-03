@@ -1,0 +1,174 @@
+word	family	verdict	reason
+tour	outing	dropped	one vowel from Tor, the privacy browser, and Turkish "tur" sounds like it; too generic to search for
+turne	outing	dropped	a tour of performances, not a trip; no form in Japanese or Korean
+picnic	outing	worth a look	checked: see the note
+camping	outing	dropped	a place for tents, nothing of looking around; splits into camping, kamp, кемпинг
+excursion	outing	dropped	long, and Turkish and Japanese use their own words (gezi, 遠足)
+expedition	outing	dropped	long, and it reads as Expedia, the travel brand
+odyssey	outing	dropped	Odyssey Web Browser exists (MorphOS and AmigaOS); also a Honda car and the first home video game console
+voyage	outing	dropped	French; rare in Turkish, unknown in Japanese and Korean; Voyager is an Amiga browser
+trip	outing	dropped	Turkish slang "trip atmak" means to sulk; also a drug trip
+journey	outing	dropped	English only
+cruise	outing	dropped	GM's robotaxi company; Turkish says "kruvaziyer"
+promenade	outing	worth a look	checked: see the note
+paseo	outing	earlier seed	offered on 2026-12-01 with no reaction from the owner
+holiday	outing	dropped	no shared form across the twelve
+weekend	outing	dropped	no tie to looking around; Turkish says "hafta sonu"
+trekking	outing	dropped	Star Trek and Trek bikes; walking, not looking
+rally	outing	dropped	car racing and political rallies
+autostop	outing	dropped	splits (otostop, Autostopp, ヒッチハイク) and says nothing of looking
+siesta	outing	dropped	a nap: the opposite of looking around
+pilgrimage	outing	dropped	religious; long
+caravan	vehicle	top five	checked: see the note
+karavan	vehicle	checked with Caravan	the spelling every language reads right; Turkish for a camper van
+gondola	vehicle	top five	checked: see the note
+canoe	vehicle	worth a look	checked: see the note
+kayak	vehicle	dropped	KAYAK, the travel search engine; in Turkish "kayak" means skiing
+yacht	vehicle	dropped	splits (Jacht, yate, iate, yat, яхта); luxury, not warm
+catamaran	vehicle	dropped	long; no everyday use in Japanese, Korean or Chinese
+ferry	vehicle	dropped	splits (feribot, Fähre, traghetto, balsa, паром)
+taxi	vehicle	dropped	taxi apps fill every store
+metro	vehicle	dropped	Windows' Metro design language; transit apps
+tram	vehicle	dropped	a commuter's ride, not an outing
+funicular	vehicle	dropped	long; not a word in Japanese, Korean or Chinese
+zeppelin	vehicle	dropped	Zeplin is a well-known design tool; Led Zeppelin
+balloon	vehicle	dropped	splits (balon, Ballon, globo, pallone, шар)
+rocket	vehicle	dropped	speed, not looking around; Rocket.Chat
+shuttle	vehicle	dropped	back and forth, not warm; the Space Shuttle
+limousine	vehicle	dropped	"limo" means mud or silt in Spanish and Italian
+sedan	vehicle	dropped	the car meaning wins; German calls the car Limousine
+wagon	vehicle	dropped	splits (vagon, Waggon, wagon); "on the wagon" in English
+tandem	vehicle	dropped	Tandem is a well-known language-exchange app
+scooter	vehicle	dropped	Vespa and the like are brands; commuting, not an outing
+jeep	vehicle	dropped	a brand
+rickshaw	vehicle	dropped	splits and not known in Turkish
+sampan	vehicle	dropped	not known outside East Asia
+caravel	vehicle	dropped	Caravel is an iOS web browser
+ark	vehicle	dropped	a flood story, not a trip
+raft	vehicle	dropped	English only
+submarine	vehicle	dropped	under water, out of sight
+pilot	vehicle	worth a look	checked: see the note
+captain	vehicle	dropped	splits (Kapitän, capitaine, capitán, capitano, capitão, kapitein, капитан, kaptan)
+cockpit	vehicle	dropped	the English vulgar first syllable, for an app a family uses
+bazaar	place	worth a look	checked: see the note
+oasis	place	dropped	Turkish says "vaha"; Oasis the band
+panorama	place	top five	checked: see the note
+terrace	place	worth a look	checked: see the note
+balcony	place	worth a look	checked: see the note
+veranda	place	earlier round	round 1: weaker meaning
+vitrine	place	worth a look	checked: see the note
+plaza	place	dropped	in Turkish a plaza is an office tower
+piazza	place	dropped	Piazza is a well-known question-and-answer service for students
+agora	place	dropped	Agora.io, a real-time video SDK; Daum Agora, a Korean forum
+portal	place	dropped	Facebook's Portal TV device and Valve's game Portal
+port	place	dropped	a network port; too generic
+harbour	place	dropped	Harbor, a CNCF container registry; splits (liman, Hafen, port)
+marina	place	dropped	a common woman's name in most of the twelve
+lido	place	dropped	Lido DAO in crypto
+riviera	place	dropped	a coast, not a way of looking
+hotel	place	dropped	a place to sleep
+pavilion	place	dropped	Turkish "pavyon" is a nightclub with hostesses
+belvedere	place	dropped	Belvedere vodka; rare in Japanese, Korean and Turkish
+vista	place	dropped	Windows Vista
+horizon	place	dropped	Meta Horizon OS; Turkish says "ufuk"
+kiosk	place	earlier round	round 1: crowded stores
+cafe	place	dropped	"internet café" fits, but the word cannot be searched for, and the accent drops in an address
+lounge	place	earlier round	round 1: crowded stores
+boulevard	place	dropped	splits; not a word in Japanese, Korean or Chinese
+atlantis	place	dropped	a city that sank
+eldorado	place	dropped	a city that was never found
+savanna	place	dropped	GNU Savannah; and next door to Safari in theme
+serengeti	place	dropped	Serengeti sunglasses; next door to Safari in theme
+jungle	place	dropped	getting lost, not looking around
+sahara	place	dropped	a desert, not a trip
+compass	navigator	dropped	Apple ships an app called Compass (guideline 5.2.5); with this icon the pair would be Apple's
+atlas	navigator	dropped	ChatGPT Atlas, OpenAI's web browser (2025)
+globe	navigator	dropped	the generic internet sign round 1 warned about; Globus is a research data service
+sextant	navigator	dropped	starts with "sex"
+astrolabe	navigator	dropped	long; Turkish says "usturlap"
+telescope	navigator	dropped	Japanese, Korean and Chinese use their own words; it looks far, not around
+periscope	navigator	dropped	Twitter's Periscope
+radar	navigator	dropped	Apple's own bug tracker is called Radar; weather apps
+sonar	navigator	dropped	under water
+meridian	navigator	dropped	not a word in Japanese, Korean or Chinese; many brands
+polaris	navigator	dropped	Shopify's Polaris design system; not a word in Turkish, Chinese or Russian
+anchor	navigator	dropped	Anker chargers; Korean 앵커 is a news anchor; splits
+navigator	navigator	dropped	Netscape Navigator
+navi	navigator	dropped	AMD's Navi graphics chips, Avatar's Na'vi, the esports team NaVi
+map	navigator	dropped	no shared form
+lantern	navigator	earlier round	round 2 (Fener)
+lighthouse	navigator	earlier round	round 2: Google's page auditor
+buoy	navigator	dropped	Spanish "boya" is a buoy and Turkish "boya" is paint
+marco polo	traveller	dropped	Marco Polo, the video messaging app
+magellan	traveller	dropped	Magellan GPS devices; Magellan was a 1990s search engine
+columbus	traveller	dropped	the colonial history
+vasco da gama	traveller	dropped	three words; a football club
+ibn battuta	traveller	dropped	two words; little known in Japan, Korea, China or Germany
+zheng he	traveller	dropped	little known outside China
+piri reis	traveller	dropped	"Piri" is one letter from Siri, Apple's mark, and Siri could hear one for the other
+evliya celebi	traveller	dropped	known in Turkey only; two words and a ç
+katip celebi	traveller	dropped	his atlas Cihannüma ("the world-shower") fits, but it is Turkish only: round 5's vein
+mercator	traveller	worth a look	checked: see the note
+ptolemy	traveller	dropped	splits (Batlamyus, Ptolemäus, Ptolémée, Tolomeo)
+gulliver	traveller	top five	checked: see the note
+sindbad	traveller	worth a look	checked: see the note
+ulysses	traveller	dropped	Ulysses, the writing app on Apple platforms
+phileas fogg	traveller	dropped	needs the novel; "fog"
+nemo	traveller	dropped	Linux Mint's file manager; Pixar's fish
+nautilus	traveller	dropped	GNOME's file manager
+argonaut	traveller	dropped	Argo CD, a well-known deployment tool
+robinson	traveller	dropped	a castaway, stuck in one place
+tintin	traveller	dropped	a character whose estate guards it closely
+aladdin	traveller	dropped	Disney's film; BlackRock's Aladdin platform
+nils holgersson	traveller	dropped	two words; little known outside Europe and Japan
+amundsen	traveller	dropped	the cold, not warm
+pyjama	leisure	dropped	splits (pyjama, pijama, pigiama, pajama); a joke more than a name
+popcorn	leisure	dropped	Popcorn Time, the piracy app
+futon	leisure	dropped	in Japanese, bedding, not a sofa
+hammock	leisure	earlier round	round 1
+chaise longue	leisure	dropped	two words in English; splits (şezlong, Liegestuhl, tumbona)
+sofa	leisure	earlier round	rounds 1 and 2
+divan	leisure	earlier round	rounds 1 and 2: not picked
+canape	leisure	earlier round	round 2: not picked
+ottoman	leisure	earlier round	round 2
+pouf	leisure	earlier round	round 2 (Puf)
+matinee	leisure	dropped	a film showing, not browsing
+karaoke	leisure	dropped	singing, not looking
+hobby	leisure	dropped	says nothing
+fiesta	leisure	dropped	Ford Fiesta
+hamam	leisure	dropped	a bath, not a trip
+patio	leisure	dropped	not used in Turkish
+gazebo	leisure	dropped	Gazebo, the robot simulator
+explorer	exploring	dropped	Internet Explorer
+discovery	exploring	dropped	Discovery Channel
+pioneer	exploring	dropped	Pioneer, the TV and audio brand
+quest	exploring	dropped	Meta Quest
+scout	exploring	dropped	scouting, and several products
+ranger	exploring	dropped	English only in meaning
+pathfinder	exploring	dropped	English only; a Mars probe and a game
+voyager	exploring	dropped	Voyager is an Amiga web browser; NASA's probes
+nomad	exploring	dropped	Nomad, a maker of Apple accessories; HashiCorp Nomad
+globetrotter	exploring	dropped	long; the Harlem Globetrotters
+wanderlust	exploring	dropped	German and English only
+flaneur	exploring	dropped	a literary word that needs explaining
+vagabond	exploring	dropped	a tramp in most of the twelve
+tourist	exploring	dropped	in Mexican Spanish "la turista" is traveller's diarrhoea
+sherpa	exploring	dropped	the name of a people
+surf	browsing	top five	checked: see the note
+netsurf	browsing	dropped	NetSurf, an open-source web browser
+wave	browsing	dropped	Wave Browser, known as unwanted software
+zap	browsing	earlier round	round 2
+camino	browsing	dropped	Camino was Mozilla's Mac browser
+safari	browsing	out	Apple's mark
+sputnik	browsing	dropped	a Russian browser and search engine from Rostelecom; the news agency
+orion	browsing	dropped	Orion, Kagi's WebKit browser for Apple platforms
+comet	browsing	dropped	Comet, Perplexity's web browser (2025)
+zen	browsing	dropped	Zen Browser
+aloha	browsing	dropped	Aloha Browser
+boomerang	browsing	dropped	a cartoon channel and its streaming app; Instagram's Boomerang
+origami	browsing	dropped	Facebook's Origami Studio
+typhoon	browsing	dropped	a storm
+aurora	browsing	dropped	Firefox's former Aurora channel
+luna	browsing	dropped	Lunascape, a Japanese browser
+mosaic	browsing	dropped	NCSA Mosaic
+pointer	browsing	dropped	needs explaining (the dog that points); a programming term

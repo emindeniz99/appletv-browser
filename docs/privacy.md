@@ -214,18 +214,30 @@ a backup from the phone, a copy between profiles, and iCloud
   to reach the app. One whose GM functions only touch its own values, the
   DOM and the browser's UI runs there too, with `unsafeWindow` or
   `@inject-into page` or neither; its functions post to a handler named at
-  random for each script and launch, and answers come through a hook that
-  ignores any call without the script's secret. The handler's name, the
-  hook and the secret are never on the page's `window` and never pass
-  through the page's code, so no site finds them, and two sites have no
-  name of the browser's to compare. Before 2026-11-21 the hook was on
-  `window`, under a name that stayed the same on every site until the app
-  restarted ([bug](bugs/2026-11-16-userscript-hook-name-links-sites.md)). A
+  random for each script and main-frame navigation, and answers come
+  through a hook that ignores any call without the script's secret. The
+  handler's name, the hook and the secret are never on the page's `window`,
+  and the hook and the secret never pass through the page's code, so no
+  site finds them. Before 2026-11-21 the hook was on `window`, under a name
+  that stayed the same on every site until the app restarted
+  ([bug](bugs/2026-11-16-userscript-hook-name-links-sites.md)); until
+  2026-12-04 a page that replaced a built-in the script's address check
+  calls reached the script's source through `caller`, and with it the hook
+  and the secret, the same on every site in a launch
+  ([bug](bugs/2026-12-03-userscript-wrapper-source-through-caller.md)). A
   script that goes in when the page has loaded (the default) comes after
-  the page's own scripts, so the page can still take that handler itself:
-  it can then write that script's values, add its menu commands and
-  notices, read its tab objects, and open a tab, and nothing else, since
-  the app checks every message against what the script was granted.
+  the page's own scripts, so the page can still take that handler itself,
+  and so can a page in a frame it prepared before the frame's first
+  document, whatever the script's run-at: WebKit gives that first empty
+  document no user scripts and keeps its window for the frame's page, so
+  the script finds the page's built-ins there. The page then reads the
+  handler's name, which is that one load's own: until 2026-12-04 it held a
+  token made once per launch and the script's install id, which outlasts
+  launches ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
+  With the handler it can write that script's values, add its menu
+  commands and notices, read its tab objects, and open a tab, and nothing
+  else, since the app checks every message against what the script was
+  granted.
 - A page can still tell that a userscript runs among its scripts: by what
   the script does to the page (its styles and elements, a window it
   stops), by `window.unsafeWindow` for a script that grants `unsafeWindow`
@@ -246,8 +258,9 @@ a backup from the phone, a copy between profiles, and iCloud
   It now runs among the page's scripts, and you are not asked again
   (accepted by the coordinator, security review of 2026-11-16). On the
   sites its `@match` and `@include` patterns name, a page that takes its
-  handler (a script that goes in at document start is out of its reach)
-  can then read and change that script's stored values and open tabs under
+  handler (from a script that goes in at document end, or in a frame the
+  page prepared, above) can then read and change that script's stored
+  values and open tabs under
   the rule above: after a click, never where Pop-ups is Block, only http
   and https. It can also add the script's menu commands and notices and
   read its tab objects, if the script grants those. It cannot send a
@@ -271,8 +284,9 @@ a backup from the phone, a copy between profiles, and iCloud
   world, so it cannot post as the script or run code there. Through the
   helper the script cannot call the page's functions or change the page's
   prototypes; what it writes to `unsafeWindow` stays in its own world. The
-  helper's event name changes every launch, so a page cannot detect it by a
-  fixed name. Tested with a page that replaced the built-ins and the helper
+  helper's event name changes at every main-frame navigation, so a page
+  cannot detect it by a fixed name, and one that read it in a frame it
+  prepared has a name for that load only. Tested with a page that replaced the built-ins and the helper
   first (`UserscriptWorldTests`), and in WebKit on the test server's
   `/userscripts/unsafe`, a page that wraps every built-in a bridge would
   pass through and finds no handler, hook or secret name.
@@ -923,9 +937,24 @@ the browser's own scripts leave among the page's scripts can say more:
   `__wbMediaSession.*` events on `window`. The bridge now runs in a world of
   the browser's; WebKit's own setting refuses Picture in Picture; and the
   shim left in the page's world tells the bridge with an event of a type
-  made at random each launch, which the bridge's world stops before any
-  listener of the page's
+  made at random at each main-frame navigation, which the bridge's world
+  stops before any listener of the page's
   ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+- **Nothing that links two loads, and no press, from a frame the page
+  prepared, since 2026-12-04.** A page can add a frame whose `src` is
+  still loading and reach its window first: WebKit gives that first empty
+  document no user scripts and keeps the window for the frame's page, so
+  the shim and a page-world userscript there take the page's built-ins.
+  The page then reads the names they use. Until 2026-12-04 those were made
+  once per launch, the same in every tab, private tab and profile, so two
+  sites compared them; and the page could send the media session chain's
+  tell itself, which the app took for a press of Play/Pause (two raised
+  the toolbar, one let a site whose Autoplay is Block play). Every such
+  name is now made for one main-frame navigation (`PageWorldNames`), and a
+  press reaches the app only through the browser's own media session
+  handlers, which WebKit calls; a page's own handlers wait in its world
+  until the browser's ask for them
+  ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
 - **What still tells it: the video shim's eight functions**, which have to
   stay among the page's scripts to catch the page's own calls: the
   `webkitEnterFullscreen` and `webkitEnterFullScreen` methods and the

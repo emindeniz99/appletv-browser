@@ -134,6 +134,39 @@ import Testing
         #expect(!(try Self.injection(try Self.metadata(["GM_xmlhttpRequest"]))).readsPageValues)
     }
 
+    /// A page that replaced `String.prototype.split`, `RegExp.prototype.test` and
+    /// `Array.prototype.some` is called by a page-world script's address check, and walks `caller`
+    /// up from there. While the check and the wrapper around the script were sloppy mode, the walk
+    /// reached the wrapper, whose source holds the script's secret and its hook's name, the same on
+    /// every site in a launch, in any window for a script that goes in after the page's scripts
+    /// (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
+    @Test("A page that replaced the address check's built-ins finds no caller past it, nor the secret")
+    func noCallerPastTheAddressCheck() throws {
+        let worlds = try Worlds()
+        let injection = try Self.injection(try Self.metadata(["GM_setValue", "GM_getValue"], runAt: "document-idle"))
+        #expect(injection.world == .page && injection.handlerName != nil)
+        let binding = try #require(UserscriptRuntime.bindingInjection(for: injection))
+        let page = worlds.script
+        page.evaluateScript(binding.source)
+        page.evaluateScript(
+            """
+            var seen = [], calls = 0;
+            function climb(f) {
+              for (var i = 0; f && i < 8; i++) { try { seen.push(String(f)); f = f.caller; } catch (e) { return; } }
+            }
+            [[String.prototype, 'split'], [RegExp.prototype, 'test'], [Array.prototype, 'some']].forEach(function (pair) {
+              var real = pair[0][pair[1]];
+              pair[0][pair[1]] = function () { calls++; climb(arguments.callee.caller); return real.apply(this, arguments); };
+            });
+            """)
+        page.evaluateScript(injection.source)
+        #expect(page.exception == nil, "\(String(describing: page.exception))")
+        #expect(page.evaluateScript("calls").toInt32() > 0, "the address check called none of the page's built-ins")
+        let seen = page.evaluateScript("JSON.stringify(seen)").toString() ?? ""
+        #expect(seen == "[]", "the page reached a function of the browser's through caller: \(seen.prefix(200))")
+        #expect(!seen.contains(Self.channel.secret) && !seen.contains(Self.channel.hookName))
+    }
+
     // MARK: The switch
 
     @Test("The switch is offered only to a script that asks for the page's world and is kept out of it")

@@ -20,7 +20,8 @@ the loader's source in
 `Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
 into `Panel/loader.html` and the public copy in `Loader/site`), the
 panel's in `Packages/BrowserCore/PhonePanel` (React, built by the same
-script into `Panel/app.js` and `app.css`; [The panel](#the-panel)), and
+script into `Panel/app.js` and `app.css`, and its strings into one table
+per language in `Panel/strings`; [The panel](#the-panel)), and
 `Browser/Remote/PhoneRemote.swift`
 (turning commands into the browser's own pointer, click and scroll calls);
 `PhonePage.swift` for This Site on the phone, `PhoneScreen.swift` for the screen list
@@ -420,13 +421,14 @@ It always runs the same steps:
    names only a TV on the local network: `a` must be a `.local` name or an
    IPv4 address in 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10 or
    127/8 (`onLocalNetwork` in `Loader/src/pairing.ts`); any other link is
-   ignored. A link to a TV the page already holds keeps that TV's
-   credential, and while the TV confirmed its certificate hashes less than
-   ten days ago (the longest a confirmed pair stays in use) it may only
-   narrow them, never add one (`fromLink`). A link to a TV on another
-   address while the page holds one asks first: "Pair with another TV?",
-   with the address, and Cancel goes back to the last TV used. The first
-   pairing on a phone does not ask.
+   ignored. A link to a TV the page already holds, on any port, keeps that
+   TV's credential (`heldFor`). While a TV that proved the key sent its
+   certificate hashes less than ten days ago (the longest a confirmed pair
+   stays in use) the link changes none of them; older ones take the link's,
+   at most four (`fromLink`). A link to a TV on another address while the
+   page holds one asks first: "Pair with another TV?", with the address, and
+   Cancel goes back to the last TV used. The first pairing on a phone does
+   not ask.
 2. Connect. A page whose address is the TV's own (`a` and `w`) uses the
    TV's WebSocket with `nacl.js`, which it fetches from the TV and runs as
    a `blob:` script, and shows "Not protected against others on this
@@ -436,31 +438,45 @@ It always runs the same steps:
    says the browser cannot connect securely and offers the TV's own page,
    marked as not protected.
 3. Enrol when the hello says so (Pairing, step 5).
-4. Ask the TV for the panel (`{"t":"bundle"}`) and run it: the panel's
+4. Ask the TV for the panel and the phone's language's table
+   (`{"t":"bundle","lang":"de"}`, bundle v2) and run it: the panel's
    markup goes into the page, its CSS and script become `blob:` URLs. No
-   `eval`, no inline handlers. On the secure transport it runs only the
-   panel it was built with: `scripts/remote/loader.mts` builds the panel
-   first and puts the SHA-512 of the three files (`JSON.stringify([html,
-   css, js])`, base64url) into the loader as `PANEL_SHA512`. Another bundle
-   runs nothing: the loader ends the session and says the page and the TV
-   run different versions, with the TV's own page as the way out. So a
-   public loader is published again with every build that changes the
-   panel. The TV's own copy skips the check: the TV that sends the panel
-   served the page too.
+   `eval`, no inline handlers. The language is `pickLanguage` of the
+   phone's over the languages the loader holds pins for; one without a
+   table reads English. On the secure transport it runs only the panel it
+   was built with: `scripts/remote/loader.mts` builds the panel first and
+   puts the SHA-512 of the three files (`JSON.stringify([html, css, js])`,
+   base64url) into the loader as `PANEL_SHA512`, and the SHA-512 of each
+   language's table as `TABLE_SHA512`; the table must match the pin of the
+   language asked for. On either transport the table must read as a table
+   (`tableOf` in `pairing.ts`: names to strings or count forms, nothing
+   else). Anything else runs nothing: the loader ends the session and says
+   the page and the TV run different versions, with the TV's own page as
+   the way out. So a public loader is published again with every build
+   that changes the panel or a table. The TV's own copy skips the hashes:
+   the TV that sends the panel served the page too. Why one pin per table
+   and the table inside the bundle:
+   [`2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md).
 
-The panel (`Panel/panel.html`, `app.js`, `app.css`) reaches the phone only
-inside a paired session; the TV serves none of the three over HTTP. It
+The panel (`Panel/panel.html`, `app.js`, `app.css`, and one of
+`Panel/strings/<lang>.json`) reaches the phone only inside a paired
+session; the TV serves none of them over HTTP. It
 gets one object from the loader, `window.tvRemote`: `send(message)`,
 `onmessage`, `onstatus` (`connecting`, `open`, `offline`, `forgotten`),
 `status`, `close()`, `secure`, `phone` (the name the loader proposes,
 whether it paired in this page load, whether it runs from the Home
 Screen) and `home` (the Add to Home Screen transfer address, kept fresh,
-with an `onchange` the panel sets; null on the Home Screen copy). Messages that arrive before the panel
+with an `onchange` the panel sets; null on the Home Screen copy) and
+`strings` (the language and its table, checked). Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
 forgets the pairing on 4401, and on 4403, 4410 and 4429, each with its own
-message. On 4409 (a pinned hash that is not the TV's) it keeps the pairing
-and asks for a new scan.
+message. On 4409 (a pinned hash that is not the TV's, or a hello without
+the TV's proof) it keeps the pairing and asks for a new scan. On the secure
+transport these come before the TV can prove anything, so a paired page
+keeps its pairing on 4403, 4410 and 4429, which answer a code and never a
+credential, and on 4401 tries the code it kept from a scan only when a TV
+that proved the key sent its hashes in the last ten days.
 
 ### Protocol v2
 
@@ -470,6 +486,13 @@ framing, the token and key derivation, the bundle, the commands and the
 state are v1's, and so are the endpoint path and the storage key. The
 version is in the fragment (`v=2`), the WebSocket's protocol name
 (`tvremote.v2`), the secure transport's `auth` (`"v":2`) and its hello.
+
+The bundle has a version of its own, in its `v`. Bundle v2 (2026-12-03)
+carries one language's table beside the panel, where v1's script held
+all twelve. The TV answers only v2: in Home mode it serves the loader
+itself, so the two always match, and on the secure transport an older
+public loader already refuses a newer panel by its pin (none was ever
+published).
 
 Why a version and not only an added message: a v1 loader treats the code's
 secret as a full pairing, so a TV that let it in would let in a phone that
@@ -566,7 +589,9 @@ three directions of the
   takes the trackpad's place (title, the line under it, value; the TV's
   focus as a tint, a selected choice as a check, destructive buttons last
   and in red, dimmed rows with a dashed edge). Under both, A's round
-  Back, Menu, Home and Select.
+  Back, Menu, Home and Select, in four equal columns; a long label wraps
+  into two balanced lines and hyphenates in the page's language rather
+  than widen its column.
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
@@ -610,21 +635,27 @@ when it came (the playhead moves on from it), the last notice and the
 Home Screen address; components read it with `useSyncExternalStore`.
 Every string is in English (`src/strings.ts`) and in each other language of
 the app (`src/languages/<lang>.ts`, with the app's terms; the loader's in
-`Loader/src/languages`); the phone's language picks one with
-`pickLanguage` (`Loader/src/language.ts`, [`localization.md`](localization.md)).
+`Loader/src/languages`); the loader picks the phone's with `pickLanguage`
+(`Loader/src/language.ts`, [`localization.md`](localization.md)). The
+panel holds no table: it reads the one the loader took from the bundle
+(`tvRemote.strings`), and shows each string as text, never as markup
+(`PanelStringsTests`).
 
 **Build.** `mise run loader` installs the panel's packages from
 `PhonePanel/bun.lock` (`--frozen-lockfile`) and builds `src/main.tsx`
 into `Panel/app.js` and `src/panel.css` into `Panel/app.css` with
 `Bun.build` (minified, one IIFE, `process.env.NODE_ENV` set to
 `production`: without it Bun bundles React's development build, about
-200 KB more; the build fails if it finds that build). `Panel/panel.html`
+200 KB more; the build fails if it finds that build). Each language's
+table goes to `Panel/strings/<lang>.json`, and the build fails if a
+sentence of one is in `app.js`. `Panel/panel.html`
 is `<div id="root">`. `lint:loader` fails when the built files differ
 from a fresh build, `lint:ts` type-checks the panel with `bun check`, and
 `PanelStringsTests` checks that every setting, word value and notice code
-the TV sends has a string. Sizes on 2026-11-08: app.js 475 KB (148 KB
-gzipped), app.css 17 KB, against 27 KB and 5 KB for the panel before;
-the TV sends them once per page load.
+the TV sends has a string. Sizes on 2026-12-03: app.js 780 KB (223 KB
+gzipped), app.css 27 KB, and one table of 34 to 62 KB; the TV sends them
+once per page load, about 0.85 MB in all. With every table inside it,
+app.js was 1.27 MB.
 
 **Dependencies** (`PhonePanel/package.json`, exact versions;
 `PhonePanel/bunfig.toml` refuses a release younger than seven days and
@@ -677,35 +708,47 @@ CONNECT only if:
 - the address is within the request limit and not locked out.
 
 The session's first bidirectional stream carries the messages: a 4-byte
-big-endian length, then a JSON object. Authentication takes three
-messages, all within 10 s (`SecureAuth`; [design
-note](design/2026-11-16-loader-transport-security.md), S5):
+big-endian length, then a JSON object. Authentication takes four
+messages, the first three within 10 s (`SecureAuth`; [design
+note](design/2026-11-16-loader-transport-security.md), S5 and M2):
 
 1. The phone: `{"t":"auth","v":2,"token":<token>}`. The token only names
    the secret: Home mode sends it in the clear, so it opens nothing here.
 2. The TV, for a token it knows: `{"t":"challenge","ch":<32 random
    bytes>}`, one per session.
-3. The phone: `{"t":"proof","certs":[the hashes it pinned],"mac"}`, the
-   MAC being HMAC-SHA-256 under the proof key over `tvremote/v2/proof`, a
-   newline, the challenge and the hashes joined by commas.
+3. The phone: `{"t":"proof","certs":[the hashes it pinned],"mac","nonce"}`,
+   the MAC being HMAC-SHA-256 under the proof key over `tvremote/v2/proof`,
+   a newline, the challenge and the hashes joined by commas, and the nonce
+   32 random bytes for this session.
+4. The TV: `{"t":"hello","v":2,"certs":[in use, next],"mac"}`, with
+   `"enrol": true` for a code's. Its MAC is HMAC-SHA-256 under the same
+   proof key over `tvremote/v2/hello`, a newline, the challenge, the
+   phone's nonce and the hashes it names joined by commas.
 
 The TV accepts the proof once. A wrong one, someone holding only the
 token, counts as a failed pairing and ends with 4401. A right one over a
 hash that is not one of the TV's certificates (in use, next, or one of the
-last eight it retired) means the phone's TLS may have ended at someone
-else, who relays the TV's challenge: a failed pairing, closed with 4409,
-and the loader keeps its pairing and asks for a new scan. A token the TV
+last eight it retired), or over more than four, means the phone's TLS may
+have ended at someone else, who relays the TV's challenge: a failed
+pairing, closed with 4409, and the loader keeps its pairing and asks for a
+new scan. A token the TV
 does not know, or a v1 `auth`, counts as a failed pairing at step 1; the TV
 answers `{"t":"close","code":4401}`, and half a second later ends the
 stream and closes the session (WebKit drops unread stream bytes when a
 session closes, and dropped the message when the stream's end came with
 it after an earlier message), and the loader forgets the pairing. A used code ends the
-same way with 4410, and a refused enrolment with 4429. After an accepted
-proof the TV answers `{"t":"hello","v":2,"certs":[in use, next]}`, with
-`"enrol": true` for a code's, and the loader stores those hashes and when
-it got them. After that the messages are
-the commands and the state below, with no `ch` or `n`: TLS already ties
-them to this session. `{"t":"certs"}` announces a new next certificate.
+same way with 4410, and a refused enrolment with 4429.
+
+The loader opens the session only when the hello's MAC checks out: a
+certificate it pinned proves the TV only while the pin came from the TV,
+and a link can name any. Without the proof it ends the session as for
+4409. Until then it reads only the challenge, the hello and a refusal
+([design note](design/2026-11-16-loader-transport-security.md#what-the-loader-reads-before-the-tv-proves-itself),
+`PRE_PROOF` in `Loader/src/pairing.ts`). It then stores the hello's hashes
+with the time (`provenAt`). After that the messages are the commands and
+the state below, with no `ch` or `n`: TLS already ties them to this
+session. `{"t":"certs"}` announces a new next certificate, and the loader
+stores it as the hello's.
 
 Limits: 4 QUIC connections, one session each, 4 secure phones; 32 open
 streams, 4 KB control frames, 8 KB header frames and 8 KB of decoded
@@ -721,7 +764,7 @@ Phone to TV (`t`), over either transport:
 | `enrol` | `name` (at most 40 characters kept; control characters become spaces), `os`, `browser`, `home` (the Home Screen copy), `pk` on the TV's own page | only from a session opened with a code, a typed code or a transfer secret: answered with `enrolled` and the phone's credential (Pairing, step 5), sealed to `pk` when there is one; a typed code first gets `pending` and waits for Allow ([The typed code](#the-typed-code)) |
 | `name` | `name` (at most 40 characters) | only from a paired phone: the name the TV lists it by ([Paired phones](#paired-phones)) |
 | `transfer` | | only from a paired phone: a one-time transfer secret for its Home Screen copy ([Add to Home Screen](#add-to-home-screen)) |
-| `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
+| `bundle` | `lang` | the panel's three files and that language's table as the build wrote it, as `{"t":"bundle","v":2,"html","css","js","lang","strings"}`; a language the TV has no table for, or none, gets English's |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |
@@ -1071,7 +1114,8 @@ session ends or the profile switches (`import-gone`, `PendingPreviews`).
   become favourites: the folder marked `PERSONAL_TOOLBAR_FOLDER="true"`
   (Chrome, Firefox, Edge, this app's export), or Safari's Favorites, which
   its export does not mark (the first top-level folder of a file with
-  Safari's Reading List, or one named Favorites). Links in folders under
+  Safari's Reading List, or one with Safari's name for Favorites in any
+  of the twelve languages, `PageWords`). Links in folders under
   the bar, and all others, become bookmarks only. Every line of a list
   becomes a favourite.
 - Only `http` and `https` addresses with a host, at most 2,048
@@ -2115,9 +2159,10 @@ on and the app is in front.
 **Shared** (the public loader over WebTransport) is safe against anyone on
 the network: the phone accepts only the certificate whose hash the code
 carried, so a man in the middle cannot finish the TLS handshake, the
-loader's code comes from an HTTPS origin the network cannot change, and a
+loader's code comes from an HTTPS origin the network cannot change, a
 session opens only with a proof made with the secret over the pinned
-hashes. It trusts the host of the public loader, whoever can change the
+hashes, and the phone opens it only when the TV proves the same secret
+back. It trusts the host of the public loader, whoever can change the
 repository's copy of it, and every page on the loader's origin: any of
 them could read the secrets. The service worker keeps a copy, so a change
 reaches a phone on its next visit after it, not later. The design note
@@ -2136,7 +2181,8 @@ otherwise.
 | A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403), and so does a WebTransport session from any origin but the public loader's; `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
 | A man in the middle (Shared) | The phone pins the TV's certificate by hash: a wrong one fails the handshake, and the TV never sees a request (`e2e-secure.mts`). The certificate's hash is not a secret, and neither is the token on its own. |
 | The token, seen on a Home-mode WebSocket | It names the phone's secret and opens nothing: the secure transport wants a proof made with the secret for a fresh challenge (`SecureAuth`; 4401), and on the WebSocket nothing opens without the key. |
-| A crafted link to the public loader (an attacker's address and certificate hash) | The address must be on the local network, so a host on the internet is refused. A link to another TV than the one the page uses asks first. A link to a known TV cannot add a hash while the TV's are fresh. A fake TV that answers gets a proof naming its own certificate, which the real TV refuses (4409), and its panel does not run: only the panel the loader was built with does. It can still show a page that looks like a TV to a phone that opens its link and agrees to pair. |
+| A crafted link to the public loader (an attacker's address and certificate hash) | The address must be on the local network, so a host on the internet is refused. A link to another TV than the one the page uses asks first; a link to the held TV's address on another port is that TV and keeps its credential. While a TV that proved the key sent the hashes in the last ten days, a link changes none of them; older ones take at most four from the link. A fake TV that answers gets a proof naming its own certificate, which the real TV refuses (4409), and its panel does not run: only the panel the loader was built with does. |
+| A fake TV: a host that holds a certificate the page pinned, from a link, but not the pairing's secret | Its hello cannot carry the TV's proof, so the loader opens nothing, stores none of its hashes and ends the session asking for a scan; before the proof it reads nothing else ([design note](design/2026-11-16-loader-transport-security.md#what-the-loader-reads-before-the-tv-proves-itself)). A paired page never enrols again, nor takes a credential it did not ask for. What is left: its refusal (4401, before any proof is possible) makes a page whose hashes came from a link forget the pairing, without trying the link's code; and a page that holds nothing pairs with whoever wrote the link it opens, as any first pairing does. Both need the owner to open the attacker's link. (`loader-fake-tv.test.mts`, `e2e-secure.mts`) |
 | DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its own `.local` names with the server's port (421 otherwise). Case and a final dot after the name are ignored; another `.local` name, a name that only ends with ours and a public name are refused. Accepting our own `.local` name keeps the protection: a page on the internet cannot make a phone send that Host to us, because it would have to answer for the name in mDNS on this LAN, which is the active LAN attacker already accepted below. |
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
 | Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated (secretbox on the WebSocket, TLS on the secure transport). Message sizes and timing are visible; the loader and the panel are the same for every TV anyway. |

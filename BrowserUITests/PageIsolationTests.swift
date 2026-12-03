@@ -21,8 +21,12 @@
 //    `/typed-leak` replaces `String.prototype.toLowerCase` and others and reports any string
 //    holding "wbtyped" (`/typed-leak/state`).
 //  - A userscript among the page's scripts: two sites in one launch must find no name of it on
-//    their windows, nor be handed one (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
-//    `/userscripts/hooks` reports what it found (`/userscripts/hooks/state`).
+//    their windows, nor be handed one (docs/bugs/2026-11-16-userscript-hook-name-links-sites.md),
+//    nor read its hook or secret in its source through `caller`
+//    (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md). `/userscripts/hooks`
+//    reports what it found (`/userscripts/hooks/state`); `/userscripts/frames` does the same in a
+//    frame it prepared before the frame's first document came
+//    (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
 //  - What Find on Page looks for: the page must not see the words, the matches, the current one
 //    or that Find is open (docs/bugs/2026-11-16-find-on-page-shows-query.md). `/find-watch`
 //    reports every change to its DOM, its selection and its custom highlights
@@ -32,7 +36,10 @@
 //    on its video while the native player shows it, and its windows still open tabs only after a
 //    click (docs/bugs/2026-11-21-bootstrap-names-identify-browser.md,
 //    docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names` reports what it
-//    found (`/browser-names/state`).
+//    found (`/browser-names/state`). `?prepared=1` does it in a frame it prepared before the
+//    frame's first document came, where the video shim takes the page's built-ins: what it reads
+//    there must link no two loads, and what it sends must not count as a press of the remote
+//    (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
 //  - How Answer Cookie Banners hides a banner, before it answers it or for good where it can
 //    only hide it: the page must not see it, and a hidden banner stays hidden after Back
 //    (docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md). `/cookie-prehide` watches its DOM
@@ -284,26 +291,16 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// one after the other in one launch, replaces what the bridge passes through before anything
     /// runs. Neither finds a new name or symbol on its window, neither is handed a name of the
     /// script's channel, and both get the script's answer, so the hook works where the page cannot
-    /// see it.
+    /// see it. The page also walks `caller` up from the built-ins the script's address check calls:
+    /// until 2026-12-04 that check and the script's wrapper were sloppy-mode functions, so the walk
+    /// reached the wrapper and its source gave the hook's name and the secret, the same on every
+    /// site in a launch (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
     @MainActor
     func testTwoSitesFindNoNameOfAPageWorldScript() throws {
         XCTAssertNotNil(reports("userscripts/hooks", reset: true), "No test server answers at \(server)")
         // A test profile of its own, so the pool simulator's default profile keeps no add-on.
         let profile = ["-WBProfile", "5a5a0006"]
-        let sheet = launch(page: "/userscripts/hooks.user.js", extra: profile)
-        let install = sheet.buttons["tvOnly.installSheet.install"]
-        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
-        // Cancel has focus; Install is the button above it.
-        Thread.sleep(forTimeInterval: 2)
-        XCUIRemote.shared.press(.up)
-        Thread.sleep(forTimeInterval: 0.5)
-        XCUIRemote.shared.press(.select)
-        XCTAssertTrue(
-            XCTWaiter().wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
-                timeout: 15) == .completed, "the sheet did not close")
-        Thread.sleep(forTimeInterval: 2)
-        sheet.terminate()
+        installUserscript("/userscripts/hooks.user.js", extra: profile)
 
         launch(page: "/userscripts/hooks?step=1", extra: profile)
         let second = waitForReport("userscripts/hooks") { $0["step"] == "2" }
@@ -318,6 +315,67 @@ nonisolated final class PageIsolationTests: XCTestCase {
         }
     }
 
+    /// A page can prepare a frame's window before the frame's first document comes: until a
+    /// same-origin `src` answers, the frame holds WebKit's first empty document, which gets no user
+    /// scripts, and WebKit keeps its window for the document that comes. A userscript among the
+    /// page's scripts from document start, in frames too (WB Frame Hook Sample), then takes the
+    /// page's built-ins there, and the page reads the name of its handler
+    /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-04 that name held
+    /// a token made once per launch and the script's install id, so two sites compared it, and the
+    /// script's wrapper gave its hook and secret through `caller`. `/userscripts/frames` on the
+    /// server's two names, one after the other, must share no part of what it read, read no hook
+    /// or secret, and the script must still get its answer in the frame.
+    @MainActor
+    func testAPreparedFrameGetsNoLaunchNameOfAUserscript() throws {
+        XCTAssertNotNil(reports("userscripts/hooks", reset: true), "No test server answers at \(server)")
+        let profile = ["-WBProfile", "5a5a0007"]
+        installUserscript("/userscripts/frames.user.js", extra: profile)
+
+        launch(page: "/userscripts/frames?step=1", extra: profile)
+        let second = waitForReport("userscripts/hooks", timeout: 40) { $0["kind"] == "frames" && $0["step"] == "2" }
+        let all = (reports("userscripts/hooks") ?? []).filter { $0["kind"] == "frames" }
+        XCTAssertNotNil(second, "the second site never reported: \(all)")
+        XCTAssertEqual(Set(all.compactMap { $0["host"] }).count, 2, "not two sites: \(all)")
+        for report in all {
+            XCTAssertEqual(report["marked"], "1", "WebKit did not keep the prepared window: \(report)")
+            XCTAssertEqual(report["answered"], "1", "the script got no answer in the prepared frame: \(report)")
+            XCTAssertEqual(report["hook"], "0", "the page read the script's hook or secret: \(report)")
+        }
+        let parts = try all.map { Set(try Self.strings($0["parts"])) }
+        XCTAssertEqual(parts.count, 2, "\(all)")
+        XCTAssertTrue(
+            parts.first?.isDisjoint(with: parts.last ?? []) ?? false,
+            "two sites read a name with a part in common: \(all)")
+    }
+
+    /// The video shim in a frame the page prepared before its first document came takes the page's
+    /// built-ins, so the page reads the channel the shim tells the browser's worlds with
+    /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md). Until 2026-12-04 the channel
+    /// was made once per launch: the same in every tab, private tab and profile, so two sites
+    /// compared it, and the page could send the media session chain's tell itself, which the app
+    /// took for a press of Play/Pause (two within half a second raised the toolbar, one let
+    /// Autoplay > Block's site play). `/browser-names?prepared=1` reads the channel on one site,
+    /// then on the server's other name, then on the first again: no two of the three loads may
+    /// read the same channel, and the presses each sends must not raise the toolbar.
+    @MainActor
+    func testAPreparedFrameLinksNothingAndFakesNoPress() throws {
+        XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
+        let app = launch(page: "/browser-names?prepared=1", extra: [])
+        let address = app.descendants(matching: .any)["toolbar.address"].firstMatch
+        for step in ["1", "2", "3"] {
+            let report = waitForReport("browser-names", timeout: 20) { $0["kind"] == "prepared" && $0["step"] == step }
+            XCTAssertNotNil(report, "step \(step) never reported: \(reports("browser-names") ?? [])")
+            XCTAssertEqual(report?["marked"], "1", "WebKit did not keep the prepared window: \(report ?? [:])")
+            XCTAssertFalse(
+                ToolbarPath.waitForFocus(on: address, timeout: 2),
+                "the page's own Play/Pause tells raised the toolbar on step \(step): \(report ?? [:])")
+        }
+        let all = (reports("browser-names") ?? []).filter { $0["kind"] == "prepared" }
+        XCTAssertEqual(Set(all.compactMap { $0["host"] }).count, 2, "not two sites: \(all)")
+        let channels = try all.flatMap { try Self.strings($0["channels"]) }
+        XCTAssertEqual(Set(channels).count, channels.count, "two loads read the same channel: \(all)")
+    }
+
     /// Every page must find nothing the browser's own scripts left that tells it which browser it
     /// runs in, beyond the video shim's few functions. The start script ran in the page's world and
     /// put `__wbInstalled` and `__wbSend` on `window`, replaced `window.open`, looked its handler
@@ -330,11 +388,40 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// `window` (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names`
     /// looks for each of these, and for any name, handler or replaced function of any script, as a
     /// page's first script and again 3 s after its load. A new name, handler or replaced function
-    /// fails here, whatever it is called.
+    /// fails here, whatever it is called. Blocking is off, so every replaced function is the
+    /// browser's own: the block lists' scriptlets are tried with blocking on, below.
     @MainActor
     func testThePageFindsNoNameOfTheBrowsersStartScript() throws {
+        let replaced = try browserNames(extra: ["-settings.blockAds", "NO"])
+        XCTAssertEqual(
+            Set(replaced), Self.videoShim, "the page found other functions than the video shim's: \(replaced)")
+    }
+
+    /// The same page with blocking on, as people use the browser: still no name, handler, value or
+    /// event of the browser's. The block lists' advanced rules may replace functions too: their
+    /// generic `set-constant` scriptlets redefine `navigator.getBattery` and
+    /// `navigator.privateAttribution` on every page, as they do for every user of the lists, so
+    /// those are allowed here and nothing else is (`listScriptlets`). They reach the page only once
+    /// the lists have compiled and their engine is ready when the page starts, which takes the
+    /// first launches after an install: run right after one (2026-12-01, and the two cases alone
+    /// on 2026-12-04, when the app's log showed no advanced rules looked up) the page got no
+    /// scriptlet; run after twelve other cases it found these two (2026-12-04,
+    /// docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
+    @MainActor
+    func testThePageFindsNoNameOfTheBrowsersStartScriptWithBlockingOn() throws {
+        let replaced = Set(try browserNames(extra: ["-settings.blockAds", "YES"]))
+        XCTAssertTrue(replaced.isSuperset(of: Self.videoShim), "the video shim did not run: \(replaced)")
+        XCTAssertEqual(
+            replaced.subtracting(Self.videoShim).subtracting(Self.listScriptlets), [],
+            "the page found replaced functions that are neither the shim's nor the lists' scriptlets'")
+    }
+
+    /// Opens `/browser-names`, checks that the page found no name, handler, value, style, symbol or
+    /// event of the browser's, and returns the functions it found replaced.
+    @MainActor
+    private func browserNames(extra: [String]) throws -> [String] {
         XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
-        launch(page: "/browser-names", extra: [])
+        launch(page: "/browser-names", extra: extra)
         let found = try XCTUnwrap(
             waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
         XCTAssertEqual(found["names"], "[]", "the page found a name of the browser's on window: \(found)")
@@ -347,11 +434,17 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(found["cancelled"], "no", "something cancelled the page's target=_blank click: \(found)")
         XCTAssertEqual(found["plain"], "[]", "a script of the browser's left a value on window: \(found)")
         XCTAssertEqual(found["symbols"], "0", "a script of the browser's left a symbol on window: \(found)")
-        let replaced = try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
-        XCTAssertEqual(Set(replaced), Self.videoShim, "the page found other functions than the video shim's: \(found)")
         XCTAssertEqual(found["session"], "object", "the page has no media session to try: \(found)")
         XCTAssertEqual(found["events"], "[]", "the page heard the media session chain's events: \(found)")
+        return try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
     }
+
+    /// What the block lists' generic scriptlets replace on every page (the privacy list's
+    /// `set-constant` rules), allowed with blocking on. A list that adds another adds it here.
+    private static let listScriptlets: Set<String> = [
+        "navigator.getBattery (get)", "navigator.getBattery (set)", "navigator.privateAttribution (get)",
+        "navigator.privateAttribution (set)",
+    ]
 
     /// The functions of WebKit's the video shim replaces in the page's world, and must: a page's own
     /// full-screen calls only reach the browser there, and a Play/Pause press only reaches the app
@@ -591,6 +684,30 @@ nonisolated final class PageIsolationTests: XCTestCase {
 
     // MARK: Helpers
 
+    /// Opens the userscript at `path` of the test server and installs it from its sheet.
+    @MainActor
+    private func installUserscript(_ path: String, extra: [String]) {
+        let sheet = launch(page: path, extra: extra)
+        let install = sheet.buttons["tvOnly.installSheet.install"]
+        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet")
+        // Cancel has focus; Install is the button above it.
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.up)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                timeout: 15) == .completed, "the sheet did not close")
+        Thread.sleep(forTimeInterval: 2)
+        sheet.terminate()
+    }
+
+    /// A report's value that is a JSON list of strings.
+    private static func strings(_ json: String?) throws -> [String] {
+        try JSONDecoder().decode([String].self, from: Data((json ?? "[]").utf8))
+    }
+
     /// Opens `/cookie-prehide` and returns its reports once it is done watching (3 s after the
     /// answer, 25 s at most). Blocking is off: the block lists' cookie notices list hides the
     /// banner itself, and autoconsent answers only a banner it can see (seen 2026-11-22, when the
@@ -683,12 +800,18 @@ nonisolated final class PageIsolationTests: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
+    /// Launches the app on `page`. A launch without `-WBProfile` in `extra` opens the default
+    /// profile: the app opens the profile used last, and a test's own profile with a userscript in
+    /// it made `window.webkit` show on the next test's page (seen 2026-12-03, when the prepared-frame
+    /// userscript case came to run first).
     @MainActor
     @discardableResult
     private func launch(page: String, extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
+        let profile = extra.contains("-WBProfile") ? [] : ["-WBProfile", "default"]
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + extra
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + profile
+            + extra
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app

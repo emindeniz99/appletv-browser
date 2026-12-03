@@ -1,0 +1,53 @@
+{
+  "language": "ru",
+  "skipIntro": [
+    "Пропустить вступление",
+    "Пропустить Интро",
+    "Пропустить заставку"
+  ],
+  "skipRecap": [
+    "Пропустить В предыдущих сериях"
+  ],
+  "skipAd": [],
+  "nextEpisode": [
+    "Следующая серия",
+    "Следующий эпизод"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "с",
+    "секунда",
+    "секунды",
+    "секунд"
+  ],
+  "playLabels": [
+    "Воспроизвести",
+    "Воспроизвести видео"
+  ],
+  "notPlayLabels": [
+    "Пауза",
+    "Приостановить",
+    "Закрыть"
+  ],
+  "spokenDot": [],
+  "favoritesFolders": [
+    "Избранное",
+    "Строка «Избранное»"
+  ],
+  "privacyWords": [
+    "конфиденциальност"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2 (вступление); Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro), also in Skippy (Интро); Skippy and auto-skip (заставку)",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap)",
+    "skipAd": "none: Chromium's Picture-in-Picture Skip Ad button and Shaka Player's SKIP_AD both say only Пропустить, which names no kind",
+    "nextEpisode": "Apple TV app on macOS 27.2 and Skippy (серия); Jellyfin web (HeaderNextEpisode) and Skippy (эпизод)",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close) (Приостановить, Закрыть); Shaka Player (PLAY; PAUSE) (Пауза)",
+    "spokenDot": "none: Apple's Russian page of dictation commands lists the English words (period/point/dot/full stop)",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Privacy), Конфиденциальность, cut to the stem every case form shares (конфиденциальности, ...); its Cookies is Файлы cookie"
+  }
+}

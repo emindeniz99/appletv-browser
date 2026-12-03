@@ -96,7 +96,54 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
-Nothing is running (2026-12-02).
+Started on 2026-12-03. The Mac was overloaded for most of the evening
+(two sessions building at once), so the branches finish one at a time.
+
+Merged, each through the gate:
+
+- **The security review** (`4b18664`,
+  [`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)):
+  everything since `603f6ef` (358 commits). No high finding, two medium,
+  five low, each with a bug file; Before the repository goes public lists
+  them.
+- **A phone gets the panel and only its own language's table** (`f3153c3`,
+  [`design/2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md)):
+  about 841 to 869 KB a phone, from 1,296 KB, with one pinned SHA-512 per
+  table in the loader. The round keys keep equal columns under a long
+  label, and both count strings have their plural forms. No end-to-end
+  check sends a changed table; unit tests cover that refusal. Not seen on
+  an iPhone.
+- **Closest glass is the app icon** (`6de55e8`, the owner's pick on
+  2026-12-04; [`design/2026-12-03-icon-in-the-app.md`](design/2026-12-03-icon-in-the-app.md)):
+  five layers, `mise run icon` redraws every size, `lint:icon` checks the
+  stacks, and DESIGN.md says what is close to Safari's and what is ours.
+  The tilt and a real TV are not checked.
+- **Two more rounds of names** (`d2f4d6b`, `8d19785`): Later, Parked by the
+  owner.
+
+Handed back, waiting for a last run and the gate:
+
+- `feat/l10n-page-words`: the words the app matches on pages and in
+  dictated text (a site's skip offers, "dot", the favourites folder's name)
+  for all twelve languages, each phrase from a source that can be cited.
+- `fix/prepared-frame-channel`: the review's first medium finding. Page-world
+  names are made per main-frame navigation, and no message from the page's
+  world counts as a press. Its sweep found a second hole, a userscript
+  wrapper reachable through `caller`, fixed in the same branch.
+- `fix/profile-switch-leftovers`: of what
+  [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md)
+  left open, only WebKit's GPU shader cache was real. A switch now ends
+  WebKit's processes and removes it; the next profile shows at once and its
+  first page waits, 5 s at most.
+- `fix/test-flakes`: the three open bugs in the tests (Next 1). The
+  watchdog test's cause is found (WebKit suspends the hidden page), the
+  refusal checks rest on an answer or a barrier, with `lint:refusals`. None
+  of it has run against the app yet.
+
+Running: `fix/loader-unproven-tv`, the loader's two findings from the
+review. Not started: the review's other four lows.
+
+After they merge: `mise run full-check` on main.
 
 Merged on 2026-12-01 and 2026-12-02, each through the gate:
 
@@ -121,10 +168,9 @@ Merged on 2026-12-01 and 2026-12-02, each through the gate:
   drops the word Private before it shortens the host, and a tab switch
   shows the count alone; Pointer Mode has its literal name back in the
   seven languages that bent it; counts have plural forms; the lint measures
-  24 tight labels in points and fails on one wider than its place. Left on
-  the note: the phone still gets every language's table (it needs a new
-  bundle format and a republished loader), the phone's round keys that
-  wrap, and two count strings.
+  24 tight labels in points and fails on one wider than its place. What
+  it left (the phone's own table, the round keys, two count strings) merged
+  on 2026-12-04 as `f3153c3`.
 - **A second, a third and a fourth round of names and icons** (`dadbcc3`,
   `e5245eb`, `656cdcd`, `9147523`): Later, Parked by the owner.
 
@@ -1029,9 +1075,28 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   shortened (owner, `6a3c08b`), Siri's seek on page media, which had
   stopped working (`4959af8`), devlock made optional with a fresh-clone
   check (`fd3eb5a`), CI on GitHub (`6a59108`), a distribution build
-  (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
-  and the icon (owner; parked on 2026-11-22), then the rename, the README
-  text and a last full check.
+  (`fe41529`), and the README's screenshots (`79329aa`). Left on 2026-12-04:
+  the icon is picked and merged (`6de55e8`) and the name stays "Web
+  Browser" (owner), so no rename; the review's findings (below), the
+  README's icon and text checked once more, and a last full check.
+- **The review of 2026-12-03's findings**
+  ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)).
+  Before going public:
+  [`prepared-frame-reads-launch-names`](bugs/2026-12-03-prepared-frame-reads-launch-names.md)
+  (medium, any page can do it today: a value that links sites, private
+  tabs and profiles until the app restarts, and a Play/Pause press a page
+  can fake). Before the public loader is turned on:
+  [`loader-trusts-unproven-tv`](bugs/2026-12-03-loader-trusts-unproven-tv.md)
+  (medium) and
+  [`loader-link-locks-out-phone`](bugs/2026-12-03-loader-link-locks-out-phone.md).
+  Low, to fix in one branch:
+  [`rule-guard-names-pending-site`](bugs/2026-12-03-rule-guard-names-pending-site.md),
+  [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md),
+  [`converter-update-writes-upstream-text`](bugs/2026-12-03-converter-update-writes-upstream-text.md),
+  [`launch-flag-lint-skips-packages`](bugs/2026-12-03-launch-flag-lint-skips-packages.md).
+  The review ran no test in the simulator and did not cover the Apple TV,
+  the extension runtime or most of the focus code; its last section says
+  what else.
 - **The open privacy bug** (owner, 2026-12-01): every page can tell it
   runs in this browser from the video bridge's names
   ([`video-bridge-names-identify-browser`](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
@@ -1113,8 +1178,32 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   at 62% of its asset, and Ocean's near-black tile vanishes on Dark. The
   note says how to keep a closer icon for the owner's own build outside
   the repository; that is not built. DESIGN.md's "What we do not copy"
-  still lists Safari's compass, and changes with the pick. The owner has
-  not picked.
+  still lists Safari's compass, and changes with the pick. On 2026-12-03
+  the owner asked for a word in Safari's style, close to a compass or like
+  safari, turned Kerte down, leaned to Closest glass, and kept coming back
+  to plain "Browser" for the tile, which leaves the new name for the
+  project: the repository, the README and the loader's address.
+  [Round 5](design/2026-12-03-name-round5.md) weighed 315 words and
+  checked 58 in the twelve storefronts, on GitHub and in the dictionaries
+  (its order: Meander, Couchette, Maestro, Tafiya, Periplo). It found Paseo,
+  Caravel and Portolan taken, and that the icon's needle points at the wind
+  called Maestro, in Turkish Karayel, which is also a military drone.
+  Near-spellings of Safari (Safar, Sefer and the like) are listed there and
+  not ranked.
+  [Round 6](design/2026-12-03-name-round6-familiar-words.md) took only
+  words every one of the twelve languages already knows (its order:
+  Caravan, Gondola, Panorama, Surf, Gulliver), found an open-source Sofa
+  browser for Android TV, which weighs on Sofa and Sofanaut, and
+  recommended translating a "Browser" tile with Apple's own word in each
+  language. On 2026-12-04 the owner picked Closest glass (merged,
+  `6de55e8`) and asked about keeping today's names. The coordinator's
+  advice: keep "Web Browser" under the tile, untranslated, and
+  `appletv-browser` for the repository, with a neutral name for the
+  loader's address when it is hosted; then going public does not wait for
+  a name. The owner agreed the same day: the tile stays "Web Browser",
+  untranslated, and the repository stays `appletv-browser`. The names of
+  rounds 1 to 6 stay on file. Left: a neutral name for the loader's address
+  when it is hosted.
 - **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
   Adblock Plus's pickers, found by reading only on 2026-11-16; the local
   check was ended by the model's safety filter on 2026-11-21. What is

@@ -91,6 +91,51 @@ import Testing
         #expect(flat.entries.count == 2 && flat.entries.allSatisfy { !$0.isFavorite })
     }
 
+    @Test(
+        "Safari's name for Favorites in each language finds it: the file is in the exporting Mac's language",
+        arguments: [
+            "Favoriler", "Favoriler Çubuğu", "Favoriten", "Favoritenleiste", "Favoris", "Barre des Favoris",
+            "Favoritos",
+            "Barra de favoritos", "Preferiti", "Barra dei preferiti", "Preferidos", "Barra de Preferidos", "Favorieten",
+            "Favorietenbalk", "Избранное", "Строка «Избранное»", "お気に入り", "お気に入りバー", "즐겨찾기", "즐겨찾기 막대",
+            "个人收藏", "个人收藏栏", "FAVORİLER", "Favourites",
+        ])
+    func favoritesFolderInEachLanguage(name: String) {
+        #expect(Self.favorites(underFolder: name) == [false, true])
+    }
+
+    @Test(
+        "Only that whole name, at the top: a user's folder that contains it, or the name further down, is not the bar",
+        arguments: ["Favoriten (alt)", "Meine Favoriten", "Lesezeichen", "Избранное 2", "お気に入りの店", "Preferiti vecchi"])
+    func notFavoritesFolders(name: String) {
+        #expect(Self.favorites(underFolder: name) == [false, false])
+    }
+
+    @Test("A folder named Favoriten inside another folder is not Safari's bar")
+    func nestedFavoritesFolder() {
+        let parsed = BookmarkFile.parse(
+            """
+            <!DOCTYPE NETSCAPE-Bookmark-file-1>
+            <DT><H3>Reisen</H3>
+            <DL><p><DT><H3>Favoriten</H3><DL><p><DT><A HREF="https://b.example/">B</A></DL><p></DL><p>
+            """)
+        #expect(parsed.entries.map(\.isFavorite) == [false])
+    }
+
+    /// Which links are favourites in a file with a folder "Other" and then a top-level folder `name`,
+    /// with no bar marks and no Reading List.
+    private static func favorites(underFolder name: String) -> [Bool] {
+        BookmarkFile.parse(
+            """
+            <!DOCTYPE NETSCAPE-Bookmark-file-1>
+            <DT><H3 FOLDED>Other</H3>
+            <DL><p><DT><A HREF="https://a.example/">A</A></DL><p>
+            <DT><H3 FOLDED>\(name)</H3>
+            <DL><p><DT><A HREF="https://b.example/">B</A></DL><p>
+            """
+        ).entries.map(\.isFavorite)
+    }
+
     @Test("Export and import give back the same bookmarks: favourites, order, titles with markup, dates")
     func roundTrip() {
         let entries = [

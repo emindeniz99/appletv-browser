@@ -43,27 +43,34 @@ final class UserscriptLibrary {
     /// Installed scripts, built-in ones first, then newest first.
     private(set) var scripts: [InstalledUserscript] = []
 
-    /// Random for this launch: handler names built from it cannot be guessed by a page.
-    @ObservationIgnored let launchToken = UserscriptLibrary.random()
-    /// Each script's channel for this launch, made when it is first needed. The binding its hook
-    /// lives in and its secret are random for each script; no page sees any of it
-    /// (`UserscriptChannel`, docs/bugs/2026-11-16-userscript-hook-name-links-sites.md).
+    /// Keys each handler's name (`UserscriptRuntime.handlerName`), so a page that read one load's
+    /// token cannot work out the name a script would have. It never leaves the app.
+    @ObservationIgnored private let handlerKey = UserscriptLibrary.random()
+    /// Each script's hook and secret for this launch, made when first needed: random for each
+    /// script, and no page sees them (`UserscriptChannel`,
+    /// docs/bugs/2026-11-16-userscript-hook-name-links-sites.md). The handler's name and the
+    /// page-value helper's event are each main-frame navigation's own (`PageWorldNames`): a page
+    /// reads them in a frame it prepared before its first document
+    /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
     @ObservationIgnored private var channels: [String: UserscriptChannel] = [:]
-    /// The event the page's world helper answers this launch (`UserscriptRuntime.pageValueHelper`).
-    /// Not a secret: the helper holds nothing a page could use. Random so a page cannot tell from a
-    /// fixed name that such a script is installed.
-    @ObservationIgnored private lazy var pageValueEvent = "wbpv" + UserscriptLibrary.random()
 
     private static func random() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
 
-    /// The script's handler, hook and secret for this launch.
+    /// The script's hook and secret for this launch, which the app's answers carry
+    /// (`UserscriptRuntime.deliver`). Its handler's name is a navigation's
+    /// (`channel(for:token:)`), so it is empty here.
     func channel(for id: String) -> UserscriptChannel {
         if let channel = channels[id] { return channel }
-        let clean = id.filter { $0.isLetter || $0.isNumber }
-        let channel = UserscriptChannel(
-            handlerName: UserscriptHost.handlerPrefix + launchToken + "_" + clean,
-            hookName: "__wbUSHook" + Self.random(), secret: Self.random())
+        let channel = UserscriptChannel(handlerName: "", hookName: "__wbUSHook" + Self.random(), secret: Self.random())
         channels[id] = channel
+        return channel
+    }
+
+    /// The script's channel in the main-frame navigation whose userscript token is `token`
+    /// (`PageWorldNames.userscripts`): that navigation's handler name, this launch's hook and secret.
+    func channel(for id: String, token: String) -> UserscriptChannel {
+        var channel = channel(for: id)
+        channel.handlerName = UserscriptRuntime.handlerName(scriptID: id, token: token, key: handlerKey)
         return channel
     }
 
@@ -82,8 +89,6 @@ final class UserscriptLibrary {
     @ObservationIgnored private var loaded: [String: Loaded] = [:]
     /// Scripts whose files are missing or no longer match their digest; they do not run.
     private(set) var broken: Set<String> = []
-    /// Handler name to script id, for the scripts handed to pages this launch.
-    @ObservationIgnored private var handlers: [String: String] = [:]
 
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "userscripts.installed"
@@ -225,8 +230,11 @@ final class UserscriptLibrary {
     /// What a page gets: one injection per enabled script that may run on it, and before it, for a
     /// page-world script that goes in at document end, its binding at document start. A script
     /// with `@noframes` that does not match the page is left out; one that may run in frames goes
-    /// in and each frame checks its own address.
-    func injections(for page: URL, isPrivate: Bool) -> [(id: String, injection: UserscriptInjection)] {
+    /// in and each frame checks its own address. `names` are the main-frame navigation's
+    /// (`PageWorldNames`): the handlers' names and the page-value helper's event come from them.
+    func injections(
+        for page: URL, isPrivate: Bool, names: PageWorldNames
+    ) -> [(id: String, injection: UserscriptInjection)] {
         var result: [(String, UserscriptInjection)] = []
         for record in scripts where record.runs(isPrivateTab: isPrivate && !TestMode.privateTabs) {
             guard let script = load(record) else { continue }
@@ -241,11 +249,11 @@ final class UserscriptLibrary {
                     isPrivate: isPrivate) : [:]
             guard
                 let injection = UserscriptRuntime.injection(
-                    metadata: script.metadata, matcher: script.matcher, id: record.id, channel: channel(for: record.id),
-                    code: script.code, values: values, resources: script.resources, metadataBlock: script.block,
-                    amongPageScripts: record.isAmongPageScripts, pageValues: pageValueEvent)
+                    metadata: script.metadata, matcher: script.matcher, id: record.id,
+                    channel: channel(for: record.id, token: names.userscripts), code: script.code, values: values,
+                    resources: script.resources, metadataBlock: script.block,
+                    amongPageScripts: record.isAmongPageScripts, pageValues: names.pageValues)
             else { continue }
-            if let handler = injection.handlerName { handlers[handler] = record.id }
             if let binding = UserscriptRuntime.bindingInjection(for: injection) { result.append((record.id, binding)) }
             result.append((record.id, injection))
         }
@@ -257,7 +265,7 @@ final class UserscriptLibrary {
                 (
                     "page-values",
                     UserscriptRuntime.pageValueInjection(
-                        event: pageValueEvent, mainFrameOnly: readers.allSatisfy { $0.1.mainFrameOnly })
+                        event: names.pageValues, mainFrameOnly: readers.allSatisfy { $0.1.mainFrameOnly })
                 ))
         }
         return result
@@ -278,9 +286,11 @@ final class UserscriptLibrary {
     /// The store owner of the hosts the user let a script reach, or not (`ConnectPolicy`).
     static func connectOwner(_ id: String) -> String { "userscript-connect:" + id }
 
-    /// The script a handler belongs to.
+    /// The script a handler belongs to: the one whose name for the handler's navigation it is
+    /// (`UserscriptRuntime.scriptID(ofHandler:)`).
     func script(forHandler name: String) -> (record: InstalledUserscript, loaded: Loaded)? {
-        guard let id = handlers[name] else { return nil }
+        guard let id = UserscriptRuntime.scriptID(ofHandler: name, among: scripts.map(\.id), key: handlerKey)
+        else { return nil }
         return script(id: id)
     }
 

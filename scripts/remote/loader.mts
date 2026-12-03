@@ -16,12 +16,19 @@
 // transport (docs/design/2026-11-16-loader-transport-security.md), so the panel is built first. React is built for production (`process.env.NODE_ENV`); without it
 // Bun bundles React's development build, about 200 KB more. The panel's packages come from
 // PhonePanel/bun.lock (`bun install --frozen-lockfile`, which the mise task runs first).
+//
+// The panel's strings are not in app.js: each language's table (English in PhonePanel/src/strings.ts,
+// the others in PhonePanel/src/languages) goes to BrowserRemote/Panel/strings/<lang>.json, the TV
+// sends a phone the one its loader asks for, and the loader carries the SHA-512 of each
+// (`TABLE_SHA512`), checked like the panel's (docs/design/2026-12-03-panel-language-tables.md).
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { panelText } from '../../Packages/BrowserCore/Loader/src/pairing.ts';
+import { en } from '../../Packages/BrowserCore/PhonePanel/src/strings.ts';
+import translations from '../../Packages/BrowserCore/PhonePanel/src/languages/index.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const source = join(root, 'Packages/BrowserCore/Loader/src');
@@ -31,6 +38,7 @@ const outputs = {
   panelScript: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/app.js'),
   panelStyle: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/app.css'),
   panelMarkup: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/panel.html'),
+  tables: join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/strings'),
   site: join(root, 'Packages/BrowserCore/Loader/site/index.html'),
   worker: join(root, 'Packages/BrowserCore/Loader/site/sw.js'),
 };
@@ -87,9 +95,23 @@ const panelFiles = {
   css: `/* Built by scripts/remote/loader.mts from Packages/BrowserCore/PhonePanel/src/panel.css. Do not edit. */\n${panelStyle}\n`,
   html: readFileSync(outputs.panelMarkup, 'utf8'),
 };
-const panelHash = createHash('sha512').update(panelText(panelFiles.html, panelFiles.css, panelFiles.js), 'utf8')
-  .digest('base64url');
-const script = await bundle('loader.ts', source, { PANEL_SHA512: JSON.stringify(panelHash) });
+const sha512 = (text: string) => createHash('sha512').update(text, 'utf8').digest('base64url');
+const panelHash = sha512(panelText(panelFiles.html, panelFiles.css, panelFiles.js));
+
+// One table per language, as the TV sends it: the JSON of the table, on one line. A sentence of
+// each table in app.js means the panel imported a table again, and every phone would get it.
+const tableTexts = Object.fromEntries(Object.entries({ en, ...translations })
+  .sort(([a], [b]) => (a < b ? -1 : 1)).map(([lang, table]) => [lang, `${JSON.stringify(table)}\n`]));
+for (const [lang, text] of Object.entries(tableTexts)) {
+  const sentence = String(JSON.parse(text).homeNetworkText ?? '');
+  if (sentence.length < 40 || panelFiles.js.includes(sentence)) {
+    throw new Error(`app.js holds the ${lang} table, or the table has no homeNetworkText to tell`);
+  }
+}
+const tableHashes = Object.fromEntries(Object.entries(tableTexts).map(([lang, text]) => [lang, sha512(text)]));
+const script = await bundle('loader.ts', source, {
+  PANEL_SHA512: JSON.stringify(panelHash), TABLE_SHA512: JSON.stringify(tableHashes),
+});
 const style = await bundle('loader.css');
 const worker = await bundle('sw.ts');
 for (const [name, text, tag] of [['loader.ts', script, 'script'], ['loader.css', style, 'style']]) {
@@ -120,13 +142,22 @@ const files: [string, string][] = [
   [outputs.worker, `// Built by scripts/remote/loader.mts from Packages/BrowserCore/Loader/src/sw.ts. Do not edit.\n${worker}\n`],
   [outputs.panelScript, panelFiles.js],
   [outputs.panelStyle, panelFiles.css],
+  ...Object.entries(tableTexts).map(([lang, text]): [string, string] => [join(outputs.tables, `${lang}.json`), text]),
 ];
+// A table left from a language that is gone: the TV would still send it.
+const leftOver = existsSync(outputs.tables)
+  ? readdirSync(outputs.tables).filter((name) => !Object.hasOwn(tableTexts, name.replace(/\.json$/, '')))
+  : [];
 
 if (check) {
-  const stale = files.filter(([path, text]) => !existsSync(path) || readFileSync(path, 'utf8') !== text);
-  for (const [path] of stale) console.error(`stale: ${path.slice(root.length + 1)} (run: mise run loader)`);
+  const stale = files.filter(([path, text]) => !existsSync(path) || readFileSync(path, 'utf8') !== text)
+    .map(([path]) => path).concat(leftOver.map((name) => join(outputs.tables, name)));
+  for (const path of stale) console.error(`stale: ${path.slice(root.length + 1)} (run: mise run loader)`);
   process.exit(stale.length ? 1 : 0);
 }
+mkdirSync(outputs.tables, { recursive: true });
+for (const name of leftOver) rmSync(join(outputs.tables, name));
 for (const [path, text] of files) writeFileSync(path, text);
 console.log(`loader.html: ${Buffer.byteLength(html)} bytes (script ${Buffer.byteLength(script)}, style ${Buffer.byteLength(style)}); sw.js: ${Buffer.byteLength(worker)} bytes`);
 console.log(`panel: app.js ${Buffer.byteLength(panelScript)} bytes, app.css ${Buffer.byteLength(panelStyle)} bytes`);
+console.log(`tables: ${Object.entries(tableTexts).map(([lang, text]) => `${lang} ${Buffer.byteLength(text)}`).join(', ')} bytes`);

@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -70,6 +70,10 @@ run = "python -I scripts/lint/launch-flags.py"
 [tasks."lint:setting-values"]
 description = "Every choice setting given a value in a launch argument (docs, UI tests, scripts) gets one the app knows; an unknown one quietly falls back to the default (scripts/lint/setting-values.py)"
 run = "python -I scripts/lint/setting-values.py"
+
+[tasks."lint:page-world"]
+description = "Every script the app puts into a page's own world names its prepared-frame test, and no random name kept beyond one page load goes into one (scripts/lint/page-world.py, docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md)"
+run = "python -I scripts/lint/page-world.py"
 
 [tasks."lint:devlock"]
 description = "Every lock goes through scripts/lock.sh, which runs without devlock too: no direct call of it elsewhere (scripts/lint/devlock-run.py)"
@@ -127,6 +131,10 @@ run = "python -I scripts/lint/bundle-id.py"
 [tasks."lint:version"]
 description = "Config/Version.xcconfig names the version of .release-please-manifest.json, with release-please's marker, and the project file sets no version (scripts/lint/version.py)"
 run = "python -I scripts/lint/version.py"
+
+[tasks."lint:icon"]
+description = "The app icon's image stacks and Top Shelf images: two to five layers, each listed one present and no other, every image the pixel size its role and scale need, the back layer and the Top Shelf opaque (scripts/lint/image-stacks.py)"
+run = "python -I scripts/lint/image-stacks.py"
 
 [tasks."lint:strings"]
 description = "Every string of the catalogs, the phone panel and the loader in every shipped language, with English's format specifiers, placeholders and the language's plural cases (scripts/l10n/l10n.py validate; -- --warnings lists the warnings)"
@@ -211,6 +219,10 @@ run = "scripts/lock.sh run remote-e2e 'phone remote e2e-secure' 900 -- bun scrip
 [tasks."e2e:quick"]
 description = "The core paths of e2e and e2e-secure in a simulator, about a minute (remote-e2e lock, scripts/lock.sh)"
 run = "scripts/lock.sh run remote-e2e 'phone remote e2e, quick tier' 600 -- scripts/remote/e2e-quick.sh"
+
+[tasks.icon]
+description = "Draw the app icon's two image stacks, the Top Shelf images and docs/icon.png from round 4's draw.py, Closest glass (scripts/icon/build.py; needs Google Chrome and oxipng)"
+run = "python -I scripts/icon/build.py"
 
 [tasks.screenshots]
 description = "The README's screens in Dark and Light from a pool simulator, each kept as the smallest WebP or AVIF with SSIMULACRA2 >= 85 in docs/images/readme (scripts/screenshots/run.mts; -- --build, --sim <udid>, --phone <udid>, --no-phone)"

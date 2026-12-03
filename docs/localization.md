@@ -27,35 +27,58 @@ name it in the text ("That file is not a Web Browser backup" and the newer
 backup message), so a rename edits those two keys in every
 `languages/<lang>.ts`.
 
-The panel and the loader pick their table from the phone's language with
-`pickLanguage` (`Loader/src/language.ts`): the tag itself, then a language
-with the same base (`de-AT` reads German, `pt-PT` Brazilian Portuguese).
-Traditional Chinese never reads Simplified; it reads English.
+The loader picks the language, for its own text and for the panel's, from
+the phone's with `pickLanguage` (`Loader/src/language.ts`): the tag itself,
+then a language with the same base (`de-AT` reads German, `pt-PT`
+Brazilian Portuguese). Traditional Chinese never reads Simplified; it
+reads English. The loader carries its own tables. The panel carries none:
+the TV sends a phone the panel and that one language's table, which the
+loader checks against its pin ([`remote.md`](remote.md#the-loader),
+[`2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md)).
 
 App Language in Settings offers every localization the bundle has, so a new
-language needs no code.
+language needs no code. Website Language lists its 26 languages by their
+names in the menus' language, after Automatic, which names the TV's; none
+comes first (English and Turkish did until 2026-12-03).
 
 ### Text that stays English on purpose
 
 - **The diagnostics log.** Its lines are for finding bugs, not for reading
   on the TV (README, Strings).
-- **Words the app matches on web pages and in Siri's text.** These follow
-  the website's or Siri's language, not the app's, and live in Swift:
-  `PageOffers.phrases` (the player buttons Skip Intro, Skip Recap, Skip Ad
-  and Next Episode, with the countdown units "sn" and "saniye", in English
-  and Turkish) and `SpokenInput.address` ("dot" and Turkish "nokta" in a
-  spoken address), and `BookmarkFiles.favoritesFolderNames` (the name
-  Safari gives the Favorites folder in an exported bookmarks file: English
-  and Turkish; German Safari writes "Favoriten" or "Favoritenleiste"). A
-  German site's "Intro überspringen" is not recognized yet. Each language
-  would edit the same Swift files, so they wait for a follow-up that moves
-  them into one data file per language.
+- **Words the app matches on web pages and in Siri's text.** These are not
+  translations of the app's text; [Words matched on pages](#words-matched-on-pages)
+  says where they live.
 - **Vendored code.** AdGuard's pop-up blocker, Readability and Autoconsent
   keep their own text.
 - **The README's screenshots.** `mise run screenshots` launches the app with
   `-AppleLanguages (en)`, and `BrowserUITests/ReadmeScreenshots` finds five
   controls by their English label, so it cannot run in another language as
   it is.
+
+## Words matched on pages
+
+Some words are not shown but matched: a site's Skip Intro, Skip Recap,
+Skip Ad and Next Episode buttons and the countdown after them, a player's
+Play label and its Pause and Close labels, the word for the dot in a
+spoken address, Safari's name for its Favorites folder in an exported
+bookmarks file, and a consent banner's words for cookies and privacy. They
+live in `Packages/BrowserCore/Sources/BrowserCore/PageWords/<lang>.json`,
+one file per language, read by `PageWords` in BrowserCore.
+
+Every list is read in every language at once: a German site says "Intro
+überspringen" whatever the app's language is, Siri's language is set apart
+from the app's, and a bookmarks file comes in the language of the Mac that
+exported it. Each match stays whole (a page control's name, a play label, a
+folder's name), except the privacy words, which are found inside a bar's
+text, and the spoken dot, which counts only when the result is an address.
+
+Each word comes from a product's own localized strings (the Apple TV app,
+Safari, Chromium, Shaka Player, Video.js, Jellyfin, Apple's dictation
+commands) or from two skip extensions by different authors. A list with no
+confirmed word is empty, and the file's `sources` says why for each list.
+The sources, the empty lists and the alternatives are in
+[`2026-12-03-page-words-per-language.md`](research/2026-12-03-page-words-per-language.md).
+No native speaker has read them.
 
 ## The tools
 
@@ -74,8 +97,10 @@ translators of different languages never edit the same file.
 | `mise run lint:strings` (`l10n.py validate`) | every shipped language in every place; part of `mise run lint` |
 | `mise run l10n:terms -- <lang> "<English>" …` | how Apple translates a term, from Safari's strings on the Mac and, while a tvOS simulator is booted, tvOS's own (`scripts/l10n/apple_terms.py`) |
 
-After a merge, `mise run loader` rebuilds the panel and the loader, which
-the TV serves, and `lint:loader` fails until it has run. The public copy of
+After a merge, `mise run loader` rebuilds the panel, writes each
+language's table to `BrowserRemote/Panel/strings/<lang>.json` and
+rebuilds the loader with the tables' pins; the TV serves all of them, and
+`lint:loader` fails until it has run. The public copy of
 the loader (`Loader/site`) changes with them and is published again with the
 next release, as with any panel change.
 
@@ -109,6 +134,12 @@ and English) and fails on:
 - a shipped language the README does not name in both its first paragraph
   and its Strings section (lines are joined first, so a wrapped name
   counts).
+- a localized string in the app's code that interpolates
+  `….formatted()`: a count turned into text, whose plural form the
+  catalog cannot choose ([Counts](#counts)).
+- a shipped language with no `PageWords/<lang>.json`, a file that lacks a
+  list English's file has, a list with no source (or, when empty, no
+  reason), or a file for a language not in knownRegions.
 - a label wider than the place that draws it on one line, in English or
   any shipped language. `TIGHT` in `l10n.py` lists those places with the
   room each has; `measure.swift` measures every label in one run, in the
@@ -151,6 +182,12 @@ Russian has one form for 2 to 4 and another for 5 on.
 
 - In a catalog, English gets one and other (Vary by Plural in Xcode), and
   each language its CLDR cases (`PLURALS`).
+- Interpolate the number itself: `String(localized: "\(rules) rules")`.
+  The catalog then picks the form, and `String(localized:)` still groups
+  the digits by the locale ("12.345 Regeln", "12 345 правил"; measured on
+  2026-12-03 against the compiled catalog). `\(rules.formatted())` hands
+  the catalog text, the key `%@ rules`, with no number to choose a form
+  by; `lint:strings` fails on it in the app's code.
 - In the panel's `en`, a count sits on one line,
   `key: { one: '{0} page', other: '{0} pages' },`, and takes the number:
   `t(key, count)`. `plural.ts` picks the form with `Intl.PluralRules`. The
@@ -158,6 +195,11 @@ Russian has one form for 2 to 4 and another for 5 on.
 - The number goes into the sentence that counts it: "{0} pages will leave
   Save for Later". A counted phrase ("3 pages") dropped into another
   sentence cannot agree with it.
+- Two counts in one line need two plural strings and a pattern that joins
+  them, as an extension's content script does: `%lld scripts`, `%lld style
+  sheets` and `extensions.contentScript` ("%1$@, %2$@, %3$@%4$@", which
+  Japanese writes with 、). A catalog string chooses its form by one
+  number, and `l10n.py` reads no substitutions.
 - One key per role. Where one English word has two roles that a language
   names differently, each role has its own key and a comment: the command
   Save for Later and the list (`savedPages.title`), Dark in the page menu
@@ -175,7 +217,11 @@ Russian has one form for 2 to 4 and another for 5 on.
    delete `l10n/<lang>.json`, add the language to the README's first
    paragraph and Strings section, and commit. Merging one at a time keeps
    the knownRegions list and both `languages/index.ts` free of conflicts.
-5. Build for a simulator and look at the screens below in the language.
+5. Write `PageWords/<lang>.json` from `en.json` ([Words matched on
+   pages](#words-matched-on-pages)): each word from a source, an empty list
+   with its reason where none is confirmed. `lint:strings` fails until it
+   exists.
+6. Build for a simulator and look at the screens below in the language.
 
 ## Seeing a language on screen
 
@@ -215,11 +261,11 @@ Measured with German on 2026-12-01 and the nine others on 2026-12-02
   narrow sidebar.
 - **Settings rows** move a long value under the label and wrap a long label
   to two lines, as DESIGN.md (Long labels) says. Nothing was cut there.
-- **The phone panel grows with each language.** Every table is bundled into
-  `Panel/app.js`, which the TV sends once per page load: 1.25 MB (365 KB
-  gzipped) with eleven tables, against 0.85 MB with Turkish alone; each
-  language adds 34 to 55 KB. Sending only the phone's table would keep it
-  flat.
+- **The phone panel does not grow with each language** (2026-12-03). The
+  TV sends a phone the panel, 807 KB, and its own language's table, 34 to
+  62 KB: 0.84 to 0.87 MB per page load, where every table inside `app.js`
+  made 1.30 MB. A new language adds a table to the app and a pin to the
+  loader, and nothing for a phone that does not read it.
 
 Not seen on screen in any language yet: the phone panel on an iPhone,
 alerts, the profile picker and PIN pad, All Tabs, Reader, the native

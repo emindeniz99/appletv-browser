@@ -1,0 +1,19 @@
+{
+  "caravan": {"tr": "karavan", "de": "Karawane", "fr": "caravane", "es": "caravana", "it": "carovana", "pt": "caravana", "nl": "caravan", "ru": "караван", "ja": "キャラバン", "ko": "캐러밴", "zh": "商隊"},
+  "karavan": {"tr": "kervan"},
+  "gondola": {"tr": "gondol", "de": "Gondel", "fr": "gondole", "es": "góndola", "it": "gondola", "pt": "gôndola", "nl": "gondel", "ru": "гондола", "ja": "ゴンドラ", "ko": "곤돌라", "zh": "貢多拉"},
+  "panorama": {"tr": "panorama", "de": "Panorama", "fr": "panorama", "es": "panorama", "it": "panorama", "pt": "panorama", "nl": "panorama", "ru": "панорама", "ja": "パノラマ", "ko": "파노라마", "zh": "全景"},
+  "surf": {"tr": "sörf", "de": "surfen", "fr": "surf", "es": "surf", "it": "surf", "pt": "surfe", "nl": "surfen", "ru": "сёрфинг", "ja": "サーフィン", "ko": "서핑", "zh": "衝浪"},
+  "picnic": {"tr": "piknik", "de": "Picknick", "fr": "pique-nique", "es": "pícnic", "it": "picnic", "pt": "piquenique", "nl": "picknick", "ru": "пикник", "ja": "ピクニック", "ko": "피크닉", "zh": "野餐"},
+  "gulliver": {"tr": "Güliver", "de": "Gulliver", "fr": "Gulliver", "es": "Gulliver", "it": "Gulliver", "pt": "Gulliver", "nl": "Gulliver", "ru": "Гулливер", "ja": "ガリバー", "ko": "걸리버", "zh": "格列佛"},
+  "bazaar": {"tr": "pazar", "de": "Basar", "fr": "bazar", "es": "bazar", "it": "bazar", "pt": "bazar", "nl": "bazaar", "ru": "базар", "ja": "バザー", "ko": "바자", "zh": "巴扎"},
+  "terrace": {"tr": "teras", "de": "Terrasse", "fr": "terrasse", "es": "terraza", "it": "terrazza", "pt": "terraço", "nl": "terras", "ru": "терраса", "ja": "テラス", "ko": "테라스", "zh": "露臺"},
+  "balcony": {"tr": "balkon", "de": "Balkon", "fr": "balcon", "es": "balcón", "it": "balcone", "pt": "varanda", "nl": "balkon", "ru": "балкон", "ja": "バルコニー", "ko": "발코니", "zh": "陽臺"},
+  "vitrine": {"tr": "vitrin", "de": "Vitrine", "fr": "vitrine", "es": "vitrina", "it": "vetrina", "pt": "vitrine", "nl": "vitrine", "ru": "витрина", "ja": "ショーウィンドー", "ko": "쇼윈도", "zh": "櫥窗"},
+  "promenade": {"tr": "promenad", "de": "Promenade", "fr": "promenade", "es": "paseo", "it": "passeggiata", "pt": "passeio", "nl": "promenade", "ru": "променад", "ja": "プロムナード", "ko": "산책로", "zh": "散步"},
+  "canoe": {"tr": "kano", "de": "Kanu", "fr": "canoë", "es": "canoa", "it": "canoa", "pt": "canoa", "nl": "kano", "ru": "каноэ", "ja": "カヌー", "ko": "카누", "zh": "獨木舟"},
+  "pilot": {"tr": "pilot", "de": "Pilot", "fr": "pilote", "es": "piloto", "it": "pilota", "pt": "piloto", "nl": "piloot", "ru": "пилот", "ja": "パイロット", "ko": "파일럿", "zh": "飛行員"},
+  "sindbad": {"tr": "Sinbad", "de": "Sindbad", "fr": "Sinbad", "es": "Simbad", "it": "Sindbad", "pt": "Simbad", "nl": "Sinbad", "ru": "Синдбад", "ja": "シンドバッド", "ko": "신드바드", "zh": "辛巴達"},
+  "mercator": {"tr": "Merkatör", "ru": "Меркатор", "ja": "メルカトル", "ko": "메르카토르", "zh": "墨卡托"},
+  "browser": {"tr": "tarayıcı", "de": "Browser", "fr": "navigateur", "es": "navegador", "it": "browser", "pt": "navegador", "nl": "browser", "ru": "браузер", "ja": "ブラウザ", "ko": "브라우저", "zh": "瀏覽器"}
+}

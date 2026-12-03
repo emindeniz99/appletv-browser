@@ -31,7 +31,10 @@ let package = Package(
         .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.193"),
     ],
     targets: [
-        .target(name: "BrowserCore", dependencies: [.product(name: "PublicSuffixList", package: "swift-psl")]),
+        // The words matched on pages, one JSON file per language (PageWords.swift).
+        .target(
+            name: "BrowserCore", dependencies: [.product(name: "PublicSuffixList", package: "swift-psl")],
+            resources: [.copy("PageWords")]),
         .target(name: "BrowserStore", dependencies: ["BrowserCore"]),
         .target(
             name: "BrowserBlocking",

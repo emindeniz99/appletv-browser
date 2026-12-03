@@ -11,7 +11,8 @@
 //    the loader sends a short name for this phone, and keeps the credential the TV answers with in
 //    place of the code's secret. (v2's one change from v1.) The TV then shows a new code; one
 //    already used is answered with 4410.
-// 4. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
+// 4. Ask the TV for the panel and this phone's language's table (bundle v2), and run the panel with
+//    one transport object (`window.tvRemote`), which hands it the table.
 //
 // Open on TV (docs/design/open-on-tv.md): an iOS Shortcut opens this page with a link in the
 // fragment and a key this browser made for it; the link goes to the TV over the paired session.
@@ -24,19 +25,26 @@
 //
 // Everything from the TV goes through textContent, except the panel's markup. On the secure
 // transport the panel runs only if it is byte for byte the one this loader was built with
-// (`PANEL_SHA512`, set by scripts/remote/loader.mts): any host that answers with a certificate a
+// (`PANEL_SHA512`, set by scripts/remote/loader.mts), and with the table only if it is byte for byte
+// the one built for the language asked (`TABLE_SHA512`): any host that answers with a certificate a
 // link names counts as a TV, and its script would run in the origin that holds every TV's
-// credential (docs/design/2026-11-16-loader-transport-security.md). The TV's own copy talks only to
-// the TV that served it, which serves the page itself too.
+// credential (docs/design/2026-11-16-loader-transport-security.md,
+// docs/design/2026-12-03-panel-language-tables.md). The TV's own copy talks only to the TV that
+// served it, which serves the page itself too.
 
 import {
-  base64url, concat, fromBase64url, fromLink, isAnotherTV, isPinnedPanel, onLocalNetwork, proofOf, utf8, type Pairing,
+  base64url, concat, fromBase64url, fromLink, heldFor, isAnotherTV, isFresh, isPinnedPanel, isPinnedTable, isTVProof,
+  MAX_PINNED, onLocalNetwork, PRE_PROOF, proofOf, tableOf, utf8, type Pairing, type Table,
 } from './pairing';
 import { pickLanguage } from './language';
 import translations from './languages';
 
 /** The SHA-512 of the panel this loader runs (`panelText` in pairing.ts), base64url. */
 declare const PANEL_SHA512: string;
+/** The SHA-512 of each language's table, by language (`en`, `de`, `pt-BR`…), base64url. */
+declare const TABLE_SHA512: Record<string, string>;
+/** The same, named once: the build writes the object wherever the name above appears. */
+const tablePins: Record<string, string> = TABLE_SHA512;
 
 type Message = { t?: string; [field: string]: unknown };
 type Status = 'connecting' | 'open' | 'offline' | 'forgotten';
@@ -53,6 +61,9 @@ interface Nacl {
 
 const VERSION = 2;
 const PATH = '/tvremote/v1';
+/** The close code for a TV that showed a certificate this page pinned but is not this pairing's
+ *  TV: 4409 when the TV says so, and a hello without the TV's proof. The pairing stays. */
+const NOT_THE_TV = 4409;
 const STORE = 'tvremote.v1.pairings';
 /** The last TV this page paired with, without any secret: where a typed code goes. */
 const LAST_TV = 'tvremote.v1.tv';
@@ -98,6 +109,13 @@ const EN = {
 };
 const STRINGS: Record<string, Record<string, string>> = { en: EN, ...translations };
 const lang = pickLanguage(navigator.language || 'en', Object.keys(STRINGS));
+/** The panel's language: the one whose table this page asks the TV for. The same choice as `lang`
+ *  over the tables this page pinned (lint:strings keeps the two lists the same); English when the
+ *  phone's language has none. */
+const language = pickLanguage(navigator.language || 'en', Object.keys(tablePins));
+// The page's language is the one its text is in: VoiceOver reads it with that voice, and the
+// panel's round keys hyphenate a long word by its rules.
+document.documentElement.lang = lang;
 const t = (key: string): string => STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -188,11 +206,13 @@ function readPairing(): Pairing | 'transfer' | { confirm: Pairing } | null {
     && fromBase64url(secret)?.length === 32) {
     const certs = (params.get('c') || '').split(',').filter((h) => fromBase64url(h)?.length === 32);
     const link: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
-    // Already enrolled with this TV: keep the credential (the TV lists this phone once), and the
-    // code only for the case the TV removed this phone meanwhile.
+    // Already enrolled with this TV, on this port or another: keep the credential (the TV lists
+    // this phone once), and the code only for the case the TV removed this phone meanwhile.
     const all = loadAll();
-    const fresh = fromLink(link, all[keyOf(link)], Date.now());
-    if (!all[keyOf(link)] && isAnotherTV(fresh, Object.values(all))) return { confirm: fresh };
+    const old = heldFor(link, Object.values(all));
+    const fresh = fromLink(link, old, Date.now());
+    if (!old && isAnotherTV(fresh, Object.values(all))) return { confirm: fresh };
+    if (old && keyOf(old) !== keyOf(fresh)) forget(old);
     save(fresh);
     return fresh;
   }
@@ -316,12 +336,19 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
 }
 
 /** WebTransport to the TV, pinned to its certificate; messages are length-prefixed JSON on one
- *  stream, and the first one is the token. */
+ *  stream, and the first one is the token. A pinned certificate proves the TV only while the pin
+ *  came from the TV, and a link can name any: so the session opens only on a hello whose MAC proves
+ *  the pairing's key over this session's challenge and this page's nonce, and until then the loader
+ *  reads nothing but `PRE_PROOF` (docs/bugs/2026-12-03-loader-trusts-unproven-tv.md). */
 function secureLink(pairing: Pairing, on: LinkEvents): Link {
   const p = current(pairing);
+  const secret = fromBase64url(p.secret) ?? new Uint8Array();
   // The proof names exactly these, so the TV can tell whether this connection could have ended at
   // a certificate that is not its own.
-  const pinned = [...p.certs];
+  const pinned = p.certs.slice(0, MAX_PINNED);
+  // What the TV's hello must answer, so a hello made for another session proves nothing here.
+  const nonce = crypto.getRandomValues(new Uint8Array(32));
+  let challenge: Uint8Array | null = null;
   const hashes = pinned.map((h) => ({ algorithm: 'sha-256', value: fromBase64url(h) as Uint8Array<ArrayBuffer> }));
   const wt = new WebTransport(`https://${p.host}:${p.port}${PATH}`, { serverCertificateHashes: hashes });
   let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
@@ -357,23 +384,36 @@ function secureLink(pairing: Pairing, on: LinkEvents): Link {
         if (buffer.length < 4 + length) break;
         const message = JSON.parse(new TextDecoder().decode(buffer.subarray(4, 4 + length))) as Message;
         buffer = buffer.slice(4 + length);
+        // Until the TV has proved the key, a challenge, a hello and a refusal; nothing else is read.
+        if (!isOpen && !PRE_PROOF.has(String(message.t))) continue;
+        const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
+        const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32)
+          .slice(0, MAX_PINNED);
         if (message.t === 'challenge') {
           // The token only named the secret; this proves it, for this session and these pins.
-          const challenge = typeof message.ch === 'string' ? fromBase64url(message.ch) : null;
-          if (challenge?.length !== 32 || isOpen) throw new Error('not a challenge');
-          const mac = await proofOf(fromBase64url(p.secret) ?? new Uint8Array(), challenge, pinned);
-          await out.write(frame({ t: 'proof', certs: pinned, mac }));
-        } else if (message.t === 'hello' || message.t === 'certs') {
-          const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
-          const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32);
-          if (certs.length) patch(p, { certs, certsAt: Date.now() });
-          if (message.t === 'hello') {
-            isOpen = true;
-            on.open(message);
+          const bytes = typeof message.ch === 'string' ? fromBase64url(message.ch) : null;
+          if (bytes?.length !== 32 || isOpen || challenge) throw new Error('not a challenge');
+          challenge = bytes;
+          const mac = await proofOf(secret, challenge, pinned);
+          await out.write(frame({ t: 'proof', certs: pinned, mac, nonce: base64url(nonce) }));
+        } else if (message.t === 'hello') {
+          // The TV's proof covers the hashes exactly as it sent them.
+          const named = Array.isArray(message.certs) && sent.every((h) => typeof h === 'string') ? sent as string[] : null;
+          if (isOpen || !challenge || !named || !(await isTVProof(secret, challenge, nonce, named, message.mac))) {
+            // Someone holding a certificate this page pinned, without the pairing's key: as with a
+            // pinned hash the TV disowns, the pairing stays and the page asks for a new scan.
+            code = NOT_THE_TV;
+            throw new Error('a hello without the TV\'s proof');
           }
+          isOpen = true;
+          if (certs.length) patch(p, { certs, provenAt: Date.now() });
+          on.open(message);
+        } else if (message.t === 'certs') {
+          // The next certificate, from the TV that proved itself on this session.
+          if (certs.length) patch(p, { certs, provenAt: Date.now() });
         } else if (message.t === 'close') {
           code = Number(message.code) || 0;
-        } else if (isOpen) {
+        } else {
           on.message(message);
         }
       }
@@ -414,6 +454,8 @@ class Transport {
   share: ShareOffer = share;
   /** For the panel: This phone's Add Open on TV Shortcut and its choices; set with the panel. */
   shortcut: ShortcutSetup | null = null;
+  /** For the panel: its language and table, checked and read as data; set with the panel. */
+  strings: { lang: string; table: Table } | null = null;
   onstatus: ((status: Status) => void) | null = null;
   private handler: ((message: Message) => void) | null = null;
   private waiting: Message[] = [];
@@ -521,15 +563,23 @@ let ran = false;
 
 /** Puts the TV's panel in the page and runs it. Its script and style become blob: URLs, which the
  *  page's CSP allows; nothing is evaluated as a string. On the secure transport only the panel
- *  this loader was built with runs; any other ends the session and nothing of it runs. */
+ *  this loader was built with runs, and only with the table it pinned for its language; anything
+ *  else ends the session and nothing of it runs. The table is data on either transport: parsed,
+ *  never run, and the panel shows its strings as text. */
 async function run(bundle: Message, transport: Transport): Promise<void> {
   if (ran || typeof bundle.html !== 'string' || typeof bundle.css !== 'string' || typeof bundle.js !== 'string') return;
   ran = true;
   const files = { html: bundle.html, css: bundle.css, js: bundle.js };
-  if (transport.secure && !(await isPinnedPanel(files, PANEL_SHA512, sha512).catch(() => false))) {
+  // The table the TV sent for the language this page asked for; any other is not this page's.
+  const strings = typeof bundle.strings === 'string' && bundle.lang === language ? bundle.strings : '';
+  const pinned = !transport.secure || (await isPinnedPanel(files, PANEL_SHA512, sha512).catch(() => false)
+    && await isPinnedTable(strings, tablePins[language], sha512).catch(() => false));
+  const table = pinned ? tableOf(strings) : null;
+  if (!table) {
     transport.halt();
     const p = paired && current(paired);
-    return show(null, t('panelVersion'), p ? { href: `http://${p.host}:${p.web}/`, label: t('openLocal') } : undefined, 'error');
+    const way = p && transport.secure ? { href: `http://${p.host}:${p.web}/`, label: t('openLocal') } : undefined;
+    return show(null, t('panelVersion'), way, 'error');
   }
   document.body.textContent = '';
   document.body.insertAdjacentHTML('afterbegin', bundle.html);
@@ -543,6 +593,8 @@ async function run(bundle: Message, transport: Transport): Promise<void> {
   transport.phone = { name: deviceName(), justPaired, standalone: standalone() };
   transport.home = offerHomeScreen(transport);
   transport.shortcut = shortcutSetup(bundle.shortcut);
+  transport.strings = { lang: language, table };
+  document.documentElement.lang = language;
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));
@@ -974,11 +1026,15 @@ async function connectTo(pairing: Pairing): Promise<void> {
   let transport: Transport | null = null;
   let keyPair: { publicKey: Uint8Array; secretKey: Uint8Array } | null = null;
   let nacl: Nacl | null = null;
+  /** This session asked to enrol: only then is an `enrolled` taken. */
+  let enrolling = false;
   // The code's secret only enrols: send this phone's name (and on the TV's own page a public key
   // the credential comes back sealed to), keep the credential that comes back. Every other hello
-  // means the TV took what this phone holds as its own credential.
+  // means the TV took what this phone holds as its own credential. A page that holds a credential
+  // never enrols again: only a code's session is asked to, so a hello that asks it is ignored.
   const opened = (hello: Message) => {
-    if (hello.enrol) {
+    if (hello.enrol && !current(pairing).enrolled) {
+      enrolling = true;
       keyPair = nacl?.box.keyPair() ?? null;
       const pk = keyPair ? { pk: base64url(keyPair.publicKey) } : {};
       const { os, browser } = whatThisIs();
@@ -990,7 +1046,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
     // A new session may be locked to a profile's PIN: its first state says.
     shareSession = transport;
     sessionLock = 'unknown';
-    if (!ran) transport?.send({ t: 'bundle' });
+    if (!ran) transport?.send({ t: 'bundle', lang: language });
   };
   const control = (m: Message): boolean => {
     if (shareMessage(m)) return true;
@@ -1004,6 +1060,8 @@ async function connectTo(pairing: Pairing): Promise<void> {
       return true;
     }
     if (m.t !== 'enrolled') return false;
+    // A credential this session did not ask for replaces nothing.
+    if (!enrolling) return true;
     let secret = typeof m.secret === 'string' ? m.secret : '';
     // Sealed to this page's key: X25519 with the TV's key for this answer, then SHA-512.
     if (keyPair && nacl && typeof m.pk === 'string' && typeof m.box === 'string') {
@@ -1016,25 +1074,33 @@ async function connectTo(pairing: Pairing): Promise<void> {
       }
     }
     if (fromBase64url(secret)?.length !== 32) return true;
+    enrolling = false;
     patch(pairing, { secret, enrolled: true, code: undefined, typed: undefined });
     justPaired = true;
     paired = current(pairing);
     shareSession = transport;
     sessionLock = 'unknown';
-    if (!ran) transport?.send({ t: 'bundle' });
+    if (!ran) transport?.send({ t: 'bundle', lang: language });
     return true;
   };
   // A removed phone that was scanned again tries the code once; otherwise the pairing is gone. A
   // phone that never enrolled held a code: a used one (4410), one the TV replaced or a wrong typed
   // one (4401), or a typed one the TV did not allow (4403).
+  //
+  // On the secure transport a refusal comes before the TV can prove anything, from whoever holds a
+  // certificate this page pinned. The kept code is tried only when the pins came from a TV that
+  // proved the key (`isFresh`): with pins from a link, a 4401 may be the link's author, and the code
+  // it carried theirs. And 4403, 4410 and 4429 answer a code, never a credential, so a paired page
+  // keeps its pairing on them and asks for a scan.
   const refused = (code: number) => {
     const p = current(pairing);
+    const secure = transport?.secure ?? false;
     // The pairing is right; the certificate a link added is not the TV's. A fresh scan fixes it.
-    if (code === 4409) {
+    if (code === 4409 || (secure && p.enrolled && (code === 4403 || code === 4410 || code === 4429))) {
       void showUnpaired(t('mismatch'));
       return false;
     }
-    if (code === 4401 && p.code) {
+    if (code === 4401 && p.code && (!secure || isFresh(p, Date.now()))) {
       patch(p, { secret: p.code, enrolled: false, code: undefined });
       return true;
     }

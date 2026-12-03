@@ -65,6 +65,45 @@ import Testing
         #expect(missing.isEmpty, "sent by the TV but in neither table: \(missing)")
     }
 
+    /// The tables the TV sends, one per language (`Panel/strings/<lang>.json`, built by
+    /// scripts/remote/loader.mts): a phone gets the panel and its own language's table only.
+    @Test("The TV holds a table per language, English included, each with English's keys; the panel imports none")
+    func builtTables() throws {
+        let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
+        let tables = RemoteServer.panelTables()
+        let others = try Self.otherLanguages()
+        #expect(Set(tables.keys) == Set(others.keys).union(["en"]))
+        for (language, text) in tables {
+            let table = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            #expect(Set(table.keys) == english, "\(language): only in one: \(english.symmetricDifference(table.keys))")
+        }
+        // The tables come from the loader, which checked them: no panel file imports one.
+        let files = try #require(FileManager.default.enumerator(atPath: Self.source.path()))
+        for case let file as String in files where file.hasSuffix(".ts") || file.hasSuffix(".tsx") {
+            guard !file.hasPrefix("languages/") else { continue }
+            let text = try Self.read(file)
+            #expect(!text.contains("from './languages'") && !text.contains("from '../languages'"), "\(file)")
+        }
+    }
+
+    /// A table comes from the TV. On the secure transport the loader runs it only if its hash is the
+    /// one pinned for its language, but whatever a string says, the panel must show it as text: a
+    /// string that reached the page as markup would run in the origin that holds every TV's
+    /// credential. React writes text and attribute values as text; these are the ways around that.
+    @Test("The panel puts strings into the page only as text, never as markup")
+    func stringsStayText() throws {
+        let sinks = try Regex(
+            #"dangerouslySetInnerHTML|\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|createContextualFragment|\bsrcDoc\b|\bsrcdoc\b|DOMParser|new Function\b|\beval\s*\("#
+        )
+        let files = try #require(FileManager.default.enumerator(atPath: Self.source.path()))
+        var read = 0
+        for case let file as String in files where file.hasSuffix(".ts") || file.hasSuffix(".tsx") {
+            #expect(try Self.read(file).firstMatch(of: sinks) == nil, "\(file) can turn text into markup or code")
+            read += 1
+        }
+        #expect(read > 20, "the panel's files were not found")
+    }
+
     @Test("Every notice code the TV can send has a sentence")
     func everyNotice() throws {
         let english = try Self.table("const en = {", in: try Self.read("strings.ts"))

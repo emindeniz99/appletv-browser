@@ -24,6 +24,9 @@ before they are built. Neither is the product.
 - [`2026-11-16-loader-transport-security.md`](2026-11-16-loader-transport-security.md):
   the threat model of the phone remote's public loader and secure
   transport, the fixes compared, and what was built.
+- [`2026-12-03-panel-language-tables.md`](2026-12-03-panel-language-tables.md):
+  the phone gets the panel and its own language's table, one pin per
+  table in the loader; the options compared and the sizes.
 - [`2026-11-21-page-translation-plan.md`](2026-11-21-page-translation-plan.md):
   page translation with Bergamot in a web view, and the native trial (not
   built).
@@ -40,6 +43,17 @@ before they are built. Neither is the product.
   round 4, round 3's Ocean changed one part at a time, five finished on a
   scale of closeness to Safari, and all of them on the simulator's home
   screen beside the current icon.
+- [`2026-12-03-name-round5.md`](2026-12-03-name-round5.md): round 5, the
+  name alone: words in Safari's style (a journey, or the compass) judged as
+  the project's name, with the look-ups for 58 of them and the reason each
+  of 315 was kept or cut.
+- [`2026-12-03-name-round6-familiar-words.md`](2026-12-03-name-round6-familiar-words.md):
+  round 6, names from words all twelve languages already know (Caravan,
+  Gondola, Panorama, Surf, Gulliver), whether to translate a "Browser"
+  tile, and a plain project name if no word wins.
+- [`2026-12-03-icon-in-the-app.md`](2026-12-03-icon-in-the-app.md):
+  round 4's Closest, glass built into the app, and the app on the
+  simulator's home screen beside round 4's stub of the same icon.
 
 ## Phone remote, 2026-11-08
 

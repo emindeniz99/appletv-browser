@@ -1,0 +1,52 @@
+{
+  "language": "ko",
+  "skipIntro": [
+    "도입부 건너뛰기",
+    "오프닝 건너뛰기"
+  ],
+  "skipRecap": [
+    "요약 건너뛰기"
+  ],
+  "skipAd": [
+    "광고 건너뛰기"
+  ],
+  "nextEpisode": [
+    "다음 에피소드"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "초"
+  ],
+  "playLabels": [
+    "재생",
+    "영상 재생"
+  ],
+  "notPlayLabels": [
+    "일시중지",
+    "닫기"
+  ],
+  "spokenDot": [
+    "점"
+  ],
+  "favoritesFolders": [
+    "즐겨찾기",
+    "즐겨찾기 막대"
+  ],
+  "privacyWords": [
+    "쿠키",
+    "개인정보"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2; Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro), also in Skippy",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap), also in auto-skip",
+    "skipAd": "Chromium's Picture-in-Picture Skip Ad button; Shaka Player's SKIP_AD",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode)",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in Korean (마침표/점 for \".\"); 마침표 ends a sentence",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Cookies 쿠키; Privacy 개인정보 보호, of which 개인정보, personal information, is what a privacy policy's name begins with)"
+  }
+}

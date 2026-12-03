@@ -403,9 +403,9 @@ document start in every frame: `PageScripts.videoShim`, the full-screen
 methods a page calls and the wrapped media session `setActionHandler` (see
 Video and Page media). It puts no name on `window` and has no message
 handler in the page's world, so the page has no `window.webkit`. It tells
-the browser with an event of a type made at random each launch
-(`PageScripts.videoChannel`), dispatched at the video or element in
-question. The video bridge (`PageScripts.videoBridge`) listens for it in a
+the browser with an event whose type starts with a channel made at random
+for each main-frame navigation (`PageWorldNames`), dispatched at the video
+or element in question. The video bridge (`PageScripts.videoBridge`) listens for it in a
 world of the browser's (`BrowserWebView.videoWorld`: the pointer world,
 which reads closed shadow roots, where WebKit can make it, else the
 default client world), from document start, so before any listener of the
@@ -413,9 +413,25 @@ page's, and stops it there; it posts to its `__wbVideo` handler, which only
 that world has and which takes messages from subframes too. The media
 session events go to `mediaState` in the client world the same way. The
 other scripts every page gets run in WebKit's default client world, which
-shares the page's DOM but none of its JavaScript (`BrowserTab.clientScripts`).
+shares the page's DOM but none of its JavaScript (`BrowserTab.baseScripts`).
 Until 2026-12-01 the whole video bridge ran in the page's world
 ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+
+A page can reach a frame's window before the browser's scripts do: a
+frame whose `src` is still loading holds WebKit's first empty document,
+which gets no user scripts, and WebKit keeps its window for the frame's
+page. The shim there takes the page's `Event` and the rest, so the page
+reads the channel, and a page-world userscript's binding there shows the
+page its handler's name. WebKit's switch that would give the first empty
+document the user scripts (`ShouldInjectUserScriptsInInitialEmptyDocument`)
+is a WebCore setting no `WKPreferences` key reaches. So nothing a page-world
+script holds may outlast the load: `BrowserWebView` makes new
+`PageWorldNames` at each main-frame navigation that leaves the document
+(`willLoadPage`; a fragment step keeps them) and gives WebKit its base
+scripts again with them, and nothing the page's world tells counts as an
+act of the user's (Page media). `scripts/lint/page-world.py` lists every
+script that reaches the page's world with the test that tries it in such a
+frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
 
 - **New windows are WebKit's own.** `window.open`, `target=_blank` links
   and forms reach the UI delegate
@@ -2141,22 +2157,25 @@ value the note, which is how the phone's screen list shows it.
   (`PageFunctions.linkTargets`: drawn, on screen, not covered, not
   disabled; under a modal only the modal's) and changes nothing on the page
   (`PageScripts.pageControls`). A button or link is taken when its name
-  (`linkName`: `aria-label`, text, title) is one of the kinds in English or
-  Turkish, at most a countdown after it ("Skip Ad in 5", "Sonraki Bölüm 5
-  sn"), at most 40 characters, case and accents ignored
+  (`linkName`: `aria-label`, text, title) is one of the kinds in any of the
+  twelve languages, whatever the app's language, at most a countdown after
+  it ("Skip Ad in 5", "Sonraki Bölüm 5 sn", "Werbung überspringen 5
+  Sek."), at most 40 characters, case and accents ignored
   (`PageControl.kind(named:)`): Skip Intro, Skip Recap, Skip Ad, Next
-  Episode, İntroyu Atla, Jeneriği Atla, Özeti Atla, Reklamı Atla, Reklamı
-  Geç, Sonraki Bölüm, Sıradaki Bölüm, and a few more. A bare "Skip" names no
-  kind and is left out. Only the site's own controls count: the main frame
+  Episode, İntroyu Atla, Reklamı Atla, Sonraki Bölüm, Intro überspringen,
+  Saltar anuncio, 下一集 and the rest of `PageWords/<lang>.json`
+  ([localization.md](localization.md#words-matched-on-pages)). A bare
+  "Skip" names no kind and is in no list. Only the site's own controls count: the main frame
   and its same-origin frames, and frames of the page's own site; another
   site's frame is an ad's creative and is never asked, and a link to
   another site is an ad's click-through. Pressing the row scans again and
   clicks the control's middle as Select would, counted as the user's click
   (pop-ups, redirects, the native player). A cross-site player frame's own
   Skip Intro is therefore not offered. In the simulator (`/skip-controls`):
-  Skip Intro and Sonraki Bölüm 5 sn were offered, the other site's frame's
-  Skip Ad, the link to another site and the heading were not, and the row
-  pressed Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
+  Skip Intro, Sonraki Bölüm 5 sn and German Rückblick überspringen (in the
+  English app, 2026-12-04) were offered, the other site's frame's Skip Ad,
+  the link to another site and the heading were not, and the row pressed
+  Skip Intro (`testPageMenuPressesTheSitesSkipIntro`).
 - **What stays open.** Zoom, Reader, Block Ads and Request Desktop
   Website keep the menu open with focus on the button; the rest close it
   (`BrowserAction.menuBehavior`, tested over every row). A change that
@@ -4003,7 +4022,22 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     The app checks every message against the script's grants, so nothing
     more; with Run Among the Page's Scripts on, that is every grant the
     script has. It learns no name of the channel and not the secret, so it
-    cannot answer the script as the app (`pageFindsNoReplyHook`).
+    cannot answer the script as the app (`pageFindsNoReplyHook`). The
+    script's address check is strict, so a page that replaced a built-in
+    the check calls finds no `caller` past it; until 2026-12-04 the walk
+    reached the wrapper's source, which holds the hook's name and the
+    secret ([bug](bugs/2026-12-03-userscript-wrapper-source-through-caller.md)).
+  - In a frame the page prepared before its first document, a script that
+    goes in at document start finds the page's built-ins too: the page
+    reads the handler's name and takes the handler there. The name is
+    the navigation's token and an HMAC of it and the script's id under a
+    key that stays in the app (`UserscriptRuntime.handlerName`), so it
+    names that load and nothing else; until 2026-12-04 it held a token
+    made once per launch and the script's install id
+    ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)). The app
+    finds the script by working the HMAC out again
+    (`UserscriptRuntime.scriptID(ofHandler:)`). The page-value helper's
+    event is the navigation's too.
   - What a page can still tell: that some userscript runs among its
     scripts, by what it does to the page, by `window.unsafeWindow` for a
     script that grants it (defined for bundles that test
@@ -4932,8 +4966,9 @@ own AVPlayerViewController
   video is played and paused, and the browser asks for its source every
   0.1 s for up to 0.75 s; then the play control nearest the video's middle
   among its four nearest ancestors (`PageFunctions.looksLikePlayControl`:
-  play, watch or resume in its id, class, label or title, not close or
-  pause), else what is under the pointer, gets the browser's click, with up
+  play, watch or resume in its id, class, label or title, or a player's
+  whole label for Play in another language, "Wiedergabe" or "再生"; not
+  close or pause, in any language), else what is under the pointer, gets the browser's click, with up
   to 1.5 s for a source. These clicks do not count as the user's for
   pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
   played after the overlay click and `?kind=preload` after the priming.
@@ -6141,16 +6176,33 @@ one is set, in place of playing or pausing the element itself.
 - **A page's own handlers.** A page may set its handlers in its own world,
   and there the last one set wins: before, a page's handler replaced the
   browser's and the app heard nothing. `PageFunctions.mediaSessionChain`
-  runs first in the page's world (in `PageScripts.videoShim`) and wraps
+  runs first in the page's world (in `PageScripts.videoShim`) and replaces
   `MediaSession.prototype.setActionHandler` for `play` and `pause`: the
-  page's handler is set inside a wrapper that first sends an event on the
-  window, which the client world turns into the same message, then calls
-  the page's handler. A page that sets `null` gets the browser's handler
-  back. The event's type is made at random each launch and `mediaState`
-  stops it before any listener of the page's, so the page neither hears it
-  nor can send it (until 2026-12-01 it was `__wbMediaSession.<action>`,
-  which a page could hear and send). It can still see that
-  `setActionHandler` is not the native function.
+  page's handler is kept in the page's world and WebKit's slot keeps the
+  browser's. The chain tells `mediaState` that the page has one, or no
+  longer has one (`session.set.<action>`, `session.unset.<action>`). On a
+  press WebKit calls the browser's handler, which posts to the app as
+  always and, when the page has its own, sends `session.run.<action>` on
+  the window instead of playing or pausing itself; the shim stops it and
+  runs the page's handler a microtask later. Run at once, the page's
+  handler read the event's type from `window.event` (measured in tvOS
+  27.2, docs/research/2026-12-03-prepared-frame-fix). The page's handler
+  gets what WebKit would give it (`{action}`, no `window.event`, its
+  exception on the page's `error` event), within the same task as
+  WebKit's call: under 1 µs per press in the Mac's WebKit (the bug file
+  has the numbers and what else changed for such a site). The events' type
+  starts with the navigation's channel and the listening world stops each
+  before any listener of the page's (until 2026-12-01 they were
+  `__wbMediaSession.<action>`, which a page could hear and send). A page
+  that read the channel in a frame it prepared can send them, but each
+  only sets, drops or runs its own handler: only a function of the
+  browser's world that WebKit called tells the app of a press. Until
+  2026-12-04 the page's handler sat in the slot inside a wrapper that told
+  the app, so a page that sent the wrapper's event itself pressed Play/Pause
+  for the user ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
+  A call from another frame's session, or one WebKit would refuse, goes to
+  WebKit's own function. The page can still see that `setActionHandler` is
+  not the native function.
 - **Hide What's Playing** turns the Media Session API off
   (`NowPlayingPrivacy`), so neither script finds `navigator.mediaSession`,
   and a press only plays or pauses, as before. Keeping the double press
@@ -6363,8 +6415,9 @@ Website Settings lists them):
   along the bottom is hidden. A bar is at least half the screen wide and at
   most 30% of its height. Kept as they are: dialogs (`role=dialog`,
   `aria-modal`, `<dialog>`, or one inside), consent banners (cookie,
-  consent, privacy, GDPR, çerez, KVKK, gizlilik, or a known consent
-  platform, in the bar's id, class or text), anything holding a `<video>`,
+  consent, privacy, GDPR, KVKK, a known consent platform, or a language's
+  word for cookies or privacy such as çerez, Datenschutz or 개인정보, in
+  the bar's id, class or text), anything holding a `<video>`,
   `<audio>` or a player's frame, a bar with the focused field in it, the
   full-screen element, and the browser's own `__wb` elements.
 
@@ -7153,8 +7206,9 @@ link (the start page's tab, or a new tab). New Private Tab and Go to Start
 Page run the menu's own actions, so a private tab from Siri records no
 history, as from the menu. If an intent launches the app, the command waits
 until the scene has its browser. `SpokenInput` (BrowserCore) turns what Siri
-heard into an address: "YouTube dot com" and "youtube nokta com" open
-`https://youtube.com`, other words search, and favourite names match without
+heard into an address: "YouTube dot com", "youtube nokta com" and
+"youtube Punkt com" open `https://youtube.com` (each language's word for
+the dot, when the result is an address), other words search, and favourite names match without
 case, accents, spaces or punctuation.
 
 What the simulator showed (tvOS 27.2, 2026-11-07): `linkd` indexed the five
