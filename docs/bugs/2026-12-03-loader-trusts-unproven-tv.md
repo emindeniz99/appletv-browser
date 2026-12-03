@@ -152,7 +152,14 @@ forget its pairing; none was ever published.
 
 ## Tests
 
-Each fails on `main` (`f3153c34`) and passes with the fix.
+Each fails on `main` (`f3153c34`) and passes with the fix. For the fake
+TV that was run, not assumed: `loader-fake-tv.test.mts` against `main`'s
+`loader.ts` failed 8 of its 9 tests (the fresh-record control passed),
+and the four e2e-secure scenarios against `main`'s built page in WebKit
+(the same fake, run outside the suite) took the fake three times: the
+page asked for the panel, stored the fake's hashes, and with `enrolled`
+kept the fake's credential. The Swift tests and the new pairing tests
+fail on `main` because what they call does not exist there.
 
 - `scripts/remote/loader-fake-tv.test.mts` runs the real `loader.ts` under
   Bun against a fake TV (`fake-tv.mts`, `fake-tv-run.mts`). On `main` a
