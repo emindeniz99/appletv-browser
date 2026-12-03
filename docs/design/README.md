@@ -40,6 +40,9 @@ before they are built. Neither is the product.
   round 4, round 3's Ocean changed one part at a time, five finished on a
   scale of closeness to Safari, and all of them on the simulator's home
   screen beside the current icon.
+- [`2026-12-03-icon-in-the-app.md`](2026-12-03-icon-in-the-app.md):
+  round 4's Closest, glass built into the app, and the app on the
+  simulator's home screen beside round 4's stub of the same icon.
 
 ## Phone remote, 2026-11-08
 
