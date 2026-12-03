@@ -4,6 +4,9 @@ Status: a proposal for the owner. Nothing in the app or the repository is
 renamed or redrawn, and the app's asset catalogue is unchanged. Pick an
 icon, or a part from each row, or ask for another round.
 
+Round 5, the name alone, as a word in Safari's style:
+[`2026-12-03-name-round5.md`](2026-12-03-name-round5.md).
+
 [Round 3](2026-12-01-name-and-icon-round3.md) drew E, Ocean, the compass
 nearest to Safari. Looking at its sheet, the owner wrote (translated):
 "Looking like Safari sounds good. I kind of liked Ocean. Compass and so on:

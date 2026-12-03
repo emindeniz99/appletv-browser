@@ -1,3 +1,5 @@
 # String Catalogs merge key by key (scripts/git/merge-xcstrings.py; docs/testing.md, String
 # Catalog merges) once merge.xcstrings.driver is set; without it git merges them by line.
 *.xcstrings merge=xcstrings
+# The design notes' index gets one line per note, each its own entry: keep both sides' lines.
+docs/design/README.md merge=union

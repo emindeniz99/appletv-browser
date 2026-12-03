@@ -78,6 +78,76 @@ import Testing
     }
 }
 
+/// A German site says "Intro überspringen" whatever language the app is in, so every language's
+/// names count at once (`PageWords`). Each must still be the whole name: a skip link to the page's
+/// content ("Saltar al contenido"), a bare Skip (Shaka Player's German and Russian Skip Ad) or a
+/// sentence that starts with the name is never pressed.
+@Suite struct PageControlLanguageTests {
+    struct Name: Sendable, CustomTestStringConvertible {
+        let language: String
+        let text: String
+        let kind: PageControl.Kind?
+        var testDescription: String { "\(language): \(text)" }
+        init(_ language: String, _ text: String, _ kind: PageControl.Kind?) {
+            self.language = language
+            self.text = text
+            self.kind = kind
+        }
+    }
+
+    @Test(
+        "Each language's names, in any case, with a countdown in its own units",
+        arguments: [
+            Name("tr", "Açılışı Geç", .skipIntro), Name("tr", "Atla: Özet", .skipRecap),
+            Name("de", "Intro überspringen", .skipIntro), Name("de", "VORSPANN ÜBERSPRINGEN", .skipIntro),
+            Name("de", "Rückblick überspringen", .skipRecap), Name("de", "Werbung überspringen 5 Sek.", .skipAd),
+            Name("de", "Nächste Folge 10 Sekunden", .nextEpisode),
+            Name("fr", "Passer l'intro", .skipIntro), Name("fr", "Passer récapitulatif", .skipRecap),
+            Name("fr", "Ignorer l’annonce 5 s", .skipAd),
+            Name("fr", "Épisode suivant", .nextEpisode),
+            Name("es", "Saltar introducción", .skipIntro), Name("es", "Saltar recapitulación", .skipRecap),
+            Name("es", "Saltar anuncio 5 segundos", .skipAd), Name("es", "Siguiente episodio", .nextEpisode),
+            Name("it", "Salta intro", .skipIntro), Name("it", "Salta riassunto", .skipRecap),
+            Name("it", "Salta annuncio", .skipAd), Name("it", "Prossimo episodio 10 secondi", .nextEpisode),
+            Name("pt-BR", "Pular abertura", .skipIntro), Name("pt-BR", "Pular resumo", .skipRecap),
+            Name("pt-BR", "Pular anúncio", .skipAd), Name("pt-BR", "Próximo episódio", .nextEpisode),
+            Name("nl", "Intro overslaan", .skipIntro), Name("nl", "Terugblik overslaan", .skipRecap),
+            Name("nl", "Advertentie overslaan", .skipAd), Name("nl", "Volgende aflevering 5 seconden", .nextEpisode),
+            Name("ru", "Пропустить заставку", .skipIntro), Name("ru", "Пропустить в предыдущих сериях", .skipRecap),
+            Name("ru", "Следующая серия 5 с", .nextEpisode),
+            Name("ja", "イントロをスキップ", .skipIntro), Name("ja", "広告をスキップ 5秒", .skipAd),
+            Name("ja", "次のエピソード", .nextEpisode),
+            Name("ko", "오프닝 건너뛰기", .skipIntro), Name("ko", "요약 건너뛰기", .skipRecap),
+            Name("ko", "광고 건너뛰기 5초", .skipAd), Name("ko", "다음 에피소드", .nextEpisode),
+            Name("zh-Hans", "跳过片头", .skipIntro), Name("zh-Hans", "跳过 剧情回顾", .skipRecap),
+            Name("zh-Hans", "跳过广告 5秒", .skipAd), Name("zh-Hans", "下一集", .nextEpisode),
+        ])
+    func names(name: Name) {
+        #expect(PageControl.kind(named: name.text) == name.kind)
+    }
+
+    @Test(
+        "A bare Skip or Next, a skip link and a sentence that starts with a name are not controls",
+        arguments: [
+            Name("tr", "Atla: Açılış videosu", nil),
+            Name("de", "Überspringen", nil), Name("de", "Intro überspringen und weiterschauen", nil),
+            Name("de", "Nächste", nil),
+            Name("fr", "Passer", nil), Name("fr", "Épisode suivant : la fin", nil), Name("fr", "Suivante", nil),
+            Name("es", "Saltar", nil), Name("es", "Saltar al contenido", nil), Name("es", "Siguiente", nil),
+            Name("it", "Salta", nil), Name("it", "Salta al contenuto", nil), Name("it", "Successivo", nil),
+            Name("pt-BR", "Pular", nil), Name("pt-BR", "Pular para o conteúdo", nil), Name("pt-BR", "Próximo", nil),
+            Name("nl", "Overslaan", nil), Name("nl", "Volgende", nil), Name("nl", "Intro overslaan? Lees verder", nil),
+            Name("ru", "Пропустить", nil), Name("ru", "Пропустить рекламу и подписаться", nil),
+            Name("ru", "Следующее", nil),
+            Name("ja", "スキップ", nil), Name("ja", "次へ", nil), Name("ja", "イントロをスキップする方法", nil),
+            Name("ko", "건너뛰기", nil), Name("ko", "다음", nil), Name("ko", "광고 건너뛰기 방법", nil),
+            Name("zh-Hans", "跳过", nil), Name("zh-Hans", "下一个", nil), Name("zh-Hans", "跳过广告的方法", nil),
+        ])
+    func notNames(name: Name) {
+        #expect(PageControl.kind(named: name.text) == nil)
+    }
+}
+
 /// The scan's answer becomes the points the page menu clicks: main-frame controls at their middle
 /// plus the scroll, a frame's controls mapped through its box, and only names that are a kind.
 @Suite struct PageControlScanTests {

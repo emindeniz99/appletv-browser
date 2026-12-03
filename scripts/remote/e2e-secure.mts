@@ -41,7 +41,7 @@
 
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
@@ -56,6 +56,7 @@ import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
 import { checkEditAddress } from './e2e-address.mts';
+import { pickLanguage } from '../../Packages/BrowserCore/Loader/src/language.ts';
 import { group } from './e2e-panel.mts';
 import { bundleID } from '../bundle-id.mts';
 import { cleanUp } from './e2e-secure-cleanup.mts';
@@ -750,6 +751,16 @@ timing.section('secure transport');
     check('the panel shows that it is connected', shown !== null,
       await page.run("return (document.getElementById('status') || {}).textContent || 'no status pill';"));
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
+    // The panel runs with the table of the page's language, which the loader checked against its
+    // pin for that language (bundle v2), and shows its strings.
+    const tableFolder = join(root, 'Packages/BrowserCore/Sources/BrowserRemote/Panel/strings');
+    const words: { language: string; lang: string; back: string | null } = await page.run(`return {
+      language: navigator.language, lang: tvRemote.strings && tvRemote.strings.lang,
+      back: (document.getElementById('keyBack') || { getAttribute: () => null }).getAttribute('aria-label') };`);
+    const expected = pickLanguage(words.language || 'en', readdirSync(tableFolder).map((name) => name.replace(/\.json$/, '')));
+    check("the panel runs with the table of the page's language, and shows its words",
+      words.lang === expected && words.back === JSON.parse(readFileSync(join(tableFolder, `${expected}.json`), 'utf8')).back,
+      `${words.language} reads ${words.lang}; Back is "${words.back}"`);
     check('right after pairing, the panel asks once for a name for this phone',
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await expectNoGuide();

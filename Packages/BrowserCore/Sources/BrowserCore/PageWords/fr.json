@@ -1,0 +1,55 @@
+{
+  "language": "fr",
+  "skipIntro": [
+    "Passer l’intro",
+    "Passer Générique"
+  ],
+  "skipRecap": [
+    "Passer Récapitulatif"
+  ],
+  "skipAd": [
+    "Passer l'annonce",
+    "Ignorer l'annonce"
+  ],
+  "nextEpisode": [
+    "Épisode suivant"
+  ],
+  "countdownBefore": [],
+  "seconds": [
+    "s",
+    "seconde",
+    "secondes"
+  ],
+  "playLabels": [
+    "Lecture",
+    "Lire la vidéo",
+    "Visionner"
+  ],
+  "notPlayLabels": [
+    "Pause",
+    "Fermer"
+  ],
+  "spokenDot": [
+    "point"
+  ],
+  "favoritesFolders": [
+    "Favoris",
+    "Barre des Favoris"
+  ],
+  "privacyWords": [
+    "confidentialité"
+  ],
+  "sources": {
+    "skipIntro": "Apple TV app on macOS 27.2, also in Skippy and auto-skip; Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Intro)",
+    "skipRecap": "Jellyfin web's skip button (MediaSegmentSkipPrompt with MediaSegmentType.Recap)",
+    "skipAd": "Shaka Player's SKIP_AD (Passer); Chromium's Picture-in-Picture Skip Ad button (Ignorer)",
+    "nextEpisode": "Apple TV app on macOS 27.2; Jellyfin web (HeaderNextEpisode); Skippy",
+    "countdownBefore": "none: no source shows a word before the countdown's number in this language",
+    "seconds": "CLDR's second, as Foundation formats it on macOS 27.2",
+    "playLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE) (Visionner)",
+    "notPlayLabels": "Video.js (Play, Play Video; Pause, Close); Shaka Player (PLAY; PAUSE)",
+    "spokenDot": "Apple's dictation commands for the Mac in this language (the word for \".\")",
+    "favoritesFolders": "Safari 27.2 (Favorites, Favorites bar)",
+    "privacyWords": "Safari 27.2 (Privacy); its Cookies is the English word"
+  }
+}

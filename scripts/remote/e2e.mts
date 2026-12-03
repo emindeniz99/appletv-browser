@@ -237,6 +237,22 @@ timing.section('enrolment');
     const ownState = await own.next((m) => m.t === 'state', 5000);
     check('the credential connects as that phone, with no enrolment, and gets the state',
       own.hello?.enrol === undefined && !!ownState);
+    // Bundle v2: the panel with the table of the language the phone names, byte for byte as the
+    // build wrote it (the loader checks its SHA-512). The TV seals it with its TweetNaCl port, which
+    // takes seconds for the panel in a Debug build on a busy Mac. A language the TV has no table
+    // for gets English's: RemoteLoaderTests, and e2e-secure's page asks for English.
+    const built = (lang: string) => readFileSync(
+      join(here, '../../Packages/BrowserCore/Sources/BrowserRemote/Panel/strings', `${lang}.json`), 'utf8');
+    const asked = Date.now();
+    const answer = own.next((m) => m.t === 'bundle', 30_000);
+    own.send({ t: 'bundle', lang: 'de' });
+    const german = await answer;
+    const js = String(german?.js ?? '');
+    check('the panel comes with the one table the phone asks for, as built, and its script holds no table',
+      german?.v === 2 && german.lang === 'de' && german.strings === built('de') && js.length > 100_000
+        && ['de', 'en'].every((lang) => !js.includes(JSON.parse(built(lang)).homeNetworkText)),
+      german ? `${german.lang}: ${String(german.strings ?? '').length} characters of table, ${js.length} of script, `
+        + `${Date.now() - asked} ms` : 'no bundle');
     own.close();
   }
 }

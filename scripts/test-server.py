@@ -681,9 +681,10 @@ def redirect_done(handler, query):
 
 @route("/skip-controls")
 def skip_controls(handler, query):
-    # C23: the site's own Skip Intro and Next Episode controls, and what must not be pressed: a
-    # Skip Ad inside a frame from another site (an ad's own), a Next Episode link to another site,
-    # and a heading that only mentions the next episode. Pressing reports `pressed=<what>`.
+    # C23: the site's own Skip Intro and Next Episode controls, a German Skip Recap (a page's
+    # language is not the app's), and what must not be pressed: a Skip Ad inside a frame from
+    # another site (an ad's own), a Next Episode link to another site, and a heading that only
+    # mentions the next episode. Pressing reports `pressed=<what>`.
     port = handler.server.server_port
     other = f"//{other_host(handler)}:{port}"
     return page(
@@ -693,7 +694,9 @@ def skip_controls(handler, query):
         '<button id=intro style="position:absolute; right:30px; bottom:30px; font-size:30px" '
         f"onclick=\"{pack_report('skip-controls', 'pressed=intro')}\">Skip Intro</button>"
         '<button id=next style="position:absolute; left:30px; bottom:30px; font-size:30px" '
-        f"onclick=\"{pack_report('skip-controls', 'pressed=next')}\">Sonraki Bölüm 5 sn</button></div>"
+        f"onclick=\"{pack_report('skip-controls', 'pressed=next')}\">Sonraki Bölüm 5 sn</button>"
+        '<button id=recap style="position:absolute; left:30px; top:30px; font-size:30px" '
+        f"onclick=\"{pack_report('skip-controls', 'pressed=recap')}\">Rückblick überspringen</button></div>"
         f'<p><a href="{other}/redirect-landed?kind=ad">Next Episode</a> (a link to another site)</p>'
         f'<iframe src="{other}/skip-ad-frame" width=480 height=160></iframe>',
     )

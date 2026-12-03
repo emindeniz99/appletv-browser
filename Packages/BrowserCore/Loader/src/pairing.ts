@@ -7,7 +7,8 @@
 //   certificates the TV never confirmed, while the confirmed ones are fresh;
 // - the secure transport's proof (SecureAuth.swift on the TV): HMAC-SHA-256 under a key from the
 //   secret, over the TV's challenge and the certificate hashes this page pinned;
-// - the panel runs only when it is the panel this loader was built with.
+// - the panel runs only when it is the panel this loader was built with, and takes its strings
+//   only from the table this loader pinned for its language, read as data.
 
 /** One TV this phone is paired with. */
 export interface Pairing {
@@ -118,4 +119,50 @@ export async function isPinnedPanel(
   sha512: (bytes: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>,
 ): Promise<boolean> {
   return base64url(await sha512(utf8(panelText(bundle.html, bundle.css, bundle.js)))) === expected;
+}
+
+// ---- The panel's strings ------------------------------------------------------------------------
+// The TV sends the panel with one language's table (`strings`, the JSON text the build wrote), and
+// the loader holds the SHA-512 of every language's table (`TABLE_SHA512`), checked like the panel's.
+
+/** One language's strings: a string, or a count's forms by plural category, for each key. */
+export type Table = Record<string, string | Partial<Record<Intl.LDMLPluralRule, string>>>;
+
+const PLURAL_FORMS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
+
+/** Whether `text` is the table whose SHA-512 (base64url) is `expected`; never without a pin. */
+export async function isPinnedTable(
+  text: string, expected: string | undefined, sha512: (bytes: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>,
+): Promise<boolean> {
+  return typeof expected === 'string' && base64url(await sha512(utf8(text))) === expected;
+}
+
+/** The table in `text`, or null when it is not one: an object whose keys are names (a letter, then
+ *  letters, digits, `_` and `-`) and whose values are strings or a count's forms with `other`. It
+ *  has no prototype, so a key it lacks is not found on Object.prototype either. The panel shows
+ *  each string as text (PanelStringsTests). */
+export function tableOf(text: string): Table | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const table: Table = Object.create(null);
+  for (const [key, value] of Object.entries(parsed)) {
+    if (!/^[A-Za-z][\w-]*$/.test(key)) return null;
+    if (typeof value === 'string') {
+      table[key] = value;
+      continue;
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.other !== 'string') return null;
+    const forms: Record<string, string> = Object.create(null);
+    for (const [form, word] of Object.entries(value)) {
+      if (!PLURAL_FORMS.has(form) || typeof word !== 'string') return null;
+      forms[form] = word;
+    }
+    table[key] = forms;
+  }
+  return table;
 }

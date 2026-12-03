@@ -19,15 +19,25 @@ public enum WebsiteLanguage: Hashable, Sendable {
     /// A language tag from `choices`.
     case language(String)
 
-    /// The languages Settings offers, the app's own two first. Their names come from the system
+    /// The languages Settings offers. Their names come from the system
     /// (`Locale.localizedString(forIdentifier:)`), so a longer list costs no translation. Each has
     /// a region, because WebKit tells sites a tag with its base after it ("tr-TR,tr;q=0.9") and
     /// some sites pick English by region.
     public static let choices = [
-        "en-GB", "en-US", "tr-TR", "ar-SA", "da-DK", "de-DE", "el-GR", "es-ES", "es-MX", "fi-FI", "fr-FR", "he-IL",
-        "hi-IN", "it-IT", "ja-JP", "ko-KR", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "pt-PT", "ru-RU", "sv-SE", "uk-UA",
+        "ar-SA", "da-DK", "de-DE", "el-GR", "en-GB", "en-US", "es-ES", "es-MX", "fi-FI", "fr-FR", "he-IL", "hi-IN",
+        "it-IT", "ja-JP", "ko-KR", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "pt-PT", "ru-RU", "sv-SE", "tr-TR", "uk-UA",
         "zh-CN", "zh-TW",
     ]
+
+    /// `choices` in the order Settings lists them: by `name`, each tag's name in the menus'
+    /// language, as App Language lists its own. No language comes first: the app has twelve, and
+    /// Automatic, above the list, already names the TV's.
+    public static func ordered(named name: (String) -> String) -> [String] {
+        choices.map { (tag: $0, name: name($0)) }.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+        .map(\.tag)
+    }
 
     /// What the device's suite holds: a tag of `choices`. Anything else (nothing, "automatic", a tag
     /// this build does not offer) is Automatic.

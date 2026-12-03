@@ -452,6 +452,38 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try !looksLikePlay(label: "Pause"))
         #expect(try !looksLikePlay())
     }
+
+    @Test(
+        "A player's word for Play counts as the whole label or title, in every language",
+        arguments: [
+            "Oynat", "Videoyu Oynat", "Wiedergabe", "Video abspielen", "Lecture", "Lire la vidéo", "Reproducir",
+            "Riproduci il video", "Tocar Vídeo", "Afspelen", "Воспроизвести", "再生", "ビデオを再生する", "재생", "播放视频",
+        ])
+    func playInOtherLanguages(label: String) throws {
+        #expect(try looksLikePlay(label: label))
+        #expect(try looksLikePlay(title: label))
+    }
+
+    @Test(
+        "Only the whole label: a playlist, playback speed or play-next control in another language does not count",
+        arguments: [
+            "Wiedergabeliste", "Wiedergabegeschwindigkeit", "Lecture automatique", "Reproducir siguiente",
+            "Afspeellijst", "Воспроизвести позже", "再生リスト", "재생 목록", "播放列表",
+        ])
+    func notPlayInOtherLanguages(label: String) throws {
+        #expect(try !looksLikePlay(label: label))
+    }
+
+    @Test(
+        "A close or pause control over the player is never pressed, whatever the page's language",
+        arguments: [
+            "Kapat", "Duraklat", "Schließen", "Fermer", "Cerrar", "Chiudi", "Fechar", "Sluiten", "Закрыть",
+            "Пауза", "閉じる", "一時停止", "닫기", "关闭", "暂停",
+        ])
+    func closeInOtherLanguages(label: String) throws {
+        #expect(try !looksLikePlay(className: "play-overlay", label: label))
+        #expect(try !looksLikePlay(className: "vjs-big-play-button", title: label))
+    }
 }
 
 /// Without WebKit's pauseAllMediaPlayback, a background tab's YouTube or Vimeo embed would keep

@@ -81,12 +81,29 @@ import Testing
         #expect(throws: StreamMessages.Failure.notJSON) { try array.push([0, 0, 0, 2] + Array("[]".utf8)).get() }
     }
 
-    @Test("The bundle holds the panel's three files, and the other messages are what the loader reads")
+    @Test(
+        "The bundle holds the panel's three files and the one table the loader asked for, English's for any other; the other messages are what the loader reads"
+    )
     func messages() {
-        let bundle = LoaderProtocol.bundle(
+        let panel = LoaderProtocol.bundle(
             markup: Array("<nav>".utf8), style: Array("a{}".utf8), script: Array("go()".utf8))
+        #expect(panel["v"] as? Int == LoaderProtocol.bundleVersion && LoaderProtocol.bundleVersion == 2)
+        let tables = ["en": #"{"back":"Back"}"#, "de": #"{"back":"Zurück"}"#, "fr": #"{"back":"Retour"}"#]
+        let bundle = LoaderProtocol.bundle(panel, request: ["t": "bundle", "lang": "de"], tables: tables)
         #expect(bundle["t"] as? String == "bundle" && bundle["html"] as? String == "<nav>")
         #expect(bundle["css"] as? String == "a{}" && bundle["js"] as? String == "go()")
+        // Only the table asked for: a phone downloads one language, not twelve.
+        #expect(bundle["lang"] as? String == "de" && bundle["strings"] as? String == tables["de"])
+        // A language the TV has no table for, a request that names none, or not as text: English,
+        // which the loader pins like every other table. The loader names a table exactly as the
+        // build does, so a case the build never writes is not one.
+        let others: [[String: Any]] = [
+            ["t": "bundle", "lang": "fi"], ["t": "bundle"], ["t": "bundle", "lang": 5], ["t": "bundle", "lang": "DE"],
+        ]
+        for request in others {
+            let answer = LoaderProtocol.bundle(panel, request: request, tables: tables)
+            #expect(answer["lang"] as? String == "en" && answer["strings"] as? String == tables["en"], "\(request)")
+        }
         let hello = LoaderProtocol.hello(certificates: ["A", "B"], enrol: false)
         #expect(hello["certs"] as? [String] == ["A", "B"] && hello["v"] as? Int == 2 && hello["enrol"] == nil)
         #expect(LoaderProtocol.hello(certificates: [], enrol: true)["enrol"] as? Bool == true)
@@ -138,15 +155,28 @@ import Testing
         #expect(LoaderProtocol.challenge([1])["t"] as? String == "challenge")
         // 4409 keeps the pairing and asks for a new scan.
         #expect(source.contains("=== \(RemoteServer.closeMismatch)") && source.contains("t('mismatch')"))
-        // The panel is checked before anything of it reaches the page, on the secure transport.
+        // The panel and its table are checked before anything of either reaches the page, on the
+        // secure transport; the table is read as data, and only then does the panel's script run.
         let run = try #require(source.range(of: "async function run(bundle: Message"))
         let body = source[run.lowerBound...]
         let checked = try #require(body.range(of: "isPinnedPanel(files, PANEL_SHA512"))
+        let tableChecked = try #require(body.range(of: "isPinnedTable(strings, tablePins[language]"))
+        let tableRead = try #require(body.range(of: "tableOf(strings)"))
         let inserted = try #require(body.range(of: "insertAdjacentHTML"))
-        #expect(checked.lowerBound < inserted.lowerBound)
-        // The built page carries the hash, not the name.
+        let script = try #require(body.range(of: "document.body.append(script)"))
+        #expect(checked.lowerBound < inserted.lowerBound && tableChecked.lowerBound < inserted.lowerBound)
+        #expect(tableRead.lowerBound < script.lowerBound)
+        // It asks for its own language's table, among those it holds a pin for.
+        #expect(source.contains("const tablePins: Record<string, string> = TABLE_SHA512;"))
+        #expect(source.contains("pickLanguage(navigator.language || 'en', Object.keys(tablePins))"))
+        #expect(source.components(separatedBy: "send({ t: 'bundle', lang: language })").count - 1 == 2)
+        #expect(!source.contains("send({ t: 'bundle' })"), "every request names its language")
+        // The page says which language its text is in, for VoiceOver and the round keys' hyphens.
+        #expect(source.contains("document.documentElement.lang = lang;"))
+        #expect(body.contains("document.documentElement.lang = language;"))
+        // The built page carries the hashes, not the names.
         let built = try Self.read("Loader/site/index.html")
-        #expect(!built.contains("PANEL_SHA512"))
+        #expect(!built.contains("PANEL_SHA512") && !built.contains("TABLE_SHA512"))
         // Only a TV on the local network.
         #expect(source.contains("onLocalNetwork(host)"))
     }
