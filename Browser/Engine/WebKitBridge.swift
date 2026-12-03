@@ -221,6 +221,9 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewClose.self, isRequired: false,
             feature: "ending a closed tab's page at once (it ends when its web view is released)"),
+        .init(
+            className: "WKProcessPool", proto: WebKitProcessPoolProcesses.self, isRequired: false,
+            feature: "a new GPU process for the next profile (the old one's shaders stay until it ends)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -538,6 +541,16 @@ enum WebKitRuntime {
     /// (`WebKitWebViewClose`).
     static var canClosePages: Bool { isAvailable && passes("WKWebView", WebKitWebViewClose.self) }
 
+    /// The process pool every web view of the app shares, when WebKit can end its web content
+    /// processes and say which GPU process it runs (`WebKitProcessPoolProcesses`).
+    static var processPool: WebKitProcessPoolProcesses? {
+        guard isAvailable,
+            let pool = webKitClass("WKProcessPool", adopting: WebKitProcessPoolProcesses.self)
+                as? WebKitProcessPoolProcesses.Type
+        else { return nil }
+        return pool.sharedProcessPool()
+    }
+
     /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
     /// with. WebKit's saved state is its own format, so a state from another build is dropped.
     static let version: String = {
@@ -690,6 +703,17 @@ enum WebKitRuntime {
 /// before that (`BrowserTab.close`).
 @objc protocol WebKitWebViewClose: NSObjectProtocol {
     @objc(_close) func close()
+}
+
+/// `WKProcessPool`'s private process control (WKProcessPoolPrivate.h in WebKit's open source): the
+/// pool every web view shares, ending its web content processes (cached and prewarmed ones
+/// included), and the pid of its GPU process, 0 when none runs. A profile leave ends them, so that
+/// WebKit's GPU process, whose shader cache every profile shares, ends too before the next profile
+/// opens (`WebKitProcesses`). Without it the GPU process lives on while any process needs it.
+@objc protocol WebKitProcessPoolProcesses: NSObjectProtocol {
+    @objc(_sharedProcessPool) static func sharedProcessPool() -> WebKitProcessPoolProcesses
+    @objc(_terminateAllWebContentProcesses) func terminateAllWebContentProcesses()
+    @objc(_gpuProcessIdentifier) var gpuProcessIdentifier: Int32 { get }
 }
 
 /// `_WKTextExtractionInteraction`, private WebKit API (_WKTextExtraction.h). Action 0 is

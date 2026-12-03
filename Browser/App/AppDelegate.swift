@@ -28,6 +28,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         StorageProbe.cleanUpKillProbe()
         // The PDF reader's files of the last run (a private tab's included) go before any tab opens.
         PDFDownload.removeLeftovers()
+        // So does WebKit's shader cache, which every profile shares: a page could time what the
+        // last run's pages compiled (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+        WebKitProcesses.removeShaderCacheAtLaunch()
 
         // Before any store or suite is opened, the device's included: the stored data reaches this
         // build's format (docs/storage.md, Migrations).

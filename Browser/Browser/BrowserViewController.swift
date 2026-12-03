@@ -914,7 +914,8 @@ final class BrowserViewController: UIViewController {
     /// before anything waits (`silenceForLeave`); then the screens close, and the session (with
     /// each live tab's session storage), the bookmarks and the cookie copy are written; then every
     /// tab closes, private ones included, WebKit closes their pages, and nothing of this browser
-    /// keeps running. The caller replaces the root view controller afterwards.
+    /// keeps running. Last, WebKit's processes end and the shader cache every profile shares goes
+    /// (`WebKitProcesses`). The caller replaces the root view controller afterwards.
     func leaveProfile() async {
         for step in ProfileLeave.steps {
             switch step {
@@ -947,6 +948,10 @@ final class BrowserViewController: UIViewController {
                 mediaUpdate += 1
                 _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
                 removePrivacyCover()
+            case .endProcesses:
+                await WebKitProcesses.endForLeave()
+                // A tab a phone opened during those seconds is the old profile's too: it closes.
+                if !tabManager.tabs.isEmpty { tabManager.closeForProfileSwitch() }
             }
         }
     }

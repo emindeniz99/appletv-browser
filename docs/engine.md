@@ -6274,6 +6274,24 @@ close the diagnostics log says how many of the closed web views are still
 in memory: "Closed 1 tab: 0 of 1 web views still in memory 2 s later",
 "Old profile's tabs: 0 of 3 …" for a switch.
 
+A switch then ends WebKit's processes too (`WebKitProcesses`, the last
+step of `ProfileLeave`). WebKit's GPU process is one for the app, and its
+shader cache, in memory and in `Library/Caches/com.apple.WebKit.GPU`, is
+shared by every profile: in the simulator a WebGL program Guest compiled
+took 28 ms in the next profile, against 1614 ms the first time, so a page
+could tell what the previous person's pages compiled. WebKit has no
+setting for the folder and no call that ends the GPU process; the process
+ends by itself once no web content process needs it, and a web content
+process can stay after its page in WebKit's process cache. So the step
+ends every web content process (`_terminateAllWebContentProcesses`, a
+private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`),
+waits up to 5 s for the GPU process to end (`_gpuProcessIdentifier`), then
+removes the folder; a launch removes it before the first web view. Removed
+under a live process, the folder frees nothing of what the process holds
+in memory (measured: the same program was still warm). The log line is
+"WebKit's GPU process ended N ms after the old profile's pages; its shader
+cache was removed".
+
 Why this way, of the ways a page can be stopped:
 
 | Way | Stops | Public | Notes |
