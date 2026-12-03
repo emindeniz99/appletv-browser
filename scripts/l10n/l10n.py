@@ -116,6 +116,14 @@ TIGHT |= {("Localizable", key): (BODY, PAGE_MENU_HALF, "half a page menu row") f
 TIGHT[("Localizable", "Search or enter website")] = (BODY, ADDRESS, "the address field beside the sidebar")
 MEASURE = pathlib.Path(__file__).with_name("measure.swift")
 
+# A count turned into text before the catalog sees it: `String(localized: "\(rules.formatted()) rules")`
+# is the key "%@ rules", with no number to choose a plural form by. The number itself is the key
+# "%lld rules", whose forms the catalog picks ("1 Regel", "5 правил"), and String(localized:) still
+# groups its digits by the locale ("12.345 Regeln", "12 345 правил"; measured 2026-12-03 against the
+# compiled catalog). A date keeps its style: `.formatted(date:time:)` is not a count.
+CODE = ["Browser", "TopShelf"]
+LOCALIZED = re.compile(r'(?:\blocalized:\s*|\bText\(\s*)"((?:[^"\\\n]|\\.)*)"')
+
 
 class Unsupported(Exception):
     """A source shape this tool does not read (substitutions, nested variations): fail, never guess."""
@@ -468,7 +476,38 @@ def validate_sources(root):
     errors += width_findings([(entry, lang, entry["values"].get(lang)) for entry in entries
                               for lang in ["en"] + languages])
     errors += readme_findings(root, languages)
+    errors += formatted_count_findings(root)
     return errors, warnings
+
+
+def interpolations(literal):
+    """The expressions of the `\\(…)` interpolations in a Swift string literal's text."""
+    found, start = [], literal.find("\\(")
+    while start >= 0:
+        depth, end = 0, start + 1
+        while end < len(literal):
+            depth += {"(": 1, ")": -1}.get(literal[end], 0)
+            if depth == 0:
+                break
+            end += 1
+        found.append(literal[start + 2:end])
+        start = literal.find("\\(", end)
+    return found
+
+
+def formatted_count_findings(root):
+    """A localized string in the app's code that interpolates `….formatted()`: a count formatted
+    to text, whose plural form the catalog cannot choose."""
+    errors = []
+    for folder in CODE:
+        for path in sorted((root / folder).rglob("*.swift")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if any(expression.rstrip().endswith(".formatted()") for literal in LOCALIZED.findall(line)
+                       for expression in interpolations(literal)):
+                    errors.append(f"{path.relative_to(root)}:{number} formats a count before the catalog sees it, "
+                                  "so no plural form can be chosen: interpolate the number, which "
+                                  "String(localized:) groups by the locale (docs/localization.md, Counts)")
+    return errors
 
 
 def readme_findings(root, languages):

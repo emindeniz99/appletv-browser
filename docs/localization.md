@@ -115,6 +115,9 @@ and English) and fails on:
 - a shipped language the README does not name in both its first paragraph
   and its Strings section (lines are joined first, so a wrapped name
   counts).
+- a localized string in the app's code that interpolates
+  `….formatted()`: a count turned into text, whose plural form the
+  catalog cannot choose ([Counts](#counts)).
 - a label wider than the place that draws it on one line, in English or
   any shipped language. `TIGHT` in `l10n.py` lists those places with the
   room each has; `measure.swift` measures every label in one run, in the
@@ -157,6 +160,12 @@ Russian has one form for 2 to 4 and another for 5 on.
 
 - In a catalog, English gets one and other (Vary by Plural in Xcode), and
   each language its CLDR cases (`PLURALS`).
+- Interpolate the number itself: `String(localized: "\(rules) rules")`.
+  The catalog then picks the form, and `String(localized:)` still groups
+  the digits by the locale ("12.345 Regeln", "12 345 правил"; measured on
+  2026-12-03 against the compiled catalog). `\(rules.formatted())` hands
+  the catalog text, the key `%@ rules`, with no number to choose a form
+  by; `lint:strings` fails on it in the app's code.
 - In the panel's `en`, a count sits on one line,
   `key: { one: '{0} page', other: '{0} pages' },`, and takes the number:
   `t(key, count)`. `plural.ts` picks the form with `Intl.PluralRules`. The

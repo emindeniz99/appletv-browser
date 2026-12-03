@@ -377,10 +377,16 @@ real overflows above. **Done** (The width check, above).
   Translators wrote "Label: N" to avoid a wrong form. Make them plural
   entries. **Done,** except `%@ rules`, whose number arrives already
   formatted ("12,345 rules"), so the catalog has no number to choose a form
-  by; passing the count instead loses the grouping. **Open,** found on the
-  way: "%lld scripts, %lld style sheets" in an extension's details has two
-  counts in one string, which needs substitutions that `l10n.py` does not
-  read yet.
+  by; passing the count instead loses the grouping. **Done** for `%@
+  rules` on `feat/panel-language-tables`: passing the count does not lose
+  the grouping. `String(localized:)` formats `%lld` with the locale, so
+  against the compiled catalog `\(rules) rules` reads "12.345 Regeln",
+  "12 345 правил" and "1 правило". Both places now pass the count to the
+  existing `%lld rules`, the `%@ rules` key is gone, and `lint:strings`
+  fails on a `.formatted()` count in a localized string. **Open,** found on
+  the way: "%lld scripts, %lld style sheets" in an extension's details has
+  two counts in one string, which needs substitutions that `l10n.py` does
+  not read yet.
 - **Counts dropped into sentences:** the panel's `counted()` puts "3
   bookmarks" into "{0} will leave Save for Later" and "{0} will be
   deleted…", which cannot agree in gender or number. **Done.**
