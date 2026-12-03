@@ -388,6 +388,14 @@ Record the tvOS build (Settings > General > About) with every result.
     full-screen button and Play Video on a video in a same-origin frame
     (test page 2) open the native player, and Play/Pause twice over a page
     with its own media session handlers raises the toolbar.
+    Since 2026-12-04 that press reaches the app only through the browser's
+    own handlers, which run the page's a microtask later
+    (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md): on the TV,
+    `/audio?autoplay=1&handlers=1` shows "Page handler: p…" after one
+    Play/Pause and the toolbar after two, and on a site whose Autoplay is
+    Block (This Site) a Play/Pause over its own player still plays it. Test
+    page 12j (`/browser-names?prepared=1`): `marked=1` on all three steps,
+    a different channel on each, and the toolbar never comes up.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 

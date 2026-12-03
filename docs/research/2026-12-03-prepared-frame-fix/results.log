@@ -1,0 +1,11 @@
+# run.sh in the tvOS 27.2 simulator (Apple TV 4K, 2nd generation), 2026-12-03, two runs; the second:
+[  0.00] WebKit loaded: true, tvOS 27.2
+[  0.38] features _features: 552 keys; naming the initial empty document or user scripts: []
+[  0.39] features _experimentalFeatures: 203 keys; naming the initial empty document or user scripts: []
+[  0.39] features _internalDebugFeatures: 136 keys; naming the initial empty document or user scripts: []
+[  4.09] frames prepared: first document about:blank, shim there at once: 0, mark survived the load: 1, page read the channel: true, page read the handler's name: true, client world took the page's forged tell: true
+[  4.09] frames control: first document about:blank, shim there at once: 0, mark survived the load: 0, page read the channel: false, page read the handler's name: false, client world took the page's forged tell: false
+[  4.09] frames blank-first: first document about:blank, shim there at once: 1, mark survived the load: 0, page read the channel: false, page read the handler's name: false, client world took the page's forged tell: false
+[  4.42] event: ["now: window.event.type=e35cd875d2cf4c6c8c6d59aca73678dcrun.now","later: no window.event"]
+[  4.42] done
+# Between the features and the frames lines WebKit printed a backtrace of its own (-[WKWebView _setupPageConfiguration:withPool:]), a log line, not a crash; both runs went on.

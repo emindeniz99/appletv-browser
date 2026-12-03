@@ -96,8 +96,9 @@ final class BrowserWebView: UIView {
     private var blockingPage: URL?
     /// The controller's content rule list methods, nil when this WebKit lacks them.
     private let ruleLists: WebKitUserContentRuleLists?
-    /// The user scripts every page gets, put back whenever the page's advanced rules change.
-    private let baseUserScripts: [WebKitUserScript]
+    /// The user scripts every page gets, put back whenever the page's advanced rules change, and
+    /// made again with new names at each main-frame navigation that leaves the document.
+    private var baseUserScripts: [WebKitUserScript]
     /// The scripts beyond the base ones injected for the page now loading (`PageAddOns`).
     private var pageScripts: [PageScript] = []
     /// The style sheets WebKit applies to this view's pages (`PageAddOns.styleSheets`).
@@ -140,18 +141,36 @@ final class BrowserWebView: UIView {
         var messageName: String
     }
 
-    /// `pageScript` runs at document start in every frame, in the page's own world, and has no
-    /// handler there. `videoScript` runs in every frame in the video bridge's world (`videoWorld`)
-    /// and posts to its handler, which only that world has; without content worlds it runs in the
-    /// page's world with its handler there, as before 2026-12-01. `clientScripts` run in every frame
-    /// in the default client world; without content worlds they do not run. Returns nil when WebKit
+    /// The scripts every page gets, made for one main-frame navigation's channel. `page` runs at
+    /// document start in every frame, in the page's own world, and has no handler there. `video`
+    /// runs in every frame in the video bridge's world (`videoWorld`) and posts to its handler,
+    /// which only that world has; without content worlds it runs in the page's world with its
+    /// handler there, as before 2026-12-01. `client` run in every frame in the default client
+    /// world; without content worlds they do not run. Each script's handler name stays the same
+    /// from one navigation to the next.
+    struct BaseScripts {
+        var page: String
+        var video: ClientScript
+        var client: [ClientScript]
+    }
+
+    /// The names the page-world scripts of the page now loading carry (`PageWorldNames`), new for
+    /// each main-frame navigation that leaves the document (`willLoadPage`): the base scripts and
+    /// the userscripts take them from here. A page reads them in a frame it prepared before the
+    /// frame's first document, so they must name no more than that page load
+    /// (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
+    private var pageWorldNames: PageWorldNames
+    /// The names the user scripts WebKit holds were made with.
+    private var appliedNames: PageWorldNames
+    /// Makes the base scripts for a channel (`BaseScripts`).
+    private let makeBaseScripts: (String) -> BaseScripts
+
+    /// `baseScripts` makes the scripts every page gets for a channel (`BaseScripts`); it is asked
+    /// again at each main-frame navigation that leaves the document. Returns nil when WebKit
     /// cannot be loaded; for a private view, when it cannot get a non-persistent data store (a
     /// private page never falls back to the persistent one); and for a normal view, when the
     /// profile has no store of its own (Guest, or a WebKit that cannot keep profiles apart).
-    init?(
-        userAgent: String?, pageScript: String, videoScript: ClientScript, clientScripts: [ClientScript],
-        isPrivate: Bool
-    ) {
+    init?(userAgent: String?, baseScripts: @escaping (String) -> BaseScripts, isPrivate: Bool) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
@@ -175,49 +194,35 @@ final class BrowserWebView: UIView {
                 ExtensionSchemeHandler.pages, forURLScheme: ExtensionRuntime.scheme)
         }
         let userContentController = configuration.userContentController
-        // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
-        var baseUserScripts = [userScriptClass.init(source: pageScript, injectionTime: 0, forMainFrameOnly: false)]
+        let names = PageWorldNames.random()
+        let base = baseScripts(names.channel)
         // The video bridge: in a world of the browser's, which reads closed shadow roots where this
         // WebKit can make one, so a video in one is still found; else the default client world. Its
         // handler is there alone: a page's world with no handler has no `window.webkit`
         // (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md).
         var videoWorld: WebKitContentWorld?
-        if let (clientWorld, scriptClass) = WebKitRuntime.clientWorldScripts,
+        if let (clientWorld, _) = WebKitRuntime.clientWorldScripts,
             let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds
         {
             let world = WebKitRuntime.pointerWorld ?? clientWorld
-            if let script = scriptClass.init(
-                source: videoScript.source, injectionTime: 0, forMainFrameOnly: false, in: world) as? WebKitUserScript
-            {
-                baseUserScripts.append(script)
-                worlds.add(coordinator, contentWorld: world, name: videoScript.messageName)
-                videoWorld = world
-            }
+            worlds.add(coordinator, contentWorld: world, name: base.video.messageName)
+            videoWorld = world
         }
-        if videoWorld == nil {
-            baseUserScripts.append(
-                userScriptClass.init(source: videoScript.source, injectionTime: 0, forMainFrameOnly: false))
-            userContentController.add(coordinator, name: videoScript.messageName)
-        }
-        for script in baseUserScripts { userContentController.addUserScript(script) }
+        if videoWorld == nil { userContentController.add(coordinator, name: base.video.messageName) }
         var clientWorld: WebKitContentWorld?
         var clientMessageNames: [String] = []
-        if let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
+        if let (world, _) = WebKitRuntime.clientWorldScripts,
             let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds
         {
-            for client in clientScripts {
-                guard
-                    let script = scriptClass.init(
-                        source: client.source, injectionTime: 0, forMainFrameOnly: false, in: world)
-                        as? WebKitUserScript
-                else { continue }
-                userContentController.addUserScript(script)
-                baseUserScripts.append(script)
+            for client in base.client {
                 worlds.add(coordinator, contentWorld: world, name: client.messageName)
                 clientMessageNames.append(client.messageName)
             }
             clientWorld = world
         }
+        let baseUserScripts = Self.userScripts(
+            base, page: userScriptClass, videoWorld: videoWorld, clientWorld: clientWorld)
+        for script in baseUserScripts { userContentController.addUserScript(script) }
         // Reading > Minimum Font Size: the web view keeps this object, so later changes reach it.
         let preferences =
             WebKitRuntime.canSetMinimumFontSize
@@ -276,11 +281,14 @@ final class BrowserWebView: UIView {
         self.userContentController = userContentController
         ruleLists =
             WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
-        self.videoMessageName = videoScript.messageName
+        self.videoMessageName = base.video.messageName
         self.videoWorld = videoWorld
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
+        pageWorldNames = names
+        appliedNames = names
+        makeBaseScripts = baseScripts
         self.preferences = preferences
         self.mediaSession = mediaSession
         autosizesText = preferences?.textAutosizingEnabled ?? true
@@ -836,18 +844,60 @@ final class BrowserWebView: UIView {
     /// Gives the page loading now its scripts beyond the base ones (`PageAddOns`): the block
     /// lists' advanced rules (none while blocking is off for it), the user's site CSS, userscripts
     /// and extensions' content scripts. WebKit has no way to remove one user script, so all go
-    /// and the base ones come back first. Private tabs get the advanced rules (blocking keeps
-    /// nothing) but userscripts and extensions only where the user turned them on.
+    /// and the base ones come back first, made again when the navigation's names are new
+    /// (`pageWorldNames`). Private tabs get the advanced rules (blocking keeps nothing) but
+    /// userscripts and extensions only where the user turned them on. A WebKit that cannot
+    /// replace user scripts keeps the names the view was made with.
     private func applyPageScripts(log: Bool) {
         guard WebKitRuntime.canReplaceUserScripts,
             let removal = (userContentController as AnyObject) as? WebKitUserScriptRemoval
         else { return }
-        let wanted = blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log) } ?? []
-        guard wanted != pageScripts else { return }
+        let names = pageWorldNames
+        let wanted =
+            blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log, names: names) } ?? []
+        guard wanted != pageScripts || names != appliedNames else { return }
+        if names != appliedNames, let userScriptClass = WebKitRuntime.userScript {
+            baseUserScripts = Self.userScripts(
+                makeBaseScripts(names.channel), page: userScriptClass, videoWorld: videoWorld,
+                clientWorld: clientWorld)
+            appliedNames = names
+        }
         removal.removeAllUserScripts()
         for script in baseUserScripts { userContentController.addUserScript(script) }
         for script in wanted { add(script) }
         pageScripts = wanted
+    }
+
+    /// WebKit's user scripts for `base`, each at document start in every frame: the page script
+    /// in the page's world, the video script in `videoWorld` (the page's world without one), the
+    /// client scripts in `clientWorld` (none without one). Their handlers are the view's already.
+    private static func userScripts(
+        _ base: BaseScripts, page: WebKitUserScript.Type, videoWorld: WebKitContentWorld?,
+        clientWorld: WebKitContentWorld?
+    ) -> [WebKitUserScript] {
+        // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
+        var scripts = [page.init(source: base.page, injectionTime: 0, forMainFrameOnly: false)]
+        let inWorld = WebKitRuntime.clientWorldScripts?.script
+        if let videoWorld {
+            if let script = inWorld?.init(
+                source: base.video.source, injectionTime: 0, forMainFrameOnly: false, in: videoWorld)
+                as? WebKitUserScript
+            {
+                scripts.append(script)
+            }
+        } else {
+            scripts.append(page.init(source: base.video.source, injectionTime: 0, forMainFrameOnly: false))
+        }
+        guard let clientWorld, let inWorld else { return scripts }
+        for client in base.client {
+            if let script = inWorld.init(
+                source: client.source, injectionTime: 0, forMainFrameOnly: false, in: clientWorld)
+                as? WebKitUserScript
+            {
+                scripts.append(script)
+            }
+        }
+        return scripts
     }
 
     /// Adds one add-on script in its world, with its message handler. A script whose world this
@@ -896,10 +946,13 @@ final class BrowserWebView: UIView {
         namedHandlers.append((worldName, name))
     }
 
-    /// The main frame is about to load `url`: blocking follows its site from the first request.
-    fileprivate func willLoadPage(_ url: URL?) {
+    /// The main frame is about to load `url`: blocking follows its site from the first request,
+    /// and the page-world scripts get new names unless the load stays in the document
+    /// (`PageWorldNames.staysInDocument`).
+    fileprivate func willLoadPage(_ url: URL?, kind: NavigationKind) {
         for sheet in cookieBannerSheets.willLoad(url, from: engine.url) { removeDocumentStyleSheet(sheet) }
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
+        if !PageWorldNames.staysInDocument(from: engine.url, to: url, kind: kind) { pageWorldNames = .random() }
         blockingPage = url
         attachRuleLists()
         applyPageScripts(log: true)
@@ -1266,7 +1319,9 @@ final class BrowserWebView: UIView {
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
                 destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
-            if allow, action.targetFrame?.isMainFrame == true { owner.willLoadPage(action.request.url) }
+            if allow, action.targetFrame?.isMainFrame == true {
+                owner.willLoadPage(action.request.url, kind: NavigationKind(webKitValue: action.navigationType))
+            }
             return allow
         }
 

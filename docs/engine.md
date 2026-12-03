@@ -403,9 +403,9 @@ document start in every frame: `PageScripts.videoShim`, the full-screen
 methods a page calls and the wrapped media session `setActionHandler` (see
 Video and Page media). It puts no name on `window` and has no message
 handler in the page's world, so the page has no `window.webkit`. It tells
-the browser with an event of a type made at random each launch
-(`PageScripts.videoChannel`), dispatched at the video or element in
-question. The video bridge (`PageScripts.videoBridge`) listens for it in a
+the browser with an event whose type starts with a channel made at random
+for each main-frame navigation (`PageWorldNames`), dispatched at the video
+or element in question. The video bridge (`PageScripts.videoBridge`) listens for it in a
 world of the browser's (`BrowserWebView.videoWorld`: the pointer world,
 which reads closed shadow roots, where WebKit can make it, else the
 default client world), from document start, so before any listener of the
@@ -413,9 +413,25 @@ page's, and stops it there; it posts to its `__wbVideo` handler, which only
 that world has and which takes messages from subframes too. The media
 session events go to `mediaState` in the client world the same way. The
 other scripts every page gets run in WebKit's default client world, which
-shares the page's DOM but none of its JavaScript (`BrowserTab.clientScripts`).
+shares the page's DOM but none of its JavaScript (`BrowserTab.baseScripts`).
 Until 2026-12-01 the whole video bridge ran in the page's world
 ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+
+A page can reach a frame's window before the browser's scripts do: a
+frame whose `src` is still loading holds WebKit's first empty document,
+which gets no user scripts, and WebKit keeps its window for the frame's
+page. The shim there takes the page's `Event` and the rest, so the page
+reads the channel, and a page-world userscript's binding there shows the
+page its handler's name. WebKit's switch that would give the first empty
+document the user scripts (`ShouldInjectUserScriptsInInitialEmptyDocument`)
+is a WebCore setting no `WKPreferences` key reaches. So nothing a page-world
+script holds may outlast the load: `BrowserWebView` makes new
+`PageWorldNames` at each main-frame navigation that leaves the document
+(`willLoadPage`; a fragment step keeps them) and gives WebKit its base
+scripts again with them, and nothing the page's world tells counts as an
+act of the user's (Page media). `scripts/lint/page-world.py` lists every
+script that reaches the page's world with the test that tries it in such a
+frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
 
 - **New windows are WebKit's own.** `window.open`, `target=_blank` links
   and forms reach the UI delegate
@@ -4006,7 +4022,22 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
     The app checks every message against the script's grants, so nothing
     more; with Run Among the Page's Scripts on, that is every grant the
     script has. It learns no name of the channel and not the secret, so it
-    cannot answer the script as the app (`pageFindsNoReplyHook`).
+    cannot answer the script as the app (`pageFindsNoReplyHook`). The
+    script's address check is strict, so a page that replaced a built-in
+    the check calls finds no `caller` past it; until 2026-12-04 the walk
+    reached the wrapper's source, which holds the hook's name and the
+    secret ([bug](bugs/2026-12-03-userscript-wrapper-source-through-caller.md)).
+  - In a frame the page prepared before its first document, a script that
+    goes in at document start finds the page's built-ins too: the page
+    reads the handler's name and takes the handler there. The name is
+    the navigation's token and an HMAC of it and the script's id under a
+    key that stays in the app (`UserscriptRuntime.handlerName`), so it
+    names that load and nothing else; until 2026-12-04 it held a token
+    made once per launch and the script's install id
+    ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)). The app
+    finds the script by working the HMAC out again
+    (`UserscriptRuntime.scriptID(ofHandler:)`). The page-value helper's
+    event is the navigation's too.
   - What a page can still tell: that some userscript runs among its
     scripts, by what it does to the page, by `window.unsafeWindow` for a
     script that grants it (defined for bundles that test
@@ -6145,16 +6176,33 @@ one is set, in place of playing or pausing the element itself.
 - **A page's own handlers.** A page may set its handlers in its own world,
   and there the last one set wins: before, a page's handler replaced the
   browser's and the app heard nothing. `PageFunctions.mediaSessionChain`
-  runs first in the page's world (in `PageScripts.videoShim`) and wraps
+  runs first in the page's world (in `PageScripts.videoShim`) and replaces
   `MediaSession.prototype.setActionHandler` for `play` and `pause`: the
-  page's handler is set inside a wrapper that first sends an event on the
-  window, which the client world turns into the same message, then calls
-  the page's handler. A page that sets `null` gets the browser's handler
-  back. The event's type is made at random each launch and `mediaState`
-  stops it before any listener of the page's, so the page neither hears it
-  nor can send it (until 2026-12-01 it was `__wbMediaSession.<action>`,
-  which a page could hear and send). It can still see that
-  `setActionHandler` is not the native function.
+  page's handler is kept in the page's world and WebKit's slot keeps the
+  browser's. The chain tells `mediaState` that the page has one, or no
+  longer has one (`session.set.<action>`, `session.unset.<action>`). On a
+  press WebKit calls the browser's handler, which posts to the app as
+  always and, when the page has its own, sends `session.run.<action>` on
+  the window instead of playing or pausing itself; the shim stops it and
+  runs the page's handler a microtask later. Run at once, the page's
+  handler read the event's type from `window.event` (measured in tvOS
+  27.2, docs/research/2026-12-03-prepared-frame-fix). The page's handler
+  gets what WebKit would give it (`{action}`, no `window.event`, its
+  exception on the page's `error` event), within the same task as
+  WebKit's call: under 1 µs per press in the Mac's WebKit (the bug file
+  has the numbers and what else changed for such a site). The events' type
+  starts with the navigation's channel and the listening world stops each
+  before any listener of the page's (until 2026-12-01 they were
+  `__wbMediaSession.<action>`, which a page could hear and send). A page
+  that read the channel in a frame it prepared can send them, but each
+  only sets, drops or runs its own handler: only a function of the
+  browser's world that WebKit called tells the app of a press. Until
+  2026-12-04 the page's handler sat in the slot inside a wrapper that told
+  the app, so a page that sent the wrapper's event itself pressed Play/Pause
+  for the user ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
+  A call from another frame's session, or one WebKit would refuse, goes to
+  WebKit's own function. The page can still see that `setActionHandler` is
+  not the native function.
 - **Hide What's Playing** turns the Media Session API off
   (`NowPlayingPrivacy`), so neither script finds `navigator.mediaSession`,
   and a press only plays or pauses, as before. Keeping the double press

@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -70,6 +70,10 @@ run = "python -I scripts/lint/launch-flags.py"
 [tasks."lint:setting-values"]
 description = "Every choice setting given a value in a launch argument (docs, UI tests, scripts) gets one the app knows; an unknown one quietly falls back to the default (scripts/lint/setting-values.py)"
 run = "python -I scripts/lint/setting-values.py"
+
+[tasks."lint:page-world"]
+description = "Every script the app puts into a page's own world names its prepared-frame test, and no random name kept beyond one page load goes into one (scripts/lint/page-world.py, docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md)"
+run = "python -I scripts/lint/page-world.py"
 
 [tasks."lint:devlock"]
 description = "Every lock goes through scripts/lock.sh, which runs without devlock too: no direct call of it elsewhere (scripts/lint/devlock-run.py)"

@@ -1,0 +1,45 @@
+# Every place the app puts a script into a page's own world, with the test that tries it where the
+# page holds the window first, or why no page can; and every random value kept beyond one page
+# load, with why it never reaches a page's world. Checked by scripts/lint/page-world.py:
+# path | the line, trimmed | test: <Class>/<test>, … (each must exist), or the reason.
+# A page prepares a frame's window before the frame's first document comes and WebKit keeps it
+# (docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md), and it walks `caller` up from a
+# built-in a sloppy-mode script calls (docs/bugs/2026-12-03-userscript-wrapper-source-through-caller.md).
+
+# The video shim, in every frame. In a prepared frame the page reads the channel, which is the
+# navigation's own, and what it sends with it is no press of the remote.
+Browser/Browser/BrowserTab.swift | page: PageScripts.videoShim(channel: channel, sessionChain: WebKitRuntime.clientWorldScripts != nil), | test: PageIsolationTests/testAPreparedFrameLinksNothingAndFakesNoPress, MediaSessionChainScriptTests/tellsNoPress, PageWorldNamesTests/random
+
+# A userscript among the page's scripts, and the binding a document-end one gets at document start.
+# In a prepared frame the page reads the handler's name of that one load and can take the handler;
+# no page reaches the hook or the secret.
+Packages/BrowserCore/Sources/BrowserCore/UserscriptRuntime.swift | runsInPageWorld(metadata, amongPageScripts: amongPageScripts) ? .page : .isolated(name: worldName(id: id)) | test: PageIsolationTests/testAPreparedFrameGetsNoLaunchNameOfAUserscript, PageIsolationTests/testTwoSitesFindNoNameOfAPageWorldScript, UserscriptWorldTests/noCallerPastTheAddressCheck, PageWorldNamesTests/handlerNames
+Packages/BrowserCore/Sources/BrowserCore/UserscriptRuntime.swift | world: .page, injectionTime: 0, mainFrameOnly: injection.mainFrameOnly, source: $0, handlerName: nil, | test: PageIsolationTests/testTwoSitesFindNoNameOfAPageWorldScript, PageWorldNamesTests/handlerNames
+
+# The page-value helper for a script in its own world that reads `unsafeWindow`: it holds no
+# handler, hook or secret, and the event it answers is the navigation's.
+Packages/BrowserCore/Sources/BrowserCore/UserscriptRuntime.swift | world: .page, injectionTime: 0, mainFrameOnly: mainFrameOnly, source: pageValueHelper(event: event), | test: UserscriptWorldTests/helperHoldsNothing, PageWorldNamesTests/random
+
+# The block lists' scriptlets: the main frame only, whose first document is the app's own load, so
+# no page holds its window first. They carry the lists' arguments and no name of the browser's.
+Browser/Userscripts/PageAddOns.swift | scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .page)) | the main frame only: no page can prepare its window; no name of the browser's in it
+
+# An extension's content script in the page's world (`world: "MAIN"`): the extension's own code
+# behind an address check, with no handler, name or secret of the browser's.
+Browser/Extensions/ExtensionLibrary.swift | let entryWorld: PageScript.World = entry.mainWorld ? .page : world | the extension's own code: no name or secret of the browser's
+
+# Evaluations in the page's world (the page's icons, manifest and share picture, its user agent, a
+# cookie banner's snippet, GM_addElement's code, a userscript's answer). They run after the page's
+# own scripts, so the window is the page's already: they carry no name kept beyond the load, except
+# a userscript's answer, which calls the hook directly and hands the secret to no function the page
+# could have replaced (UserscriptRuntime.deliver).
+Browser/Engine/BrowserWebView.swift | engine.evaluateJavaScript(script) { result, _ in | after the page's own scripts: carries no name kept beyond the load
+Browser/Engine/BrowserWebView.swift | let world = WebKitRuntime.contentWorld?.pageWorld | after the page's own scripts: carries no name kept beyond the load
+Browser/Engine/BrowserWebView.swift | world = WebKitRuntime.contentWorld?.pageWorld | after the page's own scripts: carries no name kept beyond the load
+
+# Random values kept beyond one page load that never reach a page's world.
+Browser/Userscripts/UserscriptLibrary.swift | @ObservationIgnored private let handlerKey = UserscriptLibrary.random() | keys the handlers' names in the app; no script holds it
+Browser/Extensions/ExtensionLibrary.swift | @ObservationIgnored let launchToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() | names an extension's handlers in its own content world, never the page's
+Browser/Engine/PDFDownload.swift | let id = UUID() | a download's id, in the app only
+Browser/Store/LibraryStore.swift | var id = UUID() | a stored row's id, in the app only
+Packages/BrowserCore/Sources/BrowserStore/StoreRows.swift | var id = UUID() | a stored row's id, in the app only
