@@ -33,8 +33,8 @@
 // served it, which serves the page itself too.
 
 import {
-  base64url, concat, fromBase64url, fromLink, isAnotherTV, isPinnedPanel, isPinnedTable, onLocalNetwork, proofOf,
-  tableOf, utf8, type Pairing, type Table,
+  base64url, concat, fromBase64url, fromLink, heldFor, isAnotherTV, isFresh, isPinnedPanel, isPinnedTable, isTVProof,
+  MAX_PINNED, onLocalNetwork, PRE_PROOF, proofOf, tableOf, utf8, type Pairing, type Table,
 } from './pairing';
 import { pickLanguage } from './language';
 import translations from './languages';
@@ -61,6 +61,9 @@ interface Nacl {
 
 const VERSION = 2;
 const PATH = '/tvremote/v1';
+/** The close code for a TV that showed a certificate this page pinned but is not this pairing's
+ *  TV: 4409 when the TV says so, and a hello without the TV's proof. The pairing stays. */
+const NOT_THE_TV = 4409;
 const STORE = 'tvremote.v1.pairings';
 /** The last TV this page paired with, without any secret: where a typed code goes. */
 const LAST_TV = 'tvremote.v1.tv';
@@ -203,11 +206,13 @@ function readPairing(): Pairing | 'transfer' | { confirm: Pairing } | null {
     && fromBase64url(secret)?.length === 32) {
     const certs = (params.get('c') || '').split(',').filter((h) => fromBase64url(h)?.length === 32);
     const link: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
-    // Already enrolled with this TV: keep the credential (the TV lists this phone once), and the
-    // code only for the case the TV removed this phone meanwhile.
+    // Already enrolled with this TV, on this port or another: keep the credential (the TV lists
+    // this phone once), and the code only for the case the TV removed this phone meanwhile.
     const all = loadAll();
-    const fresh = fromLink(link, all[keyOf(link)], Date.now());
-    if (!all[keyOf(link)] && isAnotherTV(fresh, Object.values(all))) return { confirm: fresh };
+    const old = heldFor(link, Object.values(all));
+    const fresh = fromLink(link, old, Date.now());
+    if (!old && isAnotherTV(fresh, Object.values(all))) return { confirm: fresh };
+    if (old && keyOf(old) !== keyOf(fresh)) forget(old);
     save(fresh);
     return fresh;
   }
@@ -331,12 +336,19 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
 }
 
 /** WebTransport to the TV, pinned to its certificate; messages are length-prefixed JSON on one
- *  stream, and the first one is the token. */
+ *  stream, and the first one is the token. A pinned certificate proves the TV only while the pin
+ *  came from the TV, and a link can name any: so the session opens only on a hello whose MAC proves
+ *  the pairing's key over this session's challenge and this page's nonce, and until then the loader
+ *  reads nothing but `PRE_PROOF` (docs/bugs/2026-12-03-loader-trusts-unproven-tv.md). */
 function secureLink(pairing: Pairing, on: LinkEvents): Link {
   const p = current(pairing);
+  const secret = fromBase64url(p.secret) ?? new Uint8Array();
   // The proof names exactly these, so the TV can tell whether this connection could have ended at
   // a certificate that is not its own.
-  const pinned = [...p.certs];
+  const pinned = p.certs.slice(0, MAX_PINNED);
+  // What the TV's hello must answer, so a hello made for another session proves nothing here.
+  const nonce = crypto.getRandomValues(new Uint8Array(32));
+  let challenge: Uint8Array | null = null;
   const hashes = pinned.map((h) => ({ algorithm: 'sha-256', value: fromBase64url(h) as Uint8Array<ArrayBuffer> }));
   const wt = new WebTransport(`https://${p.host}:${p.port}${PATH}`, { serverCertificateHashes: hashes });
   let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
@@ -372,23 +384,36 @@ function secureLink(pairing: Pairing, on: LinkEvents): Link {
         if (buffer.length < 4 + length) break;
         const message = JSON.parse(new TextDecoder().decode(buffer.subarray(4, 4 + length))) as Message;
         buffer = buffer.slice(4 + length);
+        // Until the TV has proved the key, a challenge, a hello and a refusal; nothing else is read.
+        if (!isOpen && !PRE_PROOF.has(String(message.t))) continue;
+        const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
+        const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32)
+          .slice(0, MAX_PINNED);
         if (message.t === 'challenge') {
           // The token only named the secret; this proves it, for this session and these pins.
-          const challenge = typeof message.ch === 'string' ? fromBase64url(message.ch) : null;
-          if (challenge?.length !== 32 || isOpen) throw new Error('not a challenge');
-          const mac = await proofOf(fromBase64url(p.secret) ?? new Uint8Array(), challenge, pinned);
-          await out.write(frame({ t: 'proof', certs: pinned, mac }));
-        } else if (message.t === 'hello' || message.t === 'certs') {
-          const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
-          const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32);
-          if (certs.length) patch(p, { certs, certsAt: Date.now() });
-          if (message.t === 'hello') {
-            isOpen = true;
-            on.open(message);
+          const bytes = typeof message.ch === 'string' ? fromBase64url(message.ch) : null;
+          if (bytes?.length !== 32 || isOpen || challenge) throw new Error('not a challenge');
+          challenge = bytes;
+          const mac = await proofOf(secret, challenge, pinned);
+          await out.write(frame({ t: 'proof', certs: pinned, mac, nonce: base64url(nonce) }));
+        } else if (message.t === 'hello') {
+          // The TV's proof covers the hashes exactly as it sent them.
+          const named = Array.isArray(message.certs) && sent.every((h) => typeof h === 'string') ? sent as string[] : null;
+          if (isOpen || !challenge || !named || !(await isTVProof(secret, challenge, nonce, named, message.mac))) {
+            // Someone holding a certificate this page pinned, without the pairing's key: as with a
+            // pinned hash the TV disowns, the pairing stays and the page asks for a new scan.
+            code = NOT_THE_TV;
+            throw new Error('a hello without the TV\'s proof');
           }
+          isOpen = true;
+          if (certs.length) patch(p, { certs, provenAt: Date.now() });
+          on.open(message);
+        } else if (message.t === 'certs') {
+          // The next certificate, from the TV that proved itself on this session.
+          if (certs.length) patch(p, { certs, provenAt: Date.now() });
         } else if (message.t === 'close') {
           code = Number(message.code) || 0;
-        } else if (isOpen) {
+        } else {
           on.message(message);
         }
       }
@@ -1001,11 +1026,15 @@ async function connectTo(pairing: Pairing): Promise<void> {
   let transport: Transport | null = null;
   let keyPair: { publicKey: Uint8Array; secretKey: Uint8Array } | null = null;
   let nacl: Nacl | null = null;
+  /** This session asked to enrol: only then is an `enrolled` taken. */
+  let enrolling = false;
   // The code's secret only enrols: send this phone's name (and on the TV's own page a public key
   // the credential comes back sealed to), keep the credential that comes back. Every other hello
-  // means the TV took what this phone holds as its own credential.
+  // means the TV took what this phone holds as its own credential. A page that holds a credential
+  // never enrols again: only a code's session is asked to, so a hello that asks it is ignored.
   const opened = (hello: Message) => {
-    if (hello.enrol) {
+    if (hello.enrol && !current(pairing).enrolled) {
+      enrolling = true;
       keyPair = nacl?.box.keyPair() ?? null;
       const pk = keyPair ? { pk: base64url(keyPair.publicKey) } : {};
       const { os, browser } = whatThisIs();
@@ -1031,6 +1060,8 @@ async function connectTo(pairing: Pairing): Promise<void> {
       return true;
     }
     if (m.t !== 'enrolled') return false;
+    // A credential this session did not ask for replaces nothing.
+    if (!enrolling) return true;
     let secret = typeof m.secret === 'string' ? m.secret : '';
     // Sealed to this page's key: X25519 with the TV's key for this answer, then SHA-512.
     if (keyPair && nacl && typeof m.pk === 'string' && typeof m.box === 'string') {
@@ -1043,6 +1074,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
       }
     }
     if (fromBase64url(secret)?.length !== 32) return true;
+    enrolling = false;
     patch(pairing, { secret, enrolled: true, code: undefined, typed: undefined });
     justPaired = true;
     paired = current(pairing);
@@ -1054,14 +1086,21 @@ async function connectTo(pairing: Pairing): Promise<void> {
   // A removed phone that was scanned again tries the code once; otherwise the pairing is gone. A
   // phone that never enrolled held a code: a used one (4410), one the TV replaced or a wrong typed
   // one (4401), or a typed one the TV did not allow (4403).
+  //
+  // On the secure transport a refusal comes before the TV can prove anything, from whoever holds a
+  // certificate this page pinned. The kept code is tried only when the pins came from a TV that
+  // proved the key (`isFresh`): with pins from a link, a 4401 may be the link's author, and the code
+  // it carried theirs. And 4403, 4410 and 4429 answer a code, never a credential, so a paired page
+  // keeps its pairing on them and asks for a scan.
   const refused = (code: number) => {
     const p = current(pairing);
+    const secure = transport?.secure ?? false;
     // The pairing is right; the certificate a link added is not the TV's. A fresh scan fixes it.
-    if (code === 4409) {
+    if (code === 4409 || (secure && p.enrolled && (code === 4403 || code === 4410 || code === 4429))) {
       void showUnpaired(t('mismatch'));
       return false;
     }
-    if (code === 4401 && p.code) {
+    if (code === 4401 && p.code && (!secure || isFresh(p, Date.now()))) {
       patch(p, { secret: p.code, enrolled: false, code: undefined });
       return true;
     }

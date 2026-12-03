@@ -1306,6 +1306,7 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("secure session whose token stopped working"))
             return close(client, code: found?.holder == .usedCode ? Self.closeUsed : Self.closeForgotten)
         }
+        let proven: (challenge: [UInt8], nonce: [UInt8])
         switch client.auth.answer(object, pairing: pairing, own: identity?.known ?? []) {
         case .wrongProof:
             failed(client.address, at: time)
@@ -1315,17 +1316,19 @@ public final class RemoteServer: @unchecked Sendable {
             failed(client.address, at: time)
             onEvent(.refused("secure session pinned to a certificate that is not the TV's"))
             return close(client, code: Self.closeMismatch)
-        case .accepted:
-            break
+        case .accepted(let challenge, let nonce):
+            proven = (challenge, nonce)
         }
         let holder = match.holder
         client.isShort = match.isShort
         client.holder = holder
         client.lastMessage = time
-        send(
-            LoaderProtocol.hello(
-                certificates: identity?.certificates ?? [], enrol: Self.enrols(holder)),
-            to: client)
+        // The TV proves the same key back, over the phone's nonce: the loader opens nothing for a
+        // host that holds a certificate it pinned but not this secret.
+        let certificates = identity?.certificates ?? []
+        let mac = SecureAuth.helloMAC(
+            pairing, challenge: proven.challenge, nonce: proven.nonce, certificates: certificates)
+        send(LoaderProtocol.hello(certificates: certificates, enrol: Self.enrols(holder), mac: mac), to: client)
         opened(client)
     }
 
