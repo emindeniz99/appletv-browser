@@ -20,7 +20,8 @@ the loader's source in
 `Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
 into `Panel/loader.html` and the public copy in `Loader/site`), the
 panel's in `Packages/BrowserCore/PhonePanel` (React, built by the same
-script into `Panel/app.js` and `app.css`; [The panel](#the-panel)), and
+script into `Panel/app.js` and `app.css`, and its strings into one table
+per language in `Panel/strings`; [The panel](#the-panel)), and
 `Browser/Remote/PhoneRemote.swift`
 (turning commands into the browser's own pointer, click and scroll calls);
 `PhonePage.swift` for This Site on the phone, `PhoneScreen.swift` for the screen list
@@ -436,26 +437,36 @@ It always runs the same steps:
    says the browser cannot connect securely and offers the TV's own page,
    marked as not protected.
 3. Enrol when the hello says so (Pairing, step 5).
-4. Ask the TV for the panel (`{"t":"bundle"}`) and run it: the panel's
+4. Ask the TV for the panel and the phone's language's table
+   (`{"t":"bundle","lang":"de"}`, bundle v2) and run it: the panel's
    markup goes into the page, its CSS and script become `blob:` URLs. No
-   `eval`, no inline handlers. On the secure transport it runs only the
-   panel it was built with: `scripts/remote/loader.mts` builds the panel
-   first and puts the SHA-512 of the three files (`JSON.stringify([html,
-   css, js])`, base64url) into the loader as `PANEL_SHA512`. Another bundle
-   runs nothing: the loader ends the session and says the page and the TV
-   run different versions, with the TV's own page as the way out. So a
-   public loader is published again with every build that changes the
-   panel. The TV's own copy skips the check: the TV that sends the panel
-   served the page too.
+   `eval`, no inline handlers. The language is `pickLanguage` of the
+   phone's over the languages the loader holds pins for; one without a
+   table reads English. On the secure transport it runs only the panel it
+   was built with: `scripts/remote/loader.mts` builds the panel first and
+   puts the SHA-512 of the three files (`JSON.stringify([html, css, js])`,
+   base64url) into the loader as `PANEL_SHA512`, and the SHA-512 of each
+   language's table as `TABLE_SHA512`; the table must match the pin of the
+   language asked for. On either transport the table must read as a table
+   (`tableOf` in `pairing.ts`: names to strings or count forms, nothing
+   else). Anything else runs nothing: the loader ends the session and says
+   the page and the TV run different versions, with the TV's own page as
+   the way out. So a public loader is published again with every build
+   that changes the panel or a table. The TV's own copy skips the hashes:
+   the TV that sends the panel served the page too. Why one pin per table
+   and the table inside the bundle:
+   [`2026-12-03-panel-language-tables.md`](design/2026-12-03-panel-language-tables.md).
 
-The panel (`Panel/panel.html`, `app.js`, `app.css`) reaches the phone only
-inside a paired session; the TV serves none of the three over HTTP. It
+The panel (`Panel/panel.html`, `app.js`, `app.css`, and one of
+`Panel/strings/<lang>.json`) reaches the phone only inside a paired
+session; the TV serves none of them over HTTP. It
 gets one object from the loader, `window.tvRemote`: `send(message)`,
 `onmessage`, `onstatus` (`connecting`, `open`, `offline`, `forgotten`),
 `status`, `close()`, `secure`, `phone` (the name the loader proposes,
 whether it paired in this page load, whether it runs from the Home
 Screen) and `home` (the Add to Home Screen transfer address, kept fresh,
-with an `onchange` the panel sets; null on the Home Screen copy). Messages that arrive before the panel
+with an `onchange` the panel sets; null on the Home Screen copy) and
+`strings` (the language and its table, checked). Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
 forgets the pairing on 4401, and on 4403, 4410 and 4429, each with its own
@@ -470,6 +481,13 @@ framing, the token and key derivation, the bundle, the commands and the
 state are v1's, and so are the endpoint path and the storage key. The
 version is in the fragment (`v=2`), the WebSocket's protocol name
 (`tvremote.v2`), the secure transport's `auth` (`"v":2`) and its hello.
+
+The bundle has a version of its own, in its `v`. Bundle v2 (2026-12-03)
+carries one language's table beside the panel, where v1's script held
+all twelve. The TV answers only v2: in Home mode it serves the loader
+itself, so the two always match, and on the secure transport an older
+public loader already refuses a newer panel by its pin (none was ever
+published).
 
 Why a version and not only an added message: a v1 loader treats the code's
 secret as a full pairing, so a TV that let it in would let in a phone that
@@ -610,21 +628,27 @@ when it came (the playhead moves on from it), the last notice and the
 Home Screen address; components read it with `useSyncExternalStore`.
 Every string is in English (`src/strings.ts`) and in each other language of
 the app (`src/languages/<lang>.ts`, with the app's terms; the loader's in
-`Loader/src/languages`); the phone's language picks one with
-`pickLanguage` (`Loader/src/language.ts`, [`localization.md`](localization.md)).
+`Loader/src/languages`); the loader picks the phone's with `pickLanguage`
+(`Loader/src/language.ts`, [`localization.md`](localization.md)). The
+panel holds no table: it reads the one the loader took from the bundle
+(`tvRemote.strings`), and shows each string as text, never as markup
+(`PanelStringsTests`).
 
 **Build.** `mise run loader` installs the panel's packages from
 `PhonePanel/bun.lock` (`--frozen-lockfile`) and builds `src/main.tsx`
 into `Panel/app.js` and `src/panel.css` into `Panel/app.css` with
 `Bun.build` (minified, one IIFE, `process.env.NODE_ENV` set to
 `production`: without it Bun bundles React's development build, about
-200 KB more; the build fails if it finds that build). `Panel/panel.html`
+200 KB more; the build fails if it finds that build). Each language's
+table goes to `Panel/strings/<lang>.json`, and the build fails if a
+sentence of one is in `app.js`. `Panel/panel.html`
 is `<div id="root">`. `lint:loader` fails when the built files differ
 from a fresh build, `lint:ts` type-checks the panel with `bun check`, and
 `PanelStringsTests` checks that every setting, word value and notice code
-the TV sends has a string. Sizes on 2026-11-08: app.js 475 KB (148 KB
-gzipped), app.css 17 KB, against 27 KB and 5 KB for the panel before;
-the TV sends them once per page load.
+the TV sends has a string. Sizes on 2026-12-03: app.js 780 KB (223 KB
+gzipped), app.css 27 KB, and one table of 34 to 62 KB; the TV sends them
+once per page load, about 0.85 MB in all. With every table inside it,
+app.js was 1.27 MB.
 
 **Dependencies** (`PhonePanel/package.json`, exact versions;
 `PhonePanel/bunfig.toml` refuses a release younger than seven days and
@@ -721,7 +745,7 @@ Phone to TV (`t`), over either transport:
 | `enrol` | `name` (at most 40 characters kept; control characters become spaces), `os`, `browser`, `home` (the Home Screen copy), `pk` on the TV's own page | only from a session opened with a code, a typed code or a transfer secret: answered with `enrolled` and the phone's credential (Pairing, step 5), sealed to `pk` when there is one; a typed code first gets `pending` and waits for Allow ([The typed code](#the-typed-code)) |
 | `name` | `name` (at most 40 characters) | only from a paired phone: the name the TV lists it by ([Paired phones](#paired-phones)) |
 | `transfer` | | only from a paired phone: a one-time transfer secret for its Home Screen copy ([Add to Home Screen](#add-to-home-screen)) |
-| `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
+| `bundle` | `lang` | the panel's three files and that language's table as the build wrote it, as `{"t":"bundle","v":2,"html","css","js","lang","strings"}`; a language the TV has no table for, or none, gets English's |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |

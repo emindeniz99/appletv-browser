@@ -24,6 +24,9 @@ before they are built. Neither is the product.
 - [`2026-11-16-loader-transport-security.md`](2026-11-16-loader-transport-security.md):
   the threat model of the phone remote's public loader and secure
   transport, the fixes compared, and what was built.
+- [`2026-12-03-panel-language-tables.md`](2026-12-03-panel-language-tables.md):
+  the phone gets the panel and its own language's table, one pin per
+  table in the loader; the options compared and the sizes.
 - [`2026-11-21-page-translation-plan.md`](2026-11-21-page-translation-plan.md):
   page translation with Bergamot in a web view, and the native trial (not
   built).
