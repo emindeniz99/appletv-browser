@@ -61,3 +61,26 @@ private final class StepClock: Clock, @unchecked Sendable {
         now = deadline
     }
 }
+
+/// What the leave makes of the old profile's process pools (docs/bugs/2026-12-01-profile-switch-old-audio.md).
+@Suite struct LeaveGPUProcessTests {
+
+    @Test("A pool that names the GPU process is the one waited for")
+    func running() {
+        // Pools that never drew a page answer 0; the GPU process is one for the app.
+        #expect(LeaveGPUProcess(poolAnswers: [0, 4321, 0]) == .running(pid: 4321))
+    }
+
+    @Test("Pages that ran in pools naming no GPU process are a fault, never an end")
+    func unnamed() {
+        // The 2026-12-04 failure: the leave asked a pool no page ran in, read 0, logged "ended 0 ms"
+        // and the next profile compiled Guest's program from the cache in 4 ms.
+        #expect(LeaveGPUProcess(poolAnswers: [0]) == .unnamed(pools: 1))
+        #expect(LeaveGPUProcess(poolAnswers: [0, 0, 0]) == .unnamed(pools: 3))
+    }
+
+    @Test("No page since the last leave leaves nothing to wait for")
+    func noPages() {
+        #expect(LeaveGPUProcess(poolAnswers: []) == .noPages)
+    }
+}

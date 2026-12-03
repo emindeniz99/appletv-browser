@@ -34,3 +34,28 @@ public enum ProcessExit {
         return .ended(after: start.duration(to: clock.now))
     }
 }
+
+/// Which GPU process a profile leave waits for, from what each process pool of the old profile's
+/// web views says (`_gpuProcessIdentifier`, 0 for a pool that used none). WebKit runs one GPU
+/// process for the app, so any pool that names one names it.
+public enum LeaveGPUProcess: Equatable, Sendable {
+    /// No web view ran since the last leave: nothing to wait for.
+    case noPages
+    /// Pages ran, yet no pool named a GPU process. Every page draws through it, so the app asked
+    /// pools its pages did not run in: on 2026-12-04 it asked WebKit's `_sharedProcessPool`, waited
+    /// for nothing ("ended 0 ms") and the next profile compiled the old one's program warm. Never
+    /// taken as "ended".
+    case unnamed(pools: Int)
+    /// The process to wait for.
+    case running(pid: Int32)
+
+    public init(poolAnswers: [Int32]) {
+        if poolAnswers.isEmpty {
+            self = .noPages
+        } else if let pid = poolAnswers.first(where: { $0 > 0 }) {
+            self = .running(pid: pid)
+        } else {
+            self = .unnamed(pools: poolAnswers.count)
+        }
+    }
+}

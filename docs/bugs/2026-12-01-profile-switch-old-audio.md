@@ -490,7 +490,9 @@ nothing per store (read).
 
 What the leave does now. Its last step (`ProfileLeave.Step.endProcesses`,
 `WebKitProcesses.beginEnding`) stops the extensions' background pages,
-ends every web content process through the shared `WKProcessPool`, and
+ends every web content process in the pool of each web view made since
+the last leave (each configuration the app makes has a pool of its own;
+`WebKitProcesses.didMakeWebView` keeps them, weakly), and
 goes on: the next profile shows at once. In the background it waits up
 to 5 s for the GPU process to end (`ProcessExit` in BrowserCore, asking
 `_gpuProcessIdentifier` and `kill(pid, 0)` every 100 ms), removes the
@@ -575,11 +577,33 @@ anything of the old page is still published after a switch or a lock.
 Runs on this branch (2026-12-03): the Debug build of the app and the UI
 tests for the simulator passed (build-for-testing), for the blocking
 version and again for the gated one; `ProcessExitTests` (3) and
-`ProfileLeaveTests` (5) passed. Not yet run: the three new
-`ClosedPagesTests`; the Mac was overloaded and the run waits for it. The
-measurements above were taken by hand on main's build, with the test
-server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now Playing
-reader that the tests use.
+`ProfileLeaveTests` (5) passed. The measurements above were taken by hand
+on main's build, with the test server's `/shader-cache` and `/pdf/slow.pdf`
+pages and its Now Playing reader that the tests use.
+
+The first UI run (2026-12-04, at 090766a5, tvOS 27.2 simulator, Debug):
+`ClosedPagesTests` passed 5 of 6. `testGuestLeavesNothingBehindAfterASwitch`
+failed on its timing check: the default profile compiled Guest's program
+in 4.0 ms against 1898 ms the first time, and the log read "WebKit's GPU
+process ended 0 ms after the old profile's pages". lldb on the running app
+showed why. Each `WKWebViewConfiguration` the app makes has a process pool
+of its own, and the leave asked WebKit's `_sharedProcessPool`, yet another
+pool: it answered GPU process 0 while the GPU process ran, and its
+`_terminateAllWebContentProcesses` ended nothing; the tab's own pool
+named the GPU process. So the leave waited for nothing and removed the
+folder under a live process, whose memory still held the program.
+
+How the hand measurement missed it: it never ran the app's code. The
+web content process was killed with `kill -9` from the Mac and the folder
+deleted by hand, so what was measured was the remedy, not the calls the
+app makes; and the bridge check only proves that a selector exists, not
+that it acts on the pool the pages run in. The fix (aaa971fd and the
+commit after it): every web view's pool is kept, weakly, as it is made
+(`WebKitProcesses.didMakeWebView`), the leave ends the processes of each
+and asks them for the GPU process, and pages that ran in pools naming no
+GPU process are a logged fault ("None of the old profile's N process
+pools named WebKit's GPU process"), never an end (`LeaveGPUProcess` in
+BrowserCore, with its tests). The test fails on that line too.
 
 ## What is left
 

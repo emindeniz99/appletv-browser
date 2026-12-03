@@ -66,11 +66,12 @@ enum WebKitProcesses {
         ExtensionHost.stopAllBackgrounds()
         let live = pools.compactMap(\.pool)
         pools = []
+        // Asked before the processes end: the GPU process is one for the app, and a pool whose
+        // pages drew through it names it.
+        let gpu = LeaveGPUProcess(poolAnswers: live.map(\.gpuProcessIdentifier))
         // No web view since the last leave, or a WebKit that cannot say which pool one ran in
         // (the bridge's check logs that at launch): nothing of the old profile is known to run.
-        guard !live.isEmpty else { return }
-        // The GPU process is one for the app; a pool that used it knows its pid.
-        let gpu = live.map(\.gpuProcessIdentifier).first { $0 > 0 } ?? 0
+        if gpu == .noPages { return }
         for pool in live { pool.terminateAllWebContentProcesses() }
         isEnding = true
         leaves += 1
@@ -79,9 +80,20 @@ enum WebKitProcesses {
         ending = Task {
             // A switch right after another waits for the first one's end.
             await previous?.value
+            guard case .running(let pid) = gpu else {
+                // Never read as "ended": on 2026-12-04 the leave asked a pool no page ran in, read
+                // 0, and the next profile compiled the old one's program from the cache.
+                try? FileManager.default.removeItem(at: shaderCache)
+                Diagnostics.log(
+                    .engine,
+                    "None of the old profile's \(live.count) process pools named WebKit's GPU process; it was not "
+                        + "waited for, its folder was removed, and what it compiled may stay in its memory")
+                if leave == leaves { isEnding = false }
+                return
+            }
             let outcome = await ProcessExit.wait(
                 limit: gpuExitLimit, interval: .milliseconds(100), clock: ContinuousClock()
-            ) { isRunning(gpu) }
+            ) { isRunning(pid) }
             // Removed in either case. Under a process that still runs this frees the disk but not
             // its memory, and Metal did not mind in the simulator; the log says which it was.
             try? FileManager.default.removeItem(at: shaderCache)

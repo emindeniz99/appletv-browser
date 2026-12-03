@@ -193,11 +193,15 @@ nonisolated final class ClosedPagesTests: XCTestCase {
                     + "it came from Guest's shader cache")
         }
         let log = String(logText(in: container).dropFirst(logBefore))
+        // The leave must have found the GPU process and seen it end (or give up at 5 s). On
+        // 2026-12-04 it asked a pool no page ran in, read no process and logged "ended 0 ms".
         XCTAssertTrue(
-            log.contains("its shader cache was removed") || log.contains("its folder was removed"),
-            "the switch did not remove WebKit's shader cache:\n\(log)")
-        let early = log.split(separator: "\n").filter { $0.contains("was made before WebKit's GPU process") }
-        XCTAssertEqual(early, [], "a web view of the next profile was made before the old GPU process had ended")
+            log.contains("WebKit's GPU process ended") || log.contains("WebKit's GPU process still ran"),
+            "the switch did not wait for WebKit's GPU process:\n\(log)")
+        let faults = log.split(separator: "\n").filter {
+            $0.contains("was made before WebKit's GPU process") || $0.contains("named WebKit's GPU process")
+        }
+        XCTAssertEqual(faults, [], "the leave did not find the old GPU process, or a web view came before its end")
 
         // What Guest's session wrote and is still there: the default profile writes its own after
         // the switch (site icons for its start page, its page's compiled programs). The temporary
