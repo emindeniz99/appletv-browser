@@ -56,7 +56,8 @@ fi
 
 # This checkout's own test server, on a free port and the one after it (HTTPS), so a run never
 # reuses another worktree's server, which lacks this branch's new pages (2026-11-09). A
-# TEST_RUNNER_WB_SERVER set by the caller is used as it is.
+# TEST_RUNNER_WB_SERVER set by the caller is used as it is. The server also reads this simulator's
+# Now Playing (--now-playing-sim), which a test cannot read from inside the simulator.
 if [ -z "${TEST_RUNNER_WB_SERVER:-}" ]; then
     port=$(/usr/bin/python3 -I -c '
 import socket
@@ -68,7 +69,8 @@ for port in range(8300, 8400, 2):
     except OSError:
         pass')
     [ -n "$port" ] || { echo "no free port pair in 8300-8399 for the test server" >&2; exit 1; }
-    /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" >"$work/ui-only-test-server-$port.log" 2>&1 &
+    /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" --now-playing-sim "$sim" \
+        >"$work/ui-only-test-server-$port.log" 2>&1 &
     server=$!
     trap 'kill "$server" 2>/dev/null || true' EXIT
     # The first start renders the test video, which takes a while.

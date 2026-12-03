@@ -18,6 +18,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -113,6 +114,7 @@ def index(handler, query):
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
             ("/webgpu", "WebGPU: navigator.gpu, an adapter, and a triangle read back (the -WBWebGPU probe)"),
+            ("/shader-cache?mark=abc123", "A WebGL program named after the mark, compiled, drawn and timed (the GPU process's shared shader cache)"),
             ("/idle-probe?id=a", "Counts its loads in /test-state, for idle tabs (?audio=1: a looping tone from the start)"),
             ("/pdf", "PDF links for the reader: by type, by name, sniffed, not a PDF, broken, crafted, behind a cookie, too large, too many pages"),
             ("/trackers", "Tracker page (ad blocking)"),
@@ -1208,6 +1210,58 @@ def idle_probe(handler, query):
         f"<p>Probe {probe}.</p>{audio}"
         "<script>window.addEventListener('pageshow', function() {"
         f"fetch('/idle-probe/report?id={probe}'); }});</script>",
+    )
+
+
+@route("/shader-cache")
+def shader_cache(handler, query):
+    # WebKit's GPU process keeps one shader cache for every profile and Guest
+    # (docs/bugs/2026-12-01-profile-switch-old-audio.md, What is left). ?mark=<letters and digits>
+    # compiles and links a WebGL program whose source holds the mark (a uniform named after it and
+    # a constant from it), draws once and reads a pixel back, and reports how long that took to
+    # /test-state ("shader-cache": a list). A program compiled before, in any profile, while the GPU
+    # process lives may come from the cache: the same mark compiled again in the next profile tells
+    # whether one person's shader is a faster hit for the next. The mark is also written into the
+    # translated source, to look for it in Library/Caches/com.apple.WebKit.GPU afterwards.
+    mark = query.get("mark", [""])[0]
+    if not re.fullmatch(r"[A-Za-z0-9]{1,32}", mark):
+        return page("Shader cache", "<p>Give a mark: /shader-cache?mark=abc123</p>")
+    seed = (int(hashlib.sha256(mark.encode()).hexdigest()[:6], 16) % 9000 + 1000) / 997
+    return page(
+        "Shader cache " + mark,
+        f"<p id=out style='font-size:40px'>Compiling {mark}…</p><canvas id=c width=64 height=64></canvas>"
+        "<script>(function(){"
+        f"var mark = '{mark}', seed = {seed:.6f};"
+        "var out = document.getElementById('out');"
+        "function report(fields) { var q = Object.keys(fields).map(function(k) {"
+        " return k + '=' + encodeURIComponent(fields[k]); }).join('&');"
+        " fetch('/shader-cache/report?mark=' + mark + '&' + q); out.textContent = mark + ': ' + q; }"
+        "var gl = document.getElementById('c').getContext('webgl');"
+        "if (!gl) { report({error: 'no webgl'}); return; }"
+        "var vs = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';"
+        "var fs = 'precision highp float; uniform float u_' + mark + '; void main() { float v = u_' + mark + ';"
+        " for (int i = 0; i < 96; i++) { v = fract(sin(v * ' + seed.toFixed(6) + ' + float(i)) * 43758.5453); }"
+        " gl_FragColor = vec4(v, 0.5, 0.25, 1.0); }';"
+        "var t0 = performance.now();"
+        "function shader(type, source) { var s = gl.createShader(type); gl.shaderSource(s, source);"
+        " gl.compileShader(s); return s; }"
+        "var program = gl.createProgram();"
+        "gl.attachShader(program, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fs));"
+        "gl.linkProgram(program);"
+        "if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { report({error: gl.getProgramInfoLog(program)}); return; }"
+        "var linked = performance.now();"
+        "gl.useProgram(program);"
+        "var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);"
+        "gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);"
+        "var at = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(at);"
+        "gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);"
+        "gl.uniform1f(gl.getUniformLocation(program, 'u_' + mark), 0.5);"
+        "gl.drawArrays(gl.TRIANGLES, 0, 3);"
+        "var pixel = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);"
+        "var drawn = performance.now();"
+        "report({link: (linked - t0).toFixed(1), draw: (drawn - linked).toFixed(1), total: (drawn - t0).toFixed(1),"
+        " green: pixel[1]});"
+        "})();</script>",
     )
 
 
@@ -5742,6 +5796,8 @@ PDF_FILES = {
 }
 # Over the reader's 30 MB cap (PDFResponse.maximumBytes), sent in 1 MB pieces.
 PDF_TOO_LARGE = 31 * 1024 * 1024
+# /pdf/slow.pdf: 3 MB sent in 64 KB pieces, one every half second.
+PDF_SLOW = 3 * 1024 * 1024
 # Files that stopped the app inside CoreGraphics before the reader moved to PDF.js (docs/bugs/
 # 2026-11-15-pdf-parsed-in-app-process.md), with broken.pdf: a header and zeros, a trailer with no
 # root, and the 2026-11-15 scan's crafted files (finding S4) with /Root or /Catalog only in a
@@ -5782,6 +5838,7 @@ def pdf_index(handler, query):
         ("/pdf/truncated.pdf", "Truncated PDF (no cross-reference table or trailer; readers rebuild it)"),
         ("/pdf/members.pdf", "Members only (needs the sign-in cookie, /login?user=reader)"),
         ("/pdf/too-large.pdf", "Too large (31 MB)"),
+        ("/pdf/slow.pdf", "Slow (3 MB over about 24 s, still on its way when a test switches profiles)"),
         ("/pdf/many-pages.pdf", "Too many pages (1,001 pages)"),
     ]
     items = "".join(f'<li><a href="{path}">{html.escape(text)}</a></li>' for path, text in links)
@@ -6098,6 +6155,11 @@ class Handler(BaseHTTPRequestHandler):
             log.append(report)
             del log[:-120]
             return self.send(204, "")
+        if url.path == "/shader-cache/report":
+            report = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
+            STATE.setdefault("shader-cache", []).append(report)
+            del STATE["shader-cache"][:-100]
+            return self.send(204, "")
         if url.path in (
             "/reattach/report",
             "/click-catcher/report",
@@ -6135,7 +6197,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/test-state":
             if "reset" in parse_qs(url.query):
                 STATE.clear()
-            return self.send(200, json.dumps(STATE), "application/json")
+            # Now Playing survives a reset: its players stay published until mediaremoted says not.
+            with NOW_PLAYING_LOCK:
+                watched = {"now-playing": {k: v for k, v in NOW_PLAYING.items() if k != "current"}} if NOW_PLAYING else {}
+                body = json.dumps(STATE | watched)
+            return self.send(200, body, "application/json")
         if url.path in ("/auth/basic", "/auth/digest"):
             return self.send_protected(url.path.rsplit("/", 1)[1])
         if url.path == "/profile-data/report":
@@ -6410,6 +6476,26 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
             return
+        if path == "/pdf/slow.pdf":
+            # A PDF header and zeros, 64 KB every half second: the download is on disk in tmp/PDFs/
+            # and still running when a test switches profiles or closes the tab
+            # (docs/bugs/2026-12-01-profile-switch-old-audio.md, What is left).
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(PDF_SLOW))
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            piece = b"%PDF-1.4\n" + b"0" * (64 * 1024 - 9)
+            try:
+                for _ in range(PDF_SLOW // len(piece)):
+                    self.wfile.write(piece)
+                    self.wfile.flush()
+                    piece = b"0" * len(piece)
+                    time.sleep(0.5)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         if path == "/pdf/not-a-pdf.pdf":
             body = page("Not a PDF", "<p>HTML bytes behind a .pdf name.</p>")
             return self.send(200, body, "application/octet-stream")
@@ -6605,9 +6691,88 @@ def serve_https(port):
     print(f"Self-signed HTTPS (certificate error page) at https://127.0.0.1:{port}/", flush=True)
 
 
+# What the simulator's Now Playing holds of the app, for UI tests (docs/testing.md#now-playing):
+# with --now-playing-sim <udid> the server reads mediaremoted's log in that simulator and keeps,
+# per player of the app (WebKit's for page media, the app's own for the native player), whether it
+# may be the now playing app, whether it has an item, and the item's title and artist; /test-state
+# returns it as "now-playing". A UI test cannot read the log from inside the simulator.
+NOW_PLAYING = {}
+NOW_PLAYING_LOCK = threading.Lock()
+NOW_PLAYING_RECORD = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+ ")
+
+
+def now_playing_line(line, bundle, now):
+    """Folds one line of mediaremoted's compact log into NOW_PLAYING."""
+    players = NOW_PLAYING.setdefault("players", {})
+    events = NOW_PLAYING.setdefault("events", [])
+    if not NOW_PLAYING_RECORD.match(line):
+        # A line inside the item dump the last record started.
+        current = NOW_PLAYING.get("current")
+        found = re.match(r'\s*(title|trackArtistName) = "(.*)";\s*$', line)
+        if current and found:
+            field = "title" if found.group(1) == "title" else "artist"
+            players[current][field] = players[current][field] or found.group(2)
+            events[-1][field] = players[current][field]
+        return
+    NOW_PLAYING["current"] = None
+    # WebKit's player for page media (named by its process alone until WebKit sets the app as its
+    # parent, and never for a private tab), or the app's own, each with its pid.
+    player = re.search(r"(com\.apple\.WebKit\.[A-Za-z]+|" + re.escape(bundle) + r")(?:/" + re.escape(bundle) + r")? \((\d+)\)", line)
+    if not player:
+        return
+    key = f"{player.group(1)} ({player.group(2)})"
+    state = players.setdefault(key, {"can": False, "item": False, "title": "", "artist": "", "at": now})
+    change = None
+    can = re.search(r"\] CanBeNowPlaying changed to (true|false)", line)
+    if can:
+        state["can"] = can.group(1) == "true"
+        change = "can-be-now-playing" if state["can"] else "cannot-be-now-playing"
+    elif "setting nowPlayingItem to <(null)>" in line:
+        state.update(item=False, title="", artist="")
+        change = "cleared"
+    elif "setting nowPlayingItem to <<MRContentItem" in line:
+        state.update(item=True, title="", artist="")
+        NOW_PLAYING["current"] = key
+        change = "item"
+    if change:
+        state["at"] = now
+        events.append({"at": now, "player": key, "kind": change, "title": state["title"], "artist": state["artist"]})
+        del events[:-300]
+
+
+def watch_now_playing(udid):
+    """Streams mediaremoted's Now Playing log of simulator `udid` into NOW_PLAYING, on a thread."""
+    import atexit
+    import signal
+
+    bundle = subprocess.run(
+        [os.path.join(os.path.dirname(os.path.abspath(__file__)), "bundle-id.sh")],
+        capture_output=True, text=True, check=True).stdout.strip()
+    stream = subprocess.Popen(
+        ["xcrun", "simctl", "spawn", udid, "log", "stream", "--style", "compact", "--info", "--debug",
+         "--predicate", 'process == "mediaremoted" AND category == "NowPlaying"'],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    atexit.register(stream.terminate)
+    # ui:only stops the server with SIGTERM, which skips atexit unless it becomes an exit.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    with NOW_PLAYING_LOCK:
+        NOW_PLAYING.update(sim=udid, players={}, events=[], current=None)
+
+    def read():
+        for line in stream.stdout:
+            with NOW_PLAYING_LOCK:
+                now_playing_line(line.rstrip("\n"), bundle, round(time.time(), 2))
+
+    threading.Thread(target=read, daemon=True).start()
+    print(f"Watching Now Playing in simulator {udid}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--now-playing-sim", default=None,
+        help="a simulator's UDID: keep what its Now Playing holds of the app in /test-state (UI tests)")
     parser.add_argument(
         "--https-port", type=int, default=None,
         help="the self-signed HTTPS port (default: --port + 1; 0 turns it off)")
@@ -6621,6 +6786,8 @@ def main():
     make_video(VIDEO_FILM, seconds=180)
     make_demo_film()
     make_hls()
+    if args.now_playing_sim:
+        watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port
     if https_port:
         serve_https(https_port)

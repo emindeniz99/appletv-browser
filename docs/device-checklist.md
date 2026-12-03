@@ -881,6 +881,21 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     paired iPhone's Profiles sheet: the tone stops as the other profile
     opens. Afterwards the diagnostics log reads "Old profile's tabs: 0 of N
     web views still in memory 2 s later" after each "Switched to profile".
+    Then what a switch leaves (a few minutes more, the same bug, "What is
+    left"): in Guest, play `/audio?autoplay=1&session=1` and look at the
+    TV's Control Center and a household iPhone's remote: they may show that
+    something plays, but not "Secret Song" or "Secret Artist". Switch to
+    another profile: the tile goes within a few seconds on both. Still in
+    Guest before that, open `/shader-cache?mark=tv1` and read the time it
+    shows (the first compile); switch, open the same address in the other
+    profile, and the time must be about as long again, not a tenth of it.
+    The other profile shows at once; its first page may come a second or
+    two later. The log reads "WebKit's GPU process ended within N ms of the old
+    profile's pages; its shader cache was removed" around "Switched to
+    profile"; write down N, which is how long the first page waited. A line
+    "still ran" instead means the TV's WebKit kept its GPU process, and what
+    it compiled in its memory; a line "was made before WebKit's GPU process"
+    is a bug.
 
 ## Results
 

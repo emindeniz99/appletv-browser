@@ -15,14 +15,26 @@ import Testing
         #expect(ProfileLeave.steps.prefix { !$0.waits }.contains(.silence))
     }
 
-    @Test("The tabs close last: the saves read the live pages first")
-    func tabsCloseLast() {
+    @Test("The tabs close after the saves: the saves read the live pages first")
+    func tabsCloseAfterTheSaves() throws {
         // Session storage and the cookie copy are read from WebKit through the old pages and their
         // store; closed first, they would save nothing.
-        #expect(ProfileLeave.steps.last == .closeTabs)
+        let close = try #require(ProfileLeave.steps.firstIndex(of: .closeTabs))
         for step in [ProfileLeave.Step.readSessionStorage, .save, .backUpCookies] {
-            #expect(ProfileLeave.steps.contains(step), "\(step)")
+            let index = try #require(ProfileLeave.steps.firstIndex(of: step), "\(step)")
+            #expect(index < close, "\(step)")
         }
+    }
+
+    @Test("WebKit's processes end last, once no page of the profile is left, and the leave does not wait")
+    func processesEndLast() {
+        // The GPU process, whose shader cache every profile shares, ends only once no web content
+        // process needs it; a page still open would keep it, and its cache, for the next profile
+        // (docs/bugs/2026-12-01-profile-switch-old-audio.md). The next profile's first web view
+        // waits for it instead of the leave, so the switch shows the next profile at once.
+        #expect(ProfileLeave.steps.last == .endProcesses)
+        #expect(ProfileLeave.steps.dropLast().last == .closeTabs)
+        #expect(!ProfileLeave.Step.endProcesses.waits)
     }
 
     @Test("Each step runs once")
