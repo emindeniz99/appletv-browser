@@ -183,7 +183,22 @@ bridge.
   tells the app and either plays or pauses as before or asks the shim to
   run the page's handler ('session.run.'), after a microtask. The shim
   keeps the chain out where no client world runs the browser's handlers.
-- Measured with the fix: see the commit and below.
+- With the fix (`3497d676`, `4e797c0b`), in the tvOS 27.2 simulator on
+  2026-12-03, `PageIsolationTests` passed
+  `testAPreparedFrameLinksNothingAndFakesNoPress` (three loads, three
+  different channels, no toolbar), `testAPreparedFrameGetsNoLaunchNameOfAUserscript`
+  (no part shared between the two sites, `hook=0`, the script answered in
+  the prepared frame), `testTwoSitesFindNoNameOfAPageWorldScript` and
+  `testTheNativePlayerLeavesNoTraceOnThePagesVideo`.
+  `testThePageFindsNoNameOfTheBrowsersStartScript` failed only because the
+  case before it left its test profile, with a userscript that runs in
+  frames, as the one the next launch opened (`8c0cb3e9` opens the default
+  profile); it waits for a rerun, with the package tests and the video,
+  full-screen and double-press UI tests.
+- No round trip is added on the way to full screen: the shim's
+  full-screen tells are the same one synchronous event as before. A page's
+  own media session handler runs a microtask after the press, inside
+  WebKit's call.
 
 ## The class swept
 
