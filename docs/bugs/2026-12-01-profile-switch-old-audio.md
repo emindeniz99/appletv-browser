@@ -497,6 +497,44 @@ view (`WebKitProcesses.removeShaderCacheAtLaunch`).
 The leave also closes any tab a phone opened while it waited, so no page
 of the old profile outlives it.
 
+#### What the wait costs, and where it could go
+
+Read from the code, not yet seen in the simulator (the runs wait for a
+quieter Mac):
+
+- **What is on screen during the wait.** The leave closes the picker in
+  its second step, before the saves, so the picker is gone. The old
+  profile's browser stays on screen with its observations stopped: after
+  its tabs close, a page tab's area is the browser's plain background
+  (`webContainer`, `Theme.neutral`) under the old toolbar or pill as they
+  were, and a start page stays as it was drawn, the old profile's
+  favourites included. That lasts the wait, 1 to 3 s by hand and at most
+  5 s, where before it lasted no time at all. A switch from the phone
+  shows the same.
+- **The wait could come after the new profile is shown.** A new browser
+  already makes no web view until the new profile's cookie restore has
+  run (`isEngineReady`, up to 3 s at a launch and a switch), and the
+  extensions' background pages start 8 s after a switch. So the leave
+  could start the end (stop the background pages, end the web content
+  processes) and go on at once, and the new browser's gate could wait for
+  the GPU process too, beside the cookie restore. The new profile's
+  start page and toolbar would show at once; only its first page would
+  load up to 1 to 3 s later, on the plain background. About fifteen lines
+  (`WebKitProcesses` keeps the task, the gate awaits it). Nothing else
+  makes a web view in those seconds unless a page is already open (the
+  PDF reader, an extension's panel), so the privacy is the same. Not
+  built: it is the owner's call between the two.
+- **What the runner-up costs in privacy.** Removing the folder at launch
+  only, with no wait at a switch: until the app quits, and tvOS can keep
+  it for days, any page in any later profile or in Guest can time
+  whether a WebGL program was compiled since the launch (measured: 28 ms
+  against 1614 ms). A site can plant a program of its own for each
+  visitor in Guest and find it again from the owner's profile, which
+  links the two, and a page can test for the programs of sites that use
+  WebGL (maps, games, some players) to learn that the previous person
+  visited them. Guest's shader source also stays on disk until the next
+  launch. Sites without WebGL leave nothing to find.
+
 Still open (known limits, [`ROADMAP.md`](../ROADMAP.md#known-limits)):
 within one profile, normal and private tabs share the cache while the
 GPU process lives; and a WebKit without the two private methods, or a GPU
@@ -529,12 +567,13 @@ cache; and with the test server reading the simulator's Now Playing
 (`--now-playing-sim`, which `mise run ui:only` passes) it fails when
 anything of the old page is still published after a switch or a lock.
 
-Not yet run on this branch (2026-12-03): the three new `ClosedPagesTests`,
-`ProcessExitTests` and the changed `ProfileLeaveTests`, and a Debug build
-with the fix. The Mac was overloaded and the runs were stopped before they
-started. The measurements above were taken by hand on main's build, with
-the test server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now
-Playing reader that the tests use.
+Runs on this branch (2026-12-03): the Debug build of the app and the UI
+tests for the simulator passed (build-for-testing). Not yet run: the
+three new `ClosedPagesTests`, `ProcessExitTests` and the changed
+`ProfileLeaveTests`; the Mac was overloaded and the runs wait for it. The
+measurements above were taken by hand on main's build, with the test
+server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now Playing
+reader that the tests use.
 
 ## What is left
 
