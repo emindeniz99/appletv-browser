@@ -38,6 +38,7 @@ import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { bundleID } from '../bundle-id.mts';
 import { leftBehind } from './e2e-tabs.mts';
+import { linesSince, logLines } from './app-log.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -154,12 +155,13 @@ function appLogSince(since: number): string[] {
   return appLog().filter((line) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /.test(line) && line.slice(0, 20) >= from);
 }
 
-/** The app's diagnostics log in the simulator, line by line; empty on a device or with no log. */
+/** The app's diagnostics log in the simulator, line by line (`logLines`); empty on a device or
+ *  with no log. */
 function appLog(): string[] {
   if (!sim) return [];
   try {
     const data = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
-    return readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8').split('\n');
+    return logLines(readFileSync(join(data, 'Library/Caches/Diagnostics/wb.log'), 'utf8'));
   } catch {
     return [];
   }
@@ -177,7 +179,7 @@ const logMark = () => appLog().length;
 async function refusedInLog(mark: number, reason: string, count = 1, ms = 10000): Promise<boolean | null> {
   if (!sim) return null;
   for (const start = Date.now(); ; await sleep(250)) {
-    if (appLog().slice(mark).filter((line) => line.includes(`Refused: ${reason}`)).length >= count) return true;
+    if (linesSince(appLog(), mark, `Refused: ${reason}`).length >= count) return true;
     if (Date.now() - start > ms) return false;
   }
 }
