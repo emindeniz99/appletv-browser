@@ -75,7 +75,7 @@ export function report(w: Watched, limit: number): string[] {
   }
   const lines = [`the load reached ${n(w.highest)} during the checks, ${s(w.highestAtMs)} in (limit ${limit}): ${n(w.start)} at the start, ${n(w.end)} at the end (${s(w.ms)})`];
   if (w.status === 0) {
-    lines.push('passed on a busy Mac: a check that waits a fixed time for something not to happen can pass then (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md)');
+    lines.push('passed on a busy Mac: a check whose line says "a fixed wait" rests on one, which the load can fool (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md)');
   }
   return lines;
 }

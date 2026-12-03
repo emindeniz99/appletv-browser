@@ -75,6 +75,8 @@ describe('verdict', () => {
     const w = await run(0, [15, 90, 40]);
     expect(verdict(w, limit)).toBe('passed');
     expect(report(w, limit)[1]).toStartWith('passed on a busy Mac');
+    // Only a check that rests on a fixed wait can pass by mistake there; each says so on its line.
+    expect(report(w, limit)[1]).toContain('"a fixed wait"');
   });
 
   test('a quiet run says so in one line', async () => {

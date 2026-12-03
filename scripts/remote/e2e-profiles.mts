@@ -13,7 +13,7 @@
 //
 // Rows and buttons are found by ids and data attributes, never by their words.
 
-import type { Message, State } from './channel.mts';
+import { fixedWait, type Message, type State } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 
 type Check = (name: string, ok: boolean, detail?: string | number) => void;
@@ -172,14 +172,17 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
   const changed = `PIN ${id.slice(0, 6)}`;
   await edit(changed);
   const asked = await page.until("$open('#managePinSheet') && document.querySelectorAll('#managePinSheet .pin-key').length === 11", 8000);
-  await new Promise((done) => setTimeout(done, 1000));
+  // The pad is the TV's answer to the edit, given instead of making it. The name is read on the
+  // watcher, another connection, which no order ties to the panel's
+  // (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
+  const askedWait = await fixedWait(1000, 'the name is read on a second connection');
   check('an edit of a profile with a PIN asks for its PIN on the phone\'s pad, and changes nothing yet',
-    asked !== null && nameOf() === original, `${nameOf()}`);
+    asked !== null && nameOf() === original, `${nameOf()}; ${askedWait}`);
   await keys(pin === '0000' ? '1111' : '0000');
   const wrong = await page.until("($open('#managePinSheet .pin-message') || {}).textContent", 8000);
-  await new Promise((done) => setTimeout(done, 1000));
+  const wrongWait = await fixedWait(1000, 'the name is read on a second connection');
   check('a wrong PIN is refused on the pad and the profile stays as it was', wrong !== null && nameOf() === original,
-    await page.run("return ($open('#managePinSheet .pin-message') || {}).textContent || 'no message';"));
+    `${await page.run("return ($open('#managePinSheet .pin-message') || {}).textContent || 'no message';")}; ${wrongWait}`);
   await keys(pin);
   const saved = await watcher.until((s) => (s.profiles ?? []).some((p) => p.id === id && p.name === changed)
     || (s.profile?.id === id && s.profile.name === changed), 8000);

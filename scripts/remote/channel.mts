@@ -69,6 +69,17 @@ export const b64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString
 export const utf8 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'utf8'));
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** For a check that something does not happen where nothing can prove it sooner: no answer of the
+ *  TV's to wait for, and no order to lean on (a second connection, a handshake WebKit leaves
+ *  pending). Waits `ms` and returns the words the check prints with its result, so a pass says it
+ *  rested on a fixed wait, which a busy Mac can fool: the thing may happen after the check looked
+ *  (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md). `lint:refusals` takes a wait
+ *  right before a check only in this form. */
+export async function fixedWait(ms: number, why: string): Promise<string> {
+  await sleep(ms);
+  return `a fixed wait of ${ms / 1000} s: ${why}`;
+}
+
 /** The short code the TV shows under the QR code for `code` (ShortCode.of in BrowserRemote). */
 export function shortCodeOf(code: Uint8Array): string {
   const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';

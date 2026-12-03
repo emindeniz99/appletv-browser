@@ -17,7 +17,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import type { Message, State } from './channel.mts';
+import { fixedWait, type Message, type State } from './channel.mts';
 
 /** The test server (scripts/test-server.py, on the system Python) on a free port, for the video;
  *  the simulator reaches the Mac's loopback. It renders its test video with ffmpeg the first time. */
@@ -217,9 +217,11 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
   watcher.send({ t: 'btn', b: 'back' });
   await watcher.until((s) => !(s.media as Media | null)?.native, 8000);
   const third = await playVideo();
-  await new Promise((done) => setTimeout(done, 1500));
+  // A file that came back would show a moment after the player opens, and no answer says none came
+  // (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
+  const waited = await fixedWait(1500, 'no answer says the player has no file');
   check('Remove takes the file out of the player and the store: played again, the video has none',
-    !!removed && !!third && !media()?.subtitle, JSON.stringify(media()?.subtitle));
+    !!removed && !!third && !media()?.subtitle, `${JSON.stringify(media()?.subtitle)}; ${waited}`);
   watcher.send({ t: 'btn', b: 'back' });
   await watcher.until((s) => !(s.media as Media | null)?.native, 8000);
   const tab = (watcher.state as State | null)?.tabs?.find((t) => t.active)?.id;

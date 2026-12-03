@@ -44,7 +44,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
@@ -497,9 +497,12 @@ async function checkOpenOnTV(page: Page) {
     const tabs = seen()?.tabs?.length;
     await share(fragment);
     const said = await page.until(`${status} === '${expected}'`, 5000);
-    await sleep(1500);
+    // The panel's status is the refusal itself: it is set where the panel decides not to send. That
+    // nothing reached the TV is seen on the watcher, another connection, which no order ties to the
+    // panel's (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
+    const waited = await fixedWait(1500, 'the TV side is seen on a second connection');
     check(name, said !== null && seen()?.page?.url === url && seen()?.tabs?.length === tabs,
-      `${await page.run(`return ${status};`)} · ${seen()?.page?.url}`);
+      `${await page.run(`return ${status};`)} · ${seen()?.page?.url}; ${waited}`);
   };
   await refused('a link without the key (a web page linking to this address) sends nothing',
     fragmentFor(`${loaderOrigin}/?no-key`, { k: null }), 'notYours');
@@ -888,17 +891,22 @@ timing.section('own copy');
       const tabMark = tvLog().length;
       const tab = new Page(homeURL);
       const steps = await tab.until("/Add to Home Screen/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
-      await sleep(1000);
-      check('opened in a tab, the transfer address says "Share → Add to Home Screen", keeps it, and pairs nothing',
-        steps !== null && /x=/.test(String(await tab.run('return location.hash;')))
-          && !since(tabMark).some((line) => line.includes('Phone paired')));
+      const keptAddress = /x=/.test(String(await tab.run('return location.hash;')));
       tab.close();
       const homeMark = tvLog().length;
       const home = new Page(homeURL, true);
       const homeOpen = await home.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
+      const homePaired = homeOpen !== null && await logged(homeMark, 'Phone paired over the home network');
+      // The barrier for "pairs nothing" (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md;
+      // a wait of 1 s before): the transfer secret works once, so the Home Screen copy pairing with
+      // it afterwards proves the tab did not, and the TV's log since the tab opened holds that one
+      // pairing alone.
+      const pairings = since(tabMark).filter((line) => line.includes('Phone paired')).length;
+      check('opened in a tab, the transfer address says "Share → Add to Home Screen", keeps it, and pairs nothing',
+        steps !== null && keptAddress && homePaired && pairings === 1,
+        `${pairings} pairing${pairings === 1 ? '' : 's'} in the TV's log, the Home Screen copy's ${homePaired ? 'among them' : 'missing'}`);
       check('the Home Screen copy pairs with it as a phone of its own, with empty storage, and clears its address',
-        homeOpen !== null && await logged(homeMark, 'Phone paired over the home network')
-          && (await home.run('return location.hash;')) === '', since(homeMark).join(' | '));
+        homePaired && (await home.run('return location.hash;')) === '', since(homeMark).join(' | '));
       home.close();
       const shared = new Page(homeURL, true);
       const sharedTold = await shared.until("/already used/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
@@ -919,12 +927,13 @@ timing.section('refusals: wrong hash');
   const mark = tvLog().length;
   const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, c: b64url(new Uint8Array(randomBytes(32))) })}`);
   // A fixed wait: WebKit leaves a handshake against the wrong hash pending (its ready promise neither resolved nor rejected within 10 s, 2026-11-08), so there
-  // is no failure to wait for.
+  // is no failure to wait for, and the TV never sees a request it could refuse.
   const took = await page.until(isOpen, 8000);
+  const waited = 'a fixed wait of 8 s: WebKit leaves the handshake pending';
   const lines = since(mark);
   check('a wrong certificate hash gets no session: the TV sees no request, the phone no panel', took === null
     && (await page.run('return !document.documentElement.dataset.transport;')) === true
-    && !lines.some((line) => line.includes('Refused')), `${await page.run(bootText)}; TV: ${lines.join(' | ') || 'nothing'}`);
+    && !lines.some((line) => line.includes('Refused')), `${await page.run(bootText)}; TV: ${lines.join(' | ') || 'nothing'}; ${waited}`);
   page.close();
 }
 
@@ -1116,11 +1125,11 @@ async function checkBackupRestore() {
   const tab = tv.state?.tabs.find((t) => t.url === onTV)?.id;
   if (tab) tv.send({ t: 'tab', op: 'close', id: tab });
   const cleaned = await tv.until((s) => !s.favorites.some((f) => f.url === onTV) && !s.tabs.some((t) => t.url === onTV), 5000);
+  check('the backup check leaves the default profile as it found it', !!cleaned && cleaned.favorites.length === (favorite?.favorites.length ?? 0) - 1,
+    `${cleaned?.favorites.length} favorites`);
   // The bookmarks are saved a second after a change and the session two: wait for both before the
   // relaunch ends the app.
   await sleep(3000);
-  check('the backup check leaves the default profile as it found it', !!cleaned && cleaned.favorites.length === (favorite?.favorites.length ?? 0) - 1,
-    `${cleaned?.favorites.length} favorites`);
   page.close();
   tv.close();
 
@@ -1215,10 +1224,17 @@ timing.section('PIN lock');
   const refusal = phone.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   phone.send({ t: 'tab', op: 'new' });
   check('anything but a PIN key from a locked session answers locked', !!(await refusal));
+  // `locked` is the TV's answer to the export itself, given where a file would be made: no file came
+  // before it, and none can come after (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md;
+  // a 2 s wait for no file before).
+  let exported = false;
+  const watchExport = (m: Message) => { if (m.t === 'export') exported = true; };
+  phone.listeners.push(watchExport);
   const exportRefused = phone.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   phone.send({ t: 'export' });
-  const exportAnswer = phone.next((m) => m.t === 'export', 2000);
-  check('a locked session gets no bookmarks: export answers locked, and no file', !!(await exportRefused) && !(await exportAnswer));
+  const refusedExport = await exportRefused;
+  phone.listeners = phone.listeners.filter((listener) => listener !== watchExport);
+  check('a locked session gets no bookmarks: export answers locked, and no file', !!refusedExport && !exported);
 
   const hello = phone.hello?.secure as { port: number; certs: string[] } | undefined;
   const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port ?? webPort, p: hello?.port ?? secure.port,
@@ -1243,7 +1259,12 @@ timing.section('PIN lock');
     } return true;`);
   const unlocked = await page.until("!document.getElementById('lockScreen') && document.getElementById('status')", 10000);
   check('the PIN typed in the panel unlocks its session: the panel runs', unlocked !== null);
-  check('the other session is still locked meanwhile', phone.state?.phoneLocked === true);
+  // Its own answer, not the last state it got: a command from it is still answered `locked`. The
+  // panel's unlock came first, and the TV handles messages in order
+  // (docs/bugs/2026-11-21-e2e-refusal-checks-pass-under-load.md).
+  const stillLocked = phone.next((m) => m.t === 'notice' && m.code === 'locked', 8000);
+  phone.send({ t: 'tab', op: 'new' });
+  check('the other session is still locked meanwhile', phone.state?.phoneLocked === true && !!(await stillLocked));
   for (const digit of [1, 2, 3, 4]) phone.send({ t: 'pin', digit });
   const open = await phone.until((s) => !s.phoneLocked && s.tabs.length > 0, 10000);
   const arrived = await phone.until((s) => s.tabs.some((tab) => tab.url === sharedWhileLocked), 10000);
