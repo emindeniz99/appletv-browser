@@ -70,7 +70,10 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
     /// has no such page, does not run, or this WebKit cannot host it.
     @discardableResult
     static func present(extensionID: String, kind: Kind) -> Bool {
-        guard WebKitRuntime.canHostExtensions, let loaded = ExtensionLibrary.shared.load(extensionID),
+        // Not while the last profile's GPU process is still ending (`WebKitProcesses`): a few
+        // seconds after a switch, the page would share its shader cache.
+        guard WebKitRuntime.canHostExtensions, !WebKitProcesses.isEnding,
+            let loaded = ExtensionLibrary.shared.load(extensionID),
             loaded.record.isEnabled,
             let path = Self.path(of: kind, in: loaded),
             let top = topViewController
@@ -115,7 +118,7 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private func makeEngine(_ loaded: ExtensionLibrary.Loaded) {
-        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
+        guard let configurationClass = WebKitRuntime.configuration, WebKitRuntime.canMakeWebViews,
             let userScriptClass = WebKitRuntime.userScript
         else { return }
         let configuration = configurationClass.init()
@@ -140,7 +143,10 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
             userScriptClass.init(source: ExtensionRuntime.shim(context), injectionTime: 0, forMainFrameOnly: true))
         controller.add(self, name: Self.handlerName)
         configuration.allowsInlineMediaPlayback = true
-        let engine = webViewClass.init(frame: .zero, configuration: configuration)
+        guard
+            let engine = WebKitRuntime.makeWebView(
+                frame: .zero, configuration: configuration, for: "an extension's page")
+        else { return }
         engine.navigationDelegate = self
         // The browser's agent, as an extension in Safari sees Safari's (docs/engine.md, User agent).
         engine.customUserAgent = BrowserSettings.shared.userAgentMode.userAgent

@@ -272,8 +272,24 @@ enum WebKitRuntime {
         passes(name, proto) ? NSClassFromString(name) : nil
     }
 
-    static var webView: WebKitWebView.Type? {
+    /// Private: every web view is made by `makeWebView`, which checks that WebKit's processes of
+    /// the profile left last have ended (`WebKitProcesses`).
+    private static var webView: WebKitWebView.Type? {
         webKitClass("WKWebView", adopting: WebKitWebView.self) as? WebKitWebView.Type
+    }
+
+    /// Whether this WebKit can make a web view at all.
+    static var canMakeWebViews: Bool { webView != nil }
+
+    /// A new web view, for `owner` ("a tab", "an extension's background page"). The one place
+    /// the app makes them: one made while the last profile's GPU process is still ending would
+    /// share its shader cache, which `WebKitProcesses.willMakeWebView` logs and limits.
+    static func makeWebView(frame: CGRect, configuration: WebKitWebViewConfiguration, for owner: String)
+        -> WebKitWebView?
+    {
+        guard let webView else { return nil }
+        WebKitProcesses.willMakeWebView(for: owner)
+        return webView.init(frame: frame, configuration: configuration)
     }
 
     static var configuration: WebKitWebViewConfiguration.Type? {

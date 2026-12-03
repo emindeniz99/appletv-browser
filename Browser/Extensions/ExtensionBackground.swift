@@ -101,7 +101,7 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
             page = path
         }
         guard WebKitRuntime.canHostExtensions, let configurationClass = WebKitRuntime.configuration,
-            let webViewClass = WebKitRuntime.webView, let userScriptClass = WebKitRuntime.userScript
+            WebKitRuntime.canMakeWebViews, let userScriptClass = WebKitRuntime.userScript
         else { return }
         let configuration = configurationClass.init()
         // A store of its own in memory, never WebKit's default one, which a configuration without
@@ -124,7 +124,11 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
         controller.addUserScript(
             userScriptClass.init(source: ExtensionRuntime.shim(context), injectionTime: 0, forMainFrameOnly: true))
         controller.add(self, name: Self.handlerName)
-        let engine = webViewClass.init(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
+        guard
+            let engine = WebKitRuntime.makeWebView(
+                frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration,
+                for: "an extension's background page")
+        else { return }
         engine.navigationDelegate = self
         // The browser's agent, as an extension in Safari sees Safari's (docs/engine.md, User agent).
         engine.customUserAgent = BrowserSettings.shared.userAgentMode.userAgent

@@ -152,7 +152,7 @@ final class BrowserWebView: UIView {
         userAgent: String?, pageScript: String, videoScript: ClientScript, clientScripts: [ClientScript],
         isPrivate: Bool
     ) {
-        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
+        guard let configurationClass = WebKitRuntime.configuration, WebKitRuntime.canMakeWebViews,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
         let configuration = configurationClass.init()
@@ -267,8 +267,10 @@ final class BrowserWebView: UIView {
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
 
-        let engine = webViewClass.init(frame: .zero, configuration: configuration)
-        guard let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
+        guard
+            let engine = WebKitRuntime.makeWebView(
+                frame: .zero, configuration: configuration, for: isPrivate ? "a private tab" : "a tab"),
+            let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
         else { return nil }
         self.isPrivate = isPrivate
         self.engine = engine

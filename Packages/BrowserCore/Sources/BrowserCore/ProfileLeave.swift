@@ -24,18 +24,19 @@ public enum ProfileLeave {
         case backUpCookies
         /// Every tab closes, and WebKit closes its page (`BrowserTab.close`).
         case closeTabs
-        /// WebKit's web content processes end, cached and prewarmed ones too, its GPU process ends
-        /// with them, and the GPU process's shader cache is removed (`ProcessExit`). The next
-        /// profile's pages then compile in a new process and find nothing this profile's pages
-        /// compiled; a shared cache let a page time what the previous person's pages compiled.
-        /// Waits for the GPU process, at most a few seconds.
+        /// WebKit's web content processes are told to end, cached and prewarmed ones too, so its GPU
+        /// process ends with them and its shader cache can go (`ProcessExit`). The next profile's
+        /// pages then compile in a new process and find nothing this profile's pages compiled; a
+        /// shared cache let a page time what the previous person's pages compiled. Sends and
+        /// returns: the next profile's first web view waits for the GPU process instead, so the
+        /// next profile shows at once.
         case endProcesses
 
         /// Whether the step waits for an answer, so the run loop turns before the next one.
         public var waits: Bool {
             switch self {
-            case .silence, .save, .closeTabs: false
-            case .dismissScreens, .readSessionStorage, .backUpCookies, .endProcesses: true
+            case .silence, .save, .closeTabs, .endProcesses: false
+            case .dismissScreens, .readSessionStorage, .backUpCookies: true
             }
         }
     }

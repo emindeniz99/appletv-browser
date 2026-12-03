@@ -6284,13 +6284,18 @@ setting for the folder and no call that ends the GPU process; the process
 ends by itself once no web content process needs it, and a web content
 process can stay after its page in WebKit's process cache. So the step
 ends every web content process (`_terminateAllWebContentProcesses`, a
-private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`),
-waits up to 5 s for the GPU process to end (`_gpuProcessIdentifier`), then
-removes the folder; a launch removes it before the first web view. Removed
-under a live process, the folder frees nothing of what the process holds
-in memory (measured: the same program was still warm). The log line is
-"WebKit's GPU process ended N ms after the old profile's pages; its shader
-cache was removed".
+private `WKProcessPool` method checked as `WebKitProcessPoolProcesses`)
+and goes on; in the background the app waits up to 5 s for the GPU
+process to end (`_gpuProcessIdentifier`), then removes the folder. The
+next profile shows at once, but makes no web view before that: the new
+browser's engine gate waits for it beside the cookie restore, and so do
+the extensions' background pages and the PDF reader. Every web view is
+made by `WebKitRuntime.makeWebView`, which logs one made too early. After
+5 s the folder goes whether or not the process has ended; removed under a
+live process it frees nothing of what the process holds in memory
+(measured: the same program was still warm). A launch removes the folder
+before the first web view. The log line is "WebKit's GPU process ended N
+ms after the old profile's pages; its shader cache was removed".
 
 Why this way, of the ways a page can be stopped:
 
