@@ -155,3 +155,7 @@ WB-Pool-tv3:
   stray-PIN-key check, because the next switch's pad never came. It now
   asks again when the TV answers "busy" (`88817814`); the run after
   counted no busy answers.
+- With main `ceb61b05` merged (its new `checkSiteCSSRefusal` already
+  proves each refusal by the TV's answer, and passes `lint:refusals`), on
+  WB-Pool-tv4 at loads of 4 to 8: `e2e` 105 of 105, `e2e-secure` 219 of
+  219.

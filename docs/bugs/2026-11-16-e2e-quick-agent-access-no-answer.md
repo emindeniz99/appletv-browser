@@ -181,4 +181,7 @@ failure. With the fix, a full `e2e` passed 105 of 105 and a full
 `e2e-secure` 214 of 214. Their 18 launches all came after their Home
 request (0.16 to 1.08 s), none before. The quick tier's silence itself
 was not seen again in 6 `e2e:quick` runs, but its cause is now seen and
-closed, and the first silence still prints what the TV did.
+closed, and the first silence still prints what the TV did. With
+main `ceb61b05` merged, on WB-Pool-tv4, the full runs passed again (105 of
+105, 219 of 219), and their 18 launches again all came after their Home
+request.
