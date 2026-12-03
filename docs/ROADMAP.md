@@ -1075,9 +1075,10 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   shortened (owner, `6a3c08b`), Siri's seek on page media, which had
   stopped working (`4959af8`), devlock made optional with a fresh-clone
   check (`fd3eb5a`), CI on GitHub (`6a59108`), a distribution build
-  (`fe41529`), and the README's screenshots (`79329aa`). Left: the name
-  and the icon (owner; parked on 2026-11-22), then the rename, the README
-  text and a last full check.
+  (`fe41529`), and the README's screenshots (`79329aa`). Left on 2026-12-04:
+  the icon is picked and merged (`6de55e8`) and the name stays "Web
+  Browser" (owner), so no rename; the review's findings (below), the
+  README's icon and text checked once more, and a last full check.
 - **The review of 2026-12-03's findings**
   ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)).
   Before going public:
@@ -1199,7 +1200,10 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   advice: keep "Web Browser" under the tile, untranslated, and
   `appletv-browser` for the repository, with a neutral name for the
   loader's address when it is hosted; then going public does not wait for
-  a name. The owner has not answered that yet.
+  a name. The owner agreed the same day: the tile stays "Web Browser",
+  untranslated, and the repository stays `appletv-browser`. The names of
+  rounds 1 to 6 stay on file. Left: a neutral name for the loader's address
+  when it is hosted.
 - **The picker-hole check.** Two possible holes in uBlock Origin Lite's and
   Adblock Plus's pickers, found by reading only on 2026-11-16; the local
   check was ended by the model's safety filter on 2026-11-21. What is
