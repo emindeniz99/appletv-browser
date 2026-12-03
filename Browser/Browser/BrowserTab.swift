@@ -162,6 +162,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page the main frame last committed. WebKit's own `url` already names a load in
     /// progress, so a redirect is judged from this one.
     @ObservationIgnored private var committedPage: URL?
+    /// The page on screen and the load waiting to replace it, for a choice that a page's own
+    /// request reaches: a window, media that starts by itself, the guard's question, the native
+    /// player's cookies (`ShownPage`).
+    var shownPage: ShownPage { ShownPage(committed: committedPage, loading: webView?.url) }
     /// The address Block Automatic Redirects last stopped on this page, for the page menu's Open
     /// and Allow Redirects on This Site; nil once a new page commits.
     @ObservationIgnored private(set) var stoppedRedirect: URL?
@@ -776,6 +780,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func takeRuleQuestion() -> AdvancedRuleGuard.Question? {
         guard let question = ruleQuestion else { return nil }
         ruleQuestion = nil
+        // Checked again when its turn comes: the page may have started a load of another site
+        // since, and stay on screen while it waits.
+        guard shownPage.shows(question.page) else {
+            Diagnostics.log(.engine, "Advanced rule guard: not asked, the page is leaving for another site")
+            return nil
+        }
         return AdvancedRuleGuard.stillToAsk(
             question, declined: AdvancedBlocker.declines(isPrivate: isPrivate),
             off: AdvancedBlocker.disabledRules(for: question.page, isPrivate: isPrivate))
@@ -2164,8 +2174,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the page or a script command, none from a timer or a load, and none where This Site >
     /// Pop-ups is Block. A page in the script's world can call it too (`PopupPolicy.allowsScriptTab`).
     func userscriptOpensTab(_ url: URL, active: Bool, insert: Bool, script: String) -> BrowserTab? {
-        let sitePopups = settings.sitePreferences(for: self.url ?? webView?.url, isPrivate: isPrivate).popups
-        guard PopupPolicy.allowsScriptTab(at: Date(), lastClick: popupActivation, site: sitePopups) else {
+        let now = Date()
+        // The page on screen's choice, and the one of any site it started loading (`ShownPage`).
+        let allowed = shownPage.allows {
+            PopupPolicy.allowsScriptTab(
+                at: now, lastClick: popupActivation,
+                site: settings.sitePreferences(for: $0, isPrivate: isPrivate).popups)
+        }
+        guard allowed else {
             delegate?.tab(self, showsNotice: String(localized: "Blocked a tab \(script) tried to open"))
             return nil
         }
@@ -2200,8 +2216,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// and a page that opens itself again cannot multiply.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
         let now = Date()
-        let sitePopups = settings.sitePreferences(for: self.url ?? webView.url, isPrivate: isPrivate).popups
-        guard PopupPolicy.allows(at: now, lastClick: popupActivation, site: sitePopups) else {
+        // The page on screen asks, so its choice; and a page that started a load of a site whose
+        // Pop-ups is Allow does not borrow it while it waits (`ShownPage`).
+        let allowed = shownPage.allows {
+            PopupPolicy.allows(
+                at: now, lastClick: popupActivation,
+                site: settings.sitePreferences(for: $0, isPrivate: isPrivate).popups)
+        }
+        guard allowed else {
             if !PopupPolicy.allows(at: now, lastClick: usedPopupActivation) { delegate?.tabDidBlockPopup(self) }
             return
         }
@@ -2234,7 +2256,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
         case AdvancedRuleGuard.messageName:
             guard frame.isMainFrame, let report = AdvancedRuleGuard.Report(body: body) else { return }
-            askAboutOverBroadRules(report, on: webView.url ?? url)
+            // The report names its document; WebKit's url may be a load the page started, with
+            // the page still on screen (docs/bugs/2026-12-03-rule-guard-names-pending-site.md).
+            guard shownPage.shows(report.page) else {
+                Diagnostics.log(
+                    .engine, "Advanced rule guard: a report from a page that is not the one on screen, dropped")
+                return
+            }
+            askAboutOverBroadRules(report, on: report.page)
         case ClickCatchers.messageName:
             guard frame.isMainFrame, let count = ClickCatchers.defusedCount(message: body) else { return }
             Diagnostics.log(
@@ -2280,7 +2309,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             // This Site > Autoplay > Block: media the page started by itself is paused at once.
             if AutoplayGuard.shouldPause(
                 event: report.event, isPlaying: report.isPlaying,
-                allowsAutoplay: settings.sitePreferences(for: webView.url ?? url, isPrivate: isPrivate).allowsAutoplay,
+                allowsAutoplay: shownPage.allows {
+                    settings.sitePreferences(for: $0, isPrivate: isPrivate).allowsAutoplay
+                },
                 lastGesture: lastMediaGesture, now: Date())
             {
                 Task { _ = await webView.evaluateIsolated(PageMediaCommand.pause.script(id: report.id), in: frame) }
@@ -2376,7 +2407,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             videoStarted(started, in: webView, frame: frame)
             return
         }
-        let player = settings.fullScreenPlayer(for: webView.url ?? url, isPrivate: isPrivate)
+        // The page on screen's choice: its video asks, not a site it started loading.
+        let player = settings.fullScreenPlayer(for: committedPage, isPrivate: isPrivate)
         guard player.opensNativePlayer(for: .of(message: json)) else {
             Diagnostics.log(.video, "Page full screen left to the site's player")
             return
@@ -2396,7 +2428,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// open, so a `blob:` player's `play` can wait for its `playing`, by when the stream it loaded
     /// may have been captured. A video the player cannot open stays in the page without a word.
     private func videoStarted(_ started: StartedVideo, in webView: BrowserWebView, frame: WebKitFrameInfo) {
-        let choice = settings.videoStart(for: webView.url ?? url, isPrivate: isPrivate)
+        let choice = settings.videoStart(for: committedPage, isPrivate: isPrivate)
         let now = Date()
         let key = PrerollHold.frameKey(isMainFrame: frame.isMainFrame, documentURL: frame.documentURL)
         let held = prerollHold?.admits(frame: key, at: now) ?? false
@@ -2460,8 +2492,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return try? JSONDecoder().decode(SelectedVideo.self, from: Data(json.utf8))
     }
 
-    /// Whether this page's site opens a video the viewer starts in the native player.
+    /// Whether this page's site opens a video the viewer starts in the native player: the page on
+    /// screen's, not a site it started loading.
     var opensStartedVideosNatively: Bool {
-        settings.videoStart(for: webView?.url ?? url, isPrivate: isPrivate) == .native
+        settings.videoStart(for: committedPage, isPrivate: isPrivate) == .native
     }
 }

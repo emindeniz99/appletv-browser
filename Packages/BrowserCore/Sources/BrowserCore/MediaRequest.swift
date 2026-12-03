@@ -149,6 +149,18 @@ public enum MediaRequest {
         return cookies.filter { applies($0, to: mediaURL, now: now) }
     }
 
+    /// The same for a tab whose page may be waiting for a load (`ShownPage`): the rule of the page
+    /// on screen, and none unless the load waiting would send them too. While a load waits,
+    /// WebKit's `url` is already the next address, so a page that started a load of the video's
+    /// site would otherwise send that site's cookies with its own video
+    /// (docs/bugs/2026-12-03-rule-guard-names-pending-site.md).
+    public static func cookies(
+        _ cookies: [HTTPCookie], for mediaURL: URL, page: ShownPage, frameURL: URL? = nil, now: Date = Date()
+    ) -> [HTTPCookie] {
+        guard page.allows({ sendsCookies(mediaURL: mediaURL, pageURL: $0, frameURL: frameURL) }) else { return [] }
+        return Self.cookies(cookies, for: mediaURL, pageURL: page.committed, frameURL: frameURL, now: now)
+    }
+
     /// RFC 6265 matching: a host-only cookie goes to its host alone, a domain cookie
     /// (".example.com") to the domain and its subdomains; the path must be a prefix on a `/`
     /// boundary; a Secure cookie needs https.

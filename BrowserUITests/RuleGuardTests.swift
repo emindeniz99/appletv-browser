@@ -85,6 +85,25 @@ nonisolated final class RuleGuardTests: XCTestCase {
         XCTAssertEqual(reports()?.compactMap { $0["guard"] }, ["0-of-10-ran"], "the page reloaded without the rule")
     }
 
+    /// The steered page starts a load of the server's other name (`localhost`) before the guard
+    /// measures it, and that load answers only 8 s later. While it waits, WebKit's url names the
+    /// other site with this page still on screen. Until 2026-12-04 the TV asked "A block list rule
+    /// may be breaking localhost" over this page, and an answer was kept for localhost
+    /// (docs/bugs/2026-12-03-rule-guard-names-pending-site.md). The report now names its own
+    /// document, which is not the page the tab is going to, so nothing is asked. The other site's
+    /// own report, sent once it has loaded, is the barrier: a question would have come before it.
+    @MainActor
+    func testAPageLeavingForAnotherSiteGetsNoQuestion() {
+        XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
+        let app = launch(
+            kind: "steered", rules: ["127.0.0.1#$#body > div.wb-promo { display: none !important; }"], leave: true)
+        let seen = seen(until: ["promo-hidden", "slow-arrived"])
+        XCTAssertEqual(seen, ["promo-hidden", "slow-arrived"], "the page did not leave as arranged")
+        let alert = app.alerts.firstMatch
+        XCTAssertFalse(
+            alert.exists, "the TV asked while the page waited for another site: \(alert.exists ? alert.label : "")")
+    }
+
     // MARK: Helpers
 
     private var server: String {
@@ -95,14 +114,16 @@ nonisolated final class RuleGuardTests: XCTestCase {
     /// through `?wait=0`, which loads itself again until a rule applies to it (at most 180 s): a
     /// fresh install builds the advanced rules some 25 s after the first page has started, and up to
     /// 90 s on a loaded Mac. `again`: the steered page loads itself once more after its report.
+    /// `leave`: it starts a slow load of the server's other name before the guard measures it.
     @MainActor
     @discardableResult
-    private func launch(kind: String, rules: [String], again: Bool = false) -> XCUIApplication {
+    private func launch(kind: String, rules: [String], again: Bool = false, leave: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
+        let options = (again ? "&again=1" : "") + (leave ? "&leave=1" : "")
         app.launchArguments =
             [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
-                "-WBOpenURL", server + "/rule-guard?kind=\(kind)\(again ? "&again=1" : "")&wait=0",
+                "-WBOpenURL", server + "/rule-guard?kind=\(kind)\(options)&wait=0",
             ] + rules.flatMap { ["-WBTestAdvancedRules", $0] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

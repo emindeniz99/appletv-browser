@@ -914,6 +914,37 @@ Limits:
 - If a tvOS release stops reading the context, the fields keep their
   content types and AutoFill falls back to logins not matched to the site.
 
+## The page on screen while a load waits
+
+As soon as a load starts, WebKit reports the next page's address, and the
+old page stays on screen until the new one arrives. A page can start a load
+that never answers. So whatever the page on screen asks for is decided
+for that page, never for the address being loaded, and a choice that lets
+it do more must hold for both (`ShownPage` in BrowserCore):
+
+- the sign-in prompt's host ([above](#sign-in-prompts-and-autofill)),
+  Hide an Element's site, and an extension's scripts and CSS;
+- the block list rule question: the page reports its own address, and the
+  TV asks only while that page is on screen and no load of another site
+  waits;
+- This Site > Pop-ups, and a userscript's tabs: Allow holds only when
+  both sites allow;
+- This Site > Autoplay: media may start by itself only when both sites
+  allow it;
+- Keep Playing when you switch tabs, by the same rule;
+- the native player's request for the page's video: the cookies go only
+  when both pages are the video's site, and the Referer, the remembered
+  position and player choices, and the site Now Playing names are the
+  page on screen's.
+
+Until 2026-12-04 these read the address being loaded
+(docs/bugs/2026-12-03-rule-guard-names-pending-site.md).
+`mise run lint:pending-page` fails on a new read of a site's choice for
+that address unless `scripts/lint/pending-page.allow` says why it is
+right there. What is still left, the block lists and JavaScript for the
+old page's new frames among them, is in
+docs/bugs/2026-12-04-pending-load-reaches-old-page.md.
+
 ## What a page sees of Find on Page
 
 Find on Page, and the count the search screen's Find on This Page shows,

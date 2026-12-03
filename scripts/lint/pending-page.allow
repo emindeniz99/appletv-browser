@@ -1,0 +1,69 @@
+# Reviewed reads of a site's choice for the tab's address (WebKit's url, the tab's url), checked by
+# scripts/lint/pending-page.py: path | the line, trimmed | why the address is right there.
+# While a load waits, that address is the next page's and the old page stays on screen
+# (docs/bugs/2026-12-03-rule-guard-names-pending-site.md). A page's own request takes
+# `BrowserTab.shownPage` instead. These came from the sweep of 2026-12-04; each covers one line.
+
+# --- The user's own change in This Site, the page menu, Settings or the phone's This Site. Each
+# --- names the site it acts on (the tab's address, as the address bar shows it), and no page
+# --- can start one.
+
+Browser/Browser/BrowserTab.swift | settings.userAgent(for: url, isPrivate: isPrivate).userAgent | the function's own parameter, not the tab's address: callers pass the address a load goes to
+Browser/Browser/BrowserTab.swift | let wanted = userAgent(for: url ?? webView.url) | refreshUserAgent: after the user changed Request As or This Site; it reloads the tab's address with that site's agent
+Browser/Browser/BrowserTab.swift | if url != nil { applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate)) } | applySiteSettings: after the user changed This Site or Settings for the site the menu named
+Browser/Browser/BrowserTab.swift | siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate), isReaderable: isReaderable, | applySiteSettings: the same change
+Browser/Browser/BrowserTab.swift | let wanted = settings.clicksThrough(for: url, isPrivate: isPrivate) | applyClickThrough: after the user changed Let Clicks Through; the next commit sets it again for the page that comes
+Browser/Browser/BrowserTab.swift | var wanted = settings.reading(for: url, isPrivate: isPrivate) | applyReading: after the user changed Reading; the next commit sets it again
+Browser/Browser/BrowserTab.swift | if turnOff, BlockingOffSites.site(of: url) == question.site { reload() } | after the guard's answer, which is kept for the question's own page: this only decides whether to reload
+Browser/Browser/BrowserTab.swift | applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate)) | hideReader: the user left Reader; Dark Pages of the page under it
+Browser/Browser/BrowserTab.swift | pageIsDark: settings.isDarkPages(for: url, isPrivate: isPrivate), appearance: BrowserSettings.appearance) | Reader's look, which the user opened; colours only
+Browser/Browser/BrowserViewController.swift | tab.applyDarkPages(self.settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate)) | the user changed Dark Pages in Settings
+Browser/Browser/BrowserViewController.swift | canGoForward: tab.canGoForward, hasSite: BlockingOffSites.site(of: tab.url) != nil, | the toolbar: whether This Site is offered at all
+Browser/Browser/BrowserViewController.swift | guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return } | the user opened the page menu
+Browser/Browser/BrowserViewController.swift | if var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) { | This Site, opened by the user; it names the site it changes
+Browser/Browser/BrowserViewController.swift | let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) | the page menu, opened by the user
+Browser/Browser/BrowserViewController.swift | page: tab.zoom, site: settings.siteZoom(for: tab.url, isPrivate: tab.isPrivate), | the page menu, opened by the user
+Browser/Browser/BrowserViewController.swift | pageIsDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate), | the page menu, opened by the user
+Browser/Browser/BrowserViewController.swift | isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate), | the page menu, opened by the user
+Browser/Browser/BrowserViewController.swift | ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate), | the page menu, opened by the user
+Browser/Browser/BrowserViewController.swift | guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return } | Pointer Mode from the page menu, pressed by the user
+Browser/Browser/BrowserViewController.swift | guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate), model.hiddenCount > 0 else { | Show Hidden Elements, pressed by the user
+Browser/Browser/BrowserViewController.swift | guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return } | Request As from the page menu, pressed by the user
+Browser/Browser/BrowserViewController.swift | guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return } | Dark from the page menu, pressed by the user
+Browser/Browser/BrowserViewController.swift | let name = settings.darkPages(for: tab.url, isPrivate: tab.isPrivate).localizedName | the toast after the user's Dark
+Browser/Browser/BrowserViewController.swift | for tab in tabManager.tabs where settings.darkPages(for: tab.url, isPrivate: tab.isPrivate) == .automatic { | the app's appearance changed; colours only
+Browser/Browser/BrowserViewController.swift | tab.applyDarkPages(settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate)) | the app's appearance changed; colours only
+Browser/Remote/PhonePage.swift | guard let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { | the phone's This Site: the paired phone shows and changes the site it names
+Browser/Remote/PhonePage.swift | var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) | the phone's This Site, a change the phone sent
+Browser/Remote/PhonePage.swift | var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) | the phone's This Site, a change the phone sent
+Browser/Remote/PhoneAddOns.swift | let site = tab?.isPrivate == false ? BlockingOffSites.site(of: tab?.url) : nil | a new userscript's template, which the phone shows to be edited and saved
+
+# --- The commit itself: at webViewDidCommitLoad, WebKit's url is the page that just committed.
+
+Browser/Browser/BrowserTab.swift | var injected = settings.reading(for: webView.url, isPrivate: isPrivate) | at the commit, the new page's
+Browser/Browser/BrowserTab.swift | && settings.clicksThrough(for: webView.url, isPrivate: isPrivate) | at the commit, the new page's
+
+# --- Logs, the crash budget and the error screen: no choice of a site.
+
+Browser/Browser/BrowserTab.swift | "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)" | a log line (none for a private tab)
+Browser/Browser/BrowserTab.swift | isVisible: delegate?.tabIsShown(self) ?? false, page: webView.url ?? url, at: Date()) | the crash budget's count of reloads after the page's process ended
+Browser/Browser/BrowserTab.swift | DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate) | a log line (none for a private tab)
+Browser/Browser/BrowserTab.swift | failure = .stopped(address: webView.url ?? url) | the stopped screen's Reload address
+
+# --- Page messages whose choice gives the page nothing.
+
+Browser/Browser/BrowserTab.swift | CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url) | whether Answer Cookie Banners answers a frame's banner; a hiding message is taken only from a main frame whose own origin is the host of the load waiting (CookieBanners.isTopDocument)
+
+# --- Left, with a bug: docs/bugs/2026-12-04-pending-load-reaches-old-page.md. At the old page's
+# --- load end, a load it started may already be decided, and that site's zoom, Dark Pages and
+# --- Reader Automatically reach the old page until the new one commits. Looks only.
+
+Browser/Browser/BrowserTab.swift | siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate), | fit after load: left, looks only (the bug above)
+Browser/Browser/BrowserTab.swift | siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate), | Reader Automatically after load: left, looks only (the bug above)
+Browser/Browser/BrowserTab.swift | zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate)) | load end: left, looks only (the bug above)
+Browser/Browser/BrowserTab.swift | if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) } | load end: left, looks only (the bug above)
+Browser/Browser/BrowserTab.swift | if !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) { fitAfterLoad(in: webView) } | load end: left, looks only (the bug above)
+
+# --- The commit again (listed after the load end's line of the same text, which comes first in the file).
+
+Browser/Browser/BrowserTab.swift | zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate)) | at the commit, reflow zoom for the new page; syncFromEngine has just set url to it
