@@ -20,6 +20,51 @@ while the Mac is busy or just was. So it is a flake of the test under
 load, not of the branch that found it, but nothing shows yet which part
 stalls: the page's video, its report timer, or the test server.
 
-Next: run the test ten times in a row on a quiet Mac to see whether it
-fails there at all, and make the failure say what the page last
-reported and when, so a run under load names the part that stalled.
+## Cause, found on 2026-12-03
+
+Three failures, three causes, none of them the app's.
+
+**"The page stopped reporting": WebKit suspends the page under the
+player.** The page now reports its number, its own clock and
+`visibilityState`, and the server keeps every report. In runs at load
+averages of 370 to 650 the page went `hidden` 1.4 to 1.6 s after the Select
+press. WebKit's log (`log show` in the simulator, `ProcessThrottler`) says
+why: when the player takes the browser's view out of its window, "View is
+visible" ends, WebKit sends the page's process `PrepareToSuspend`, and
+0.16 s later "Updating process assertion to allow suspension". From then
+on the page runs only when an IPC message wakes it: here 9 a second
+(`WebPage_ContentsToRootViewRect`) while XCUITest looked for focus, then
+none. The page's timer and its fetches stall meanwhile. In one run a report
+made 5.7 s after the press reached the server at 14.5 s, and the next was
+made at 14.5 s; in another no report came for the 30 s the test waited,
+until the player closed. The old test asked twice, 3 s and 5.5 s after the
+player had focus, for a report under 3 s old. It passed only when a wakeup
+happened to fall in time, which on a quiet Mac it often did.
+
+**"The first report said 0.0 s"**: the test took the first report that said
+playing, and one can say playing at 0.0 s while the video starts.
+
+**"No process"**: reproduced at a load of 650 (`Application … does not
+have a process ID`, after 92 s). The simulator's log shows the app
+launched 25 s after the test asked (`running-active` at 22:36:09, the open
+transition done at 22:36:14) and running on, while XCUITest never learned
+its process. That is XCUITest's launch handshake starved by the load, in the
+launch every UI test makes, as with
+[`2026-11-16-ui-headboard-watchdog-under-load.md`](2026-11-16-ui-headboard-watchdog-under-load.md);
+nothing in this test can change it.
+
+## Fix
+
+The page reports at once on the pause and on its watchdog's result, 300 ms
+later, while it is still in the window, besides every second, and the
+server keeps the last 120 reports (`watchdog-log`). The test no longer asks
+for a fresh report. It waits for the page's report of its watchdog's try,
+closes the player, and then judges every report the page made, by its own
+clock, while the player was up, whenever it arrived: all paused at one
+time, no restart, and the watchdog's try refused (`blocked`). That try is
+what the protection is about: before the fix of
+[`2026-11-08-watchdog-replay-under-player.md`](2026-11-08-watchdog-replay-under-player.md)
+it succeeded and the video played on. The first playing report must have a
+time past 0. A failure prints every report with the server's time, the
+page's clock and its visibility, so the next one names the part that
+stalled.

@@ -1709,6 +1709,23 @@ The watchdog test opens the player from the toolbar's Play Video: a held
 Play/Pause over a playing page raises the toolbar instead
 (`testHoldPlayPauseRaisesTheToolbarWhileMediaPlays`).
 
+Under the player the page cannot be asked at a moment of the test's
+choosing. The player takes the browser's view out of its window, and
+WebKit then suspends the page's process (its log: `ProcessThrottler`,
+"Updating process assertion to allow suspension", 0.2 s after "View is
+visible" ends). The page runs again only when something wakes it, and its
+timers and fetches stall until then: for 9 s, or until the player closed
+([`2026-11-22-player-watchdog-page-stops-reporting.md`](bugs/2026-11-22-player-watchdog-page-stops-reporting.md)).
+So the page reports at once on the pause and on its watchdog's try 300 ms
+later, before it is hidden, with its own clock, and the server keeps every
+report (`watchdog-log`). The test judges the reports the page made while
+the player was up, whenever they arrived: all paused at one time, none a
+restart, and one of them the watchdog's refused try (`blocked`). It prints
+them, pass or fail, with the server's time and the page's
+(`WB-WATCHDOG-BEGIN`). `TEST_RUNNER_WB_LAUNCH_ARGS='-WBScriptMediaPause YES'`
+turns the media suspension off, as on a WebKit without it: the test must
+then fail with "the page's video plays under the native player".
+
 ## Now Playing
 
 `scripts/sim/now-playing.py` launches the app in your simulator on a page,
