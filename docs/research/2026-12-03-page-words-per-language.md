@@ -133,9 +133,9 @@ Turkish "Atla: Açılış" and "Atla: Özet", French "Passer Générique" and
 "Passer Récapitulatif", Spanish "Saltar Recapitulación", Dutch "Terugblik
 overslaan", Russian "Пропустить В предыдущих сериях", Japanese "イントロ
 スキップ" and "これまでのあらすじ スキップ", and Chinese "跳过 片头" and
-"跳过 剧情回顾". `THIRD_PARTY_NOTICES.md` lists none of the sources. If the
-owner wants them credited there, or the Jellyfin-only labels dropped, that
-is one edit per file.
+"跳过 剧情回顾". `THIRD_PARTY_NOTICES.md` credits the sources
+under "Words matched on pages" (the coordinator's choice at the merge; the
+owner may still drop the Jellyfin-only labels, one edit per file).
 
 ## Per language
 

@@ -483,6 +483,25 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Words matched on pages
+
+`Packages/BrowserCore/Sources/BrowserCore/PageWords/` holds, per language,
+the short labels the app compares with a page: a player's Skip Intro, Skip
+Recap, Skip Ad and Next Episode buttons, its Play, Pause and Close labels,
+and a few more. No code is copied. Each label is what the named product
+shows on screen, and each file's `sources` entry says which one gave it
+([`docs/research/2026-12-03-page-words-per-language.md`](docs/research/2026-12-03-page-words-per-language.md)).
+
+| Source | Authors | Licence |
+| --- | --- | --- |
+| Jellyfin web's string files | The Jellyfin contributors, <https://github.com/jellyfin/jellyfin-web> | GNU General Public License v2.0 |
+| Chromium's string files | The Chromium Authors, <https://chromium.googlesource.com/chromium/src> | BSD 3-Clause |
+| Shaka Player's locales | Google and the Shaka Player contributors, <https://github.com/shaka-project/shaka-player> | Apache License 2.0 |
+| Video.js's language files | Brightcove and the Video.js contributors, <https://github.com/videojs/video.js> | Apache License 2.0 |
+| Units for seconds | Unicode CLDR, through Foundation | Unicode License v3 |
+
+Eleven labels come from Jellyfin alone; the note lists them.
+
 ## Fetched on request, not shipped
 
 AdGuard Extra (<https://github.com/AdguardTeam/AdGuardExtra>) has no
