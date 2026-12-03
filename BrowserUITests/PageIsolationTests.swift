@@ -388,14 +388,40 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// `window` (docs/bugs/2026-11-21-video-bridge-names-identify-browser.md). `/browser-names`
     /// looks for each of these, and for any name, handler or replaced function of any script, as a
     /// page's first script and again 3 s after its load. A new name, handler or replaced function
-    /// fails here, whatever it is called. Blocking is off: the block lists' generic scriptlets
-    /// (`set-constant` on `navigator.getBattery` and `navigator.privateAttribution`) are the lists'
-    /// code, the same for every user of them. They were in the page's list on 2026-12-04 and not
-    /// on 2026-12-01, with the same lists; why is not known.
+    /// fails here, whatever it is called. Blocking is off, so every replaced function is the
+    /// browser's own: the block lists' scriptlets are tried with blocking on, below.
     @MainActor
     func testThePageFindsNoNameOfTheBrowsersStartScript() throws {
+        let replaced = try browserNames(extra: ["-settings.blockAds", "NO"])
+        XCTAssertEqual(
+            Set(replaced), Self.videoShim, "the page found other functions than the video shim's: \(replaced)")
+    }
+
+    /// The same page with blocking on, as people use the browser: still no name, handler, value or
+    /// event of the browser's. The block lists' advanced rules may replace functions too: their
+    /// generic `set-constant` scriptlets redefine `navigator.getBattery` and
+    /// `navigator.privateAttribution` on every page, as they do for every user of the lists, so
+    /// those are allowed here and nothing else is (`listScriptlets`). They reach the page only once
+    /// the lists have compiled and their engine is ready when the page starts, which takes the
+    /// first launches after an install: run right after one (2026-12-01, and the two cases alone
+    /// on 2026-12-04, when the app's log showed no advanced rules looked up) the page got no
+    /// scriptlet; run after twelve other cases it found these two (2026-12-04,
+    /// docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md).
+    @MainActor
+    func testThePageFindsNoNameOfTheBrowsersStartScriptWithBlockingOn() throws {
+        let replaced = Set(try browserNames(extra: ["-settings.blockAds", "YES"]))
+        XCTAssertTrue(replaced.isSuperset(of: Self.videoShim), "the video shim did not run: \(replaced)")
+        XCTAssertEqual(
+            replaced.subtracting(Self.videoShim).subtracting(Self.listScriptlets), [],
+            "the page found replaced functions that are neither the shim's nor the lists' scriptlets'")
+    }
+
+    /// Opens `/browser-names`, checks that the page found no name, handler, value, style, symbol or
+    /// event of the browser's, and returns the functions it found replaced.
+    @MainActor
+    private func browserNames(extra: [String]) throws -> [String] {
         XCTAssertNotNil(reports("browser-names", reset: true), "No test server answers at \(server)")
-        launch(page: "/browser-names", extra: ["-settings.blockAds", "NO"])
+        launch(page: "/browser-names", extra: extra)
         let found = try XCTUnwrap(
             waitForReport("browser-names") { $0["kind"] == "names" }, "no report: \(reports("browser-names") ?? [])")
         XCTAssertEqual(found["names"], "[]", "the page found a name of the browser's on window: \(found)")
@@ -408,11 +434,17 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertEqual(found["cancelled"], "no", "something cancelled the page's target=_blank click: \(found)")
         XCTAssertEqual(found["plain"], "[]", "a script of the browser's left a value on window: \(found)")
         XCTAssertEqual(found["symbols"], "0", "a script of the browser's left a symbol on window: \(found)")
-        let replaced = try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
-        XCTAssertEqual(Set(replaced), Self.videoShim, "the page found other functions than the video shim's: \(found)")
         XCTAssertEqual(found["session"], "object", "the page has no media session to try: \(found)")
         XCTAssertEqual(found["events"], "[]", "the page heard the media session chain's events: \(found)")
+        return try JSONDecoder().decode([String].self, from: Data((found["replaced"] ?? "").utf8))
     }
+
+    /// What the block lists' generic scriptlets replace on every page (the privacy list's
+    /// `set-constant` rules), allowed with blocking on. A list that adds another adds it here.
+    private static let listScriptlets: Set<String> = [
+        "navigator.getBattery (get)", "navigator.getBattery (set)", "navigator.privateAttribution (get)",
+        "navigator.privateAttribution (set)",
+    ]
 
     /// The functions of WebKit's the video shim replaces in the page's world, and must: a page's own
     /// full-screen calls only reach the browser there, and a Play/Pause press only reaches the app

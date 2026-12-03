@@ -190,7 +190,7 @@ bridge.
   simulator on 2026-12-04: the 130 package tests of the changed suites
   passed, among them `MediaSessionChainScriptTests` (nothing the page's
   world sends is a press) and `PageWorldNamesTests`. `PageIsolationTests`
-  passed 17 of 18: `testAPreparedFrameLinksNothingAndFakesNoPress` (three
+  passed 17 of 18 in the whole class: `testAPreparedFrameLinksNothingAndFakesNoPress` (three
   loads, three channels, no toolbar), `testAPreparedFrameGetsNoLaunchNameOfAUserscript`
   (no part shared between two sites, `hook=0`, the script answered in the
   prepared frame), `testTwoSitesFindNoNameOfAPageWorldScript` and
@@ -199,9 +199,20 @@ bridge.
   shim's eight functions, `navigator.getBattery` and
   `navigator.privateAttribution`, which the privacy list's generic
   `set-constant` scriptlets replace; `webkit` was `undefined` and no name
-  was found. It passed on 2026-12-01 with the same lists, and why the
-  scriptlets reach it now is not known; it now runs with blocking off
-  (`13bfc182`), not yet rerun. `FocusTransitions`
+  was found. The scriptlets reach a page when the lists' advanced rules
+  engine is ready as the page starts (`AdvancedBlocker.scripts`, read at
+  the main frame's navigation, the same code on main and here). After an
+  install that takes the first launches: the lists are read and compiled
+  group by group. On 2026-12-01 the case ran with one other case right
+  after an install; in the whole class it ran after twelve, with the lists
+  compiled. Run again on 2026-12-04 with one other case after an install,
+  the app's log shows the groups still compiling and no advanced rules
+  looked up for the page, so no scriptlet went into it. So neither the names per navigation nor the chain changed where or
+  when scriptlets run; the case had a gap. It now runs with blocking off
+  and must find exactly the shim's eight, and
+  `testThePageFindsNoNameOfTheBrowsersStartScriptWithBlockingOn` keeps
+  blocking on, finds no name of the browser's, and allows the lists'
+  scriptlets' functions as listed. Both passed on 2026-12-04. `FocusTransitions`
   `testDoublePlayPauseKeepsThePagesOwnMediaHandlers` (the page's own
   handler ran, two presses raised the toolbar),
   `testDoublePlayPauseRaisesTheToolbarWhileMediaPlays`,
