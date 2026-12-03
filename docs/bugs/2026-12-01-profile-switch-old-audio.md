@@ -574,9 +574,9 @@ anything of the old page is still published after a switch or a lock.
 
 Runs on this branch (2026-12-03): the Debug build of the app and the UI
 tests for the simulator passed (build-for-testing), for the blocking
-version and again for the gated one. Not yet run: the three new
-`ClosedPagesTests`, `ProcessExitTests` and the changed
-`ProfileLeaveTests`; the Mac was overloaded and the runs wait for it. The
+version and again for the gated one; `ProcessExitTests` (3) and
+`ProfileLeaveTests` (5) passed. Not yet run: the three new
+`ClosedPagesTests`; the Mac was overloaded and the run waits for it. The
 measurements above were taken by hand on main's build, with the test
 server's `/shader-cache` and `/pdf/slow.pdf` pages and its Now Playing
 reader that the tests use.
