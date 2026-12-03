@@ -1,6 +1,6 @@
 # A refusal check in the phone e2e can pass on a busy Mac when it should fail
 
-Status: open
+Status: fixed (ae9efd10, 6f2024f0, 88817814)
 
 Found on 2026-11-21 while fixing
 [`e2e-load-rises-during-run`](2026-11-21-e2e-load-rises-during-run.md); no
@@ -150,3 +150,8 @@ WB-Pool-tv3:
   Each changed check passed on its own proof: "the TV logged the refusal",
   "answered dimmed", `B 1 #5 after #4`, "nothing before enrolled; the test
   phone got a state meanwhile".
+- **Then the full suites passed with main `3473edb5` merged**: `e2e` 105 of
+  105 and `e2e-secure` 214 of 214. The first full `e2e` had failed the
+  stray-PIN-key check, because the next switch's pad never came. It now
+  asks again when the TV answers "busy" (`88817814`); the run after
+  counted no busy answers.

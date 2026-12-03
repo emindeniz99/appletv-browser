@@ -1,6 +1,6 @@
 # The native player's watchdog test sometimes loses the page's reports
 
-Status: open
+Status: fixed (a7f5f5f9)
 
 `PlayerAndSignIn.testWatchdogStaysPausedUnderTheNativePlayer` failed three
 times in five runs on 2026-11-21 and 2026-11-22 (tvOS 27.2 simulator,

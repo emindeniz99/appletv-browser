@@ -2453,7 +2453,11 @@ Things that misled checks on 2026-11-07:
   launch reached tvOS first, the Home screen covered the new copy a second
   or two later (2026-11-14, [`bugs/2026-11-08-e2e-failed-under-load.md`](bugs/2026-11-08-e2e-failed-under-load.md)).
   The scripts relaunch through `scripts/sim/relaunch.mts`, which waits for
-  that Home screen request in the simulator's log before it launches. On the Apple TV,
+  that Home screen request in the simulator's log before it launches. It
+  counts only log entries written after the terminate: `log stream`'s
+  filter line quotes the request, and until 2026-12-04 that line ended
+  the wait at once, so the race came back
+  ([`2026-11-16-e2e-quick-agent-access-no-answer.md`](bugs/2026-11-16-e2e-quick-agent-access-no-answer.md)). On the Apple TV,
   `devicectl process launch --terminate-existing` over the app in front did
   the same (tvOS 27.2); the script terminates the running copy by pid first.
   When an agent-access request after the relaunch gets no answer, `e2e.mts`
