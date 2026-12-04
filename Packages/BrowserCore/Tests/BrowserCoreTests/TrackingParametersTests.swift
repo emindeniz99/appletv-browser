@@ -47,6 +47,15 @@ import Testing
                 == "https://example.com/a?b=1")
     }
 
+    /// The list before `7c30a16` had this redirection, but Reddit's `urlPattern` did not match the mail host, so the
+    /// tracker loaded first. A list update that drops the host again fails here.
+    @Test("A link in a Reddit email skips Reddit's click tracker and opens the linked page")
+    func redditMailRedirect() throws {
+        #expect(
+            try clean("https://click.redditmail.com/CL0/x?url=https%3A%2F%2Fexample.com%2Fpost%3Fid%3D7&lipi=1")
+                == "https://example.com/post?id=7")
+    }
+
     @Test("Sign-in and other excepted addresses are never touched")
     func exceptions() throws {
         let signIn = "https://accounts.google.com/o/oauth2/auth?client_id=1&utm_source=x"
