@@ -2,6 +2,9 @@
 
 Status: open
 
+Decided by the owner on 2026-12-04: not urgent, so the repository goes
+public with this open and recorded here, and the fix follows after.
+
 The native player (AVPlayer) gets a page's video address after one check:
 its scheme must be http or https (`PageVideo`, `MediaRequest`). What a
 playlist at that address lists is left to AVFoundation, which loads the
@@ -104,6 +107,40 @@ names ([`remote.md`](../remote.md), DNS rebinding).
 Recommendation: 4, after the repository goes public; 1 alone stops a
 playlist that lists `file:` addresses by accident but not a page that
 wants to. Runner-up: 1, if 4 costs too much on the TV.
+
+## The plan for the fix
+
+1. **Measure what is missing first**, in the simulator and then on the
+   TV: the `file:` subtitle playlist on tvOS (the test stops at the first
+   read today), an `http` address inside an `https` playlist (give the
+   test server a certificate the simulator trusts), the Secure cookie on
+   an `http` request to the same host, and which paths the player can
+   open on the TV at all (the app's container, `/System`, another app's).
+2. **Build 4** (a loader for every byte) behind a setting that is on by
+   default, so it can be turned off from Settings > Advanced if a site's
+   video breaks on the TV. Keep the request rules the player has today:
+   the Referer, the cookies for the stream's own host, the user agent,
+   `MediaRedirects`' redirect check on every hop, and the size and time
+   limits the app's own fetches already use.
+3. **Rewrite every playlist** the loader returns (master and media), as
+   in 1: variants, subtitles and I-frame playlists back through the
+   loader; keys, `#EXT-X-MAP` and segments as absolute http(s) addresses
+   through the loader too; every other scheme refused with a log line;
+   interstitials (`X-ASSET-URI`, `X-ASSET-LIST`) and content steering
+   dropped.
+4. **Tests:** lift the `XCTExpectFailure` in
+   `testPlaylistFileAddressesAreNotRead`; add cases for a disguised
+   playlist (an `.mp4` address answering a playlist), a `data:` key, a
+   302 to `file:`, and a progressive MP4 seeked to its middle.
+5. **On the TV**, before the setting's default stays on: seek forward
+   and back, a live stream for ten minutes, Picture in Picture, Match
+   Content's frame rate, subtitles from the stream, the source A/B film
+   site pages, YouTube's 360p stream, and the time to the first frame
+   against today's build. A new device checklist item.
+6. **Fix the class:** a lint or test that fails when code makes an
+   `AVURLAsset` from a page's address without the loader.
+
+Effort: M to L, about two days with the TV checks.
 
 ## Test
 
