@@ -146,6 +146,15 @@ element the bundle can make is `highlightNode`'s, used only with
    a notice would then stay on screen unless the EasyList Cookie List hides
    it, as it does NTV's. This changes what happens on sites answered today,
    so it is the owner's call; the update does not depend on it.
+   **Done 2026-12-04:** Answer Cookie Banners is now Off, Reject
+   (the default) or Reject or Dismiss. Reject passes the notice rules in
+   `disabledCmps`; Reject or Dismiss runs them as before.
+   `scripts/vendor/autoconsent_notices.py` writes their names from
+   `rules.json` into `CookieBannerNotices.swift` at each update, with a wider
+   count than `rules.py`'s: 168 rules (54 generic), the 148 above and 20
+   whose opt-out also waits for the notice to go or is one branch of the
+   opt-in, `cookie-disclaimer-close` (finding 3) among them
+   ([`2026-12-04-cookie-notice-rules.md`](../research/2026-12-04-cookie-notice-rules.md)).
 3. **Rules that click a button named "accept" in their opt-out** do it
    after unticking every category, where the button saves the selection
    ("untick, then save"); 17.2.0 has the same pattern. Of the rules whose
@@ -156,7 +165,7 @@ element the bundle can make is `highlightNode`'s, used only with
    `cookie-disclaimer-close` (new) clicks a banner's close button that
    carries the same `accept-cookie` class as its accept button, so on such
    a banner closing may store an acceptance. It belongs with finding 2 and
-   `disabledCmps` would stop it the same way.
+   `disabledCmps` would stop it the same way; it is on that list now.
 4. **Frame rules fell from 34 to 16**: the generated per-site frame rules
    were swept or merged into named rules. None hides (0 of 16), 5 have
    prehide selectors, as before. `CookieBannerRulesTests` asked for more
