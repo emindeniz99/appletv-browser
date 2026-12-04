@@ -1089,21 +1089,23 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   signed ones included, keep their IDs; the five citations of rewritten
   commits in the docs were updated. Well-known sites (YouTube, Netflix,
   BBC, …) stay.
-- **The public day is 2026-12-04, in the evening** (owner). Order: the
-  history rewrite on main as it is then (`rewrite-citations.sh`, kept
-  outside the repository; a pause of a few minutes, not a freeze); the old
-  repository renamed to `appletv-browser-old` and kept private, to delete a
-  day later (owner); a new empty private `appletv-browser`, only `main`
-  pushed; CI and the README checked; then public on the owner's word;
-  then secret scanning, push protection and private vulnerability
-  reporting, v0.1.0 and the update feed. The owner opens the app on the TV
-  after, since the rewrite leaves the code as it is. The repository's
-  description (owner, 2026-12-04): "A web browser for Apple TV, built on
-  WebKit. Smart focus for the Siri Remote, your phone as a remote, ad
-  blocking, and videos in the native player. Not in the App Store: build
-  and install it yourself." Topics: `tvos`, `apple-tv`, `tvos-app`,
-  `web-browser`, `webkit`, `wkwebview`, `swift`, `swiftui`, `siri-remote`,
-  `ad-blocker`, `content-blocker`, `userscripts`.
+- **Public since 2026-12-04, about 13:40**
+  (<https://github.com/emindeniz99/appletv-browser>). The history was
+  rewritten from main `6d713dc7` (`rewrite-citations.sh`, now with
+  `--date-order`, kept outside the repository): every check passed, 2,080
+  commits, 8 kept their IDs, 1,272 of 1,272 citations translated, so every
+  commit ID before that day changed. The old repository is
+  `appletv-browser-old`, private, to be deleted on the owner's word; the
+  old history is also kept as a bundle outside the repository. Only `main`
+  was pushed. Then: public; secret scanning, push protection, private
+  vulnerability reporting and Dependabot alerts on; merge commits only; the
+  Actions token read-only, allowed to open pull requests (release-please);
+  v0.1.0 released on `0ad0d4d9`; the update feed set (`4b31cc0`). The first
+  CI runs on GitHub failed on two differences from the maintainer's Mac (a
+  script test asked for simulators; the runner has no `timeout`), fixed in
+  `ba17ced` and `8b7e944`; CI is green since. Not done on the day: the
+  owner's look at the app on the TV, which runs the same code under its
+  old build label.
 - **Delete the GitHub repository and create it again** from the rewritten
   history, so GitHub keeps no copy of the old commits. Nothing is lost:
   there are no issues or pull requests (2026-11-08); the repository
@@ -1171,6 +1173,17 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   findings land before going public.
 
 ## After the repository goes public
+
+Open on 2026-12-04, after the flip:
+
+- **Dependabot's first pull request** (`jdx/mise-action` 5.2.7 to 5.3.0,
+  13 days old): 17 commits and about 1,800 changed lines of the bundled
+  `dist/index.js`. Held until it is read (AGENTS.md, Dependencies), with
+  the other dependency updates of the tracked-sources report.
+- **release-please's pull request for 0.1.1** waits for the playlist fix,
+  so that release carries it.
+- **The old repository** is deleted once the owner grants the CLI the
+  `delete_repo` scope.
 
 Proposed by the coordinator on 2026-11-16, for the owner to order:
 
