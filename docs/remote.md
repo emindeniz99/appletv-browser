@@ -660,13 +660,14 @@ app.js was 1.27 MB.
 **Dependencies** (`PhonePanel/package.json`, exact versions;
 `PhonePanel/bunfig.toml` refuses a release younger than seven days and
 runs no install scripts): react and react-dom 19.3.1,
-react-aria-components 1.22.1, lucide-react 1.66.0, and the types
-@types/react and @types/react-dom 19.3.0. With their dependencies, 20
+react-aria-components 1.22.1, lucide-react 1.82.0, and the types
+@types/react 19.3.3 and @types/react-dom 19.3.0. With their dependencies, 20
 packages. Read before they came in (2026-11-08): no install scripts, no
 network, `eval` or storage access in any of them; react, react-dom and
 lucide-react carry npm provenance pointing at their release tags, and
 react-aria-components' published sourcemaps match its release tag file
-for file. Licences in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+for file. lucide-react 1.82.0 and @types/react 19.3.3 were read as diffs
+from the versions before them (2026-12-04). Licences in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Protocol
 
