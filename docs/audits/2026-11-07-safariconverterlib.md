@@ -10,7 +10,7 @@ hangs that a filter list from the internet could trigger.
 | --- | --- | --- | --- | --- |
 | [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib), targets `ContentBlockerConverter` and `FilterEngine`, the `GenerateVersion` plugin and `Package.swift` | `1cfdcaf` (v4.3.1) | GPL-3.0 | 5,582 + 2,982 + 111 + 78 | Pass, with three crashes that we filter out before they reach it (below) |
 | SafariConverterLib, the whole diff from v4.3.1 to v4.3.2 ([below](#v432-2026-11-21)) | `175c4b8` (v4.3.2) | GPL-3.0 | 9 files, +502 −4 | Pass; closes the CSS loads GHSA-m8p4-xghg-8g4c names |
-| [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | `30a462b` (3.0.0) | MIT | 386 | Pass with notes |
+| [gumob/PunycodeSwift](https://github.com/futamura/PunycodeSwift) | `30a462b` (3.0.0) | MIT | 386 | Pass with notes |
 | [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | `c370fb7` (v1.1.193) | MIT; its data is from the Public Suffix List, MPL-2.0 | 892 | Pass |
 | [@adguard/scriptlets](https://www.npmjs.com/package/@adguard/scriptlets) `dist/scriptlets.corelibs.json` | 2.5.1 | GPL-3.0 | read for network and `eval` use | Pass, one scriptlet left out |
 | [@adguard/extended-css](https://www.npmjs.com/package/@adguard/extended-css) `dist/extended-css.min.js` | 2.3.0 | GPL-3.0 | read for network and `eval` use | Pass |
