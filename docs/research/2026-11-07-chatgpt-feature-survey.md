@@ -146,7 +146,7 @@ never88gone/HSBTVBrowser (Tanghulu; closed-source application with public docs;
 
 | Repository | LICENSE file in checked default-branch tree | Exact licensing conclusion | Direct code-reuse posture |
 | --- | --- | --- | --- |
-| [Webby](https://github.com/jleybourne/Webby/blob/main/LICENSE) | YES | Standard MIT, copyright Jayden Leybourne (2026). LICENSE text grants use/modify/distribute with retention of copyright and license notice | **Best base license** among actual general-purpose browser projects examined; still audit any third-party code/assets inside it |
+| [Webby](https://github.com/soitswxlfee/Webby/blob/main/LICENSE) | YES | Standard MIT, copyright Jayden Leybourne (2026). LICENSE text grants use/modify/distribute with retention of copyright and license notice | **Best base license** among actual general-purpose browser projects examined; still audit any third-party code/assets inside it |
 | [Original tvOSBrowser](https://github.com/steventroughtonsmith/tvOSBrowser) | NO | No explicit general software license located | Do not assume copy/redistribution rights |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | NO | No explicit general software license located; inherits unlicensed ancestry | Treat as technical reference, not unrestricted source |
 | [Nebula](https://github.com/alan-maldonado/appletv-nebula-browser) | NO | README says "free and open source" but does not establish a standard reuse grant; older source lineage may carry separate rights | Permission / author clarification before code copying or derivative port |
@@ -318,7 +318,7 @@ This section deliberately differentiates source-code review from a README/app-li
 
 | Candidate / URL | Category | Relationship | Status **in this research** | Significant novelty | Follow-up |
 | --- | --- | --- | --- | --- | --- |
-| [jleybourne/Webby](https://github.com/jleybourne/Webby) | Legacy UIWebView-based browser upstream; modern WKWebView only in our rewrite | Our base | **C1/C2:** our imported architecture/history and current upstream product docs; not every upstream commit audited | General browsing UX, profiles, bookmarks, reader, Top Shelf | Review upstream diff after last merge |
+| [jleybourne/Webby](https://github.com/soitswxlfee/Webby) | Legacy UIWebView-based browser upstream; modern WKWebView only in our rewrite | Our base | **C1/C2:** our imported architecture/history and current upstream product docs; not every upstream commit audited | General browsing UX, profiles, bookmarks, reader, Top Shelf | Review upstream diff after last merge |
 | [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | Private WKWebView browser | Independent code lineage from jvanakker | **C1/C2:** selected architectural paths and README, NOT all 400+ repository files | Nebula Remote, video UX, themes | Deep review Remote server and security model |
 | [eugenezimin/AppleTVBrowser](https://github.com/eugenezimin/AppleTVBrowser) | Private WKWebView browser | tvOSBrowser fork lineage | **C1/C2:** content blocker, rule-generation script, selected video coordinator and README; NOT exhaustive code audit | 100k+ curated content rules, video source selection | Highest-priority comparative code study |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | Private WKWebView browser | Fork of original Steven sample | **C2 + selected lineage inspection**; no comprehensive independent audit | Liquid Glass, experimental video and tabs | Compare newest commits only |
@@ -395,7 +395,7 @@ These timestamps were fetched from repository metadata on 2026-11-07 and should 
 
 **Do not bring back:** obsolete `UIWebView`, global private browsing settings, blocking synchronous run-loop mechanisms, or unreviewed telemetry/suggestion defaults.
 
-References: https://github.com/jleybourne/Webby ; https://leybourne.au/webby/ .
+References: https://github.com/soitswxlfee/Webby ; https://leybourne.au/webby/ .
 
 ### 4.2 Nebula Browser
 
@@ -1159,8 +1159,8 @@ Sources below are canonical URLs, intended to work outside this conversation. Re
 
 ### Native-browser competitors
 
-- https://github.com/jleybourne/Webby
-- https://github.com/jleybourne/Webby/blob/main/LICENSE
+- https://github.com/soitswxlfee/Webby
+- https://github.com/soitswxlfee/Webby/blob/main/LICENSE
 - https://leybourne.au/webby/
 - https://github.com/alan-maldonado/appletv-nebula-browser
 - https://github.com/jacknjill1689/appletv-nebula-browser
