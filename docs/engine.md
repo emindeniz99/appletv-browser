@@ -5765,8 +5765,8 @@ its handler. The app plays the part of autoconsent's background worker:
   picked from `compact-rules.json` as autoconsent's `filterCompactRules`
   does (`CookieBannerRules` in BrowserCore): a main frame gets every
   generic rule plus the site rules whose pattern matches its address, a
-  subframe the frame rules that match. The 470 KB set is read and its
-  about 900 patterns compiled once, off the main thread, at launch. With
+  subframe the frame rules that match. The 600 KB set is read and its
+  about 870 patterns compiled once, off the main thread, at launch. With
   the setting or the site off there is no answer, and autoconsent does
   nothing.
 - The settings opt out on their own (`autoAction: optOut`), hide what
@@ -5796,7 +5796,7 @@ its handler. The app plays the part of autoconsent's background worker:
   subframe's answer), because a sheet bound to the web view reaches the top
   document or every frame, never one subframe. The main frame's rules hide
   the containers of the consent frames they know (Sourcepoint's, TrustArc's);
-  5 of the 34 frame rules have prehide selectors of their own, and those
+  5 of the 16 frame rules have prehide selectors of their own, and those
   banners can show until they are answered. Without user style sheets (or
   with `-WBTestNoUserStyleSheets`) there is no prehide, rather than a style
   element.
@@ -5815,7 +5815,7 @@ its handler. The app plays the part of autoconsent's background worker:
   all out. WebKit keeps them in a page of the same site in the back-forward
   cache and takes them out of one of another site, so the content script
   keeps what it sent and sends it again on `pageshow` with `persisted`. No
-  frame rule has a `hide` or `stylesheet` step (0 of 34,
+  frame rule has a `hide` or `stylesheet` step (0 of 16,
   `CookieBannerRulesTests`), and such a message from a subframe is dropped,
   as the sheet would land in the top document.
 - `optOutResult` (failed) and `autoconsentDone` go to the diagnostics log:

@@ -11,7 +11,7 @@
 //
 //  - `CookieBannerRules` picks the rules a frame needs from the compact rule set, as
 //    autoconsent's own `filterCompactRules` does (lib/encoding.ts), so a frame never gets the
-//    whole 470 KB set.
+//    whole 600 KB set.
 //  - `CookieBannerMessage` reads what the script posts, and builds the replies.
 //  - `CookieBannerSheets` keeps the sheets that hide a pop-up, until it is answered or for the
 //    page's life, and says when they come out.
