@@ -5,28 +5,28 @@
     "avifenc": "Version: 1.4.2 (dav1d [dec]:1.5.4, aom [enc/dec]:3.15.3)",
     "ssimulacra2": "cjxl v0.13.0 0.13.0 [_NEON_BF16_,NEON] {AppleClang 21.0.0.21000401}"
   },
-  "totalBytes": 472806,
+  "totalBytes": 464314,
   "images": [
     {
       "file": "ad-blocking-dark.avif",
       "format": "avif",
-      "quality": 54,
-      "score": 85.81,
-      "bytes": 23292
+      "quality": 55,
+      "score": 85.79,
+      "bytes": 21223
     },
     {
       "file": "ad-blocking-light.avif",
       "format": "avif",
       "quality": 67,
-      "score": 85.23,
-      "bytes": 32748
+      "score": 85.34,
+      "bytes": 31651
     },
     {
       "file": "all-tabs-dark.avif",
       "format": "avif",
       "quality": 55,
-      "score": 85.4,
-      "bytes": 21018
+      "score": 85.43,
+      "bytes": 19568
     },
     {
       "file": "all-tabs-light.avif",
@@ -52,16 +52,16 @@
     {
       "file": "phone-remote-dark.avif",
       "format": "avif",
-      "quality": 63,
-      "score": 85.81,
-      "bytes": 29004
+      "quality": 60,
+      "score": 85.39,
+      "bytes": 29284
     },
     {
       "file": "phone-remote-light.avif",
       "format": "avif",
       "quality": 60,
-      "score": 85.25,
-      "bytes": 27409
+      "score": 85.04,
+      "bytes": 29069
     },
     {
       "file": "pin-dark.avif",
@@ -80,16 +80,16 @@
     {
       "file": "player-dark.avif",
       "format": "avif",
-      "quality": 74,
-      "score": 85.09,
-      "bytes": 19241
+      "quality": 69,
+      "score": 85.14,
+      "bytes": 15896
     },
     {
       "file": "player-light.avif",
       "format": "avif",
-      "quality": 73,
-      "score": 85.11,
-      "bytes": 18552
+      "quality": 70,
+      "score": 85.16,
+      "bytes": 16327
     },
     {
       "file": "pointer-dark.avif",
@@ -179,8 +179,8 @@
       "file": "toolbar-sidebar-dark.avif",
       "format": "avif",
       "quality": 62,
-      "score": 85.48,
-      "bytes": 20438
+      "score": 85.28,
+      "bytes": 20192
     },
     {
       "file": "toolbar-sidebar-light.avif",
