@@ -21,6 +21,23 @@ name=$2
 reason=$3
 ttl=$4
 shift 5
+# A command that starts with `timeout <seconds>`, the tasks' guard against a hung test host, runs on
+# a machine without coreutils' timeout too: through gtimeout where Homebrew installed it under that
+# name, else without the limit, said on stderr. GitHub's macOS runner has neither (2026-12-04, the
+# first CI run), and the job's own time limit then stands in for it.
+if [ "$1" = timeout ] && [ $# -ge 3 ] && ! command -v timeout >/dev/null 2>&1; then
+    case $2 in
+    [0-9]*)
+        if command -v gtimeout >/dev/null 2>&1; then
+            shift
+            set -- gtimeout "$@"
+        else
+            echo "lock.sh: no timeout command: running without the $2 s limit" >&2
+            shift 2
+        fi
+        ;;
+    esac
+fi
 if command -v devlock >/dev/null 2>&1; then
     exec devlock run "$name" "$reason" "$ttl" -- "$@"
 fi
