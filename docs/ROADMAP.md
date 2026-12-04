@@ -127,29 +127,59 @@ Merged, each through the gate:
 - **Two more rounds of names** (`d2f4d6b`, `8d19785`): Later, Parked by the
   owner.
 
-Handed back, waiting for a last run and the gate:
+- **The words matched on pages, in all twelve languages** (`8390168`,
+  [`research/2026-12-03-page-words-per-language.md`](research/2026-12-03-page-words-per-language.md)):
+  a site's skip offers, play labels, the spoken dot, Safari's Favorites
+  folder and the privacy words, one file per language, each word from a
+  source that can be cited and credited in the notices file. The lint
+  fails on a language without its file. No native speaker has read them.
+- **A prepared frame reads nothing that links sites** (`c5753d5`, the
+  review's first medium finding,
+  [`prepared-frame-reads-launch-names`](bugs/2026-12-03-prepared-frame-reads-launch-names.md)):
+  page-world names are made per main-frame navigation, the browser's own
+  world keeps WebKit's play and pause handlers, and no message from the
+  page's world counts as a press. Its sweep closed a second hole, a
+  userscript wrapper reachable through `caller`. `lint:page-world` keeps a
+  registry of page-world scripts. Device checklist 26.
+- **The loader opens a session only when the TV proves the key**
+  (`d8b9f69`, the second medium finding and the lock-out links,
+  [`loader-trusts-unproven-tv`](bugs/2026-12-03-loader-trusts-unproven-tv.md)):
+  the TV's hello carries an HMAC over the challenge and a nonce of the
+  phone's; before it the loader reads three message types and nothing
+  else; a paired phone never enrols again. A fake TV now runs in the
+  tests. Left: a fake TV's refusal can make a phone whose hashes came only
+  from a link forget its pairing, at the cost of one scan.
+- **A profile switch ends WebKit's processes and removes the shader
+  cache** (`3473edb`,
+  [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md)):
+  of what that bug left open only the GPU shader cache was real. The next
+  profile shows at once and its first page waits, 5 s at most (50 to 67 ms
+  measured). A lock ends nothing, on purpose. Device checklist 80.
+- **The review's four low findings** (`ceb61b0`): a page's requests are
+  decided for the page on screen, not the one still loading (the rule
+  guard, pop-ups, autoplay, the players; `lint:pending-page`); site CSS
+  that loads an address is refused on the TV and from the phone; the
+  converter's update script takes only plain tags and versions; the
+  launch-flag lint reads the packages. Its sweep left one open bug,
+  [`pending-load-reaches-old-page`](bugs/2026-12-04-pending-load-reaches-old-page.md),
+  and four questions about site CSS for the owner (in
+  [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md)).
+- **The three test bugs** (`392a3d6`): the watchdog test judges the page's
+  own reports (WebKit suspends a hidden page), refusals are proved by an
+  answer or a barrier with `lint:refusals`, and the relaunch helper really
+  waits for the Home request (it had matched the log stream's first line
+  since 2026-11-14, the cause of the agent-access silence). Open: a PIN
+  sheet check in e2e-secure that fails at random
+  ([`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md)).
 
-- `feat/l10n-page-words`: the words the app matches on pages and in
-  dictated text (a site's skip offers, "dot", the favourites folder's name)
-  for all twelve languages, each phrase from a source that can be cited.
-- `fix/prepared-frame-channel`: the review's first medium finding. Page-world
-  names are made per main-frame navigation, and no message from the page's
-  world counts as a press. Its sweep found a second hole, a userscript
-  wrapper reachable through `caller`, fixed in the same branch.
-- `fix/profile-switch-leftovers`: of what
-  [`profile-switch-old-audio`](bugs/2026-12-01-profile-switch-old-audio.md)
-  left open, only WebKit's GPU shader cache was real. A switch now ends
-  WebKit's processes and removes it; the next profile shows at once and its
-  first page waits, 5 s at most.
-- `fix/test-flakes`: the three open bugs in the tests (Next 1). The
-  watchdog test's cause is found (WebKit suspends the hidden page), the
-  refusal checks rest on an answer or a barrier, with `lint:refusals`. None
-  of it has run against the app yet.
-
-Running: `fix/loader-unproven-tv`, the loader's two findings from the
-review. Not started: the review's other four lows.
-
-After they merge: `mise run full-check` on main.
+The full check on main `392a3d6` (2026-12-04): lint, the package tests,
+the distribution build, `e2e` and `e2e-secure` passed, and 29 of 30 UI test
+classes. `FocusTransitions` failed one case of 69,
+`testTypedCodeAsksTheTV`: the test still looked for "wants to use this
+browser" after the clean-up of 2026-12-02 changed the sentence to "wants to
+control this browser". The app was right and the test was stale; the gate
+compiles the UI tests and does not run them, so only the full check could
+see it. Fixed in the test.
 
 Merged on 2026-12-01 and 2026-12-02, each through the gate:
 
@@ -1086,20 +1116,12 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   Browser" (owner), so no rename; the review's findings (below), the
   README's icon and text checked once more, and a last full check.
 - **The review of 2026-12-03's findings**
-  ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)).
-  Before going public:
-  [`prepared-frame-reads-launch-names`](bugs/2026-12-03-prepared-frame-reads-launch-names.md)
-  (medium, any page can do it today: a value that links sites, private
-  tabs and profiles until the app restarts, and a Play/Pause press a page
-  can fake). Before the public loader is turned on:
-  [`loader-trusts-unproven-tv`](bugs/2026-12-03-loader-trusts-unproven-tv.md)
-  (medium) and
-  [`loader-link-locks-out-phone`](bugs/2026-12-03-loader-link-locks-out-phone.md).
-  Low, to fix in one branch:
-  [`rule-guard-names-pending-site`](bugs/2026-12-03-rule-guard-names-pending-site.md),
-  [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md),
-  [`converter-update-writes-upstream-text`](bugs/2026-12-03-converter-update-writes-upstream-text.md),
-  [`launch-flag-lint-skips-packages`](bugs/2026-12-03-launch-flag-lint-skips-packages.md).
+  ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)):
+  all seven fixed on 2026-12-04 (`c5753d5`, `d8b9f69`, `ceb61b0`; In
+  progress has each). Left from them: the open bug their sweep found,
+  [`pending-load-reaches-old-page`](bugs/2026-12-04-pending-load-reaches-old-page.md)
+  (while a load waits, the old page's new requests get the block lists and
+  per-site choices of the site being loaded), to fix before going public.
   The review ran no test in the simulator and did not cover the Apple TV,
   the extension runtime or most of the focus code; its last section says
   what else.
