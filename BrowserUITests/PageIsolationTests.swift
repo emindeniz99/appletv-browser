@@ -331,7 +331,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
             "127.0.0.1#$#.wb-adv-comment /* { display: none !important; }",
             "127.0.0.1#$#.wb-adv-ok3 { display: none !important; }",
             "127.0.0.1#$#.wb-adv-ok4 { display: none !important; }",
-        ].flatMap { ["-WBTestAdvancedRules", $0] } + ["-settings.answerCookieBanners", "NO"]
+        ].flatMap { ["-WBTestAdvancedRules", $0] } + ["-settings.cookieBanners", "off"]
 
     /// How long the `/advanced-css` tests wait for a report: the page first waits for the engine,
     /// which a launch with test rules builds (4 to 30 s in the simulator on 2026-11-21).
@@ -623,7 +623,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
         XCTAssertNotNil(reports("find-watch", reset: true), "No test server answers at \(server)")
         // Answer Cookie Banners stays on: its prehide was a style element in every page until
         // docs/bugs/2026-11-21-cookie-answerer-prehide-visible.md, and must stay out of this one too.
-        let app = launch(page: "/find-watch", extra: ["-settings.answerCookieBanners", "YES"])
+        let app = launch(page: "/find-watch", extra: ["-settings.cookieBanners", "reject"])
         XCTAssertTrue(ToolbarPath.waitForTitle(app, containing: "Find watch"), "the page did not open")
         XCTAssertNotNil(waitForReport("find-watch") { $0["kind"] == "armed" }, "the page never started watching")
         // What the browser does to every page in its first seconds is not Find's: it is the baseline.
@@ -690,9 +690,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
     /// saw are the ones it sees with the setting off.
     @MainActor
     func testThePageCannotSeeTheCookieBannerPrehide() throws {
-        let off = try cookiePrehideReports(extra: ["-settings.answerCookieBanners", "NO"])
+        let off = try cookiePrehideReports(extra: ["-settings.cookieBanners", "off"])
         XCTAssertNil(off.first { $0["step"] == "clicked" }, "the banner was answered with the setting off: \(off)")
-        let all = try cookiePrehideReports(extra: ["-settings.answerCookieBanners", "YES"])
+        let all = try cookiePrehideReports(extra: ["-settings.cookieBanners", "reject"])
         let clicked = try XCTUnwrap(all.first { $0["step"] == "clicked" }, "the banner was not answered: \(all)")
         XCTAssertEqual(clicked["choice"], "reject", "\(clicked)")
         // Hidden until it was answered…
@@ -716,9 +716,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
     @MainActor
     func testThePageCannotSeeHowACookieBannerIsHidden() throws {
         let page = "/cookie-prehide?kind=cosmetic"
-        let off = try cookiePrehideReports(page: page, extra: ["-settings.answerCookieBanners", "NO"])
+        let off = try cookiePrehideReports(page: page, extra: ["-settings.cookieBanners", "off"])
         XCTAssertNil(off.first { $0["step"] == "cosmetic" }, "the banner was hidden with the setting off: \(off)")
-        let all = try cookiePrehideReports(page: page, extra: ["-settings.answerCookieBanners", "YES"])
+        let all = try cookiePrehideReports(page: page, extra: ["-settings.cookieBanners", "reject"])
         XCTAssertNotNil(all.first { $0["step"] == "cosmetic" }, "the banner was not hidden: \(all)")
         XCTAssertEqual(Self.styleTraces(all), Self.styleTraces(off), "the page saw how its banner was hidden")
         XCTAssertEqual(Self.answererTraces(all), [], "the page found the answerer's own style")
@@ -735,7 +735,7 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let other = "http://localhost\(url.port.map { ":\($0)" } ?? "")/cookie-prehide?kind=none&back=1"
         launch(
             page: "/cookie-prehide?kind=cosmetic&go=" + Self.queryValue(other),
-            extra: ["-settings.blockAds", "NO", "-settings.answerCookieBanners", "YES"])
+            extra: ["-settings.blockAds", "NO", "-settings.cookieBanners", "reject"])
         let restored = waitForReport("cookie-prehide", timeout: 60) { $0["step"] == "restored" }
         let all = reports("cookie-prehide") ?? []
         print("cookie-prehide back: \(all)")
@@ -750,8 +750,8 @@ nonisolated final class PageIsolationTests: XCTestCase {
     @MainActor
     func testWithoutUserStyleSheetsTheCookieBannerPrehideStaysOutOfThePage() throws {
         let noSheets = ["-WBTestNoUserStyleSheets", "YES"]
-        let off = try cookiePrehideReports(extra: noSheets + ["-settings.answerCookieBanners", "NO"])
-        let all = try cookiePrehideReports(extra: noSheets + ["-settings.answerCookieBanners", "YES"])
+        let off = try cookiePrehideReports(extra: noSheets + ["-settings.cookieBanners", "off"])
+        let all = try cookiePrehideReports(extra: noSheets + ["-settings.cookieBanners", "reject"])
         let clicked = try XCTUnwrap(all.first { $0["step"] == "clicked" }, "the banner was not answered: \(all)")
         XCTAssertEqual(clicked["choice"], "reject", "\(clicked)")
         XCTAssertEqual(clicked["banner"], "1", "the banner was hidden without user style sheets: \(clicked)")

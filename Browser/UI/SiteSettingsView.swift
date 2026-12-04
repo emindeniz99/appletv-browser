@@ -422,7 +422,7 @@ struct SiteSettingsForm: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if !showPrivacy {
                         Text("Cookie banners, tracking parameters, JavaScript, Strict Security and Referrer.")
-                    } else if !settings.answerCookieBanners {
+                    } else if !settings.cookieBanners.answers {
                         Text("Answer Cookie Banners is off in Settings.")
                     }
                 }

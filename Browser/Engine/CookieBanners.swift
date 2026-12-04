@@ -10,7 +10,8 @@
 //  for that frame, runs a rule's snippet in the page's own world when one asks, hides a pop-up
 //  until it is answered, or for the page's life where it can only be hidden, with user style
 //  sheets the page cannot see (`CookieBannerSheets`), and logs what was done. A site the user switched off, or the setting off, gets no answer to
-//  `init`, and autoconsent then does nothing. Nothing here sends anything over the network.
+//  `init`, and autoconsent then does nothing. Under Reject the answer disables the rules that would
+//  press a notice's only button (`CookieBannerMode`). Nothing here sends anything over the network.
 //
 
 import BrowserCore
@@ -90,9 +91,9 @@ enum CookieBanners {
         PrivateSession.choices.isOff(.cookieBanners, for: url, saved: offSites, isPrivate: isPrivate)
     }
 
-    /// Whether banners on the page at `url` are answered: the setting is on and the site is not off.
+    /// Whether banners on the page at `url` are answered: the setting is not Off and the site is not off.
     static func answers(on url: URL?, isPrivate: Bool) -> Bool {
-        BrowserSettings.shared.answerCookieBanners && !isOff(for: url, isPrivate: isPrivate)
+        BrowserSettings.shared.cookieBanners.answers && !isOff(for: url, isPrivate: isPrivate)
     }
 
     /// A normal tab's choice is written to UserDefaults; a private tab's stays in memory.
@@ -120,11 +121,12 @@ enum CookieBanners {
         case .initialize(let url):
             guard answers(on: page, isPrivate: webView.isPrivate) else { return }
             let isMainFrame = frame.isMainFrame
+            let mode = BrowserSettings.shared.cookieBanners
             Task {
                 guard let rules = await rules.value else { return }
                 let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
                 _ = await webView.evaluateIsolated(
-                    CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame), in: frame)
+                    CookieBannerMessage.initResponse(rulesJSON: json, isMainFrame: isMainFrame, mode: mode), in: frame)
             }
         case .prehide(let css):
             guard isTopDocument(frame, of: webView) else { return }

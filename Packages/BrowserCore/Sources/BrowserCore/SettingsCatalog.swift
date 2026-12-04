@@ -41,7 +41,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     case minimumFontSize, textSize, boldText, hideStickyBars, readAloudSpeed
     case userAgent, darkPages, popups, pageMargins, defaultZoom, fitNarrowPages, fullScreenPlayer, videoStart
     case rememberSubtitleLanguage, rememberAudioLanguage, rememberSpeed
-    case clickThroughLayers, blockRedirects, answerCookieBanners
+    case clickThroughLayers, blockRedirects, cookieBanners
     case restoreTabs, tabSwitchMedia
     case blockAds
     case cursorSpeed, scrollSpeed, arrowButtons, pointerMode, edgeScrolling, snapToLinks, pageHover
@@ -56,7 +56,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .homePage: .text
         case .minimumFontSize, .textSize, .defaultZoom, .readAloudSpeed: .number
         case .searchEngine, .accentTheme, .topShelf, .userAgent, .darkPages, .restoreTabs, .pageMargins,
-            .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed,
+            .tabSwitchMedia, .fullScreenPlayer, .videoStart, .rememberSpeed, .cookieBanners,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .pointerMode:
             .choice
         default: .toggle
@@ -68,7 +68,7 @@ public enum SettingID: String, Sendable, CaseIterable {
         case .searchEngine, .searchSuggestions, .homePage: .search
         case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars, .readAloudSpeed: .reading
-        case .userAgent, .answerCookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
+        case .userAgent, .cookieBanners, .darkPages, .popups, .pageMargins, .defaultZoom, .fitNarrowPages,
             .fullScreenPlayer, .videoStart, .rememberSubtitleLanguage, .rememberAudioLanguage, .rememberSpeed,
             .clickThroughLayers, .blockRedirects:
             .general

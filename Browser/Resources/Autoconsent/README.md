@@ -79,9 +79,14 @@ is missing or anything else calls `getStyleElement`.
   reads as a rejection, never "accept" (the library's `tier1` and `tier2` modes
   would).
 - Some rules answer a notice that offers no choice with its only button
-  (close, OK, sometimes labelled accept): their opt-out is their opt-in. 74
-  rules in 17.2.0, 148 in 18.13.0 (the audit lists how to count them). The
-  app does not filter them out yet.
+  (close, OK, sometimes labelled accept): what their opt-out clicks, their
+  opt-in clicks too. 86 rules in 17.2.0, 168 in 18.13.0 (54 generic).
+  Answer Cookie Banners' Reject, the default, disables them through the
+  `disabledCmps` of the `init` answer; Reject or Dismiss runs them. Their
+  names are in `Packages/BrowserCore/Sources/BrowserCore/CookieBannerNotices.swift`,
+  written by `scripts/vendor/autoconsent_notices.py` from `rules/rules.json`,
+  which the app does not ship
+  ([`engine.md`](../../../docs/engine.md#cookie-banners)).
 
 These notes and the licence are left out of the app bundle (membership
 exceptions in the project).
@@ -110,7 +115,11 @@ and parse the generic rules' prehide selectors in WebKit with
 `package/rules/compact-rules.json` and `package/LICENSE` here, make the
 local change again in the places the table names (and check that nothing
 else in the new bundle calls `getStyleElement` or adds a style element to
-the page), run the BrowserCore tests (`CookieBannerRulesTests` reads this
+the page), write the notice rules' names with
+`python3 -I scripts/vendor/autoconsent_notices.py <new>/package` (it refuses
+a package whose compact set is not the one copied here, and
+`CookieBannerNoticesTests` fails until it has run), read the names it adds,
+run the BrowserCore tests (`CookieBannerRulesTests` reads this
 rule set, `CookieBannerMessageTests` this bundle) and the four cookie tests
-of `PageIsolationTests`, write the audit to `docs/audits/`, and update this
+of `PageIsolationTests` and `CookieBannerTests`, write the audit to `docs/audits/`, and update this
 table and `docs/SOURCES.md`.
