@@ -1190,6 +1190,15 @@ Open:
 
 - **uv 0.13.6 to 0.13.12** on 2026-12-08, when 0.13.12 passes the
   seven-day wait (GHSA-vjvj-3m3f-fgmm, low, is fixed in 0.13.11).
+- **Also updated on 2026-12-04:** AdGuard Extra 1.1.41
+  ([audit](audits/2026-12-04-adguard-extra-1.1.41.md)), mise 2026.11.14 in
+  CI, the phone panel on lucide-react 1.82.0, the scripts' types. Held:
+  PunycodeSwift stays on 3.0.0, because swift-psl pins it there
+  ([audit](audits/2026-12-04-punycodeswift-5.0.0.md)); the Python
+  packages of the TV scripts (pyatv and ten more, two of them major
+  versions) need a task with the TV.
+- **A flake to look at:**
+  [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
 - **Notice-only cookie rules** (the autoconsent audit, finding 2): 148
   rules in 18.13.0 click a notice's only button, against the app's rule
   that it never clicks accept or an acknowledge-only button. Turning them
