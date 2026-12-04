@@ -1,6 +1,6 @@
 # Choices of a load the page started still reach the page on screen
 
-Status: open
+Status: fixed (3181e0d9)
 
 Found on 2026-12-04 by the sweep that came with the fix of
 [`rule-guard-names-pending-site`](2026-12-03-rule-guard-names-pending-site.md),
