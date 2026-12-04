@@ -1174,14 +1174,26 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
 
 ## After the repository goes public
 
-Open on 2026-12-04, after the flip:
+Done on 2026-12-04, after the flip: the playlist fix (`531c85c`,
+[`playlist-file-addresses`](bugs/2026-12-04-playlist-file-addresses.md),
+Settings > Advanced > Check Video Streams; device checklist 83), and the
+dependency updates, each audited first: AdGuard Scriptlets 2.6.0
+([audit](audits/2026-12-04-scriptlets-2.6.0.md)), autoconsent 18.13.0
+([audit](audits/2026-12-04-autoconsent-18.13.0.md); its new prehide
+selector broke the whole prehide in WebKit, fixed with `:is()`),
+`jdx/mise-action` 5.3.0 ([audit](audits/2026-12-04-mise-action-5.3.0.md),
+Dependabot's first pull request), Bun 1.4.5, swift-psl 1.1.209 and the
+ClearURLs rules. Released as v0.1.1 (`c54c340`) and installed on the TV the
+same day.
 
-- **Dependabot's first pull request** (`jdx/mise-action` 5.2.7 to 5.3.0,
-  13 days old): 17 commits and about 1,800 changed lines of the bundled
-  `dist/index.js`. Held until it is read (AGENTS.md, Dependencies), with
-  the other dependency updates of the tracked-sources report.
-- **release-please's pull request for 0.1.1** waits for the playlist fix,
-  so that release carries it.
+Open:
+
+- **uv 0.13.6 to 0.13.12** on 2026-12-08, when 0.13.12 passes the
+  seven-day wait (GHSA-vjvj-3m3f-fgmm, low, is fixed in 0.13.11).
+- **Notice-only cookie rules** (the autoconsent audit, finding 2): 148
+  rules in 18.13.0 click a notice's only button, against the app's rule
+  that it never clicks accept or an acknowledge-only button. Turning them
+  off (`disabledCmps`, generated at each update) waits for the owner.
 - **The old repository** is deleted once the owner grants the CLI the
   `delete_repo` scope.
 
