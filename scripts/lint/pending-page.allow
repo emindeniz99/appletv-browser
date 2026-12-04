@@ -54,15 +54,22 @@ Browser/Browser/BrowserTab.swift | failure = .stopped(address: webView.url ?? ur
 
 Browser/Browser/BrowserTab.swift | CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url) | whether Answer Cookie Banners answers a frame's banner; a hiding message is taken only from a main frame whose own origin is the host of the load waiting (CookieBanners.isTopDocument)
 
-# --- Left, with a bug: docs/bugs/2026-12-04-pending-load-reaches-old-page.md. At the old page's
-# --- load end, a load it started may already be decided, and that site's zoom, Dark Pages and
-# --- Reader Automatically reach the old page until the new one commits. Looks only.
+# --- The end of a page's load (webViewDidFinishLoad). Measured on 2026-12-04
+# --- (docs/research/2026-12-04-pending-load-blocking-probe, `early`): when a page starts the next
+# --- load before its own has finished, WebKit reports no finish for it at all; when its load
+# --- finishes first, the finish comes before the next load is decided, and `syncFromEngine` has
+# --- just set `url` to WebKit's, which is still this page until the next load's provisional start.
 
-Browser/Browser/BrowserTab.swift | siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate), | fit after load: left, looks only (the bug above)
-Browser/Browser/BrowserTab.swift | siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate), | Reader Automatically after load: left, looks only (the bug above)
-Browser/Browser/BrowserTab.swift | zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate)) | load end: left, looks only (the bug above)
-Browser/Browser/BrowserTab.swift | if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) } | load end: left, looks only (the bug above)
-Browser/Browser/BrowserTab.swift | if !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) { fitAfterLoad(in: webView) } | load end: left, looks only (the bug above)
+Browser/Browser/BrowserTab.swift | zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate)) | the load end: url is the page that finished (measured, above)
+Browser/Browser/BrowserTab.swift | if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) } | the load end: url is the page that finished (measured, above)
+Browser/Browser/BrowserTab.swift | if !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) { fitAfterLoad(in: webView) } | the load end: url is the page that finished (measured, above)
+Browser/Browser/BrowserTab.swift | siteHasZoom: self.settings.hasSiteZoom(for: self.url, isPrivate: self.isPrivate), | half a second after the load end, only while WebKit's url is still the one that finished (`webView.url == loaded`), so no load has started since
+
+# --- The engine's page being loaded (`blockingPage`).
+
+Browser/Engine/BrowserWebView.swift | (perPage || !ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate) | only on a WebKit without `_setContentRuleListsEnabled:exceptions:`: there the lists follow the page being loaded, as before 2026-12-04; with it, each page's navigation chooses (`ruleListsFor`)
+Browser/Engine/BrowserWebView.swift | blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log, names: names) } ?? [] | the next document's scripts: those that go into frames check the frame's own address (userscripts, extensions' content scripts) or are the same on every site (Now Playing's title); the rest are main frame only, and the page on screen's main document already has its own
+Browser/Engine/BrowserWebView.swift | challengeHost: space.host, pageHost: owner?.blockingPage?.host()) | a challenge may be the loading page's own document request, which must be able to ask; the prompt names the host that asks and the answer goes only there
 
 # --- The commit again (listed after the load end's line of the same text, which comes first in the file).
 

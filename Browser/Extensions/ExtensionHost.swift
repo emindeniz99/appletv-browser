@@ -68,16 +68,18 @@ enum ExtensionHost {
         for id in ports.keys { closePorts(id) { $0.isIn(tab: tab) } }
     }
 
-    /// The tab object `loaded` gets: without its address and title unless it may see them
-    /// (`ExtensionPermissions.seesTab`; docs/bugs/2026-11-15-extension-tabs-without-permission.md).
+    /// The tab object `loaded` gets: the committed page's address and title unless it may not see
+    /// them (`ExtensionPermissions.seesTab`; docs/bugs/2026-11-15-extension-tabs-without-permission.md),
+    /// and the address being loaded as `pendingUrl` where it may see that one, as in Chrome
+    /// (`ExtensionPermissions.tab`).
     static func tabInfo(_ id: Int, view: BrowserWebView, for loaded: ExtensionLibrary.Loaded) -> [String: Any] {
-        ExtensionPermissions.scrub(
+        ExtensionPermissions.tab(
             [
                 "id": id, "index": id, "windowId": 1, "active": view.window != nil, "highlighted": view.window != nil,
-                "incognito": view.isPrivate, "url": view.url?.absoluteString ?? "", "title": view.title ?? "",
-                "status": view.isLoading ? "loading" : "complete", "pinned": false, "discarded": false,
-                "audible": false,
-            ], sees: seesTab(loaded, url: view.url, tab: id))
+                "incognito": view.isPrivate, "status": view.isLoading ? "loading" : "complete", "pinned": false,
+                "discarded": false, "audible": false,
+            ], committed: view.committedURL, loading: view.url, title: view.title,
+            sees: { seesTab(loaded, url: $0, tab: id) })
     }
 
     /// Whether `loaded` may see the address and title of tab `tab`, at `url`.
@@ -581,7 +583,9 @@ enum ExtensionHost {
             case "query":
                 // A tab whose address it may not see matches no `url` filter.
                 let list = ExtensionTabs.all(for: loaded.record).compactMap { entry -> [String: Any]? in
-                    let address = seesTab(loaded, url: entry.view.url, tab: entry.id) ? entry.view.url : nil
+                    // The page the tab shows, as `url` is (`tabInfo`).
+                    let committed = entry.view.committedURL
+                    let address = seesTab(loaded, url: committed, tab: entry.id) ? committed : nil
                     guard query.url.isEmpty || address != nil,
                         query.matches(address: address, isActive: entry.view.window != nil)
                     else { return nil }

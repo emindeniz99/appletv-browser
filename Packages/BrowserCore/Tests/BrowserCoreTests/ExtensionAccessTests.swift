@@ -73,6 +73,35 @@ import Testing
         #expect(scrubbed["id"] as? Int == 3 && scrubbed["active"] as? Bool == true)
         #expect(ExtensionPermissions.scrub(tab, sees: true)["url"] as? String == "https://b.test/")
     }
+
+    // While a load waits, WebKit's URL is the next address and its title the old page's. Before
+    // 2026-12-04 the tab paired them and checked access against the next address, so an
+    // extension that may read b.test got the title of an a.test page it may not see, whenever
+    // a.test started a load of b.test (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+    @Test("While a load waits, url and title are the page on screen's, and pendingUrl the next address")
+    func tabWhileALoadWaits() throws {
+        let shown = try #require(URL(string: "https://a.test/inbox"))
+        let next = try #require(URL(string: "https://b.test/"))
+        let base: [String: Any] = ["id": 3, "status": "loading"]
+        func reads(_ hosts: Set<String>) -> (URL?) -> Bool { { $0.flatMap(\.host).map(hosts.contains) ?? false } }
+        let onlyNext = ExtensionPermissions.tab(
+            base, committed: shown, loading: next, title: "Inbox", sees: reads(["b.test"]))
+        #expect(
+            onlyNext["title"] == nil && onlyNext["url"] == nil,
+            "the page on screen's title went to an extension that may not see it")
+        #expect(onlyNext["pendingUrl"] as? String == "https://b.test/")
+        let both = ExtensionPermissions.tab(
+            base, committed: shown, loading: next, title: "Inbox", sees: reads(["a.test", "b.test"]))
+        #expect(both["url"] as? String == "https://a.test/inbox" && both["title"] as? String == "Inbox")
+        #expect(both["pendingUrl"] as? String == "https://b.test/")
+        let onlyShown = ExtensionPermissions.tab(
+            base, committed: shown, loading: next, title: "Inbox", sees: reads(["a.test"]))
+        #expect(onlyShown["url"] as? String == "https://a.test/inbox" && onlyShown["pendingUrl"] == nil)
+        // Nothing loading: no pendingUrl.
+        let settled = ExtensionPermissions.tab(
+            base, committed: shown, loading: shown, title: "Inbox", sees: reads(["a.test"]))
+        #expect(settled["pendingUrl"] == nil && settled["id"] as? Int == 3)
+    }
 }
 
 /// A redirect is checked hop by hop: a background `fetch` to a permitted address that

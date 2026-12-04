@@ -91,9 +91,14 @@ final class BrowserWebView: UIView {
     private let coordinator = Coordinator()
     /// The content rule lists attached to this view.
     private var attachedRuleLists: [WebKitContentRuleList] = []
-    /// The page the next loads belong to, for "Blocking on This Site": set as each main-frame
-    /// navigation is allowed, before its first request.
+    /// The page a main-frame navigation is loading, set as it is allowed, before its first request:
+    /// the add-on scripts and sheets for the next document follow it. The page on screen keeps its
+    /// own choices until the new one commits: the block lists per page (`ruleListsFor`), and a
+    /// frame's JavaScript and per-load choices from `committedURL`
+    /// (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
     private var blockingPage: URL?
+    /// The address at the last main-frame commit, for a WebKit without `_committedURL`.
+    private var committedAtLast: URL?
     /// The controller's content rule list methods, nil when this WebKit lacks them.
     private let ruleLists: WebKitUserContentRuleLists?
     /// The user scripts every page gets, put back whenever the page's advanced rules change, and
@@ -408,6 +413,11 @@ final class BrowserWebView: UIView {
     private var insetBehaviorBeforeEdges: UIScrollView.ContentInsetAdjustmentBehavior = .automatic
     private var offsetBeforeEdges: CGPoint = .zero
     var url: URL? { engine.url }
+    /// The page the main frame last committed, moved by a same-document navigation too. `url`
+    /// names the next page while a load waits, with this one still on screen.
+    var committedURL: URL? {
+        (engine as AnyObject as? WebKitWebViewCommittedURL)?.committedURL ?? committedAtLast
+    }
     var title: String? { engine.title }
     var isLoading: Bool { engine.isLoading }
     var estimatedProgress: Double { engine.estimatedProgress }
@@ -832,15 +842,28 @@ final class BrowserWebView: UIView {
             PageStyleSheet(source: css, level: level, patterns: []), baseURL: cookieBannerSheets.nextBaseURL())
     }
 
+    /// The lists stay on the web view; each main-frame navigation says whether they apply to the
+    /// page it loads (`ruleListsFor`), and WebKit judges every load by the document that makes it.
+    /// A WebKit that cannot do that gets the lists only while the page being loaded has blocking
+    /// on, as before 2026-12-04, when the page on screen took that page's choice for its own loads.
     private func attachRuleLists() {
         guard let ruleLists else { return }
+        let perPage = WebKitRuntime.canChooseRuleListsPerPage
         let wanted =
-            (ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)
-                ? [] : ContentBlocker.activeRuleLists)
+            (perPage || !ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)
+                ? ContentBlocker.activeRuleLists : [])
             + ExtensionRules.ruleLists(isPrivate: isPrivate)
         for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
         for list in attachedRuleLists where !wanted.contains(where: { $0 === list }) { ruleLists.remove(list) }
         attachedRuleLists = wanted
+    }
+
+    /// Whether the block lists apply to the page at `url`, for the navigation that loads it: not
+    /// where blocking is off for its site, and the extensions' network rules apply either way, as
+    /// exceptions to that choice.
+    fileprivate func ruleListsFor(_ url: URL?) -> (enabled: Bool, exceptions: Set<String>) {
+        guard ContentBlocker.isBlockingOff(for: url, isPrivate: isPrivate) else { return (true, []) }
+        return (false, Set(ExtensionRules.ruleLists(isPrivate: isPrivate).map(\.identifier)))
     }
 
     /// Gives the page loading now its scripts beyond the base ones (`PageAddOns`): the block
@@ -965,6 +988,7 @@ final class BrowserWebView: UIView {
 
     /// The main frame committed: the block lists' CSS of its host is the new page's alone.
     fileprivate func didCommitPage() {
+        committedAtLast = engine.url
         for sheet in cookieBannerSheets.didCommit() { removeDocumentStyleSheet(sheet) }
         advancedStyleSheets.didCommit(engine.url)
         applyStyleSheets()
@@ -1257,11 +1281,18 @@ final class BrowserWebView: UIView {
         ) {
             let allow = decide(action)
             let isMain = action.targetFrame?.isMainFrame == true
+            // A subframe belongs to the page on screen, never to a page still loading.
             if allow, WebKitRuntime.canTurnOffJavaScript, let owner, let delegate = owner.delegate,
                 let page = preferences as? WebKitWebpagePreferences
             {
                 page.allowsContentJavaScript = delegate.webView(
-                    owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
+                    owner, allowsJavaScriptOn: isMain ? action.request.url : owner.committedURL)
+            }
+            if allow, isMain, let owner, WebKitRuntime.canChooseRuleListsPerPage,
+                let lists = preferences as? WebKitWebpageContentRuleLists
+            {
+                let choice = owner.ruleListsFor(action.request.url)
+                lists.setContentRuleListsEnabled(choice.enabled, exceptions: NSSet(set: choice.exceptions))
             }
             // HTTPS first for every main-frame navigation: links and redirects as well as typed
             // addresses. WebKit ignores the policy in subframes.
@@ -1301,7 +1332,7 @@ final class BrowserWebView: UIView {
         private func applySitePrivacy(to preferences: AnyObject, for action: WebKitNavigationAction) {
             guard let owner, let delegate = owner.delegate else { return }
             let isMain = action.targetFrame?.isMainFrame == true
-            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
+            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.committedURL)
             if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
                 let restriction = preferences as? WebKitWebpageSecurityRestriction
             {
@@ -1417,6 +1448,9 @@ final class BrowserWebView: UIView {
             completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
         ) {
             let space = challenge.protectionSpace
+            // The page being loaded, not the one on screen: the challenge may be its own document's
+            // request, which must be able to ask. The prompt names the host that asks, and the
+            // answer goes only there (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
             let decision = HTTPSignIn.decision(
                 method: space.authenticationMethod, previousFailures: challenge.previousFailureCount,
                 challengeHost: space.host, pageHost: owner?.blockingPage?.host())

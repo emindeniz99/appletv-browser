@@ -74,6 +74,11 @@ Only a class that passes adopts its protocol.
   `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
   asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
   Global Privacy Control, and its Settings row is hidden),
+  `WKWebpagePreferences`' `_setContentRuleListsEnabled:exceptions:` (the
+  block lists follow the page being loaded, so the page on screen takes
+  its choice while a load waits: [Blocking on This Site](#blocking-on-this-site)),
+  `WKWebView`'s `_committedURL` (the address at the last commit, not moved
+  by `pushState`),
   `WKNavigationResponse` and `WKDownload`, and the URL scheme handlers or a
   non-persistent store (no PDF reader: a PDF link shows WebKit's blank page,
   [PDFs](#pdfs)), `WKWebView`'s `_countStringMatches:options:maxCount:` and
@@ -3436,15 +3441,45 @@ In a private tab the switch makes a choice for private tabs only, kept in
 memory like every This Site choice there (see [This Site](#this-site)); the
 toast says "in private tabs".
 
-A tab detaches its compiled lists when WebKit asks about a main-frame
-navigation to such a site and the browser allows it, before the first
-request goes out, and attaches them again for the next site. The other way
-would append an `ignore-previous-rules` rule with `if-top-url` for the
-allowed sites to every group, since exceptions apply only within their
-list. It matches by top URL inside WebKit, but every toggle would change
-every group's JSON and recompile about 144,000 rules (12 s on the TV),
-leaving the old state in force meanwhile. On the TV, `/trackers` loaded both
-scripts with blocking off and blocked both with it on again.
+The compiled lists stay on the web view. When WebKit asks about a
+main-frame navigation and the browser allows it, the navigation's
+`WKWebpagePreferences` say whether the lists apply to the page it loads
+(`_setContentRuleListsEnabled:exceptions:`, private), with the extensions'
+network rules as exceptions, so they apply either way. WebKit judges every
+load by the document that makes it: the page's own request, its
+subresources, its frames, and the page again when Back brings it from the
+back-forward cache. So the page on screen keeps its site's choice while
+another page loads, and the new page has its own from its first request,
+also when that request is a document a list blocks and the user allowed
+(measured in the tvOS 27.2 simulator:
+[`research/2026-12-04-pending-load-blocking-probe`](research/2026-12-04-pending-load-blocking-probe/results.log)).
+A change of the switch applies from the page's next load; the tab it was
+made in reloads.
+
+Until 2026-12-04 a tab detached its lists when WebKit asked about a
+navigation to a site with blocking off, before its first request, and
+attached them again for the next site. The page still on screen then made
+its own requests under the next site's choice: a page could lift blocking
+from itself by starting a load of a site the user had turned it off for
+(docs/bugs/2026-12-04-pending-load-reaches-old-page.md). A WebKit without
+the private method still works that way. Keeping both pages' lists until
+the commit was the other way considered, and would be worse: a site whose
+document a list blocks would not open from a page with blocking on,
+even after Allow This Website, and the new page's first requests would
+take the old page's choice. Appending an `ignore-previous-rules` rule with
+`if-top-url` for the allowed sites to every group matches by page inside
+WebKit too, but every toggle would change every group's JSON and recompile
+about 144,000 rules (12 s on the TV), leaving the old state in force
+meanwhile. On the TV, `/trackers` loaded both scripts with blocking off and
+blocked both with it on again (before this change).
+
+Per request it costs the app nothing: the choice is made once for each
+main-frame navigation. Inside WebKit, a page whose site has blocking off
+now has the lists attached and switched off for it. In the simulator a
+page of 500 images loaded in a median 647 to 654 ms that way, 662 to
+666 ms with no list attached and 648 to 667 ms with the list in use
+(30,000 rules, six loads each, in two rounds; the local test server's own
+time dominates, so the differences are noise).
 
 ### My Filters
 
@@ -4263,7 +4298,13 @@ the same extension installs over it, and it has no Check for Updates.
   `sender.tab` and `tabs.onUpdated` only with the `tabs` permission, a held
   host or a manifest content script for its address, or `activeTab` there,
   as in Chrome; a `tabs.query` by `url` skips a tab whose address it may not
-  see. `webNavigation` events go only to an extension with that permission
+  see. `url` and `title` are the page the tab shows, the last committed one
+  (`_committedURL`), checked against that page's address, and a load that
+  waits is `pendingUrl`, given only where the extension may see that
+  address, as Chrome gives them. WebKit's own `WKWebExtensionTab` defaults
+  to the web view's `URL`, which is already the next address, with the old
+  page's title, checked against the next address; the app did the same
+  until 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). `webNavigation` events go only to an extension with that permission
   (docs/bugs/2026-11-15-extension-tabs-without-permission.md).
 - **Tab and navigation events.** For a tab's main frame:
   `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)

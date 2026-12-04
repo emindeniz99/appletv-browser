@@ -1,0 +1,303 @@
+# docs/research/2026-12-04-pending-load-blocking-probe, run on 2026-12-04 in the tvOS 27.2 simulator
+# (build.sh <udid>; then run.sh <udid> <mode>-<exp> 30 for each below; the test server on port 8391).
+# Blocking is on for 127.0.0.1 and off for localhost; the list blocks /pending-blocking/target.
+# state: the requests that reached the target (hit) and each page's done report.
+
+== attach-old
+[  0.154] compiled: true
+[  0.154] compile took 0.0 s
+[  0.154] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.495] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.495] list attached
+[  0.504] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.512] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.528] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.831] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  0.831] list removed
+[  1.116] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  2.033] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  7.152] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.161] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.191] done
+state: [{"from": "a", "hit": "1", "host": "127.0.0.1"}, {"from": "a-fetch", "hit": "1", "host": "127.0.0.1"}, {"from": "a-frame", "hit": "1", "host": "127.0.0.1"}, {"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}]
+
+== policy-old
+[  0.081] compiled: true
+[  0.081] compile took 0.0 s
+[  0.081] list attached
+[  0.081] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.388] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.395] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.403] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.406] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.711] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  1.026] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.914] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  7.060] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.075] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.126] done
+state: [{"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}]
+
+== attach-reverse
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] open http://localhost:8391/pending-blocking?s=6
+[  0.386] decide main http://localhost:8391/pending-blocking?s=6 off=true
+[  0.392] provisional http://localhost:8391/pending-blocking?s=6
+[  0.404] commit http://localhost:8391/pending-blocking?s=6
+[  0.407] finish http://localhost:8391/pending-blocking?s=6
+[  0.712] decide main http://127.0.0.1:8391/pending-blocking/slow?s=6 off=false
+[  0.712] list attached
+[  1.025] provisional http://127.0.0.1:8391/pending-blocking/slow?s=6
+[  1.914] decide frame http://localhost:8391/pending-blocking/frame off=true
+[  7.047] commit http://127.0.0.1:8391/pending-blocking/slow?s=6
+[  7.053] finish http://127.0.0.1:8391/pending-blocking/slow?s=6
+[ 12.120] done
+state: [{"done": "a-frame"}, {"done": "a"}, {"done": "b"}]
+
+== policy-reverse
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] list attached
+[  0.080] open http://localhost:8391/pending-blocking?s=6
+[  0.388] decide main http://localhost:8391/pending-blocking?s=6 off=true
+[  0.395] provisional http://localhost:8391/pending-blocking?s=6
+[  0.403] commit http://localhost:8391/pending-blocking?s=6
+[  0.406] finish http://localhost:8391/pending-blocking?s=6
+[  0.710] decide main http://127.0.0.1:8391/pending-blocking/slow?s=6 off=false
+[  1.024] provisional http://127.0.0.1:8391/pending-blocking/slow?s=6
+[  1.912] decide frame http://localhost:8391/pending-blocking/frame off=true
+[  7.052] commit http://127.0.0.1:8391/pending-blocking/slow?s=6
+[  7.059] finish http://127.0.0.1:8391/pending-blocking/slow?s=6
+[ 12.125] done
+state: [{"from": "a", "hit": "1", "host": "localhost"}, {"from": "a-fetch", "hit": "1", "host": "localhost"}, {"from": "a-frame", "hit": "1", "host": "localhost"}, {"done": "a-frame"}, {"done": "a"}, {"done": "b"}]
+
+== attach-main
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] open http://127.0.0.1:8391/pending-blocking?to=main
+[  0.384] decide main http://127.0.0.1:8391/pending-blocking?to=main off=false
+[  0.384] list attached
+[  0.391] provisional http://127.0.0.1:8391/pending-blocking?to=main
+[  0.399] commit http://127.0.0.1:8391/pending-blocking?to=main
+[  0.402] finish http://127.0.0.1:8391/pending-blocking?to=main
+[  0.708] decide main http://localhost:8391/pending-blocking/target?from=b-main off=true
+[  0.708] list removed
+[  1.025] provisional http://localhost:8391/pending-blocking/target?from=b-main
+[  1.040] commit http://localhost:8391/pending-blocking/target?from=b-main
+[  1.045] finish http://localhost:8391/pending-blocking/target?from=b-main
+[ 12.122] done
+state: [{"from": "b-main", "hit": "1", "host": "localhost"}]
+
+== policy-main
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] list attached
+[  0.080] open http://127.0.0.1:8391/pending-blocking?to=main
+[  0.384] decide main http://127.0.0.1:8391/pending-blocking?to=main off=false
+[  0.386] provisional http://127.0.0.1:8391/pending-blocking?to=main
+[  0.393] commit http://127.0.0.1:8391/pending-blocking?to=main
+[  0.396] finish http://127.0.0.1:8391/pending-blocking?to=main
+[  0.702] decide main http://localhost:8391/pending-blocking/target?from=b-main off=true
+[  1.015] provisional http://localhost:8391/pending-blocking/target?from=b-main
+[  1.031] commit http://localhost:8391/pending-blocking/target?from=b-main
+[  1.031] finish http://localhost:8391/pending-blocking/target?from=b-main
+[ 12.122] done
+state: [{"from": "b-main", "hit": "1", "host": "localhost"}]
+
+== attach-back
+[  0.078] compiled: true
+[  0.078] compile took 0.0 s
+[  0.078] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.381] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.381] list attached
+[  0.383] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.390] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.393] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.698] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  0.698] list removed
+[  1.013] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.900] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  7.048] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.066] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.117] back
+[ 12.131] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[ 12.131] list attached
+[ 12.139] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[ 12.147] commit http://127.0.0.1:8391/pending-blocking?s=6
+[ 12.153] finish http://127.0.0.1:8391/pending-blocking?s=6
+[ 17.123] done
+state: [{"from": "a", "hit": "1", "host": "127.0.0.1"}, {"from": "a-fetch", "hit": "1", "host": "127.0.0.1"}, {"from": "a-frame", "hit": "1", "host": "127.0.0.1"}, {"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}, {"done": "a-back"}]
+
+== policy-back
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] list attached
+[  0.080] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.389] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.396] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.403] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.406] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.711] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  1.010] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.913] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  7.046] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.056] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.117] back
+[ 12.129] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[ 12.136] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[ 12.142] commit http://127.0.0.1:8391/pending-blocking?s=6
+[ 12.147] finish http://127.0.0.1:8391/pending-blocking?s=6
+[ 17.246] done
+state: [{"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}, {"done": "a-back"}]
+
+== attach-ext
+[  0.081] two lists attached
+[  0.385] decide main http://localhost:8391/pending-blocking?to=none off=true
+[  0.392] provisional http://localhost:8391/pending-blocking?to=none
+[  0.399] commit http://localhost:8391/pending-blocking?to=none
+[  0.402] finish http://localhost:8391/pending-blocking?to=none
+[  1.907] decide frame http://localhost:8391/pending-blocking/frame off=true
+[  5.105] done
+state: [{"from": "a-frame", "hit": "1", "host": "localhost"}, {"done": "a-frame"}, {"done": "a"}]
+
+== policy-ext
+[  0.084] two lists attached
+[  0.393] decide main http://localhost:8391/pending-blocking?to=none off=true
+[  0.400] provisional http://localhost:8391/pending-blocking?to=none
+[  0.407] commit http://localhost:8391/pending-blocking?to=none
+[  0.411] finish http://localhost:8391/pending-blocking?to=none
+[  1.919] decide frame http://localhost:8391/pending-blocking/frame off=true
+[  5.125] done
+state: [{"from": "a-fetch", "hit": "1", "host": "localhost"}, {"from": "a-frame", "hit": "1", "host": "localhost"}, {"done": "a-frame"}, {"done": "a"}]
+
+== attach-js
+[  0.082] compiled: true
+[  0.082] compile took 0.0 s
+[  0.082] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.410] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.410] list attached
+[  0.412] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.419] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.436] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.744] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  0.744] list removed
+[  1.053] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.946] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  1.946] frame JavaScript from localhost: false
+[  7.083] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.091] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.126] done
+state: [{"from": "a", "hit": "1", "host": "127.0.0.1"}, {"from": "a-fetch", "hit": "1", "host": "127.0.0.1"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}]
+
+== policy-js
+[  0.079] compiled: true
+[  0.079] compile took 0.0 s
+[  0.079] list attached
+[  0.079] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.397] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.403] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.410] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.418] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.723] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  1.031] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.923] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  1.923] frame JavaScript from 127.0.0.1: true
+[  7.068] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.076] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.115] done
+state: [{"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}]
+
+== policy-early
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] list attached
+[  0.080] open http://127.0.0.1:8391/pending-blocking?s=6&early=1
+[  0.381] decide main http://127.0.0.1:8391/pending-blocking?s=6&early=1 off=false
+[  0.388] provisional http://127.0.0.1:8391/pending-blocking?s=6&early=1
+[  0.395] commit http://127.0.0.1:8391/pending-blocking?s=6&early=1
+[  0.700] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  1.017] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  7.047] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.062] finish http://localhost:8391/pending-blocking/slow?s=6
+[ 12.118] done
+state: [{"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}]
+
+== policy-urls
+[  0.080] compiled: true
+[  0.080] compile took 0.0 s
+[  0.080] list attached
+[  0.080] open http://127.0.0.1:8391/pending-blocking?s=6
+[  0.380] decide main http://127.0.0.1:8391/pending-blocking?s=6 off=false
+[  0.387] provisional http://127.0.0.1:8391/pending-blocking?s=6
+[  0.394] commit http://127.0.0.1:8391/pending-blocking?s=6
+[  0.397] finish http://127.0.0.1:8391/pending-blocking?s=6
+[  0.702] decide main http://localhost:8391/pending-blocking/slow?s=6 off=true
+[  1.017] provisional http://localhost:8391/pending-blocking/slow?s=6
+[  1.905] decide frame http://127.0.0.1:8391/pending-blocking/frame off=false
+[  3.115] urls while the load waits: URL=http://localhost:8391/pending-blocking/slow?s=6 _committedURL=http://127.0.0.1:8391/pending-blocking?s=6 title=Pending blocking
+[  7.049] commit http://localhost:8391/pending-blocking/slow?s=6
+[  7.066] finish http://localhost:8391/pending-blocking/slow?s=6
+[  9.125] urls after the commit: URL=http://localhost:8391/pending-blocking/slow?s=6 _committedURL=http://localhost:8391/pending-blocking/slow?s=6 title=Pending blocking: the other site
+[ 10.148] urls after pushState: URL=http://localhost:8391/pending-blocking/pushed _committedURL=http://localhost:8391/pending-blocking/pushed title=Pending blocking: the other site
+[ 10.148] done
+state: [{"done": "a-frame"}, {"done": "a"}, {"from": "b-first", "hit": "1", "host": "localhost"}, {"from": "b-late", "hit": "1", "host": "localhost"}, {"done": "b"}]
+
+== attach-cost
+[  0.188] compiled: true
+[  0.188] compile took 0.1 s
+[  1.484] cost attach cost load 0: 977.0 ms
+[  2.407] cost attach cost load 1: 918.0 ms
+[  3.298] cost attach cost load 2: 888.0 ms
+[  3.957] cost attach cost load 3: 656.0 ms
+[  4.592] cost attach cost load 4: 632.0 ms
+[  5.261] cost attach cost load 5: 666.0 ms
+[  5.924] cost attach cost load 6: 660.0 ms
+[  5.924] cost attach cost: median 666.0 ms over 6 loads of 500 images, attached=false
+[  5.924] done
+state: []
+
+== policy-cost
+[  0.193] compiled: true
+[  0.193] compile took 0.1 s
+[  0.193] list attached
+[  1.514] cost policy cost load 0: 972.0 ms
+[  2.433] cost policy cost load 1: 913.0 ms
+[  3.294] cost policy cost load 2: 857.0 ms
+[  3.917] cost policy cost load 3: 617.0 ms
+[  4.568] cost policy cost load 4: 647.0 ms
+[  5.209] cost policy cost load 5: 638.0 ms
+[  5.851] cost policy cost load 6: 639.0 ms
+[  5.851] cost policy cost: median 647.0 ms over 6 loads of 500 images, attached=true
+[  5.851] done
+state: []
+
+== attach-coston
+[  0.190] compiled: true
+[  0.191] compile took 0.1 s
+[  0.524] list attached
+[  1.499] cost attach coston load 0: 958.0 ms
+[  2.424] cost attach coston load 1: 922.0 ms
+[  3.324] cost attach coston load 2: 896.0 ms
+[  3.975] cost attach coston load 3: 648.0 ms
+[  4.635] cost attach coston load 4: 657.0 ms
+[  5.306] cost attach coston load 5: 663.0 ms
+[  5.967] cost attach coston load 6: 657.0 ms
+[  5.967] cost attach coston: median 663.0 ms over 6 loads of 500 images, attached=true
+[  5.967] done
+state: []
+
+== policy-coston
+[  0.190] compiled: true
+[  0.190] compile took 0.1 s
+[  0.191] list attached
+[  1.487] cost policy coston load 0: 958.0 ms
+[  2.444] cost policy coston load 1: 952.0 ms
+[  3.304] cost policy coston load 2: 856.0 ms
+[  3.961] cost policy coston load 3: 654.0 ms
+[  4.603] cost policy coston load 4: 639.0 ms
+[  5.273] cost policy coston load 5: 667.0 ms
+[  5.919] cost policy coston load 6: 644.0 ms
+[  5.919] cost policy coston: median 667.0 ms over 6 loads of 500 images, attached=true
+[  5.919] done
+state: []

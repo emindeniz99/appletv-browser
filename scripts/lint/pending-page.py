@@ -12,10 +12,14 @@ page do more must hold for the load waiting too.
 The check: in `Browser`, a call that reads a site's choice (`settings.<choice>(for:`,
 `sitePreferences(for:`, `ContentBlocker`, `AdvancedBlocker`, `PageAddOns`, `CookieBanners`,
 `SiteSettingsModel(page:`, `BlockingOffSites.site(of:`) whose first argument is the web view's or
-the tab's address, and any `webView.url ?? url` (or the other way round), which is how the guard's
-question and the native player's cookies took "the page". Each such line is listed in pending-page.allow with why the address is right
-there: the user's own action in a menu that names the site, the commit itself, a log line. A new
-one fails until it is listed, and an entry that matches nothing any more is a finding too.
+the tab's address; any `webView.url ?? url` (or the other way round), which is how the guard's
+question and the native player's cookies took "the page"; an extension's view of a tab checked
+against the web view's address (`seesTab(…, url: view.url`); and any read of the engine's
+`blockingPage`, the page being loaded, which chose the block lists, JavaScript and per-load choices
+of the old page's frames before 2026-12-04 (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+Each such line is listed in pending-page.allow with why the address is right there: the user's own
+action in a menu that names the site, the commit itself, a log line. A new one fails until it is
+listed, and an entry that matches nothing any more is a finding too.
 
 pending-page.allow: `path | the line, trimmed | the reason`.
 
@@ -44,6 +48,11 @@ ADDRESS = r"(?:(?:\w+\??\.)*\w*(?:[wW]ebView|[vV]iew|engine|[tT]ab|previous|owne
 FIRST_ARGUMENT = re.compile(CHOICE + ADDRESS)
 FIRST_ARGUMENT_IN_TAB = re.compile(CHOICE + r"(?:" + ADDRESS + r"|url\b)")
 TAB = "BrowserTab.swift"
+# An extension's view of a tab, checked against the web view's address.
+EXTENSION_VIEW = re.compile(r"\bseesTab\([^)]*\burl:\s*" + ADDRESS)
+# The engine's page being loaded, read anywhere but where it is set.
+BLOCKING_PAGE = re.compile(r"\bblockingPage\b(?!\s*=[^=])")
+ENGINE = "BrowserWebView.swift"
 # The page's address as WebKit's url with the tab's for a fallback, or the other way round: how the
 # guard's question, the native player's cookies and the pop-up choice took "the page" before.
 FALLBACK = re.compile(
@@ -81,7 +90,10 @@ def findings(root: pathlib.Path, allow: pathlib.Path) -> list[str]:
         pattern = FIRST_ARGUMENT_IN_TAB if path.name == TAB else FIRST_ARGUMENT
         for number, line in enumerate(path.read_text().splitlines(), 1):
             text = line.strip()
-            if text.startswith("//") or not (pattern.search(line) or FALLBACK.search(line)):
+            engine = path.name == ENGINE and BLOCKING_PAGE.search(line) and not text.startswith(("private var", "///"))
+            if text.startswith("//") or not (
+                pattern.search(line) or FALLBACK.search(line) or EXTENSION_VIEW.search(line) or engine
+            ):
                 continue
             match = next(
                 (index for index, entry in enumerate(entries) if not used[index] and entry[:2] == (name, text)), None

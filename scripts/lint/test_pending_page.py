@@ -69,6 +69,25 @@ class PendingPageTests(unittest.TestCase):
         listed = "Browser/Browser/BrowserTab.swift | settings.reading(for: webView.url, isPrivate: isPrivate)\n"
         self.assertTrue(any("not `path |" in line for line in pending_page.findings(*checkout(code, allow=listed))))
 
+    # The engine and the extensions before 2026-12-04: the old page's frames took the page being
+    # loaded's JavaScript and per-load choices, and an extension saw the old page's title checked
+    # against the next address (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+    def test_the_engine_and_extension_reads_the_sweep_found_are_findings(self):
+        cases = (
+            ("BrowserWebView.swift", "owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)\n"),
+            ("BrowserWebView.swift", "(ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)\n"),
+            ("ExtensionHost.swift", "], sees: seesTab(loaded, url: view.url, tab: id))\n"),
+            ("ExtensionHost.swift", "let address = seesTab(loaded, url: entry.view.url, tab: entry.id) ? entry.view.url : nil\n"),
+        )
+        for name, code in cases:
+            with self.subTest(code=code):
+                self.assertEqual(len(pending_page.findings(*checkout(code, name=name))), 1)
+
+    def test_setting_the_engines_page_and_the_committed_page_pass(self):
+        self.assertEqual(pending_page.findings(*checkout("blockingPage = url\n", name="BrowserWebView.swift")), [])
+        code = "let address = seesTab(loaded, url: committed, tab: entry.id) ? committed : nil\n"
+        self.assertEqual(pending_page.findings(*checkout(code, name="ExtensionHost.swift")), [])
+
     def test_this_checkout_passes(self):
         self.assertEqual(pending_page.findings(pending_page.ROOT, pending_page.ALLOW), [])
 

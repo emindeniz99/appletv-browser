@@ -943,15 +943,24 @@ it do more must hold for both (`ShownPage` in BrowserCore):
 - the native player's request for the page's video: the cookies go only
   when both pages are the video's site, and the Referer, the remembered
   position and player choices, and the site Now Playing names are the
-  page on screen's.
+  page on screen's;
+- Blocking on This Site: WebKit judges each request by the page that makes
+  it, so a page cannot lift blocking from its own requests by starting a
+  load of a site where you turned it off;
+- JavaScript and the per-load choices (Referrer) of the frames the page on
+  screen adds;
+- what an extension learns of the tab: the page on screen's address and
+  title, each only where it may see that page, and the address being
+  loaded as `pendingUrl` only where it may see that one;
+- Use Reader Automatically, read again a moment after the page loaded.
 
 Until 2026-12-04 these read the address being loaded
-(docs/bugs/2026-12-03-rule-guard-names-pending-site.md).
+(docs/bugs/2026-12-03-rule-guard-names-pending-site.md,
+docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
 `mise run lint:pending-page` fails on a new read of a site's choice for
-that address unless `scripts/lint/pending-page.allow` says why it is
-right there. What is still left, the block lists and JavaScript for the
-old page's new frames among them, is in
-docs/bugs/2026-12-04-pending-load-reaches-old-page.md.
+that address, of the engine's page being loaded, or of an extension's
+view checked against it, unless `scripts/lint/pending-page.allow` says
+why it is right there.
 
 ## What a page sees of Find on Page
 
