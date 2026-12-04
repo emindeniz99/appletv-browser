@@ -17,11 +17,15 @@ export function derivedBase(udid: string): number {
   return 48000 + (hash % 100) * 10;
 }
 
-/** The simulator's name, from simctl's device list; undefined for an unknown UDID. */
+/** The simulator's name, from simctl's device list; undefined for an unknown UDID, and on a Mac
+ *  whose simulator service does not answer (a fresh CI runner), which then gets the derived base. */
 function simulatorName(udid: string): string | undefined {
-  const list = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', '-j']).toString()) as {
-    devices: Record<string, { name: string; udid: string }[]>;
-  };
+  let list: { devices: Record<string, { name: string; udid: string }[]> };
+  try {
+    list = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', '-j']).toString());
+  } catch {
+    return undefined;
+  }
   return Object.values(list.devices).flat().find((sim) => sim.udid.toUpperCase() === udid.toUpperCase())?.name;
 }
 
@@ -31,8 +35,8 @@ export function simulatorPortBase(udid: string, name = simulatorName(udid)): num
 }
 
 /** The launch arguments that put the app in that simulator on its own ports. */
-export function portArgs(udid: string): string[] {
-  return ['-WBRemotePortBase', String(simulatorPortBase(udid))];
+export function portArgs(udid: string, name = simulatorName(udid)): string[] {
+  return ['-WBRemotePortBase', String(simulatorPortBase(udid, name))];
 }
 
 if (import.meta.main) {
