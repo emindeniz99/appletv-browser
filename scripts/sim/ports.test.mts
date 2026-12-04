@@ -29,8 +29,10 @@ describe('phone-remote ports per simulator', () => {
     expect(derivedBase('abcd-1234')).toBe(derivedBase('ABCD-1234'));
   });
 
+  // The name is given, so the test asks no simulator service: on a fresh CI runner `simctl list`
+  // took over the test's 5 s, or failed (2026-12-04, the first runs on GitHub).
   test('the launch argument names the base the app reads (RemotePorts.key)', () => {
-    const args = portArgs('00000000-0000-0000-0000-000000000000');
+    const args = portArgs('00000000-0000-0000-0000-000000000000', 'Some-Task-Simulator');
     expect(args[0]).toBe('-WBRemotePortBase');
     expect(Number(args[1])).toBeGreaterThan(1024);
   });
