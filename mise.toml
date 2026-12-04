@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -127,6 +127,10 @@ run = "python -I scripts/lint/alerts.py"
 [tasks."lint:pbxproj"]
 description = "The project file is in the order Xcode writes it, so opening Xcode changes nothing (scripts/lint/pbxproj-order.py; -- --fix rewrites it)"
 run = "python -I scripts/lint/pbxproj-order.py"
+
+[tasks."lint:package-urls"]
+description = "Every Package.resolved pins a package at the address the manifests declare (scripts/lint/package-urls.py)"
+run = "python -I scripts/lint/package-urls.py"
 
 [tasks."lint:bundle-id"]
 description = "No file names the default bundle id; the App Group is group.$(APP_BUNDLE_ID) and each Apple TV user has their own data in both targets (scripts/lint/bundle-id.py)"
