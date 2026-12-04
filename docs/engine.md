@@ -5401,6 +5401,22 @@ own AVPlayerViewController
   URLSession. `PlaybackHardening.testRedirectToAnotherHostDropsTheReferer`
   and `testRedirectWithinTheHostKeepsTheReferer` read what the test server
   received.
+- Addresses inside a playlist are AVFoundation's, not checked by the
+  browser: only the video's own address must be http(s). Measured on
+  2026-12-04 (`docs/bugs/2026-12-04-playlist-file-addresses.md`, open):
+  AVFoundation reads `file:` and `data:` variant and subtitle playlists,
+  keys and `#EXT-X-MAP` sections listed in an http playlist, and loads
+  loopback and LAN addresses with the asset's Referer and no cookie from
+  another host. It refuses a `file:` segment (`CoreMediaErrorDomain
+  -12881`) and a redirect to `file:` (`NSURLErrorDomain -1102`). Those
+  results are from macOS 27.2; in the tvOS 27.2 simulator the app's player
+  read a `file:` variant playlist the same way
+  (`PlaybackHardening.testPlaylistFileAddressesAreNotRead`, an expected
+  failure until the bug is fixed).
+  An address ending in `.mp4` that answers with a playlist is read as one,
+  even with `AVURLAssetOverrideMIMETypeKey` set to `video/mp4`, so a check
+  of playlists alone would not cover it. An http address inside an https
+  playlist is not measured.
 - An address whose path names no media type (`.txt`, `.php`, none) is read
   first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
   and agent, from an ephemeral session, 4 s at most. When it opens with

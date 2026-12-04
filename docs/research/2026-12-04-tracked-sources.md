@@ -37,7 +37,7 @@ licence are ideas and behaviour only: their code is never copied or adapted.
    AdGuard's own manifest still uses the `gumob` address.
 
 No published security advisory affects a version we ship or pin. The details
-are under [Libraries](#libraries). One class to test is in
+are under [Libraries](#libraries). One class, measured since, is in
 [Security notes](#security-notes): a playlist that lists `file://`
 addresses.
 
@@ -262,10 +262,13 @@ both built), and several media clients that are not browsers.
   player followed `file:`, `content:` and `asset:` addresses inside a
   hostile manifest. AVFoundation loads the segment, key and subtitle
   addresses inside a playlist itself, and we check only the top address's
-  scheme (`PageVideo`, `MediaRequest`). Whether AVFoundation follows a
-  `file://` segment from an https playlist is not measured. The bytes would
-  only be played, not handed to the page, so the impact is low. A test-server
-  playlist with a `file://` segment and key would settle it. Effort S.
+  scheme (`PageVideo`, `MediaRequest`). Measured the same day: AVFoundation
+  refuses a `file:` segment but reads `file:` variant and subtitle
+  playlists, keys and `#EXT-X-MAP` sections. The bytes are only played, not
+  handed to the page, so the impact is low. The open bug
+  `docs/bugs/2026-12-04-playlist-file-addresses.md` has the measurements and
+  compares the fixes; the complete one is a resource loader for every byte
+  (effort M-L).
 - **Pop-unders on a thumbnail press** (sofa `63e7fff`): ad abuse, not a
   vulnerability class; item 1.
 - Nothing else found. TV Bro's `d71d707` moves a JavaScript bridge to an
