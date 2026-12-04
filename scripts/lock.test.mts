@@ -55,6 +55,39 @@ describe('lock.sh without devlock', () => {
   });
 });
 
+// The tasks run `-- timeout 1200 swift test`. macOS has no timeout of its own, and GitHub's macOS
+// runner has no coreutils: the first CI run on 2026-12-04 died on "exec: timeout: not found" before
+// a single test ran. macOS 27 has /usr/bin/timeout, so these use a PATH with only sh and true, as
+// a machine without it would have.
+const bare = join(scratch, 'bare');
+spawnSync('mkdir', ['-p', bare]);
+for (const tool of ['/bin/sh', '/usr/bin/true']) spawnSync('ln', ['-sf', tool, join(bare, tool.split('/').pop()!)]);
+describe('lock.sh with a timeout in front of the command', () => {
+  test('runs the command without the limit, and says so, when the machine has no timeout', () => {
+    const r = run(['run', 'native-tests', 'r', '60', '--', 'timeout', '5', 'sh', '-c', 'echo "ran $1"', 'sh', 'one'], bare);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('ran one\n');
+    expect(r.stderr).toContain('lock.sh: no timeout command: running without the 5 s limit');
+  });
+
+  test('uses gtimeout, with the same arguments, where only that name exists', () => {
+    const dir = join(scratch, 'gnu');
+    spawnSync('mkdir', ['-p', dir]);
+    const seen = join(scratch, 'gtimeout.txt');
+    writeFileSync(join(dir, 'gtimeout'), `#!/bin/sh\nprintf '%s\\n' "$@" > '${seen}'\nshift\nexec "$@"\n`);
+    chmodSync(join(dir, 'gtimeout'), 0o755);
+    const r = run(['run', 'x', 'r', '60', '--', 'timeout', '7', 'sh', '-c', 'echo ok'], `${dir}:${bare}`);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('ok\n');
+    expect(readFileSync(seen, 'utf8')).toBe(['7', 'sh', '-c', 'echo ok', ''].join('\n'));
+  });
+
+  test('leaves a timeout with options alone', () => {
+    const r = run(['run', 'x', 'r', '60', '--', 'timeout', '-k', '1', '5', 'true'], bare);
+    expect(r.status).not.toBe(0);
+  });
+});
+
 describe('lock.sh with devlock', () => {
   test('is exactly devlock run with the same arguments', () => {
     rmSync(calls, { force: true });
