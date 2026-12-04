@@ -28,7 +28,7 @@ let package = Package(
         .package(path: "../../Vendor/SafariConverterLib"),
         // BrowserCore's, and the vendored converter's: a new release comes out daily with new list
         // data, so both pin it exactly.
-        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.193"),
+        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.209"),
     ],
     targets: [
         // The words matched on pages, one JSON file per language (PageWords.swift).

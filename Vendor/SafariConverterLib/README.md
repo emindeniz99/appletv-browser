@@ -41,7 +41,7 @@ script, which moves every `v<tag>` here, leaves this record alone.)
   plugin generated at this commit.
 - `Package.swift` is ours: the two targets, no plugin, no command-line tool,
   and the dependencies at exact versions (PunycodeSwift 3.0.0, swift-psl
-  1.1.193; neither has a plugin).
+  1.1.209; neither has a plugin).
 
 The app reaches it through `BrowserBlocking` in `Packages/BrowserCore`.
 
