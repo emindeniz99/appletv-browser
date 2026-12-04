@@ -26,3 +26,21 @@ mise.local.toml
 
 # Bytecode Python writes when scripts/device/owner-hold.py imports its rule module
 __pycache__/
+
+# Keys, provisioning profiles and environment files never belong in the repository, which is
+# public: an App Store Connect key (.p8), a signing identity (.p12), a profile names a team
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+
+# Test results Xcode writes where it is told to, outside build/
+*.xcresult/
+
+# A contributor's own tool state
+.claude/settings.local.json
+.entire/
+.vscode/
+.idea/
