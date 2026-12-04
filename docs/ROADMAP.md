@@ -459,7 +459,7 @@ Waiting on the owner, on the TV: device checklist 75 (languages), 24a to
 77 (the rule guard's question), 78 (extensions' CSS) and 79 (Answer Cookie
 Banners), a look at Reader with smart focus on one of its links, and the
 first open of `29ae3bc` or later, which moves the stored settings to format
-4. The TV has `87c47ac` since 2026-11-22. Added on 2026-12-01, for the
+4. The TV has `6ae9426` since 2026-12-04 (it had `87c47ac` from 2026-11-22). Added on 2026-12-01, for the
 next install: 80 (a profile switch silences the old profile) and 26's five
 video checks after the bridge moved. Also the owner's: an icon and a name
 (Later, Parked by the owner), and deleting the old build folder on the
