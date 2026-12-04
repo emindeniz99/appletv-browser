@@ -155,6 +155,13 @@ final class BrowserSettings {
     var clickThroughLayers: Bool {
         didSet { defaults.set(clickThroughLayers, forKey: Keys.clickThroughLayers) }
     }
+    /// Check Video Streams (Settings > Advanced): the native player loads every address through
+    /// the browser (`PlaybackLoader`), which lets a playlist name http(s) addresses only. On by
+    /// default; off is the way back when a site's video breaks
+    /// (docs/bugs/2026-12-04-playlist-file-addresses.md).
+    var checkVideoStreams: Bool {
+        didSet { defaults.set(checkVideoStreams, forKey: Keys.checkVideoStreams) }
+    }
     /// Block Automatic Redirects: a page's navigation to another site that no user action started
     /// is stopped (`RedirectGuard`). Off by default (owner, 2026-11-15); a site may choose its own.
     var blockRedirects: Bool {
@@ -308,6 +315,7 @@ final class BrowserSettings {
         static let videoStart = "settings.videoStart"
         static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockRedirects = "settings.blockRedirects"
+        static let checkVideoStreams = "settings.checkVideoStreams"
         static let rememberSubtitleLanguage = "settings.rememberSubtitleLanguage"
         static let rememberAudioLanguage = "settings.rememberAudioLanguage"
         static let rememberSpeed = "settings.rememberSpeed"
@@ -373,6 +381,7 @@ final class BrowserSettings {
             Keys.videoStart: VideoStart.page.rawValue,
             Keys.clickThroughLayers: false,
             Keys.blockRedirects: false,
+            Keys.checkVideoStreams: true,
             Keys.rememberSubtitleLanguage: true,
             Keys.rememberAudioLanguage: true,
             Keys.rememberSpeed: RememberSpeed.perSite.rawValue,
@@ -441,6 +450,7 @@ final class BrowserSettings {
         videoStart = VideoStart(rawValue: defaults.string(forKey: Keys.videoStart) ?? "") ?? .page
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         blockRedirects = defaults.bool(forKey: Keys.blockRedirects)
+        checkVideoStreams = defaults.bool(forKey: Keys.checkVideoStreams)
         rememberSubtitleLanguage = defaults.bool(forKey: Keys.rememberSubtitleLanguage)
         rememberAudioLanguage = defaults.bool(forKey: Keys.rememberAudioLanguage)
         rememberSpeed = RememberSpeed(rawValue: defaults.string(forKey: Keys.rememberSpeed) ?? "") ?? .perSite
@@ -531,6 +541,7 @@ final class BrowserSettings {
         take(\.videoStart)
         take(\.clickThroughLayers)
         take(\.blockRedirects)
+        take(\.checkVideoStreams)
         take(\.rememberSubtitleLanguage)
         take(\.rememberAudioLanguage)
         take(\.rememberSpeed)

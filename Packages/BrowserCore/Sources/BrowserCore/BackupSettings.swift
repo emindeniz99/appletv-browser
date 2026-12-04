@@ -104,6 +104,7 @@ public enum BackupSettings {
         "settings.videoStart": .choice(VideoStart.allCases.map(\.rawValue)),
         "settings.clickThroughLayers": .flag,
         "settings.blockRedirects": .flag,
+        "settings.checkVideoStreams": .flag,
         "settings.rememberSubtitleLanguage": .flag,
         "settings.rememberAudioLanguage": .flag,
         "settings.rememberSpeed": .choice(RememberSpeed.allCases.map(\.rawValue)),

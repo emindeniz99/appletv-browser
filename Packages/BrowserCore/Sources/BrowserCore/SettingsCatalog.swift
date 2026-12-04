@@ -122,6 +122,8 @@ public enum SettingsCatalog {
         "settings.designToolbar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designSidebar": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
         "settings.designGlass": "TEMPORARY Design Options, compared on the TV by the owner. TV only.",
+        "settings.checkVideoStreams":
+            "Settings > Advanced, the native player's safety switch: turned off only to try a site whose video breaks. TV only.",
         "settings.showHints": "Not on the Settings screen: the one-time hints (UI tests turn them off).",
         "settings.privateBrowsing": "Webby's old switch, read once at launch and removed.",
         "settings.iCloudSync": "A removed switch, deleted at launch.",
@@ -167,6 +169,7 @@ public enum SettingsCatalog {
         "searchEngines": "The engines: the description's engines, changed with `engine` commands.",
         "myFilters": "My Filters and the lists added by address have their own page in the Library (`filters`).",
         "clearLog": "An action on the diagnostics log: TV only.",
+        "checkVideoStreams": "Settings > Advanced, the native player's safety switch: TV only.",
         "profile": "Profiles, their PINs and locks: TV only.",
         "addProfile": "Profiles, their PINs and locks: TV only.",
         "askAtLaunch": "Profiles, their PINs and locks: TV only.",

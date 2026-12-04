@@ -27,6 +27,19 @@ public enum PlaylistSniff {
         !knownExtensions.contains(url.pathExtension.lowercased())
     }
 
+    /// The types servers give HLS playlists (RFC 8216 names the first two; the rest are older
+    /// names still served).
+    static let hlsMIMETypes: Set<String> = [
+        "application/vnd.apple.mpegurl", "audio/mpegurl", "application/x-mpegurl", "audio/x-mpegurl",
+        "application/mpegurl", "video/x-mpegurl", "video/mpegurl",
+    ]
+
+    /// True when a response's Content-Type names an HLS playlist, parameters ignored.
+    public static func isHLSMIMEType(_ contentType: String?) -> Bool {
+        guard let type = contentType?.split(separator: ";").first else { return false }
+        return hlsMIMETypes.contains(type.trimmingCharacters(in: .whitespaces).lowercased())
+    }
+
     /// True when `prefix` opens an HLS playlist: `#EXTM3U` first, after a byte-order mark or
     /// blank space at most.
     public static func isHLSPlaylist(_ prefix: Data) -> Bool {

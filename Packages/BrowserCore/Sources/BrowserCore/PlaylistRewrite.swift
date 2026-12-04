@@ -1,0 +1,317 @@
+//
+//  PlaylistRewrite.swift
+//  BrowserCore
+//
+//  The native player loads a page's HLS playlists through the browser (`PlaybackLoader` in the
+//  app), and every playlist is rewritten before AVFoundation reads it, so that each address in it
+//  comes back to the browser: variant, subtitle and I-frame playlists, keys, initialization
+//  sections and segments. Left to itself AVFoundation reads `file:` and `data:` playlists, keys
+//  and initialization sections a playlist names (docs/bugs/2026-12-04-playlist-file-addresses.md).
+//
+//  Each address is made absolute against the playlist's own address and must be http(s) with a
+//  host; from an https playlist, plain http is refused too, as a browser refuses mixed content.
+//  A refused address becomes `MediaLoaderAddress.refused`, which the loader fails. Interstitials
+//  (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`) and content steering are dropped:
+//  AVFoundation loads those outside the loader. So is any other tag that carries an address the
+//  rewrite does not know, and `EXT-X-DEFINE`, whose variables are substituted here first.
+//
+
+import Foundation
+
+/// The addresses the native player's loader hands AVFoundation: the original http(s) address
+/// under a scheme that names what the loader does with it, `wbmedia-<kind>-<http|https>`. The
+/// rest of the address is kept, so its path still names the file.
+public enum MediaLoaderAddress {
+    public enum Kind: String, CaseIterable, Sendable {
+        /// The video's own address: a playlist or a file, the loader finds out which.
+        case root
+        /// A variant, subtitle, audio or I-frame playlist: read by the loader and rewritten.
+        case playlist
+        /// A media segment or part. AVFoundation accepts segment data only as a redirect from a
+        /// loader (CoreMediaErrorDomain -12881, "custom url not redirect"), so the loader answers
+        /// with the http(s) address and AVFoundation fetches it.
+        case segment
+        /// A key, an initialization section or session data: read by the loader.
+        case resource
+    }
+
+    private static let prefix = "wbmedia-"
+
+    /// The address a refused one is replaced with; the loader fails every request for it.
+    public static let refused = URL(string: "wbmedia-refused://refused/")
+
+    /// `url` for the loader, or nil when it is not an http(s) address with a host. The fragment
+    /// is left out: it never reaches a server.
+    public static func loaderURL(for url: URL, kind: Kind) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            url.host()?.isEmpty == false,
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        else { return nil }
+        components.fragment = nil
+        components.scheme = prefix + kind.rawValue + "-" + scheme
+        return components.url
+    }
+
+    /// The http(s) address behind a loader address, and what the loader does with it; nil for
+    /// any other address, `refused` included.
+    public static func original(of url: URL) -> (url: URL, kind: Kind)? {
+        guard let scheme = url.scheme?.lowercased(), scheme.hasPrefix(prefix) else { return nil }
+        let parts = scheme.dropFirst(prefix.count).split(separator: "-")
+        guard parts.count == 2, let kind = Kind(rawValue: String(parts[0])), parts[1] == "http" || parts[1] == "https",
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        else { return nil }
+        components.scheme = String(parts[1])
+        guard let original = components.url, original.host()?.isEmpty == false else { return nil }
+        return (original, kind)
+    }
+}
+
+public enum PlaylistRewrite {
+    public enum Failure: Error, Equatable, Sendable {
+        /// The body does not open with `#EXTM3U`.
+        case notAPlaylist
+        /// Tags of a master playlist and of a media playlist together: AVFoundation and the
+        /// rewrite could read it differently, so it is not read at all.
+        case masterAndMedia
+        /// Neither kind of tag: nothing tells what its addresses are.
+        case noTags
+    }
+
+    public struct Result: Equatable, Sendable {
+        /// The playlist as AVFoundation gets it, lines ending in LF.
+        public var text: String
+        public var isMaster: Bool
+        /// Why each refused address was refused: its scheme ("file", "data", "skd", "blob", "ftp",
+        /// else "other scheme"), "http from https", or "unreadable". For the log, which names no
+        /// address.
+        public var refused: [String]
+        /// The tags left out, by name.
+        public var dropped: [String]
+    }
+
+    /// Tags only a master playlist has. `#EXT-X-MEDIA:` with its colon: `#EXT-X-MEDIA-SEQUENCE`
+    /// belongs to a media playlist.
+    private static let masterTags = [
+        "#EXT-X-STREAM-INF", "#EXT-X-I-FRAME-STREAM-INF", "#EXT-X-MEDIA:", "#EXT-X-SESSION-DATA",
+        "#EXT-X-SESSION-KEY", "#EXT-X-CONTENT-STEERING",
+    ]
+    /// Tags only a media playlist has.
+    private static let mediaTags = [
+        "#EXTINF", "#EXT-X-TARGETDURATION", "#EXT-X-MEDIA-SEQUENCE", "#EXT-X-ENDLIST", "#EXT-X-BYTERANGE",
+        "#EXT-X-MAP", "#EXT-X-PART", "#EXT-X-KEY", "#EXT-X-PLAYLIST-TYPE", "#EXT-X-DISCONTINUITY",
+        "#EXT-X-PROGRAM-DATE-TIME", "#EXT-X-PRELOAD-HINT", "#EXT-X-SKIP", "#EXT-X-PART-INF",
+    ]
+
+    /// `data`, a playlist fetched from `base` (its address after redirects), with every address
+    /// rewritten for the loader.
+    public static func rewrite(_ data: Data, base: URL) throws(Failure) -> Result {
+        var body = data[...]
+        if body.starts(with: [0xEF, 0xBB, 0xBF]) { body = body.dropFirst(3) }
+        let text = String(decoding: body, as: UTF8.self)
+        var lines: [String] = []
+        // Swift counts "\r\n" as one Character, so this splits CRLF, LF and CR alike.
+        for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            lines.append(line.trimmingCharacters(in: .whitespaces))
+        }
+        guard lines.first(where: { !$0.isEmpty }) == "#EXTM3U" else { throw .notAPlaylist }
+        let upper = lines.map { $0.uppercased() }
+        let isMaster = upper.contains { line in masterTags.contains { line.hasPrefix($0) } }
+        let isMedia = upper.contains { line in mediaTags.contains { line.hasPrefix($0) } }
+        if isMaster && isMedia { throw .masterAndMedia }
+        if !isMaster && !isMedia { throw .noTags }
+
+        var rewriter = Rewriter(base: base, isMaster: isMaster)
+        rewriter.collectDefinitions(lines)
+        var out: [String] = []
+        out.reserveCapacity(lines.count)
+        for line in lines {
+            if let rewritten = rewriter.rewrite(line) { out.append(rewritten) }
+        }
+        return Result(
+            text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
+            dropped: rewriter.dropped)
+    }
+
+    /// One playlist's rewrite: its variables, and what it refused and dropped.
+    private struct Rewriter {
+        let base: URL
+        let isMaster: Bool
+        var variables: [String: String] = [:]
+        var refused: [String] = []
+        var dropped: [String] = []
+
+        /// `EXT-X-DEFINE`'s NAME and VALUE, and QUERYPARAM from the playlist's own address.
+        /// IMPORT needs the master's variables, which a media playlist is fetched without: its
+        /// references stay, and an address holding one is refused as unreadable.
+        mutating func collectDefinitions(_ lines: [String]) {
+            for line in lines where line.uppercased().hasPrefix("#EXT-X-DEFINE:") {
+                let attributes = AttributeList(line.dropFirst("#EXT-X-DEFINE:".count))
+                if let name = attributes.value(of: "NAME"), let value = attributes.value(of: "VALUE") {
+                    variables[name] = value
+                } else if let name = attributes.value(of: "QUERYPARAM") {
+                    let items = URLComponents(url: base, resolvingAgainstBaseURL: true)?.queryItems
+                    if let value = items?.first(where: { $0.name == name })?.value { variables[name] = value }
+                }
+            }
+        }
+
+        /// The line as AVFoundation gets it, or nil to leave it out.
+        mutating func rewrite(_ line: String) -> String? {
+            if line.isEmpty { return line }
+            guard line.hasPrefix("#") else {
+                // A URI line: a variant playlist in a master, a segment in a media playlist.
+                return address(line, kind: isMaster ? .playlist : .segment)
+            }
+            let upper = line.uppercased()
+            // A comment: AVFoundation reads only tags.
+            guard upper.hasPrefix("#EXT") else { return line }
+            let colon = line.firstIndex(of: ":")
+            let name = colon.map { String(upper[..<$0]) } ?? upper
+            guard let colon else { return line }
+            var attributes = AttributeList(line[line.index(after: colon)...])
+            switch name {
+            case "#EXT-X-DEFINE", "#EXT-X-CONTENT-STEERING":
+                dropped.append(String(name.dropFirst()))
+                return nil
+            case "#EXT-X-DATERANGE":
+                let isInterstitial =
+                    attributes.value(of: "CLASS") == "com.apple.hls.interstitial"
+                    || attributes.contains("X-ASSET-URI") || attributes.contains("X-ASSET-LIST")
+                if isInterstitial || attributes.hasAddress {
+                    dropped.append("EXT-X-DATERANGE")
+                    return nil
+                }
+                return line
+            default:
+                break
+            }
+            // Only tags written in capitals, as the specification has them, keep an address:
+            // what AVFoundation makes of another spelling is not known.
+            let known = String(line[..<colon]) == name
+            guard let kind = Self.addressKind(of: name, attributes: attributes), known else {
+                if attributes.hasAddress {
+                    dropped.append(String(name.dropFirst()))
+                    return nil
+                }
+                return line
+            }
+            guard attributes.contains("URI") else { return line }
+            attributes.rewriteValues(named: "URI") { address($0, kind: kind) ?? "" }
+            return String(line[...colon]) + attributes.text
+        }
+
+        /// What the loader does with a tag's URI attribute; nil for a tag that has none.
+        static func addressKind(of name: String, attributes: AttributeList) -> MediaLoaderAddress.Kind? {
+            switch name {
+            case "#EXT-X-MEDIA", "#EXT-X-I-FRAME-STREAM-INF", "#EXT-X-RENDITION-REPORT": .playlist
+            case "#EXT-X-KEY", "#EXT-X-SESSION-KEY", "#EXT-X-MAP", "#EXT-X-SESSION-DATA": .resource
+            case "#EXT-X-PART": .segment
+            case "#EXT-X-PRELOAD-HINT": attributes.value(of: "TYPE")?.uppercased() == "MAP" ? .resource : .segment
+            default: nil
+            }
+        }
+
+        /// `raw` made absolute against the playlist and given to the loader, or the refused
+        /// address with the reason kept.
+        mutating func address(_ raw: String, kind: MediaLoaderAddress.Kind) -> String? {
+            let substituted = substitute(raw)
+            guard !substituted.contains("{$"), let url = URL(string: substituted, relativeTo: base)?.absoluteURL,
+                let scheme = url.scheme?.lowercased()
+            else { return refuse("unreadable") }
+            guard scheme == "http" || scheme == "https" else {
+                // The log names only schemes it knows: a page chooses the rest.
+                return refuse(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
+            }
+            if base.scheme?.lowercased() == "https" && scheme == "http" { return refuse("http from https") }
+            guard let loader = MediaLoaderAddress.loaderURL(for: url, kind: kind) else { return refuse("unreadable") }
+            return loader.absoluteString
+        }
+
+        mutating func refuse(_ reason: String) -> String? {
+            refused.append(reason)
+            return MediaLoaderAddress.refused?.absoluteString
+        }
+
+        /// `{$name}` replaced by the playlist's variable of that name; an unknown one stays.
+        func substitute(_ text: String) -> String {
+            guard !variables.isEmpty, text.contains("{$") else { return text }
+            var result = text
+            for (name, value) in variables { result = result.replacingOccurrences(of: "{$\(name)}", with: value) }
+            return result
+        }
+    }
+}
+
+/// A tag's attribute list (`NAME=VALUE,NAME="quoted, with commas"`), kept in order so the tag can
+/// be written back with only its URI values changed. Names are matched without regard to case.
+struct AttributeList {
+    struct Attribute {
+        var name: String
+        var value: String
+        var isQuoted: Bool
+    }
+
+    var attributes: [Attribute] = []
+
+    init(_ text: Substring) {
+        var rest = text[...]
+        while !rest.isEmpty {
+            let equals = rest.firstIndex(of: "=")
+            let comma = rest.firstIndex(of: ",")
+            // A piece with no `=` before the next comma is kept as a value without a name.
+            guard let equals, comma.map({ $0 > equals }) ?? true else {
+                let end = comma ?? rest.endIndex
+                attributes.append(Attribute(name: "", value: String(rest[..<end]), isQuoted: false))
+                rest = end < rest.endIndex ? rest[rest.index(after: end)...] : ""
+                continue
+            }
+            let name = String(rest[..<equals]).trimmingCharacters(in: .whitespaces)
+            var valueStart = rest.index(after: equals)
+            while valueStart < rest.endIndex, rest[valueStart] == " " { valueStart = rest.index(after: valueStart) }
+            if valueStart < rest.endIndex, rest[valueStart] == "\"" {
+                let open = rest.index(after: valueStart)
+                // An unterminated quote runs to the end of the line.
+                let close = rest[open...].firstIndex(of: "\"") ?? rest.endIndex
+                attributes.append(Attribute(name: name, value: String(rest[open..<close]), isQuoted: true))
+                rest = close < rest.endIndex ? rest[rest.index(after: close)...] : ""
+                if let next = rest.firstIndex(of: ",") { rest = rest[rest.index(after: next)...] } else { rest = "" }
+            } else {
+                let end = rest[valueStart...].firstIndex(of: ",") ?? rest.endIndex
+                attributes.append(Attribute(name: name, value: String(rest[valueStart..<end]), isQuoted: false))
+                rest = end < rest.endIndex ? rest[rest.index(after: end)...] : ""
+            }
+        }
+    }
+
+    func value(of name: String) -> String? {
+        attributes.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    func contains(_ name: String) -> Bool { value(of: name) != nil }
+
+    /// Whether an attribute may hold an address: a name with URI in it (URI, X-ASSET-URI,
+    /// SERVER-URI) or X-ASSET-LIST.
+    var hasAddress: Bool {
+        attributes.contains { attribute in
+            let name = attribute.name.uppercased()
+            return name.contains("URI") || name == "X-ASSET-LIST"
+        }
+    }
+
+    /// Every attribute called `name` gets `transform` of its value, quoted.
+    mutating func rewriteValues(named name: String, _ transform: (String) -> String) {
+        for index in attributes.indices where attributes[index].name.caseInsensitiveCompare(name) == .orderedSame {
+            attributes[index].value = transform(attributes[index].value)
+            attributes[index].isQuoted = true
+        }
+    }
+
+    /// The list written back.
+    var text: String {
+        attributes.map { attribute in
+            let value = attribute.isQuoted ? "\"\(attribute.value)\"" : attribute.value
+            return attribute.name.isEmpty ? value : "\(attribute.name)=\(value)"
+        }
+        .joined(separator: ",")
+    }
+}

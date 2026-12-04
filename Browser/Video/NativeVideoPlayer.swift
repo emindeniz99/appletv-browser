@@ -56,6 +56,11 @@ final class NativeVideoPlayer: NSObject {
         /// tracks get theirs through `initialSubtitles`.
         var audioLanguage: String?
         var streamSubtitles: PlayerChoices.Subtitles?
+        /// Check Video Streams: every address the player loads goes through the browser
+        /// (`PlaybackLoader`). Off, AVFoundation loads the playlist's addresses itself.
+        var checksStreams = true
+        /// When the browser started on this video, for the time to its first picture in the log.
+        var requestedAt = ContinuousClock.now
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -159,6 +164,9 @@ final class NativeVideoPlayer: NSObject {
     var onOpenInInfuse: ((URL) -> Void)?
     private var failureObserver: (any NSObjectProtocol)?
     private var mediaSelectionObserver: (any NSObjectProtocol)?
+    /// Loads every address through the browser; nil with Check Video Streams off.
+    private let loader: PlaybackLoader?
+    private var readyObservation: NSKeyValueObservation?
 
     /// `hidesNowPlaying` (Hide What's Playing from Other Devices): on tvOS AVKit always publishes
     /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK,
@@ -176,7 +184,14 @@ final class NativeVideoPlayer: NSObject {
         if !source.cookies.isEmpty { options[AVURLAssetHTTPCookiesKey] = source.cookies }
         if let userAgent = source.userAgent { options[AVURLAssetHTTPUserAgentKey] = userAgent }
         if let mimeType = source.mimeType { options[AVURLAssetOverrideMIMETypeKey] = mimeType }
-        let item = AVPlayerItem(asset: AVURLAsset(url: source.url, options: options))
+        // The asset keeps its options with the loader too: AVFoundation fetches a stream's
+        // segments itself, after the loader's redirect, with them.
+        let rules =
+            source.checksStreams
+            ? PlaybackRequestRules(headers: source.headers, cookies: source.cookies, userAgent: source.userAgent) : nil
+        let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, rules: rules)
+        self.loader = loader
+        let item = AVPlayerItem(asset: asset)
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle
         title.value = (hidesNowPlaying ? AppInfo.displayName : source.title) as NSString
@@ -231,6 +246,21 @@ final class NativeVideoPlayer: NSObject {
                 await self.applyRememberedTracks(of: item)
                 self.keepGeneratedSubtitlesOff()
                 if isResuming { self.offerStartOver() }
+            }
+        }
+        // The time to the first picture, from the browser's start on the video: what the loader
+        // costs, read on the TV from the log (docs/device-checklist.md).
+        let requestedAt = source.requestedAt
+        let loads = loader == nil ? "by AVFoundation" : "through the browser"
+        readyObservation = controller.observe(\.isReadyForDisplay, options: [.new]) { [weak self] controller, _ in
+            let isReady = controller.isReadyForDisplay
+            Task { @MainActor in
+                guard isReady, let self, self.readyObservation != nil else { return }
+                self.readyObservation = nil
+                let elapsed = ContinuousClock.now - requestedAt
+                let milliseconds =
+                    elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
+                Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
             }
         }
         // A stream that breaks off midway (a segment that no longer loads) fails here instead.
@@ -439,6 +469,8 @@ final class NativeVideoPlayer: NSObject {
         guard !hasFinished else { return }
         hasFinished = true
         statusObservation = nil
+        readyObservation = nil
+        loader?.close()
         subtitleTask?.cancel()
         liftEndTask?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
