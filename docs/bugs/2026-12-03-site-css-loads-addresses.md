@@ -137,7 +137,10 @@ such check.
 
 ### Questions for the owner
 
-Not decided here:
+Answered on 2026-12-04: keep all four as they are. Site CSS applies in
+private tabs, a phone's change needs no question on the TV, `url()` stays
+refused, and removing a phone leaves its CSS. With addresses refused, the
+CSS can only restyle a page. The questions as asked:
 
 1. Should a site's CSS apply in private tabs? Today it does, as hidden
    elements and This Site's choices do. It no longer loads anything, but a
