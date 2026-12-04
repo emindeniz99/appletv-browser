@@ -1512,7 +1512,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let deny = app.buttons["tvOnly.approval.deny"]
         XCTAssertTrue(deny.waitForExistence(timeout: 10), "the TV did not ask")
         let question = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'Typed iPhone wants to use this browser'")
+            NSPredicate(format: "label CONTAINS 'Typed iPhone wants to control this browser'")
         ).firstMatch
         XCTAssertTrue(question.exists, "the question names the phone")
         let onTV = question.label.split(separator: " ").last.map { String($0.dropLast()) }
