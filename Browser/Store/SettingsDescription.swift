@@ -188,8 +188,15 @@ enum SettingsDescription {
                 UserAgentMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
             item.about = String(localized: "Tells websites which device this is, so they send the page made for it.")
             return item
-        case .answerCookieBanners:
-            return toggle(id, String(localized: "Answer Cookie Banners"), s, \.answerCookieBanners)
+        case .cookieBanners:
+            var item = choice(
+                id, String(localized: "Answer Cookie Banners"), s, \.cookieBanners,
+                CookieBannerMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Reject presses a banner's reject button and leaves a notice that offers no choice on screen. Reject or Dismiss also presses its OK or close button, which some sites take as consent."
+            )
+            return item
         case .darkPages:
             var item = choice(
                 id, String(localized: "Dark Pages"), s, \.darkPages,

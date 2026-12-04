@@ -50511,6 +50511,147 @@
         }
       }
     },
+    "Reject or Dismiss" : {
+      "comment" : "Answer Cookie Banners setting: also press OK on a cookie notice that offers no choice",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ablehnen oder schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazar o descartar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser ou ignorer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rifiuta o chiudi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒否または閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거부 또는 닫기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijs af of sluit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejeitar ou Dispensar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отклонить или закрыть"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet veya Kapat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒绝或关闭"
+          }
+        }
+      }
+    },
+    "Reject presses a banner's reject button and leaves a notice that offers no choice on screen. Reject or Dismiss also presses its OK or close button, which some sites take as consent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ablehnen drückt die Ablehnen-Schaltfläche eines Banners und lässt einen Hinweis ohne Wahl auf dem Bildschirm. Ablehnen oder schließen drückt auch dessen OK- oder Schließen-Schaltfläche, was manche Websites als Einwilligung werten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechazar pulsa el botón de rechazo de un aviso de cookies y deja en pantalla un aviso que no ofrece elección. Rechazar o descartar también pulsa su botón OK o Cerrar, que algunos sitios toman como consentimiento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser appuie sur le bouton de refus d’une bannière et laisse à l’écran un avis qui n’offre aucun choix. Refuser ou ignorer appuie aussi sur son bouton OK ou Fermer, ce que certains sites considèrent comme un consentement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rifiuta preme il pulsante di rifiuto di un banner e lascia sullo schermo un avviso che non offre scelta. Rifiuta o chiudi preme anche il suo pulsante OK o Chiudi, che alcuni siti considerano un consenso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「拒否」はバナーの拒否ボタンを押し、選択肢のない通知は画面に残します。「拒否または閉じる」はその通知のOKボタンや閉じるボタンも押します。これを同意とみなすサイトもあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거부는 배너의 거부 버튼을 누르고, 선택지가 없는 알림은 화면에 그대로 둡니다. 거부 또는 닫기는 그 알림의 확인 또는 닫기 버튼도 누르며, 일부 사이트는 이를 동의로 간주합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijs af drukt op de weigerknop van een banner en laat een melding zonder keuze op het scherm staan. Wijs af of sluit drukt ook op de OK- of sluitknop ervan, wat sommige sites als toestemming opvatten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejeitar pressiona o botão de rejeição de um banner e deixa na tela um aviso que não oferece escolha. Rejeitar ou Dispensar também pressiona o botão OK ou Fechar desse aviso, o que alguns sites consideram consentimento."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Отклонить» нажимает кнопку отказа в баннере и оставляет на экране уведомление без выбора. «Отклонить или закрыть» нажимает и его кнопку ОК или «Закрыть», что некоторые сайты считают согласием."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet, uyarının reddetme düğmesine basar ve seçenek sunmayan bir bildirimi ekranda bırakır. Reddet veya Kapat, bildirimin Tamam ya da kapatma düğmesine de basar; bazı siteler bunu onay sayar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“拒绝”会按下横幅的拒绝按钮，并将不提供选择的通知留在屏幕上。“拒绝或关闭”还会按下该通知的“好”或关闭按钮，有些网站会将此视为同意。"
+          }
+        }
+      }
+    },
     "Reload" : {
       "localizations" : {
         "de" : {

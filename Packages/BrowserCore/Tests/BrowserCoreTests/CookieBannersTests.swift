@@ -95,6 +95,61 @@ import Testing
     }
 }
 
+/// Some rules "reject" a notice that offers no choice by pressing its only button (OK, close, a lone accept), which
+/// acknowledges it and on some sites stores consent (docs/audits/2026-12-04-autoconsent-18.13.0.md, finding 2). Reject,
+/// the default, must disable them; Reject or Dismiss must let them run. The list is generated from rules.json, which
+/// the app does not ship, so it must belong to the compact set the app does ship.
+@Suite struct CookieBannerNoticesTests {
+    private let vendored = URL(filePath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../../../Browser/Resources/Autoconsent/compact-rules.json")
+
+    /// The `disabledCmps` of an init answer.
+    private func disabled(_ mode: CookieBannerMode) throws -> [String] {
+        let rules = #"{"v":1,"s":[],"r":[]}"#
+        let script = CookieBannerMessage.initResponse(rulesJSON: rules, isMainFrame: true, mode: mode)
+        let start = try #require(script.range(of: "config: ")).upperBound
+        let end = try #require(script.range(of: ", rules: ")).lowerBound
+        let config = try #require(
+            try JSONSerialization.jsonObject(with: Data(script[start..<end].utf8)) as? [String: Any])
+        return try #require(config["disabledCmps"] as? [String])
+    }
+
+    @Test("Reject disables the rules that press a notice's only button; Reject or Dismiss runs them")
+    func disabledRules() throws {
+        // cookie-disclaimer-close is generic, so it runs on every site: it presses a close button that
+        // carries the banner's accept class (finding 3). Kaggle's "Got it" and Bing's notice are site rules.
+        for name in ["cookie-disclaimer-close", "kaggle", "bing.com-notice"] {
+            #expect(try disabled(.reject).contains(name))
+            #expect(try !disabled(.rejectOrDismiss).contains(name))
+        }
+        #expect(try disabled(.rejectOrDismiss) == [])
+        #expect(CookieBannerMode.default == .reject)
+    }
+
+    @Test("A rule that presses a real reject button stays on in both modes")
+    func refusalsStay() throws {
+        // Their opt-outs press Reject all and Deny, their opt-ins Accept all and Allow. A list that took
+        // them would leave their banners up for nothing.
+        for name in ["uk-parliament", "webflow"] {
+            #expect(try !disabled(.reject).contains(name))
+        }
+    }
+
+    @Test("The list was generated from the compact set the app ships, and names only rules in it")
+    func generatedFromTheVendoredRules() throws {
+        // An autoconsent update that copies new rules without running scripts/vendor/autoconsent_notices.py
+        // fails here (Browser/Resources/Autoconsent/README.md).
+        let data = try Data(contentsOf: vendored)
+        #expect(
+            RuleListIdentifier.sha256(data) == CookieBannerNotices.compactRulesSHA256,
+            "run python3 -I scripts/vendor/autoconsent_notices.py <package> after copying the rules")
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let names = Set(try #require(root["r"] as? [[Any]]).compactMap { $0[1] as? String })
+        #expect(Set(CookieBannerNotices.names).subtracting(names) == [])
+        #expect(CookieBannerNotices.names.count > 100)
+    }
+}
+
 /// The app answers autoconsent's messages as its extension's background worker would. Opting out must be the
 /// default, a popup no rule knows must only ever get "reject", and the log must never hold a private page.
 @Suite struct CookieBannerMessageTests {
@@ -144,7 +199,8 @@ import Testing
 
     @Test("The init answer opts out by itself and lets heuristics click only reject")
     func initAnswer() throws {
-        let script = CookieBannerMessage.initResponse(rulesJSON: #"{"v":1,"s":[],"r":[]}"#, isMainFrame: true)
+        let script = CookieBannerMessage.initResponse(
+            rulesJSON: #"{"v":1,"s":[],"r":[]}"#, isMainFrame: true, mode: .default)
         #expect(script.contains("type: 'initResp'"))
         #expect(script.contains(#""autoAction":"optOut""#))
         #expect(script.contains(#""heuristicMode":"reject""#))
@@ -156,8 +212,8 @@ import Testing
         // A sheet that could reach a subframe would reach every frame of the page, with that
         // frame's selectors; so a subframe does not prehide at all (docs/engine.md, Cookie banners).
         let rules = #"{"v":1,"s":[],"r":[]}"#
-        let main = CookieBannerMessage.initResponse(rulesJSON: rules, isMainFrame: true)
-        let frame = CookieBannerMessage.initResponse(rulesJSON: rules, isMainFrame: false)
+        let main = CookieBannerMessage.initResponse(rulesJSON: rules, isMainFrame: true, mode: .default)
+        let frame = CookieBannerMessage.initResponse(rulesJSON: rules, isMainFrame: false, mode: .default)
         #expect(main.contains(#""enablePrehide":true"#))
         #expect(frame.contains(#""enablePrehide":false"#))
     }

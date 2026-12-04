@@ -370,8 +370,11 @@ struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("settings.adBlocking")
-            Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
-                .accessibilityIdentifier("settings.answerCookieBanners")
+            ChoiceRow(
+                "Answer Cookie Banners", selection: $settings.cookieBanners,
+                choices: CookieBannerMode.allCases.map { ($0.localizedName, $0) }, about: About.cookieBanners
+            )
+            .accessibilityIdentifier("settings.cookieBanners")
             NavigationLink {
                 WebsiteSettingsView()
             } label: {
@@ -1218,6 +1221,8 @@ enum About {
         "The Native Player starts the next video in the audio language you chose last, when it has it. Private tabs keep nothing."
     static let rememberSpeed: LocalizedStringKey =
         "Per Site starts videos on a site at the speed you chose there last. All Sites uses the last speed everywhere."
+    static let cookieBanners: LocalizedStringKey =
+        "Reject presses a banner's reject button and leaves a notice that offers no choice on screen. Reject or Dismiss also presses its OK or close button, which some sites take as consent."
     static let blockRedirects: LocalizedStringKey =
         "A site can no longer send you to another site by itself, with a timer or a script. What you click still opens, and sign-in pages still send you back. The page menu offers a stopped redirect."
 }

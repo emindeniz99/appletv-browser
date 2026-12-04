@@ -5814,8 +5814,9 @@ player and the page left full screen (`fs=change&element=none`).
 
 ## Cookie banners
 
-Answer Cookie Banners (Settings > General, on by default; This Site in the
-menu turns it off for one site) runs DuckDuckGo's autoconsent
+Answer Cookie Banners (Settings > General: Off, Reject, the default, or
+Reject or Dismiss; This Site in the menu turns it off for one site in every
+mode) runs DuckDuckGo's autoconsent
 (`Browser/Resources/Autoconsent`, MPL-2.0). `CookieBanners.script` is a
 sender bound to the `__wbConsent` handler followed by autoconsent's own
 `autoconsent.playwright.js` bundle. It runs at document start in every
@@ -5834,6 +5835,27 @@ its handler. The app plays the part of autoconsent's background worker:
   cannot be answered (cosmetic rules), and run the heuristic for pop-ups no
   rule knows in "reject" mode: it clicks a button only when it reads as a
   rejection. Its `tier1` and `tier2` modes would click "accept".
+- Notices that offer no choice. Some rules "reject" a notice by pressing
+  its only button: OK, Got it, the close button or a lone accept, which
+  acknowledges the notice and on some sites stores consent (the generic
+  `cookie-disclaimer-close` presses a close button that carries the
+  banner's accept class). The heuristic refuses to do that (NTV, below),
+  so Reject, the default, does too: the `init` answer lists those rules
+  in `disabledCmps` (`CookieBannerMode.disabledRules`), and such a notice
+  stays on screen unless the EasyList Cookie List hides it. Reject or
+  Dismiss lists none and lets them press it. A rule counts when what its
+  opt-out clicks, one way through its opt-in clicks too (steps that wait
+  are left out; an `if` gives one way per branch): 168 rules in 18.13.0, 54
+  of them generic. `rules.json` holds the opt-in and the app does not ship
+  it, so `scripts/vendor/autoconsent_notices.py` writes the names into
+  `CookieBannerNotices.swift` at each update with the SHA-256 of the
+  compact set, and `CookieBannerNoticesTests` fails when the compact set
+  changed without it. The list costs 2.7 KB in every `init` answer. A rule
+  that presses the same button under another selector is missed
+  (`remove-cookie-notice` names its OK button by XPath in the opt-out and
+  by CSS in the opt-in). Hiding such a notice instead of leaving it was
+  weighed and dropped
+  ([`2026-12-04-cookie-notice-rules.md`](research/2026-12-04-cookie-notice-rules.md)).
 - `eval`: a rule asks for one of its 93 snippets (a consent manager's own
   JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
   The app runs it in that frame's page world and answers `evalResp` with

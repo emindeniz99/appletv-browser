@@ -15,9 +15,31 @@
 //  - `CookieBannerMessage` reads what the script posts, and builds the replies.
 //  - `CookieBannerSheets` keeps the sheets that hide a pop-up, until it is answered or for the
 //    page's life, and says when they come out.
+//  - `CookieBannerMode` is the setting: off, reject, or reject and dismiss notices that offer no
+//    choice (`CookieBannerNotices`, generated from the rule set).
 //
 
 import Foundation
+
+/// Answer Cookie Banners (Settings > General). A site the user switched off in This Site is left
+/// alone whatever the mode (`CookieBannerOffSites`).
+public enum CookieBannerMode: String, CaseIterable, Codable, Sendable {
+    case off
+    /// A pop-up is answered with its reject button; a notice that offers no choice, whose only
+    /// button is OK, close or accept, is left on screen: pressing it acknowledges the notice, and on
+    /// some sites stores consent (docs/audits/2026-12-04-autoconsent-18.13.0.md, finding 2).
+    case reject
+    /// As Reject, and such a notice is dismissed with its only button, as autoconsent does by default.
+    case rejectOrDismiss
+
+    public static let `default` = CookieBannerMode.reject
+
+    /// Whether banners are answered at all.
+    public var answers: Bool { self != .off }
+
+    /// The rules the `init` answer disables (`disabledCmps`): the notice rules under Reject.
+    public var disabledRules: [String] { self == .reject ? CookieBannerNotices.names : [] }
+}
 
 /// autoconsent's compact rule set (`rules/compact-rules.json`): strings, rules that point at
 /// them by index, and an index of which rules are generic, which run in frames and which are
@@ -200,17 +222,18 @@ public enum CookieBannerMessage: Equatable, Sendable {
 
     /// The settings the app answers `init` with: opt out on its own, hide what cannot be answered,
     /// and on a popup no rule knows, click only a button that reads as "reject" (never "accept",
-    /// which autoconsent's heuristic tiers 1 and 2 would). Logs stay off. Only a main frame
-    /// prehides: the app's sheet for it reaches the top document alone (`CookieBannerSheets`).
-    static func configJSON(prehides: Bool) -> String {
-        CookieBannerRules.json(config(prehides: prehides)) ?? "{}"
+    /// which autoconsent's heuristic tiers 1 and 2 would). Under Reject the notice rules are
+    /// disabled (`CookieBannerMode.disabledRules`). Logs stay off. Only a main frame prehides: the
+    /// app's sheet for it reaches the top document alone (`CookieBannerSheets`).
+    static func configJSON(prehides: Bool, mode: CookieBannerMode) -> String {
+        CookieBannerRules.json(config(prehides: prehides, mode: mode)) ?? "{}"
     }
 
-    private static func config(prehides: Bool) -> [String: Any] {
+    private static func config(prehides: Bool, mode: CookieBannerMode) -> [String: Any] {
         [
             "enabled": true,
             "autoAction": "optOut",
-            "disabledCmps": [String](),
+            "disabledCmps": mode.disabledRules,
             "enablePrehide": prehides,
             "enableCosmeticRules": true,
             "enableGeneratedRules": true,
@@ -227,10 +250,11 @@ public enum CookieBannerMessage: Equatable, Sendable {
     }
 
     /// The script that answers `init` in the frame's client world, with `rulesJSON` from
-    /// `CookieBannerRules.rulesJSON`; `isMainFrame` decides whether the frame prehides.
-    public static func initResponse(rulesJSON: String, isMainFrame: Bool) -> String {
+    /// `CookieBannerRules.rulesJSON`; `isMainFrame` decides whether the frame prehides, `mode`
+    /// whether notices that offer no choice are dismissed.
+    public static func initResponse(rulesJSON: String, isMainFrame: Bool, mode: CookieBannerMode) -> String {
         "window.autoconsentReceiveMessage && window.autoconsentReceiveMessage("
-            + "{type: 'initResp', config: \(configJSON(prehides: isMainFrame)), "
+            + "{type: 'initResp', config: \(configJSON(prehides: isMainFrame, mode: mode)), "
             + "rules: {autoconsent: [], compact: \(rulesJSON)}});"
     }
 

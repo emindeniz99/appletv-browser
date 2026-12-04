@@ -66,7 +66,7 @@ struct SiteSettingsModel {
     /// Mode, Autoplay, Pop-ups) and the page zoom: always, in a private tab too.
     var canChoose: Bool { true }
     var canBlock: Bool { ContentBlocker.isSupported && settings.blockAds }
-    var canAnswerBanners: Bool { settings.answerCookieBanners }
+    var canAnswerBanners: Bool { settings.cookieBanners.answers }
     var canTurnOffJavaScript: Bool { WebKitRuntime.canTurnOffJavaScript }
     /// Strict Security needs `securityRestrictionMode` (tvOS 26.4); the referrer needs
     /// `overrideReferrer` (tvOS 27). Without them the rows are dimmed.

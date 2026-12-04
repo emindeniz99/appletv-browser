@@ -215,9 +215,10 @@ final class BrowserSettings {
         didSet { defaults.set(readAloudSpeed, forKey: Keys.readAloudSpeed) }
     }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
-    /// next page on. A site can be switched off on its own.
-    var answerCookieBanners: Bool {
-        didSet { defaults.set(answerCookieBanners, forKey: Keys.answerCookieBanners) }
+    /// next page on, and under Reject or Dismiss also presses the only button of a notice that
+    /// offers no choice (`CookieBannerMode`). A site can be switched off on its own.
+    var cookieBanners: CookieBannerMode {
+        didSet { defaults.set(cookieBanners.rawValue, forKey: Keys.cookieBanners) }
     }
     /// Block All Cookies: WebKit's cookie policy for every store, normal and private tabs alike
     /// (it is per store, never per site). Off by default; sign-ins stop working while it is on.
@@ -308,7 +309,7 @@ final class BrowserSettings {
         static let designSidebar = "settings.designSidebar"
         static let designGlass = "settings.designGlass"
         static let askBeforeSharedLinks = "settings.askBeforeSharedLinks"
-        static let answerCookieBanners = "settings.answerCookieBanners"
+        static let cookieBanners = "settings.cookieBanners"
         static let pageMargins = "settings.pageMargins"
         static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let fullScreenPlayer = "settings.fullScreenPlayer"
@@ -374,7 +375,7 @@ final class BrowserSettings {
             Keys.textSize: ReadingOptions.standard.textSize,
             Keys.boldText: ReadingOptions.standard.boldText,
             Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
-            Keys.answerCookieBanners: true,
+            Keys.cookieBanners: CookieBannerMode.default.rawValue,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
             Keys.fullScreenPlayer: FullScreenPlayer.native.rawValue,
@@ -433,7 +434,8 @@ final class BrowserSettings {
         designOptions = DesignOptions(
             toolbar: device.string(forKey: Keys.designToolbar), sidebar: device.string(forKey: Keys.designSidebar),
             glass: device.string(forKey: Keys.designGlass))
-        answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        cookieBanners =
+            CookieBannerMode(rawValue: defaults.string(forKey: Keys.cookieBanners) ?? "") ?? .default
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
         pageHover = defaults.bool(forKey: Keys.pageHover)
@@ -546,7 +548,7 @@ final class BrowserSettings {
         take(\.rememberAudioLanguage)
         take(\.rememberSpeed)
         take(\.playerChoices)
-        take(\.answerCookieBanners)
+        take(\.cookieBanners)
         take(\.blockAllCookies)
         take(\.hideNowPlaying)
         take(\.trustedClicks)
@@ -870,6 +872,20 @@ extension OnLaunch {
         switch self {
         case .lastSession: String(localized: "Last Session", comment: "On Launch setting")
         case .homePage: String(localized: "Home Page", comment: "On Launch setting")
+        }
+    }
+}
+
+extension CookieBannerMode {
+    var localizedName: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .reject: String(localized: "Reject")
+        case .rejectOrDismiss:
+            String(
+                localized: "Reject or Dismiss",
+                comment:
+                    "Answer Cookie Banners setting: also press OK on a cookie notice that offers no choice")
         }
     }
 }

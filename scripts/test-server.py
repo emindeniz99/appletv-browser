@@ -165,6 +165,7 @@ def index(handler, query):
             ("/profile-data", "A cookie, localStorage and IndexedDB named after a profile (?set=name), read back (profiles)"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/cookie-prehide", "A OneTrust-style banner that watches for what hides it before it is answered (Answer Cookie Banners)"),
+            ("/cookie-notice", "A cookie notice whose only button is its close button, which Reject leaves and Reject or Dismiss presses (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
@@ -2145,6 +2146,37 @@ def cookie_prehide(handler, query):
         " reject = document.getElementById('onetrust-reject-all-handler');"
         "if (accept) { accept.onclick = function () { choose('accept'); }; }"
         "if (reject) { reject.onclick = function () { choose('reject'); }; }"
+        "})();</script>",
+    )
+
+
+@route("/cookie-notice")
+def cookie_notice(handler, query):
+    # A notice that offers no choice: its only button closes it, and carries the accept class, so
+    # closing it may store consent. autoconsent's generic cookie-disclaimer-close rule knows it
+    # (docs/audits/2026-12-04-autoconsent-18.13.0.md, findings 2 and 3). Under Answer Cookie
+    # Banners' Reject the notice stays; under Reject or Dismiss the close button is pressed.
+    # Reports go to /cookie-notice/report (GET /cookie-notice/state lists them, ?reset=1 empties
+    # the list): start, clicked (the close button was pressed) and done, 10 s after the load,
+    # which is the window the test waits for a press in. The block lists' cookie notices list may
+    # hide such a notice too: test it with blocking off.
+    return page(
+        "Cookie notice",
+        "<p id=choice>No choice yet.</p>"
+        '<div class=cookie-disclaimer role=dialog aria-label="Cookies" style="position:fixed;left:0;right:0;'
+        'bottom:0;padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
+        "This site uses cookies. By using it you agree to our use of cookies. "
+        '<a class="cookie-close accept-cookie" href="#" role=button aria-label=Close>×</a></div>'
+        "<script>(function () { var t0 = performance.now();"
+        "function report(o) { o.t = Math.round(performance.now() - t0);"
+        " fetch('/cookie-notice/report?' + Object.keys(o).map(function (k) {"
+        " return k + '=' + encodeURIComponent(o[k]); }).join('&')); }"
+        "report({step: 'start'});"
+        "var notice = document.querySelector('.cookie-disclaimer');"
+        "notice.querySelector('.cookie-close').onclick = function (e) { e.preventDefault();"
+        " report({step: 'clicked'}); document.getElementById('choice').textContent = 'Closed';"
+        " notice.style.display = 'none'; };"
+        "setTimeout(function () { report({step: 'done', display: getComputedStyle(notice).display}); }, 10000);"
         "})();</script>",
     )
 
@@ -6292,6 +6324,13 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("typed-leak", None)
             return self.send(200, json.dumps(STATE.get("typed-leak", [])), "application/json")
+        if url.path == "/cookie-notice/report":
+            STATE.setdefault("cookie-notice", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
+            return self.send(204, "")
+        if url.path == "/cookie-notice/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("cookie-notice", None)
+            return self.send(200, json.dumps(STATE.get("cookie-notice", [])), "application/json")
         if url.path == "/cookie-prehide/report":
             STATE.setdefault("cookie-prehide", []).append({k: v[0] for k, v in parse_qs(url.query).items()})
             return self.send(204, "")
