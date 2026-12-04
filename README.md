@@ -23,7 +23,8 @@ The app is in English, Turkish, German, French, Spanish, Italian,
 Portuguese (Brazil), Dutch, Russian, Japanese, Korean and Chinese
 (Simplified). It follows the Apple TV's language, or the one you pick in
 Settings > General > App Language, and a phone gets the phone remote in
-its own language.
+its own language. The translations use Apple's own terms, and no native
+speaker has reviewed them yet; corrections are welcome.
 
 ## Features
 
