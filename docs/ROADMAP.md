@@ -162,7 +162,8 @@ Merged, each through the gate:
   converter's update script takes only plain tags and versions; the
   launch-flag lint reads the packages. Its sweep found one more bug,
   [`pending-load-reaches-old-page`](bugs/2026-12-04-pending-load-reaches-old-page.md),
-  fixed as `2c3a6a5`, and left four questions about site CSS for the owner (in
+  fixed as `2c3a6a5`, and four questions about site CSS, which the owner
+  answered on 2026-12-04: keep each as it is (in
   [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md)).
 - **The three test bugs** (`392a3d6`): the watchdog test judges the page's
   own reports (WebKit suspends a hidden page), refusals are proved by an
