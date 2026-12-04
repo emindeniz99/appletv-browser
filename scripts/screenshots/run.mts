@@ -134,6 +134,41 @@ function sourceStamp(): string {
 
 // ---- the phone remote panel ----------------------------------------------------------------------
 
+/** Pixels per point on the pool's iPhone 17 Pro (1206 x 2622 for 402 x 874). */
+const phoneScale = 3;
+
+/** The phone screen's mean colour, [r, g, b], in a 12-point square around `point` (device points). */
+function colourAt(phone: string, point: { x: number; y: number }): number[] {
+  const file = join(captures, 'phone-ios-probe.png');
+  execFileSync('xcrun', ['simctl', 'io', phone, 'screenshot', file], { stdio: 'ignore' });
+  const side = 12 * phoneScale;
+  const crop = `crop=${side}:${side}:${point.x * phoneScale - side / 2}:${point.y * phoneScale - side / 2}`;
+  const pixel = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', file, '-vf', `${crop},scale=1:1:flags=area`,
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  rmSync(file, { force: true });
+  return [...pixel.subarray(0, 3)];
+}
+
+/** Polls `done` every half second until it holds or `ms` pass; returns whether it held. */
+async function waitFor(done: () => boolean, ms: number): Promise<boolean> {
+  for (let waited = 0; waited < ms; waited += 500) {
+    if (done()) return true;
+    await Bun.sleep(500);
+  }
+  return done();
+}
+
+/** Taps `point` on the phone until `done` holds, at most four times; throws when it never does. */
+async function tapUntil(phone: string, point: { x: number; y: number }, done: () => boolean, what: string) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    spawnSync('axe', ['tap', '-x', String(point.x), '-y', String(point.y), '--tap-style', 'physical', '--udid', phone],
+      { stdio: 'ignore' });
+    if (await waitFor(done, 2000)) return;
+    log(`a tap on ${what} changed nothing (try ${attempt} of 4)`);
+  }
+  throw new Error(`four taps on ${what} at (${point.x}, ${point.y}) changed nothing`);
+}
+
 /** The app in the TV simulator on a demo page, paired with the iPhone simulator's Safari through a
  *  one-time code; returns the two screenshots put side by side, 1280 x 720. */
 async function phonePanel(tv: string, phone: string, appearance: string, page: string): Promise<string> {
@@ -181,10 +216,28 @@ async function phonePanel(tv: string, phone: string, appearance: string, page: s
   // Safari's first load and the enrolment took about 20 s in the simulator.
   for (let waited = 0; waited < 60000 && paired() === before; waited += 1000) await Bun.sleep(1000);
   if (paired() === before) throw new Error('the iPhone did not pair within 60 s');
-  await Bun.sleep(3000);
-  // The panel asks a new phone for a name; "Not now" (at these points on the pool's iPhone 17 Pro)
-  // leaves the panel itself in view. The page's buttons are not in the accessibility tree axe reads.
-  spawnSync('axe', ['tap', '-x', '333', '-y', '217', '--udid', phone], { stdio: 'ignore' });
+  // A new pairing shows two things a first-time reader should not meet: the "Name this phone" card
+  // and the "Not protected against others on this network" banner. Both are closed here, at points
+  // on the pool's iPhone 17 Pro: Safari's page content is not in the accessibility tree axe reads,
+  // so `axe tap --label` finds nothing (checked 2026-12-04). axe's default tap (the simulator's
+  // tapAt) reaches the panel's buttons only now and then: on 2026-12-04 four of them on "Not now"
+  // left the card open, and one touch down and up (`--tap-style physical`) closed it at once, in
+  // Dark and Light, and closed the banner too. So the card is awaited, and each close is checked
+  // on the screen and tried again; a retry happens only while the control is still there.
+  const saveButton = { x: 337, y: 261 };
+  const warningIcon = { x: 39, y: 156 };
+  // The card's Save button: (84, 169, 255) in Dark, (77, 162, 255) in Light.
+  const isBlue = ([r, , b]: number[]) => b > 180 && r < 120;
+  // The icon on the banner's tint averages to (109, 101, 63) in Dark and (191, 172, 128) in Light;
+  // the panel's own surfaces are grey or bluish.
+  const isYellow = ([r, g, b]: number[]) => r - b > 30 && g - b > 25;
+  if (!(await waitFor(() => isBlue(colourAt(phone, saveButton)), 20000))) {
+    throw new Error('the panel did not show its "Name this phone" card within 20 s');
+  }
+  await tapUntil(phone, { x: 341, y: 217 }, () => !isBlue(colourAt(phone, saveButton)), '"Not now"');
+  if (isYellow(colourAt(phone, warningIcon))) {
+    await tapUntil(phone, { x: 363, y: 156 }, () => !isYellow(colourAt(phone, warningIcon)), "the banner's close");
+  }
   await Bun.sleep(1500);
   const tvShot = join(captures, `phone-tv-${appearance}.png`);
   const phoneShot = join(captures, `phone-ios-${appearance}.png`);

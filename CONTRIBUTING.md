@@ -5,17 +5,16 @@
 - Build: [`README.md`](README.md#install).
 - Tests, the simulator, the Apple TV and diagnosing a site:
   [`docs/testing.md`](docs/testing.md).
-- devlock, a lock tool (link once published), is recommended for a Mac
-  that runs several builds or agents at once, and optional otherwise.
-  Without it, the scripts and tasks run without locks
+- devlock, a lock tool that is not published yet, helps a Mac that runs
+  several builds or agents at once. Without it, the scripts and tasks run without locks
   ([Locks](docs/testing.md#locks)); only the simulator pool needs it, and
   `build:sim` and `ui:only` take a simulator's UDID directly.
   `mise run fresh-clone-check` shows that a new clone builds and tests
   without it.
-- Before a commit: the package tests pass, the Release build succeeds, and
-  both lints print nothing (`xcrun swift-format lint --recursive` over
-  `Browser TopShelf Packages scripts BrowserUITests`, and
-  `scripts/lint/concurrency-callbacks.py`).
+- Before a commit: `mise run lint` passes, and so do the tests for what
+  you changed and a Debug build for a simulator
+  (`mise run build:sim -- <sim-udid>`).
+  [Iterating](AGENTS.md#iterating) says what runs when.
 
 ## Continuous integration
 
@@ -38,7 +37,7 @@ repository is private, except when started by hand.
 
 CI is a second look, not the gate. It runs no UI test, no e2e, no
 Release build and nothing on a device. A branch reaches `main` only
-through `mise run gate` on the owner's Mac, which runs those, and a green
+through `mise run gate` on the maintainer's Mac, which runs those, and a green
 run on GitHub does not replace it.
 
 The workflow follows the same Actions rules as the release workflow

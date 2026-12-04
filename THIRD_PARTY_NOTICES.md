@@ -39,7 +39,7 @@ its authors give it.
 ## Code in the app
 
 The app contains these, each under its own licence. Three are GPL-3.0, so
-the app as built is a GPL-3.0 work: it is fine for the owner's own TV, but
+the app as built is a GPL-3.0 work: it is fine on your own TV, but
 handing the app to anyone else (TestFlight, the App Store, a shared build)
 would require offering its whole source under the GPL.
 

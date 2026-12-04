@@ -1,18 +1,199 @@
+<p align="center">
+  <img src="docs/icon.png" width="320" alt="The app icon: a blue compass dial on a navy tile">
+</p>
+
 # Web Browser for Apple TV
 
-A private web browser for Apple TV, built on [Webby](https://github.com/jleybourne/Webby)
-(MIT). It needs tvOS 26 or later and runs on the system WebKit, loaded at run
-time because the tvOS SDK has no WebKit headers.
+A web browser for Apple TV that you build from source and install on your
+own TV, with tabs, ad blocking, a phone remote and the system's video
+player.
 
-What it does: tabs and private tabs, a pointer driven by the Siri Remote's
-touch surface or its clickpad's edges, with scroll and drag modes, page videos in the native player with subtitles in the system
-caption style, playback speeds and resume positions, sign-in prompts that work
-with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
-reader view, dark pages, larger and bolder text
-without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
-and English, Turkish, German, French, Spanish, Italian, Portuguese (Brazil),
-Dutch, Russian, Japanese, Korean and Chinese (Simplified). Logins are backed
-up to the Keychain, and a small diagnostics log stays on the TV.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/start-page-dark.avif">
+  <img src="docs/images/readme/start-page-light.avif" alt="The start page: the toolbar over a row of favourite sites and Frequently Visited">
+</picture>
+
+It runs on the WebKit that ships with tvOS, loaded at run time, because the
+tvOS SDK has no WebKit headers. That is private API, so the App Store would
+not take it: you build it with Xcode and install it yourself
+([Install](#install)). It needs tvOS 26 or later. All testing so far ran on
+tvOS 27.2; nothing has run on tvOS 26 yet.
+
+The app is in English, Turkish, German, French, Spanish, Italian,
+Portuguese (Brazil), Dutch, Russian, Japanese, Korean and Chinese
+(Simplified). It follows the Apple TV's language, or the one you pick in
+Settings > General > App Language, and a phone gets the phone remote in
+its own language. The translations use Apple's own terms, and no native
+speaker has reviewed them yet; corrections are welcome.
+
+## Features
+
+### The start page
+
+A new tab opens on the start page: the video you left in Continue
+Watching, your favourites, Frequently Visited, Save for Later and Recently
+Closed. The app opens on the tab you left.
+
+### The toolbar and the sidebar
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/toolbar-sidebar-dark.avif">
+  <img src="docs/images/readme/toolbar-sidebar-light.avif" alt="A page with the toolbar raised and the sidebar listing the open tabs">
+</picture>
+
+Press Play/Pause to raise the toolbar over the page: Back and Forward,
+the address field with the page menu, Share, New Tab and All Tabs. Press
+it again for the sidebar, with the open tabs, private tabs, Bookmarks,
+Save for Later, History and Settings. The page menu has page zoom (kept
+per site), Reader, Dark Pages, Hide Distracting Items, Clear Overlays,
+Find on Page, Top and Bottom, Block Ads on This Site, Request Desktop
+Website and the site's own settings.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/all-tabs-dark.avif">
+  <img src="docs/images/readme/all-tabs-light.avif" alt="All Tabs: a grid of page pictures, four to a row">
+</picture>
+
+All Tabs shows every tab as a picture of its page, with Reopen Closed Tab
+and Close All Tabs. Private tabs keep nothing after they close.
+
+### Smart focus and the pointer
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/smart-focus-dark.avif">
+  <img src="docs/images/readme/smart-focus-light.avif" alt="Smart focus: a highlight around a link on a page">
+</picture>
+
+Smart focus moves a highlight from link to link, as tvOS moves focus
+between buttons. A swipe or an arrow goes to the next link, button, field
+or video that way, and the page scrolls when nothing is left in that
+direction. Select clicks. With Settings > Siri Remote > Text in Pictures
+on, smart focus also reads text drawn in pictures and canvases, such as a
+game's menu.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/pointer-dark.avif">
+  <img src="docs/images/readme/pointer-light.avif" alt="The pointer over a page">
+</picture>
+
+For a site that needs a mouse, switch that site to the pointer in the
+page menu (Pointer Mode). The pointer follows the Siri Remote's touch
+surface or its clickpad's edges, scrolls what is under it and can drag.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/link-menu-dark.avif">
+  <img src="docs/images/readme/link-menu-light.avif" alt="The link menu over a page: Open in New Tab, Open in New Private Tab, Add Bookmark, Remove from Save for Later, Share, Use Pointer">
+</picture>
+
+Hold Select on a link for its menu: Open in New Tab, Open in New Private
+Tab, Add Bookmark, Save for Later and Share.
+
+### Reader and Read Aloud
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/reader-dark.avif">
+  <img src="docs/images/readme/reader-light.avif" alt="Reader showing an article, with the title it is reading aloud highlighted">
+</picture>
+
+Reader shows an article alone, in the app's type, in Automatic, Light,
+Sepia, Gray or Dark. Read Aloud reads it to you and marks the paragraph it
+is on; Play/Pause pauses it. A site can open in Reader every time.
+
+### Video in the system player
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/player-dark.avif">
+  <img src="docs/images/readme/player-light.avif" alt="A page's video in the system player, with a subtitle line">
+</picture>
+
+Choose Play Video in the toolbar to watch a page's video in tvOS's own
+player, or set When You Start a Video to open every video there. The
+page's subtitles come along in your caption style.
+You get playback speeds, a subtitle delay, Picture in Picture, and the
+position you stopped at, which Continue Watching shows on the start page.
+A subtitle file can come from your phone.
+
+### The phone remote
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/phone-remote-dark.avif">
+  <img src="docs/images/readme/phone-remote-light.avif" alt="The TV showing a page, beside an iPhone showing the phone remote in Safari, just paired">
+</picture>
+
+Turn on Settings > Phone Remote and scan its QR code with your phone. The
+phone's browser becomes a trackpad and a keyboard for the TV, with no app
+to install. It also edits favourites, bookmarks, settings, profiles and
+filters, backs up and restores a profile, and sends the TV's page to the
+phone. Each phone pairs once, and its messages are encrypted. The remote
+stays off until you turn it on, and the phone must be on the TV's
+network.
+
+### Profiles and the PIN
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/profiles-dark.avif">
+  <img src="docs/images/readme/profiles-light.avif" alt="The profile picker: Who's browsing?">
+</picture>
+
+Up to five profiles, each with its own sign-ins, history, bookmarks,
+settings and add-ons, and a Guest profile that keeps nothing. With one
+profile, nothing about profiles shows.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/pin-dark.avif">
+  <img src="docs/images/readme/pin-light.avif" alt="A profile's PIN pad with two digits typed">
+</picture>
+
+A profile can have a four-digit PIN. The PIN keeps one person out of
+another's profile; it does not encrypt the profile's data.
+
+### Ad blocking, userscripts and extensions
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/ad-blocking-dark.avif">
+  <img src="docs/images/readme/ad-blocking-light.avif" alt="Settings > General > Ad Blocking with its lists and their rule counts">
+</picture>
+
+The app blocks ads and trackers with uBlock Origin's and AdGuard's
+lists, EasyList and EasyPrivacy among them, compiled into WebKit's
+content rules on the TV. It also runs their cosmetic rules and scriptlets.
+You can choose the lists, add one by its address, write your own rules
+(My Filters), and hide an element on a site. Answer Cookie Banners
+refuses cookie banners for you, and links lose their tracking
+parameters.
+
+Userscripts install from a `.user.js` address, as in a userscript
+manager, and get the common `GM_` functions such as
+`GM_xmlhttpRequest`. Extensions work in part: WebKit's own extension
+support is not in tvOS, so the app hosts a small part of the
+WebExtensions API itself, enough for extensions that are mostly content
+scripts
+([`docs/userscript-compat.md`](docs/userscript-compat.md),
+[`docs/extension-compat.md`](docs/extension-compat.md)).
+
+### Save for Later
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/save-for-later-dark.avif">
+  <img src="docs/images/readme/save-for-later-light.avif" alt="The Save for Later list with unread pages marked">
+</picture>
+
+Save for Later is Safari's Reading List for the TV. Save a page from
+Share or a link from its menu. Unread pages show on the start page, and
+the full list opens from the sidebar.
+
+### And more
+
+- Dark Pages, per site or for every site, on WebKit's own colour filter.
+- Bolder Text and Hide Sticky Bars, per site or for every site.
+- PDFs open in the app's own reader (PDF.js).
+- Sign-in fields work with the iPhone's password AutoFill.
+- Share shows a QR code of the page, or sends it to a paired phone.
+- Siri opens a favourite, a website, a search or a private tab.
+- Top Shelf shows your favourites and Continue Watching.
+- With iCloud, each profile's settings, bookmarks and block list choices
+  reach your other Apple TVs. History and tabs stay on the TV.
+- Seven search engines, and your own with keywords.
 
 ## Install
 
@@ -47,16 +228,16 @@ your own Apple TV.
    ([Names](#names)).
 3. With a free account, also add `WB_FREE_ACCOUNT = YES` to that file
    ([A free Apple account](#a-free-apple-account)).
-4. Run `scripts/blocklists/build.sh` once, and again whenever you want
-   newer block lists in the app. It fetches the filter lists, converts
-   them and writes `Browser/Resources/Blocklists/` (about 32 MB, ignored by
-   git). The build stops with an error while that folder is missing, and
-   the app then blocks offline from the first launch. See
+4. Run `mise run blocklists` once, and again whenever you want newer block
+   lists in the app. It fetches the filter lists, converts them and writes
+   `Browser/Resources/Blocklists/` (about 49 MB, ignored by git).
+   The build stops with an error while that folder is missing, and the app
+   then blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
 5. Run `mise run pdfjs`. It installs PDF.js, the PDF reader's engine, with
    Bun (from `mise install`) from `Vendor/pdfjs/bun.lock`, and copies it
-   into `Browser/Resources/PDFjs.bundle/` (4.6 MB, ignored by git). The
-   build stops with an error while that folder is missing or holds another
+   into `Browser/Resources/PDFjs.bundle/` (4 MB, ignored by git). The build
+   stops with an error while that folder is missing or holds another
    version; run it again after a `git pull` that changes the lockfile.
    `scripts/xcodebuild.sh` runs it for you before each build it makes.
 6. Pair the Apple TV with Xcode: on the TV, open Settings > Remotes and
@@ -78,12 +259,11 @@ membership, the App Group and iCloud) with your team. The project uses
 synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`, so
 a file added to one of them is in the build without editing the project.
 
-Nothing here needs devlock. The scripts and `mise run` tasks take their
-locks (one build at a time, a limit on test runs) through `scripts/lock.sh`.
-devlock (link once published) is recommended for a Mac that runs several
-builds or agents at once, and optional otherwise; without it, the scripts
-run without locks. `mise run fresh-clone-check` checks that a new clone
-installs, lints, tests and builds this way
+The scripts and `mise run` tasks take their locks (one build at a time, a
+limit on test runs) through `scripts/lock.sh`, which uses devlock, a lock
+tool that is not published yet, when a Mac has it. Without it, the scripts
+run without locks, and nothing here needs it. `mise run fresh-clone-check`
+checks that a new clone installs, lints, tests and builds this way
 ([`docs/testing.md`](docs/testing.md#locks)).
 
 Without the TV, run it in a tvOS 27.2 simulator: build with
@@ -110,19 +290,20 @@ Top Shelf are built with no entitlements at all, and:
 - **One set of data for every tvOS user** of the Apple TV, since the app no
   longer runs as the current user. The app's own profiles still work.
 
-Everything else is the same. A build with a free account has not been
-tried for this project: if Xcode still refuses to sign, its message names
+Everything else is the same. Nobody has tried a build with a free account
+for this project yet: if Xcode still refuses to sign, its message names
 the capability.
 
 ### Updating
 
-Settings > About says when a newer release is out (it asks GitHub; turn
-Check for Updates off to stop it), and its Update Available page shows a
-QR code of the release page. To install a new version:
+Once this repository has published a release, Settings > About says when
+a newer one is out (it asks GitHub; turn Check for Updates off to stop
+it), and its Update Available page shows a QR code of the release page.
+To install a new version:
 
 1. `git pull` (or check out the release's tag, such as `git checkout v0.2.0`).
 2. Run `mise install` and `mise run pdfjs` and, if you want newer block
-   lists, `scripts/blocklists/build.sh`.
+   lists, `mise run blocklists`.
 3. Build and install as in [Steps](#steps), with the same `APP_BUNDLE_ID`
    and team. Installing over the old app keeps its data; deleting the app
    first loses it.
@@ -148,7 +329,28 @@ It is the Release build with `Config/Distribution.xcconfig` added, so it
 needs the same `Config/Local.xcconfig`. After building, it reads the
 binaries and fails if a flag's name is still in them
 ([`docs/testing.md`](docs/testing.md#the-distribution-build)). A build
-from the Xcode app is never a distribution build.
+from the Xcode app is never a distribution build. Read
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) before you give the app
+to anyone: three of its parts are GPL-3.0.
+
+## Privacy
+
+- **No analytics and no server of ours.** Apart from the pages you open,
+  the app sends only the requests [`docs/privacy.md`](docs/privacy.md)
+  lists, such as the block lists, site icons from the sites themselves
+  and the update check to GitHub. Search suggestions stay off until you
+  turn them on.
+- **Private tabs and Guest keep nothing.** They use WebKit's in-memory
+  store, and the diagnostics log never records a private tab's address.
+- **Each profile keeps its own sign-ins and site data.** A profile switch
+  closes every tab, private ones included, and silences the old pages.
+- **iCloud sync stays in your account.** It never carries history, tabs,
+  cookies, PINs or paired phones; it does carry the names of sites you
+  changed a setting for. Settings > iCloud turns it off.
+- **Known limits.** A page can still tell that it runs in this browser
+  from a few functions the browser replaces for full screen and media
+  keys. A profile backup from the phone is not encrypted.
+  [`docs/privacy.md`](docs/privacy.md) has the details.
 
 ## Toolchain
 
@@ -160,13 +362,14 @@ Xcode is pinned in `.xcode-version`, Bun and uv in `mise.toml`, Python in
 mise trust && mise install
 ```
 
-The scripts in `scripts/remote` and `scripts/monkey` are TypeScript run by
-Bun with no runtime dependencies; the only package is type declarations for
-`bun check`. Bun also installs the one package the app bundles, PDF.js, from
-`Vendor/pdfjs/bun.lock` (`mise run pdfjs`). `scripts/touch/atv.py` runs through uv from its own lock, with
-dependencies at least seven days old (`exclude-newer`). Details, and why some
-Python scripts stay on `/usr/bin/python3`:
-[`docs/testing.md`](docs/testing.md#toolchain).
+The scripts under `scripts/` are TypeScript run by Bun, with no runtime
+dependencies; their packages are type declarations for `bun check` and
+Google's DESIGN.md linter. Bun also installs PDF.js from
+`Vendor/pdfjs/bun.lock` (`mise run pdfjs`) and builds the phone remote's
+panel. `scripts/touch/atv.py` runs through uv from its own lock, with
+dependencies at least seven days old (`exclude-newer`). `mise tasks` lists
+the commands. Details, and why some Python scripts stay on
+`/usr/bin/python3`: [`docs/testing.md`](docs/testing.md#toolchain).
 
 ## Tests
 
@@ -184,8 +387,7 @@ owns a video) run in JavaScriptCore against stand-in elements.
 
 For the app itself, [`docs/test-pages.md`](docs/test-pages.md) is the fixed
 list of pages to check after engine and input changes, and
-`/usr/bin/python3 scripts/test-server.py` serves the local ones to the
-simulator or the TV.
+`mise run test-server` serves the local ones to the simulator or the TV.
 
 ## Names
 
@@ -220,16 +422,17 @@ simulator or the TV.
 
 UI text lives in `Browser/Resources/Localizable.xcstrings`, in English,
 Turkish, German, French, Spanish, Italian, Portuguese (Brazil), Dutch,
-Russian, Japanese, Korean and Chinese (Simplified); the Top Shelf extension
-uses the same catalog. After adding or changing text in code, run
-`bash scripts/strings-sync.sh` to pull it into the catalog (Xcode does this
-itself when you build in the IDE; set `DERIVED_DATA` to build somewhere other
-than `build/strings-sync`), then add the translations. `mise run lint` fails
-on any string of a committed catalog, the phone panel or the loader that lacks
-a translation in a shipped language (`lint:strings`,
-`scripts/l10n/l10n.py validate`). Log lines for the diagnostics log stay
-English. [`docs/localization.md`](docs/localization.md) says how a string gets
-its translations and how a language is added.
+Russian, Japanese, Korean and Chinese (Simplified); the Top Shelf
+extension uses the same catalog, and the phone remote has one table per
+language. After adding or changing text in
+code, run `bash scripts/strings-sync.sh` to pull it into the catalog (Xcode
+does this itself when you build in the IDE; set `DERIVED_DATA` to build
+somewhere other than `build/strings-sync`), then add the translations.
+`mise run lint` fails on any string of a committed catalog, the phone panel
+or the loader that lacks a translation in a shipped language
+(`lint:strings`, `scripts/l10n/l10n.py validate`). Log lines for the
+diagnostics log stay English. [`docs/localization.md`](docs/localization.md)
+says how a string gets its translations and how a language is added.
 
 ## Formatting
 
@@ -237,8 +440,8 @@ its translations and how a language is added.
 with `xcrun swift-format format --in-place --recursive Browser TopShelf Packages scripts`
 and check with `xcrun swift-format lint --recursive Browser TopShelf Packages scripts`,
 which prints nothing today. `mise run lint` runs it with `--strict`, together
-with the concurrency lint below and `bun check` over the TypeScript scripts,
-and fails on any finding.
+with the concurrency lint below, `bun check` over the TypeScript scripts and
+the other checks `mise tasks` lists as `lint:*`, and fails on any finding.
 
 `scripts/lint/concurrency-callbacks.py` checks for code that can
 stop the app: closures handed from main-actor code to system APIs that call
@@ -263,9 +466,10 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 ## Docs
 
 - [`docs/TARGET.md`](docs/TARGET.md): the choice made at every layer.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): the steps, the known limits and
-  what waits for an App ID; what each finished step did is in
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): the plan, the known limits and the
+  open work; what each finished step did is in
   [`docs/roadmap/done/`](docs/roadmap/done/).
+- [`DESIGN.md`](DESIGN.md): how every screen looks and behaves.
 - [`docs/BUGS.md`](docs/BUGS.md): how bugs are kept, one file each in
   [`docs/bugs/`](docs/bugs/).
 - [`docs/device-checklist.md`](docs/device-checklist.md): what only the
@@ -274,23 +478,40 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   simulator, the test server and the Apple TV for testing.
 - [`docs/test-pages.md`](docs/test-pages.md): the fixed test pages.
 - [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit,
-  and how video works.
-- [`docs/userscript-compat.md`](docs/userscript-compat.md): how 30 real
-  userscripts run, before and after the second userscript round.
+  blocking, userscripts and extensions, and video.
+- [`docs/userscript-compat.md`](docs/userscript-compat.md) and
+  [`docs/extension-compat.md`](docs/extension-compat.md): how 30 popular
+  userscripts and 22 popular extensions run.
+- [`docs/remote.md`](docs/remote.md): the phone remote, its pairing and
+  its encryption.
 - [`docs/remote-controls.md`](docs/remote-controls.md): every Siri Remote
   input in every screen, what it does and which are free.
 - [`docs/privacy.md`](docs/privacy.md): every request the app makes on its
   own, what it keeps, and what a private tab changes.
 - [`docs/storage.md`](docs/storage.md): where data lands on the TV, the
-  Keychain copy of the logins, the defaults budget and the diagnostics log.
+  Keychain copy of the sign-ins, the defaults budget and the diagnostics log.
+- [`docs/localization.md`](docs/localization.md): the twelve languages and
+  how a string is translated.
 - [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track,
   and the filter lists the app blocks with.
 - [`docs/audits/`](docs/audits/): what was read before third-party code
   came in, and what was found.
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): the filter lists'
-  licences and the third-party code in the app (three GPL-3.0 parts: read
-  it before giving the app to anyone).
-- [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
-  the app works.
-- [`LICENSE`](LICENSE): MIT for this repository's own code (Webby's notice
-  kept); a built app is GPL-3.0 as a whole because of three bundled parts.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): commits, merging, continuous
+  integration and releases.
+
+## Credits
+
+The app started as [Webby](https://github.com/soitswxlfee/Webby) by Jayden
+Leybourne (MIT), and its history is kept here. Webby's own guide is in
+[`docs/webby-guide.md`](docs/webby-guide.md). The engine, the interface
+and the privacy model have since been rewritten. The block lists, the
+converter and the other third-party parts are listed with their licences
+in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+## Licence
+
+This repository's own code is MIT ([`LICENSE`](LICENSE), with Webby's
+notice kept). Three bundled parts, AdGuard's converter, Scriptlets and
+Extended CSS, are GPL-3.0, so a built app as a whole is GPL-3.0. Read
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) before you give the
+app to anyone.
