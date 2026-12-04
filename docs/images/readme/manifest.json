@@ -5,7 +5,7 @@
     "avifenc": "Version: 1.4.2 (dav1d [dec]:1.5.4, aom [enc/dec]:3.15.3)",
     "ssimulacra2": "cjxl v0.13.0 0.13.0 [_NEON_BF16_,NEON] {AppleClang 21.0.0.21000401}"
   },
-  "totalBytes": 464314,
+  "totalBytes": 458005,
   "images": [
     {
       "file": "ad-blocking-dark.avif",
@@ -53,15 +53,15 @@
       "file": "phone-remote-dark.avif",
       "format": "avif",
       "quality": 60,
-      "score": 85.39,
-      "bytes": 29284
+      "score": 85.15,
+      "bytes": 26117
     },
     {
       "file": "phone-remote-light.avif",
       "format": "avif",
       "quality": 60,
-      "score": 85.04,
-      "bytes": 29069
+      "score": 85.21,
+      "bytes": 25927
     },
     {
       "file": "pin-dark.avif",
