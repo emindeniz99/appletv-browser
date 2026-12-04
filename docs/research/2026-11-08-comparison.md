@@ -183,7 +183,7 @@ document too little for a column.
 
 ### tvOS browsers
 
-Columns: **WB** (`67c19ba`); [Webby](https://github.com/jleybourne/Webby/tree/fcbffaa) (`fcbffaa`);
+Columns: **WB** (`67c19ba`); [Webby](https://github.com/soitswxlfee/Webby/tree/fcbffaa) (`fcbffaa`);
 [Nebula](https://github.com/alan-maldonado/appletv-nebula-browser/tree/0185dba) (`0185dba`);
 [jacknjill](https://github.com/jacknjill1689/appletv-nebula-browser/tree/546e071) (Nebula fork, `contrib/05` `546e071`);
 [jvanakker](https://github.com/jvanakker/tvOSBrowser/tree/9b90e0e) (`9b90e0e`, also tvbro);
@@ -388,34 +388,34 @@ repositories has a licence, so none of their code may be copied.
 
 ### Webby (upstream): WB's base
 
-- **Where**: [jleybourne/Webby](https://github.com/jleybourne/Webby), and
+- **Where**: [jleybourne/Webby](https://github.com/soitswxlfee/Webby), and
   the author's website. Code and README read at `fcbffaa`.
 - **Licence**: MIT; WB already keeps the notice.
 - **Activity**: head `fcbffaa` (2026-10-30, a README rewrite); nothing since
   our base. One fork (leehao178) adds only a CI build.
 - **Engine**: UIWebView found at run time
-  ([`WBWebView.m` L38-L90](https://github.com/jleybourne/Webby/blob/fcbffaa/Webby/Engine/WBWebView.m#L38-L90)),
+  ([`WBWebView.m` L38-L90](https://github.com/soitswxlfee/Webby/blob/fcbffaa/Webby/Engine/WBWebView.m#L38-L90)),
   synchronous JavaScript, a `webby://` iframe bridge. tvOS 17.
 - **Input**: pointer with acceleration, Scroll mode on a held Select,
   inertia, edge scrolling, hover tint, `<select>` as an action sheet,
   username and password in one dialog with AutoFill. No drag, no frames.
 - **Video**: the first direct file or playlist to AVPlayerViewController,
   with Picture in Picture allowed and a restore delegate
-  ([`BrowserViewController.swift` L838-L865](https://github.com/jleybourne/Webby/blob/fcbffaa/Webby/Browser/BrowserViewController.swift#L838-L865));
+  ([`BrowserViewController.swift` L838-L865](https://github.com/soitswxlfee/Webby/blob/fcbffaa/Webby/Browser/BrowserViewController.swift#L838-L865));
   no subtitles, resume or capture. PiP was never shown working on a TV.
 - **Blocking**: a `URLProtocol` failing 174 domains
-  ([`ContentBlocker.swift` L32-L71](https://github.com/jleybourne/Webby/blob/fcbffaa/Webby/Engine/ContentBlocker.swift#L32-L71)).
+  ([`ContentBlocker.swift` L32-L71](https://github.com/soitswxlfee/Webby/blob/fcbffaa/Webby/Engine/ContentBlocker.swift#L32-L71)).
 - **Privacy**: a global private switch that wipes the shared cookie jar;
   Google suggestions and Google's favicon service even in private mode.
 - **Library**: 24 tabs, 4 live engines, 10 recently closed, bookmarks,
   favourites, Frequently Visited, 400 history entries by day; iCloud
   key-value sync of bookmarks, whole list, last writer wins
-  ([`LibraryStore.swift` L165-L200](https://github.com/jleybourne/Webby/blob/fcbffaa/Webby/Store/LibraryStore.swift#L165-L200)).
+  ([`LibraryStore.swift` L165-L200](https://github.com/soitswxlfee/Webby/blob/fcbffaa/Webby/Store/LibraryStore.swift#L165-L200)).
 - **Top Shelf**: up to 12 favourites as 800 × 450 tiles in the App Group,
   deep link `webbytv://open?url=`
-  ([`TopShelf/ContentProvider.swift` L5-L29](https://github.com/jleybourne/Webby/blob/fcbffaa/TopShelf/ContentProvider.swift#L5-L29)).
+  ([`TopShelf/ContentProvider.swift` L5-L29](https://github.com/soitswxlfee/Webby/blob/fcbffaa/TopShelf/ContentProvider.swift#L5-L29)).
 - **Profiles**: one per tvOS user through the `runs-as-current-user`
-  entitlement ([`project.yml` L25-L29](https://github.com/jleybourne/Webby/blob/fcbffaa/project.yml#L25-L29)).
+  entitlement ([`project.yml` L25-L29](https://github.com/soitswxlfee/Webby/blob/fcbffaa/project.yml#L25-L29)).
 - **Reader, Find, Dark Pages** (invert unless the page is already dark),
   zoom 50 to 300% per host. English only.
 - **What WB dropped**: Top Shelf, iCloud sync and per-tvOS-user data, all
