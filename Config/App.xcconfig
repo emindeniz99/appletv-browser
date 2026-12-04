@@ -17,7 +17,7 @@ OPEN_ON_TV_SHORTCUT_URL =
 // no request. It stays empty while the repository is private (GitHub answers 404) and is set in
 // the commit that makes it public. Debug builds ask the test server's mock of that endpoint on this
 // Mac (docs/testing.md, The GitHub mock) over http; a Release build asks only an https feed.
-UPDATE_FEED_URL =
+UPDATE_FEED_URL = https:/$()/api.github.com/repos/emindeniz99/appletv-browser/releases/latest
 UPDATE_FEED_URL[config=Debug] = http:/$()/127.0.0.1:8000/repos/example/web-browser/releases/latest
 
 // The distribution build's stand-in for the testing flags (docs/testing.md, The distribution
