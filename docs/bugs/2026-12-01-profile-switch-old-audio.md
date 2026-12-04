@@ -607,8 +607,8 @@ BrowserCore, with its tests). The test fails on that line too.
 
 The runs after the fix (2026-12-04, tvOS 27.2 simulator, Debug, load
 about 10 to 30): `testGuestLeavesNothingBehindAfterASwitch` alone passed
-at 1339395a, then the whole class, `ClosedPagesTests`, passed 6 of 6 at
-00547944. On the way three failures came from the test, not the app, and
+at `1339395a`, then the whole class, `ClosedPagesTests`, passed 6 of 6 at
+`3f0cdfdd`. On the way three failures came from the test, not the app, and
 were fixed in it: run alone after a fresh install it read a stale
 container before the first launch; WebKit's content rule list compiler
 leaves `tmp/SerializedNFA…` while it compiles the block lists (no page in
