@@ -160,9 +160,9 @@ Merged, each through the gate:
   guard, pop-ups, autoplay, the players; `lint:pending-page`); site CSS
   that loads an address is refused on the TV and from the phone; the
   converter's update script takes only plain tags and versions; the
-  launch-flag lint reads the packages. Its sweep left one open bug,
+  launch-flag lint reads the packages. Its sweep found one more bug,
   [`pending-load-reaches-old-page`](bugs/2026-12-04-pending-load-reaches-old-page.md),
-  and four questions about site CSS for the owner (in
+  fixed as `2c3a6a5`, and left four questions about site CSS for the owner (in
   [`site-css-loads-addresses`](bugs/2026-12-03-site-css-loads-addresses.md)).
 - **The three test bugs** (`392a3d6`): the watchdog test judges the page's
   own reports (WebKit suspends a hidden page), refusals are proved by an
@@ -1118,10 +1118,12 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
 - **The review of 2026-12-03's findings**
   ([`audits/2026-12-03-review-since-1116.md`](audits/2026-12-03-review-since-1116.md)):
   all seven fixed on 2026-12-04 (`c5753d5`, `d8b9f69`, `ceb61b0`; In
-  progress has each). Left from them: the open bug their sweep found,
+  progress has each). The bug their sweep found,
   [`pending-load-reaches-old-page`](bugs/2026-12-04-pending-load-reaches-old-page.md)
-  (while a load waits, the old page's new requests get the block lists and
-  per-site choices of the site being loaded), to fix before going public.
+  (while a load waited, the old page's new requests got the block lists
+  and per-site choices of the site being loaded), is fixed too (`2c3a6a5`):
+  each page carries its own blocking choice, set once per navigation.
+  Device checklist 82.
   The review ran no test in the simulator and did not cover the Apple TV,
   the extension runtime or most of the focus code; its last section says
   what else.
