@@ -31,8 +31,8 @@ struct CuratedUserscript: Identifiable {
             url: URL(string: "https://userscripts.adtidy.org/release/adguard-extra/1.0/adguard-extra.user.js")!,
             summary:
                 "AdGuard's fixes for sites that get around ad blocking (Twitch, Yandex, Facebook and others). Its code has no licence that lets the app ship it, so it comes from AdGuard's server.",
-            reviewedSHA256: "5e7ac8219ba8de61bbadc0973e8d7d88fce7f4c75ef02161d03047a4536efe1d",
-            reviewedVersion: "1.1.38")
+            reviewedSHA256: "28ed470a8031b04dc058092f05b5c0dd038b23e2240ac17214c1b00dfd9b69e7",
+            reviewedVersion: "1.1.41")
     ]
 
     static func reviewed(_ url: URL) -> CuratedUserscript? { all.first { $0.url == url } }
