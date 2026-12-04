@@ -76,8 +76,10 @@ These are choices or platform limits, not planned work:
 - Now Playing for page media is published but unseen on tvOS 27.2's
   Control Center (no tile appears for AVKit's own player either); the
   iPhone remote is unchecked.
-- Answer Cookie Banners never clicks "accept" or an acknowledge-only
-  button, so notice-only banners (common on Turkish sites) stay.
+- Answer Cookie Banners never clicks "accept", and under Reject (the
+  default) no acknowledge-only button either, so notice-only banners
+  (common on Turkish sites) stay unless a block list hides them; Reject or
+  Dismiss presses them.
 - Switching Page Margins to Safe Area insets the sides only from the next
   page loaded.
 - A cleaned link click loads without a Referer.
@@ -1199,10 +1201,6 @@ Open:
   versions) need a task with the TV.
 - **A flake to look at:**
   [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
-- **Notice-only cookie rules** (the autoconsent audit, finding 2): 148
-  rules in 18.13.0 click a notice's only button, against the app's rule
-  that it never clicks accept or an acknowledge-only button. Turning them
-  off (`disabledCmps`, generated at each update) waits for the owner.
 - **The old repository** is deleted once the owner grants the CLI the
   `delete_repo` scope.
 
