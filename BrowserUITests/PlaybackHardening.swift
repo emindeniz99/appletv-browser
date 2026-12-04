@@ -280,6 +280,34 @@ nonisolated final class PlaybackHardening: XCTestCase {
         for request in requests { XCTAssertEqual(request["origin"], "", "an Origin was sent: \(request)") }
     }
 
+    // MARK: Addresses inside a playlist
+
+    /// A page's playlist decides which addresses AVFoundation loads after the first one. One whose
+    /// variant and subtitle playlists are `file:` addresses must not make the native player read
+    /// local files (docs/bugs/2026-12-04-playlist-file-addresses.md). The server marks the
+    /// addresses listed inside those two files, so a request carrying the mark means the player
+    /// read the file.
+    @MainActor
+    func testPlaylistFileAddressesAreNotRead() throws {
+        let app = launch(page: "/playlist-schemes")
+        resetState()
+        openNativePlayer(app)
+        _ = try waitForMedia { $0.contains { $0["path"] == "/schemes/master.m3u8" } }
+        // The player asks for the variant and the subtitles within a second or two of the master.
+        var seen: [[String: String]] = []
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            Thread.sleep(forTimeInterval: 0.5)
+            seen = (state()?["media"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+        } while Date() < deadline && !seen.contains { ($0["path"] ?? "").contains("via=file-") }
+        pressMenu(app, until: [Self.surface])
+        let read = seen.filter { ($0["path"] ?? "").contains("via=file-") }
+        // Open bug: AVFoundation reads the file: variant (tvOS 27.2 simulator, 2026-12-04). The
+        // expected failure is strict, so the fix makes this test fail until the line goes.
+        XCTExpectFailure("docs/bugs/2026-12-04-playlist-file-addresses.md is open")
+        XCTAssertTrue(read.isEmpty, "the native player read a file: playlist: \(seen)")
+    }
+
     // MARK: Click catchers (C27)
 
     /// With Let Clicks Through on, an invisible layer over the whole page no longer takes the
