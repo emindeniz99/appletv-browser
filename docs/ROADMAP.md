@@ -1189,13 +1189,13 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
 
 - **A page's playlist must not make the native player read local files**
   ([`playlist-file-addresses`](bugs/2026-12-04-playlist-file-addresses.md),
-  open). Found on 2026-12-04 from another TV browser's fix: AVFoundation
-  reads `file:` variant and subtitle playlists, keys and `#EXT-X-MAP`
-  listed in a page's playlist. Impact low (the bytes are only shown on
-  the TV; a page learns at most whether playback advanced). The owner
-  chose to go public with it open and fix it after (2026-12-04). The bug
-  file has the plan: a loader for every byte the player fetches, about two
-  days with the TV checks.
+  fixed in `230115dd`, checked in the simulator).
+  Found on 2026-12-04 from another TV browser's fix: AVFoundation read
+  `file:` variant and subtitle playlists, keys and `#EXT-X-MAP` listed in
+  a page's playlist. The browser now loads every address the player asks
+  for and rewrites every playlist, behind Settings > Advanced > Check
+  Video Streams, on by default. Left: device checklist 83 on the TV
+  before the default stays on.
 
 - **CI on GitHub.** Built (`6a59108`): it runs on its own once the
   repository is public. A workflow on a macOS runner for `mise run lint`, the

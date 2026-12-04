@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -66,6 +66,10 @@ run = "xcrun swift-format lint --strict --recursive Browser TopShelf Packages sc
 [tasks."lint:pending-page"]
 description = "A site's choice read for the tab's address, which names a load the page may have started while it stays on screen, only where pending-page.allow says why (scripts/lint/pending-page.py)"
 run = "python -I scripts/lint/pending-page.py"
+
+[tasks."lint:player-assets"]
+description = "An AVFoundation asset made from an address only in PlaybackLoader.makeAsset, so the native player's loader is never skipped without a decision (scripts/lint/player-assets.py, docs/bugs/2026-12-04-playlist-file-addresses.md)"
+run = "python -I scripts/lint/player-assets.py"
 
 [tasks."lint:launch-flags"]
 description = "Testing flags read only from the launch arguments, each one listed in docs/testing.md, Launch flags in Release builds, and each TestMode member in its distribution stand-in (scripts/lint/launch-flags.py)"

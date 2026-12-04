@@ -10,6 +10,7 @@ build/test-pages/ (git ignores build/). Standard library only.
 """
 
 import argparse
+import base64
 import hashlib
 import html
 import json
@@ -35,6 +36,11 @@ VIDEO_25 = os.path.join(ASSETS, "test-25.mp4")
 VIDEO_AD = os.path.join(ASSETS, "test-ad.mp4")
 VIDEO_FILM = os.path.join(ASSETS, "test-film.mp4")
 HLS = os.path.join(ASSETS, "hls")
+# The test video as AES-128 encrypted HLS, with its key (make_hls_encrypted).
+HLS_ENCRYPTED = os.path.join(ASSETS, "hls-encrypted")
+# The ports this server listens on, set in main(): pages served over HTTPS name the HTTP one.
+HTTP_PORT = [0]
+HTTPS_PORT = [0]
 SESSION_COOKIE = "wbsession"
 THIRTY_DAYS = 30 * 24 * 3600
 
@@ -85,7 +91,7 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/playlist-schemes", "An HLS master whose variant and subtitle playlists are file: addresses on the Mac"),
+            ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -5605,15 +5611,44 @@ def redirect_video(handler, query):
 
 @route("/playlist-schemes")
 def playlist_schemes(handler, query):
-    # A playlist whose variant and subtitle playlists are file: addresses on this Mac
-    # (docs/bugs/2026-12-04-playlist-file-addresses.md). The page sets a cookie for its own host.
+    # Playlists whose addresses inside point where a page must not send the native player
+    # (docs/bugs/2026-12-04-playlist-file-addresses.md), and controls the player must still play.
+    # The page sets a cookie for its own host (and a Secure one over HTTPS). ?kind= picks the case:
+    # files (the default: a master whose variant and subtitle playlists are file: addresses),
+    # subtitles (an http variant and a file: subtitle playlist), disguised (the files master under
+    # an .mp4 address), data-key (a media playlist whose AES-128 key is a data: address),
+    # redirect-file (a variant address that answers 302 to a file:), mixed (open it over HTTPS:
+    # a master listing an http variant on this host), stream-subtitles (an http variant and an http
+    # subtitle playlist, both fine), live (a live playlist that grows), mp4 (a progressive file).
+    kind = query.get("kind", ["files"])[0]
+    sources = {
+        "disguised": "/schemes/master.mp4", "data-key": "/schemes/key.m3u8",
+        "live": "/schemes/live/index.m3u8", "mp4": "/schemes/film.mp4",
+    }
+    source = sources.get(kind, f"/schemes/master.m3u8?kind={quote(kind)}")
+    secure = "document.cookie = 'secure=1; Secure; path=/';" if handler.server.server_port == HTTPS_PORT[0] else ""
+    # The page reports its video's time every second (/test-state "playlist-schemes"), so a test
+    # sees where the player stopped once it hands the time back. mp4: the three-minute film, playing
+    # muted from 90 s in the page, so the player starts in its middle.
+    middle = (
+        "<script>var v = document.getElementById('v');"
+        + (
+            " v.addEventListener('loadedmetadata', function () { if (v.currentTime < 1) v.currentTime = 90; },"
+            " { once: true });"
+            if kind == "mp4"
+            else ""
+        )
+        + " setInterval(function () { "
+        + pack_report("playlist-schemes", "t=' + v.currentTime.toFixed(1) + '&paused=' + v.paused + '")
+        + "; }, 1000);</script>"
+    )
     return page(
         "Playlist with file: addresses",
-        "<script>document.cookie = 'schemes=1; path=/';</script>"
-        '<video id=v playsinline controls preload=none width=640 src="/schemes/master.m3u8"></video>'
-        "<p>Expect, once the bug is fixed: Play Video does not play, and /test-state's <code>media</code> "
-        "list shows no request marked <code>via=file-variant</code> or <code>via=file-subtitles</code>. "
-        "Until then the player reads the variant file and plays.</p>",
+        f"<script>document.cookie = 'schemes=1; path=/';{secure}</script>"
+        f'<video id=v playsinline controls {"autoplay muted" if kind == "mp4" else "preload=none"} width=640 src="{html.escape(source)}"></video>{middle}'
+        "<p>Expect: /test-state's <code>media</code> list shows no request marked <code>via=file-</code>: "
+        "the player never reads a file a playlist names. The files, subtitles, disguised and redirect-file kinds "
+        "play nothing or only the http parts; data-key does not play; stream-subtitles, live and mp4 play.</p>",
     )
 
 
@@ -6345,6 +6380,7 @@ class Handler(BaseHTTPRequestHandler):
             "/skip-controls/report",
             "/audio/report",
             "/frame-video/report",
+            "/playlist-schemes/report",
         ):
             # The playback pages' reports, for /test-state: the latest under the page's name, and
             # the visibility page's events as a list.
@@ -6636,56 +6672,119 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_hls(name)
 
     def send_schemes(self, url):
-        """/schemes/master.m3u8: a master playlist on this server whose variant and subtitle
-        playlists are file: addresses, two files this server writes next to the test video. The
-        variant lists segments on the server's other name (localhost for 127.0.0.1), and the
-        subtitle playlist a WebVTT file here, each marked ?via=file-variant or ?via=file-subtitles.
-        A request with that mark means the native player read the local file. Every request is
-        kept in /test-state's "media" list with its Host, Referer and Cookie."""
+        """/schemes/: the playlists of /playlist-schemes. master.m3u8?kind= is a master on this
+        server; its file: addresses are files this server writes next to the test video, and the
+        addresses listed inside those files are marked ?via=file-<kind>, so a request with that
+        mark means the native player read the local file. Every request is kept in /test-state's
+        "media" list with its Host, Referer, Cookie, Range, agent and AVFoundation's
+        X-Playback-Session-Id (sent by AVFoundation's own requests, not by the browser's)."""
         STATE.setdefault("media", []).append(
             {
                 "path": url.path + (f"?{url.query}" if url.query else ""),
                 "host": self.headers.get("Host") or "",
                 "referer": self.headers.get("Referer") or "",
                 "cookie": self.headers.get("Cookie") or "",
+                "range": self.headers.get("Range") or "",
+                "session": self.headers.get("X-Playback-Session-Id") or "",
+                "agent": (self.headers.get("User-Agent") or "")[:50],
                 "at": round(time.time(), 2),
             }
         )
         del STATE["media"][:-300]
         name = os.path.basename(url.path)
-        if name == "master.m3u8":
+        query = parse_qs(url.query)
+        host = self.headers.get("Host") or "127.0.0.1"
+        port = host.rpartition(":")[2]
+        other = other_host(self) + (f":{port}" if port.isdigit() else "")
+        folder = os.path.join(ASSETS, "schemes")
+        os.makedirs(folder, exist_ok=True)
+        hls_type = "application/vnd.apple.mpegurl"
+        if url.path.startswith("/schemes/live/"):
+            return self.send_live(name)
+        if name in ("master.m3u8", "master.mp4"):
             index = os.path.join(HLS, "index.m3u8")
             if not os.path.isfile(index):
                 return self.send(404, "No HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
-            host = self.headers.get("Host") or "127.0.0.1"
-            port = host.rpartition(":")[2]
-            other = other_host(self) + (f":{port}" if port.isdigit() else "")
-            folder = os.path.join(ASSETS, "schemes")
-            os.makedirs(folder, exist_ok=True)
-            with open(index) as f:
-                lines = [
-                    f"http://{other}/schemes/{line}?via=file-variant" if line.endswith(".ts") else line
-                    for line in f.read().splitlines()
-                ]
-            variant = os.path.join(folder, "variant.m3u8")
-            subtitles = os.path.join(folder, "subtitles.m3u8")
-            with open(variant, "w") as f:
-                f.write("\n".join(lines) + "\n")
-            with open(subtitles, "w") as f:
-                f.write(
-                    "#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:30,\n"
-                    f"http://{host}/schemes/test.vtt?via=file-subtitles\n#EXT-X-ENDLIST\n"
-                )
-            master = (
-                "#EXTM3U\n#EXT-X-VERSION:3\n"
+            kind = "files" if name == "master.mp4" else query.get("kind", ["files"])[0]
+
+            def local_copy(file_name, mark):
+                # The test video's variant, its segments on the server's other name and marked.
+                with open(index) as f:
+                    lines = [
+                        f"http://{other}/schemes/{line}?via={mark}" if line.endswith(".ts") else line
+                        for line in f.read().splitlines()
+                    ]
+                path = os.path.join(folder, file_name)
+                with open(path, "w") as f:
+                    f.write("\n".join(lines) + "\n")
+                return path
+
+            def subtitle_playlist(file_name, mark):
+                path = os.path.join(folder, file_name)
+                with open(path, "w") as f:
+                    f.write(
+                        "#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:30,\n"
+                        f"http://{host}/schemes/test.vtt?via={mark}\n#EXT-X-ENDLIST\n"
+                    )
+                return path
+
+            variant, subtitles = "index.m3u8", None
+            if kind == "files":
+                variant = "file://" + quote(local_copy("variant.m3u8", "file-variant"))
+                subtitles = "file://" + quote(subtitle_playlist("subtitles.m3u8", "file-subtitles"))
+            elif kind == "subtitles":
+                subtitles = "file://" + quote(subtitle_playlist("subtitles.m3u8", "file-subtitles"))
+            elif kind == "stream-subtitles":
+                subtitles = "subtitles.m3u8"
+            elif kind == "redirect-file":
+                target = "file://" + quote(local_copy("redirected.m3u8", "file-redirect"))
+                variant = "hop.m3u8?to=" + quote(target, safe="")
+            elif kind == "mixed":
+                variant = f"http://{host.rpartition(':')[0]}:{HTTP_PORT[0]}/schemes/index.m3u8?via=http-variant"
+            group = ',SUBTITLES="s"' if subtitles else ""
+            media = (
                 '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",LANGUAGE="en",DEFAULT=YES,'
-                f'AUTOSELECT=YES,FORCED=YES,URI="file://{quote(subtitles)}"\n'
-                '#EXT-X-STREAM-INF:BANDWIDTH=218982,RESOLUTION=1280x720,CODECS="avc1.64001f,mp4a.40.2",SUBTITLES="s"\n'
-                f"file://{quote(variant)}\n"
+                f'AUTOSELECT=YES,URI="{subtitles}"\n'
+                if subtitles
+                else ""
             )
-            return self.send(200, master, "application/vnd.apple.mpegurl")
+            master = (
+                f"#EXTM3U\n#EXT-X-VERSION:3\n{media}"
+                f'#EXT-X-STREAM-INF:BANDWIDTH=218982,RESOLUTION=1280x720,CODECS="avc1.64001f,mp4a.40.2"{group}\n'
+                f"{variant}\n"
+            )
+            return self.send(200, master, hls_type)
+        if name == "subtitles.m3u8":
+            return self.send(
+                200,
+                "#EXTM3U\n#EXT-X-TARGETDURATION:30\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:30,\n"
+                "test.vtt?via=http-subtitles\n#EXT-X-ENDLIST\n",
+                hls_type,
+            )
+        if name == "hop.m3u8":
+            return self.send(302, "", headers=[("Location", query.get("to", [""])[0])])
+        if name == "key.m3u8":
+            # The encrypted copy (make_hls_encrypted) with its key as a data: address.
+            playlist = os.path.join(HLS_ENCRYPTED, "index.m3u8")
+            if not os.path.isfile(playlist):
+                return self.send(404, "No encrypted HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+            with open(os.path.join(HLS_ENCRYPTED, "key.bin"), "rb") as f:
+                key = base64.b64encode(f.read()).decode()
+            with open(playlist) as f:
+                text = f.read()
+            text = re.sub(r'URI="[^"]*"', f'URI="data:application/octet-stream;base64,{key}"', text)
+            text = re.sub(r"^(e\d+\.ts)$", r"enc/\1?via=data-key", text, flags=re.M)
+            return self.send(200, text, hls_type)
+        if url.path.startswith("/schemes/enc/"):
+            path = os.path.join(HLS_ENCRYPTED, name)
+            if not re.fullmatch(r"e\d+\.ts", name) or not os.path.isfile(path):
+                return self.send(404, "No such segment.", "text/plain")
+            with open(path, "rb") as f:
+                return self.send(200, f.read(), "video/mp2t")
         if name == "test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if name == "film.mp4":
+            return self.send_video(VIDEO_FILM)
         return self.send_hls(name)
 
     def send_pdf(self, path):
@@ -6866,6 +6965,30 @@ def make_hls():
         print(f"No HLS copy ({error}); /stream will not load.", file=sys.stderr)
 
 
+def make_hls_encrypted():
+    """The HLS copy encrypted with AES-128 under a random key (key.bin beside it), for a playlist
+    that names its key as a data: address (/playlist-schemes?kind=data-key)."""
+    if os.path.exists(os.path.join(HLS_ENCRYPTED, "index.m3u8")) or not os.path.exists(VIDEO):
+        return
+    os.makedirs(HLS_ENCRYPTED, exist_ok=True)
+    key = os.path.join(HLS_ENCRYPTED, "key.bin")
+    with open(key, "wb") as f:
+        f.write(os.urandom(16))
+    info = os.path.join(HLS_ENCRYPTED, "key.info")
+    with open(info, "w") as f:
+        f.write(f"key.bin\n{key}\n")
+    command = [
+        "ffmpeg", "-loglevel", "error", "-i", VIDEO, "-c", "copy", "-f", "hls", "-hls_time", "4",
+        "-hls_playlist_type", "vod", "-hls_key_info_file", info,
+        "-hls_segment_filename", os.path.join(HLS_ENCRYPTED, "e%03d.ts"), os.path.join(HLS_ENCRYPTED, "index.m3u8"),
+    ]
+    try:
+        subprocess.run(command, check=True)
+        print(f"Rendered {HLS_ENCRYPTED}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No encrypted HLS copy ({error}); /playlist-schemes?kind=data-key will not load.", file=sys.stderr)
+
+
 def addresses(port):
     names = {"127.0.0.1"}
     try:
@@ -7014,9 +7137,11 @@ def main():
     make_video(VIDEO_FILM, seconds=180)
     make_demo_film()
     make_hls()
+    make_hls_encrypted()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port
+    HTTP_PORT[0], HTTPS_PORT[0] = args.port, https_port
     if https_port:
         serve_https(https_port)
     for port in args.also_port:

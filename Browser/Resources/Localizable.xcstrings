@@ -17299,6 +17299,76 @@
         }
       }
     },
+    "Check Video Streams" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videostreams prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar flujos de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier les flux vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla i flussi video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ビデオストリームを確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비디오 스트림 확인"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer videostreams"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar Fluxos de Vídeo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверять видеопотоки"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Akışlarını Denetle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查视频流"
+          }
+        }
+      }
+    },
     "Check for Updates" : {
       "localizations" : {
         "de" : {
@@ -62490,6 +62560,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接已中断"
+          }
+        }
+      }
+    },
+    "The Native Player loads each video through the browser, so a video's playlist can name only web addresses. Turn it off if a site's video stops playing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der integrierte Player lädt jedes Video über den Browser, sodass die Playlist eines Videos nur Webadressen nennen kann. Schalte dies aus, wenn das Video einer Website nicht mehr abgespielt wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reproductor integrado carga cada vídeo a través del navegador, así que la lista de reproducción de un vídeo solo puede indicar direcciones web. Desactívalo si el vídeo de un sitio deja de reproducirse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lecteur intégré charge chaque vidéo par le navigateur, si bien que la playlist d’une vidéo ne peut indiquer que des adresses web. Désactivez cette option si la vidéo d’un site ne se lit plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il player integrato carica ogni video tramite il browser, così la playlist di un video può indicare solo indirizzi web. Disattivalo se il video di un sito non si riproduce più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内蔵プレーヤーは各ビデオをブラウザ経由で読み込むため、ビデオのプレイリストにはWebアドレスしか指定できません。サイトのビデオが再生されなくなった場合はオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내장 플레이어가 각 비디오를 브라우저를 통해 불러오므로 비디오의 재생 목록에는 웹 주소만 지정할 수 있습니다. 사이트의 비디오가 재생되지 않으면 끄십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De ingebouwde speler laadt elke video via de browser, zodat de afspeellijst van een video alleen webadressen kan noemen. Zet dit uit als de video van een site niet meer afspeelt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Reprodutor Integrado carrega cada vídeo pelo navegador, assim a playlist de um vídeo só pode indicar endereços da web. Desative se o vídeo de um site parar de ser reproduzido."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенный плеер загружает каждое видео через браузер, поэтому плейлист видео может указывать только веб-адреса. Выключите, если видео на сайте перестало воспроизводиться."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı her videoyu tarayıcı üzerinden yükler; böylece bir videonun oynatma listesi yalnızca web adreslerini gösterebilir. Bir sitenin videosu oynatılmaz olursa bunu kapatın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内置播放器通过浏览器载入每个视频，因此视频的播放列表只能指向网页地址。如果某个网站的视频无法播放，请关闭此项。"
           }
         }
       }

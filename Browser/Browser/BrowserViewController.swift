@@ -4707,6 +4707,7 @@ final class BrowserViewController: UIViewController {
     private func startNativePlayback(
         of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
+        let requestedAt = ContinuousClock.now
         // A session whose player left the screen without ending it would block every later one.
         nativePlayer?.finishIfClosed()
         // A video in Picture in Picture gives way to this one, below; a full-screen one is on screen.
@@ -4789,8 +4790,13 @@ final class BrowserViewController: UIViewController {
             playURL = moved
             Diagnostics.log(.video, "The video's address redirects to another host; playing it there without a Referer")
         }
+        // Check Video Streams (on by default): the browser loads every address the player asks
+        // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist. Off,
+        // AVFoundation loads them, and a playlist behind an address that does not say so needs
+        // its type given (`PlaylistSniff`).
+        let checksStreams = settings.checkVideoStreams
         let mimeType =
-            PlaylistSniff.needsSniff(playURL)
+            !checksStreams && PlaylistSniff.needsSniff(playURL)
             ? await Self.sniffPlaylist(playURL, headers: headers, cookies: cookies, userAgent: userAgent) : nil
         if video?.tracks.contains(where: \.cut) == true {
             Diagnostics.log(.video, "Reading the page's subtitle cues stopped after \(PageTextTrack.cueBudget) ms")
@@ -4851,7 +4857,8 @@ final class BrowserViewController: UIViewController {
             rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
-            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles)
+            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, checksStreams: checksStreams,
+            requestedAt: requestedAt)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return
         }

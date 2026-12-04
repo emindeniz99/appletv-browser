@@ -891,6 +891,14 @@ struct SettingsView: View {
             }
         }
         .task { logBytes = await Diagnostics.size() }
+        Section {
+            SettingToggle("Check Video Streams", isOn: $settings.checkVideoStreams, about: About.checkVideoStreams)
+                .accessibilityIdentifier("settings.checkVideoStreams")
+        } header: {
+            FormNote {
+                Text("Native Player")
+            }
+        }
         BlockingInternals(settings: settings, library: BlocklistLibrary.shared)
         AddOnInternals(scripts: UserscriptLibrary.shared, extensions: ExtensionLibrary.shared)
     }
@@ -1200,6 +1208,8 @@ enum About {
     static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
     static let hideStickyBars: LocalizedStringKey =
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
+    static let checkVideoStreams: LocalizedStringKey =
+        "The Native Player loads each video through the browser, so a video's playlist can name only web addresses. Turn it off if a site's video stops playing."
     static let clickThrough: LocalizedStringKey =
         "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
     static let rememberSubtitleLanguage: LocalizedStringKey =

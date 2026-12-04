@@ -282,30 +282,176 @@ nonisolated final class PlaybackHardening: XCTestCase {
 
     // MARK: Addresses inside a playlist
 
-    /// A page's playlist decides which addresses AVFoundation loads after the first one. One whose
-    /// variant and subtitle playlists are `file:` addresses must not make the native player read
+    /// A page's playlist decides which addresses the native player loads after the first one. One
+    /// whose variant and subtitle playlists are `file:` addresses must not make the player read
     /// local files (docs/bugs/2026-12-04-playlist-file-addresses.md). The server marks the
-    /// addresses listed inside those two files, so a request carrying the mark means the player
-    /// read the file.
+    /// addresses listed inside those files, so a request carrying the mark means the player read
+    /// the file. The browser loads the playlists itself and refuses any address but http(s).
     @MainActor
     func testPlaylistFileAddressesAreNotRead() throws {
-        let app = launch(page: "/playlist-schemes")
+        let app = launch(page: "/playlist-schemes", arguments: Self.englishStreamSubtitles)
         resetState()
         openNativePlayer(app)
-        _ = try waitForMedia { $0.contains { $0["path"] == "/schemes/master.m3u8" } }
+        _ = try waitForMedia { $0.contains { $0["path"] == "/schemes/master.m3u8?kind=files" } }
         // The player asks for the variant and the subtitles within a second or two of the master.
+        let seen = mediaAfter(seconds: 8) { $0.contains { ($0["path"] ?? "").contains("via=file-") } }
+        let read = seen.filter { ($0["path"] ?? "").contains("via=file-") }
+        XCTAssertTrue(read.isEmpty, "the native player read a file: playlist: \(seen)")
+    }
+
+    /// The same with only the subtitle playlist a `file:` address, its variant on the server: the
+    /// video plays and the file is still not read, with English subtitles chosen.
+    @MainActor
+    func testFileSubtitlePlaylistIsNotRead() throws {
+        let app = launch(page: "/playlist-schemes?kind=subtitles", arguments: Self.englishStreamSubtitles)
+        resetState()
+        openNativePlayer(app)
+        _ = try waitForMedia { $0.contains { ($0["path"] ?? "").hasPrefix("/schemes/seg") } }
+        let seen = mediaAfter(seconds: 8) { $0.contains { ($0["path"] ?? "").contains("via=file-") } }
+        XCTAssertFalse(
+            seen.contains { ($0["path"] ?? "").contains("via=file-subtitles") },
+            "the native player read a file: subtitle playlist: \(seen)")
+    }
+
+    /// A playlist behind an address that names a file (`.mp4`) is read as a playlist too, and its
+    /// `file:` addresses are refused all the same: the browser decides by what the server sends.
+    @MainActor
+    func testDisguisedPlaylistIsChecked() throws {
+        let app = launch(page: "/playlist-schemes?kind=disguised")
+        resetState()
+        openNativePlayer(app)
+        _ = try waitForMedia { $0.contains { $0["path"] == "/schemes/master.mp4" } }
+        let seen = mediaAfter(seconds: 8) { $0.contains { ($0["path"] ?? "").contains("via=file-") } }
+        XCTAssertFalse(
+            seen.contains { ($0["path"] ?? "").contains("via=file-") }, "the player read a file: playlist: \(seen)")
+    }
+
+    /// A key named by a `data:` address is refused, so the encrypted video does not play: the time
+    /// the player hands back to the page stays at the start. A key, like everything a playlist
+    /// names, must be an http(s) address. (AVFoundation stalls without the key rather than fail, so
+    /// there is no alert to wait for.)
+    @MainActor
+    func testDataKeyIsRefused() throws {
+        let app = launch(page: "/playlist-schemes?kind=data-key")
+        resetState()
+        openNativePlayer(app)
+        _ = try waitForMedia { $0.contains { $0["path"] == "/schemes/key.m3u8" && $0["range"] == "" } }
+        Thread.sleep(forTimeInterval: 8)
+        pressMenu(app, until: [Self.surface])
+        Thread.sleep(forTimeInterval: 2)
+        let report = try XCTUnwrap(self.report("playlist-schemes"), "the page stopped reporting")
+        XCTAssertLessThan(
+            Double(report["t"] ?? "") ?? 0, 1,
+            "the player played a video whose key is a data: address: \(state()?["media"] ?? "nothing")")
+    }
+
+    /// A variant address that answers 302 to a `file:` address is not followed.
+    @MainActor
+    func testRedirectToAFileIsNotFollowed() throws {
+        let app = launch(page: "/playlist-schemes?kind=redirect-file")
+        resetState()
+        openNativePlayer(app)
+        _ = try waitForMedia { $0.contains { ($0["path"] ?? "").hasPrefix("/schemes/hop.m3u8") } }
+        let seen = mediaAfter(seconds: 8) { $0.contains { ($0["path"] ?? "").contains("via=file-") } }
+        XCTAssertFalse(
+            seen.contains { ($0["path"] ?? "").contains("via=file-redirect") },
+            "the player followed a redirect to a file: \(seen)")
+    }
+
+    /// A stream's own subtitles still load: an http subtitle playlist is read through the browser
+    /// (no AVFoundation session header on it) and its WebVTT file is fetched.
+    @MainActor
+    func testStreamSubtitlesLoadThroughTheBrowser() throws {
+        let app = launch(page: "/playlist-schemes?kind=stream-subtitles", arguments: Self.englishStreamSubtitles)
+        resetState()
+        openNativePlayer(app)
+        let seen = try waitForMedia { $0.contains { ($0["path"] ?? "").contains("via=http-subtitles") } }
+        pressMenu(app, until: [Self.surface])
+        let playlist = try XCTUnwrap(seen.first { $0["path"] == "/schemes/subtitles.m3u8" }, "\(seen)")
+        XCTAssertEqual(playlist["session"], "", "AVFoundation loaded the subtitle playlist itself: \(playlist)")
+    }
+
+    /// A live playlist grows: the player loads it again and again, each time through the browser,
+    /// and moves on to newer segments.
+    @MainActor
+    func testLivePlaylistReloadsThroughTheBrowser() throws {
+        let app = launch(page: "/playlist-schemes?kind=live")
+        resetState()
+        openNativePlayer(app)
+        let seen = try waitForMedia(timeout: 40) { requests in
+            requests.filter { $0["path"] == "/schemes/live/index.m3u8" }.count >= 4
+        }
+        pressMenu(app, until: [Self.surface])
+        let playlists = seen.filter { $0["path"] == "/schemes/live/index.m3u8" }
+        for request in playlists {
+            XCTAssertEqual(request["session"], "", "AVFoundation loaded the live playlist itself: \(request)")
+        }
+        let segments = seen.compactMap {
+            Int(
+                ($0["path"] ?? "").replacingOccurrences(of: "/schemes/live/", with: "").replacingOccurrences(
+                    of: ".ts", with: ""))
+        }
+        XCTAssertGreaterThan(Set(segments).count, 1, "the player stayed on one segment: \(seen)")
+    }
+
+    /// A progressive file through the browser's loader starts in its middle (the page's position)
+    /// with a range request there, plays, and hands its position back.
+    @MainActor
+    func testProgressiveVideoStartsInItsMiddle() throws {
+        let app = launch(page: "/playlist-schemes?kind=mp4")
+        XCTAssertNotNil(
+            waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 89 }, "the page did not move to 90 s")
+        resetState()
+        openNativePlayer(app)
+        let seen = try waitForMedia { requests in
+            requests.contains { ($0["range"] ?? "").hasPrefix("bytes=") && Self.rangeStart($0["range"]) > 1_000_000 }
+        }
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 92 }
+        XCTAssertNotNil(
+            back, "the player did not play from the middle: \(state()?["playlist-schemes"] ?? "nothing"), \(seen)")
+    }
+
+    /// With Check Video Streams off the player loads as before, by itself: the switch is the way
+    /// back if a site's video breaks, so it must really turn the loader off.
+    @MainActor
+    func testCheckVideoStreamsOffLeavesThePlaylistToAVFoundation() throws {
+        let app = launch(
+            page: "/playlist-schemes?kind=stream-subtitles", arguments: ["-settings.checkVideoStreams", "NO"])
+        resetState()
+        openNativePlayer(app)
+        // The redirect probe asks for the first byte (a Range), with the setting on or off; the
+        // player's own request for the master has no Range.
+        let isMaster: ([String: String]) -> Bool = {
+            $0["path"] == "/schemes/master.m3u8?kind=stream-subtitles" && $0["range"] == ""
+        }
+        let seen = try waitForMedia { $0.contains(where: isMaster) }
+        pressMenu(app, until: [Self.surface])
+        let master = try XCTUnwrap(seen.first(where: isMaster))
+        XCTAssertNotEqual(master["session"], "", "the master did not come from AVFoundation: \(master)")
+    }
+
+    /// English remembered for a stream's own subtitles (`PlayerChoices`), so the player chooses the
+    /// stream's English subtitles once the item is ready and AVFoundation loads their playlist: it
+    /// loads no subtitle playlist nobody chose.
+    /// The JSON is a quoted string in the argument: a bare `{` would be read as a property list.
+    private static let englishStreamSubtitles = ["-settings.playerChoices", #""{\"t\":\"en\"}""#]
+
+    /// The first number of a Range header ("bytes=123-"), or 0.
+    private static func rangeStart(_ range: String?) -> Int {
+        Int(range?.dropFirst("bytes=".count).split(separator: "-").first ?? "") ?? 0
+    }
+
+    /// The media requests seen within `seconds`, or as soon as `done` takes them.
+    private func mediaAfter(seconds: TimeInterval, until done: ([[String: String]]) -> Bool) -> [[String: String]] {
         var seen: [[String: String]] = []
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(seconds)
         repeat {
             Thread.sleep(forTimeInterval: 0.5)
             seen = (state()?["media"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
-        } while Date() < deadline && !seen.contains { ($0["path"] ?? "").contains("via=file-") }
-        pressMenu(app, until: [Self.surface])
-        let read = seen.filter { ($0["path"] ?? "").contains("via=file-") }
-        // Open bug: AVFoundation reads the file: variant (tvOS 27.2 simulator, 2026-12-04). The
-        // expected failure is strict, so the fix makes this test fail until the line goes.
-        XCTExpectFailure("docs/bugs/2026-12-04-playlist-file-addresses.md is open")
-        XCTAssertTrue(read.isEmpty, "the native player read a file: playlist: \(seen)")
+        } while Date() < deadline && !done(seen)
+        return seen
     }
 
     // MARK: Click catchers (C27)

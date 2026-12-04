@@ -1,0 +1,275 @@
+import BrowserCore
+import Foundation
+import Testing
+
+/// A page's playlist decides what the native player loads after the first address. Left to
+/// AVFoundation, a playlist could make the player read `file:` and `data:` playlists, keys and
+/// initialization sections (docs/bugs/2026-12-04-playlist-file-addresses.md). The browser loads
+/// every playlist itself and rewrites it, so each address comes back through its loader as an
+/// absolute http(s) address, and anything else is refused. These inputs are hostile on purpose:
+/// any address that survives the rewrite in another form is one AVFoundation would load alone.
+@Suite struct PlaylistRewriteTests {
+    private let base = URL(string: "https://cdn.example/videos/film/master.m3u8?token=abc")
+
+    private func rewrite(_ text: String, base: URL? = nil) throws -> PlaylistRewrite.Result {
+        let base = try #require(base ?? self.base)
+        return try PlaylistRewrite.rewrite(Data(text.utf8), base: base)
+    }
+
+    /// Every address in the rewritten text: the URI lines and the URI attributes.
+    private func addresses(_ text: String) -> [String] {
+        text.split(separator: "\n").flatMap { line -> [String] in
+            if !line.hasPrefix("#") { return line.isEmpty ? [] : [String(line)] }
+            return line.components(separatedBy: "URI=\"").dropFirst().compactMap { $0.split(separator: "\"").first }
+                .map(String.init)
+        }
+    }
+
+    /// The loader's own scheme for each address, or refused: never an address AVFoundation would
+    /// load without the loader.
+    private func expectOnlyLoaderAddresses(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        for address in addresses(text) {
+            let url = URL(string: address)
+            let isLoader = url.flatMap(MediaLoaderAddress.original(of:)) != nil
+            #expect(
+                isLoader || address == MediaLoaderAddress.refused?.absoluteString,
+                "AVFoundation would load \(address) by itself", sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test("A master's variants, renditions and I-frame playlists come back to the loader as playlists")
+    func master() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English, CC",LANGUAGE="en",URI="subs/en.m3u8"
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Main",DEFAULT=YES
+            #EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=8000,URI="/iframes.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=200000,CODECS="avc1.64001f,mp4a.40.2",SUBTITLES="s",AUDIO="a"
+            720p/index.m3u8?sig=1
+            #EXT-X-STREAM-INF:BANDWIDTH=100000
+            https://other.example/360p.m3u8
+            """)
+        #expect(result.isMaster)
+        #expect(result.refused.isEmpty)
+        let found = addresses(result.text).compactMap { URL(string: $0).flatMap(MediaLoaderAddress.original(of:)) }
+        #expect(
+            found.map(\.url.absoluteString) == [
+                "https://cdn.example/videos/film/subs/en.m3u8", "https://cdn.example/iframes.m3u8",
+                "https://cdn.example/videos/film/720p/index.m3u8?sig=1", "https://other.example/360p.m3u8",
+            ])
+        #expect(found.allSatisfy { $0.kind == .playlist })
+        // An attribute with a comma inside its quotes and one without a URI are kept as they were.
+        #expect(result.text.contains(#"NAME="English, CC""#))
+        #expect(result.text.contains(#"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Main",DEFAULT=YES"#))
+    }
+
+    @Test("A media playlist's segments are segments; keys, initialization sections and parts come back too")
+    func media() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-MAP:URI="init.mp4",BYTERANGE="720@0"
+            #EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k?id=1",IV=0x0123
+            #EXTINF:6.0,
+            seg0.m4s
+            #EXT-X-PART:DURATION=1.0,URI="part1.m4s"
+            #EXT-X-PRELOAD-HINT:TYPE=PART,URI="part2.m4s"
+            #EXT-X-PRELOAD-HINT:TYPE=MAP,URI="init2.mp4"
+            #EXT-X-RENDITION-REPORT:URI="../720p/index.m3u8",LAST-MSN=4
+            """)
+        #expect(!result.isMaster)
+        let kinds = addresses(result.text).compactMap { URL(string: $0).flatMap(MediaLoaderAddress.original(of:)) }
+            .map { "\($0.kind.rawValue) \($0.url.lastPathComponent)" }
+        #expect(
+            kinds == [
+                "resource init.mp4", "resource k", "segment seg0.m4s", "segment part1.m4s", "segment part2.m4s",
+                "resource init2.mp4", "playlist index.m3u8",
+            ])
+        #expect(result.text.contains(#"BYTERANGE="720@0""#))
+        #expect(result.text.contains("IV=0x0123"))
+    }
+
+    @Test(
+        "Anything but an http(s) address is refused, whatever tag names it",
+        arguments: [
+            ("file:///private/var/mobile/variant.m3u8", "file"),
+            ("data:application/vnd.apple.mpegurl;base64,I0VYVE0zVQ==", "data"),
+            ("skd://key", "skd"), ("javascript:alert(1)", "other scheme"), ("https:no-host", "unreadable"),
+            ("https://", "unreadable"), ("http://cdn.example/a", "http from https"),
+            ("{$undefined}/seg.ts", "unreadable"),
+        ])
+    func refused(address: String, reason: String) throws {
+        let master = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="x",URI="\(address)"
+            #EXT-X-STREAM-INF:BANDWIDTH=1
+            \(address)
+            """)
+        #expect(master.refused == [reason, reason])
+        expectOnlyLoaderAddresses(master.text)
+        #expect(!master.text.contains(address))
+        let media = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-KEY:METHOD=AES-128,URI="\(address)"
+            #EXT-X-MAP:URI="\(address)"
+            #EXTINF:6,
+            \(address)
+            """)
+        #expect(media.refused == [reason, reason, reason])
+        expectOnlyLoaderAddresses(media.text)
+    }
+
+    @Test("From an https playlist, plain http is refused, as mixed content; from http, https is fine")
+    func mixedContent() throws {
+        let fromHTTPS = try rewrite("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttp://cdn.example/v.m3u8\n")
+        #expect(fromHTTPS.refused == ["http from https"])
+        let fromHTTP = try rewrite(
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://cdn.example/v.m3u8\n",
+            base: URL(string: "http://cdn.example/master.m3u8"))
+        #expect(fromHTTP.refused.isEmpty)
+    }
+
+    @Test("Interstitials, content steering and tags with addresses the rewrite does not know are left out")
+    func dropped() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-CONTENT-STEERING:SERVER-URI="file:///steer.json",PATHWAY-ID="a"
+            #EXT-X-SESSION-DATA:DATA-ID="com.example.title",VALUE="Film"
+            #EXT-X-STREAM-INF:BANDWIDTH=1
+            v.m3u8
+            """)
+        #expect(result.dropped == ["EXT-X-CONTENT-STEERING"])
+        #expect(!result.text.contains("steer"))
+        #expect(result.text.contains(#"VALUE="Film""#))
+        let media = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-DATERANGE:ID="ad",CLASS="com.apple.hls.interstitial",START-DATE="2026-01-01T00:00:00Z",X-ASSET-URI="file:///ad.m3u8"
+            #EXT-X-DATERANGE:ID="b",START-DATE="2026-01-01T00:00:00Z",X-ASSET-LIST="http://ads.example/list.json"
+            #EXT-X-DATERANGE:ID="c",START-DATE="2026-01-01T00:00:00Z",X-COM-EXAMPLE-NOTE="chapter"
+            #EXT-X-FUTURE-TAG:URI="file:///x"
+            #ext-x-key:METHOD=AES-128,URI="file:///key"
+            #EXTINF:6,
+            s.ts
+            """)
+        #expect(media.dropped == ["EXT-X-DATERANGE", "EXT-X-DATERANGE", "EXT-X-FUTURE-TAG", "EXT-X-KEY"])
+        #expect(!media.text.contains("file:"))
+        #expect(media.text.contains(#"ID="c""#))
+        expectOnlyLoaderAddresses(media.text)
+    }
+
+    @Test("Odd attribute lists: lower-case, repeated and unquoted URIs, spaces, an unterminated quote")
+    func oddAttributes() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-KEY:METHOD=AES-128,uri="file:///a"
+            #EXT-X-KEY:METHOD=AES-128,URI="https://k.example/1",URI="file:///b"
+            #EXT-X-MAP:URI=file:///c
+            #EXT-X-MAP:URI = "init.mp4"
+            #EXT-X-MAP:BYTERANGE="1@0",URI="file:///d
+            #EXTINF:6,
+            s.ts
+            """)
+        #expect(!result.text.contains("file:"))
+        #expect(result.refused == ["file", "file", "file", "file"])
+        expectOnlyLoaderAddresses(result.text)
+        // A URI= inside another attribute's quotes is that attribute's text, not an address.
+        let quoted = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-KEY:METHOD=AES-128,KEYFORMAT="identity, URI=file:///e",URI="k2"
+            #EXTINF:6,
+            s.ts
+            """)
+        #expect(quoted.refused.isEmpty)
+        #expect(quoted.text.contains(#"KEYFORMAT="identity, URI=file:///e""#))
+        expectOnlyLoaderAddresses(quoted.text)
+    }
+
+    @Test("Comments stay, CRLF and CR line ends and a byte-order mark are read, blank space trimmed")
+    func lineEnds() throws {
+        let text =
+            "\u{FEFF}#EXTM3U\r\n# a comment with file:///x\r\n#EXT-X-TARGETDURATION:6\r#EXTINF:6,\r\n  s.ts  \r\n"
+        let result = try rewrite(text)
+        #expect(result.text.contains("# a comment with file:///x"))
+        #expect(!result.text.contains("\r"))
+        #expect(addresses(result.text).count == 1)
+        expectOnlyLoaderAddresses(result.text)
+    }
+
+    @Test("A variable is substituted before the address is checked, and EXT-X-DEFINE is left out")
+    func variables() throws {
+        let result = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-DEFINE:NAME="where",VALUE="file:///etc"
+            #EXT-X-DEFINE:QUERYPARAM="token"
+            #EXT-X-TARGETDURATION:6
+            #EXTINF:6,
+            {$where}/s.ts
+            #EXTINF:6,
+            s.ts?t={$token}
+            """)
+        #expect(result.refused == ["file"])
+        #expect(result.dropped == ["EXT-X-DEFINE", "EXT-X-DEFINE"])
+        let last = try #require(addresses(result.text).last.flatMap { URL(string: $0) })
+        #expect(MediaLoaderAddress.original(of: last)?.url.query == "t=abc")
+    }
+
+    @Test("Not a playlist, or a playlist that is both kinds or neither, is not read at all")
+    func notPlaylists() {
+        let base = URL(fileURLWithPath: "/")
+        #expect(throws: PlaylistRewrite.Failure.notAPlaylist) {
+            try PlaylistRewrite.rewrite(Data("<html>#EXTM3U</html>".utf8), base: base)
+        }
+        #expect(throws: PlaylistRewrite.Failure.notAPlaylist) { try PlaylistRewrite.rewrite(Data(), base: base) }
+        #expect(throws: PlaylistRewrite.Failure.notAPlaylist) {
+            try PlaylistRewrite.rewrite(Data([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70]), base: base)
+        }
+        // AVFoundation and the rewrite could read a URI line differently: as a variant or a segment.
+        #expect(throws: PlaylistRewrite.Failure.masterAndMedia) {
+            try PlaylistRewrite.rewrite(
+                Data("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n#EXTINF:6,\nv.m3u8\n".utf8), base: base)
+        }
+        #expect(throws: PlaylistRewrite.Failure.noTags) {
+            try PlaylistRewrite.rewrite(Data("#EXTM3U\nfile:///x.m3u8\n".utf8), base: base)
+        }
+    }
+
+    @Test("A huge playlist is rewritten in one pass")
+    func huge() throws {
+        var lines = ["#EXTM3U", "#EXT-X-TARGETDURATION:2"]
+        for index in 0..<100_000 { lines += ["#EXTINF:2,", "seg\(index).ts"] }
+        let start = Date()
+        let result = try rewrite(lines.joined(separator: "\n"))
+        #expect(addresses(result.text).count == 100_000)
+        #expect(Date().timeIntervalSince(start) < 10)
+    }
+
+    @Test("The loader's address keeps the original's path and query, and only http(s) has one")
+    func loaderAddresses() throws {
+        let url = try #require(URL(string: "https://cdn.example:8443/a/b.m3u8?x=1#frag"))
+        let loader = try #require(MediaLoaderAddress.loaderURL(for: url, kind: .playlist))
+        #expect(loader.absoluteString == "wbmedia-playlist-https://cdn.example:8443/a/b.m3u8?x=1")
+        #expect(loader.pathExtension == "m3u8")
+        let back = try #require(MediaLoaderAddress.original(of: loader))
+        #expect(back.url.absoluteString == "https://cdn.example:8443/a/b.m3u8?x=1")
+        #expect(back.kind == .playlist)
+        for address in ["file:///a", "data:,x", "ftp://h/x", "wbmedia-playlist-https://h/x"] {
+            #expect(MediaLoaderAddress.loaderURL(for: try #require(URL(string: address)), kind: .root) == nil)
+        }
+        for address in ["wbmedia-refused://refused/", "wbmedia-playlist-file:///x", "wbmedia-other-https://h/x"] {
+            #expect(MediaLoaderAddress.original(of: try #require(URL(string: address))) == nil)
+        }
+    }
+}

@@ -1,0 +1,525 @@
+//
+//  PlaybackLoader.swift
+//  Browser
+//
+//  Every request the native player makes for a page's video goes through the browser first
+//  (Settings > Advanced > Check Video Streams, on by default;
+//  docs/bugs/2026-12-04-playlist-file-addresses.md). AVFoundation gets the video under a scheme of
+//  the loader's own (`MediaLoaderAddress`), so it asks this delegate for each address instead of
+//  loading it: the video itself, every playlist, key and initialization section. The loader
+//  fetches them with the player's request rules (the Referer, the cookies for the address, the
+//  page's user agent, `MediaRedirects`' rule on every hop, the app's size and time limits), and
+//  rewrites each playlist (`PlaylistRewrite`) so that what it names comes back here as well, as an
+//  http(s) address, and nothing else.
+//
+//  Media segments are the exception the platform makes: AVFoundation takes a segment from a
+//  loader only as a redirect (CoreMediaErrorDomain -12881, "custom url not redirect"; measured on
+//  macOS 27.2 for TS and fMP4 segments and WebVTT subtitle segments). The loader answers with the
+//  segment's http(s) address, and AVFoundation fetches it with the asset's options (the Referer,
+//  the cookies, the agent) and follows that server's redirects itself, refusing one to `file:`
+//  (-1102). A progressive file (an MP4) is streamed by the loader in the byte ranges AVFoundation
+//  asks for.
+//
+//  All of it runs on one serial queue (`queue`): AVFoundation calls the delegate there, the
+//  streams' URLSession delivers there, and every answer to a loading request is made there.
+//
+
+import AVFoundation
+import BrowserCore
+import Foundation
+import Synchronization
+
+/// What the loader sends with each request: the same as the asset's options.
+nonisolated struct PlaybackRequestRules: Sendable {
+    /// The Referer, as `AVURLAssetHTTPHeaderFieldsKey` has it.
+    var headers: [String: String]
+    /// The tab's cookies for the video's own host; each request carries those that apply to it.
+    var cookies: [HTTPCookie]
+    var userAgent: String?
+
+    func request(for url: URL, range: String?, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        request.httpShouldHandleCookies = false
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        for (field, value) in HTTPCookie.requestHeaderFields(with: MediaRequest.cookies(cookies, applyingTo: url)) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        if let range { request.setValue(range, forHTTPHeaderField: "Range") }
+        return request
+    }
+}
+
+/// A loading request, handed between the delegate's queue and the fetches that answer it.
+/// AVFoundation's request classes are not marked Sendable; every call on one is made on
+/// `PlaybackLoader.queue`.
+nonisolated struct PendingLoad: @unchecked Sendable {
+    let request: AVAssetResourceLoadingRequest
+    var id: ObjectIdentifier { ObjectIdentifier(request) }
+}
+
+nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate, Sendable {
+    static let queue = DispatchQueue(label: "Browser.playbackLoader", qos: .userInitiated)
+
+    /// Playlists, keys, initialization sections and the first bytes of the video: held whole,
+    /// within `PlaybackLoading.resourceTimeout` in all.
+    private static let wholeSession = URLSession(
+        configuration: .browserEphemeral(resourceTimeout: PlaybackLoading.resourceTimeout))
+    /// A progressive file's byte ranges, delivered on `queue`; a stream may last as long as the
+    /// film, so only silence ends it.
+    private static let streamSession = makeStreamSession()
+
+    private nonisolated static func makeStreamSession() -> URLSession {
+        let configuration = URLSessionConfiguration.browserEphemeral(resourceTimeout: 6 * 3600)
+        configuration.timeoutIntervalForRequest = PlaybackLoading.streamSilenceTimeout
+        let delivery = OperationQueue()
+        delivery.underlyingQueue = queue
+        delivery.maxConcurrentOperationCount = 1
+        return URLSession(configuration: configuration, delegate: nil, delegateQueue: delivery)
+    }
+
+    /// The asset for `url` with `options`: through a new loader when `rules` are given (the
+    /// setting on), else AVFoundation's own loading of `url`, as before the loader. The one place
+    /// the app makes an `AVURLAsset` (scripts/lint/player-assets.py).
+    nonisolated static func makeAsset(
+        url: URL, options: [String: Any], rules: PlaybackRequestRules?
+    ) -> (AVURLAsset, PlaybackLoader?) {
+        guard let rules, let address = MediaLoaderAddress.loaderURL(for: url, kind: .root) else {
+            return (AVURLAsset(url: url, options: options), nil)
+        }
+        // The type is the loader's to tell: an override would apply to the loader's address.
+        var options = options
+        options[AVURLAssetOverrideMIMETypeKey] = nil
+        let asset = AVURLAsset(url: address, options: options)
+        let loader = PlaybackLoader(rules: rules)
+        asset.resourceLoader.setDelegate(loader, queue: queue)
+        return (asset, loader)
+    }
+
+    private let rules: PlaybackRequestRules
+    private let state = Mutex(State())
+
+    private struct State {
+        /// How to stop the work answering each loading request.
+        var cancels: [ObjectIdentifier: @Sendable () -> Void] = [:]
+        /// The video's own address: a playlist or a file, found out once.
+        var root: Task<Root, Never>?
+        /// Log lines already written by this loader: a live playlist is read every few seconds.
+        var logged: Set<String> = []
+        var isClosed = false
+    }
+
+    /// What the video's own address holds.
+    private enum Root: Sendable {
+        case playlist
+        /// A file, with the answer to the first bytes when they came.
+        case file(Probe?)
+    }
+
+    private struct Probe: Sendable {
+        var data: Data
+        var response: HTTPURLResponse
+    }
+
+    private init(rules: PlaybackRequestRules) {
+        self.rules = rules
+        super.init()
+    }
+
+    /// The player closed: every fetch stops.
+    func close() {
+        let cancels = state.withLock { state in
+            state.isClosed = true
+            defer { state.cancels = [:] }
+            return Array(state.cancels.values)
+        }
+        for cancel in cancels { cancel() }
+    }
+
+    // MARK: AVAssetResourceLoaderDelegate
+
+    func resourceLoader(
+        _ resourceLoader: AVAssetResourceLoader,
+        shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest
+    ) -> Bool {
+        let pending = PendingLoad(request: loadingRequest)
+        guard let url = loadingRequest.request.url, let (original, kind) = MediaLoaderAddress.original(of: url) else {
+            // A refused address a playlist named (`MediaLoaderAddress.refused`).
+            logOnce("Native player: refused an address a playlist named")
+            loadingRequest.finishLoading(with: URLError(.unsupportedURL))
+            return true
+        }
+        guard !state.withLock({ $0.isClosed }) else { return false }
+        switch kind {
+        case .segment:
+            redirect(pending, to: original)
+        case .playlist:
+            run(pending) { await self.loadPlaylist(pending, from: original) }
+        case .resource:
+            let (offset, length) = Self.range(of: pending)
+            run(pending) { await self.loadWhole(pending, from: original, offset: offset, length: length) }
+        case .root:
+            run(pending) { await self.loadRoot(pending, from: original) }
+        }
+        return true
+    }
+
+    func resourceLoader(
+        _ resourceLoader: AVAssetResourceLoader, didCancel loadingRequest: AVAssetResourceLoadingRequest
+    ) {
+        let cancel = state.withLock { $0.cancels.removeValue(forKey: ObjectIdentifier(loadingRequest)) }
+        cancel?()
+    }
+
+    // MARK: Answers
+
+    /// A segment: its http(s) address as a redirect, which AVFoundation fetches itself.
+    private func redirect(_ pending: PendingLoad, to url: URL) {
+        let request = pending.request
+        request.redirect = URLRequest(url: url)
+        if let from = request.request.url {
+            request.response = HTTPURLResponse(
+                url: from, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": url.absoluteString])
+        }
+        request.finishLoading()
+    }
+
+    /// Runs `work` for `pending`, cancelled when AVFoundation cancels the request.
+    private func run(_ pending: PendingLoad, _ work: @escaping @Sendable () async -> Void) {
+        // On the list before the work starts, so an answer that comes at once finds it there.
+        state.withLock { $0.cancels[pending.id] = {} }
+        let task = Task { await work() }
+        state.withLock { state in
+            if state.cancels[pending.id] != nil { state.cancels[pending.id] = { task.cancel() } }
+        }
+    }
+
+    /// Answers `pending` with `data`, a whole body whose first byte is at `start` of the resource
+    /// (`total` bytes long), on the loader's queue.
+    private func respond(
+        _ pending: PendingLoad, data: Data, start: Int64 = 0, total: Int64, type: String, byteRanges: Bool = true
+    ) {
+        Self.queue.async { [self] in
+            guard state.withLock({ $0.cancels.removeValue(forKey: pending.id) }) != nil else { return }
+            let request = pending.request
+            if let information = request.contentInformationRequest {
+                information.contentType = type
+                information.contentLength = total
+                information.isByteRangeAccessSupported = byteRanges
+            }
+            if let dataRequest = request.dataRequest {
+                let from = max(0, Int(dataRequest.requestedOffset - start))
+                let to =
+                    dataRequest.requestsAllDataToEndOfResource
+                    ? data.count : min(data.count, from + dataRequest.requestedLength)
+                if from < to { dataRequest.respond(with: data.subdata(in: from..<to)) }
+            }
+            request.finishLoading()
+        }
+    }
+
+    private func fail(_ pending: PendingLoad, _ error: any Error) {
+        Self.queue.async { [self] in
+            guard state.withLock({ $0.cancels.removeValue(forKey: pending.id) }) != nil else { return }
+            pending.request.finishLoading(with: error)
+        }
+    }
+
+    private func logOnce(_ line: String) {
+        let isNew = state.withLock { $0.logged.insert(line).inserted }
+        if isNew { Diagnostics.log(.video, line) }
+    }
+
+    // MARK: Fetches
+
+    /// The byte range AVFoundation asks for, as a Range header (nil for the whole file).
+    private static func range(of pending: PendingLoad) -> (offset: Int64, length: Int64?) {
+        guard let data = pending.request.dataRequest else { return (0, nil) }
+        return (data.requestedOffset, data.requestsAllDataToEndOfResource ? nil : Int64(data.requestedLength))
+    }
+
+    /// `url` whole, at most `maxBytes`, with the request rules on every hop.
+    private func fetchWhole(
+        _ url: URL, range: String? = nil, maxBytes: Int, keepPrefix: Bool = false
+    ) async throws -> (Data, HTTPURLResponse) {
+        let request = rules.request(for: url, range: range, timeout: PlaybackLoading.resourceTimeout)
+        let (data, response) = try await CappedFetch.data(
+            for: request, session: Self.wholeSession, maxBytes: maxBytes, overflow: keepPrefix ? .keepPrefix : .fail,
+            redirects: MediaRedirects.loaderRule)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw Self.failure(status: (response as? HTTPURLResponse)?.statusCode)
+        }
+        return (data, http)
+    }
+
+    /// The error for a server's refusal, close to what AVFoundation says for it, so Can't Play This
+    /// Video reads as before: not found, not allowed, or a bad answer.
+    nonisolated static func failure(status: Int?) -> URLError {
+        switch status {
+        case 404?, 410?: URLError(.fileDoesNotExist)
+        case 401?, 403?: URLError(.noPermissionsToReadFile)
+        default: URLError(.badServerResponse)
+        }
+    }
+
+    /// A playlist: fetched whole, rewritten, handed over.
+    private func loadPlaylist(_ pending: PendingLoad, from url: URL) async {
+        do {
+            let (data, response) = try await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes)
+            let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
+            if !result.refused.isEmpty {
+                logOnce(
+                    "Native player: a playlist named \(result.refused.count) addresses the browser does not load ("
+                        + Set(result.refused).sorted().joined(separator: ", ") + ")")
+            }
+            if !result.dropped.isEmpty {
+                logOnce(
+                    "Native player: left out of a playlist: " + Set(result.dropped).sorted().joined(separator: ", "))
+            }
+            let text = Data(result.text.utf8)
+            respond(pending, data: text, total: Int64(text.count), type: PlaybackLoading.playlistTypeIdentifier)
+        } catch let failure as PlaylistRewrite.Failure {
+            logOnce("Native player: a playlist could not be read (\(failure))")
+            fail(pending, URLError(.cannotParseResponse))
+        } catch {
+            fail(pending, error)
+        }
+    }
+
+    /// A key, an initialization section or session data: the range asked for, held whole.
+    private func loadWhole(_ pending: PendingLoad, from url: URL, offset: Int64, length: Int64?) async {
+        do {
+            let (data, response) = try await fetchWhole(
+                url, range: PlaybackLoading.rangeHeader(offset: offset, length: length),
+                maxBytes: PlaybackLoading.maxResourceBytes)
+            guard
+                let type = PlaybackLoading.mediaTypeIdentifier(
+                    mimeType: response.mimeType, pathExtension: url.pathExtension, fallback: .data)
+            else { throw URLError(.cannotDecodeContentData) }
+            let range = PlaybackLoading.contentRange(response.value(forHTTPHeaderField: "Content-Range"))
+            let start = response.statusCode == 206 ? range?.start ?? offset : 0
+            respond(pending, data: data, start: start, total: range?.total ?? Int64(data.count), type: type)
+        } catch {
+            fail(pending, error)
+        }
+    }
+
+    /// The video's own address: a playlist is loaded as one, anything else streamed as a file.
+    private func loadRoot(_ pending: PendingLoad, from url: URL) async {
+        let task = state.withLock { state in
+            if let root = state.root { return root }
+            let root = Task { await self.classify(url) }
+            state.root = root
+            return root
+        }
+        switch await task.value {
+        case .playlist:
+            await loadPlaylist(pending, from: url)
+        case .file(let probe):
+            Self.queue.async { [self] in stream(pending, from: url, probe: probe) }
+        }
+    }
+
+    /// Whether the video's address holds a playlist: by its extension, else by its first bytes
+    /// and their type, as `PlaylistSniff` reads them. A server that names an `.mp4` but answers a
+    /// playlist is read as a playlist, rewritten (AVFoundation would read it as one too).
+    private func classify(_ url: URL) async -> Root {
+        if ["m3u8", "m3u"].contains(url.pathExtension.lowercased()) { return .playlist }
+        let prefix = PlaylistSniff.prefixLength
+        guard
+            let (data, response) = try? await fetchWhole(
+                url, range: "bytes=0-\(prefix - 1)", maxBytes: prefix, keepPrefix: true)
+        else { return .file(nil) }
+        if PlaylistSniff.isHLSMIMEType(response.mimeType) || PlaylistSniff.isHLSPlaylist(data) {
+            Diagnostics.log(.video, "Native player: the video's address holds an HLS playlist")
+            return .playlist
+        }
+        return .file(Probe(data: data, response: response))
+    }
+
+    /// A progressive file: the range AVFoundation asks for, streamed as it arrives. The first
+    /// request, for the type and length and a byte or two, is answered from the first bytes the
+    /// loader already has.
+    private func stream(_ pending: PendingLoad, from url: URL, probe: Probe?) {
+        guard state.withLock({ $0.cancels[pending.id] != nil }) else { return }
+        let (offset, length) = Self.range(of: pending)
+        if let probe, let answer = Self.answer(pending, offset: offset, length: length, from: probe, url: url) {
+            respond(
+                pending, data: answer.data, start: 0, total: answer.total, type: answer.type, byteRanges: answer.ranges)
+            return
+        }
+        let request = rules.request(
+            for: url, range: PlaybackLoading.rangeHeader(offset: offset, length: length),
+            timeout: PlaybackLoading.streamSilenceTimeout)
+        let task = Self.streamSession.dataTask(with: request)
+        let delivery = FileStream(pending: pending, offset: offset, length: length, url: url) { [self] in
+            state.withLock { $0.cancels.removeValue(forKey: pending.id) } != nil
+        }
+        task.delegate = delivery
+        state.withLock { $0.cancels[pending.id] = { task.cancel() } }
+        task.resume()
+    }
+
+    /// The first request answered from the first bytes, when they hold all it asks for and say
+    /// how long the file is.
+    private static func answer(
+        _ pending: PendingLoad, offset: Int64, length: Int64?, from probe: Probe, url: URL
+    ) -> (data: Data, total: Int64, type: String, ranges: Bool)? {
+        guard let length, offset + length <= Int64(probe.data.count),
+            let type = PlaybackLoading.mediaTypeIdentifier(
+                mimeType: probe.response.mimeType, pathExtension: url.pathExtension)
+        else { return nil }
+        let range = PlaybackLoading.contentRange(probe.response.value(forHTTPHeaderField: "Content-Range"))
+        if probe.response.statusCode == 206, range?.start == 0, let total = range?.total {
+            return (probe.data, total, type, true)
+        }
+        // A server that ignores Range sent the file from its start.
+        guard probe.response.statusCode == 200, probe.response.expectedContentLength > 0 else { return nil }
+        return (probe.data, probe.response.expectedContentLength, type, false)
+    }
+}
+
+/// One byte range of a progressive file, handed to AVFoundation as it arrives (on
+/// `PlaybackLoader.queue`). A file whose first bytes open a playlist is refused: the loader reads
+/// playlists only as playlists, rewritten.
+nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Sendable {
+    private let pending: PendingLoad
+    private let offset: Int64
+    private let length: Int64?
+    private let url: URL
+    /// Takes the request off the loader's list; false when it was cancelled already.
+    private let finish: @Sendable () -> Bool
+
+    private struct State {
+        var delivered: Int64 = 0
+        /// Bytes still to drop: a server that ignored Range sends the file from its start.
+        var skip: Int64 = 0
+        /// The file's first bytes, kept until there are enough to tell a playlist.
+        var head = Data()
+        var checksHead: Bool
+        var isDone = false
+    }
+
+    private let state: Mutex<State>
+    private static let headLength = 64
+
+    init(pending: PendingLoad, offset: Int64, length: Int64?, url: URL, finish: @escaping @Sendable () -> Bool) {
+        self.pending = pending
+        self.offset = offset
+        self.length = length
+        self.url = url
+        self.finish = finish
+        state = Mutex(State(checksHead: offset == 0))
+    }
+
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 || http.statusCode == 206 else {
+            completionHandler(.cancel)
+            end(PlaybackLoader.failure(status: (response as? HTTPURLResponse)?.statusCode))
+            return
+        }
+        guard let type = PlaybackLoading.mediaTypeIdentifier(mimeType: http.mimeType, pathExtension: url.pathExtension)
+        else {
+            // A playlist's type on a file the loader streams: refused, as its first bytes would be.
+            completionHandler(.cancel)
+            end(URLError(.cannotDecodeContentData))
+            return
+        }
+        let range = PlaybackLoading.contentRange(http.value(forHTTPHeaderField: "Content-Range"))
+        if http.statusCode == 206, range?.start != offset {
+            completionHandler(.cancel)
+            end(URLError(.badServerResponse))
+            return
+        }
+        let total = range?.total ?? (http.expectedContentLength > 0 ? http.expectedContentLength : nil)
+        state.withLock { $0.skip = http.statusCode == 200 ? offset : 0 }
+        if let information = pending.request.contentInformationRequest {
+            information.contentType = type
+            if let total { information.contentLength = total }
+            information.isByteRangeAccessSupported =
+                http.statusCode == 206 || http.value(forHTTPHeaderField: "Accept-Ranges")?.lowercased() == "bytes"
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let (chunk, refused, complete) = state.withLock { state -> (Data, Bool, Bool) in
+            guard !state.isDone else { return (Data(), false, false) }
+            var chunk = data
+            if state.skip > 0 {
+                let dropped = min(Int64(chunk.count), state.skip)
+                chunk = chunk.dropFirst(Int(dropped))
+                state.skip -= dropped
+            }
+            if state.checksHead {
+                state.head.append(chunk)
+                guard state.head.count >= Self.headLength else { return (Data(), false, false) }
+                state.checksHead = false
+                if PlaylistSniff.isHLSPlaylist(state.head) { return (Data(), true, false) }
+                chunk = state.head
+                state.head = Data()
+            }
+            if let length {
+                chunk = chunk.prefix(Int(max(0, length - state.delivered)))
+            }
+            state.delivered += Int64(chunk.count)
+            return (chunk, false, length.map { state.delivered >= $0 } ?? false)
+        }
+        if refused {
+            Diagnostics.log(.video, "Native player: a video's bytes opened a playlist; refused")
+            dataTask.cancel()
+            end(URLError(.cannotDecodeContentData))
+            return
+        }
+        if !chunk.isEmpty { pending.request.dataRequest?.respond(with: chunk) }
+        if complete {
+            dataTask.cancel()
+            end(nil)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        // A file shorter than the head check is still a file, unless it opens a playlist.
+        let head = state.withLock { state -> Data? in
+            guard state.checksHead, !state.isDone else { return nil }
+            state.checksHead = false
+            return state.head
+        }
+        if error == nil, let head {
+            if PlaylistSniff.isHLSPlaylist(head) {
+                end(URLError(.cannotDecodeContentData))
+                return
+            }
+            if !head.isEmpty { pending.request.dataRequest?.respond(with: head) }
+        }
+        end(error)
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        MediaRedirects.loaderRule.urlSession(
+            session, task: task, willPerformHTTPRedirection: response, newRequest: request,
+            completionHandler: completionHandler)
+    }
+
+    /// Answers the request once: done, or failed with `error`.
+    private func end(_ error: (any Error)?) {
+        let first = state.withLock { state in
+            defer { state.isDone = true }
+            return !state.isDone
+        }
+        guard first, finish() else { return }
+        if let error {
+            // A cancelled task is AVFoundation's own doing, or the player closing.
+            if (error as? URLError)?.code == .cancelled { return }
+            pending.request.finishLoading(with: error)
+        } else {
+            pending.request.finishLoading()
+        }
+    }
+}

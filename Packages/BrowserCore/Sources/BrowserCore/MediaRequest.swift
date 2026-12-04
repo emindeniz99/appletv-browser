@@ -161,6 +161,13 @@ public enum MediaRequest {
         return Self.cookies(cookies, for: mediaURL, pageURL: page.committed, frameURL: frameURL, now: now)
     }
 
+    /// Those of `cookies` that a request for `url` carries (`applies(_:to:now:)`): what
+    /// AVFoundation does with the cookies given to an asset (`AVURLAssetHTTPCookiesKey`), which the
+    /// native player's loader does for itself.
+    public static func cookies(_ cookies: [HTTPCookie], applyingTo url: URL, now: Date = Date()) -> [HTTPCookie] {
+        cookies.filter { applies($0, to: url, now: now) }
+    }
+
     /// RFC 6265 matching: a host-only cookie goes to its host alone, a domain cookie
     /// (".example.com") to the domain and its subdomains; the path must be a prefix on a `/`
     /// boundary; a Secure cookie needs https.
