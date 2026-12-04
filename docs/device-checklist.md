@@ -913,6 +913,30 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     "still ran" instead means the TV's WebKit kept its GPU process, and what
     it compiled in its memory; a line "was made before WebKit's GPU process"
     is a bug.
+83. **The native player through the browser's loader** (Check Video
+    Streams, [engine](engine.md#video),
+    docs/bugs/2026-12-04-playlist-file-addresses.md; about half an hour,
+    in a private tab, with Settings > Advanced > Check Video Streams on, the
+    default). Each check reads the diagnostics log: every player writes
+    `Native player: first picture after N ms, loaded through the browser`.
+    a. Test page 1 (`/video`) and 1p (`/playlist-schemes?kind=live`, then
+       `?kind=stream-subtitles`): seek forward and back with the clickpad's
+       edges and by scrubbing; the picture follows at once. Choose English in
+       AVKit's subtitle menu on `stream-subtitles`: "First subtitle line"
+       shows. Picture in Picture from the transport bar, then back full
+       screen.
+    b. `/frame-rate` with Settings > Video and Audio > Match Content on: the
+       TV switches to 50 Hz as with item 17b.
+    c. `/playlist-schemes?kind=files` and `?kind=data-key`: neither plays,
+       and the log names the refused addresses (`file`, `data`).
+    d. The film site's sources A and B, YouTube's 360p stream (Play Video on
+       a watch page) and a live stream for ten minutes: each plays, seeks
+       and keeps playing. Write down the first picture's N for each, then
+       turn Check Video Streams off, play the same three again and write
+       down N (`loaded by AVFoundation`). A video that plays only with it
+       off is a bug in the loader: note the site's kind, not its name, and
+       the log's `Native player` lines.
+    Turn Check Video Streams back on afterwards.
 
 ## Results
 

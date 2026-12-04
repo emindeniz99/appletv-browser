@@ -5401,24 +5401,85 @@ own AVPlayerViewController
   URLSession. `PlaybackHardening.testRedirectToAnotherHostDropsTheReferer`
   and `testRedirectWithinTheHostKeepsTheReferer` read what the test server
   received.
-- Addresses inside a playlist are AVFoundation's, not checked by the
-  browser: only the video's own address must be http(s). Measured on
-  2026-12-04 (`docs/bugs/2026-12-04-playlist-file-addresses.md`, open):
-  AVFoundation reads `file:` and `data:` variant and subtitle playlists,
-  keys and `#EXT-X-MAP` sections listed in an http playlist, and loads
-  loopback and LAN addresses with the asset's Referer and no cookie from
-  another host. It refuses a `file:` segment (`CoreMediaErrorDomain
-  -12881`) and a redirect to `file:` (`NSURLErrorDomain -1102`). Those
-  results are from macOS 27.2; in the tvOS 27.2 simulator the app's player
-  read a `file:` variant playlist the same way
-  (`PlaybackHardening.testPlaylistFileAddressesAreNotRead`, an expected
-  failure until the bug is fixed).
-  An address ending in `.mp4` that answers with a playlist is read as one,
-  even with `AVURLAssetOverrideMIMETypeKey` set to `video/mp4`, so a check
-  of playlists alone would not cover it. An http address inside an https
-  playlist is not measured.
-- An address whose path names no media type (`.txt`, `.php`, none) is read
-  first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
+- **Check Video Streams** (Settings > Advanced, on by default,
+  `PlaybackLoader`, 2026-12-04): every address the native player loads goes
+  through the browser first. Before, only the video's own address had to be
+  http(s); AVFoundation loaded what a playlist named itself, and read
+  `file:` and `data:` variant and subtitle playlists, keys and
+  `#EXT-X-MAP` sections
+  ([`2026-12-04-playlist-file-addresses.md`](bugs/2026-12-04-playlist-file-addresses.md)).
+  Now AVFoundation gets the video under a scheme of the loader's own
+  (`MediaLoaderAddress`: `wbmedia-<kind>-<http|https>`, the rest of the
+  address kept), so it asks the loader for each address instead of
+  loading it.
+  - The loader fetches with the same rules as the player's own request:
+    the asset's Referer, the cookies of the video's host that apply to the
+    address (as AVFoundation matched them), the page's user agent, and
+    `MediaRedirects`' rule on every hop, plus a refusal of any hop that is
+    not http(s) (`MediaRedirects.loaderRule`). Playlists are held whole,
+    at most 8 MB, keys and initialization sections at most 16 MB, each
+    within 20 s (`PlaybackLoading`); a progressive file is streamed in the
+    byte ranges AVFoundation asks for, ended only by 30 s of silence.
+  - Every playlist, master or media, is rewritten before AVFoundation reads
+    it (`PlaylistRewrite`): each address is made absolute against the
+    playlist's own address after redirects and handed back as a loader
+    address, variants, subtitle and I-frame playlists and rendition
+    reports as playlists, keys, `#EXT-X-MAP` and session data as
+    resources, segments and parts as segments. Any address that is not
+    http(s) with a host, and plain http in an https playlist (mixed
+    content), becomes `wbmedia-refused:`, which the loader fails; the log
+    says `Native player: a playlist named 2 addresses the browser does not
+    load (data, file)`, without the addresses. Interstitials
+    (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
+    steering and any tag that carries an address the rewrite does not know
+    (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
+    variables are substituted before the check and the tag left out;
+    `IMPORT` needs the master's, which a media playlist is fetched
+    without, so an address using one is refused. A playlist with tags of a
+    master and of a media playlist together, or with neither, is not read,
+    since AVFoundation and the rewrite could take its address lines
+    differently.
+  - The video's own address is a playlist when its path ends in `.m3u8`
+    or `.m3u`; otherwise the loader reads its first 1 KB once and decides
+    by the type or the first bytes (`PlaylistSniff`), so a playlist behind
+    an `.mp4` address is rewritten too. A file's first request (its type,
+    its length and a byte or two) is answered from those bytes. A file
+    whose first bytes open a playlist, or whose type is a playlist's, is
+    refused: the loader never hands AVFoundation a playlist it has not
+    rewritten.
+  - Segments are the one thing the loader does not fetch. AVFoundation
+    takes a segment from a resource loader only as a redirect
+    (`CoreMediaErrorDomain -12881`, "custom url not redirect", for TS and
+    fMP4 segments and WebVTT subtitle segments; macOS 27.2, 2026-12-04,
+    `docs/research/2026-12-04-playlist-schemes-probe/Loader.swift`), so the
+    loader answers with the segment's http(s) address and AVFoundation
+    fetches it with the asset's options, as before: the same Referer to
+    every host, the cookies it matches, the page's agent. That server's
+    own redirects are AVFoundation's: it refuses one to `file:` (-1102),
+    and one to another host keeps the Referer, as a segment did before. An
+    initialization section is fetched by the loader (AVFoundation takes it
+    as data).
+  - Off, the player loads as before: AVFoundation fetches the playlist and
+    everything in it, and the playlist sniff below gives a playlist served
+    as text its type. Turning it off is for a site whose video breaks with
+    it; the log's first picture line says which way a video loaded.
+  - Measured in the simulator (tvOS 27.2, 2026-12-04, `/playlist-schemes`,
+    test page 1p): with the loader no `file:` playlist was read (`?kind=files`,
+    `disguised`, `subtitles`), a `data:` key left the encrypted video at
+    its start (`data-key`), a live playlist was read through the loader on
+    every reload (`live`), and the three-minute film started at 90 s with
+    a range request in its middle (`mp4`). On main, which the setting off
+    still is, `files` and `disguised` read the `file:` variant,
+    `subtitles` read the `file:` subtitle playlist once English subtitles
+    were chosen, `data-key` played, and an https master's http variant
+    (`mixed`, with the test certificate trusted) was loaded with the
+    page's address as Referer over http. The first picture came about
+    30 ms later for HLS and 5 ms later for an MP4 than without the loader
+    (medians of four, local server; the bug file has the table). Picture
+    in Picture is not in the simulator ("not supported on this device"):
+    device checklist 83.
+- With Check Video Streams off, an address whose path names no media type
+  (`.txt`, `.php`, none) is read first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
   and agent, from an ephemeral session, 4 s at most. When it opens with
   `#EXTM3U` the player gets `AVURLAssetOverrideMIMETypeKey`
   `application/vnd.apple.mpegurl` (`PlaylistSniff`). JW Player on
@@ -6850,7 +6911,9 @@ bounds the whole request, redirects and body.
 | A favourite's web app manifest | 64 KB | 15 s |
 | Now Playing image (`PageMediaCenter`) | 4 MB | 20 s |
 | Subtitles for the native player (`NativeVideoPlayer`) | 2 MB, as for a file sent from the phone | 20 s |
-| The playlist sniff (`BrowserViewController.sniffPlaylist`) | the first 1 KB, the rest never read | 8 s |
+| The playlist sniff (`BrowserViewController.sniffPlaylist`, Check Video Streams off) | the first 1 KB, the rest never read | 8 s |
+| The native player's loader (`PlaybackLoader`): a playlist; a key, initialization section or session data; the video's first bytes | 8 MB; 16 MB; 1 KB, the rest never read | 20 s |
+| The native player's loader: a progressive file's byte ranges | none: the film, streamed to AVFoundation as it comes | 30 s of silence |
 | The redirect probe (`MediaRedirects`) | no body: cancelled at the headers | 10 s |
 | Search suggestions | 256 KB | 10 s |
 | Update check | 1 MB | 30 s |
