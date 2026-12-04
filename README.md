@@ -229,7 +229,7 @@ your own Apple TV.
    ([A free Apple account](#a-free-apple-account)).
 4. Run `mise run blocklists` once, and again whenever you want newer block
    lists in the app. It fetches the filter lists, converts them and writes
-   `Browser/Resources/Blocklists/` (about 46 MB, ignored by git).
+   `Browser/Resources/Blocklists/` (about 49 MB, ignored by git).
    The build stops with an error while that folder is missing, and the app
    then blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
