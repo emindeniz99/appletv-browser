@@ -172,7 +172,14 @@ Merged, each through the gate:
   sheet check in e2e-secure that fails at random
   ([`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md)).
 
-Running: `mise run full-check` on main `392a3d6`.
+The full check on main `392a3d6` (2026-12-04): lint, the package tests,
+the distribution build, `e2e` and `e2e-secure` passed, and 29 of 30 UI test
+classes. `FocusTransitions` failed one case of 69,
+`testTypedCodeAsksTheTV`: the test still looked for "wants to use this
+browser" after the clean-up of 2026-12-02 changed the sentence to "wants to
+control this browser". The app was right and the test was stale; the gate
+compiles the UI tests and does not run them, so only the full check could
+see it. Fixed in the test.
 
 Merged on 2026-12-01 and 2026-12-02, each through the gate:
 
