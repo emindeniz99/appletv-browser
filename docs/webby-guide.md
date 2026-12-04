@@ -396,7 +396,7 @@ No runtime permission prompts are requested (no camera, mic, location, local net
 
 ```bash
 brew install xcodegen
-git clone https://github.com/jleybourne/Webby.git
+git clone https://github.com/soitswxlfee/Webby.git
 cd Webby
 xcodegen generate
 open Webby.xcodeproj
