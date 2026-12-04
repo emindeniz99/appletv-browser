@@ -21,7 +21,7 @@ let package = Package(
         // pinned here because a new release comes out daily with new list data). Neither has a
         // plugin.
         .package(url: "https://github.com/futamura/PunycodeSwift.git", exact: "3.0.0"),
-        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.193"),
+        .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.209"),
     ],
     targets: [
         .target(

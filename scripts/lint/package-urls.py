@@ -5,12 +5,15 @@ address. The next Xcode build wrote the old address back into the project's Pack
 build folder's cached package state (SourcePackages/workspace-state.json) still held it, and Xcode
 writes the resolved file from that state. Nothing noticed until an agent read its diff. The old
 address belongs to an account someone else could hold, so a resolved file that names it is not a
-detail.
+detail. A resolve with an empty build folder writes it too (measured 2026-12-04, moving swift-psl):
+swift-psl's own Package.swift still names gumob for the same identity, and SwiftPM records that
+address in the pin.
 
 Every `.package(url:)` in a Package.swift of this repository is the address of record. Each pin in
 each Package.resolved whose identity matches one of those packages must name the same address,
-compared without a trailing `.git` and case-insensitively. When this fails after a build, delete
-that build folder's SourcePackages and build again.
+compared without a trailing `.git` and case-insensitively. When this fails after a build or a
+resolve, put the manifest's address back in the pin by hand; deleting SourcePackages does not stop
+it.
 
     python -I scripts/lint/package-urls.py      (mise run lint:package-urls)
 """
@@ -62,8 +65,8 @@ def findings(root):
             want = urls.get(ident)
             if want and norm(location) not in want:
                 errors.append(f"{resolved.relative_to(root)} pins {ident} at {location}, the manifests at "
-                              f"{', '.join(sorted(want))}: delete the build folder's SourcePackages, build "
-                              "again, and commit the resolved file")
+                              f"{', '.join(sorted(want))}: set the pin's location to the manifest's address "
+                              "by hand (a resolve writes the other one back)")
     return errors
 
 
