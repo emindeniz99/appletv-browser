@@ -2,7 +2,7 @@
 # seven days old when it was set: mise's release-age filter does not apply to exact versions.
 # Xcode is pinned in .xcode-version, Python in .python-version.
 [tools]
-bun = "1.4.4"
+bun = "1.4.5"
 uv = "0.13.6"
 
 [settings]

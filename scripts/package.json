@@ -3,9 +3,9 @@
   "private": true,
   "devDependencies": {
     "@google/design.md": "0.4.0",
-    "@types/bun": "1.4.4",
+    "@types/bun": "1.4.5",
     "@types/node": "26.6.6",
-    "bun-types": "1.4.4",
+    "bun-types": "1.4.5",
     "undici-types": "8.9.0"
   }
 }
