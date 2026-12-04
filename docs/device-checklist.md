@@ -407,6 +407,14 @@ Record the tvOS build (Settings > General > About) with every result.
     server's log has no `/site-css/seen`
     (docs/bugs/2026-12-03-rule-guard-names-pending-site.md,
     docs/bugs/2026-12-03-site-css-loads-addresses.md).
+82. **Blocking per page while a load waits** (2026-12-04, simulator only).
+    The diagnostics log's engine check names no missing
+    `_setContentRuleListsEnabled:exceptions:` or `_committedURL`. Then test
+    page 12l in Guest, opened by the Mac's LAN address, with My Filters
+    blocking its target and blocking off for the Mac's `.local` name (the
+    other site there), both ways (`?wait=0`, and `&start=other`): the
+    server's state shows what `PageIsolationTests` expects
+    (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
 
 ## Polish
 

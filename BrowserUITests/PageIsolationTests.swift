@@ -10,6 +10,9 @@
 //    or undo them (docs/bugs/2026-11-16-page-sees-advanced-css.md), and each document must get
 //    its own host's and path's rules, across sites, back and while a page is being left.
 //    `/advanced-css/a` with test rules from `-WBTestAdvancedRules` (`/advanced-css/state`).
+//    The block lists themselves: a page that starts a load of another site keeps its own site's
+//    blocking for its requests while it waits, and the new page has its own from its first
+//    request (docs/bugs/2026-12-04-pending-load-reaches-old-page.md; `/pending-blocking`).
 //  - A site's hidden elements and CSS: the page must not read them (which selectors, what CSS) or
 //    undo them (docs/bugs/2026-11-16-page-sees-site-rules-style.md). The test seeds the rules of
 //    the server's host, `#plain` hidden and a colour for `#styled`, and opens
@@ -56,6 +59,50 @@ import XCTest
 nonisolated final class PageIsolationTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    /// A page of 127.0.0.1, where blocking is on, starts a load of localhost, where the user turned
+    /// it off, which answers 6 s later. Meanwhile it asks an address the test rule blocks, by an
+    /// image, a fetch and a new frame: none may get through. Until 2026-12-04 the lists followed
+    /// the page being loaded, so all three did
+    /// (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). The page on localhost then asks
+    /// it as its first subresource and after its load, and both get through: its own choice from
+    /// its first request. Its last report is the barrier.
+    @MainActor
+    func testAPageLeavingForASiteWithBlockingOffKeepsItsBlocking() throws {
+        let seen = try pendingBlocking(start: "")
+        XCTAssertEqual(seen.hits.filter { $0.hasPrefix("a") }, [], "the page on screen lost its blocking: \(seen)")
+        XCTAssertEqual(Set(seen.hits), ["b-first", "b-late"], "the page with blocking off was blocked: \(seen)")
+    }
+
+    /// The other way: a page of localhost (blocking off) starts a load of 127.0.0.1 (on). Its own
+    /// requests meanwhile get through, as its site's choice says, and the new page is blocked
+    /// from its first request.
+    @MainActor
+    func testAPageLeavingForASiteWithBlockingOnIsBlockedFromItsFirstRequest() throws {
+        let seen = try pendingBlocking(start: "other")
+        XCTAssertEqual(Set(seen.hits.filter { $0.hasPrefix("b") }), [], "the new page was not blocked: \(seen)")
+        XCTAssertTrue(
+            Set(seen.hits).isSuperset(of: ["a", "a-fetch", "a-frame"]),
+            "the page on screen was blocked though its site's blocking is off: \(seen)")
+    }
+
+    /// `/pending-blocking` (docs/test-pages.md) in Guest, with My Filters blocking its target and
+    /// blocking off for localhost: the targets that got through, once the second page reported.
+    @MainActor
+    private func pendingBlocking(start: String) throws -> (hits: [String], all: [[String: String]]) {
+        XCTAssertNotNil(reports("pending-blocking", reset: true), "No test server answers at \(server)")
+        let filters = Data(#"{"t":"/pending-blocking/target","on":true}"#.utf8)
+        let off = Data(#"{"hosts":["localhost"]}"#.utf8)
+        func hex(_ data: Data) -> String { "<" + data.map { String(format: "%02x", $0) }.joined() + ">" }
+        launch(
+            page: "/pending-blocking?wait=0" + (start.isEmpty ? "" : "&start=\(start)"),
+            extra: ["-WBProfile", "guest", "-blocking.myFilters", hex(filters), "-blocking.offSites", hex(off)])
+        let done = waitForReport("pending-blocking", timeout: 240) { $0["done"] == "b" }
+        let all = reports("pending-blocking") ?? []
+        XCTAssertNotNil(done, "the second page never reported: \(all)")
+        let hits = all.compactMap { $0["hit"] == "1" ? $0["from"] : nil }.filter { $0 != "probe" }
+        return (hits, all)
     }
 
     /// The rules apply, the page finds no trace of them, and its attempt to undo them changes
@@ -140,7 +187,9 @@ nonisolated final class PageIsolationTests: XCTestCase {
         let shown = waitForReport("picker-attack") { $0["plain"] == "block" && $0["styled"] != "rgb(1, 2, 3)" }
         XCTAssertNotNil(shown, "the open page kept the old rules: \(reports("picker-attack") ?? [])")
         // A new rule reaches the open page the same way (the picker's Hide goes this path too).
-        await client.send(["t": "addons", "op": "css", "site": host, "css": "#styled { color: rgb(4, 5, 6) !important; }"])
+        await client.send([
+            "t": "addons", "op": "css", "site": host, "css": "#styled { color: rgb(4, 5, 6) !important; }",
+        ])
         let saved = await client.next("notice", timeout: 10)
         XCTAssertEqual(saved?["code"] as? String, "site-css-saved", "the new CSS: \(saved ?? [:])")
         let restyled = waitForReport("picker-attack") { $0["styled"] == "rgb(4, 5, 6)" }

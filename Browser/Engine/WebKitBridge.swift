@@ -186,6 +186,12 @@ enum WebKitRuntime {
             className: "WKWebpagePreferences", proto: WebKitWebpageNavigatorPlatform.self, isRequired: false,
             feature: "navigator.platform matching the iPhone and iPad agents"),
         .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageContentRuleLists.self, isRequired: false,
+            feature: "Blocking on This Site for each page (the lists follow the page being loaded instead)"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewCommittedURL.self, isRequired: false,
+            feature: "the committed page's address (the address at the last commit instead)"),
+        .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
             feature: "Block All Cookies"),
         .init(
@@ -443,6 +449,12 @@ enum WebKitRuntime {
     /// Whether a navigation's `navigator.platform` can be set to match the agent (private API).
     static var canSetNavigatorPlatform: Bool {
         passes("WKWebpagePreferences", WebKitWebpageNavigatorPlatform.self)
+    }
+
+    /// Whether a navigation can say if the web view's content rule lists apply to the page it
+    /// loads, so each page keeps its own while another loads.
+    static var canChooseRuleListsPerPage: Bool {
+        passes("WKWebpagePreferences", WebKitWebpageContentRuleLists.self)
     }
 
     /// Whether a cookie store can refuse every cookie (Settings > Block All Cookies; tvOS 17).
@@ -1232,6 +1244,23 @@ extension WebKitFrameInfo {
 @objc protocol WebKitWebpageNavigatorPlatform: NSObjectProtocol {
     @objc(_customNavigatorPlatform) var customNavigatorPlatform: String? { get }
     @objc(_setCustomNavigatorPlatform:) func setCustomNavigatorPlatform(_ platform: String?)
+}
+
+/// `-[WKWebpagePreferences _setContentRuleListsEnabled:exceptions:]` (WKWebpagePreferencesPrivate.h,
+/// private; present in the tvOS 27.2 runtime), checked on its own: whether the content rule lists
+/// attached to the web view apply to the page this navigation loads, its own request included; the
+/// lists whose identifiers are in `exceptions` take the opposite. WebKit judges each load by the
+/// document that makes it, so the page on screen keeps its own while another loads (measured:
+/// docs/research/2026-12-04-pending-load-blocking-probe).
+@objc protocol WebKitWebpageContentRuleLists: NSObjectProtocol {
+    @objc(_setContentRuleListsEnabled:exceptions:) func setContentRuleListsEnabled(_ enabled: Bool, exceptions: NSSet)
+}
+
+/// `-[WKWebView _committedURL]` (WKWebViewPrivate.h, private), checked on its own: the address of
+/// the page the main frame last committed, moved by a same-document navigation too. `URL` is
+/// already the next address while a load waits (measured: the same probe, `urls`).
+@objc protocol WebKitWebViewCommittedURL: NSObjectProtocol {
+    @objc(_committedURL) var committedURL: URL? { get }
 }
 
 /// `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (WKHTTPCookieStore.h, iOS 17),

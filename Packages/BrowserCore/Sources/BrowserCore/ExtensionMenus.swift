@@ -333,6 +333,23 @@ public enum ExtensionPermissions {
             || manifest.contentScripts.contains { $0.matcher.matches(url) }
     }
 
+    /// `base` (a tab object without its addresses) with them as Chrome gives them while a load may
+    /// wait: `url` and `title` are the page the tab shows, the last committed one, and need access
+    /// to it; `pendingUrl` is the address being loaded, given only with access to that address
+    /// and only while it differs. WebKit's own `URL` is already the next address, with the old
+    /// page and its title still on screen, and WebKit's extension tabs report that pair checked
+    /// against the next address (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+    public static func tab(
+        _ base: [String: Any], committed: URL?, loading: URL?, title: String?, sees: (URL?) -> Bool
+    ) -> [String: Any] {
+        var tab = base
+        tab["url"] = committed?.absoluteString ?? ""
+        tab["title"] = title ?? ""
+        tab = scrub(tab, sees: sees(committed))
+        if let loading, loading != committed, sees(loading) { tab["pendingUrl"] = loading.absoluteString }
+        return tab
+    }
+
     /// `tab` (a tab object) without its address, title and icon when the extension may not see them.
     public static func scrub(_ tab: [String: Any], sees: Bool) -> [String: Any] {
         guard !sees else { return tab }

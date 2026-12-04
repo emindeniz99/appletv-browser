@@ -1475,7 +1475,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             }
             guard webView === self.webView, document == documentCount,
                 ReaderOffer.opensAutomatically(
-                    siteAsks: settings.usesReaderAutomatically(for: url, isPrivate: isPrivate),
+                    // The page on screen's choice: after the waits above, the tab's address may be a
+                    // load this page started (docs/bugs/2026-12-04-pending-load-reaches-old-page.md).
+                    siteAsks: settings.usesReaderAutomatically(for: committedPage, isPrivate: isPrivate),
                     isReaderable: readerable, isActive: isReaderActive, closedOnThisPage: readerClosedOnPage)
             else { return }
             _ = await showReader()

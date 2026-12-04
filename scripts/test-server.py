@@ -172,6 +172,7 @@ def index(handler, query):
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
             ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked; ?kind=steered: a page that locks itself once its promo is hidden; &leave=1: it starts a slow load of the other name first)"),
+            ("/pending-blocking", "The page on screen while a load it started waits: asks a blocked address by an image, a fetch and a frame (?to=main: the load is of that address)"),
             ("/site-css", "A page for a site's hand-written CSS: reports #styled's colour and background image; /site-css/seen records each request"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
             ("/demo/home?site=sky", "README demo site: a front page of story cards, with a manifest and an icon (?site=garden, kitchen, trails, film, weather)"),
@@ -2470,6 +2471,98 @@ def site_css(handler, query):
         " }, 500); });</script>"
         "<p>Expect with the stored CSS: the colour applies, the background does not, and /site-css/seen is never"
         " asked.</p>",
+    )
+
+
+@route("/pending-blocking")
+def pending_blocking(handler, query):
+    # The page on screen while a load it started waits
+    # (docs/bugs/2026-12-04-pending-load-reaches-old-page.md). Test rules block
+    # /pending-blocking/target. 0.3 s after its load the page starts a load of
+    # /pending-blocking/slow?s=<s> (default 6) on the server's other name (?to=main: of
+    # /pending-blocking/target there instead, as a document; ?to=none: no load). At 1.5 s, while
+    # that load waits, it asks /pending-blocking/target?from=a by an image and a fetch, and adds a
+    # frame, /pending-blocking/frame, which asks from=a-frame. The slow page asks from=b-first as
+    # its first subresource and from=b-late after its load. Back from the back-forward cache, the
+    # first page asks from=a-back. Every request that reaches the target
+    # is recorded (`hit`), and so is each page's `done`; GET /pending-blocking/state lists them,
+    # ?reset=1 empties it.
+    port = handler.server.server_port
+    to = query.get("to", ["slow"])[0]
+    seconds = query.get("s", ["6"])[0]
+    seconds = seconds if seconds.isdigit() else "6"
+    # ?early=1: an image that answers after 4 s holds the page's load event, and the slow load
+    # starts 0.3 s after the page is parsed, so it waits while this page is still loading.
+    early = query.get("early", [""])[0] == "1"
+    # ?wait=0 first loads a small page again, every second, until a request to the target is
+    # blocked (the test rule compiles after the block lists on a fresh install), then opens the
+    # page here, or with &start=other the page on the other name (which then loads this name).
+    wait = query.get("wait", [""])[0]
+    if wait.isdigit():
+        tries = int(wait)
+        go = f"/pending-blocking?s={seconds}"
+        if query.get("start", [""])[0] == "other":
+            go = f"//{other_host(handler)}:{port}/pending-blocking?s={seconds}"
+        again = f"/pending-blocking?s={seconds}&wait={tries + 1}" + (
+            "&start=other" if query.get("start", [""])[0] == "other" else "")
+        return page(
+            "Pending blocking: waiting",
+            "<script>fetch('/pending-blocking/target?from=probe').then(function () {"
+            f" if ({tries} >= 180) location.replace('{go}');"
+            f" else setTimeout(function () {{ location.replace('{again}'); }}, 1000); }},"
+            f" function () {{ location.replace('{go}'); }});</script>",
+        )
+    target = {
+        "slow": f"//{other_host(handler)}:{port}/pending-blocking/slow?s={seconds}",
+        "main": f"//{other_host(handler)}:{port}/pending-blocking/target?from=b-main",
+    }.get(to)
+    return page(
+        "Pending blocking",
+        "<p id=state>waiting</p>"
+        + (f"<img src='/hang?s=4' width=1 height=1><script>setTimeout(function () {{ location.href = '{target}'; }}, 300);</script>"
+           if early and target else "")
+        + "<script>function ask(from) { var i = new Image(); i.src = '/pending-blocking/target?from=' + from;"
+        " document.body.appendChild(i); fetch('/pending-blocking/target?from=' + from + '-fetch').catch(function () {}); }"
+        "addEventListener('load', function () {"
+        + (f" setTimeout(function () {{ location.href = '{target}'; }}, 300);" if target and not early else "")
+        + " setTimeout(function () { ask('a'); var f = document.createElement('iframe');"
+        " f.src = '/pending-blocking/frame'; document.body.appendChild(f); }, 1500);"
+        " setTimeout(function () { fetch('/pending-blocking/report?done=a'); }, 3000); });"
+        "addEventListener('pageshow', function (e) { if (e.persisted) { ask('a-back');"
+        " fetch('/pending-blocking/report?done=a-back'); } });</script>"
+        "<p>Expect with the test rule, blocking on here and off on the other name: no from=a, a-fetch"
+        " or a-frame; from=b-first and b-late once the other page has loaded.</p>",
+    )
+
+
+@route("/pending-blocking/many")
+def pending_blocking_many(handler, query):
+    # For the cost of a block list per request: `n` images (at most 2000) from /pending-blocking/pixel.
+    count = min(2000, int(query.get("n", ["400"])[0] or 0))
+    stamp = html.escape(query.get("r", ["0"])[0])
+    return page("Pending blocking: many", "".join(
+        f"<img width=1 height=1 src='/pending-blocking/pixel?i={i}&r={stamp}'>" for i in range(count)))
+
+
+@route("/pending-blocking/frame")
+def pending_blocking_frame(handler, query):
+    return page(
+        "Pending blocking: frame",
+        "<script>fetch('/pending-blocking/target?from=a-frame').catch(function () {});"
+        " addEventListener('load', function () { fetch('/pending-blocking/report?done=a-frame'); });</script>",
+    )
+
+
+@route("/pending-blocking/slow")
+def pending_blocking_slow(handler, query):
+    # The other name's page the first one starts loading: it answers after `s` seconds (at most 30).
+    time.sleep(min(30, max(0, int(query.get("s", ["6"])[0] or 0))))
+    return page(
+        "Pending blocking: the other site",
+        "<img src='/pending-blocking/target?from=b-first'>"
+        "<script>addEventListener('load', function () { setTimeout(function () {"
+        " var i = new Image(); i.src = '/pending-blocking/target?from=b-late'; document.body.appendChild(i);"
+        " fetch('/pending-blocking/report?done=b'); }, 500); });</script>",
     )
 
 
@@ -6089,6 +6182,23 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("advanced-css", None)
             return self.send(200, json.dumps(STATE.get("advanced-css", [])), "application/json")
+        if url.path == "/pending-blocking/pixel":
+            gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+            return self.send(200, gif, "image/gif", headers=[("Cache-Control", "no-store")])
+        if url.path in ("/pending-blocking/target", "/pending-blocking/report"):
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if url.path.endswith("target"):
+                entry["hit"] = "1"
+                entry["host"] = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+            STATE.setdefault("pending-blocking", []).append(entry)
+            if url.path.endswith("target") and entry.get("from") == "b-main":
+                return self.send(200, "<!doctype html><title>Pending blocking: target</title><p>the target loaded",
+                                 "text/html; charset=utf-8")
+            return self.send(204, "")
+        if url.path == "/pending-blocking/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("pending-blocking", None)
+            return self.send(200, json.dumps(STATE.get("pending-blocking", [])), "application/json")
         if url.path in ("/site-css/report", "/site-css/seen"):
             STATE.setdefault("site-css", []).append(
                 {k: v[0] for k, v in parse_qs(url.query).items()} | ({"seen": "1"} if url.path.endswith("seen") else {}))
