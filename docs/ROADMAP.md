@@ -1089,6 +1089,21 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   signed ones included, keep their IDs; the five citations of rewritten
   commits in the docs were updated. Well-known sites (YouTube, Netflix,
   BBC, …) stay.
+- **The public day is 2026-12-04, in the evening** (owner). Order: the
+  history rewrite on main as it is then (`rewrite-citations.sh`, kept
+  outside the repository; a pause of a few minutes, not a freeze); the old
+  repository renamed to `appletv-browser-old` and kept private, to delete a
+  day later (owner); a new empty private `appletv-browser`, only `main`
+  pushed; CI and the README checked; then public on the owner's word;
+  then secret scanning, push protection and private vulnerability
+  reporting, v0.1.0 and the update feed. The owner opens the app on the TV
+  after, since the rewrite leaves the code as it is. The repository's
+  description (owner, 2026-12-04): "A web browser for Apple TV, built on
+  WebKit. Smart focus for the Siri Remote, your phone as a remote, ad
+  blocking, and videos in the native player. Not in the App Store: build
+  and install it yourself." Topics: `tvos`, `apple-tv`, `tvos-app`,
+  `web-browser`, `webkit`, `wkwebview`, `swift`, `swiftui`, `siri-remote`,
+  `ad-blocker`, `content-blocker`, `userscripts`.
 - **Delete the GitHub repository and create it again** from the rewritten
   history, so GitHub keeps no copy of the old commits. Nothing is lost:
   there are no issues or pull requests (2026-11-08); the repository
