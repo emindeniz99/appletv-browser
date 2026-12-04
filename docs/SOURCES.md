@@ -12,7 +12,7 @@ own understanding.
 
 | Repository | License | How we use it |
 | --- | --- | --- |
-| [jleybourne/Webby](https://github.com/jleybourne/Webby) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
+| [soitswxlfee/Webby](https://github.com/soitswxlfee/Webby) (`jleybourne/Webby` until its owner renamed the account; that name is free now, so links and the `upstream` remote should move) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
 | [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes, and settings (Set Current Page as Home Page, a cache clear, the "about this setting" line, Text Size from 50%, and its Full Screen Player switch, which became When You Start a Video). |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | none | The WKWebView line Nebula grew from. |
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. |
@@ -22,7 +22,7 @@ own understanding.
 | [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | **Vendored** at `175c4b8` (v4.3.2) in [`Vendor/SafariConverterLib`](../Vendor/SafariConverterLib/README.md): its `ContentBlockerConverter` and `FilterEngine` sources, unchanged, without the `GenerateVersion` build plugin (a hand-written file holds the versions it would generate). The app converts block lists on the TV with it and looks up the advanced rules with its engine; `scripts/blocklists` runs the same code at build time. Audit: [`docs/audits/2026-11-07-safariconverterlib.md`](audits/2026-11-07-safariconverterlib.md). Update with `scripts/vendor/update-safariconverter.sh [<tag-or-commit>]`. Its `SimpleRegex` (`1cfdcaf`) also gave the `||` and `^` translations that `BrowserCore/DeclarativeNetRequest.swift` uses for extensions' `urlFilter`s, the regular expressions Apple recommends at webkit.org/blog/4062; that file is written for DNR's syntax and names the source in its header. v4.3.2's `CssInjectionContentValidator` (`175c4b8`) is ported to Python in a research probe, `research/2026-11-21-ready-made-blockers-probe/css_scan.py`, which names it in its header; nothing of it ships. |
 | [ClearURLs/rules](https://gitlab.com/ClearURLs/rules) | LGPL-3.0 | `data.min.json` at `c080ff4` (2026-11-03), unchanged, in [`Browser/Resources/ClearURLs`](../Browser/Resources/ClearURLs/README.md): the tracking parameters taken out of addresses (`TrackingParameters` in BrowserCore follows ClearURLs' own cleaning). |
 | [mozilla/pdf.js](https://github.com/mozilla/pdf.js) | Apache-2.0 (its decoders and fonts under their own licences, [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)) | **Installed at build time** from the npm package `pdfjs-dist` 6.5.438, pinned with npm's integrity hash in [`Vendor/pdfjs/bun.lock`](../Vendor/pdfjs/README.md), and copied unchanged into the app by `mise run pdfjs`: the PDF reader's engine, run in its own web view ([`engine.md`](engine.md#pdfs)). Chosen over EmbedPDF and mupdf.js in [`research/2026-11-15-pdf-engines.md`](research/2026-11-15-pdf-engines.md). Dependabot proposes each new release seven days after it is out. The reader's page (`Browser/Resources/PDFViewer`) is our own and uses only PDF.js's core API, not its viewer. |
-| [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | MIT | SwiftPM dependency of the vendored converter, exactly 3.0.0 (`30a462b`). |
+| [futamura/PunycodeSwift](https://github.com/futamura/PunycodeSwift) (was `gumob/PunycodeSwift`; the manifests still use the old address) | MIT | SwiftPM dependency of the vendored converter, exactly 3.0.0 (`30a462b`). |
 | [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | MIT; its data is the Public Suffix List, MPL-2.0 | SwiftPM dependency, exactly 1.1.193 (`c370fb7`, list of 2026-11-06): the converter's, and BrowserCore's registrable domains (`MediaRequest.site(of:)`). |
 | [AdguardTeam/Scriptlets](https://github.com/AdguardTeam/Scriptlets) | GPL-3.0 | `scriptlets.corelibs.json` from the npm package `@adguard/scriptlets` 2.5.1, unchanged, in [`Browser/Resources/AdGuard`](../Browser/Resources/AdGuard/README.md): the scriptlets the lists' advanced rules call, injected per page. `google-ima3-dai` is left out. |
 | [AdguardTeam/ExtendedCss](https://github.com/AdguardTeam/ExtendedCss) | GPL-3.0 | `extended-css.min.js` from the npm package `@adguard/extended-css` 2.3.0, unchanged, same folder: the lists' extended CSS selectors. |
@@ -100,6 +100,11 @@ from it. The comparison's candidates (C1 to C57) say what each could give.
 | [NoMercyLabs/Arrowz-Browser](https://github.com/NoMercyLabs/Arrowz-Browser) | MIT | Android TV browser that picks focus or pointer per page | The rules for a link mode (copy with notice). |
 | [sonalder-darlene/sofa-tv-browser](https://github.com/sonalder-darlene/sofa-tv-browser) | GPL-3.0 | Android TV browser with its own 4K player and a console pad layout | Ideas only: remembered player choices, "says why". |
 | [crash101g/tvcouchbrowser](https://github.com/crash101g/tvcouchbrowser), [halgurdh/tv-akhi](https://github.com/halgurdh/tv-akhi), [mlm-games/browkorf-tv](https://github.com/mlm-games/browkorf-tv), [wishissue/WishyBrowser](https://github.com/wishissue/WishyBrowser) | MIT; TV Bro's; TV Bro's; GPL-3.0 | Smaller Android TV browsers | A "Send to TV" Shortcut, pressing a site's own Skip Intro button, a bookmark lock. |
+| [dennisek-lab/tvOSBrowser](https://github.com/dennisek-lab/tvOSBrowser) | none | jvanakker fork, 235 commits (2026-11-08 to 11-21) | YouTube in 1080p through a `MediaSource` stand-in and byte-range HLS, whisper.cpp subtitles, encrypted DNS ([research/2026-12-04-tracked-sources.md](research/2026-12-04-tracked-sources.md#new-projects)). Its prebuilt `whisper.xcframework` is not to be taken. |
+| [vlad-chibisov/AirSurf](https://github.com/vlad-chibisov/AirSurf) | MIT (its layout follows jvanakker's unlicensed code; check file by file) | New browser, 2026-11-17 | A `MediaSource` stand-in for hls.js players; page subtitles in the system menu; a chooser of the page's videos. |
+| [timi2506/tvOS-Browser](https://github.com/timi2506/tvOS-Browser), [z3b3n/Navegador-TVOS](https://github.com/z3b3n/Navegador-TVOS), [Leo9481/tvOSBrowser-Swift](https://github.com/Leo9481/tvOSBrowser-Swift) | none | New browsers, 2026-11 | A Bluetooth mouse; web apps without browser chrome; adblock-rust built for tvOS. |
+| [akkanferhan/pano](https://github.com/akkanferhan/pano) | MIT | New browser, 2026-11-05 | OpenSubtitles search with the user's key. |
+| [irchriscott/tvOSBrowser](https://github.com/irchriscott/tvOSBrowser), [shishiv30/tvOSBrowser](https://github.com/shishiv30/tvOSBrowser), [blue0rabbit/appletv-casiopea](https://github.com/blue0rabbit/appletv-casiopea) | none | jvanakker and Nebula forks with real changes after 2026-11-08 | A Quality menu in the native player; a Gamepad API bridge; a POST endpoint a Shortcut can call. |
 
 ## Watching for new commits
 
@@ -109,41 +114,55 @@ not need). The table records the newest commit when last checked and the
 commit we last read through; anything between the two is unread. The
 browser rows were checked on 2026-11-08 for the comparison
 ([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md));
-the library and list rows on 2026-11-07.
+the library and list rows on 2026-11-07. Every row was checked again on
+2026-12-04 ([`research/2026-12-04-tracked-sources.md`](research/2026-12-04-tracked-sources.md)),
+which also added the rows from dennisek-lab down.
 
 | Repository | Branch | Head when checked | Read through |
 | --- | --- | --- | --- |
-| jleybourne/Webby | main | `994fc15` (2026-10-30), same on 2026-11-08 | `994fc15` (our base; nothing newer) |
-| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03), same on 2026-11-08 | `0185dba` (settings 2026-11-07, every area 2026-11-08; file headers cite this commit) |
-| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08), same on 2026-11-08 | `9b90e0e` (2026-11-08, the code; its 65 forks pushed in 2026 compared with it) |
-| jacknjill1689/appletv-nebula-browser | main and `contrib/01..05` | `2f18d59` (2026-10-30); branch heads `68289e6`, `acd390d`, `0dc3092`, `5641a82`, `546e071` | every branch commit, 2026-11-08 |
-| merttmugras0-dotcom/appletv-nebula-browser | main | `adfb6a5` (2026-11-06) | `adfb6a5` (a workflow only) |
-| stormychel/AeroTV | master | `be43dfc` (2026-02-04) | `be43dfc`, every Swift file (2026-11-08) |
-| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21), same on 2026-11-08 | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07; the rest 2026-11-08) |
-| johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
-| fdm96/Orbrisa | main | `cd0efa3` (2026-11-06; created 2026-11-05, many commits a day) | `cd0efa3` |
-| just-better-code/tvOSofaBrowse | master | `70f74eb` (2026-11-07; a release almost daily) | `70f74eb`, skimmed (82,000 lines) and its user guide |
-| never88gone/HSBTVBrowser | main | `06798dd` (2026-10-01) | `06798dd` (docs only; the app is closed) |
-| never88gone/HSBRemoteBrowserTV | main | `cf72daf` (2026-11-06) | `cf72daf`, pairing and translation |
-| leehao178/tvOSBrowser | master | `3f5e7f7` (2026-11-07) | `3f5e7f7` |
-| truefedex/tv-bro (Android TV Bro) | master | `ddffb8c` (2026-11-07, v3.0.4) | `ddffb8c`: pointer, input, video, blocking, phone sync, licence (2026-11-08); its D-pad pointer is the model for ours |
-| m-salehi-v/mrowser | main | `dcfdcb6` (2026-10-16) | `dcfdcb6`, README, cursor and subtitle sync |
-| NoMercyLabs/Arrowz-Browser | master | `7767c75` (2026-09-12) | `7767c75`, README and focus rules |
-| sonalder-darlene/sofa-tv-browser | main | `6b3afc9` (2026-10-30) | `6b3afc9`, README, keys and game pads |
-| AdguardTeam/SafariConverterLib | master | `175c4b8` (2026-11-19, v4.3.2), same on 2026-11-21 | `175c4b8`: every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin at `1cfdcaf`, then the whole diff to `175c4b8` ([audit](audits/2026-11-07-safariconverterlib.md#v432-2026-11-21)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
-| gumob/PunycodeSwift | master | `30a462b` (3.0.0) | `30a462b`, all of it (audit above) |
-| ameshkov/swift-psl | master | `c370fb7` (v1.1.193, a release a day) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
-| AdguardTeam/Scriptlets | npm `@adguard/scriptlets` | 2.5.1 (2026-08-25) | 2.5.1, every scriptlet for network calls and `eval` (audit above). To move: the steps in [`Browser/Resources/AdGuard/README.md`](../Browser/Resources/AdGuard/README.md). |
-| AdguardTeam/ExtendedCss | npm `@adguard/extended-css` | 2.3.0 (2026-10-15) | 2.3.0, the bundle for network calls and `eval` (audit above) |
-| duckduckgo/autoconsent | npm `@duckduckgo/autoconsent` | 18.1.0 (2026-11-07; a release most days) | 17.2.0 (2026-10-31), the bundle and the 93 snippets for network calls and `eval`. To move: the steps in [`Browser/Resources/Autoconsent/README.md`](../Browser/Resources/Autoconsent/README.md). |
-| mozilla/readability | npm `@mozilla/readability` | 0.6.0 (2025-03-03) | 0.6.0, searched for network calls and `eval` (none). To move: the steps in [`Browser/Resources/Readability/README.md`](../Browser/Resources/Readability/README.md). |
-| ClearURLs/rules | master | `c080ff4` (2026-11-03) | `c080ff4`, data only |
-| AdguardTeam/PopupBlocker | master | `v2.5.117` (2026-07-06) | `v2.5.117`, the userscript (see its README in the app). To move: the steps there. |
-| DudeAint/brownbear | main | `052389f` (2026-11-07; pre-alpha, 483 commits in its first 11 days) | `brownbear-runtime.js` at `052389f`, the parts `UserscriptRuntime` adapts (request bodies, the style-sheet fallback, `onurlchange`, resource URLs, batch values, clean references). Nothing else in the repository was read. |
-| AdGuard Extra | `userscripts.adtidy.org` | 1.1.38 (Last-Modified 2026-09-03) | 1.1.38. To move: fetch the new file, decode and read it, update `CuratedUserscript.reviewedSHA256`. |
-| darkreader/darkreader | main | `v4.9.135` (2026-11-06) | the release zip's manifest and the `chrome.*` calls of its background and content scripts |
-| dchest/tweetnacl-js | master | `5bf1ff5` (npm 1.0.3, the latest release) | 1.0.3's `nacl.js`, the parts the panel uses (above). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `mise run vectors` (its output must match `interop-vectors.json`) and the BrowserRemote tests. |
-| uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
+| soitswxlfee/Webby (was jleybourne) | main | `994fc15` (2026-10-30), same on 2026-12-04 | `994fc15` (our base; nothing newer) |
+| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03), same on 2026-12-04 | `0185dba` (settings 2026-11-07, every area 2026-11-08; file headers cite this commit) |
+| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08), same on 2026-12-04 | `9b90e0e` (2026-11-08, the code; its forks pushed since compared with it on 2026-12-04) |
+| jacknjill1689/appletv-nebula-browser | main and `contrib/01..06` | `de98faa` (2026-11-18, README only); branch heads `68289e6`, `acd390d`, `0dc3092`, `5641a82`, `546e071`, `6bc4540` (`contrib/06`, 2026-11-19) | every branch commit, 2026-12-04 |
+| merttmugras0-dotcom/appletv-nebula-browser | main | `adfb6a5` (2026-11-06), same on 2026-12-04 | `adfb6a5` (a workflow only) |
+| stormychel/AeroTV | master | `be43dfc` (2026-02-04), same on 2026-12-04 | `be43dfc`, every Swift file (2026-11-08) |
+| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21), same on 2026-12-04 | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07; the rest 2026-11-08) |
+| johncapfull/tvbro | jay | `2cfd08e` (2026-05-16), same on 2026-12-04 | `2cfd08e` |
+| fdm96/Orbrisa | main | `cd0efa3` (2026-11-06), same on 2026-12-04 | `cd0efa3` |
+| just-better-code/tvOSofaBrowse | master | `3ed848d` (2026-11-29, v2.22.5) | `3ed848d`: messages, file lists and the changelog of the 8 commits after `70f74eb` (2026-12-04); the VLC code not read line by line |
+| never88gone/HSBTVBrowser | main | `06798dd` (2026-10-01), same on 2026-12-04 | `06798dd` (docs only; the app is closed) |
+| never88gone/HSBRemoteBrowserTV | main | `9c22fbe` (2026-11-19) | `9c22fbe`, titles only for the 14 commits after `cf72daf` (2026-12-04) |
+| leehao178/tvOSBrowser | master | `3f5e7f7` (2026-11-07), same on 2026-12-04 | `3f5e7f7` |
+| truefedex/tv-bro (Android TV Bro) | master | `4cc2040` (2026-12-01) | `4cc2040`: the feature commits of the 81 after `ddffb8c` (2026-12-04); its D-pad pointer is the model for ours |
+| m-salehi-v/mrowser | main | `1639d3a` (2026-11-14) | `1639d3a`: the feature commits of the 85 after `dcfdcb6` (2026-12-04) |
+| NoMercyLabs/Arrowz-Browser | master | `7767c75` (2026-09-12), same on 2026-12-04 | `7767c75`, README and focus rules |
+| sonalder-darlene/sofa-tv-browser | main | `37a9ea8` (2026-11-23) | `37a9ea8`: the feature commits of the 51 after `6b3afc9` (2026-12-04) |
+| AdguardTeam/SafariConverterLib | master | `175c4b8` (2026-11-19, v4.3.2), same on 2026-12-04 | `175c4b8`: every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin at `1cfdcaf`, then the whole diff to `175c4b8` ([audit](audits/2026-11-07-safariconverterlib.md#v432-2026-11-21)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
+| futamura/PunycodeSwift (was gumob) | main | `810da54` (5.0.0, 2026-11-23), 80 commits after `30a462b` | `30a462b`, all of it (audit above); 4.0.0's decoding fix and 5.0.0's notes read 2026-12-04 |
+| ameshkov/swift-psl | master | `39b7536` (v1.1.213, 2026-12-02) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). The 21 commits since change only the data (2026-12-04). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
+| AdguardTeam/Scriptlets | npm `@adguard/scriptlets` | 2.6.0 (2026-11-13) | 2.5.1, every scriptlet for network calls and `eval` (audit above); 2.6.0's release notes (2026-12-04). To move: the steps in [`Browser/Resources/AdGuard/README.md`](../Browser/Resources/AdGuard/README.md). |
+| AdguardTeam/ExtendedCss | npm `@adguard/extended-css` | 2.3.0 (2026-10-15), same on 2026-12-04 | 2.3.0, the bundle for network calls and `eval` (audit above) |
+| duckduckgo/autoconsent | npm `@duckduckgo/autoconsent` | 18.18.0 (2026-12-04; a release most days) | 17.2.0 (2026-10-31), the bundle and the 93 snippets for network calls and `eval`; the changelog to 18.18.0 (2026-12-04). To move: the steps in [`Browser/Resources/Autoconsent/README.md`](../Browser/Resources/Autoconsent/README.md). |
+| mozilla/readability | npm `@mozilla/readability` | 0.6.0 (2025-03-03), same on 2026-12-04 | 0.6.0, searched for network calls and `eval` (none). To move: the steps in [`Browser/Resources/Readability/README.md`](../Browser/Resources/Readability/README.md). |
+| ClearURLs/rules | master | `7c30a16` (2026-11-21) | `c080ff4`, data only; the titles of the 3 commits after it (2026-12-04) |
+| AdguardTeam/PopupBlocker | master | `v2.5.117` (2026-07-06), the latest stable on 2026-12-04; betas to `v2.5.119-beta.1` | `v2.5.117`, the userscript (see its README in the app); the betas' commit titles (2026-12-04). To move: the steps there. |
+| DudeAint/brownbear | main | `052389f`, same on 2026-12-04 (a `nightly` tag at the same commit) | `brownbear-runtime.js` at `052389f`, the parts `UserscriptRuntime` adapts (request bodies, the style-sheet fallback, `onurlchange`, resource URLs, batch values, clean references). Nothing else in the repository was read. |
+| AdGuard Extra | `userscripts.adtidy.org` | 1.1.41 (Last-Modified 2026-11-19, 923,929 bytes) | 1.1.38; 1.1.41's header and a search for `eval` (2026-12-04). To move: fetch the new file, decode and read it, update `CuratedUserscript.reviewedSHA256`. |
+| darkreader/darkreader | main | `v4.9.136` (2026-12-03) | the `v4.9.135` release zip's manifest and the `chrome.*` calls of its background and content scripts |
+| dchest/tweetnacl-js | master | `e6141a2` (2025-08-15, README); npm 1.0.3 (`5bf1ff5`) still the latest release | 1.0.3's `nacl.js`, the parts the panel uses (above); the 16 commits after it are README and a test fix (2026-12-04). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `mise run vectors` (its output must match `interop-vectors.json`) and the BrowserRemote tests. |
+| uBlockOrigin/uAssets | master | `d7e656b` (2026-12-04) | lists only, no code |
+| dennisek-lab/tvOSBrowser | main | `97257b7` (2026-11-21; 235 commits on jvanakker) | `97257b7`: titles, README, the YouTube HD bridge, DNS relay and translator (2026-12-04) |
+| vlad-chibisov/AirSurf | main | `8d4a423` (2026-11-17) | `8d4a423`: README, runtime files, the page agent's bridge, the subtitle injector header (2026-12-04) |
+| timi2506/tvOS-Browser | main | `e4c08c3` (2026-11-15) | `e4c08c3`: README, AirDrop, input, file server and controller code (2026-12-04) |
+| z3b3n/Navegador-TVOS | main | `01d2010` (2026-11-21) | `01d2010`: README and file tree only |
+| Leo9481/tvOSBrowser-Swift | swift | `c2071f4` (2026-12-02) | `c2071f4`: README and file tree only |
+| akkanferhan/pano | main | `6caf6bd` (2026-11-06) | `6caf6bd`: README only |
+| irchriscott/tvOSBrowser | master | `e346963` (2026-11-14; 6 commits on jvanakker) | `e346963` (2026-12-04) |
+| shishiv30/tvOSBrowser | master | `f30ad29` (2026-12-01; 5 commits on jvanakker) | `f30ad29` (2026-12-04) |
+| blue0rabbit/appletv-casiopea | main | `d67b3c7` (2026-11-26; 5 commits on Nebula) | `d67b3c7` (2026-12-04) |
+| halgurdh/tv-akhi | master | `fd58b13` | `fd58b13`, the 6 commits since 2026-11-08 |
+| wishissue/WishyBrowser | main | `5e7671a` | `5e7671a` (README and icons since 2026-11-08) |
+| 0xCUB3/wBlock | main | `d8b81ef` (2026-12-04); latest release 3.2.3, a 4.0 beta untagged | titles since 2026-11-21 and the engine's file list (the roadmap's Ongoing watch on `wbe`) |
 
 To see what is new since the commit we read through:
 
