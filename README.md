@@ -500,7 +500,7 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 
 ## Credits
 
-The app started as [Webby](https://github.com/jleybourne/Webby) by Jayden
+The app started as [Webby](https://github.com/soitswxlfee/Webby) by Jayden
 Leybourne (MIT), and its history is kept here. Webby's own guide is in
 [`docs/webby-guide.md`](docs/webby-guide.md). The engine, the interface
 and the privacy model have since been rewritten. The block lists, the
