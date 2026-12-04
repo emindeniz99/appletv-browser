@@ -161,7 +161,8 @@ async function waitFor(done: () => boolean, ms: number): Promise<boolean> {
 /** Taps `point` on the phone until `done` holds, at most four times; throws when it never does. */
 async function tapUntil(phone: string, point: { x: number; y: number }, done: () => boolean, what: string) {
   for (let attempt = 1; attempt <= 4; attempt += 1) {
-    spawnSync('axe', ['tap', '-x', String(point.x), '-y', String(point.y), '--udid', phone], { stdio: 'ignore' });
+    spawnSync('axe', ['tap', '-x', String(point.x), '-y', String(point.y), '--tap-style', 'physical', '--udid', phone],
+      { stdio: 'ignore' });
     if (await waitFor(done, 2000)) return;
     log(`a tap on ${what} changed nothing (try ${attempt} of 4)`);
   }
@@ -218,10 +219,11 @@ async function phonePanel(tv: string, phone: string, appearance: string, page: s
   // A new pairing shows two things a first-time reader should not meet: the "Name this phone" card
   // and the "Not protected against others on this network" banner. Both are closed here, at points
   // on the pool's iPhone 17 Pro: Safari's page content is not in the accessibility tree axe reads,
-  // so `axe tap --label` finds nothing (checked 2026-12-04). A tap can be lost: on 2026-12-04 the
-  // card stayed open in both appearances after the one tap on "Not now", and in a test page a first
-  // tap right after the load did nothing. So the card is awaited, and each close is checked on the
-  // screen and tried again; a retry happens only while the control is still there.
+  // so `axe tap --label` finds nothing (checked 2026-12-04). axe's default tap (the simulator's
+  // tapAt) reaches the panel's buttons only now and then: on 2026-12-04 four of them on "Not now"
+  // left the card open, and one touch down and up (`--tap-style physical`) closed it at once, in
+  // Dark and Light, and closed the banner too. So the card is awaited, and each close is checked
+  // on the screen and tried again; a retry happens only while the control is still there.
   const saveButton = { x: 337, y: 261 };
   const warningIcon = { x: 39, y: 156 };
   // The card's Save button: (84, 169, 255) in Dark, (77, 162, 255) in Light.
