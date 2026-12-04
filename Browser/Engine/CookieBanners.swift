@@ -52,7 +52,7 @@ enum CookieBanners {
             """
     }()
 
-    /// The rule set, read and compiled once, off the main thread (470 KB of JSON and about 900
+    /// The rule set, read and compiled once, off the main thread (600 KB of JSON and about 870
     /// URL patterns).
     private static let rules = Task.detached(priority: .utility) { () -> CookieBannerRules? in
         guard let url = Bundle.main.url(forResource: "compact-rules", withExtension: "json"),

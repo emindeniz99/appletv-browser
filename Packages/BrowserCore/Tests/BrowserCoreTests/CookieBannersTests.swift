@@ -4,7 +4,7 @@ import Testing
 
 /// Cookie banners are answered by autoconsent running in every frame. Each frame must get the rules that can
 /// apply to it, and only those: a site rule that never reaches its site leaves the banner up, and the whole
-/// 470 KB set in every frame would cost the TV on every page. The choice must be autoconsent's own.
+/// 600 KB set in every frame would cost the TV on every page. The choice must be autoconsent's own.
 @Suite struct CookieBannerRulesTests {
     /// Generic rule 0, frame-only rule 1 (run context 1) for consent.example, and site rule 2 for news.test.
     private let fixture = Data(
@@ -88,7 +88,9 @@ import Testing
         // A rule's steps are its slots 6 to 9: detect CMP, detect popup, opt out, test.
         let hiding = rules[frames[0]..<frames[1]].filter { hides(Array($0.dropFirst(6).prefix(4))) }
             .compactMap { $0[1] as? String }
-        #expect(frames[1] - frames[0] > 20)
+        // Enough frame rules that the check means something: 34 in 17.2.0, 16 in 18.13.0, which merged
+        // the generated per-site ones into named rules (docs/audits/2026-12-04-autoconsent-18.13.0.md).
+        #expect(frames[1] - frames[0] > 10)
         #expect(hiding == [])
     }
 }
@@ -177,6 +179,12 @@ import Testing
             #"sendContentMessage({ type: "wbUnhideAll" })"#,
         ] {
             #expect(bundle.contains(message))
+        }
+        // The prehide is one rule for every generic rule's selectors. 18.13.0 brought a selector
+        // WebKit cannot parse (a `:has()` inside a `:has()`), which dropped that whole rule: no
+        // banner was prehidden on any page. In `:is()`, a forgiving list, it drops only itself.
+        for kind in ["wbPrehide", "wbHide"] {
+            #expect(bundle.contains(#"sendContentMessage({ type: "\#(kind)", css: `:is(${selector}) {"#))
         }
     }
 
