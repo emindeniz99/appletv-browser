@@ -3207,7 +3207,7 @@ back first):
 - scriptlets in the page world at document start, since they patch the
   page's own `JSON.parse`, `fetch` and globals. Each call is composed from
   AdGuard's scriptlet library (`ScriptletLibrary`, from
-  `scriptlets.corelibs.json`, 2.5.1) as its own `invoke` writes it, each in
+  `scriptlets.corelibs.json`, 2.6.0) as its own `invoke` writes it, each in
   its own `try`;
 - Extended CSS 2.3.0 in WebKit's client world, only for a page with an
   extended rule. The page shares the DOM, so it sees the inline styles the
