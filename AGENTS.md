@@ -76,6 +76,9 @@ merge gate and in the milestone check. Commands and timings:
   `mise run ui:only -- --sim <udid> <Class>/<test>` for UI tests;
   `mise run e2e:quick -- --sim <udid>` only when the phone remote, its panel,
   the loader or profiles changed.
+- **A new setting, stored key or Settings row** also runs
+  `mise run test:only -- SettingsCatalog`: it belongs to no feature, and two
+  branches reached the merge gate without it on 2026-12-05.
 - **Hand-back bar:** `mise run lint`, the change's own tests and a Debug
   simulator build pass. The hand-back names the tests that ran.
 - **Not per branch:** `mise run test`, every UI test class, and the full
