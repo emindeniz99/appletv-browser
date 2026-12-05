@@ -450,10 +450,10 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | the profile's keep suite in `UserDefaults`, each list in its share ([`storage.md`](storage.md#the-keep-suites-shares)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | Save for Later: each page's address and title, when it was saved and when it was read, at most 500 | the profile's keep suite beside the bookmarks ([`storage.md`](storage.md#save-for-later)); in a backup's Bookmarks & Favorites and in iCloud with the bookmarks | Delete in Save for Later (the TV's list, the start page's shelf, the phone's Library), Remove from Save for Later in Share; deleting the profile for good. Clear History and Reset Everything keep it, as they keep bookmarks; Guest keeps none |
-| History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| History (at most 5,000 pages; the page visited longest ago goes first) and every saved normal tab | the profile's churn and hot suites in `UserDefaults`, which tvOS keeps ([`storage.md`](storage.md#history-hot-and-cold)) | History: Remove History Items (pages last visited longer ago than its choice, one year by default), Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store, with the tab ([`storage.md`](storage.md#tab-history)); past the session's 120 KB share the lists of the tabs opened longest ago are not written | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots, JPEGs of the page as it looked | the profile's Caches, `Caches/Profiles/<id>/TabSnapshots`, 50 MB at most, not encrypted, also for a profile with a PIN (owner, 2026-11-15); a profile opened behind its locked picker reads none until its PIN or pattern ([`storage.md`](storage.md#tab-history)) | closing the tab, Clear History, Reset Everything, Clear History On Exit, deleting the profile for good; tvOS may empty Caches. Private tabs and Guest: memory only, never written |
-| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
+| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Remove History Items (positions last saved longer ago than its choice), Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
 | A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
@@ -464,7 +464,7 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > General > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | The block lists' advanced rules you turned off on a site when the TV asked, as the site and a digest of the rule ([`engine.md`](engine.md#the-advanced-rule-guard)) | `UserDefaults`, at most 40; a private tab's answers in memory until the last private tab closes. The sites answered Keep Blocking: memory only, until the app quits | Reset This Site, Clear History and Reset Everything |
-| Top Shelf favourites and Continue Watching, with their pictures (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address, length and how much was watched; for each, a tile drawn from its site, or the page's snapshot from an open normal tab's history, never a private tab's) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
+| Top Shelf favourites and Continue Watching, with their pictures (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address, length and how much was watched; for each, a tile drawn from its site, or the page's snapshot from an open normal tab's history, never a private tab's) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Remove History Items, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
 
 The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
 in the app turns it on) adds lines to the same log for every frame of a
@@ -475,6 +475,22 @@ address left in a message (an error's text) to the same before writing it,
 so the paths and query strings where players keep their tokens never reach
 the log. At most 400 lines per page. A private tab gets no probe unless
 `-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
+
+Settings > Privacy > Remove History Items (owner, 2026-12-05) offers
+Safari's choices on the Mac: After One Day, One Week, Two Weeks, One Month
+(31 days), One Year (the default, for new and existing profiles) and
+Manually. A page whose last visit is older than the choice leaves history,
+hot and cold, and Frequently Visited is counted again from what is left; a
+video whose position was last saved before it leaves Continue Watching and
+the Top Shelf. The age is counted from the start of the current hour, so a
+page goes within the hour after it passes the limit. It runs when a profile
+opens, at once when the choice changes, and at every save of history or of
+the positions, so a restored backup's older pages go with its first save.
+Manually keeps everything but the 5,000-page cap, which holds under every
+choice. Bookmarks, favourites and Save for Later are kept, as are the
+subtitle delays and subtitle files, which only Clear History removes. The
+choice is the profile's, in its keep suite, and travels with its backup
+and its iCloud copy ([`storage.md`](storage.md#remove-history-items)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching, the subtitle delays

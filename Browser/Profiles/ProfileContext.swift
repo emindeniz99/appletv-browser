@@ -69,6 +69,20 @@ final class ProfileContext {
         ExtensionHost.startBackgroundsAfterLaunch()
         isActivated = true
         current.updateTopShelf()
+        current.followHistoryLimit()
+    }
+
+    /// Remove History Items: the store takes the profile's choice now, which removes what is
+    /// already past it, and again at once whenever it changes; the views showing history fetch
+    /// again when it removes pages.
+    private func followHistoryLimit() {
+        let library = library
+        store.onHistoryPruned = { [weak library] in library?.historyPruned() }
+        settings.onHistoryLimitChange = { [weak self] in
+            guard let self else { return }
+            store.historyLimit = settings.historyLimit
+        }
+        store.historyLimit = settings.historyLimit
     }
 
     /// Whether `activate` has run; before it, the launch is still choosing the profile.
