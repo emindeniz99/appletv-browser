@@ -428,8 +428,9 @@ extension BrowserStore {
         positions.removeAll()
         delays.removeAll()
         subtitleRows.removeAll()
+        searches.removeAll()
         for list in HotList.allCases { readOnly[list.rawValue] = nil }
-        for list in [ChurnList.history, .positions, .delays, .subtitles] {
+        for list in [ChurnList.history, .positions, .delays, .subtitles, .searches] {
             readOnly[list.rawValue] = nil
             changed(list)
         }

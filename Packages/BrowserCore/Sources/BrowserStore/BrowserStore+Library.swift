@@ -71,8 +71,8 @@ extension BrowserStore {
         return removed
     }
 
-    /// Every page last visited at `start` or later, and the video positions, subtitle delays and
-    /// subtitle files saved since then. Returns how many pages went.
+    /// Every page last visited at `start` or later, and the video positions, subtitle delays,
+    /// subtitle files and Recent Searches saved since then. Returns how many pages went.
     @discardableResult
     public func removeVisits(since start: Date) -> Int {
         waitForCold("delete")
@@ -81,13 +81,15 @@ extension BrowserStore {
         visits.removeAll { since($0.d) }
         let removed = before - visits.count
         if removed > 0 { historyRewritten() }
-        let counts = (positions.count, delays.count, subtitleRows.count)
+        let counts = (positions.count, delays.count, subtitleRows.count, searches.count)
         positions.removeAll { since($0.u) }
         delays.removeAll { since($0.u) }
         subtitleRows.removeAll { since($0.u) }
+        searches.removeAll { since($0.u) }
         if positions.count != counts.0 { changed(.positions) }
         if delays.count != counts.1 { changed(.delays) }
         if subtitleRows.count != counts.2 { changed(.subtitles) }
+        if searches.count != counts.3 { changed(.searches) }
         flush()
         return removed
     }

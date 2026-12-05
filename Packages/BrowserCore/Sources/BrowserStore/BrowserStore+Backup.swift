@@ -72,6 +72,16 @@ extension BrowserStore {
         flush()
     }
 
+    /// Recent Searches for a backup, newest first, in the history section.
+    public func allRecentSearches() -> [RecentSearch] { recentSearches() }
+
+    /// A restore's Recent Searches (`RecentSearches.restored`): with Replace the file's alone,
+    /// with Merge both, newest first and at most `RecentSearches.limit`.
+    public func restoreSearches(_ write: StoreWrite<RecentSearch>) {
+        setRecentSearches(RecentSearches.restored(write.add, here: recentSearches(), replace: write.clear))
+        flush()
+    }
+
     /// Every video position, newest first.
     public func allPlaybackPositions() -> [BackupVideoPosition] {
         positions.reversed().map {

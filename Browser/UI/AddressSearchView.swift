@@ -106,8 +106,8 @@ struct FindOnPage {
 }
 
 /// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
-/// two lines on the other ways to type (dictation, the phone remote), Favorites as site tiles,
-/// then the pages visited last. While typing, in this order
+/// two lines on the other ways to type (dictation, the phone remote), Recent Searches, Favorites
+/// as site tiles, then the pages visited last. While typing, in this order
 /// (`SearchSuggestions.rows`): the row Return acts on, the top hit, Bookmarks and History, the
 /// engine's suggestions, then Find on This Page when a page is open. Every row is a system card
 /// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
@@ -161,11 +161,25 @@ struct AddressSearchResults: View {
 
     // MARK: Before typing
 
-    /// Favorites as site tiles: this is what lets the toolbar go without a Home button. Then the
-    /// pages visited last, never in a private tab.
+    /// Recent Searches, then Favorites as site tiles: this is what lets the toolbar go without a
+    /// Home button. Then the pages visited last. Neither list of the profile's own shows in a
+    /// private tab; Guest keeps no searches, so it has none to show.
     @ViewBuilder
     private var beforeTyping: some View {
         typingHints
+        if !isPrivate, !library.recentSearches.isEmpty {
+            SectionHeader(title: "Recent Searches")
+            column {
+                ForEach(library.recentSearches, id: \.text) { search in
+                    resultButton(icon: "clock.arrow.circlepath", title: search.text) { onSubmit(search.text) }
+                        .accessibilityIdentifier("search.recentSearch")
+                }
+                resultButton(icon: "xmark.circle", title: String(localized: "Clear Recent Searches")) {
+                    library.clearRecentSearches()
+                }
+                .accessibilityIdentifier("search.clearRecentSearches")
+            }
+        }
         if !library.favorites.isEmpty {
             SectionHeader(title: "Favorites")
             LazyVGrid(

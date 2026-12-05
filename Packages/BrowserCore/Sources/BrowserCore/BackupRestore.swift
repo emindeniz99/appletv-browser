@@ -29,6 +29,8 @@ import Foundation
     /// The normal tabs, in tab order.
     func openTabs() -> [BackupTab]
     func history() -> [BackupVisit]
+    /// Recent Searches, newest first; in the history section.
+    func recentSearches() -> [RecentSearch]
     func videoPositions() -> [BackupVideoPosition]
     func subtitleDelays() -> [BackupSubtitleDelay]
 }
@@ -46,6 +48,8 @@ import Foundation
     /// The saved tab session, which the profile opens next.
     func restoreTabs(_ write: TabWrite)
     func restoreHistory(_ write: StoreWrite<BackupVisit>)
+    /// `write.clear` for Replace; the store keeps the newest `RecentSearches.limit`.
+    func restoreSearches(_ write: StoreWrite<RecentSearch>)
     func restoreVideo(_ write: VideoWrite)
 }
 
@@ -233,6 +237,9 @@ public struct RestorePlan: Sendable {
     public var addOns: AddOnWrite?
     public var tabs: TabWrite?
     public var history: StoreWrite<BackupVisit>?
+    /// Recent Searches, in the history section; nil for a file made before they were kept, which
+    /// leaves them as they are.
+    public var searches: StoreWrite<RecentSearch>?
     public var video: VideoWrite?
     public var report: [BackupSection: SectionReport] = [:]
     /// The block lists' choice, My Filters or the lists added by address changed, so they convert
@@ -352,7 +359,10 @@ extension ProfileBackup {
                 siteRules: stored(BackupKeys.siteRules, SiteStyleRules.self)?.rules ?? [])
         }
         if sections.contains(.tabs) { contents.tabs = source.openTabs() }
-        if sections.contains(.history) { contents.history = source.history() }
+        if sections.contains(.history) {
+            contents.history = source.history()
+            contents.searches = source.recentSearches()
+        }
         if sections.contains(.video) {
             contents.video = BackupVideo(positions: source.videoPositions(), subtitleDelays: source.subtitleDelays())
         }
@@ -547,6 +557,8 @@ extension ProfileBackup {
                 plan.tabs = planTabs(file.tabs ?? [], current.tabs ?? [], replace: replace, &report)
             case .history:
                 plan.history = planHistory(file.history ?? [], current.history ?? [], replace: replace, &report)
+                // Not counted in the report: the panel's line for the section counts pages.
+                plan.searches = file.searches.map { StoreWrite(clear: replace, add: $0) }
             case .video:
                 plan.video = planVideo(
                     file.video ?? BackupVideo(), current.video ?? BackupVideo(), replace: replace, &report)
@@ -1347,6 +1359,7 @@ extension ProfileBackup {
         }
         if let tabs = plan.tabs { sink.restoreTabs(tabs) }
         if let history = plan.history { sink.restoreHistory(history) }
+        if let searches = plan.searches { sink.restoreSearches(searches) }
         if let video = plan.video { sink.restoreVideo(video) }
     }
 }

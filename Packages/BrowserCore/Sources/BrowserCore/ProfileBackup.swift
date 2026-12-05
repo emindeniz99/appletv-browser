@@ -350,6 +350,9 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public var addOns: BackupAddOns?
     public var tabs: [BackupTab]?
     public var history: [BackupVisit]?
+    /// Recent Searches, newest first, in the history section with `history`; nil in a file made
+    /// before they were kept, and a restore of such a file leaves them alone.
+    public var searches: [RecentSearch]?
     public var video: BackupVideo?
     /// Per section, items the decoder could not read; a section that did not read at all counts
     /// one and stays nil. Not coded.
@@ -359,7 +362,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case settings, bookmarks, savedPages, website, blockLists, myFilters, customLists, addOns, tabs, history
-        case video
+        case searches, video
     }
 
     public init(from decoder: any Decoder) throws {
@@ -397,6 +400,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
         if let dropped = addOns?.unreadable, dropped > 0 { unreadable[.addOns, default: 0] += dropped }
         tabs = list(.tabs, .tabs, BackupTab.self)
         history = list(.history, .history, BackupVisit.self)
+        searches = list(.searches, .history, RecentSearch.self)
         video = section(.video, .video, BackupVideo.self)
         self.unreadable = unreadable
     }
@@ -410,7 +414,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
         if blockLists != nil || myFilters != nil || customLists != nil { present.insert(.blockLists) }
         if addOns != nil { present.insert(.addOns) }
         if tabs != nil { present.insert(.tabs) }
-        if history != nil { present.insert(.history) }
+        if history != nil || searches != nil { present.insert(.history) }
         if video != nil { present.insert(.video) }
         return present
     }
@@ -431,7 +435,10 @@ public struct BackupContents: Codable, Equatable, Sendable {
         }
         if sections.contains(.addOns) { copy.addOns = addOns }
         if sections.contains(.tabs) { copy.tabs = tabs }
-        if sections.contains(.history) { copy.history = history }
+        if sections.contains(.history) {
+            copy.history = history
+            copy.searches = searches
+        }
         if sections.contains(.video) { copy.video = video }
         copy.unreadable = unreadable.filter { sections.contains($0.key) }
         return copy
