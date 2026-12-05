@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -140,6 +140,10 @@ run = "python -I scripts/lint/package-urls.py"
 description = "No file names the default bundle id; the App Group is group.$(APP_BUNDLE_ID) and each Apple TV user has their own data in both targets (scripts/lint/bundle-id.py)"
 run = "python -I scripts/lint/bundle-id.py"
 
+[tasks."lint:bun-installs"]
+description = "Each Bun package folder is installed by one task only, as mise runs a run's tasks at once and two installs into one node_modules delete each other's files (scripts/lint/bun-installs.py)"
+run = "python -I scripts/lint/bun-installs.py"
+
 [tasks."lint:version"]
 description = "Config/Version.xcconfig names the version of .release-please-manifest.json, with release-please's marker, and the project file sets no version (scripts/lint/version.py)"
 run = "python -I scripts/lint/version.py"
@@ -178,9 +182,8 @@ run = "python -I scripts/docs/entries.py roadmap"
 
 [tasks."lint:ts"]
 description = "Type-check the Bun scripts, the loader and the phone panel; installs their packages from bun.lock"
-depends = ["deps:scripts"]
+depends = ["deps:scripts", "deps:panel"]
 run = [
-  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
   "bun check -p scripts",
   "bun check -p Packages/BrowserCore/Loader",
   "bun check -p Packages/BrowserCore/Loader/tsconfig.sw.json",
@@ -189,18 +192,17 @@ run = [
 
 [tasks."lint:loader"]
 description = "The committed loader and panel files match a fresh build of Packages/BrowserCore/Loader/src and PhonePanel"
-run = [
-  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
-  "bun scripts/remote/loader.mts --check",
-]
+depends = ["deps:panel"]
+run = "bun scripts/remote/loader.mts --check"
 
 [tasks.loader]
 description = "Build the phone remote's loader and its React panel (docs/remote.md) into the TV's Panel and the public site"
-run = [
-  "sh scripts/bun-pinned.sh",
-  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
-  "bun scripts/remote/loader.mts",
-]
+depends = ["deps:panel"]
+run = "bun scripts/remote/loader.mts"
+
+[tasks."deps:panel"]
+description = "Install the phone panel's packages from PhonePanel/bun.lock, with the Bun mise.toml pins; the one task that installs them, so two tasks of one run never write PhonePanel/node_modules at once (scripts/lint/bun-installs.py)"
+run = ["sh scripts/bun-pinned.sh", "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent"]
 
 [tasks.setup]
 description = "Put what git ignores but a build needs into this checkout: the block lists, Local.xcconfig and mise.local.toml from the main checkout, and PDF.js (scripts/worktree-inputs.sh)"

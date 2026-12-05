@@ -112,8 +112,13 @@ React Aria Components and Lucide, bundled into the panel's `app.js`
 ([`remote.md`](remote.md#the-panel)). `Packages/BrowserCore/PhonePanel`
 has its own `package.json`, `bun.lock` and a `bunfig.toml` with the same
 three rules (it refused lucide-react 1.70.0, two days old, on
-2026-11-08). `lint:ts`, `lint:loader` and `mise run loader` install them
-with `--frozen-lockfile` into `PhonePanel/node_modules` (ignored by git).
+2026-11-08). `mise run deps:panel` installs them with `--frozen-lockfile`
+into `PhonePanel/node_modules` (ignored by git); `lint:ts`, `lint:loader`
+and `mise run loader` depend on it. One task installs each folder, as mise
+runs a run's tasks at once: when `lint:ts` and `lint:loader` each installed
+the panel, the second install deleted Lucide's icons under the first one's
+bundle on a fresh checkout (`lint:bun-installs`,
+[the bug](bugs/2026-12-05-panel-install-race.md)).
 Homebrew's Bun 1.3.14 reads the 1.4.4 lockfile as changed and refuses the
 frozen install, so these tasks fail with "lockfile had changes" when that
 Bun comes first on `PATH` (the non-interactive shell above).
