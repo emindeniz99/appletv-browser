@@ -5686,7 +5686,8 @@ def playlist_schemes(handler, query):
     # named-txt, named-none, named-php, named-mp4: a film site's stream, whose playlists are not
     # named .m3u8 (a master.txt with a token in its query, served with the HLS type), with two audio
     # playlists beside the picture's and its segments on the other host under .jpg names: all must
-    # play (docs/bugs/2026-12-05-playlist-named-as-a-file.md).
+    # play (docs/bugs/2026-12-05-playlist-named-as-a-file.md). mixed-upgrade (over HTTPS too): an http
+    # variant on the other name at the HTTPS port, which plays only when upgraded to https.
     kind = query.get("kind", ["files"])[0]
     sources = {
         "disguised": "/schemes/master.mp4", "data-key": "/schemes/key.m3u8",
@@ -6819,6 +6820,10 @@ class Handler(BaseHTTPRequestHandler):
                 variant = "hop.m3u8?to=" + quote(target, safe="")
             elif kind == "mixed":
                 variant = f"http://{host.rpartition(':')[0]}:{HTTP_PORT[0]}/schemes/index.m3u8?via=http-variant"
+            elif kind == "mixed-upgrade":
+                # An http variant on the other name at the HTTPS port: it loads only when upgraded
+                # to https, since that port speaks only TLS (with a certificate the simulator trusts).
+                variant = f"http://{other_host(self)}:{port}/schemes/index.m3u8?via=http-upgrade"
             group = ',SUBTITLES="s"' if subtitles else ""
             media = (
                 '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",LANGUAGE="en",DEFAULT=YES,'

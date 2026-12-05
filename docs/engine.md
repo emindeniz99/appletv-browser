@@ -5426,10 +5426,18 @@ own AVPlayerViewController
     address, variants, subtitle and I-frame playlists and rendition
     reports as playlists, keys, `#EXT-X-MAP` and session data as
     resources, segments and parts as segments. Any address that is not
-    http(s) with a host, and plain http in an https playlist (mixed
-    content), becomes `wbmedia-refused:`, which the loader fails; the log
-    says `Native player: a playlist named 2 addresses the browser does not
-    load (data, file)`, without the addresses. Interstitials
+    http(s) with a host becomes `wbmedia-refused:`, which the loader fails;
+    the log says `Native player: a playlist named 2 addresses the browser
+    does not load (data, file)`, without the addresses.
+  - Plain http in an https playlist (mixed content) is upgraded to https,
+    as Safari, Firefox and Chrome upgrade mixed video: only the scheme
+    changes, port 80 becomes 443 (`PlaylistRewrite.upgraded`, 2026-12-05).
+    A host that is an IP address is refused, as browsers block it. It is
+    never loaded over http: AVFoundation would send the asset's Referer,
+    the page's address, with every segment, and the page's cookies that
+    are not Secure, in clear. A stream whose http host has no https does
+    not play, as in Safari; Play Without Checking is the way out
+    ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
     (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`

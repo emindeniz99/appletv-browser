@@ -329,6 +329,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 let type = PlaybackLoading.mediaTypeIdentifier(
                     mimeType: response.mimeType, pathExtension: url.pathExtension, fallback: .data)
             else { throw URLError(.cannotDecodeContentData) }
+            if result.upgraded > 0 {
+                logOnce("Native player: a playlist named plain http addresses; loading them over https")
+            }
             let range = PlaybackLoading.contentRange(response.value(forHTTPHeaderField: "Content-Range"))
             let start = response.statusCode == 206 ? range?.start ?? offset : 0
             respond(pending, data: data, start: start, total: range?.total ?? Int64(data.count), type: type)

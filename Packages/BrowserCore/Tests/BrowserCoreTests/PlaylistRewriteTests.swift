@@ -97,7 +97,7 @@ import Testing
             ("file:///private/var/mobile/variant.m3u8", "file"),
             ("data:application/vnd.apple.mpegurl;base64,I0VYVE0zVQ==", "data"),
             ("skd://key", "skd"), ("javascript:alert(1)", "other scheme"), ("https:no-host", "unreadable"),
-            ("https://", "unreadable"), ("http://cdn.example/a", "http from https"),
+            ("https://", "unreadable"), ("http://192.0.2.1/a", "http from https"),
             ("{$undefined}/seg.ts", "unreadable"),
         ])
     func refused(address: String, reason: String) throws {
@@ -124,14 +124,67 @@ import Testing
         expectOnlyLoaderAddresses(media.text)
     }
 
-    @Test("From an https playlist, plain http is refused, as mixed content; from http, https is fine")
-    func mixedContent() throws {
-        let fromHTTPS = try rewrite("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttp://cdn.example/v.m3u8\n")
-        #expect(fromHTTPS.refused == ["http from https"])
+    /// Old sites list plain http pieces in an https stream, and refusing them broke those videos
+    /// (owner, 2026-12-05). Playing them over http would send the stream's Referer (the page's
+    /// address) and its cookies in clear: AVFoundation adds the asset's Referer to every segment
+    /// it fetches after the loader's redirect. So they are upgraded to https, as Safari, Firefox and
+    /// Chrome upgrade mixed video, and never fetched over http
+    /// (docs/research/2026-12-05-mixed-content-in-streams.md).
+    @Test("From an https playlist, plain http is upgraded to https for every kind of address; never left http")
+    func mixedContentIsUpgraded() throws {
+        let master = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="x",URI="http://cdn.example/subs.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=1
+            http://old.example:8080/v.m3u8?sig=1
+            """)
+        #expect(master.refused.isEmpty)
+        #expect(master.upgraded == 2)
+        let variants = addresses(master.text).compactMap { URL(string: $0).flatMap(MediaLoaderAddress.original(of:)) }
+        #expect(
+            variants.map(\.url.absoluteString) == [
+                "https://cdn.example/subs.m3u8", "https://old.example:8080/v.m3u8?sig=1",
+            ])
+        let media = try rewrite(
+            """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-KEY:METHOD=AES-128,URI="http://keys.example/k"
+            #EXT-X-MAP:URI="http://cdn.example:80/init.mp4"
+            #EXTINF:6,
+            http://segments.example/seg0.ts
+            """)
+        #expect(media.refused.isEmpty)
+        let found = addresses(media.text).compactMap { URL(string: $0).flatMap(MediaLoaderAddress.original(of:)) }
+        // Port 80 is http's: the upgraded address goes to https's own port.
+        #expect(
+            found.map(\.url.absoluteString) == [
+                "https://keys.example/k", "https://cdn.example/init.mp4", "https://segments.example/seg0.ts",
+            ])
+        #expect(found.map(\.kind) == [.resource, .resource, .segment])
+        #expect(!media.text.contains("-http:"), "an http address reached AVFoundation: \(media.text)")
+    }
+
+    @Test(
+        "An http address whose host is an IP address is refused from an https playlist, as browsers block it",
+        arguments: ["http://192.0.2.7/seg.ts", "http://[2001:db8::1]/seg.ts", "http://192.0.2.7:8080/seg.ts"])
+    func mixedContentToAnAddressIsRefused(address: String) throws {
+        let media = try rewrite("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n\(address)\n")
+        #expect(media.refused == ["http from https"])
+        #expect(media.upgraded == 0)
+        expectOnlyLoaderAddresses(media.text)
+    }
+
+    @Test("From an http playlist, http stays http and https stays https: there is nothing to keep secure")
+    func plainPlaylistKeepsSchemes() throws {
         let fromHTTP = try rewrite(
-            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://cdn.example/v.m3u8\n",
-            base: URL(string: "http://cdn.example/master.m3u8"))
+            "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttp://cdn.example/a.ts\n#EXTINF:6,\nhttps://cdn.example/b.ts\n",
+            base: URL(string: "http://cdn.example/index.m3u8"))
         #expect(fromHTTP.refused.isEmpty)
+        #expect(fromHTTP.upgraded == 0)
+        let found = addresses(fromHTTP.text).compactMap { URL(string: $0).flatMap(MediaLoaderAddress.original(of:)) }
+        #expect(found.map(\.url.absoluteString) == ["http://cdn.example/a.ts", "https://cdn.example/b.ts"])
     }
 
     @Test("Interstitials, content steering and tags with addresses the rewrite does not know are left out")
