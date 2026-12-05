@@ -32,7 +32,7 @@ description = "The build to iterate with: Debug for one simulator, through the c
 run = "scripts/sim/build.sh"
 
 [tasks."build:distribution"]
-description = "The build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then the binary check: mise run build:distribution [-- --unsigned] (scripts/distribution/build.sh)"
+description = "The build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then the binary check: mise run build:distribution [-- --unsigned | --device <apple-tv-udid>] (scripts/distribution/build.sh)"
 run = "scripts/distribution/build.sh"
 
 [tasks."lint:distribution"]

@@ -33,7 +33,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test` | every BrowserCore package test, under `scripts/lock.sh run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
 | `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
 | `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
-| `mise run build:distribution [-- --unsigned]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
+| `mise run build:distribution [-- --unsigned \| --device <udid>]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
@@ -1339,7 +1339,12 @@ which reaches the package targets too, and builds into
 `$WB_WORK_ROOT/DerivedData/<checkout folder>-distribution`. It signs with
 `-allowProvisioningUpdates`, so it needs your team and bundle id in
 `Config/Local.xcconfig`; `-- --unsigned` builds without signing (not
-installable). A build from the Xcode app is never a distribution build.
+installable). `-- --device <udid>` builds for that one paired Apple TV and
+adds `-allowProvisioningDeviceRegistration`, so automatic signing registers
+the TV with your team. A build for any tvOS device registers no device, and
+its profile then lacks a TV the team has never had, such as a new free
+account's first one ([`install-with-an-agent.md`](install-with-an-agent.md)).
+A build from the Xcode app is never a distribution build.
 
 What the configuration removes:
 
