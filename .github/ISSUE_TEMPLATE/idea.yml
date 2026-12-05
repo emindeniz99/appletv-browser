@@ -1,0 +1,38 @@
+# Suggest an Idea. The app's Settings > About > Send Feedback opens this form with the
+# version, build, tvOS and language filled in: GitHub fills a field from the query parameter
+# named by its id, so these ids must match FeedbackLink.Field in BrowserCore.
+name: Suggest an Idea
+description: Something Web Browser could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out anything private.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What it would do, and what it would help you with.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+  - type: input
+    id: build
+    attributes:
+      label: Build
+  - type: input
+    id: tvos
+    attributes:
+      label: tvOS version
+  - type: input
+    id: language
+    attributes:
+      label: App language
+  - type: input
+    id: page
+    attributes:
+      label: Page address (optional)
+      description: Only if the idea is about one site. It will be public.

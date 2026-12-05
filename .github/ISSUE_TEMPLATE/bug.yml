@@ -1,0 +1,56 @@
+# Report a Problem. The app's Settings > About > Send Feedback opens this form with the
+# version, build, tvOS and language filled in: GitHub fills a field from the query parameter
+# named by its id, so these ids must match FeedbackLink.Field in BrowserCore.
+name: Report a Problem
+description: Something in Web Browser does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out anything private: sign-ins, personal pages, the addresses of private tabs.
+        To report a security problem, use [private vulnerability reporting](https://github.com/emindeniz99/appletv-browser/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a page…
+        2. Press…
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings > About > Version.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+  - type: input
+    id: tvos
+    attributes:
+      label: tvOS version
+  - type: input
+    id: language
+    attributes:
+      label: App language
+  - type: input
+    id: page
+    attributes:
+      label: Page address (optional)
+      description: Only if the problem is on one site. It will be public.
+  - type: textarea
+    id: log
+    attributes:
+      label: Diagnostics log (optional)
+      description: |
+        On a paired phone: Tabs > Library > Diagnostics > Save as File. Read the file first: it names the hosts and paths of pages you opened in normal tabs. Then drag it here, or paste only the lines around the problem.
