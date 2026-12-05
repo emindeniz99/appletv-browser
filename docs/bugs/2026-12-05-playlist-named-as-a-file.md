@@ -1,6 +1,6 @@
 # A playlist whose address is not named .m3u8 fails with Check Video Streams on
 
-Status: open
+Status: fixed (20e67636)
 
 A film site's HLS stream failed in the native player since the stream
 loader (Settings > Advanced > Check Video Streams, on by default;
@@ -54,7 +54,7 @@ loader has a master named `.m3u8`, and the `.mp4`-named master
 (`testDisguisedPlaylistIsChecked`) only checks that no file is read, not
 that the stream plays.
 
-## The fix
+## The fix (20e67636)
 
 The loader reads the video's address before the asset is made
 (`PlaybackLoader.prepare`, called by the browser before it opens the
@@ -85,3 +85,14 @@ with the test video split into a picture stream and a sound stream.
   setting off.
 - `testPlaylistUnderAnyNamePlays`: the class, a master with no extension,
   `master.php?id=7` and `master.mp4`.
+
+The other playlist tests in `PlaybackHardening` (each kind of
+`/playlist-schemes` but `mixed`, the Check Video Streams switch, and both
+redirect tests) passed with the fix, except
+`testProgressiveVideoStartsInItsMiddle`, which fails as often without it
+([`2026-12-05-progressive-middle-test-flake.md`](2026-12-05-progressive-middle-test-flake.md)).
+
+## Left for the TV
+
+The owner's Apple TV: the film site's stream with the setting on, and
+device checklist 83 as before.
