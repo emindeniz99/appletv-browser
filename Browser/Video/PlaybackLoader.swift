@@ -118,6 +118,16 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
 
     private let rules: PlaybackRequestRules
     private let state = Mutex(State())
+    /// Whether the loader refused something the stream named (`hasRefused`). Its own object, so
+    /// the redirect delegate below can mark it before the loader exists.
+    private let refusals: Refusals
+    /// The redirect rule for every fetch of this loader, marking a refused hop.
+    private let hops: MediaRedirects.LoaderHops
+
+    nonisolated private final class Refusals: Sendable {
+        let marked = Mutex(false)
+        func mark() { marked.withLock { $0 = true } }
+    }
 
     private struct State {
         /// How to stop the work answering each loading request.
@@ -145,8 +155,20 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
 
     private init(rules: PlaybackRequestRules) {
         self.rules = rules
+        let refusals = Refusals()
+        self.refusals = refusals
+        hops = MediaRedirects.LoaderHops { refusals.mark() }
         super.init()
     }
+
+    /// The loader refused something the stream named: an address that is not http(s), a redirect
+    /// to one, playlist bytes where a file was, or a playlist read as both kinds. Can't Play This
+    /// Video then offers no Play Without Checking (`PlaybackFailure.offersPlayWithoutChecking`).
+    var hasRefused: Bool { refusals.marked.withLock { $0 } }
+
+    /// The video's own address held a playlist (`prepare`): Play Without Checking tells
+    /// AVFoundation so, as `makeAsset` does for the loader's asset.
+    var rootIsPlaylist: Bool { state.withLock(\.rootIsPlaylist) }
 
     /// The player closed: every fetch stops.
     func close() {
@@ -167,6 +189,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         let pending = PendingLoad(request: loadingRequest)
         guard let url = loadingRequest.request.url, let (original, kind) = MediaLoaderAddress.original(of: url) else {
             // A refused address a playlist named (`MediaLoaderAddress.refused`).
+            refusals.mark()
             logOnce("Native player: refused an address a playlist named")
             loadingRequest.finishLoading(with: URLError(.unsupportedURL))
             return true
@@ -274,7 +297,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         let request = rules.request(for: url, range: range, timeout: PlaybackLoading.resourceTimeout)
         let (data, response) = try await CappedFetch.data(
             for: request, session: Self.wholeSession, maxBytes: maxBytes, overflow: keepPrefix ? .keepPrefix : .fail,
-            redirects: MediaRedirects.loaderRule)
+            redirects: hops)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw Self.failure(status: (response as? HTTPURLResponse)?.statusCode)
         }
@@ -301,9 +324,13 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
             trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
             if !result.refused.isEmpty {
+                refusals.mark()
                 logOnce(
                     "Native player: a playlist named \(result.refused.count) addresses the browser does not load ("
                         + Set(result.refused).sorted().joined(separator: ", ") + ")")
+            }
+            if result.upgraded > 0 {
+                logOnce("Native player: a playlist named plain http addresses; loading them over https")
             }
             if !result.dropped.isEmpty {
                 logOnce(
@@ -312,6 +339,9 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             let text = Data(result.text.utf8)
             respond(pending, data: text, total: Int64(text.count), type: PlaybackLoading.playlistTypeIdentifier)
         } catch let failure as PlaylistRewrite.Failure {
+            // Bytes that do not open a playlist are an error page, which AVFoundation would not
+            // read as one either; a playlist the rewrite will not read could hide anything.
+            if failure != .notAPlaylist { refusals.mark() }
             logOnce("Native player: a playlist could not be read (\(failure))")
             fail(pending, URLError(.cannotParseResponse))
         } catch {
@@ -329,9 +359,6 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
                 let type = PlaybackLoading.mediaTypeIdentifier(
                     mimeType: response.mimeType, pathExtension: url.pathExtension, fallback: .data)
             else { throw URLError(.cannotDecodeContentData) }
-            if result.upgraded > 0 {
-                logOnce("Native player: a playlist named plain http addresses; loading them over https")
-            }
             let range = PlaybackLoading.contentRange(response.value(forHTTPHeaderField: "Content-Range"))
             let start = response.statusCode == 206 ? range?.start ?? offset : 0
             respond(pending, data: data, start: start, total: range?.total ?? Int64(data.count), type: type)
@@ -394,9 +421,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             for: url, range: PlaybackLoading.rangeHeader(offset: offset, length: length),
             timeout: PlaybackLoading.streamSilenceTimeout)
         let task = Self.streamSession.dataTask(with: request)
-        let delivery = FileStream(pending: pending, offset: offset, length: length, url: url) { [self] in
-            state.withLock { $0.cancels.removeValue(forKey: pending.id) } != nil
-        }
+        let refusals = refusals
+        let delivery = FileStream(
+            pending: pending, offset: offset, length: length, url: url, hops: hops,
+            refused: { refusals.mark() },
+            finish: { [self] in state.withLock { $0.cancels.removeValue(forKey: pending.id) } != nil })
         task.delegate = delivery
         state.withLock { $0.cancels[pending.id] = { task.cancel() } }
         task.resume()
@@ -431,6 +460,9 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     private let url: URL
     /// Takes the request off the loader's list; false when it was cancelled already.
     private let finish: @Sendable () -> Bool
+    private let hops: MediaRedirects.LoaderHops
+    /// Tells the loader a playlist came where a file was.
+    private let onRefused: @Sendable () -> Void
 
     private struct State {
         var delivered: Int64 = 0
@@ -445,11 +477,16 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
     private let state: Mutex<State>
     private static let headLength = 64
 
-    init(pending: PendingLoad, offset: Int64, length: Int64?, url: URL, finish: @escaping @Sendable () -> Bool) {
+    init(
+        pending: PendingLoad, offset: Int64, length: Int64?, url: URL, hops: MediaRedirects.LoaderHops,
+        refused: @escaping @Sendable () -> Void, finish: @escaping @Sendable () -> Bool
+    ) {
         self.pending = pending
         self.offset = offset
         self.length = length
         self.url = url
+        self.hops = hops
+        onRefused = refused
         self.finish = finish
         state = Mutex(State(checksHead: offset == 0))
     }
@@ -466,6 +503,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         guard let type = PlaybackLoading.mediaTypeIdentifier(mimeType: http.mimeType, pathExtension: url.pathExtension)
         else {
             // A playlist's type on a file the loader streams: refused, as its first bytes would be.
+            onRefused()
             completionHandler(.cancel)
             end(URLError(.cannotDecodeContentData))
             return
@@ -512,6 +550,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         }
         if refused {
             Diagnostics.log(.video, "Native player: a video's bytes opened a playlist; refused")
+            onRefused()
             dataTask.cancel()
             end(URLError(.cannotDecodeContentData))
             return
@@ -532,6 +571,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         }
         if error == nil, let head {
             if PlaylistSniff.isHLSPlaylist(head) {
+                onRefused()
                 end(URLError(.cannotDecodeContentData))
                 return
             }
@@ -544,7 +584,7 @@ nonisolated private final class FileStream: NSObject, URLSessionDataDelegate, Se
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        MediaRedirects.loaderRule.urlSession(
+        hops.urlSession(
             session, task: task, willPerformHTTPRedirection: response, newRequest: request,
             completionHandler: completionHandler)
     }

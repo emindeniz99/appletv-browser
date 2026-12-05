@@ -61,19 +61,25 @@ enum MediaRedirects {
         }
     }
 
-    /// The task delegate for the native player's loader (`PlaybackLoader`): a hop to anything but
-    /// http(s) is refused (docs/bugs/2026-12-04-playlist-file-addresses.md: AVFoundation refuses a
-    /// redirect to `file:` for a segment, -1102, and the loader must not be the way around it), and
-    /// every other hop keeps only what `MediaRequest.redirectHeaders` allows.
-    nonisolated static let loaderRule = LoaderHops()
-
+    /// The task delegate for the native player's loader (`PlaybackLoader`, one per loader): a hop
+    /// to anything but http(s) is refused (docs/bugs/2026-12-04-playlist-file-addresses.md:
+    /// AVFoundation refuses a redirect to `file:` for a segment, -1102, and the loader must not be
+    /// the way around it), and `refused` is called, so the loader knows the stream tried; every
+    /// other hop keeps only what `MediaRequest.redirectHeaders` allows.
     nonisolated final class LoaderHops: NSObject, URLSessionTaskDelegate, Sendable {
+        private let refused: @Sendable () -> Void
+
+        init(refused: @escaping @Sendable () -> Void) {
+            self.refused = refused
+        }
+
         func urlSession(
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
             guard let scheme = request.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
                 Diagnostics.log(.video, "Native player: refused a redirect to an address that is not http(s)")
+                refused()
                 completionHandler(nil)
                 return
             }

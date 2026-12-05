@@ -928,7 +928,12 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     b. `/frame-rate` with Settings > Video and Audio > Match Content on: the
        TV switches to 50 Hz as with item 17b.
     c. `/playlist-schemes?kind=files` and `?kind=data-key`: neither plays,
-       and the log names the refused addresses (`file`, `data`).
+       and the log names the refused addresses (`file`, `data`). On `files`,
+       Can't Play This Video has no Play Without Checking.
+    c2. `/playlist-schemes?kind=player-only`: Can't Play This Video offers
+       Play Without Checking; pressing it plays the video, the log says
+       `loaded by AVFoundation`, and Check Video Streams is still on in
+       Settings > Advanced.
     d. The film site's sources A and B, YouTube's 360p stream (Play Video on
        a watch page) and a live stream for ten minutes: each plays, seeks
        and keeps playing. Write down the first picture's N for each, then

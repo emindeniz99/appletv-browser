@@ -5416,7 +5416,7 @@ own AVPlayerViewController
     the asset's Referer, the cookies of the video's host that apply to the
     address (as AVFoundation matched them), the page's user agent, and
     `MediaRedirects`' rule on every hop, plus a refusal of any hop that is
-    not http(s) (`MediaRedirects.loaderRule`). Playlists are held whole,
+    not http(s) (`MediaRedirects.LoaderHops`, one per loader). Playlists are held whole,
     at most 8 MB, keys and initialization sections at most 16 MB, each
     within 20 s (`PlaybackLoading`); a progressive file is streamed in the
     byte ranges AVFoundation asks for, ended only by 30 s of silence.
@@ -5479,6 +5479,23 @@ own AVPlayerViewController
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with
     it; the log's first picture line says which way a video loaded.
+  - **Play Without Checking** (2026-12-05): when a video the loader loaded
+    fails, Can't Play This Video offers to play it once more in the same
+    player with AVFoundation's own loading, as with the setting off: the
+    same Referer, cookies and agent, the HLS type when the loader found a
+    playlist, from where it failed. It is for that press only: the
+    setting stays on and nothing is remembered, so the next Play Video
+    goes through the loader again. It is not offered when the loader
+    refused something the stream named: an address that is not http(s)
+    or is http to an IP address from https, a redirect to one, playlist
+    bytes where a file was, or a playlist with tags of both kinds or none
+    (`PlaybackLoader.hasRefused`, `PlaybackFailure.offersPlayWithoutChecking`).
+    For those, playing without the check is the attack the check stops,
+    and the log says `no Play Without Checking, the loader refused part of
+    the stream`. A body that is not a playlist at all (an error page) does
+    not count: AVFoundation would not read it as one either.
+    `PlaybackHardening.testPlayWithoutCheckingPlaysOnceAndKeepsTheSetting`
+    and `testNoPlayWithoutCheckingAfterARefusal`.
   - Measured in the simulator (tvOS 27.2, 2026-12-04, `/playlist-schemes`,
     test page 1p): with the loader no `file:` playlist was read (`?kind=files`,
     `disguised`, `subtitles`), a `data:` key left the encrypted video at
