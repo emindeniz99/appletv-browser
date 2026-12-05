@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/emindeniz99/appletv-browser/compare/v0.2.0...v0.3.0) (2026-12-05)
+
+
+### Features
+
+* **video:** offer Play Without Checking when a checked video fails ([5ab1dce](https://github.com/emindeniz99/appletv-browser/commit/5ab1dce07beddc1409e8406a0e937de6f64cbd69))
+
+
+### Bug Fixes
+
+* **video:** upgrade plain http in an https playlist instead of refusing ([396feed](https://github.com/emindeniz99/appletv-browser/commit/396feed733b7ce7662753ca4341472a5178fdeb4))
+
 ## [0.2.0](https://github.com/emindeniz99/appletv-browser/compare/v0.1.1...v0.2.0) (2026-12-05)
 
 
