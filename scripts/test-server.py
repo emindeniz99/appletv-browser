@@ -554,8 +554,8 @@ def shadow_video(handler, query):
     #   itself when asked).
     # &lazy=1: the video gets its address only from the click, so a Select on a site set to Open
     #   the Native Player leaves the click to the page and the start opens the native player.
-    # &slow=N: the film's host answers N seconds late, so it plays (`playing`) well after the click,
-    #   as the Internet Archive's film did in the simulator.
+    # &slow=N: the film's host answers its first request N seconds late, so it plays (`playing`)
+    #   well after the click, as the Internet Archive's film did in the simulator.
     # Add &run=<new> so no saved resume position from an earlier run moves the player's start.
     kinds = ("open", "closed", "nested", "frame", "late")
     kind = query.get("kind", ["open"])[0]
@@ -6419,10 +6419,13 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/test-ad.mp4":
             return self.send_video(VIDEO_AD)
         if url.path == "/test-film.mp4":
-            # &slow=N (seconds, at most 20): every answer waits that long, as a slow film host's
-            # does (/shadow-video&slow=7: the film plays well after the click).
+            # &slow=N (seconds, at most 20): the first answer for this address waits that long, as
+            # a slow film host's does (/shadow-video&slow=7: the film plays well after the click).
+            # Later ones (the native player's) answer at once, so the test times the page alone.
             slow = parse_qs(url.query).get("slow", ["0"])[0]
-            if slow.isdigit():
+            slowed = STATE.setdefault("slowed", [])
+            if slow.isdigit() and url.query not in slowed:
+                slowed.append(url.query)
                 time.sleep(min(int(slow), 20))
             return self.send_video(VIDEO_FILM)
         if url.path == "/login":
