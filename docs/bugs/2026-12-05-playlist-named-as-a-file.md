@@ -96,3 +96,11 @@ redirect tests) passed with the fix, except
 
 The owner's Apple TV: the film site's stream with the setting on, and
 device checklist 83 as before.
+
+## On the Apple TV (2026-12-05)
+
+Build `a32c8dad` (this branch with main merged in), tvOS 27.2.1, Check
+Video Streams on: the film site's stream, whose master is named `.txt`,
+opened in the native player from the page's own play button and logged
+`Native player: first picture after 1595 ms, loaded through the browser`.
+Before the fix the same press logged `-11828 Cannot Open`.
