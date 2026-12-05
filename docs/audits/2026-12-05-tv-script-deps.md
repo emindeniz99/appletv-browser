@@ -164,3 +164,12 @@ test page in a private tab:
    (`rm ~/Library/Caches/appletv-browser/owner-hold.json`) and check
    `pgrep -f owner-hold.py` prints nothing. It keeps a Companion connection
    open while it runs, so run it after step 1, not beside it.
+
+### Run on the Apple TV (2026-12-05, tvOS 27.2.1)
+
+- Pair-verify and swipes with the existing pairing: a swipe right over the
+  raised toolbar moved focus from the address field to Reload (read with
+  `wb ui` before and after). The click was left out, because the TV
+  showed the owner's page.
+- owner-hold: `watch` printed `TV Awake` within 10 s; its state file was
+  removed and no owner-hold process was left.
