@@ -437,8 +437,12 @@ nonisolated final class PlaybackHardening: XCTestCase {
         XCTAssertGreaterThan(Set(segments).count, 1, "the player stayed on one segment: \(seen)")
     }
 
-    /// A progressive file through the browser's loader starts in its middle (the page's position)
-    /// with a range request there, plays, and hands its position back.
+    /// A progressive file through the browser's loader starts in its middle (the page's position):
+    /// AVFoundation asks the loader for a byte range past the start, the loader fetches that range,
+    /// and the time handed back is past the page's 90 s. Where that range starts is AVFoundation's
+    /// choice and varies from run to run (245 KB to 1.6 MB of the 4.3 MB film, the same with the
+    /// setting off), so only the hand-back says where playback started
+    /// (docs/bugs/2026-12-05-progressive-middle-test-flake.md).
     @MainActor
     func testProgressiveVideoStartsInItsMiddle() throws {
         let app = launch(page: "/playlist-schemes?kind=mp4")
@@ -446,11 +450,13 @@ nonisolated final class PlaybackHardening: XCTestCase {
             waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 89 }, "the page did not move to 90 s")
         resetState()
         openNativePlayer(app)
+        // Past the redirect probe's first byte and the loader's first kilobyte.
         let seen = try waitForMedia { requests in
-            requests.contains { ($0["range"] ?? "").hasPrefix("bytes=") && Self.rangeStart($0["range"]) > 1_000_000 }
+            requests.contains { ($0["range"] ?? "").hasPrefix("bytes=") && Self.rangeStart($0["range"]) > 1024 }
         }
         Thread.sleep(forTimeInterval: 4)
         pressMenu(app, until: [Self.surface])
+        // Played from the start it would hand back a few seconds; from the middle, past 92 s.
         let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 92 }
         XCTAssertNotNil(
             back, "the player did not play from the middle: \(state()?["playlist-schemes"] ?? "nothing"), \(seen)")

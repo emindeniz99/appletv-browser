@@ -5475,8 +5475,10 @@ own AVPlayerViewController
     test page 1p): with the loader no `file:` playlist was read (`?kind=files`,
     `disguised`, `subtitles`), a `data:` key left the encrypted video at
     its start (`data-key`), a live playlist was read through the loader on
-    every reload (`live`), and the three-minute film started at 90 s with
-    a range request in its middle (`mp4`). On main, which the setting off
+    every reload (`live`), and the three-minute film started at 90 s
+    (`mp4`) after a range request partway in, whose start AVFoundation
+    chooses and which varies from run to run, with or without the loader
+    ([`2026-12-05-progressive-middle-test-flake.md`](bugs/2026-12-05-progressive-middle-test-flake.md)). On main, which the setting off
     still is, `files` and `disguised` read the `file:` variant,
     `subtitles` read the `file:` subtitle playlist once English subtitles
     were chosen, `data-key` played, and an https master's http variant
