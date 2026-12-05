@@ -13,19 +13,29 @@ public struct StoredList<Row: Codable>: Codable {
     /// The list's own format version.
     public var v: Int
     public var r: [Row]
+    /// History's hot list only: the oldest last visit in cold as cold was last read or written
+    /// (docs/storage.md, Remove History Items), so a launch knows without decoding cold whether it
+    /// holds a page past the limit. Nil in every other list, and when not known; left out then.
+    public var oldest: Int?
     /// Rows left out when reading, because they did not decode.
     public private(set) var dropped = 0
 
-    private enum CodingKeys: String, CodingKey { case v, r }
+    private enum CodingKeys: String, CodingKey {
+        case v, r
+        case oldest = "o"
+    }
 
-    public init(version: Int, rows: [Row]) {
+    public init(version: Int, rows: [Row], oldest: Int? = nil) {
         v = version
         r = rows
+        self.oldest = oldest
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         v = try container.decode(Int.self, forKey: .v)
+        // A hint, not data: one that does not read is unknown, and the list still reads.
+        oldest = (try? container.decodeIfPresent(Int.self, forKey: .oldest)) ?? nil
         var rows = try container.nestedUnkeyedContainer(forKey: .r)
         var kept: [Row] = []
         kept.reserveCapacity(rows.count ?? 0)
@@ -45,6 +55,7 @@ public struct StoredList<Row: Codable>: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(v, forKey: .v)
         try container.encode(r, forKey: .r)
+        try container.encodeIfPresent(oldest, forKey: .oldest)
     }
 
     private struct Skipped: Decodable {
@@ -67,10 +78,10 @@ public struct StoredList<Row: Codable>: Codable {
     }
 
     /// `rows` as stored, keys sorted.
-    public static func json(_ rows: [Row], version: Int) throws -> Data {
+    public static func json(_ rows: [Row], version: Int, oldest: Int? = nil) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
-        return try encoder.encode(StoredList(version: version, rows: rows))
+        return try encoder.encode(StoredList(version: version, rows: rows, oldest: oldest))
     }
 }
 
