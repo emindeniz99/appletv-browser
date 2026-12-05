@@ -1180,10 +1180,11 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: two lines in Caption 1, `secondary`: "Hold the Siri
-   button to dictate." and how to type on a phone (with the phone remote
-   when one is paired and on, else where to pair one: Settings > Phone
-   Remote > Pair a Phone; none in Guest without a paired phone). Then
+2. Before you type: one line in Caption 1, `secondary`, on how to type on
+   a phone (with the phone remote when one is paired and on, else where to
+   pair one: Settings > Phone Remote > Pair a Phone; none in Guest without
+   a paired phone). No line on dictation: the system field already says to
+   hold the microphone to dictate (owner, 2026-12-05). Then
    Recent Searches: the last five searches, newest first, as rows with a
    clock symbol, and a last row, Clear Recent Searches (Safari's words), as
    in Safari (owner, 2026-12-05); never in a private tab or Guest. Then

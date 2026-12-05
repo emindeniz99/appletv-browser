@@ -106,8 +106,8 @@ struct FindOnPage {
 }
 
 /// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
-/// two lines on the other ways to type (dictation, the phone remote), Recent Searches, Favorites
-/// as site tiles, then the pages visited last. While typing, in this order
+/// a line on typing with the phone remote, Recent Searches, Favorites as site tiles, then the
+/// pages visited last. While typing, in this order
 /// (`SearchSuggestions.rows`): the row Return acts on, the top hit, Bookmarks and History, the
 /// engine's suggestions, then Find on This Page when a page is open. Every row is a system card
 /// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
@@ -166,7 +166,7 @@ struct AddressSearchResults: View {
     /// private tab; Guest keeps no searches, so it has none to show.
     @ViewBuilder
     private var beforeTyping: some View {
-        typingHints
+        phoneHint
         if !isPrivate, !library.recentSearches.isEmpty {
             SectionHeader(title: "Recent Searches")
             column {
@@ -203,42 +203,37 @@ struct AddressSearchResults: View {
         }
     }
 
-    /// How else to type here: dictation, and the phone remote. With a phone paired and the remote
-    /// on, the line says to type there; otherwise it says where to pair one. Guest's Settings has
-    /// no Phone Remote, so Guest without a paired phone gets no phone line.
+    /// How to type on a phone: with the phone remote when a phone is paired and the remote is on,
+    /// else where to pair one. Guest's Settings has no Phone Remote, so Guest without a paired
+    /// phone gets no line. No line on dictation: tvOS's own field already says to hold the
+    /// microphone to dictate (owner, 2026-12-05).
     @ViewBuilder
-    private var typingHints: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private var phoneHint: some View {
+        if PhoneRemote.shared.phoneCanType {
             Label {
-                Text("Hold the Siri button to dictate.", comment: "The search screen, before anything is typed")
+                Text(
+                    "Type on your phone with the phone remote.",
+                    comment: "The search screen, before anything is typed, while a paired phone can type")
             } icon: {
-                Image(systemName: "mic")
+                Image(systemName: "iphone")
             }
-            .accessibilityIdentifier("search.dictationHint")
-            if PhoneRemote.shared.phoneCanType {
-                Label {
-                    Text(
-                        "Type on your phone with the phone remote.",
-                        comment: "The search screen, before anything is typed, while a paired phone can type")
-                } icon: {
-                    Image(systemName: "iphone")
-                }
-                .accessibilityIdentifier("search.phoneHint")
-            } else if !ProfileContext.current.isGuest {
-                Label {
-                    Text(
-                        "To type on your phone, choose Pair a Phone in Settings > Phone Remote.",
-                        comment:
-                            "The search screen, before anything is typed, while no phone is paired or the phone remote is off. Use the names of the Settings page and button."
-                    )
-                } icon: {
-                    Image(systemName: "iphone")
-                }
-                .accessibilityIdentifier("search.phoneHint")
+            .font(.caption)
+            .foregroundStyle(Theme.color(.secondary))
+            .accessibilityIdentifier("search.phoneHint")
+        } else if !ProfileContext.current.isGuest {
+            Label {
+                Text(
+                    "To type on your phone, choose Pair a Phone in Settings > Phone Remote.",
+                    comment:
+                        "The search screen, before anything is typed, while no phone is paired or the phone remote is off. Use the names of the Settings page and button."
+                )
+            } icon: {
+                Image(systemName: "iphone")
             }
+            .font(.caption)
+            .foregroundStyle(Theme.color(.secondary))
+            .accessibilityIdentifier("search.phoneHint")
         }
-        .font(.caption)
-        .foregroundStyle(Theme.color(.secondary))
     }
 
     // MARK: Typed
