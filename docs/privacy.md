@@ -1069,6 +1069,15 @@ the browser's own scripts leave among the page's scripts can say more:
   that measures its own timing could see one style and layout pass it did
   not ask for; nothing else tells it the look ran. The diagnostics log gets
   the status and the address, and only "(private tab)" for a private tab.
+- **How it treats a page's windows, as any pop-up blocker's can be
+  told.** Since 2026-12-05 a click on a link lets the page open a window
+  only to that link's address, the page's own tab is kept from leaving for
+  another site right after a window, and a link the page cancelled while
+  asking for a window elsewhere is opened by the browser
+  ([`engine.md`](engine.md#pop-ups-and-tab-unders)). A page that tries this
+  sees the result, as it would with other browsers' blockers. Where the
+  click landed is read in the browser's own world, so the page sees no
+  lookup, and the decision lives in the tab's memory only.
 - Add-ons a page can see: [Userscripts and extensions](#userscripts-and-extensions).
 
 `/browser-names` ([`test-pages.md`](test-pages.md), row 12h),
