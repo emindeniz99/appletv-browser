@@ -102,7 +102,7 @@ def index(handler, query):
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
-            ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4)"),
+            ("/playlist-schemes", "Playlists that name file:, data: and http-from-https addresses (?kind=files, subtitles, disguised, data-key, redirect-file, mixed over HTTPS; controls: stream-subtitles, live, mp4; player-only for Play Without Checking)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
@@ -5686,7 +5686,10 @@ def playlist_schemes(handler, query):
     # named-txt, named-none, named-php, named-mp4: a film site's stream, whose playlists are not
     # named .m3u8 (a master.txt with a token in its query, served with the HLS type), with two audio
     # playlists beside the picture's and its segments on the other host under .jpg names: all must
-    # play (docs/bugs/2026-12-05-playlist-named-as-a-file.md).
+    # play (docs/bugs/2026-12-05-playlist-named-as-a-file.md). mixed-upgrade (over HTTPS too): an http
+    # variant on the other name at the HTTPS port, which plays only when upgraded to https.
+    # player-only: a master its server refuses to anything but AVFoundation's own request, so it
+    # fails through the browser's loader and plays with Play Without Checking.
     kind = query.get("kind", ["files"])[0]
     sources = {
         "disguised": "/schemes/master.mp4", "data-key": "/schemes/key.m3u8",
@@ -6806,6 +6809,11 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 return path
 
+            if kind == "player-only" and not self.headers.get("X-Playback-Session-Id"):
+                # A server that answers only the platform's player: the browser's loader is refused,
+                # AVFoundation's own request (with its session header) is not. Play Without Checking
+                # must then play it (PlaybackHardening).
+                return self.send(403, "Only the platform player is served here.", "text/plain")
             variant, subtitles = "index.m3u8", None
             if kind == "files":
                 variant = "file://" + quote(local_copy("variant.m3u8", "file-variant"))
@@ -6819,6 +6827,10 @@ class Handler(BaseHTTPRequestHandler):
                 variant = "hop.m3u8?to=" + quote(target, safe="")
             elif kind == "mixed":
                 variant = f"http://{host.rpartition(':')[0]}:{HTTP_PORT[0]}/schemes/index.m3u8?via=http-variant"
+            elif kind == "mixed-upgrade":
+                # An http variant on the other name at the HTTPS port: it loads only when upgraded
+                # to https, since that port speaks only TLS (with a certificate the simulator trusts).
+                variant = f"http://{other_host(self)}:{port}/schemes/index.m3u8?via=http-upgrade"
             group = ',SUBTITLES="s"' if subtitles else ""
             media = (
                 '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",LANGUAGE="en",DEFAULT=YES,'

@@ -5416,7 +5416,7 @@ own AVPlayerViewController
     the asset's Referer, the cookies of the video's host that apply to the
     address (as AVFoundation matched them), the page's user agent, and
     `MediaRedirects`' rule on every hop, plus a refusal of any hop that is
-    not http(s) (`MediaRedirects.loaderRule`). Playlists are held whole,
+    not http(s) (`MediaRedirects.LoaderHops`, one per loader). Playlists are held whole,
     at most 8 MB, keys and initialization sections at most 16 MB, each
     within 20 s (`PlaybackLoading`); a progressive file is streamed in the
     byte ranges AVFoundation asks for, ended only by 30 s of silence.
@@ -5426,10 +5426,18 @@ own AVPlayerViewController
     address, variants, subtitle and I-frame playlists and rendition
     reports as playlists, keys, `#EXT-X-MAP` and session data as
     resources, segments and parts as segments. Any address that is not
-    http(s) with a host, and plain http in an https playlist (mixed
-    content), becomes `wbmedia-refused:`, which the loader fails; the log
-    says `Native player: a playlist named 2 addresses the browser does not
-    load (data, file)`, without the addresses. Interstitials
+    http(s) with a host becomes `wbmedia-refused:`, which the loader fails;
+    the log says `Native player: a playlist named 2 addresses the browser
+    does not load (data, file)`, without the addresses.
+  - Plain http in an https playlist (mixed content) is upgraded to https,
+    as Safari, Firefox and Chrome upgrade mixed video: only the scheme
+    changes, port 80 becomes 443 (`PlaylistRewrite.upgraded`, 2026-12-05).
+    A host that is an IP address is refused, as browsers block it. It is
+    never loaded over http: AVFoundation would send the asset's Referer,
+    the page's address, with every segment, and the page's cookies that
+    are not Secure, in clear. A stream whose http host has no https does
+    not play, as in Safari; Play Without Checking is the way out
+    ([`2026-12-05-mixed-content-in-streams.md`](research/2026-12-05-mixed-content-in-streams.md)). Interstitials
     (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`), content
     steering and any tag that carries an address the rewrite does not know
     (a lower-case spelling of a known one too) are left out. `EXT-X-DEFINE`
@@ -5471,12 +5479,31 @@ own AVPlayerViewController
     everything in it, and the playlist sniff below gives a playlist served
     as text its type. Turning it off is for a site whose video breaks with
     it; the log's first picture line says which way a video loaded.
+  - **Play Without Checking** (2026-12-05): when a video the loader loaded
+    fails, Can't Play This Video offers to play it once more in the same
+    player with AVFoundation's own loading, as with the setting off: the
+    same Referer, cookies and agent, the HLS type when the loader found a
+    playlist, from where it failed. It is for that press only: the
+    setting stays on and nothing is remembered, so the next Play Video
+    goes through the loader again. It is not offered when the loader
+    refused something the stream named: an address that is not http(s)
+    or is http to an IP address from https, a redirect to one, playlist
+    bytes where a file was, or a playlist with tags of both kinds or none
+    (`PlaybackLoader.hasRefused`, `PlaybackFailure.offersPlayWithoutChecking`).
+    For those, playing without the check is the attack the check stops,
+    and the log says `no Play Without Checking, the loader refused part of
+    the stream`. A body that is not a playlist at all (an error page) does
+    not count: AVFoundation would not read it as one either.
+    `PlaybackHardening.testPlayWithoutCheckingPlaysOnceAndKeepsTheSetting`
+    and `testNoPlayWithoutCheckingAfterARefusal`.
   - Measured in the simulator (tvOS 27.2, 2026-12-04, `/playlist-schemes`,
     test page 1p): with the loader no `file:` playlist was read (`?kind=files`,
     `disguised`, `subtitles`), a `data:` key left the encrypted video at
     its start (`data-key`), a live playlist was read through the loader on
-    every reload (`live`), and the three-minute film started at 90 s with
-    a range request in its middle (`mp4`). On main, which the setting off
+    every reload (`live`), and the three-minute film started at 90 s
+    (`mp4`) after a range request partway in, whose start AVFoundation
+    chooses and which varies from run to run, with or without the loader
+    ([`2026-12-05-progressive-middle-test-flake.md`](bugs/2026-12-05-progressive-middle-test-flake.md)). On main, which the setting off
     still is, `files` and `disguised` read the `file:` variant,
     `subtitles` read the `file:` subtitle playlist once English subtitles
     were chosen, `data-key` played, and an https master's http variant

@@ -165,9 +165,15 @@ final class NativeVideoPlayer: NSObject {
     var onOpenInInfuse: ((URL) -> Void)?
     private var failureObserver: (any NSObjectProtocol)?
     private var mediaSelectionObserver: (any NSObjectProtocol)?
-    /// Loads every address through the browser; nil with Check Video Streams off.
-    private let loader: PlaybackLoader?
+    /// Loads every address through the browser; nil with Check Video Streams off, and after Play
+    /// Without Checking.
+    private var loader: PlaybackLoader?
     private var readyObservation: NSKeyValueObservation?
+    /// The asset's options (Referer, cookies, agent), for Play Without Checking's second asset.
+    private let assetOptions: [String: Any]
+    /// Where the video started, and whether it plays at once, for Play Without Checking.
+    private let startTime: Double
+    private let autoplays: Bool
 
     /// `hidesNowPlaying` (Hide What's Playing from Other Devices): on tvOS AVKit always publishes
     /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK,
@@ -189,6 +195,9 @@ final class NativeVideoPlayer: NSObject {
         // segments itself, after the loader's redirect, with them.
         let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, loader: source.loader)
         self.loader = loader
+        assetOptions = options
+        startTime = source.startTime
+        autoplays = source.autoplays
         let item = AVPlayerItem(asset: asset)
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle
@@ -229,10 +238,29 @@ final class NativeVideoPlayer: NSObject {
             MainActor.assumeIsolated { self?.playbackTimeChanged(to: time.seconds) }
         }
 
+        observe(item, start: source.startTime, isResuming: source.isResuming)
+        // The time to the first picture, from the browser's start on the video: what the loader
+        // costs, read on the TV from the log (docs/device-checklist.md).
+        let requestedAt = source.requestedAt
+        readyObservation = controller.observe(\.isReadyForDisplay, options: [.new]) { [weak self] controller, _ in
+            let isReady = controller.isReadyForDisplay
+            Task { @MainActor in
+                guard isReady, let self, self.readyObservation != nil else { return }
+                self.readyObservation = nil
+                let elapsed = ContinuousClock.now - requestedAt
+                let milliseconds =
+                    elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
+                let loads = self.loader == nil ? "by AVFoundation" : "through the browser"
+                Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
+            }
+        }
+    }
+
+    /// Watches `item`: starts it where the page was once it is ready, and reports its failures and
+    /// the system's choice of subtitles. Called again for Play Without Checking's item.
+    private func observe(_ item: AVPlayerItem, start: Double, isResuming: Bool) {
         // Seek before the first frame, so playback starts where the page was.
-        let start = source.startTime
-        let autoplays = source.autoplays
-        let isResuming = source.isResuming
+        let autoplays = autoplays
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
                 if item.status == .failed, let error = item.error {
@@ -246,21 +274,7 @@ final class NativeVideoPlayer: NSObject {
                 if isResuming { self.offerStartOver() }
             }
         }
-        // The time to the first picture, from the browser's start on the video: what the loader
-        // costs, read on the TV from the log (docs/device-checklist.md).
-        let requestedAt = source.requestedAt
-        let loads = loader == nil ? "by AVFoundation" : "through the browser"
-        readyObservation = controller.observe(\.isReadyForDisplay, options: [.new]) { [weak self] controller, _ in
-            let isReady = controller.isReadyForDisplay
-            Task { @MainActor in
-                guard isReady, let self, self.readyObservation != nil else { return }
-                self.readyObservation = nil
-                let elapsed = ContinuousClock.now - requestedAt
-                let milliseconds =
-                    elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000
-                Diagnostics.log(.video, "Native player: first picture after \(milliseconds) ms, loaded \(loads)")
-            }
-        }
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         // A stream that breaks off midway (a segment that no longer loads) fails here instead.
         failureObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
@@ -270,6 +284,7 @@ final class NativeVideoPlayer: NSObject {
                 self?.playbackFailed(error ?? CocoaError(.fileReadUnknown))
             }
         }
+        if let mediaSelectionObserver { NotificationCenter.default.removeObserver(mediaSelectionObserver) }
         // The system's own choice of subtitles (tvOS 27's generated ones among them) arrives here.
         mediaSelectionObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
@@ -350,18 +365,35 @@ final class NativeVideoPlayer: NSObject {
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch. With
     /// Infuse installed it offers the video there (C21), at the player's position; only the
-    /// address goes, which the message says.
+    /// address goes, which the message says. A video the browser's loader loaded (Check Video
+    /// Streams) is offered once more without it (`PlaybackFailure.offersPlayWithoutChecking`).
     private func showFailure(_ failure: PlaybackFailure) {
         let position = player.currentTime().seconds
         let infuse =
             onOpenInInfuse != nil && AppOpener.canOpen(InfuseLink.probe)
             ? InfuseLink.play(video: sourceURL, position: position.isFinite ? position : nil) : nil
-        let message =
-            infuse == nil
-            ? failure.message
-            : failure.message + "\n\n" + String(localized: "Infuse gets the address only, without the site's sign-in.")
+        let unchecked = PlaybackFailure.offersPlayWithoutChecking(
+            loaderUsed: loader != nil, loaderRefused: loader?.hasRefused ?? false)
+        if loader?.hasRefused == true {
+            Diagnostics.log(.video, "Native player: no Play Without Checking, the loader refused part of the stream")
+        }
+        var message = failure.message
+        if unchecked {
+            message +=
+                "\n\n"
+                + String(localized: "Play Without Checking lets the player load this video by itself, this time only.")
+        }
+        if infuse != nil {
+            message += "\n\n" + String(localized: "Infuse gets the address only, without the site's sign-in.")
+        }
         let alert = UIAlertController(
             title: String(localized: "Can't Play This Video"), message: message, preferredStyle: .alert)
+        if unchecked {
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Play Without Checking"), style: .default) { [weak self] _ in
+                    self?.playWithoutChecking()
+                })
+        }
         if let infuse {
             alert.addAction(
                 UIAlertAction(title: String(localized: "Open in Infuse"), style: .default) { [weak self] _ in
@@ -379,6 +411,29 @@ final class NativeVideoPlayer: NSObject {
                 self.controller.presentingViewController?.dismiss(animated: true) { self.finish() }
             })
         controller.present(alert, animated: true)
+    }
+
+    /// Plays the same video again in this player with AVFoundation's own loading, as with Check
+    /// Video Streams off, for this press only: the setting stays on and nothing is remembered. The
+    /// asset keeps its Referer, cookies and agent; a playlist the loader found is named one, as the
+    /// browser's first look does with the setting off.
+    private func playWithoutChecking() {
+        guard !hasFinished, let checked = loader else { return }
+        Diagnostics.log(.video, "Native player: playing without checking, this time only, as the viewer chose")
+        var options = assetOptions
+        if checked.rootIsPlaylist { options[AVURLAssetOverrideMIMETypeKey] = PlaylistSniff.hlsMIMEType }
+        checked.close()
+        loader = nil
+        let failed = player.currentItem
+        // A stream that broke off midway goes on from there.
+        let position = player.currentTime().seconds
+        let start = position.isFinite && position > startTime ? position : startTime
+        let (asset, _) = PlaybackLoader.makeAsset(url: sourceURL, options: options, loader: nil)
+        let item = AVPlayerItem(asset: asset)
+        item.externalMetadata = failed?.externalMetadata ?? []
+        failures.retried()
+        observe(item, start: start, isResuming: false)
+        player.replaceCurrentItem(with: item)
     }
 
     private func startPlayback(at start: Double, autoplays: Bool) {

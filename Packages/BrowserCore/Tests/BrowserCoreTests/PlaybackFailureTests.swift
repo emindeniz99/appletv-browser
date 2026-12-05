@@ -36,4 +36,26 @@ import Testing
         #expect(pending.playerAppeared() == failure)
         #expect(pending.failed(failure) == nil)
     }
+
+    @Test("After Play Without Checking, a failure of the second try gets its own alert, once")
+    func retried() {
+        var pending = PlaybackFailure.Pending()
+        #expect(pending.playerAppeared() == nil)
+        #expect(pending.failed(failure) == failure)
+        pending.retried()
+        let again = PlaybackFailure(reason: "Again", url: nil)
+        #expect(pending.failed(again) == again)
+        #expect(pending.failed(again) == nil)
+    }
+
+    /// Play Without Checking hands the stream to AVFoundation unchecked. After the loader refused
+    /// what a playlist named (a `file:` key, a redirect to `file:`), that is exactly what a hostile
+    /// page wants the viewer to press, so the alert does not offer it; with the setting off there
+    /// was no check to skip.
+    @Test(
+        "Play Without Checking only when the loader was used and refused nothing",
+        arguments: [(true, false, true), (true, true, false), (false, false, false), (false, true, false)])
+    func offersPlayWithoutChecking(used: Bool, refused: Bool, offers: Bool) {
+        #expect(PlaybackFailure.offersPlayWithoutChecking(loaderUsed: used, loaderRefused: refused) == offers)
+    }
 }

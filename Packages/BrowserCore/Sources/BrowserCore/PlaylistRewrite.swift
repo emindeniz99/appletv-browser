@@ -9,7 +9,8 @@
 //  and initialization sections a playlist names (docs/bugs/2026-12-04-playlist-file-addresses.md).
 //
 //  Each address is made absolute against the playlist's own address and must be http(s) with a
-//  host; from an https playlist, plain http is refused too, as a browser refuses mixed content.
+//  host; from an https playlist, plain http is upgraded to https, as browsers upgrade mixed audio
+//  and video, and refused when its host is an IP address (`upgraded`).
 //  A refused address becomes `MediaLoaderAddress.refused`, which the loader fails. Interstitials
 //  (`EXT-X-DATERANGE` with `X-ASSET-URI` or `X-ASSET-LIST`) and content steering are dropped:
 //  AVFoundation loads those outside the loader. So is any other tag that carries an address the
@@ -87,6 +88,8 @@ public enum PlaylistRewrite {
         public var refused: [String]
         /// The tags left out, by name.
         public var dropped: [String]
+        /// How many plain http addresses in an https playlist were upgraded to https (`upgraded`).
+        public var upgraded = 0
     }
 
     /// Tags only a master playlist has. `#EXT-X-MEDIA:` with its colon: `#EXT-X-MEDIA-SEQUENCE`
@@ -129,7 +132,31 @@ public enum PlaylistRewrite {
         }
         return Result(
             text: out.joined(separator: "\n") + "\n", isMaster: isMaster, refused: rewriter.refused,
-            dropped: rewriter.dropped)
+            dropped: rewriter.dropped, upgraded: rewriter.upgraded)
+    }
+
+    /// A plain http address named by an https playlist, upgraded to https as browsers upgrade
+    /// mixed audio and video (W3C Mixed Content, "upgrade a mixed content request"; Safari since
+    /// 18): only the scheme changes, and port 80 becomes https's own. Nil for a host that is an IP
+    /// address, which the specification leaves unupgraded and so blocked: a certificate seldom
+    /// names one. Never http: that would send the stream's Referer and cookies in clear, and
+    /// AVFoundation adds the Referer to every segment it fetches
+    /// (docs/research/2026-12-05-mixed-content-in-streams.md).
+    public static func upgraded(_ url: URL) -> URL? {
+        guard url.scheme?.lowercased() == "http", let host = url.host(percentEncoded: false), !host.isEmpty,
+            !isIPAddress(host),
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        else { return nil }
+        components.scheme = "https"
+        if components.port == 80 { components.port = nil }
+        return components.url
+    }
+
+    /// An IPv4 address in dotted form, or any IPv6 address (bracketed in a URL).
+    private static func isIPAddress(_ host: String) -> Bool {
+        if host.contains(":") || host.hasPrefix("[") { return true }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     }
 
     /// One playlist's rewrite: its variables, and what it refused and dropped.
@@ -139,6 +166,7 @@ public enum PlaylistRewrite {
         var variables: [String: String] = [:]
         var refused: [String] = []
         var dropped: [String] = []
+        var upgraded = 0
 
         /// `EXT-X-DEFINE`'s NAME and VALUE, and QUERYPARAM from the playlist's own address.
         /// IMPORT needs the master's variables, which a media playlist is fetched without: its
@@ -222,8 +250,15 @@ public enum PlaylistRewrite {
                 // The log names only schemes it knows: a page chooses the rest.
                 return refuse(["file", "data", "skd", "blob", "ftp"].contains(scheme) ? scheme : "other scheme")
             }
-            if base.scheme?.lowercased() == "https" && scheme == "http" { return refuse("http from https") }
-            guard let loader = MediaLoaderAddress.loaderURL(for: url, kind: kind) else { return refuse("unreadable") }
+            var target = url
+            if base.scheme?.lowercased() == "https" && scheme == "http" {
+                guard let upgraded = PlaylistRewrite.upgraded(url) else { return refuse("http from https") }
+                target = upgraded
+                self.upgraded += 1
+            }
+            guard let loader = MediaLoaderAddress.loaderURL(for: target, kind: kind) else {
+                return refuse("unreadable")
+            }
             return loader.absoluteString
         }
 
