@@ -478,11 +478,54 @@ In the simulator unless named:
 8. Runners-up before they move up: Twitch and Kick (IVS without Media
    Source), SoundCloud (HLS audio), EarthCam, Google Earth (on the TV).
 
-## Open questions for the owner
+## Results in the simulator (2026-12-06)
 
-- The starter favourites: the code seeds ten into every new profile. Which
-  profile showed an empty page? The proposal removes the seeding either
-  way.
-- TikTok in the default list: popular, no app, but nagging. Keep it, or
-  put Google News in its place?
-- Mainland China: leave it to the global list, or add a CN row?
+tvOS 27.2 simulator, a Debug build of this branch merged with main, a new
+profile (`-WBProfile <id>`) and Guest (`-WBProfile guest`), driven with
+`mise run wb` and `axe`, Desktop agent unless named. Nothing was signed in
+and no account was made.
+
+| Check | Result |
+| --- | --- |
+| A new profile's start page | Not empty: the ten starter favourites, with icons fetched from the sites |
+| Guest's start page | The same ten favourites, in memory, under "Private Browsing" |
+| Google sign-in, Desktop agent | The address page loads; a made-up address gets "Couldn't find this account", so Google evaluated it and did not refuse the browser. Twice. The password step was not reached: that needs a real account |
+| Google sign-in, iPhone agent | Refused at once after the address: "Couldn't sign you in. This browser or app may not be secure" (`/v3/signin/rejected`) |
+| TikTok | Explore loads with no sign-in wall; a video page plays inline (frames change); no pop-up blocked it |
+| Reddit | Passes its own script check and loads; Google's one-tap sign-in box appeared and closed with a pointer click on its ×; a video post plays inline, muted |
+| Internet Archive | A feature film plays in the page after a click on its play button. Holding Play/Pause logged "Play Video found no video on the page", and no Play Video offer appeared, so the native player did not open. A donation banner closes with its × |
+| Radio Garden | The globe loads; Play starts a station: WebKit reported one audio session "Playing", live, for 30 s. The station panel's buttons work with the pointer; held Select over the globe drags it. Smart focus did not take over this page in the run, so the station list was reached with the pointer only |
+| Lichess TV | A live game; the clocks ran between two screenshots |
+| Khan Academy | A donation pop-up closes with its ×; the lesson video plays ("Page media playing") |
+| Windy | Loads and animates the wind map |
+| Google Arts & Culture | Loads; a newsletter banner with "No, thanks" |
+| Flightradar24 | Loads with live aircraft; an ad-blocker notice in its side panel, closable |
+
+**Google Photos.** Google does not refuse this browser with its default
+Desktop agent at the address step, and refuses it with the iPhone agent.
+How far a real sign-in gets (password, the phone's second step, Photos
+itself) is untested; the owner can try it with his own account on the TV.
+Photos stays on the shelf. Anyone who sets Request Websites As to iPhone
+cannot sign in to Google here.
+
+**Is the browser safe for a Google sign-in?** The address and password go
+through the app's own prompt, which names the page's real origin and
+writes the value only while that page is still on screen
+([`privacy.md`](../privacy.md#sign-in-prompts-and-autofill)). The app
+keeps neither. Google's own reason for refusing embedded browsers is that
+an app could read what is typed; that holds for this app as for any
+browser that is an app.
+
+## The owner's decisions (2026-12-06)
+
+- New profiles get eight favourites from the verified list in place of
+  Webby's ten: YouTube, Google, Wikipedia, Internet Archive, Radio Garden,
+  Windy, Flightradar24, Lichess TV. All eight passed. Existing profiles
+  keep what they have.
+- The rest show as the Suggested Sites shelf until hidden; a site that is
+  a favourite drops out of it. Guest keeps no favourites, so Guest gets
+  the whole list as the shelf.
+- TikTok stays (it plays without a sign-in wall).
+- One global list; no China row.
+- Real icons from the start. Private tabs, Guest's included, still fetch
+  no icons. That replaces "Icons without a request" above.
