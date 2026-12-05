@@ -126,6 +126,7 @@ items 1, 2 and 5):
   subtitle delays and subtitle files from the phone, whose keys name the
   page (owner). A page goes within the hour after it passes the limit, so
   history's large blob is not rewritten on every visit (owner: fine).
+  Merged as `7c90c85c`.
 - **An error screen for a blank error page:** a main-frame 4xx or 5xx
   whose page shows nothing gets the native error screen with the status,
   Reload and Edit Address. A site's own error page stays. The screen comes
@@ -135,29 +136,51 @@ items 1, 2 and 5):
   search suggestions on by default, in private tabs too (owner: what you
   type goes to the engine anyway when you search), with Google still the
   default engine; a back-off of 10 minutes after the engine answers 429 or
-  403 and at most 30 requests a minute (tracked-sources item 6); one line
-  saying that holding the Siri button dictates; and one line on the phone
-  remote: how to turn it on when no phone is paired, "Type on your iPhone"
-  when one is. A profile that turned suggestions off keeps them off. The
-  README's "Search suggestions stay off until you turn them on" goes.
-  With it, recent searches before you type (owner: in normal tabs only,
-  per profile, cleared with history and under Remove History Items).
+  403 and at most 30 requests a minute (tracked-sources item 6); and one
+  line on the phone remote: how to pair one when none is, "Type on your
+  phone with the phone remote" when one is. A profile that turned
+  suggestions off keeps them off. The README's "Search suggestions stay
+  off until you turn them on" goes. With it, recent searches before you
+  type (owner: in normal tabs only, per profile, cleared with history and
+  under Remove History Items): the newest five, and Clear Recent Searches.
+  Merged as `f68365fa`; `lint:test-launches` keeps suggestions off in
+  every test launch, so no test reaches a search engine. A dictation line
+  was built too and dropped the same night (`c8e37c1d`): tvOS's own field
+  already says to hold the microphone button.
 - **Send Feedback** (owner, the same evening, as proposed): Settings >
-  General > Send Feedback with Report a Problem, Suggest an Idea and Report
-  a Security Problem. The TV shows a QR code, and Open on iPhone when a
+  About > Send Feedback with Report a Problem, Suggest an Idea and Report
+  a Security Problem. The TV shows a QR code, and Send to Phone when a
   phone is paired, for GitHub's issue form filled in with the app version,
-  build, tvOS version and language; the page's address only when the user
-  turns it on, never from a private tab. Ideas are issues labelled
-  `enhancement`; security reports go to private vulnerability reporting.
-  The app sends nothing itself. Email (a public address), a form service
-  (a third party reads it) and a server of ours were turned down.
-- **Suggested sites on a new profile's start page** (owner, the same
-  evening): a shelf of well-known sites while the profile has no
-  favourites, YouTube among them, weighted to sites with no Apple TV app,
-  and a line on how to add a favourite. Research first
-  (`research/2026-12-05-start-page-suggested-sites.md`): which sites, which
-  play without MediaSource, and icons without contacting any site before
-  it is opened.
+  build, tvOS version and language; the page's scheme, host and path only
+  when the user turns it on, never from a private tab. Ideas are issues
+  labelled `enhancement`; security reports go to private vulnerability
+  reporting, which `SECURITY.md` describes. Guest has no row (no About
+  page). The app sends nothing itself. Email (a public address), a form
+  service (a third party reads it) and a server of ours were turned down.
+  Merged as `7dbb7fbc`, with the issue forms and `lint:issue-forms`.
+- **Suggested sites on the start page** (owner, the same evening;
+  [`research/2026-12-05-start-page-suggested-sites.md`](research/2026-12-05-start-page-suggested-sites.md)).
+  The research found that a new profile was not empty: it got ten starter
+  favourites from Webby. The owner chose to replace them: a new profile
+  starts with YouTube, Google, Wikipedia, Internet Archive films, Radio
+  Garden, Windy, Flightradar24 and Lichess TV, and a Suggested Sites shelf
+  offers Google Photos, TikTok, Google Arts & Culture, Reddit and Khan
+  Academy, less what is already a favourite, in every profile until
+  hidden (Guest gets all thirteen). Real icons from the start (owner: a
+  friendly start page matters more than avoiding those requests). Every
+  site passed a check in the simulator; Google's sign-in passes the
+  address step with the Desktop agent and refuses the iPhone agent, and
+  the password step waits for the owner's own account on the TV. Existing
+  profiles keep their favourites. Merged as `967c885b`.
+- **Internet Archive films in the native player**
+  ([`play-video-misses-internet-archive-player`](bugs/2026-12-06-play-video-misses-internet-archive-player.md),
+  found by the start-page checks): the browser now finds a video inside a
+  web component's shadow root, from its own world, and a start whose
+  `playing` comes late still opens the native player up to 30 s after the
+  click. Merged as `261d2874`. Left: Now Playing and the phone remote's
+  video controls still look at the document only, and the first hand-back
+  on the Internet Archive logged "did not come back after 3 reloads" while
+  leaving the video at the right time (not looked at).
 - **The pop-up guard:** when the click landed on a link, a window to any
   other address is refused and the link opens; right after a page opens a
   window, a jump of its own tab to another site is refused (a tab-under).
@@ -165,7 +188,13 @@ items 1, 2 and 5):
   This Site's Allow and Block are unchanged (owner). Built: the tab-under
   guard holds for 10 s or until the next click, Allow turns it off too, and
   a refused tab-under shows the pop-up toast without an Open It (the
-  coordinator's pick, left standing by the owner).
+  coordinator's pick, left standing by the owner). Merged as `5384d969`.
+
+The full check on `f68365fa` (the night of 2026-12-05): lint, the package
+tests, the distribution build, every UI test class (2 h 21 min), `e2e`
+and `e2e-secure` passed. Send Feedback and the start page each failed the
+gate once on `SettingsCatalogTests` (a new Settings row nobody listed);
+AGENTS.md now says to run that suite with any new setting.
 
 Also answered by the owner on 2026-12-05: New Tab stays the start page;
 page translation waits ("not yet"); the passkey spike, fingerprinting
