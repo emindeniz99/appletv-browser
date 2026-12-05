@@ -453,7 +453,9 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
   ([bug](bugs/2026-11-21-bootstrap-names-identify-browser.md)); subframes
   already used WebKit's.
 - A page gets a window only within 2 s of a click the browser itself sent
-  into it, and one window per click (`PopupPolicy` in BrowserCore). The
+  into it, and one window per click (`PopupPolicy` in BrowserCore); after
+  a click on a link, only a window to that link's address
+  ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)). The
   check is native and covers every frame's new-window requests alike.
   Other requests are dropped with a "Blocked a pop-up" toast; the rest of
   a burst after an honoured window is dropped quietly. Since WebKit asks
@@ -470,6 +472,110 @@ frame ([bug](bugs/2026-12-03-prepared-frame-reads-launch-names.md)).
   `__wbChanges`, a handler only that world has, so the hover test and
   smart focus's ring look again (Hover refresh, below). A WebKit without
   the client world sends no such notices.
+
+### Pop-ups and tab-unders
+
+Ad sites rode on the one-window-per-click rule. A press on a video
+thumbnail (a link) let the page's click handler open an ad window on top
+(a pop-under), or open the real page in the new tab and send the user's
+own tab to an ad (a tab-under). The rule since 2026-12-05 (the owner's,
+`PopupGuard` in BrowserCore):
+
+- **A click on a link** (an `a` or `area` with an `href`, the element
+  clicked or an ancestor, through shadow roots and slots) lets the page
+  open one window, and only to that link's own address, the fragment
+  aside. A `target=_blank` link and a handler that opens the link's
+  address work; a window anywhere else, another page of the same site
+  included, is refused with the "Blocked a pop-up" toast, and the link
+  opens as it would. Only a web address that leaves the document counts as
+  a link: `href="#"` and `javascript:` links are buttons in all but name,
+  and many sign-in buttons are written that way.
+- **The page cancelled the link** (its handler called `preventDefault` and
+  only tried to open the ad): the browser opens the link in the tab
+  itself, as a load of its own, unless the page already shows that address
+  (its own router moved there). The owner was told "the link opens"; with
+  the link cancelled, nothing would. It happens once per click, and only
+  when a window elsewhere was refused for that click: a cancelled link
+  with no window is a page's router at work.
+- **A click on anything else** (a button, a `div`) keeps the old rule: one
+  window within 2 s, wherever it goes. Sign-in pop-ups and share buttons
+  open as before.
+- **Tab-unders.** For 10 s after the page opened a window, or had one
+  refused by the link rule, a main-frame navigation of its own tab to
+  another site is refused, with the same toast when the tab is on screen.
+  What the user started goes through: the clicked link and its server
+  redirects, the browser's own loads (typed, a bookmark, the link it opens
+  for a cancelled click), Back, Forward and Reload. Moves within the page's
+  own site go through. The guard ends early at the user's next click into
+  the tab and when a load the user started commits. A window refused for
+  want of a click does not start it, so a sign-in that falls back to a
+  redirect when its pop-up is blocked still works.
+- **This Site > Pop-ups.** Block and Allow are unchanged: Block refuses
+  every window, the link's own too (a plain link still navigates), and
+  opens nothing for a cancelled link; Allow takes every window. Allow also
+  turns the tab-under guard off: the user trusts that site's windows, and
+  a site that opens a window and moves its tab on purpose gets a way out.
+- **Unchanged:** a userscript's `GM_openInTab` (one tab right after a
+  click, wherever it landed), extensions' tab APIs, and private tabs,
+  which follow the same rule with the guard in the tab's memory.
+
+**Where the click landed.** Every click (Select in smart focus or with the
+pointer, Tap to Click, the phone remote's clicks, a page offer's control)
+goes through `BrowserTab.click`, which runs the click script twice: first
+without dispatching, which answers what is under the pointer and the link
+around it (`PageFunctions.clickedLink`), then to click, which also answers
+whether the page cancelled the click (`dispatchEvent` returned false,
+`PageFunctions.mouseClick`). A frame from another origin gets the same two
+runs. Both run in the browser's own content world (the pointer world, else
+the client world, as the click always has), so the page sees neither the
+lookup nor its answer and cannot move the link between the two. The window
+request reaches the browser during the second run, after the link is
+known. With Trusted Clicks the lookup is the same, but WebKit sends the
+click, so the browser cannot read whether the page cancelled it, and does
+not open a cancelled link itself.
+
+Known limits:
+
+- A page that rewrites a link's `href` in its `mousedown` handler (some
+  search engines do, for tracking) and opens that address in a window has
+  it refused; the `href` is read after WebKit's own mouse move, so one set
+  in `mousemove` counts.
+- While the clicked link or a browser load is in progress, a navigation
+  to another site passes as its server redirect, as in Block Automatic
+  Redirects (`RedirectGuard.loadWindow`): WebKit does not tell a server
+  redirect from a script's navigation in its public API. A page that sends
+  its tab away while the link it did not cancel is loading can still get
+  through.
+- A tab-under that waits longer than 10 s, while the user stays in the new
+  tab, gets through. Chrome's experiment held until the user's next
+  gesture instead; see below.
+
+**How others decide, and what we chose.**
+
+| Browser | Which window a click may open | Tab-unders |
+| --- | --- | --- |
+| Safari (WebKit) | One while the page handles a real user gesture; WebKit carries the gesture through a short timer. Where the click landed does not matter. Per-site Allow, Block, Block and Notify | No rule found |
+| Chrome | One per transient user activation (HTML's, 5 s), which `window.open` uses up; where the click landed does not matter. Per-site allow; sites on Google's abusive-experience list get none | An experiment (2017, `BlockTabUnders`): a cross-site navigation with no gesture, in a background tab that opened a pop-up since the user's last gesture there, was blocked with the redirect-blocked notice. No timer. It never shipped; today's code only measures it |
+| Firefox | One per event from a list (click, mouseup, submit and others); where it landed does not matter | Bug 1406886, still open; nothing shipped |
+| sofa-tv-browser `63e7fff` (Android, GPL-3.0) | WebView's own hit test names the pressed link (for a picture link, the link around it); a window is allowed when it goes to the link's address or the link's host; a link whose address is unknown allows nothing | Not in that commit |
+| Nebula fork `d4b63bc`, `70b407a` (no licence) | A page-world script records the clicked `a`; a window within 800 ms goes through when its origin is the link's; a refused one makes the script follow the clicked link if it is the page's own origin. Windows that pass ask "Open in new tab?" with "Stay on this page" focused | Not handled |
+
+The pick is the owner's: the link's exact address. The runner-up is the
+link's host or origin, as both TV browsers do. It would let a site's own
+`mousedown`-rewritten link through (above), but also any window to the
+link's host, and on sites that serve their own ad pages it would let the
+ad through; the owner chose the address. A prompt per window (Nebula)
+costs a press on every honest window. The lookup in the page's world
+(Nebula) would tell every page the browser is there and let it change the
+answer; ours runs where the page cannot see it. For the tab-under time we
+took a timer and the next click rather than Chrome's "until the next
+gesture": a person finishing a sign-in or a payment in the new tab takes
+longer than 10 s, so the opener's own move at the end of such a flow is not
+caught, while a tab-under fires in the click's handler or a moment after.
+
+`PopupGuardTests` (BrowserCore) covers the decisions;
+`BrowserUITests/PopupGuardTests` runs the test pages
+([`test-pages.md`](test-pages.md), row 10c) in the simulator.
 
 ### Async JavaScript and the pointer
 
@@ -704,6 +810,9 @@ so the value was empty).
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
+- Since 2026-12-05 each click first runs the click script without
+  dispatching, to learn the link it lands on before the page acts on it,
+  then clicks ([Pop-ups and tab-unders](#pop-ups-and-tab-unders)).
 
 ### Tap to Click
 
