@@ -378,8 +378,7 @@ transport differs.
 | **Shared or public network** | the public copy on HTTPS | WebTransport to the TV, pinned to the TV's certificate | anyone on the network |
 
 Home is the default because Shared also trusts whoever hosts the public
-loader (the repository's owner and the host, GitHub if it is GitHub
-Pages), while at home the owner's own network is the party the owner
+loader (the repository's owner and the host), while at home the owner's own network is the party the owner
 trusts most. Home needs no internet and is faster. On a shared network
 (a hotel, a dormitory, an office) the user switches to Shared once and the
 TV remembers it.
@@ -397,12 +396,15 @@ in `Config/App.xcconfig` (`Info.plist` key `WBRemoteLoaderURL`), or the
 launch argument `-WBRemoteLoaderURL <address>` for a test copy. Without
 one the choice is dimmed and says why, and the code opens the TV's own
 page. `//` starts a comment in an xcconfig, so the value is written
-`https:/$()/<host>/<path>/`. Where the loader will be hosted is not
-decided yet (GitHub Pages of this repository is the likely place).
+`https:/$()/<host>/<path>/`. Shared stays off for now (owner,
+2026-12-05): no build names a public loader until the panel runs in a
+sandboxed frame and the loader is hosted as
+[`design/2026-12-05-public-loader-and-the-pin.md`](design/2026-12-05-public-loader-and-the-pin.md)
+plans.
 
 ## The loader
 
-One page, `loader.html`, about 20 KB: inline JavaScript compiled from
+One page, `loader.html`, about 64 KB (24 KB gzipped, 2026-12-05): inline JavaScript compiled from
 `Packages/BrowserCore/Loader/src/loader.ts` and an inline style, protocol
 v2. It draws the screens before the panel (connecting, Not paired with the
 typed code, the number to check, the refusals) in the panel's look, light
