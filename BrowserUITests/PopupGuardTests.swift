@@ -25,8 +25,8 @@ nonisolated final class PopupGuardTests: XCTestCase {
     /// is refused with the toast, and the link opens in the tab as it would.
     @MainActor
     func testAnAdWindowOnALinkIsRefusedAndTheLinkOpens() {
-        let app = press("ad")
-        XCTAssertTrue(app.staticTexts["Blocked a pop-up"].waitForExistence(timeout: 5), "no toast for the ad window")
+        press("ad")
+        XCTAssertTrue(sawBlockedToast, "no toast for the ad window")
         let landed = waitForLanded(["link"])
         XCTAssertEqual(landed, ["link"], "the link did not open, or the ad did: \(reports())")
     }
@@ -129,6 +129,9 @@ nonisolated final class PopupGuardTests: XCTestCase {
 
     // MARK: Helpers
 
+    /// Whether "Blocked a pop-up" showed while `press` pressed Select.
+    private var sawBlockedToast = false
+
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
@@ -163,10 +166,12 @@ nonisolated final class PopupGuardTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
         }
         Thread.sleep(forTimeInterval: 2)
+        sawBlockedToast = false
         guard select else { return app }
         for _ in 0..<3 where !(reports() ?? []).contains(where: { $0["kind"] == "clicked" }) {
             XCUIRemote.shared.press(.select)
-            Thread.sleep(forTimeInterval: 2)
+            // The toast shows for a moment: look for it while waiting for the click's report.
+            if app.staticTexts["Blocked a pop-up"].waitForExistence(timeout: 2) { sawBlockedToast = true }
         }
         XCTAssertTrue(
             (reports() ?? []).contains { $0["kind"] == "clicked" }, "Select never clicked the page: \(reports() ?? [])")
