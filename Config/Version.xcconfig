@@ -5,5 +5,5 @@
 // comment in an xcconfig, so the marker does not reach the value. Nothing bumps the build number:
 // build-info.json's commit tells builds apart.
 
-MARKETING_VERSION = 0.3.0 // x-release-please-version
+MARKETING_VERSION = 0.4.0 // x-release-please-version
 CURRENT_PROJECT_VERSION = 1
