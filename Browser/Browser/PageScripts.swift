@@ -964,8 +964,11 @@ enum PageScripts {
     ///
     /// The click itself is `PageFunctions.mouseClick`: the full pointer and mouse sequence at the
     /// point, `detail` set to 1, or 2 for the second click of a double click (which then also
-    /// sends `dblclick`). With `dispatch` false the script answers as usual but sends no events,
-    /// and the browser has WebKit click instead (Trusted Clicks, `TrustedClick` in BrowserCore).
+    /// sends `dblclick`). With `dispatch` false the script answers as usual but sends no events:
+    /// the browser runs it first to learn what the click lands on, then again to click, or has
+    /// WebKit click instead (Trusted Clicks, `TrustedClick` in BrowserCore). A click or toggle
+    /// answer carries the link it lands on (`link`, `doc`: `ClickedLink`), and, once the events
+    /// went out, whether the page cancelled the click (`cancelled`), for `PopupGuard`.
     static func click(x: Double, y: Double, detail: Int = 1, dispatch: Bool = true) -> String {
         """
         (function(x,y){
@@ -1087,7 +1090,7 @@ enum PageScripts {
     /// text prompt and its fill work only in the main frame and its same-origin frames, so a
     /// field in such a frame gets focus and the click, not the prompt. A frame inside it from yet
     /// another origin answers with a target of its own.
-    static func frameClick(_ target: FrameClickTarget, detail: Int = 1) -> String {
+    static func frameClick(_ target: FrameClickTarget, detail: Int = 1, dispatch: Bool = true) -> String {
         """
         (function(path,x,y,w){
           if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
@@ -1096,7 +1099,7 @@ enum PageScripts {
           x /= scale;
           y /= scale;
           var fields = false;
-        \(clickBody(detail: detail))
+        \(clickBody(detail: detail, dispatch: dispatch))
         })(\(JavaScript.stringLiteral(target.path)),\(target.x),\(target.y),\(target.width));
         """
     }
@@ -1168,9 +1171,18 @@ enum PageScripts {
               return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase(), origin: location.origin});
             }
           }
-          if (\(dispatch)) { try { (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)); } catch (err) {} }
-          if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
-          return JSON.stringify({kind:'click'});
+          // The link the click lands on, for the pop-up rule (`PopupGuard`): read here, in the
+          // browser's world, before the events go out, so the page neither sees the lookup nor
+          // gets to move the link first. Then whether the page cancelled the click.
+          var answer = {kind: field && field.tagName.toLowerCase() === 'input' ? 'toggle' : 'click'};
+          var link = null;
+          try { link = (\(PageFunctions.clickedLink))(e); } catch (err) {}
+          if (link) { answer.link = link.href; answer.doc = link.doc; }
+          if (\(dispatch)) {
+            answer.cancelled = false;
+            try { answer.cancelled = (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)) === true; } catch (err) {}
+          }
+          return JSON.stringify(answer);
         """
     }
 
