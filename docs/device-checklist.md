@@ -1112,11 +1112,67 @@ Things that got in the way:
   crash report. Afterwards the app was launched normally, with no flags,
   and opened the owner's profile with its tabs.
 
+TV check of item 83 (2026-12-05, same TV, tvOS 27.2.1, build `6702a985`,
+v0.2.0, which holds
+[`playlist-named-as-a-file`](bugs/2026-12-05-playlist-named-as-a-file.md)'s
+fix). The app was only relaunched, with `wb launch`, in Guest
+(`-WBProfile guest -WBTestPrivate YES -WBMediaAddressLog YES`): every page
+in a private tab, opened by deep link, nothing kept. The off run added
+`-settings.checkVideoStreams NO`, which overrides the setting for that
+launch and is never stored, so no setting of the owner's changed. Seeks
+came from the phone remote's media commands (`skip`, `seek`, `toggle`,
+which act on the native player) and the position from the state it
+publishes; no Siri Remote press was made. Presses through pyatv were
+refused by the agent's permission check, twice, the second time after the
+owner had allowed them, so the clickpad, scrubbing, the subtitle menu,
+Picture in Picture and the TV's Settings app were out of reach. The test
+server ran on the Mac's LAN address.
+
+First picture (`Native player: first picture after N ms`):
+
+| Video | Check Video Streams on (`loaded through the browser`) | Off (`loaded by AVFoundation`) |
+| --- | --- | --- |
+| Test page 1 (`/video`) | 3103 ms | not run |
+| 1p `kind=live` | 278 ms | not run |
+| 1p `kind=stream-subtitles` | 230 ms | not run |
+| 1x `/frame-rate` | 216 ms | not run |
+| The film site, source A (master named `.txt`) | 1324 ms | 1527 ms |
+| The film site, source B (master `.m3u8`, with an I-frame playlist) | 1710 ms, 869 ms on a later open | 1157 ms |
+| YouTube's 360p stream (a Blender short film's watch page) | 388 ms | 535 ms |
+| A public live stream (a news channel's HLS) | 1314 ms | 684 ms |
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 83a | Pass, in part | Page 1: seek 2 s, skip 10, skip -8, seek 20 moved the position to 2, 14.5, 8.8 and 20 s, and it played on; the picture showed. Page 1p `stream-subtitles`: seek 1, skip 10, and the picture's counter read 15; its English subtitle playlist was never requested, because no subtitle was chosen. Page 1p `live`: plays (the counter showed), but the phone's skips of -10, -3 and -2 s did nothing; the playlist's window is three segments; not followed up. Not run: the clickpad's edges, scrubbing, AVKit's subtitle menu and "First subtitle line", Picture in Picture (all need presses). |
+| 83b | Not run | Every player logged `match frame rate on, the TV's Match Content off`, `/frame-rate` included. Turning Match Content on needs the TV's Settings app, so no switch to 50 Hz was tried. |
+| 83c | Pass | `kind=files`: Can't Play This Video, and the log says `a playlist named 2 addresses the browser does not load (file)`, then `refused an address a playlist named`, NSURLErrorDomain -1002; the server saw no `?via=file-` request. `kind=data-key`: the same alert, `a playlist named 1 addresses the browser does not load (data)`, the key rewritten to `wbmedia-refused:`. |
+| 83d | Fail (source B, both ways) | Source A, YouTube and the live stream each played, skipped forward and back and played on, with the check on and off (A: +600, -300, seek 2400, then 2400 to 2407 in 7 s; YouTube: +120, -60, seek 500; live: -30, then the position moved 62 s in about a minute). The live stream played for nine minutes with the check on, its playlist and segments fetched every few seconds to the end, and 1.5 minutes with it off. Source B froze after a long seek with the check on (twice in three tries) and also with it off: [`film-source-stalls-after-seek`](bugs/2026-12-05-film-source-stalls-after-seek.md). With the check on, the loader's trace then showed AVFoundation asking for the same four I-frame byte-range segments about 55 times a second until the player closed. Nothing played only with the check off. |
+
+Things that got in the way:
+
+- That request loop filled both 128 KB diagnostics files in about 20 s
+  with `-WBMediaAddressLog`, so the lines before it were lost; copy the
+  whole `Diagnostics` folder (`wb.1.log` too) right after each step.
+  `scripts/device/log.sh` reads only `wb.log`.
+- The toolbar stayed up with focus on the address after the native player
+  closed, and `wb key menu` will not close it ("Menu on a page goes
+  back"), so the page could not be scrolled or clicked; opening the page
+  again by deep link gave a new private tab without it.
+- A phone-remote session held open for minutes stopped receiving the
+  state the TV publishes (its time froze while the stream played on), and
+  its later commands seemed to do nothing; a new session read the right
+  position. The phone sends keep-alives; the script did not.
+- The screenshots crop the bottom of the screen, where subtitles and
+  AVKit's transport bar are.
+- `crashes.sh` found no new crash report. Afterwards the app was launched
+  normally, with no flags, and opened the owner's profile and its tabs.
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
 restart, 67, the swipe-after-click rule in 68, and 69's five-minute
-default.
+default. From item 83: 83a's presses (clickpad, scrubbing, subtitle menu,
+Picture in Picture), 83b, and source B's stall.
 
 ## Not on this TV
 
