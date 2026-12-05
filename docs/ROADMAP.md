@@ -1188,6 +1188,17 @@ Dependabot's first pull request), Bun 1.4.5, swift-psl 1.1.209 and the
 ClearURLs rules. Released as v0.1.1 (`c54c340`) and installed on the TV the
 same day.
 
+Done on 2026-12-05: a stream whose playlist is not named `.m3u8` plays
+through the loader again
+([`playlist-named-as-a-file`](bugs/2026-12-05-playlist-named-as-a-file.md),
+v0.2.0, checked on the TV with the film site); Play Without Checking in the
+error alert, plain http in an https playlist upgraded to https as browsers
+do ([research](research/2026-12-05-mixed-content-in-streams.md)), and the
+progressive test's flake explained (v0.3.0); the cookie notice setting
+(Off, Reject, Reject or Dismiss); the install prompt for AI coding agents
+([`install-with-an-agent.md`](install-with-an-agent.md)); device
+checklist 81 and 82 passed on the TV, 83 in part.
+
 Open:
 
 - **uv 0.13.6 to 0.13.12** on 2026-12-08, when 0.13.12 passes the
@@ -1196,11 +1207,23 @@ Open:
   ([audit](audits/2026-12-04-adguard-extra-1.1.41.md)), mise 2026.11.14 in
   CI, the phone panel on lucide-react 1.82.0, the scripts' types. Held:
   PunycodeSwift stays on 3.0.0, because swift-psl pins it there
-  ([audit](audits/2026-12-04-punycodeswift-5.0.0.md)); the Python
-  packages of the TV scripts (pyatv and ten more, two of them major
-  versions) need a task with the TV.
-- **A flake to look at:**
-  [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
+  ([audit](audits/2026-12-04-punycodeswift-5.0.0.md)). The TV scripts'
+  Python packages followed on 2026-12-05
+  ([audit](audits/2026-12-05-tv-script-deps.md)): ten of eleven, with
+  srptools held below 2, which breaks pyatv's pairing.
+- **Flakes to look at:**
+  [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md),
+  [`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md).
+- **A film source stalls after a long seek**, with Check Video Streams on
+  and off, so not the loader
+  ([`film-source-stalls-after-seek`](bugs/2026-12-05-film-source-stalls-after-seek.md)).
+- **Device checklist 83's press steps** (clickpad seeks, scrubbing, the
+  subtitle menu, Picture in Picture, Match Content for 83b) and item 80
+  (sound after a profile switch) wait for the owner or for pyatv being
+  allowed to agents.
+- **The README's plain Xcode path** (its Steps, item 7) probably misses
+  registering a new Apple TV, as `build.sh --device` now does for the
+  distribution build.
 - **The old repository** is deleted once the owner grants the CLI the
   `delete_repo` scope.
 
