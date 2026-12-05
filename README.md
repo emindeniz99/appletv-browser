@@ -364,8 +364,8 @@ to anyone: three of its parts are GPL-3.0.
   type goes to the chosen search engine as you type, in private tabs too,
   without cookies. Turn them off in Settings > Search.
 - **Recent Searches stay on the TV.** The search screen shows a
-  profile's last five searches from normal tabs; Clear History or Clear
-  Recent Searches removes them. They are never kept from a private tab or
+  profile's last five searches from normal tabs; Remove History Items,
+  Clear History or Clear Recent Searches removes them. They are never kept from a private tab or
   Guest, and never go to iCloud.
 - **Private tabs and Guest keep nothing.** They use WebKit's in-memory
   store, and the diagnostics log never records a private tab's address.

@@ -1031,9 +1031,10 @@ that was left (2026-12-05), as five rows of at most 200 characters.
 
 - **Recent Searches.** A new list (2026-12-05), so no migration: a build
   without it never wrote the key, and an older build ignores the key. They
-  are the profile's, never a private tab's or Guest's. Clear History, Clear
-  History On Exit, Reset Everything and deleting the pages visited since a
-  moment take them with history; Clear Recent Searches on the search screen
+  are the profile's, never a private tab's or Guest's. Remove History Items
+  ages them out by when they were made; Clear History, Clear History On
+  Exit, Reset Everything and deleting the pages visited since a moment take
+  them with history; Clear Recent Searches on the search screen
   takes only them. They go in a backup's History section, never into
   iCloud ([`engine.md`](engine.md#the-search-screen)).
 
@@ -1173,8 +1174,10 @@ neighbours (`SettingID.historyLimit`).
   positions, subtitle delays and subtitle files from the phone whose `u`
   (when the row was last saved) is older, so Continue Watching and the Top
   Shelf (`onPositionsChange`) follow; their key names the page, so an old
-  one tells what was watched (owner, 2026-12-05). Every one of these rows
-  already carries `u`, so none needed a new field. The tab session and Tab
+  one tells what was watched (owner, 2026-12-05). Recent Searches made
+  before the limit (their `u`) go too, since a search says what the
+  profile looked for. Every one of these rows already carries `u`, so
+  none needed a new field. The tab session and Tab
   History are not touched.
   Manually removes nothing by age; the 5,000-page cap holds under every
   choice.

@@ -1402,7 +1402,8 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   beside a row of Favorites, and nothing older is kept, since it would
   never show. Safari's own count was not found in Apple's documentation.
   A private tab and Guest neither keep nor show them. They are cleared with
-  history ([`storage.md`](storage.md#the-churn-suite)).
+  history and follow Remove History Items
+  ([`storage.md`](storage.md#the-churn-suite)).
 - **While typing** (`SearchSuggestions.rows`, tested): the row Return acts
   on (Quick Website Search for an engine's keyword, else Go to for an address
   or a search of the default engine), the top hit (a bookmark or visited page

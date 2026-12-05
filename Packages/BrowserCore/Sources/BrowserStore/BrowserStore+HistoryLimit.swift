@@ -5,7 +5,8 @@
 //  Remove History Items (docs/storage.md, Remove History Items): the pages whose last visit is
 //  older than `historyLimit` leave history, hot and cold; Frequently Visited is counted again from
 //  what is left; video positions, subtitle delays and subtitle files from the phone last saved
-//  before the limit go too (each row's `u`), so Continue Watching and the Top Shelf follow.
+//  before the limit go too (each row's `u`), so Continue Watching and the Top Shelf follow, and
+//  so do Recent Searches made before it.
 //
 //  It runs when the app sets the limit (at launch, and at once when the setting changes) and
 //  before every hot or churn write: a visit's save, a merge, a restore. It reads cold only when
@@ -21,7 +22,18 @@ extension BrowserStore {
     public func applyHistoryLimit() {
         guard let cutoff = historyLimit.cutoff(now: clock()) else { return }
         pruneVideo(before: cutoff)
+        pruneSearches(before: cutoff)
         pruneHistory(before: cutoff)
+    }
+
+    /// Recent Searches made before `cutoff`: a search says what the profile looked for, as a page
+    /// says where it went, so it ages out with history.
+    private func pruneSearches(before cutoff: Int) {
+        let count = searches.count
+        searches.removeAll { $0.u < cutoff }
+        guard searches.count != count else { return }
+        changed(.searches)
+        schedule(after: 0)
     }
 
     /// Video positions, subtitle delays and subtitle files last saved before `cutoff`: each row's
