@@ -38,6 +38,17 @@ VIDEO_FILM = os.path.join(ASSETS, "test-film.mp4")
 HLS = os.path.join(ASSETS, "hls")
 # The test video as AES-128 encrypted HLS, with its key (make_hls_encrypted).
 HLS_ENCRYPTED = os.path.join(ASSETS, "hls-encrypted")
+# The test video as two HLS streams, its picture alone and its sound alone (make_hls_split), for a
+# master with separate audio playlists (/playlist-schemes?kind=named-txt).
+HLS_SPLIT = os.path.join(ASSETS, "hls-split")
+# /playlist-schemes?kind=named-<name>: the master's own name under each, and how the playlists it
+# lists are named (a function of the base name).
+NAMED_PLAYLISTS = {
+    "txt": ("master.txt?s=token&o=255", lambda base: f"{base}.txt"),
+    "none": ("master", lambda base: base),
+    "php": ("master.php?id=7", lambda base: f"{base}.php?id=7"),
+    "mp4": ("master.mp4", lambda base: f"{base}.mp4"),
+}
 # The ports this server listens on, set in main(): pages served over HTTPS name the HTTP one.
 HTTP_PORT = [0]
 HTTPS_PORT = [0]
@@ -5652,11 +5663,17 @@ def playlist_schemes(handler, query):
     # redirect-file (a variant address that answers 302 to a file:), mixed (open it over HTTPS:
     # a master listing an http variant on this host), stream-subtitles (an http variant and an http
     # subtitle playlist, both fine), live (a live playlist that grows), mp4 (a progressive file).
+    # named-txt, named-none, named-php, named-mp4: a film site's stream, whose playlists are not
+    # named .m3u8 (a master.txt with a token in its query, served with the HLS type), with two audio
+    # playlists beside the picture's and its segments on the other host under .jpg names: all must
+    # play (docs/bugs/2026-12-05-playlist-named-as-a-file.md).
     kind = query.get("kind", ["files"])[0]
     sources = {
         "disguised": "/schemes/master.mp4", "data-key": "/schemes/key.m3u8",
         "live": "/schemes/live/index.m3u8", "mp4": "/schemes/film.mp4",
     }
+    for name, (root, _) in NAMED_PLAYLISTS.items():
+        sources[f"named-{name}"] = f"/schemes/named/{name}/{root}"
     source = sources.get(kind, f"/schemes/master.m3u8?kind={quote(kind)}")
     secure = "document.cookie = 'secure=1; Secure; path=/';" if handler.server.server_port == HTTPS_PORT[0] else ""
     # The page reports its video's time every second (/test-state "playlist-schemes"), so a test
@@ -6740,6 +6757,8 @@ class Handler(BaseHTTPRequestHandler):
         hls_type = "application/vnd.apple.mpegurl"
         if url.path.startswith("/schemes/live/"):
             return self.send_live(name)
+        if url.path.startswith("/schemes/named/"):
+            return self.send_named(url.path, other)
         if name in ("master.m3u8", "master.mp4"):
             index = os.path.join(HLS, "index.m3u8")
             if not os.path.isfile(index):
@@ -6885,6 +6904,50 @@ class Handler(BaseHTTPRequestHandler):
         headers = [("Content-Disposition", disposition)] if disposition else []
         self.send(200, make_pdf(titles.get(path, ""), pages), kind, headers)
 
+    def send_named(self, path, other):
+        """/schemes/named/<name>/: the playlists of /playlist-schemes?kind=named-<name>, every one
+        served as application/vnd.apple.mpegurl under a name that is not .m3u8 (NAMED_PLAYLISTS),
+        and /schemes/named/seg/<a|v>_<n>.jpg: the segments, MPEG-TS bytes served as image/jpeg."""
+        parts = path.split("/")
+        if parts[3] == "seg":
+            match = re.fullmatch(r"(a|v)_(\d+)\.jpg", parts[-1])
+            file = match and os.path.join(HLS_SPLIT, f"{match.group(1)}{int(match.group(2)):03d}.ts")
+            if not file or not os.path.isfile(file):
+                return self.send(404, "No such segment; run the server once with ffmpeg on PATH.", "text/plain")
+            with open(file, "rb") as f:
+                return self.send(200, f.read(), "image/jpeg")
+        if parts[3] not in NAMED_PLAYLISTS or len(parts) != 5:
+            return self.send(404, "No such playlist.", "text/plain")
+        named = NAMED_PLAYLISTS[parts[3]][1]
+        base = parts[4].split(".")[0]
+        hls_type = "application/vnd.apple.mpegurl"
+        if base == "master":
+            text = (
+                "#EXTM3U\n#EXT-X-VERSION:3\n"
+                '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="group_closedual",NAME="Turkish",DEFAULT=YES,'
+                f'URI="{named("sublist_aud1")}"\n'
+                '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="group_closedual",NAME="Original Audio",DEFAULT=NO,'
+                f'URI="{named("sublist_aud2")}"\n'
+                '#EXT-X-STREAM-INF:BANDWIDTH=2508512,RESOLUTION=1280x720,CODECS="avc1.64001f,mp4a.40.2",'
+                f'AUDIO="group_closedual"\n{named("sublist_2")}\n'
+            )
+            return self.send(200, text, hls_type)
+        streams = {"sublist_2": "v", "sublist_aud1": "a", "sublist_aud2": "a"}
+        if base not in streams:
+            return self.send(404, "No such playlist.", "text/plain")
+        stream = streams[base]
+        try:
+            with open(os.path.join(HLS_SPLIT, f"{stream}.m3u8")) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return self.send(404, "No split HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+        # Absolute addresses on the other host, as the site's are on its CDN.
+        lines = [
+            f"http://{other}/schemes/named/seg/{stream}_{int(line[1:4])}.jpg" if line.endswith(".ts") else line
+            for line in lines
+        ]
+        return self.send(200, "\n".join(lines) + "\n", hls_type)
+
     def send_live(self, name):
         """A live HLS stream made of the test video's full segments played in a loop: a window of
         three segments that moves on by one every segment's length, with a discontinuity where the
@@ -7026,6 +7089,28 @@ def make_hls_encrypted():
         print(f"Rendered {HLS_ENCRYPTED}")
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"No encrypted HLS copy ({error}); /playlist-schemes?kind=data-key will not load.", file=sys.stderr)
+
+
+def make_hls_split():
+    """The test video as two HLS streams, picture alone (v.m3u8, v000.ts...) and sound alone
+    (a.m3u8, a000.ts...), for /playlist-schemes?kind=named-*."""
+    if os.path.exists(os.path.join(HLS_SPLIT, "a.m3u8")) or not os.path.exists(VIDEO):
+        return
+    os.makedirs(HLS_SPLIT, exist_ok=True)
+    try:
+        for stream, track in (("v", "0:v"), ("a", "0:a")):
+            subprocess.run(
+                [
+                    "ffmpeg", "-loglevel", "error", "-i", VIDEO, "-map", track, "-c", "copy", "-f", "hls",
+                    "-hls_time", "4", "-hls_playlist_type", "vod",
+                    "-hls_segment_filename", os.path.join(HLS_SPLIT, f"{stream}%03d.ts"),
+                    os.path.join(HLS_SPLIT, f"{stream}.m3u8"),
+                ],
+                check=True,
+            )
+        print(f"Rendered {HLS_SPLIT}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No split HLS copy ({error}); /playlist-schemes?kind=named-* will not load.", file=sys.stderr)
 
 
 def addresses(port):
@@ -7177,6 +7262,7 @@ def main():
     make_demo_film()
     make_hls()
     make_hls_encrypted()
+    make_hls_split()
     if args.now_playing_sim:
         watch_now_playing(args.now_playing_sim)
     https_port = args.port + 1 if args.https_port is None else args.https_port

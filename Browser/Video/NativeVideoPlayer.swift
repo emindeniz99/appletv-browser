@@ -56,9 +56,10 @@ final class NativeVideoPlayer: NSObject {
         /// tracks get theirs through `initialSubtitles`.
         var audioLanguage: String?
         var streamSubtitles: PlayerChoices.Subtitles?
-        /// Check Video Streams: every address the player loads goes through the browser
-        /// (`PlaybackLoader`). Off, AVFoundation loads the playlist's addresses itself.
-        var checksStreams = true
+        /// Check Video Streams: every address the player loads goes through the browser, by
+        /// this loader (`PlaybackLoader.prepare`, which has read the video's address already).
+        /// Nil, the setting off: AVFoundation loads the playlist's addresses itself.
+        var loader: PlaybackLoader?
         /// When the browser started on this video, for the time to its first picture in the log.
         var requestedAt = ContinuousClock.now
     }
@@ -186,12 +187,7 @@ final class NativeVideoPlayer: NSObject {
         if let mimeType = source.mimeType { options[AVURLAssetOverrideMIMETypeKey] = mimeType }
         // The asset keeps its options with the loader too: AVFoundation fetches a stream's
         // segments itself, after the loader's redirect, with them.
-        let rules =
-            source.checksStreams
-            ? PlaybackRequestRules(
-                headers: source.headers, cookies: source.cookies, userAgent: source.userAgent,
-                logsAddresses: TestMode.mediaAddressLog) : nil
-        let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, rules: rules)
+        let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, loader: source.loader)
         self.loader = loader
         let item = AVPlayerItem(asset: asset)
         let title = AVMutableMetadataItem()

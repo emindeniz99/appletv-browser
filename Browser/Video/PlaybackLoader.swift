@@ -81,20 +81,37 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         return URLSession(configuration: configuration, delegate: nil, delegateQueue: delivery)
     }
 
-    /// The asset for `url` with `options`: through a new loader when `rules` are given (the
-    /// setting on), else AVFoundation's own loading of `url`, as before the loader. The one place
-    /// the app makes an `AVURLAsset` (scripts/lint/player-assets.py).
+    /// A loader for the video at `url` that has already found out whether the address holds a
+    /// playlist or a file (`classify`). AVFoundation decides how to read the video's own address
+    /// before it asks the loader anything, from the address's extension or
+    /// `AVURLAssetOverrideMIMETypeKey` alone: a playlist under any other name (`.txt`, `.php`,
+    /// none, `.mp4`) is read as a file's bytes and fails (AVFoundationErrorDomain -11828 or
+    /// -11829), whatever type the loader answers with. So the loader reads the address first and
+    /// `makeAsset` tells AVFoundation what it found
+    /// (docs/bugs/2026-12-05-playlist-named-as-a-file.md).
+    nonisolated static func prepare(url: URL, rules: PlaybackRequestRules) async -> PlaybackLoader {
+        let loader = PlaybackLoader(rules: rules)
+        let root = Task { await loader.classify(url) }
+        loader.state.withLock { $0.root = root }
+        if case .playlist = await root.value { loader.state.withLock { $0.rootIsPlaylist = true } }
+        return loader
+    }
+
+    /// The asset for `url` with `options`: through `loader` (`prepare`, the setting on), else
+    /// AVFoundation's own loading of `url`, as before the loader. The one place the app makes an
+    /// `AVURLAsset` (scripts/lint/player-assets.py).
     nonisolated static func makeAsset(
-        url: URL, options: [String: Any], rules: PlaybackRequestRules?
+        url: URL, options: [String: Any], loader: PlaybackLoader?
     ) -> (AVURLAsset, PlaybackLoader?) {
-        guard let rules, let address = MediaLoaderAddress.loaderURL(for: url, kind: .root) else {
+        guard let loader, let address = MediaLoaderAddress.loaderURL(for: url, kind: .root) else {
             return (AVURLAsset(url: url, options: options), nil)
         }
-        // The type is the loader's to tell: an override would apply to the loader's address.
+        // The type is the loader's to tell: a playlist's when its first bytes or its type said so,
+        // else none, and AVFoundation goes by the extension.
         var options = options
-        options[AVURLAssetOverrideMIMETypeKey] = nil
+        options[AVURLAssetOverrideMIMETypeKey] =
+            loader.state.withLock(\.rootIsPlaylist) ? PlaylistSniff.hlsMIMEType : nil
         let asset = AVURLAsset(url: address, options: options)
-        let loader = PlaybackLoader(rules: rules)
         asset.resourceLoader.setDelegate(loader, queue: queue)
         return (asset, loader)
     }
@@ -105,8 +122,10 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     private struct State {
         /// How to stop the work answering each loading request.
         var cancels: [ObjectIdentifier: @Sendable () -> Void] = [:]
-        /// The video's own address: a playlist or a file, found out once.
+        /// The video's own address: a playlist or a file, found out once, in `prepare`.
         var root: Task<Root, Never>?
+        /// `root` found a playlist: AVFoundation is told so (`makeAsset`).
+        var rootIsPlaylist = false
         /// Log lines already written by this loader: a live playlist is read every few seconds.
         var logged: Set<String> = []
         var isClosed = false
@@ -336,7 +355,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
 
     /// Whether the video's address holds a playlist: by its extension, else by its first bytes
     /// and their type, as `PlaylistSniff` reads them. A server that names an `.mp4` but answers a
-    /// playlist is read as a playlist, rewritten (AVFoundation would read it as one too).
+    /// playlist is read as a playlist, rewritten, and AVFoundation is told it is one (`prepare`).
     private func classify(_ url: URL) async -> Root {
         if ["m3u8", "m3u"].contains(url.pathExtension.lowercased()) { return .playlist }
         let prefix = PlaylistSniff.prefixLength
