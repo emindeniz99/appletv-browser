@@ -1044,6 +1044,15 @@ the browser's own scripts leave among the page's scripts can say more:
   their source, and an error thrown through one names a `user-script:`
   frame in its stack. They are the same for every user and launch, so they
   link no visits, but any page that looks can tell it runs in this browser.
+- **Nothing of the error status check, since it came on 2026-12-05.** A
+  main-frame answer with a status of 400 or more is looked at once or twice
+  after its load, to see whether it shows anything
+  ([`engine.md`](engine.md#the-error-screen)). The look runs in WebKit's
+  default client world: it reads the page's text, boxes and computed styles
+  and changes nothing, and none of its names reach the page's world. A page
+  that measures its own timing could see one style and layout pass it did
+  not ask for; nothing else tells it the look ran. The diagnostics log gets
+  the status and the address, and only "(private tab)" for a private tab.
 - Add-ons a page can see: [Userscripts and extensions](#userscripts-and-extensions).
 
 `/browser-names` ([`test-pages.md`](test-pages.md), row 12h),
