@@ -1075,6 +1075,38 @@ Things that got in the way, for the next run on the TV:
   partway through (loopback still worked, connections piled up in
   CLOSE_WAIT); restarting it fixed it. Cause not found.
 
+TV checks of the 2026-12-04 items (2026-12-05, same TV, tvOS 27.2.1). The
+build on the TV was left as it was: `e1e80cf1` (main, with a logging flag
+added on a fix branch), which holds the three fixes these items check. The
+app was only relaunched, with `wb launch`. Every page opened in Guest
+(`-WBProfile guest`, pages in private tabs, nothing kept), and the test
+rule, the site CSS, My Filters and the site with blocking off came in as
+launch arguments, so no setting or tab of the owner's changed. The test
+server ran on the Mac with the fix of
+[`test-server-other-name-on-lan`](bugs/2026-12-05-test-server-other-name-on-lan.md)
+(`c098eb16`); before it, neither item could reach a second site.
+
+| # | Result | What was seen |
+| --- | --- | --- |
+| 81 | Pass | Test page 36 steered, launched with `-WBTestAdvancedRules '<mac-lan-ip>#$#.wb-promo { display: none !important; }'`. Control, without `&leave=1`: `promo-hidden`, the log's `Advanced rule guard: asked about 1 rule on this site`, and the TV asked "A block list rule may be breaking <mac-lan-ip>." (answered Keep Blocking, in Guest). With `&leave=1`, twice: `promo-hidden`, then `Advanced rule guard: a report from a page that is not the one on screen, dropped`; the tab showed the `.local` name loading, `slow-arrived` came 8 s later, and `wb ui` read no alert every 2 s for 30 s from the launch. With the server's old name, whose load never answered, no question came in 30 s either. Test page 12k with the colour sheet and the `url()` sheet stored for the LAN address (`-addOns.siteRules`): `color=rgb(1, 2, 3)`, `image=none`, and the server log has `/site-css` and its report but no `/site-css/seen`. |
+| 82 | Pass | No `WebKit bridge` line in the diagnostics log, over the 14 launches it holds; the check logs only what is missing, so `_setContentRuleListsEnabled:exceptions:` and `_committedURL` are there. Test page 12l in Guest by the Mac's LAN address, with My Filters blocking `/pending-blocking/target` and blocking off for the Mac's `.local` name (`-blocking.myFilters`, `-blocking.offSites`, as `PageIsolationTests` passes them). `?wait=0`, the LAN address to the `.local` name, twice: no `a`, `a-fetch` or `a-frame`; `b-first` and `b-late` got through. `&start=other`, the `.local` name to the LAN address: `a`, `a-fetch` and `a-frame` got through; no `b-first` or `b-late`. |
+
+Things that got in the way:
+
+- The test server's other name (the bug above): 36's `&leave=1` load never
+  left the TV, and 12l's `&start=other` stayed on one site.
+- A blocking-off list given as a launch argument must be lowercase. The
+  list keeps its hosts as decoded, while a page's site is lowercased, so
+  `{"hosts":["Example-Mac.local"]}` matched nothing and the `.local` page
+  was blocked too. The app itself always stores them lowercased; write
+  `scutil --get LocalHostName | tr A-Z a-z`.
+- The first `wb launch` came up without agent access ("The TV refused the
+  connection"), and once later; launching again worked.
+- Each `--terminate-existing` relaunch logs "Previous run ended
+  unexpectedly while in front": that is the kill. `crashes.sh` found no new
+  crash report. Afterwards the app was launched normally, with no flags,
+  and opened the owner's profile with its tabs.
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a

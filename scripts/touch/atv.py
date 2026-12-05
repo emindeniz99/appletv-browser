@@ -1,6 +1,11 @@
 # /// script
-# requires-python = ">=3.14,<3.15"   # miniaudio 1.71 has no wheel for 3.15
-# dependencies = ["pyatv==0.18.0"]
+# requires-python = ">=3.14,<3.15"   # 3.15 unchecked: miniaudio 1.71 had no wheel for it
+# dependencies = [
+#   "pyatv==0.18.0",
+#   # pyatv 0.18.0 passes the private key to SRPClientSession positionally (auth/hap_srp.py,
+#   # step1); srptools 2.0.0 made it keyword-only, so pairing raises TypeError (pyatv #2934).
+#   "srptools<2",
+# ]
 #
 # [tool.uv]
 # exclude-newer = "7 days"

@@ -32,7 +32,7 @@ description = "The build to iterate with: Debug for one simulator, through the c
 run = "scripts/sim/build.sh"
 
 [tasks."build:distribution"]
-description = "The build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then the binary check: mise run build:distribution [-- --unsigned] (scripts/distribution/build.sh)"
+description = "The build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then the binary check: mise run build:distribution [-- --unsigned | --device <apple-tv-udid>] (scripts/distribution/build.sh)"
 run = "scripts/distribution/build.sh"
 
 [tasks."lint:distribution"]
@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -163,6 +163,10 @@ run = "python -I scripts/l10n/apple_terms.py"
 [tasks."lint:docs"]
 description = "Bugs and roadmap items as one file each: names, status lines, fix commits, and every path to them (scripts/docs/entries.py)"
 run = "python -I scripts/docs/entries.py lint"
+
+[tasks."lint:doc-refs"]
+description = "Every mise task, repository path and linked heading the README, AGENTS.md, CONTRIBUTING.md and docs/install-with-an-agent.md name exists (scripts/lint/doc-refs.py)"
+run = "python -I scripts/lint/doc-refs.py"
 
 [tasks.bugs]
 description = "List the bugs in docs/bugs, newest first (-- --open for the open ones)"
@@ -279,6 +283,10 @@ run = "python -I scripts/inspect/web-inspector.py"
 [tasks.owner-hold]
 description = "The owner's hold on the Apple TV: start, stop, or claim it when the owner is away (docs/testing.md)"
 run = "uv run --locked --script scripts/device/owner-hold.py"
+
+[tasks."atv:deps-check"]
+description = "Offline checks of the pyatv stack under atv.py and owner-hold.py (imports, protobuf messages, SRP pairing math), after a change to their lock: no TV, no network"
+run = "uv run --locked --script scripts/touch/atv_deps_check.py"
 
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
