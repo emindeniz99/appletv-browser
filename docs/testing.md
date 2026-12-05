@@ -45,6 +45,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under the `remote-e2e` lock |
 | `mise run e2e:quick -- --sim <udid>` | the core paths of both phone remote suites, about a minute ([Two tiers](#two-tiers-and-how-long-the-checks-take)) |
 | `mise run atv -- …` | the pyatv helper, through uv |
+| `mise run atv:deps-check` | after a change to `atv.py.lock`: loads the pyatv stack, round-trips every MRP message pyatv builds and runs pair-setup's SRP between pyatv's client and its fake device; no TV, no network |
 | `mise run menu-flash -- <sim-udid>` | records the toolbar while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
 | `mise run test:scripts` | the scripts' own tests: the owner-hold rule, `atv.py`'s sleep and wake steps, the String Catalog merge driver, the translations tool, the docs lint and the converter update against hostile tags (unittest, pinned Python), and the reference rule reader, the remote's language match, the panel's count forms, the Bun pin guard and the PDF reader's sums and Find on Page (`bun test`) |
@@ -120,8 +121,14 @@ Bun comes first on `PATH` (the non-interactive shell above).
 **Python.** `scripts/touch/atv.py` declares pyatv in a PEP 723 header with
 `exclude-newer = "7 days"`, and `scripts/touch/atv.py.lock` holds its 31
 packages with hashes; `mise run atv` runs it with `--locked`, so a stale
-lock fails. `scripts/device/owner-hold.py` declares the same header, and
-its lock is a link to `atv.py.lock`, so both run the same audited packages.
+lock fails. `scripts/device/owner-hold.py` and
+`scripts/touch/atv_deps_check.py` declare the same header, and their locks
+are links to `atv.py.lock`, so all three run the same audited packages.
+The header also caps srptools below 2: pyatv 0.18.0's pairing breaks on
+2.0.0 ([audit](audits/2026-12-05-tv-script-deps.md)). After updating the
+lock (`uv lock --script scripts/touch/atv.py --upgrade`), run
+`mise run atv:deps-check`, then a pairing-free swipe, click and
+`owner-hold` claim on the TV.
 `UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
 Python mise installed. The other scripts use the standard library only:
 
@@ -2293,13 +2300,13 @@ What to know before using it (audit of 2026-11-07, pyatv 0.18.0):
 
 - The source on PyPI matches the GitHub tag. It sends nothing anywhere but
   the TV, and nothing on the Companion path listens on a port.
-- The lock pins 31 packages with hashes, wheels only (`no-build`). It holds
-  the audited versions, except zeroconf 0.153.0 and typing-inspection
-  0.4.4, one release below the audit's: 0.154.0 and 0.4.5 came out within
-  the seven-day window (2026-11-06 and 2026-11-04), and OSV lists no
-  advisory for the older two. Several are compiled wheels (cryptography,
-  protobuf, miniaudio and others); miniaudio 1.71 has none for Python 3.15,
-  so the script needs 3.14 (`requires-python`).
+- The lock pins 31 packages with hashes, wheels only (`no-build`). Since
+  2026-12-05 it holds protobuf 7.36.2 and srptools 1.0.1, capped below 2
+  ([audit](audits/2026-12-05-tv-script-deps.md)); OSV lists no
+  advisory for any locked version. Several are compiled wheels
+  (cryptography, protobuf, miniaudio and others). The script needs 3.14
+  (`requires-python`): miniaudio 1.71 had no 3.15 wheel; 1.73 has one, but
+  the rest of the lock was not checked on 3.15.
 - The pairing file holds the long-term private key in plain text. It
   defaults to `~/.config/wb-browser/pyatv.conf` (`WB_ATV_CREDS` moves it);
   keep it out of every repo. Unpair under the TV's Settings > Remotes and
