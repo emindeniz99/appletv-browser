@@ -1331,8 +1331,10 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   loader no longer pins it, the first published loader can retire itself,
   and it is hosted on Cloudflare Workers, one folder per release:
   [`design/2026-12-05-public-loader-and-the-pin.md`](design/2026-12-05-public-loader-and-the-pin.md).
-  Home mode's own gap, two same-named TVs sharing one page, is open in
-  [`bugs/2026-12-05-same-name-tvs-share-a-page.md`](bugs/2026-12-05-same-name-tvs-share-a-page.md).
+  Two same-named TVs sharing one page is fixed for Home (each TV draws its
+  own port); Shared's form of it, records matched by host alone, must be
+  fixed before Shared is turned on
+  ([`bugs/2026-12-05-same-name-tvs-share-a-page.md`](bugs/2026-12-05-same-name-tvs-share-a-page.md)).
 
 ### Candidates from the comparison (2026-11-08)
 

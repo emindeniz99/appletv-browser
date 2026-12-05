@@ -451,7 +451,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     *Result:* four rows of at most eight, no sideways scrolling; Home then
     `key:down` moves focus off the search field (to Continue Watching when
     it shows, else a favourite); Phone Remote showed its QR code
-    (`http://<tv-ip>:47801`) and Turn Off closed the port.
+    (`http://<tv-ip>:<port>`) and Turn Off closed the port.
 34. **Siri.** Hold the Siri button and say each phrase; the app should open
     with the page. In English: "Open YouTube in Web Browser", "Search in
     Web Browser" (Siri asks what to search for), "Search for cats in Web
@@ -942,6 +942,18 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
        off is a bug in the loader: note the site's kind, not its name, and
        the log's `Native player` lines.
     Turn Check Video Streams back on afterwards.
+84. **The TV's own port** ([`remote.md`](remote.md#when-the-server-runs),
+    docs/bugs/2026-12-05-same-name-tvs-share-a-page.md; about ten
+    minutes). Install the build over one that listened on 47801, with at
+    least one phone paired, and open the Phone Remote screen. The address
+    under the code shows a port from 20000 to 44999, Settings > Phone
+    Remote lists no phone, and the log reads "Phones paired on the old
+    shared port forgotten". The phone's old page at :47801 no longer
+    answers; scanning the new code pairs it. Relaunch the app: the same
+    port, the phone still paired. `wb -- launch --device` still finds the
+    app on 47801, and the next normal launch is back on the TV's port with
+    the phone still paired. Add the Open on TV Shortcut again and send a
+    link with it.
 
 ## Results
 

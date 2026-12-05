@@ -36,16 +36,46 @@ Only while Settings > Phone Remote is on (Pair a Phone there turns it on,
 and so does Turn On on the Phone Remote screen) **and** the app is in front. It stops when the app goes to the
 background and starts again when it comes back. It is off by default.
 
-It listens on TCP port 47801, or 47802 or 47803 when that is taken, on
-every interface, over plain HTTP: a page on a LAN address cannot get a
-certificate a phone trusts, which is why the traffic is encrypted inside
-the WebSocket instead (below). When the build names a public loader (This
-Network, below), it also listens on UDP port 47801 (or 47802, 47803) for
-QUIC, with the TV's own certificate. A test launch can move all of them:
-`-WBRemotePortBase <n>` (or the same key in a simulator's global defaults)
-makes the range n to n + 2, over TCP and UDP (`RemotePorts`), so each
-simulator has its own ([`testing.md`](testing.md#the-simulator-pool)).
-Without it the TV keeps 47801.
+It listens on the TV's own TCP port, or on the next one or the one after
+when that is taken, on every interface, over plain HTTP: a page on a LAN
+address cannot get a certificate a phone trusts, which is why the traffic
+is encrypted inside the WebSocket instead (below). When the build names a
+public loader (This Network, below), it also listens on the same UDP
+ports for QUIC, with the TV's own certificate.
+
+**The TV's port.** At the server's first start each TV draws a base from
+20000 to 44997 and keeps it in the Keychain beside the paired phones'
+credentials (`RemotePorts.choose`, `PairingKeychain` in
+`PhoneRemote.swift`). It listens on the base, the base + 1 or the base +
+2, the first one free, over TCP and UDP. A phone keeps its credential in
+the page's origin (scheme, host and port), so two TVs with the same
+`.local` name or the same private address in different homes give the
+phone two origins
+([`2026-12-05-same-name-tvs-share-a-page.md`](bugs/2026-12-05-same-name-tvs-share-a-page.md)).
+The range sits:
+
+- below 49152 to 65535, where Darwin picks the source ports of outgoing
+  connections. A busy outgoing socket must not push the TV off its port:
+  a new port is a new origin, and every phone pairs again.
+- above the Apple TV's own service ports (3689, 5000, 7000, 7100) and
+  every port the Fetch standard blocks (the highest is 10080).
+- clear of 47801 to 47803, which every TV used before, and of the test
+  ranges (the pool's from 47811, and 48000 to 48992).
+
+Earlier builds listened on 47801 on every TV. A TV updated from one has
+paired phones and no base, so it forgets every phone once and then stores
+its base. Those phones keep their credentials in the shared 47801 origin,
+where a TV with the same name can still read them, and they must scan
+again anyway, because the new port is a new origin with empty storage.
+The Open on TV Shortcut holds the TV's address with its port, so you add
+it again too.
+
+A test launch moves the ports: `-WBRemotePortBase <n>` (or the same key
+in a simulator's global defaults) makes the range n to n + 2, over TCP
+and UDP, so each simulator has its own
+([`testing.md`](testing.md#the-simulator-pool)). A launch with
+`-WBPhoneRemoteSecret` and no base listens on 47801 to 47803, where the
+scripts look. Neither kind reads, stores or forgets a base.
 
 ## Pairing
 
@@ -358,8 +388,8 @@ code uses it. How the app learns the name (`LocalAddresses`,
 On the simulator both give the Mac's name. On the TV they can differ from
 the name Bonjour advertises (the device name with spaces and punctuation
 turned into hyphens, or a `-2` suffix after a clash); that was not measured
-here, and the TV is the check: the panel shows the host under the code, and
-`curl http://<tv-name>.local:47801/` must answer 200. When no candidate
+here, and the TV is the check: the panel shows the host and port under the
+code, and `curl http://<tv-name>.local:<port>/` must answer 200. When no candidate
 resolves, the code keeps the IP address.
 
 Idea, not built: remember the last address and
@@ -374,7 +404,7 @@ transport differs.
 
 | Choice | The code opens | Transport | Safe against |
 | --- | --- | --- | --- |
-| **Home (private network)**, the default | the TV's own copy, `http://<tv>:47801/` | the TV's WebSocket, sealed with the pairing key | eavesdroppers; not someone who can change traffic on the network (Accepted for a home LAN, below) |
+| **Home (private network)**, the default | the TV's own copy, `http://<tv>:<port>/` | the TV's WebSocket, sealed with the pairing key | eavesdroppers; not someone who can change traffic on the network (Accepted for a home LAN, below) |
 | **Shared or public network** | the public copy on HTTPS | WebTransport to the TV, pinned to the TV's certificate | anyone on the network |
 
 Home is the default because Shared also trusts whoever hosts the public
@@ -1741,7 +1771,7 @@ so the sheet says to use Send to Phone in the TV's Share menu instead.
 
 What works where, by the page the panel runs in:
 
-| | The TV's own page (Home, `http://<tv>:47801`) | The public loader (Shared, HTTPS) |
+| | The TV's own page (Home, `http://<tv>:<port>`) | The public loader (Shared, HTTPS) |
 | --- | --- | --- |
 | Open on This Phone | a link to a new tab | the same |
 | Copy | `navigator.clipboard` is missing (not a secure context): a selected field and `execCommand('copy')`, which iOS Safari runs within a tap; where that fails, the address shows selected for the phone's own Copy | `navigator.clipboard.writeText` |
@@ -2226,13 +2256,24 @@ Accepted for a home LAN (the Home choice), with what limits them:
   revokes the credential, which ends access learned this way. Shared
   closes this gap.
 - **The TV's address moving to another device.** The loader keeps the
-  secret in `localStorage` for its origin, `http://<tv-name>.local:47801`
-  (or `http://<tv-ip>:47801` while no name is known, or the port it was
-  served on). A name follows the TV; an IP address does not. If the router later gives that address to
+  secret in `localStorage` for its origin, `http://<tv-name>.local:<port>`
+  (or `http://<tv-ip>:<port>` while no name is known), where the port is
+  the one the TV served the page on. A name follows the TV; an IP address
+  does not. If the router later gives that address to
   another device that serves a page on the same port, a phone that opens
   the bookmarked or remembered panel address runs that device's page in
   the same origin, and the page can read the stored credential. Removing
   that phone on the TV recovers: the credential then opens nothing.
+- **A TV with the same name or address in another home.** Each TV's own
+  port (When the server runs) makes it another origin on the phone. Two
+  such TVs still share one if they also drew the same base, about 1 in
+  25000. A changed build that copies the home TV's name or address on
+  purpose could listen on every port of the range and frame each until
+  it lands on the home TV's origin, about 25000 tries; the credential it
+  reads then works only from the owner's own network. Shared keeps every
+  TV in one origin, so its form of this
+  ([`2026-12-05-same-name-tvs-share-a-page.md`](bugs/2026-12-05-same-name-tvs-share-a-page.md))
+  stays open until Shared's records match host and port, or a TV id.
 
 ## Local network access
 

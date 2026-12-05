@@ -55,7 +55,7 @@ Shortcuts app itself was not run.
 ```
 
 - `<remote page>` is the page the Shortcut was added from, exactly as the
-  loader shows it after clearing its fragment: `http://<tv>.local:47801/`
+  loader shows it after clearing its fragment: `http://<tv>.local:<port>/`
   in Home, the public loader's address in Shared.
 - `k` is the key this browser's copy of the page made when the Shortcut
   was added (43 characters, base64url of 32 random bytes). The Shortcut
@@ -379,7 +379,7 @@ No; one Shortcut per page, and the right page is the one the phone is
 paired on. Checked against [`remote.md`](../remote.md):
 
 - Pairings and keys live per origin. A phone paired from the Home page has
-  them in `http://<tv>.local:47801`'s storage; one paired from the public
+  them in `http://<tv>.local:<port>`'s storage; one paired from the public
   page has them in the public origin's. Neither page can read the other's.
 - The public page works with the TV in either mode once the phone has
   paired there: the TV runs the secure transport whenever the build names
@@ -399,8 +399,11 @@ other page) and adding the Shortcut again from there.
 The `.local` name keeps the Home address stable when the router changes
 the TV's address. When the TV has no name that resolves, the code and the
 Shortcut hold the IP address, and a new address means adding the Shortcut
-again. If the TV moves to port 47802 or 47803 because 47801 is taken, the
-same applies.
+again. If the TV moves to the next port of its range because its own is
+taken, the same applies. Builds before the TV drew its own port served
+the page on 47801, so a Shortcut added then holds that address: after the
+update, scan the new code and add the Shortcut again
+([`remote.md`](../remote.md#when-the-server-runs)).
 
 ## Threat model
 
