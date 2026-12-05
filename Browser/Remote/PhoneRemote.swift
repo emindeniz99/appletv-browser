@@ -198,6 +198,7 @@ final class PhoneRemote {
         }
         agentAccess = testPairing != nil && TestMode.agentAccess
         screen.onChange = { [weak self] in self?.schedulePublish() }
+        screen.isTVOnlyQuestionUp = { [weak self] in self?.isAsking ?? false }
     }
 
     /// The test phone's credential from a valid `-WBPhoneRemoteSecret` (`TestMode`), or nil.
@@ -634,7 +635,9 @@ final class PhoneRemote {
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
     /// The TV asks a question only the Siri Remote answers: these, and `TVQuestions`' (its own
-    /// questions and the install sheets).
+    /// questions and the install sheets). Meanwhile the phones' commands answer `busy` and their
+    /// screen list has no control (`PhoneScreen.isTVOnlyQuestionUp`); every view with `tvOnly.`
+    /// identifiers is on screen through one of these (`scripts/lint/tv-only.py`).
     private var isAsking: Bool {
         !approvalQuestions.isEmpty || sharePrompt != nil || TVQuestions.shared.isAskingTVOnly
     }

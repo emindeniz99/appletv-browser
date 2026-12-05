@@ -22,7 +22,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import type { Message } from './channel.mts';
+import { recordScreens, type Message } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 import { click as panelClick, typeInto as panelType } from './e2e-panel.mts';
 
@@ -176,10 +176,13 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
   const sheetGone = () => agent({ t: 'ui' }, (text) => !text.includes('[tvOnly.installSheet.'));
   /** What a paired phone can do about the TV's sheet: list its buttons, press them (`ctl`, Select,
    *  agent access). Every one must fail while the sheet stays up. The phone reads nothing else
-   *  meanwhile: every command but agent access answers `busy`. */
-  const phoneCannotAnswer = async () => {
-    const listed = (watcher.state?.screen?.sections ?? []).flatMap((s) => s.controls)
-      .some((c) => ['Install', 'Save Changes', 'Cancel'].includes(c.l));
+   *  meanwhile: every command but agent access answers `busy`. No list the TV sent since the phone
+   *  asked for the sheet (`asked`) names the sheet's buttons, and none sent since agent access saw
+   *  it up names any control: each list sent counts, not only the last, since the one that named
+   *  Install was there for a moment (docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md). */
+  const phoneCannotAnswer = async (asked: number) => {
+    const up = await agent({ t: 'ui' }, (text) => text.includes('[tvOnly.installSheet.install]'));
+    const upAt = Date.now();
     const busy = watcher.next((m: Message) => m.t === 'notice' && m.code === 'busy', 3000);
     watcher.send({ t: 'btn', b: 'select' });
     const refusedSelect = !!(await busy);
@@ -188,9 +191,15 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     const answer = await pressed;
     const refusedPress = typeof answer?.error === 'string' && !answer.result;
     const stillOpen = await agent({ t: 'ui' }, (text) => text.includes('[tvOnly.installSheet.install]'));
-    return { ok: !listed && refusedSelect && refusedPress && stillOpen,
-      detail: `listed ${listed}, Select refused ${refusedSelect}, agent press refused ${refusedPress}, sheet up ${stillOpen}` };
+    const named = screens.withControlsSince(asked).filter((screen) => screen.labels.some((label) => sheetLabels.includes(label)));
+    const meanwhile = screens.withControlsSince(upAt);
+    const listed = named.length > 0 || meanwhile.length > 0;
+    const lists = [...new Set([...named, ...meanwhile])].map((screen) => screen.labels.slice(0, 5).join('/'));
+    return { ok: up && !listed && refusedSelect && refusedPress && stillOpen,
+      detail: `listed ${listed}${listed ? ` (${lists.join('; ')})` : ''}, Select refused ${refusedSelect}, `
+        + `agent press refused ${refusedPress}, sheet up ${stillOpen}` };
   };
+  const sheetLabels = ['Install', 'Save Changes', 'Cancel'];
   const toRoot = async () => {
     if (await page.run("return !!$live('#librarySheetBack') && !$live('#libraryRoot');")) {
       await click('#librarySheetBack');
@@ -209,6 +218,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     await until(list, (l) => !ours(l) && !l.sites.some((entry) => entry.site === 'localhost'));
   };
 
+  const screens = recordScreens(watcher);
   try {
     await clean();
     await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
@@ -226,10 +236,11 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     // Install from a pasted address: the TV shows its sheet and the panel says the TV waits. Only
     // the TV's remote answers it.
     await typeInto('#addOnAddress', `${origin}/addons/phone.user.js`);
+    const installAsked = Date.now();
     await click('#addOnInstall');
     const waiting = await page.until("$live('#addOnStatus[data-phase=open]')", 10000);
     const shown = await agent({ t: 'ui' }, (text) => text.includes('[tvOnly.installSheet.install]'));
-    const guard = await phoneCannotAnswer();
+    const guard = await phoneCannotAnswer(installAsked);
     check('Install from an address opens the TV\'s install sheet, and the panel says the TV waits',
       waiting !== null && shown);
     check('a paired phone neither lists the sheet\'s buttons nor presses them: Select answers busy, agent access is refused',
@@ -269,9 +280,10 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     const code = String(await page.run("return $live('#addOnCode').value;"));
     const lines = await page.run("return $live('#addOnLines').textContent;");
     await typeInto('#addOnCode', code.replace("var wbPhoneMark = 'v1'", "var wbPhoneMark = 'v2'"));
+    const editAsked = Date.now();
     await click('#addOnSave');
     const editAsks = await page.until("$live('#addOnStatus[data-phase=open]')", 10000);
-    const editGuard = await phoneCannotAnswer();
+    const editGuard = await phoneCannotAnswer(editAsked);
     check('Edit Code loads the code with its line count; Save of a code-only edit opens the TV\'s sheet, which the phone cannot answer',
       editAsks !== null && editGuard.ok && /\d/.test(String(lines)), `${lines}; ${editGuard.detail}`);
     const pressedSave = await remote('tvOnly.installSheet.install', false);
@@ -361,6 +373,7 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
     check('Delete, after its question, removes the script from the TV; the site\'s CSS is gone too',
       !ours(deleted) && !noCSS.sites.some((s) => s.site === 'localhost'));
   } finally {
+    screens.stop();
     await clean().catch(() => {});
     await page.run("$live('#librarySheet')?.closest('[role=dialog]')?.querySelector('.sheet-head button[aria-label]:last-child')?.click(); return true;")
       .catch(() => {});

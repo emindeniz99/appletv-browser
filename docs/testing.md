@@ -2800,3 +2800,26 @@ the wrong certificate hash keeps a fixed 8 s: WebKit leaves that
 handshake pending, with no failure to wait for. The reopened page of check
 1 leaves one session the TV ends 10 s later ("no token in time"), so that
 check runs after check 5, where the line cannot fall inside its 8 s.
+
+### One group alone
+
+To repeat one of `e2e-secure`'s checks, for a flaky one or a change it
+covers, run only its group:
+
+```bash
+mise run e2e-secure -- --sim <sim-udid> --only "profiles on the phone"
+```
+
+`--only` takes words of a group's name, in any case: the groups run over
+the secure transport after the pairing (`profiles on the phone`,
+`managing profiles`, `bookmarks`, `the address from the phone`,
+`site CSS that loads an address`, `the Library`, `Settings on the phone`,
+`Add-ons on the phone`, `My Filters on the phone`,
+`subtitles from the phone`, `Send to Phone and Diagnostics`, `Open on TV`).
+The launch and the pairing's checks still run, since every group needs
+them; every group whose name lacks the words, and everything after the
+groups (the refusals, the TV's own copy, the typed code, backup and
+restore, the PIN lock, offline), is skipped. A run whose words match no
+group fails. With `--quick` it picks among the quick tier's groups only.
+A run of the profiles group alone took 21 s on 2026-12-05, 6 s of it the
+group itself.

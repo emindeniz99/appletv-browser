@@ -1,0 +1,9 @@
+# Lone `tvOnly.` controls on screens the phones may list, kept on purpose; checked by
+# scripts/lint/tv-only.py: path | identifier. Each entry covers one occurrence; the comment above it
+# says why. Every other `tvOnly.` identifier is in a question the phone remote knows is up, and
+# while it is up the phones get no control at all.
+
+# "Run Among the Page's Scripts" on an installed userscript's page in Settings: one switch the
+# phone may not flip (it lets the script into the page's world), on a page whose other rows a phone
+# may list and press. The prefix keeps it off the list and agent access away from it.
+Browser/UI/UserscriptsView.swift | tvOnly.userscript.pageWorld
