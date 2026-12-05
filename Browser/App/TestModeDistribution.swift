@@ -65,6 +65,7 @@ enum TestMode {
     static let remoteLoaderURL: String? = nil
     static let remotePortBase: Int? = nil
     static let frameProbe = false
+    static let mediaAddressLog = false
     static let inspectable = false
 }
 

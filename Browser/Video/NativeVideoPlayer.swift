@@ -188,7 +188,9 @@ final class NativeVideoPlayer: NSObject {
         // segments itself, after the loader's redirect, with them.
         let rules =
             source.checksStreams
-            ? PlaybackRequestRules(headers: source.headers, cookies: source.cookies, userAgent: source.userAgent) : nil
+            ? PlaybackRequestRules(
+                headers: source.headers, cookies: source.cookies, userAgent: source.userAgent,
+                logsAddresses: TestMode.mediaAddressLog) : nil
         let (asset, loader) = PlaybackLoader.makeAsset(url: source.url, options: options, rules: rules)
         self.loader = loader
         let item = AVPlayerItem(asset: asset)
@@ -325,6 +327,25 @@ final class NativeVideoPlayer: NSObject {
         let nsError = error as NSError
         Diagnostics.log(
             .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
+        if TestMode.mediaAddressLog {
+            // What AVFoundation itself fetched and failed on: segments and redirects never reach the loader.
+            var underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
+            while let error = underlying {
+                Diagnostics.log(
+                    .video, "Media address log: underlying \(error.domain) \(error.code) \(error.userInfo)")
+                underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            }
+            for event in player.currentItem?.errorLog()?.events ?? [] {
+                Diagnostics.log(
+                    .video,
+                    "Media address log: error log \(event.errorDomain) \(event.errorStatusCode) "
+                        + "\(event.errorComment ?? "") \(event.uri ?? "")")
+            }
+            for event in player.currentItem?.accessLog()?.events ?? [] {
+                Diagnostics.log(
+                    .video, "Media address log: access log \(event.uri ?? "") server \(event.serverAddress ?? "")")
+            }
+        }
         guard !hasFinished,
             let failure = failures.failed(PlaybackFailure(reason: nsError.localizedDescription, url: sourceURL))
         else { return }

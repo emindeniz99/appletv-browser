@@ -1274,6 +1274,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
 | `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
+| `-WBMediaAddressLog YES` | the native player's loader (Check Video Streams) logs every address it handles, what the video's own address answered, each playlist's first 600 bytes before and after the rewrite, and every failure, in full: addresses carry the site's tokens, so the log is for the Mac it is copied to |
 | `-WBInspectable YES` | lets Safari's Develop menu inspect the pages (always on in Debug) |
 | `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |
 | `-WBOpenURL <address>` | opens the address at launch (UI tests) |

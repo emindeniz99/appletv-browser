@@ -36,6 +36,9 @@ nonisolated struct PlaybackRequestRules: Sendable {
     /// The tab's cookies for the video's own host; each request carries those that apply to it.
     var cookies: [HTTPCookie]
     var userAgent: String?
+    /// `-WBMediaAddressLog YES`: log every address the loader handles and each playlist's first
+    /// lines, in full (`PlaybackLoader.trace`). Testing only: addresses carry tokens.
+    var logsAddresses = false
 
     func request(for url: URL, range: String?, timeout: TimeInterval) -> URLRequest {
         var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -150,6 +153,7 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
             return true
         }
         guard !state.withLock({ $0.isClosed }) else { return false }
+        trace("\(kind) \(original.absoluteString)")
         switch kind {
         case .segment:
             redirect(pending, to: original)
@@ -219,10 +223,16 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     }
 
     private func fail(_ pending: PendingLoad, _ error: any Error) {
+        trace("failed \(pending.request.request.url?.absoluteString ?? ""): \(error)")
         Self.queue.async { [self] in
             guard state.withLock({ $0.cancels.removeValue(forKey: pending.id) }) != nil else { return }
             pending.request.finishLoading(with: error)
         }
+    }
+
+    /// A line for `-WBMediaAddressLog`, with the address in full; nothing without the flag.
+    private func trace(_ line: @autoclosure () -> String) {
+        if rules.logsAddresses { Diagnostics.log(.video, "Media address log: " + line()) }
     }
 
     private func logOnce(_ line: String) {
@@ -266,7 +276,11 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
     private func loadPlaylist(_ pending: PendingLoad, from url: URL) async {
         do {
             let (data, response) = try await fetchWhole(url, maxBytes: PlaybackLoading.maxPlaylistBytes)
+            trace(
+                "playlist: \(response.statusCode) \(response.mimeType ?? "no type") \(response.url?.absoluteString ?? ""), "
+                    + "\(data.count) bytes: " + String(decoding: data.prefix(600), as: UTF8.self).debugDescription)
             let result = try PlaylistRewrite.rewrite(data, base: response.url ?? url)
+            trace("rewritten: " + String(result.text.prefix(600)).debugDescription)
             if !result.refused.isEmpty {
                 logOnce(
                     "Native player: a playlist named \(result.refused.count) addresses the browser does not load ("
@@ -329,7 +343,13 @@ nonisolated final class PlaybackLoader: NSObject, AVAssetResourceLoaderDelegate,
         guard
             let (data, response) = try? await fetchWhole(
                 url, range: "bytes=0-\(prefix - 1)", maxBytes: prefix, keepPrefix: true)
-        else { return .file(nil) }
+        else {
+            trace("root: first bytes did not come")
+            return .file(nil)
+        }
+        trace(
+            "root: \(response.statusCode) \(response.mimeType ?? "no type") \(response.url?.absoluteString ?? ""), "
+                + "first bytes " + String(decoding: data.prefix(120), as: UTF8.self).debugDescription)
         if PlaylistSniff.isHLSMIMEType(response.mimeType) || PlaylistSniff.isHLSPlaylist(data) {
             Diagnostics.log(.video, "Native player: the video's address holds an HLS playlist")
             return .playlist
