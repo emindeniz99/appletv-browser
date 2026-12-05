@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -119,6 +119,10 @@ run = "python -I scripts/lint/design-tokens.py"
 description = "Google's design.md linter on DESIGN.md, failing on its errors only (scripts/lint/design-md.mts; the warnings are explained in DESIGN.md)"
 depends = ["deps:scripts"]
 run = "bun scripts/lint/design-md.mts"
+
+[tasks."lint:issue-forms"]
+description = "The issue forms in .github/ISSUE_TEMPLATE against GitHub's rules for them, which GitHub otherwise enforces by not offering the form (scripts/lint/issue-forms.mts)"
+run = "bun scripts/lint/issue-forms.mts"
 
 [tasks."deps:scripts"]
 description = "Install the scripts' packages from scripts/bun.lock, with the Bun mise.toml pins (scripts/bun-pinned.sh)"
@@ -297,7 +301,7 @@ run = "uv run --locked --script scripts/touch/atv_deps_check.py"
 [tasks."test:scripts"]
 description = "The scripts' own tests: bun test and unittest over the folders in run below"
 run = [
-  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts",
+  "bun test scripts/blocklists scripts/pdfjs scripts/sim scripts/remote scripts/gate scripts/screenshots scripts/lock.test.mts scripts/bun-pinned.test.mts scripts/lint/issue-forms.test.mts",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/touch",
   "python -I -m unittest discover -s scripts/git",
