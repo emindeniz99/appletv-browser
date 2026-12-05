@@ -1,6 +1,6 @@
 # Play Video finds no video on the Internet Archive's film pages
 
-Status: open
+Status: fixed (4d9602a1, 511b67b7)
 
 On the Internet Archive (archive.org), a film plays inside the page, but
 holding Play/Pause, or Play Video, gave "Play Video found no video on the
@@ -68,3 +68,16 @@ while the video did not know its length now waits up to 30 s for that
 video's `playing` (`AwaitedStart`), while the click is the last and
 unused one. The comparison of the
 ways to do it is in [`engine.md`](../engine.md#video).
+
+## Checked
+
+In the simulator (tvOS 27.2, private tabs, Debug builds of `4d9602a1`
+for Play Video and of `511b67b7` for the start) on the same film: the toolbar offered Play Video, which opened the film
+in the native player (first picture after 7 s: its address redirects to
+a download host); after Menu the page's video was paused at the player's
+time (13.5 s). With When You Start a Video set to Open the Native Player,
+a click on JW Player's play icon started the film in the page, and its
+`playing` opened it in the native player 21 s after the click; after
+Menu the page's video was paused at 50.6 s. The hand-back ladder logged
+"did not come back after 3 reloads" after the first Play Video, when the
+page's own copy had never loaded; that was not looked into.
