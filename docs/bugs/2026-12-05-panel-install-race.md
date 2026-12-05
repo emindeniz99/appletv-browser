@@ -1,6 +1,6 @@
 # CI's lint:loader lost Lucide's icons to a second panel install
 
-Status: open
+Status: fixed (66bf8093)
 
 Found on 2026-12-05 in CI run 47507774454 on main. A bug in the lint
 tasks, not in the app.
