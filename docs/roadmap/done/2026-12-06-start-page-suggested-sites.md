@@ -20,7 +20,8 @@ page (2026-12-06). Research, App Store checks and simulator results:
 - Select opens a site. Held Select offers Add to Favorites (dimmed in
   Guest) and Hide Suggested Sites; both are the tile's accessibility
   actions too, so VoiceOver and the phone's screen list have them.
-  Settings > Search > Suggested Sites on Start Page brings the shelf back.
+  Settings > Search > Suggested Sites on Start Page brings the shelf back;
+  the phone's Settings has the same switch (`SettingID.showSuggestedSites`).
 - Real icons from the start, as favourites have them (owner: a friendly
   first page over fewer requests). Private tabs, Guest's included, fetch
   none.
@@ -46,7 +47,8 @@ does the same.
   Hide as their only action; Add to Favorites moved Google Photos into
   Favorites and out of the shelf; Hide removed the shelf, and it stayed
   hidden after a relaunch.
-- `mise run lint` and a Debug `build:sim`.
+- `SettingsCatalogTests`, with the switch in Search's order.
+- `mise run lint`, a Debug `build:sim` and `mise run e2e:quick`.
 
 Not checked: the UI test classes that read the start page
 (`RearrangeTests` now names the eight starters; `ReadmeScreenshots` and
