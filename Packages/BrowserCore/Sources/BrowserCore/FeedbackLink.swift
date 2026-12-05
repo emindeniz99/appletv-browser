@@ -76,7 +76,10 @@ public enum FeedbackLink {
 
     /// The address for `kind` in the repository `owner`/`repo` (the update check's, from
     /// `UpdateCheck.repository(of:)`), or nil for a repository name GitHub would not have.
-    /// `page` goes in only when offered (`offersPage`) and the whole address stays within
+    /// `page` goes in as scheme, host and path (`DiagnosticsLog.page`, the log's own cut), never its
+    /// query or fragment: they can carry a session token or a reset link, and an issue is public.
+    /// The person can paste the whole address into the form. It goes in only when offered
+    /// (`offersPage`) and the whole address stays within
     /// `maxBytes`; otherwise it is left out, and the rest still goes.
     public static func address(
         for kind: FeedbackKind, owner: String, repo: String, details: FeedbackDetails,
@@ -98,7 +101,7 @@ public enum FeedbackLink {
         .map { ($0.0, String($0.1.prefix(maxDetail))) }
         let withoutPage = base + "/issues/new?" + query(items)
         if let page, offersPage(page, isPrivate: isPrivate, isGuest: isGuest) {
-            items.append((Field.page, page.absoluteString))
+            items.append((Field.page, DiagnosticsLog.page(page, isPrivate: false)))
             let withPage = base + "/issues/new?" + query(items)
             if withPage.utf8.count <= maxBytes { return URL(string: withPage) }
         }

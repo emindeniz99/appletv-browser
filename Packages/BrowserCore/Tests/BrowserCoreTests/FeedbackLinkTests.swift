@@ -64,14 +64,27 @@ import Testing
 
     @Test("A normal tab's page goes in, encoded, only when asked")
     func pageIncluded() throws {
-        let page = URL(string: "https://example.com/watch?v=42&t=1m#top")!
+        let page = URL(string: "https://example.com/films/42/watch")!
         let url = try #require(
             FeedbackLink.address(for: .problem, owner: "o", repo: "r", details: details, page: page))
-        #expect(items(url)["page"] == "https://example.com/watch?v=42&t=1m#top")
-        #expect(items(url)["v"] == nil)
+        #expect(items(url)["page"] == "https://example.com/films/42/watch")
+        #expect(url.absoluteString.contains("page=https%3A%2F%2Fexample.com%2Ffilms%2F42%2Fwatch"))
         // The switch is off: no page argument, no page.
         let off = try #require(FeedbackLink.address(for: .problem, owner: "o", repo: "r", details: details))
         #expect(items(off)["page"] == nil)
+    }
+
+    @Test("A page's query and fragment never reach a public issue: they can hold a token or a reset link")
+    func pageWithoutQuery() throws {
+        let page = URL(string: "https://account.example/reset?token=s3cr3t-abc&user=42#session=xyz")!
+        let url = try #require(
+            FeedbackLink.address(for: .problem, owner: "o", repo: "r", details: details, page: page))
+        #expect(items(url)["page"] == "https://account.example/reset")
+        for secret in ["s3cr3t", "token", "user", "session", "xyz"] {
+            #expect(!url.absoluteString.contains(secret), "\(secret) reached the address")
+        }
+        // The log's own cut, so the two never disagree about what of a page may leave the TV.
+        #expect(items(url)["page"] == DiagnosticsLog.page(page, isPrivate: false))
     }
 
     @Test("A private tab's or Guest's page never goes in, and the switch is not offered there")

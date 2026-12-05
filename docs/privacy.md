@@ -65,14 +65,18 @@ the form on GitHub and sends it with their own account, or does not.
   and its commit, the tvOS version and the app's language. Nothing names
   the person, the profile, a phone or the TV.
 - **Include This Page's Address** (off each time the page opens) adds the
-  page under Settings, with its query, to those two. It is offered only for
+  page under Settings to those two as scheme, host and path, the
+  diagnostics log's cut (`DiagnosticsLog.page`): never its query or
+  fragment, which can hold a session token or a reset link, and an issue
+  is public. The person can paste the whole address into the form. It is offered only for
   a web page in a normal tab, never in a private tab or Guest, and the
   address is built without it there whatever the switch says
   (`FeedbackLink`). Issues are public; the address shows in the form before
   it is sent.
 - **Report a Security Problem** opens GitHub's private vulnerability
-  reporting (`/security/advisories/new`), which only the maintainers read.
-  It carries nothing and never opens an issue.
+  reporting (`/security/advisories/new`), which only the maintainers read,
+  as [`SECURITY.md`](../SECURITY.md) says. It carries nothing and never
+  opens an issue.
 - The repository is the update check's (`UPDATE_FEED_URL`), so a build
   points both at the same one; a build with no feed has no Send Feedback.
 - The address stays under 1,000 bytes: the page's address is left out
