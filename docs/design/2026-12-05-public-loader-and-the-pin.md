@@ -31,7 +31,7 @@ It builds on three notes and repeats none of their detail:
 
 | | Home (in every build) | Shared (off) |
 | --- | --- | --- |
-| The page comes from | the TV, `http://<tv name or IPv4>:47801/` | a public HTTPS host; none chosen |
+| The page comes from | the TV, `http://<tv name or IPv4>:<port>/`, on a port each TV drew once and keeps | a public HTTPS host; none chosen |
 | The page's origin | that TV's name or address and port | the host's |
 | Transport | the TV's WebSocket, every message sealed with the pairing's key | WebTransport pinned to the TV's certificate; the phone and the TV both prove the key (S5, M2) |
 | Which panel runs | whatever the TV sends: the TV served the page too | only the panel this loader was built with (the pin) |
@@ -155,13 +155,17 @@ two combine.
 
 Found while writing this note:
 [`docs/bugs/2026-12-05-same-name-tvs-share-a-page.md`](../bugs/2026-12-05-same-name-tvs-share-a-page.md).
-The TV's own page lives at `http://<name or address>:47801`. Room names
-like Living Room repeat across homes, and private addresses like
-192.168.1.20 repeat more often. A phone that scans a same-named TV in
-another home opens the same origin as its own TV's page. With the official
-app, the phone loses its home pairing. With a changed build, that TV's page
-reads the home TV's credential. Neither the pin nor F applies there,
-because the TV serves the page itself. The bug file lists the fixes.
+The TV's own page lived at `http://<name or address>:47801` on every TV.
+Room names like Living Room repeat across homes, and private addresses like
+192.168.1.20 repeat more often. A phone that scanned a same-named TV in
+another home opened the same origin as its own TV's page. With the official
+app, the phone lost its home pairing. With a changed build, that TV's page
+read the home TV's credential. Neither the pin nor F applies there,
+because the TV serves the page itself. Fixed for Home: each TV now draws
+its own port from 20000 to 44997 and keeps it, so same-named TVs are
+different origins (the bug file's Decision). Shared keeps every TV in the
+loader's one origin, so its form of the bug stays open: step 2 of the plan
+below.
 
 ## The plan for the day Shared is turned on
 
@@ -170,16 +174,25 @@ because the TV serves the page itself. The bug file lists the fixes.
    `TABLE_SHA512`; keep the certificate pins, both proofs, and the
    local-network-only rule for links. Version the bridge, since it becomes
    the contract between every published loader and every TV build.
-2. **Make the first published loader able to retire itself.** On a 404 or
+2. **Key the loader's records by host and port, or by a TV id.** Today
+   `heldFor`, `isAnotherTV` and `fromLink` in
+   `Packages/BrowserCore/Loader/src/pairing.ts` match a record by host
+   alone. In the one public origin, a same-named TV in another home then
+   counts as the home TV: the phone loses its home pairing, or (with a
+   record proven in the last ten days) cannot reach the other TV at all
+   ([the bug](../bugs/2026-12-05-same-name-tvs-share-a-page.md)). Since
+   each TV now has its own port, host and port tell two such TVs apart in
+   all but about 1 in 25000 cases; a TV id in the link closes that too.
+3. **Make the first published loader able to retire itself.** On a 404 or
    410 for its own page it deletes its cache, unregisters its worker and
    says this version was withdrawn ([gaps note, gap 1](../research/2026-12-05-loader-pages-and-gaps.md#gaps-worst-first)).
    It also refuses to run inside another site's frame.
-3. **Host on Cloudflare Workers static assets**, on a hostname that serves
+4. **Host on Cloudflare Workers static assets**, on a hostname that serves
    nothing else, one folder per loader release, never rewritten. The TV
    names the folder of the loader it carries and turns Shared off when the
    published bytes differ ([decision note](../research/2026-12-05-loader-hosting-decision.md#decision)).
-4. **Run the 15 phone tests** from the gaps note.
-5. **Then** the owner picks the hostname (`*.workers.dev` or their own
+5. **Run the 15 phone tests** from the gaps note.
+6. **Then** the owner picks the hostname (`*.workers.dev` or their own
    domain) and gives deploy access (`wrangler login`, or a token limited to
    Workers), and sets `PHONE_REMOTE_LOADER_URL`.
 

@@ -778,8 +778,9 @@ devlock, `mise run sim` fails and says so. Use a simulator of your own then
   `e2e:quick`, `wb -- launch` and the monkey pass it; `ui:only` hands it
   to the UI tests as `TEST_RUNNER_WB_REMOTE_PORT_BASE`, which
   `PhoneClient.portArguments` adds to the launch and `PhoneClient.connect`
-  uses. On the TV (`--device`) nothing is passed, and the remote keeps
-  47801.
+  uses. On the TV (`--device`) no base is passed: a launch with the test
+  secret listens on 47801 to 47803, and a normal launch on the TV's own
+  port ([`remote.md`](remote.md#when-the-server-runs)).
 - **Booted or shut down.** `release` shuts the simulator down, except that
   one idle Apple TV simulator stays booted while at least half the Mac's
   memory is available (`sysctl kern.memorystatus_level` at 50 or more). A
@@ -1283,7 +1284,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
-| `-WBRemotePortBase <n>` | the phone remote listens on n to n + 2 (TCP and UDP) instead of 47801 to 47803; the pool's simulators get it from their global defaults ([The simulator pool](#the-simulator-pool)) |
+| `-WBRemotePortBase <n>` | the phone remote listens on n to n + 2 (TCP and UDP) instead of the TV's own port, or 47801 to 47803 with the test secret; it reads, stores and forgets no base; the pool's simulators get it from their global defaults ([The simulator pool](#the-simulator-pool)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
 | `-WBTestTabs <n>` | at launch, new tabs (start pages) until the side the launch opened on has n, the last one current; private ones with `-WBTestPrivate` (`AllTabsTests`) |
@@ -1374,7 +1375,7 @@ What the configuration removes:
 | Agent access | `AgentRequest`, `AgentTarget`, `AgentKey`, `RemoteCommand.agent` and `AgentSnapshot.match` (BrowserRemote), `AgentInspector.press` and `key` and `PhoneRemote`'s answers to an agent are under `#if !DISTRIBUTION`: the server reads no agent message, whatever the phone sends |
 | The test phone | `-WBPhoneRemoteSecret` and the flags that need it are gone: no unlisted phone, no auto-answers, no time scale |
 | `-WBInspectable` | `TestMode.inspectable` is false: Safari's Develop menu cannot inspect the pages |
-| The pool simulators' port base | `RemotePorts.key` is gone: the remote always listens on 47801 to 47803 |
+| The pool simulators' port base | `RemotePorts.key` is gone: the remote always listens on the TV's own port, drawn once and kept in the Keychain |
 | The storage probes and the benchmark | `StorageProbe` is a stand-in that does nothing |
 
 No flag is kept: every one in the table is for testing. What a user can
@@ -2519,8 +2520,8 @@ Things that misled checks on 2026-11-07:
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`mise run atv -- steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
-  `open "http://<tv-ip>:47801/#v=2&a=<tv-ip>&w=47801&s=<code's secret>"`
-  pairs the Mac's default browser (it enrols, and is listed in Settings >
+  `open "http://<tv-ip>:<port>/#v=2&a=<tv-ip>&w=<port>&s=<code's secret>"`,
+  with the port the Phone Remote screen shows, pairs the Mac's default browser (it enrols, and is listed in Settings >
   Phone Remote until removed).
 
 ### The loader and the secure transport

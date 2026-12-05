@@ -378,6 +378,9 @@ final class PhoneRemote {
 
     // MARK: Server
 
+    /// The ports this launch listens on, chosen at the server's first start and kept until the app
+    /// quits, so a stored base that could not be written still gives one origin per launch.
+    @ObservationIgnored private lazy var launchPorts: [UInt16] = choosePorts()
     @ObservationIgnored private var currentPort: UInt16?
     /// The secure transport's UDP port and certificate hashes (in use, next), once it listens.
     @ObservationIgnored private var securePort: UInt16?
@@ -414,9 +417,7 @@ final class PhoneRemote {
                 ? "Server starting"
                 : "Server starting with the test secret\(agentAccess ? " and agent access" : "")"
                     + (TestMode.timeScale == 1 ? "" : " at time scale \(TestMode.timeScale)"))
-        // A simulator's own range (`RemotePorts`): simulators share the Mac's ports.
-        let ports = RemotePorts.ports(base: TestMode.remotePortBase)
-        if ports != RemotePorts.defaults { Diagnostics.log(.remote, "Ports from \(ports[0]) (the launch's port base)") }
+        let ports = launchPorts
         let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
             RemoteServer.SecureOptions(ports: ports, origins: [origin]) {
                 RemoteCertificates.current { Diagnostics.log(.remote, $0) }
@@ -446,6 +447,29 @@ final class PhoneRemote {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    /// The TV's own port base, drawn once and kept in the Keychain (`RemotePorts.choose`), so a TV
+    /// with the same name or address elsewhere is another origin on the phone. A pool simulator's
+    /// base, or a test launch's 47801, comes first.
+    private func choosePorts() -> [UInt16] {
+        var generator = SystemRandomNumberGenerator()
+        let choice = RemotePorts.choose(
+            launchBase: TestMode.remotePortBase, testLaunch: testPairing != nil,
+            storedBase: testPairing == nil ? PairingKeychain.loadPortBase() : nil,
+            hasStoredPhones: testPairing == nil && !credentials.isEmpty, using: &generator)
+        // Forgotten before the base is stored: a kill between the two then draws again and finds
+        // no phones, rather than keeping credentials a same-named TV can read.
+        if choice.forgetPhones {
+            forgetAllPhones()
+            Diagnostics.log(.remote, "Phones paired on the old shared port forgotten: each scans the code again")
+        }
+        if let base = choice.store {
+            PairingKeychain.savePortBase(base)
+            Diagnostics.log(.remote, "New port base \(base) drawn and kept")
+        }
+        Diagnostics.log(.remote, "Ports from \(choice.ports[0])")
+        return choice.ports
     }
 
     private func stop() {
@@ -1426,7 +1450,10 @@ extension PairedPhone.Transport {
 
 /// The paired phones' credentials in the Keychain, so a phone stays paired across launches: the
 /// item "phones", a JSON object of base64url credentials by phone id, "after first unlock, this
-/// device only". The code is never stored; builds before the one-time code kept it in "pairing".
+/// device only". Beside it, "port": the TV's port base as decimal text (`RemotePorts.choose`),
+/// which lives and dies with the pairings it serves, since a phone's credential is kept in the
+/// origin that port makes. The code is never stored; builds before the one-time code kept it in
+/// "pairing".
 private enum PairingKeychain {
     private static let service = ProfileStorage.bundleID + ".phone-remote"
 
@@ -1476,5 +1503,13 @@ private enum PairingKeychain {
     static func savePhones(_ phones: [String: RemotePairing]) {
         let stored = phones.mapValues { Base64URL.encode($0.secret) }
         write((try? JSONEncoder().encode(stored)) ?? Data("{}".utf8), "phones")
+    }
+
+    static func loadPortBase() -> Int? {
+        read("port").flatMap { Int(String(decoding: $0, as: UTF8.self)) }
+    }
+
+    static func savePortBase(_ base: Int) {
+        write(Data(String(base).utf8), "port")
     }
 }

@@ -1079,9 +1079,9 @@ requests:
 ## Phone remote
 
 Off by default. While it is on and the app is in front, the TV runs a
-small web server on the local network (port 47801, or 47802 or 47803, over
-TCP, and over UDP for the secure transport when the build has a public
-loader), and a phone that scanned the pairing code in the menu's Phone
+small web server on the local network (on a port the TV drew once from
+20000 to 44999 and keeps, over TCP, and over UDP for the secure transport
+when the build has a public loader), and a phone that scanned the pairing code in the menu's Phone
 Remote can drive the browser ([`remote.md`](remote.md)). It stops when the
 app leaves the front. The TV sends nothing anywhere: it only answers phones
 that connect to it, and everything after the loader page is encrypted. With
