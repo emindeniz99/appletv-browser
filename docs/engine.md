@@ -5442,7 +5442,15 @@ own AVPlayerViewController
   - The video's own address is a playlist when its path ends in `.m3u8`
     or `.m3u`; otherwise the loader reads its first 1 KB once and decides
     by the type or the first bytes (`PlaylistSniff`), so a playlist behind
-    an `.mp4` address is rewritten too. A file's first request (its type,
+    an `.mp4` address is rewritten too. It reads them before the player is
+    made (`PlaybackLoader.prepare`) and, for a playlist, sets
+    `AVURLAssetOverrideMIMETypeKey` to the HLS type on the loader's asset:
+    AVFoundation decides how to read the asset's address from its
+    extension or that key alone, and read a playlist named `.txt`, `.php`,
+    `.mp4` or nothing as a file's bytes (-11828), whatever type the loader
+    answered with
+    ([`2026-12-05-playlist-named-as-a-file.md`](bugs/2026-12-05-playlist-named-as-a-file.md)).
+    The playlists a master lists load under any name. A file's first request (its type,
     its length and a byte or two) is answered from those bytes. A file
     whose first bytes open a playlist, or whose type is a playlist's, is
     refused: the loader never hands AVFoundation a playlist it has not

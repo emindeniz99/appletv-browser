@@ -267,6 +267,11 @@ enum TestMode {
     /// BrowserCore), for diagnosing a site whose player will not start.
     static let frameProbe = LaunchArguments.current.bool("WBFrameProbe")
 
+    /// `-WBMediaAddressLog YES`: the native player's loader logs every address it handles and
+    /// each playlist's first lines in full (`PlaybackRequestRules.logsAddresses`), for a stream
+    /// that plays with Check Video Streams off and not with it on.
+    static let mediaAddressLog = LaunchArguments.current.bool("WBMediaAddressLog")
+
     /// Whether Safari's Develop menu on the Mac may inspect the pages: always in a Debug build,
     /// and with `-WBInspectable YES` in a Release one.
     static var inspectable: Bool {

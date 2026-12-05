@@ -4791,13 +4791,21 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "The video's address redirects to another host; playing it there without a Referer")
         }
         // Check Video Streams (on by default): the browser loads every address the player asks
-        // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist. Off,
-        // AVFoundation loads them, and a playlist behind an address that does not say so needs
-        // its type given (`PlaylistSniff`).
+        // for (`PlaybackLoader`) and finds out itself whether the address holds a playlist, before
+        // the player is made: AVFoundation must be told so before it asks (`PlaybackLoader.prepare`).
+        // Off, AVFoundation loads them, and a playlist behind an address that does not say so
+        // needs its type given (`PlaylistSniff`).
         let checksStreams = settings.checkVideoStreams
         let mimeType =
             !checksStreams && PlaylistSniff.needsSniff(playURL)
             ? await Self.sniffPlaylist(playURL, headers: headers, cookies: cookies, userAgent: userAgent) : nil
+        let loader =
+            checksStreams
+            ? await PlaybackLoader.prepare(
+                url: playURL,
+                rules: PlaybackRequestRules(
+                    headers: headers, cookies: cookies, userAgent: userAgent,
+                    logsAddresses: TestMode.mediaAddressLog)) : nil
         if video?.tracks.contains(where: \.cut) == true {
             Diagnostics.log(.video, "Reading the page's subtitle cues stopped after \(PageTextTrack.cueBudget) ms")
         }
@@ -4857,7 +4865,7 @@ final class BrowserViewController: UIViewController {
             rate: remembered.speed ?? PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) },
-            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, checksStreams: checksStreams,
+            audioLanguage: remembered.audio, streamSubtitles: remembered.subtitles, loader: loader,
             requestedAt: requestedAt)
         guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             return

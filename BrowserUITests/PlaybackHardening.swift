@@ -326,6 +326,49 @@ nonisolated final class PlaybackHardening: XCTestCase {
             seen.contains { ($0["path"] ?? "").contains("via=file-") }, "the player read a file: playlist: \(seen)")
     }
 
+    /// A film site's stream whose playlists are all named `.txt` (the master with a token in its
+    /// query, served with the HLS type), with two audio playlists and `.jpg`-named segments on
+    /// another host, plays through the browser's loader. AVFoundation decides how to read the
+    /// video's own address from its name before it asks the loader anything, so unless the browser
+    /// tells it the address holds a playlist it reads the master as a file's bytes and fails
+    /// (AVFoundationErrorDomain -11828) without asking for a variant
+    /// (docs/bugs/2026-12-05-playlist-named-as-a-file.md).
+    @MainActor
+    func testPlaylistNamedAsATextFilePlays() throws {
+        try expectNamedStreamPlays("txt")
+    }
+
+    /// The same stream with Check Video Streams off, the way back when a site breaks: AVFoundation
+    /// loads it itself, told the type by the browser's first look (`PlaylistSniff`).
+    @MainActor
+    func testPlaylistNamedAsATextFilePlaysWithTheSettingOff() throws {
+        try expectNamedStreamPlays("txt", arguments: ["-settings.checkVideoStreams", "NO"])
+    }
+
+    /// The class: a playlist under any name but `.m3u8` plays through the loader, whether it has no
+    /// extension, a script's with a query, or a film's.
+    @MainActor
+    func testPlaylistUnderAnyNamePlays() throws {
+        for name in ["none", "php", "mp4"] { try expectNamedStreamPlays(name) }
+    }
+
+    /// Plays `/playlist-schemes?kind=named-<name>`: both the picture's and the sound's segments are
+    /// requested, and the time handed back to the page has moved on.
+    @MainActor
+    private func expectNamedStreamPlays(_ name: String, arguments: [String] = []) throws {
+        let app = launch(page: "/playlist-schemes?kind=named-\(name)", arguments: arguments)
+        resetState()
+        openNativePlayer(app)
+        let seen = try waitForMedia { requests in
+            requests.contains { ($0["path"] ?? "").hasPrefix("/schemes/named/seg/v_") }
+                && requests.contains { ($0["path"] ?? "").hasPrefix("/schemes/named/seg/a_") }
+        }
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("playlist-schemes") { (Double($0["t"] ?? "") ?? 0) >= 2 }
+        XCTAssertNotNil(back, "the \(name) stream did not play: \(state()?["playlist-schemes"] ?? "nothing"), \(seen)")
+    }
+
     /// A key named by a `data:` address is refused, so the encrypted video does not play: the time
     /// the player hands back to the page stays at the start. A key, like everything a playlist
     /// names, must be an http(s) address. (AVFoundation stalls without the key rather than fail, so
