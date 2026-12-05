@@ -1528,12 +1528,14 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   did not open.
 - **Every row is a system card button,** so it lifts on focus; the list is a
   1160-point column with its leading edge on the safe area.
-- **Two lines before anything is typed:** "Hold the Siri button to
-  dictate." and one on the phone remote: "Type on your phone with the phone
-  remote." while a phone is paired and the remote is on
-  (`PhoneRemote.phoneCanType`), else "To type on your phone, choose Pair a
-  Phone in Settings > Phone Remote." Guest's Settings has no Phone Remote,
-  so Guest without a paired phone shows only the first line.
+- **One line before anything is typed,** on the phone remote: "Type on
+  your phone with the phone remote." while a phone is paired and the remote
+  is on (`PhoneRemote.phoneCanType`), else "To type on your phone, choose
+  Pair a Phone in Settings > Phone Remote." Guest's Settings has no Phone
+  Remote, so Guest without a paired phone shows none. A line on dictation
+  ("Hold the Siri button to dictate.") was dropped the day it came (owner,
+  2026-12-05): tvOS's own field already says "Hold [microphone] to dictate
+  in <language>".
 - **Suggestions** are on by default, in private tabs too (owner,
   2026-12-05), with a 10-minute back-off after a 429 or 403 and at most 30
   requests a minute (`SuggestionThrottle`;

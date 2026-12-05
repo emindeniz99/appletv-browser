@@ -61,8 +61,9 @@ the agent's; Recent Searches and Clear Recent Searches are Safari's own
 strings. Not on the Apple TV.
 
 tvOS's own search field already says "Hold [microphone] to dictate in
-<language>" on its right, so the dictation line repeats it; the owner
-decides whether it stays.
+<language>" on its right, so the dictation line repeated it. The owner
+dropped it the same day (`fix/drop-dictation-line`); the phone line
+stays.
 
 Commits:
 

@@ -3,7 +3,7 @@
 //  BrowserUITests
 //
 //  The search screen before anything is typed (DESIGN.md, The search screen; owner, 2026-12-05):
-//  the line on dictation, the line on the phone remote, which must say how to pair a phone when
+//  no line on dictation (tvOS's own field says it), the line on the phone remote, which must say how to pair a phone when
 //  none can type and to type on the phone when one can, and Recent Searches, which must show a
 //  search made from a normal tab the next time the screen opens.
 //
@@ -25,7 +25,11 @@ nonisolated final class SearchScreenTests: XCTestCase {
     func testWithoutAPairedPhoneTheLineSaysWhereToPairOne() {
         let app = launch(["-settings.phoneRemote", "NO"])
         openSearch(app)
-        XCTAssertEqual(element(app, "search.dictationHint").label, "Hold the Siri button to dictate.")
+        // tvOS's own field already says to hold the microphone to dictate; a second line repeated it
+        // (owner, 2026-12-05).
+        XCTAssertFalse(
+            app.descendants(matching: .any).matching(identifier: "search.dictationHint").firstMatch.exists,
+            "the search screen repeats tvOS's dictation hint")
         XCTAssertEqual(
             element(app, "search.phoneHint").label,
             "To type on your phone, choose Pair a Phone in Settings > Phone Remote.")
