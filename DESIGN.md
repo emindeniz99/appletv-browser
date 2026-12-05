@@ -1180,7 +1180,11 @@ address. Top to bottom:
 1. The system field and keyboard: the linear keyboard with the Siri
    Remote, dictation with the Siri button, the iPhone's keyboard through
    the system notification.
-2. Before you type: Favorites as site tiles, then Recent: the last pages
+2. Before you type: two lines in Caption 1, `secondary`: "Hold the Siri
+   button to dictate." and how to type on a phone (with the phone remote
+   when one is paired and on, else where to pair one: Settings > Phone
+   Remote > Pair a Phone; none in Guest without a paired phone). Then
+   Favorites as site tiles, then Recent: the last pages
    visited. Searches are not stored. This is what lets the toolbar go
    without a Home button (owner, 2026-11-13).
 3. While you type, in this order: a row that does exactly what you typed

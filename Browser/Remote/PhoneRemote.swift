@@ -70,6 +70,10 @@ final class PhoneRemote {
 
     var isOn: Bool { settings.phoneRemote || testPairing != nil }
 
+    /// Whether a phone can type for the TV now: the remote is on and a phone is paired (a test
+    /// launch's unlisted phone counts). The search screen's line on the phone remote reads it.
+    var phoneCanType: Bool { isOn && (testPairing != nil || !pairedPhones.isEmpty) }
+
     /// This Network, as the code uses it: Shared only when this launch has a public loader.
     var network: PhoneRemoteNetwork { Self.loaderURL == nil ? .home : settings.phoneRemoteNetwork }
 

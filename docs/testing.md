@@ -2196,8 +2196,8 @@ Guard rails:
 - Local pages only. The app runs with `-WBLocalOnly YES`, which refuses
   every page and frame load and every userscript request that is not to a
   loopback address, and with `-settings.searchSuggestions NO` in the
-  argument domain, so a press in Settings cannot turn suggestions on for
-  the run. Typed text is a test page's address. `/trackers` and `/embeds`
+  argument domain, so suggestions, on by default, stay off for the run
+  and a press in Settings cannot turn them on. Typed text is a test page's address. `/trackers` and `/embeds`
   are not in the page list. App-level fetches that do not go through a page
   (block list refreshes, userscript update checks for scripts installed
   before) are not covered by the switch.

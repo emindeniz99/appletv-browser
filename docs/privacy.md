@@ -26,7 +26,7 @@ file is not among them: WebKit fetches it in the tab's own session
 
 | Request | When | Goes to | Private tab |
 | --- | --- | --- | --- |
-| Search suggestions | You turned on Settings > Search > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
+| Search suggestions | Settings > Search > Search Suggestions is on (the default since 2026-12-05) and you typed two or more characters that are not an address, 220 ms after the last key; never to an engine that answered 429 or 403 in the last 10 minutes, and at most 30 requests a minute ([Search suggestions](#search-suggestions)) | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | same, without cookies |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
@@ -171,6 +171,30 @@ and only Turn Off on This Site turns it off for that site
 itself look broken to get a yes; Keep Blocking holds focus first, and a
 site answered with it is not asked again until the app quits. WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
+
+### Search suggestions
+
+Search suggestions are on by default, in normal and private tabs (owner,
+2026-12-05): what you type goes to the chosen engine anyway when you
+search, and the suggestions only send it sooner. A profile that turned
+them off keeps them off; the setting is a registered default, so a stored
+`false` wins. Each request goes to the default engine only, carries no
+cookies, and waits for two characters and 220 ms without a key. An engine
+that answers 429 or 403 is not asked again for 10 minutes, and no more than
+30 requests go in a minute (`SuggestionThrottle`, the idea from TV Bro,
+[tracked sources](research/2026-12-04-tracked-sources.md) item 6). The
+diagnostics log gets one line when a back-off starts, with the engine's
+host and the status, never what was typed. Guest gets them too: its
+Settings has no switch for them.
+
+Other browsers differ on private windows. Firefox has a separate switch,
+"Show search suggestions in Private Windows", off by default. Chrome's
+Incognito windows ask the default engine as normal windows do. Safari has
+its own Private Browsing search engine choice; whether it asks that engine
+while you type in a private window was not checked here. These are
+reported, not measured. We follow Chrome: the private tab's search sends
+the same words to the same engine a moment later, and private tabs still
+keep nothing on the TV.
 
 ## Userscripts and extensions
 
@@ -835,9 +859,10 @@ private tab with the hand symbol and "Private · not saved", not a purple pill.
   private tab closes the small window, so the video never outlives the tab
   it came from or the private session
   ([`engine.md`](engine.md#picture-in-picture)).
-- It sends no suggestions and fetches no icons or manifests; a favourite
-  made from a private tab gets its large icon at the site's next visit
-  in a normal tab.
+- It sends suggestions as a normal tab does (owner, 2026-12-05; [Search
+  suggestions](#search-suggestions)), but fetches no icons or manifests; a
+  favourite made from a private tab gets its large icon at the site's next
+  visit in a normal tab.
 - It starts from the sites' saved choices in This Site and can change any
   of them, as Safari's private windows can (owner, 2026-11-08): zoom,
   Request As, Dark Pages (the menu's Dark button too), the reading
@@ -1060,7 +1085,8 @@ requests:
 
 - Typing "weather" sent nothing with suggestions off, nothing in a private
   tab with them on, and six requests to the chosen engine only, without
-  cookies, with them on.
+  cookies, with them on (before 2026-12-05, when private tabs began to send
+  them too).
 - A normal tab fetched the page's declared icon from the page's server
   with no cookie; a private tab fetched nothing.
 - A private tab did not see a normal tab's cookie, a second private tab saw

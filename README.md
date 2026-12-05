@@ -355,8 +355,9 @@ to anyone: three of its parts are GPL-3.0.
 - **No analytics and no server of ours.** Apart from the pages you open,
   the app sends only the requests [`docs/privacy.md`](docs/privacy.md)
   lists, such as the block lists, site icons from the sites themselves
-  and the update check to GitHub. Search suggestions stay off until you
-  turn them on.
+  and the update check to GitHub. Search suggestions are on: what you
+  type goes to the chosen search engine as you type, in private tabs too,
+  without cookies. Turn them off in Settings > Search.
 - **Private tabs and Guest keep nothing.** They use WebKit's in-memory
   store, and the diagnostics log never records a private tab's address.
 - **Each profile keeps its own sign-ins and site data.** A profile switch

@@ -2,9 +2,10 @@
 //  SearchSuggestions.swift
 //  BrowserCore
 //
-//  Search suggestions while the user types in the address bar. They are off unless the user
-//  turns them on, and then each keystroke goes only to the search engine the user picked:
-//  typing is what the person would send that engine anyway when they press Search.
+//  Search suggestions while the user types in the address bar. They are on unless the user
+//  turns them off, in private tabs too (owner, 2026-12-05), and each keystroke goes only to the
+//  search engine the user picked: typing is what the person would send that engine anyway when
+//  they press Search. `SuggestionThrottle` caps how often an engine is asked.
 //
 
 import Foundation
@@ -31,19 +32,24 @@ extension SearchEngine {
 }
 
 public enum SearchSuggestions {
-    /// The setting's value until the user changes it: off, so typing stays on the TV.
-    public static let enabledByDefault = false
+    /// The setting's value until the user changes it: on (owner, 2026-12-05). What is typed goes
+    /// to the chosen engine anyway when the person searches; the suggestions only send it sooner.
+    /// A profile that turned the setting off keeps its stored `false`.
+    public static let enabledByDefault = true
 
     /// Shorter input says too little to be worth a request.
     public static let minimumQueryLength = 2
 
     /// The request to send for `query`, or nil when nothing may leave the device: suggestions
-    /// are off, the tab is private, the input is too short, it is an address rather than a
-    /// search, or the engine has no suggestion endpoint.
+    /// are off, the input is too short, it is an address rather than a search, or the engine has
+    /// no suggestion endpoint. A private tab asks as a normal one does (owner, 2026-12-05): its
+    /// search would send the same words to the same engine. `isPrivate` stays in the signature so
+    /// each caller states the tab and the tests pin the rule; the request is the same, without
+    /// cookies, either way.
     public static func request(for query: String, engine: any WebSearch, enabled: Bool, isPrivate: Bool)
         -> URLRequest?
     {
-        guard enabled, !isPrivate else { return nil }
+        guard enabled else { return nil }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= minimumQueryLength,
             URLResolver.url(from: text, engine: engine) == engine.searchURL(for: text),

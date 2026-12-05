@@ -3,8 +3,9 @@
 //  Browser
 //
 //  The address bar: tvOS search keyboard (with dictation) plus your bookmarks and history,
-//  and, when the user turned them on, suggestions from the chosen search engine. A first word
-//  that is an engine's keyword searches that engine for the rest (`SearchEngines`).
+//  and, unless the user turned them off, suggestions from the chosen search engine, in private
+//  tabs too (owner, 2026-12-05). A first word that is an engine's keyword searches that engine
+//  for the rest (`SearchEngines`).
 //
 //  The field is UIKit's own search controller, and its text flows one way: from the field into
 //  `AddressQuery`, which the SwiftUI results read. Nothing ever writes the field while it is
@@ -105,7 +106,8 @@ struct FindOnPage {
 }
 
 /// The screen under the search keyboard (DESIGN.md, The search screen). Before anything is typed:
-/// Favorites as site tiles, then the pages visited last. While typing, in this order
+/// two lines on the other ways to type (dictation, the phone remote), Favorites as site tiles,
+/// then the pages visited last. While typing, in this order
 /// (`SearchSuggestions.rows`): the row Return acts on, the top hit, Bookmarks and History, the
 /// engine's suggestions, then Find on This Page when a page is open. Every row is a system card
 /// button, so each lifts on focus. A private tab's screen is on the private surface and says so.
@@ -113,7 +115,8 @@ struct AddressSearchResults: View {
     let query: AddressQuery
     let library: LibraryStore
     let settings: BrowserSettings
-    /// A private tab never sends what is typed to the search engine.
+    /// A private tab's screen is on the private surface, fetches no icons and shows no Recent. It
+    /// asks for suggestions as a normal tab does.
     let isPrivate: Bool
     /// Nil when no page is open.
     let page: FindOnPage?
@@ -162,6 +165,7 @@ struct AddressSearchResults: View {
     /// pages visited last, never in a private tab.
     @ViewBuilder
     private var beforeTyping: some View {
+        typingHints
         if !library.favorites.isEmpty {
             SectionHeader(title: "Favorites")
             LazyVGrid(
@@ -183,6 +187,44 @@ struct AddressSearchResults: View {
             SectionHeader(title: "Recent")
             column { ForEach(local) { siteRow($0) } }
         }
+    }
+
+    /// How else to type here: dictation, and the phone remote. With a phone paired and the remote
+    /// on, the line says to type there; otherwise it says where to pair one. Guest's Settings has
+    /// no Phone Remote, so Guest without a paired phone gets no phone line.
+    @ViewBuilder
+    private var typingHints: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text("Hold the Siri button to dictate.", comment: "The search screen, before anything is typed")
+            } icon: {
+                Image(systemName: "mic")
+            }
+            .accessibilityIdentifier("search.dictationHint")
+            if PhoneRemote.shared.phoneCanType {
+                Label {
+                    Text(
+                        "Type on your phone with the phone remote.",
+                        comment: "The search screen, before anything is typed, while a paired phone can type")
+                } icon: {
+                    Image(systemName: "iphone")
+                }
+                .accessibilityIdentifier("search.phoneHint")
+            } else if !ProfileContext.current.isGuest {
+                Label {
+                    Text(
+                        "To type on your phone, choose Pair a Phone in Settings > Phone Remote.",
+                        comment:
+                            "The search screen, before anything is typed, while no phone is paired or the phone remote is off. Use the names of the Settings page and button."
+                    )
+                } icon: {
+                    Image(systemName: "iphone")
+                }
+                .accessibilityIdentifier("search.phoneHint")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.color(.secondary))
     }
 
     // MARK: Typed
@@ -332,16 +374,25 @@ struct AddressSearchResults: View {
 }
 
 /// Fetches search suggestions. Its session keeps nothing: no cookies, no cache, no credentials,
-/// so one request cannot be linked to another or to the user's signed-in session.
+/// so one request cannot be linked to another or to the user's signed-in session. The throttle
+/// leaves an engine that refused alone for 10 minutes and sends at most 30 requests a minute.
+/// Nothing here logs what was typed: a back-off's line names only the host and the status.
 enum SuggestionService {
     private static let session = URLSession(configuration: .browserEphemeral(resourceTimeout: 10))
     /// A suggestion list is a few KB; a larger answer is not one.
     private static let maxBytes = 256 * 1024
+    private static var throttle = SuggestionThrottle()
+    private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
 
     static func suggestions(for request: URLRequest) async -> [String] {
-        guard let (data, response) = try? await CappedFetch.data(for: request, session: session, maxBytes: maxBytes),
-            (response as? HTTPURLResponse)?.statusCode == 200
+        guard let url = request.url, throttle.mayAsk(url, at: uptime),
+            let (data, response) = try? await CappedFetch.data(for: request, session: session, maxBytes: maxBytes)
         else { return [] }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if throttle.answered(url, status: status, at: uptime) {
+            Diagnostics.log(.navigation, SuggestionThrottle.logLine(url, status: status))
+        }
+        guard status == 200 else { return [] }
         return SearchSuggestions.parse(data)
     }
 

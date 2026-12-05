@@ -30954,6 +30954,77 @@
         }
       }
     },
+    "Hold the Siri button to dictate." : {
+      "comment" : "The search screen, before anything is typed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte die Siri-Taste gedrückt, um zu diktieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado el botón de Siri para dictar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez le bouton Siri enfoncé pour dicter."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto il tasto Siri per dettare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siriボタンを押したままにすると音声入力できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받아쓰려면 Siri 버튼을 길게 누르십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd de Siri-knop ingedrukt om te dicteren."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha o botão Siri pressionado para ditar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте кнопку Siri, чтобы диктовать."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dikte etmek için Siri düğmesini basılı tutun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 Siri 按钮即可听写。"
+          }
+        }
+      }
+    },
     "Hold: New Private Tab" : {
       "localizations" : {
         "de" : {
@@ -61020,72 +61091,72 @@
         }
       }
     },
-    "Suggestions send what you type to %@ as you type. Private tabs never send them." : {
+    "Suggestions send what you type to %@ as you type, in private tabs too." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorschläge senden, was du tippst, schon beim Tippen an %@. Private Tabs senden sie nie."
+            "value" : "Vorschläge senden, was du tippst, schon beim Tippen an %@, auch in privaten Tabs."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las sugerencias envían a %@ lo que escribes mientras escribes. Las pestañas privadas nunca las envían."
+            "value" : "Las sugerencias envían a %@ lo que escribes mientras escribes, también en las pestañas privadas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les suggestions envoient à %@ ce que vous saisissez, au fil de la saisie. Les onglets privés n’envoient jamais rien."
+            "value" : "Les suggestions envoient à %@ ce que vous saisissez, au fil de la saisie, y compris dans les onglets privés."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I suggerimenti inviano a %@ ciò che digiti, mentre digiti. I pannelli privati non li inviano mai."
+            "value" : "I suggerimenti inviano a %@ ciò che digiti, mentre digiti, anche nei pannelli privati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "検索候補を使用すると、入力中の内容が%@に送信されます。プライベートタブからは送信されません。"
+            "value" : "検索候補を使用すると、入力中の内容が%@に送信されます。プライベートタブでも送信されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제안 기능을 사용하면 입력하는 동안 입력 내용이 %@에 전송됩니다. 개인정보 보호 탭에서는 전송되지 않습니다."
+            "value" : "제안 기능을 사용하면 입력하는 동안 입력 내용이 %@에 전송됩니다. 개인정보 보호 탭에서도 전송됩니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suggesties sturen wat je typt naar %@ terwijl je typt. Vanuit privétabbladen wordt nooit iets gestuurd."
+            "value" : "Suggesties sturen wat je typt naar %@ terwijl je typt, ook in privétabbladen."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As sugestões enviam a %@ o que você digita, enquanto você digita. As abas privadas nunca as enviam."
+            "value" : "As sugestões enviam a %@ o que você digita, enquanto você digita, também nas abas privadas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предложения отправляют вводимый текст в %@ прямо во время ввода. Частные вкладки никогда их не отправляют."
+            "value" : "Предложения отправляют вводимый текст в %@ прямо во время ввода, в том числе из частных вкладок."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öneriler, yazdıklarınızı siz yazarken %@ hizmetine gönderir. Özel sekmeler hiç göndermez."
+            "value" : "Öneriler, yazdıklarınızı siz yazarken %@ hizmetine gönderir; özel sekmelerde de."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建议功能会在你输入时将输入内容发送给%@。无痕浏览标签页从不发送。"
+            "value" : "建议功能会在你输入时将输入内容发送给%@，无痕浏览标签页也是如此。"
           }
         }
       }
@@ -69813,6 +69884,77 @@
         }
       }
     },
+    "To type on your phone, choose Pair a Phone in Settings > Phone Remote." : {
+      "comment" : "The search screen, before anything is typed, while no phone is paired or the phone remote is off. Use the names of the Settings page and button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um auf deinem Telefon zu tippen, wähle „Telefon koppeln“ unter Einstellungen > Telefon-Fernbedienung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para escribir en tu teléfono, elige «Enlazar un teléfono» en Ajustes > Mando en el teléfono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour saisir du texte sur votre téléphone, choisissez « Jumeler un téléphone » dans Réglages > Télécommande mobile."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per digitare sul telefono, scegli «Abbina un telefono» in Impostazioni > Telecomando da telefono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンで入力するには、“設定”＞“スマートフォンリモコン”で“スマートフォンをペアリング”を選択します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰으로 입력하려면 설정 > 휴대폰 리모컨에서 휴대폰 페어링을 선택하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om op je telefoon te typen, kies je 'Koppel een telefoon' bij 'Instellingen' > 'Telefoonbediening'."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para digitar no celular, escolha “Emparelhar um Celular” em Ajustes > Controle pelo Celular."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы вводить текст на телефоне, выберите «Создать пару с телефоном» в Настройках > Пульт на телефоне."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonunuzda yazmak için Ayarlar > Telefon Kumandası'nda Telefon Eşle'yi seçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在手机上输入，请在“设置”>“手机遥控器”中选择“配对手机”。"
+          }
+        }
+      }
+    },
     "To use the new language, press the TV button twice and swipe %@ up, then open it again." : {
       "localizations" : {
         "de" : {
@@ -71209,6 +71351,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入网站，例如example.com。"
+          }
+        }
+      }
+    },
+    "Type on your phone with the phone remote." : {
+      "comment" : "The search screen, before anything is typed, while a paired phone can type",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf deinem Telefon mit der Telefon-Fernbedienung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe en tu teléfono con el mando en el teléfono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez du texte sur votre téléphone avec la télécommande mobile."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digita sul telefono con il telecomando da telefono."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンリモコンを使って、スマートフォンで入力できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 리모컨으로 휴대폰에서 입력하십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ op je telefoon met de telefoonbediening."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite no celular com o controle pelo celular."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вводите текст на телефоне с помощью пульта на телефоне."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon kumandasıyla telefonunuzda yazın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可使用手机遥控器在手机上输入。"
           }
         }
       }
