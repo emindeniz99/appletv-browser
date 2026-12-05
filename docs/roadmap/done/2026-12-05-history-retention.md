@@ -43,7 +43,10 @@ failed the tests meant to catch each. `HistoryHotColdTests`,
 `StoreIntegrityTests`, `SettingsCatalogTests`, `ProfileBackupTests` and the
 iCloud suites pass. In the simulator (agent access): the row shows After
 One Year on a profile that never chose, lists the six choices, and a
-choice is stored in the keep suite. Translations are the agent's, from
+choice is stored in the keep suite. The full `e2e-secure` passed 219 of
+219 checks; its Settings check found every one of the 196 items of the
+TV's description drawn on the phone, this one with them. The panel did
+not change, so `e2e` was not run. Translations are the agent's, from
 Safari's strings where Safari has them; not checked by native speakers.
 Not on the Apple TV.
 
