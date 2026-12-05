@@ -104,6 +104,31 @@ These are choices or platform limits, not planned work:
 
 ## In progress
 
+Started on 2026-12-05, the owner's choices the same day. The two test
+bugs merge first, as open bugs come before features; then the three items
+from the tracked-sources review
+([`research/2026-12-04-tracked-sources.md`](research/2026-12-04-tracked-sources.md#worth-taking-ranked),
+items 1, 2 and 5):
+
+- **The two flaky checks:**
+  [`phone-screen-list-shows-tv-only-sheet`](bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md)
+  (the TV sends no controls while a TV-only sheet is up, with a test that
+  opens the sheet while the phone watches) and
+  [`e2e-secure-pin-sheet-closed-by-real-state`](bugs/2026-12-04-e2e-secure-pin-sheet-closed-by-real-state.md)
+  (ten runs of the check on a loaded Mac; closed if none fails).
+- **Remove History Items** in Settings > Privacy: After One Day, One Week,
+  Two Weeks, One Month, One Year or Manually, as Safari on the Mac offers.
+  The default is After One Year; Manually keeps the 5,000-page cap alone.
+  Continue Watching's video positions follow the same limit (owner).
+- **An error screen for a blank error page:** a main-frame 4xx or 5xx
+  whose page shows nothing gets the native error screen with the status,
+  Reload and Edit Address. A site's own error page stays.
+- **The pop-up guard:** when the click landed on a link, a window to any
+  other address is refused and the link opens; right after a page opens a
+  window, a jump of its own tab to another site is refused (a tab-under).
+  A click on anything else keeps today's rule (one window within 2 s), and
+  This Site's Allow and Block are unchanged (owner).
+
 Started on 2026-12-03. The Mac was overloaded for most of the evening
 (two sessions building at once), so the branches finish one at a time.
 
