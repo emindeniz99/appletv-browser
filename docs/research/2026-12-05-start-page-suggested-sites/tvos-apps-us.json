@@ -1,0 +1,1251 @@
+{
+ "date": "2026-12-05",
+ "country": "us",
+ "rows": [
+  {
+   "site": "YouTube",
+   "apps": [
+    {
+     "name": "YouTube",
+     "seller": "Google LLC",
+     "id": 544007664,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "13.0"
+    },
+    {
+     "name": "YouTube Music",
+     "seller": "Google LLC",
+     "id": 1017492454,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "YouTube Studio",
+     "seller": "Google LLC",
+     "id": 888530356,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Vimeo",
+   "apps": [
+    {
+     "name": "Vimeo",
+     "seller": "Vimeo.com, Inc.",
+     "id": 425194759,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    },
+    {
+     "name": "Vimeo Create",
+     "seller": "Vimeo.com, Inc.",
+     "id": 1491791513,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Twitch",
+   "apps": [
+    {
+     "name": "Twitch: Live Streaming",
+     "seller": "Twitch Interactive, Inc.",
+     "id": 460177396,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "10.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Dailymotion",
+   "apps": [
+    {
+     "name": "Dailymotion: Social Videos",
+     "seller": "Dailymotion",
+     "id": 336978041,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Kick",
+   "apps": [
+    {
+     "name": "KICK - Live Streaming",
+     "seller": "Kick Streaming Pty Ltd",
+     "id": 6446202561,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "26"
+    },
+    {
+     "name": "KICK - Go Live",
+     "seller": "Kick Streaming Pty Ltd",
+     "id": 6743709514,
+     "availableOn": "iPhone",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "TED",
+   "apps": [
+    {
+     "name": "TED Talks: Watch and Learn",
+     "seller": "TED Conferences LLC",
+     "id": 376183339,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "11.0"
+    },
+    {
+     "name": "TEDConnect",
+     "seller": "TED Conferences LLC",
+     "id": 497467267,
+     "availableOn": "iPhone, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "TED-Ed Community",
+     "seller": "TED Conferences LLC",
+     "id": 1529333486,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Nebula",
+   "apps": [
+    {
+     "name": "Nebula\u2063",
+     "seller": "Standard Broadcast LLC",
+     "id": 1447033725,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Internet Archive",
+   "apps": [
+    {
+     "name": "Wayback Machine",
+     "seller": "Internet Archive",
+     "id": 1201888313,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "Donate Books",
+     "seller": "Internet Archive",
+     "id": 1668658774,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Pluto TV",
+   "apps": [
+    {
+     "name": "Pluto TV: Watch Free Movies/TV",
+     "seller": "Pluto, Inc.",
+     "id": 751712884,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Tubi",
+   "apps": [
+    {
+     "name": "Tubi: Movies & Live TV",
+     "seller": "Tubi, Inc",
+     "id": 886445756,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Rumble",
+   "apps": [
+    {
+     "name": "Rumble: Live Streaming, Videos",
+     "seller": "Rumble Inc.",
+     "id": 1518427877,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "16.0"
+    },
+    {
+     "name": "Rumble Studio",
+     "seller": "Rumble Inc.",
+     "id": 6472735205,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "bilibili",
+   "apps": [
+    {
+     "name": "bilibili - Anime \u00b7 Video HD",
+     "seller": "BILIBILI SINGAPORE PTE. LTD.",
+     "id": 1517062289,
+     "availableOn": "iPhone, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Niconico",
+   "apps": [],
+   "appleTV": false
+  },
+  {
+   "site": "TikTok",
+   "apps": [
+    {
+     "name": "TikTok - Videos, Shop & LIVE",
+     "seller": "TIKTOK PTE. LTD.",
+     "id": 835599320,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "TikTok Pro - Events",
+     "seller": "TIKTOK PTE. LTD.",
+     "id": 6741796873,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "TikTok Studio",
+     "seller": "TIKTOK PTE. LTD.",
+     "id": 6478151677,
+     "availableOn": "iPhone, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Instagram",
+   "apps": [
+    {
+     "name": "Instagram",
+     "seller": "Instagram, Inc.",
+     "id": 389801252,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "26.0"
+    },
+    {
+     "name": "Threads",
+     "seller": "Instagram, Inc.",
+     "id": 6446901002,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Instants, an Instagram app",
+     "seller": "Instagram, Inc.",
+     "id": 6756442328,
+     "availableOn": "iPhone",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Facebook",
+   "apps": [
+    {
+     "name": "Facebook",
+     "seller": "Meta Platforms, Inc.",
+     "id": 284882215,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "13.0"
+    },
+    {
+     "name": "Messenger",
+     "seller": "Meta Platforms, Inc.",
+     "id": 454638411,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "X",
+   "apps": [
+    {
+     "name": "X",
+     "seller": "X Corp.",
+     "id": 333903271,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "10.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Reddit",
+   "apps": [
+    {
+     "name": "Reddit",
+     "seller": "REDDIT, INC.",
+     "id": 1064216828,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Google Photos",
+   "apps": [
+    {
+     "name": "Google Photos: Backup & Edit",
+     "seller": "Google LLC",
+     "id": 962194608,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google",
+     "seller": "Google LLC",
+     "id": 284815942,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google Drive",
+     "seller": "Google LLC",
+     "id": 507874739,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Flickr",
+   "apps": [
+    {
+     "name": "Flickr",
+     "seller": "Flickr, Inc.",
+     "id": 328407587,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "9.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Amazon Photos",
+   "apps": [
+    {
+     "name": "Amazon Photos: Photo & Video",
+     "seller": "AMZN Mobile LLC",
+     "id": 621574163,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Amazon Alexa",
+     "seller": "AMZN Mobile LLC",
+     "id": 944011620,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Amazon Prime Video",
+     "seller": "AMZN Mobile LLC",
+     "id": 545519333,
+     "availableOn": "Mac, Apple TV, iPhone, iPad",
+     "tvOS": "18.2"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "OneDrive",
+   "apps": [
+    {
+     "name": "Microsoft OneDrive",
+     "seller": "Microsoft Corporation",
+     "id": 477537958,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Microsoft Outlook",
+     "seller": "Microsoft Corporation",
+     "id": 951937596,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Microsoft Word",
+     "seller": "Microsoft Corporation",
+     "id": 586447913,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Google Arts & Culture",
+   "apps": [
+    {
+     "name": "Google Arts & Culture",
+     "seller": "Google LLC",
+     "id": 1050970557,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google Admin",
+     "seller": "Google LLC",
+     "id": 779592978,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google Cloud Search",
+     "seller": "Google LLC",
+     "id": 1210181597,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Spotify",
+   "apps": [
+    {
+     "name": "Spotify: Music and Podcasts",
+     "seller": "Spotify",
+     "id": 324684580,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "17.0"
+    },
+    {
+     "name": "Spotify for Artists",
+     "seller": "Spotify",
+     "id": 1222021797,
+     "availableOn": "iPhone",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "SoundCloud",
+   "apps": [
+    {
+     "name": "SoundCloud: Discover New Music",
+     "seller": "SoundCloud Global Limited & Co KG",
+     "id": 336353151,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Radio Garden",
+   "apps": [
+    {
+     "name": "Radio Garden Live",
+     "seller": "Radio Garden B.V.",
+     "id": 1339670993,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "TuneIn",
+   "apps": [
+    {
+     "name": "TuneIn\u00a0Radio: Music & Sports",
+     "seller": "TuneIn",
+     "id": 418987775,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "TuneIn\u00a0Radio: Music & Sports",
+     "seller": "TuneIn",
+     "id": 319295332,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Bandcamp",
+   "apps": [
+    {
+     "name": "Bandcamp",
+     "seller": "Bandcamp Ventures, LLC",
+     "id": 706408639,
+     "availableOn": "iPhone",
+     "tvOS": null
+    },
+    {
+     "name": "Bandcamp for Artists & Labels",
+     "seller": "Bandcamp Ventures, LLC",
+     "id": 1185670538,
+     "availableOn": "iPhone, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Mixcloud",
+   "apps": [
+    {
+     "name": "Mixcloud: Music, Mixes & Radio",
+     "seller": "Mixcloud Limited",
+     "id": 401206431,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "9.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "YouTube Music",
+   "apps": [
+    {
+     "name": "YouTube Music",
+     "seller": "Google LLC",
+     "id": 1017492454,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "YouTube",
+     "seller": "Google LLC",
+     "id": 544007664,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "13.0"
+    },
+    {
+     "name": "Google",
+     "seller": "Google LLC",
+     "id": 284815942,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Deezer",
+   "apps": [
+    {
+     "name": "Deezer: Music Player, Podcast",
+     "seller": "DEEZER SA",
+     "id": 292738169,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "18.0"
+    },
+    {
+     "name": "Deezer for Creators",
+     "seller": "DEEZER SA",
+     "id": 1502424629,
+     "availableOn": "iPhone, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "BBC Sounds",
+   "apps": [
+    {
+     "name": "BBC: World News & Stories",
+     "seller": "BBC Studios Distribution Ltd.",
+     "id": 364147881,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC Sport",
+     "seller": "BBC Studios Distribution Ltd.",
+     "id": 594842980,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "EarthCam",
+   "apps": [
+    {
+     "name": "Webcams \u2013 EarthCam",
+     "seller": "EarthCam, Inc.",
+     "id": 853926670,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "EarthCam",
+     "seller": "EarthCam, Inc.",
+     "id": 1080149848,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "explore.org",
+   "apps": [
+    {
+     "name": "Explore.org: Live Animal Cams",
+     "seller": "explore Annenberg LLC",
+     "id": 534289239,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "18.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Windy",
+   "apps": [
+    {
+     "name": "Windy.com: Weather & Radar",
+     "seller": "Windyty, SE",
+     "id": 1161387262,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Flightradar24",
+   "apps": [
+    {
+     "name": "Flightradar24 | Flight Tracker",
+     "seller": "Flightradar24 AB",
+     "id": 382233851,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Skycards by Flightradar24",
+     "seller": "Flightradar24 AB",
+     "id": 6737029127,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Google Earth",
+   "apps": [
+    {
+     "name": "Google Earth",
+     "seller": "Google LLC",
+     "id": 293622097,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google Maps",
+     "seller": "Google LLC",
+     "id": 585027354,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google",
+     "seller": "Google LLC",
+     "id": 284815942,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Google Maps",
+   "apps": [
+    {
+     "name": "Google Maps",
+     "seller": "Google LLC",
+     "id": 585027354,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google",
+     "seller": "Google LLC",
+     "id": 284815942,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "YouTube",
+     "seller": "Google LLC",
+     "id": 544007664,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "13.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "The Weather Channel",
+   "apps": [
+    {
+     "name": "The Weather Channel - Radar",
+     "seller": "The Weather Channel",
+     "id": 295646461,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "14.1"
+    },
+    {
+     "name": "Storm Radar: Weather Tracker",
+     "seller": "The Weather Channel",
+     "id": 1216396545,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "AccuWeather",
+   "apps": [
+    {
+     "name": "AccuWeather: Weather Forecast",
+     "seller": "AccuWeather International, Inc.",
+     "id": 300048137,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "9.2"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "RainViewer",
+   "apps": [],
+   "appleTV": false
+  },
+  {
+   "site": "ESPN",
+   "apps": [],
+   "appleTV": false
+  },
+  {
+   "site": "FlashScore",
+   "apps": [
+    {
+     "name": "Flashscore: Live Scores & News",
+     "seller": "Livesport s.r.o.",
+     "id": 766443283,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Sofascore",
+   "apps": [
+    {
+     "name": "Sofascore: Live Sports Scores",
+     "seller": "SofaScore LTD",
+     "id": 1176147574,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "FotMob",
+   "apps": [
+    {
+     "name": "FotMob - Soccer Live Scores",
+     "seller": "FotMob AS",
+     "id": 488575683,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Formula 1",
+   "apps": [
+    {
+     "name": "F1 TV: Stream F1\u00ae Live",
+     "seller": "Formula One Digital Media Limited",
+     "id": 1315007279,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "16.0"
+    },
+    {
+     "name": "Formula 1\u00ae",
+     "seller": "Formula One Digital Media Limited",
+     "id": 835022598,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "BBC News",
+   "apps": [
+    {
+     "name": "BBC: World News & Stories",
+     "seller": "BBC Studios Distribution Ltd.",
+     "id": 364147881,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "BBC iPlayer",
+   "apps": [
+    {
+     "name": "BBC: World News & Stories",
+     "seller": "BBC Studios Distribution Ltd.",
+     "id": 364147881,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC Sport",
+     "seller": "BBC Studios Distribution Ltd.",
+     "id": 594842980,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "BBC America",
+     "seller": "New Video Channel America, LLC",
+     "id": 1089249069,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "15.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "CNN",
+   "apps": [
+    {
+     "name": "CNN: Live & Breaking News",
+     "seller": "CNN Interactive Group, Inc.",
+     "id": 331786748,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Al Jazeera",
+   "apps": [
+    {
+     "name": "Al Jazeera - \u0627\u0644\u062c\u0632\u064a\u0631\u0629",
+     "seller": "Al Jazeera Network",
+     "id": 1534955972,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "Al Jazeera English",
+     "seller": "Al Jazeera Network",
+     "id": 504847776,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "15.6"
+    },
+    {
+     "name": "Al Jazeera 360 - \u0627\u0644\u062c\u0632\u064a\u0631\u0629 360",
+     "seller": "Al Jazeera Network",
+     "id": 6497407753,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "16.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "DW",
+   "apps": [
+    {
+     "name": "DW - Breaking World News",
+     "seller": "Deutsche Welle",
+     "id": 498833085,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "18.6"
+    },
+    {
+     "name": "DW Learn German",
+     "seller": "Deutsche Welle",
+     "id": 1224076534,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "DW World Heritage 360",
+     "seller": "Deutsche Welle",
+     "id": 1453369714,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "France 24",
+   "apps": [
+    {
+     "name": "France 24 - World News 24/7",
+     "seller": "France Medias Monde",
+     "id": 364379394,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "9.1"
+    },
+    {
+     "name": "Radio France Internationale",
+     "seller": "France Medias Monde",
+     "id": 551782765,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Euronews",
+   "apps": [
+    {
+     "name": "Euronews: World news & live TV",
+     "seller": "euronews",
+     "id": 555667472,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad, iPod",
+     "tvOS": "12.0"
+    },
+    {
+     "name": "Africanews - News in Africa",
+     "seller": "euronews",
+     "id": 1192755969,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad, iPod",
+     "tvOS": "9.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "NHK World",
+   "apps": [
+    {
+     "name": "NHK WORLD-JAPAN",
+     "seller": "NHK (Japan Broadcasting Corp.)",
+     "id": 350732480,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "16.0"
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Google News",
+   "apps": [
+    {
+     "name": "Google News",
+     "seller": "Google LLC",
+     "id": 459182288,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Google",
+     "seller": "Google LLC",
+     "id": 284815942,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Wikipedia",
+   "apps": [
+    {
+     "name": "Wikipedia",
+     "seller": "Wikimedia Foundation",
+     "id": 324715238,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Khan Academy",
+   "apps": [
+    {
+     "name": "Khan Academy",
+     "seller": "Khan Academy",
+     "id": 469863705,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "Khan Academy Kids",
+     "seller": "Khan Academy",
+     "id": 1378467217,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "NASA",
+   "apps": [
+    {
+     "name": "NASA",
+     "seller": "NASA",
+     "id": 334325516,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.6"
+    },
+    {
+     "name": "Spot the Station",
+     "seller": "NASA",
+     "id": 6449235044,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "NASA Visualization Explorer",
+     "seller": "NASA",
+     "id": 448700202,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Lichess",
+   "apps": [
+    {
+     "name": "Lichess",
+     "seller": "LICHESS.ORG",
+     "id": 1662361230,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Chess.com",
+   "apps": [
+    {
+     "name": "Chess.com - Play and Learn",
+     "seller": "Chess.com, LLC",
+     "id": 329218549,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Play Chess for iMessage",
+     "seller": "Chess.com, LLC",
+     "id": 6443798218,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "Learn Chess with Dr. Wolf",
+     "seller": "Chess.com, LLC",
+     "id": 1353041020,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Arte",
+   "apps": [
+    {
+     "name": "ARTE.tv",
+     "seller": "ARTE G.E.I.E.",
+     "id": 405028510,
+     "availableOn": "Mac, Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    },
+    {
+     "name": "ARTE Radio",
+     "seller": "ARTE G.E.I.E.",
+     "id": 1235502034,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "ARD Mediathek",
+   "apps": [],
+   "appleTV": false
+  },
+  {
+   "site": "ZDF",
+   "apps": [
+    {
+     "name": "ZDF",
+     "seller": "ZDFonline",
+     "id": 437025413,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "17.0"
+    },
+    {
+     "name": "ZDFheute - Nachrichten",
+     "seller": "ZDFonline",
+     "id": 605390815,
+     "availableOn": "Apple Watch, iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "ZDFtivi-App \u2013 Kinderfernsehen",
+     "seller": "ZDFonline",
+     "id": 941556446,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "PBS",
+   "apps": [
+    {
+     "name": "PBS KIDS Video",
+     "seller": "PBS Kids",
+     "id": 435138734,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "15.0"
+    },
+    {
+     "name": "PBS: Watch TV & Documentaries",
+     "seller": "Public Broadcasting Service",
+     "id": 398349296,
+     "availableOn": "Apple TV, iPhone, iPad, iPod",
+     "tvOS": "15.4"
+    },
+    {
+     "name": "PBS KIDS Games",
+     "seller": "PBS Kids",
+     "id": 1050773989,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Netflix",
+   "apps": [
+    {
+     "name": "Netflix",
+     "seller": "Netflix, Inc.",
+     "id": 363590051,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "18.0"
+    },
+    {
+     "name": "Netflix Game Controller",
+     "seller": "Netflix, Inc.",
+     "id": 6447582581,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  },
+  {
+   "site": "Home Assistant",
+   "apps": [
+    {
+     "name": "Home Assistant",
+     "seller": "Nabu Casa, Inc",
+     "id": 1099568401,
+     "availableOn": "Mac, Apple Watch, iPhone, iPad",
+     "tvOS": null
+    }
+   ],
+   "appleTV": false
+  },
+  {
+   "site": "Plex",
+   "apps": [
+    {
+     "name": "Plex: Find Movies and TV Shows",
+     "seller": "Plex Inc.",
+     "id": 383457673,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "16.0"
+    },
+    {
+     "name": "Plexamp",
+     "seller": "Plex Inc.",
+     "id": 1500797510,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    },
+    {
+     "name": "Plex Dash",
+     "seller": "Plex Inc.",
+     "id": 1500797677,
+     "availableOn": "iPhone, iPad, iPod",
+     "tvOS": null
+    }
+   ],
+   "appleTV": true
+  }
+ ]
+}

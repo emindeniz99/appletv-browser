@@ -1,0 +1,38 @@
+{
+ "date": "2026-12-05",
+ "country": "us",
+ "rows": [
+  {
+   "site": "RainViewer",
+   "apps": [],
+   "appleTV": false
+  },
+  {
+   "site": "ESPN",
+   "apps": [
+    {
+     "name": "ESPN: Live Sports & Scores",
+     "seller": "Disney Electronic Content, Inc.",
+     "id": 317469184,
+     "availableOn": "Apple TV, Apple Watch, iPhone, iPad",
+     "tvOS": "18.0"
+    },
+    {
+     "name": "ESPN Fantasy Sports & More",
+     "seller": "Disney Electronic Content, Inc.",
+     "id": 555376968,
+     "availableOn": "iPhone, iPad",
+     "tvOS": null
+    },
+    {
+     "name": "Disney+",
+     "seller": "Disney Electronic Content, Inc.",
+     "id": 1446075923,
+     "availableOn": "Apple TV, iPhone, iPad",
+     "tvOS": "16.5"
+    }
+   ],
+   "appleTV": true
+  }
+ ]
+}
