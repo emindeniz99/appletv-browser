@@ -130,6 +130,7 @@ items 1, 2 and 5):
   whose page shows nothing gets the native error screen with the status,
   Reload and Edit Address. A site's own error page stays. The screen comes
   after two looks, 1 s and 2 s after the load ends (owner: keep 2 s).
+  Merged as `ca5cb035`.
 - **The search screen, friendlier** (owner, later the same evening):
   search suggestions on by default, in private tabs too (owner: what you
   type goes to the engine anyway when you search), with Google still the
@@ -139,6 +140,17 @@ items 1, 2 and 5):
   remote: how to turn it on when no phone is paired, "Type on your iPhone"
   when one is. A profile that turned suggestions off keeps them off. The
   README's "Search suggestions stay off until you turn them on" goes.
+  With it, recent searches before you type (owner: in normal tabs only,
+  per profile, cleared with history and under Remove History Items).
+- **Send Feedback** (owner, the same evening, as proposed): Settings >
+  General > Send Feedback with Report a Problem, Suggest an Idea and Report
+  a Security Problem. The TV shows a QR code, and Open on iPhone when a
+  phone is paired, for GitHub's issue form filled in with the app version,
+  build, tvOS version and language; the page's address only when the user
+  turns it on, never from a private tab. Ideas are issues labelled
+  `enhancement`; security reports go to private vulnerability reporting.
+  The app sends nothing itself. Email (a public address), a form service
+  (a third party reads it) and a server of ours were turned down.
 - **Suggested sites on a new profile's start page** (owner, the same
   evening): a shelf of well-known sites while the profile has no
   favourites, YouTube among them, weighted to sites with no Apple TV app,
@@ -150,7 +162,16 @@ items 1, 2 and 5):
   other address is refused and the link opens; right after a page opens a
   window, a jump of its own tab to another site is refused (a tab-under).
   A click on anything else keeps today's rule (one window within 2 s), and
-  This Site's Allow and Block are unchanged (owner).
+  This Site's Allow and Block are unchanged (owner). Built: the tab-under
+  guard holds for 10 s or until the next click, Allow turns it off too, and
+  a refused tab-under shows the pop-up toast without an Open It (the
+  coordinator's pick, left standing by the owner).
+
+Also answered by the owner on 2026-12-05: New Tab stays the start page;
+page translation waits ("not yet"); the passkey spike, fingerprinting
+protection and bookmarks behind the PIN wait; "Sonraya Kaydet" stays the
+Turkish Save for Later; the Open on TV Shortcut's link, the TV checks, the
+Design Options picks and deleting the old repository wait for the owner.
 
 Started on 2026-12-03. The Mac was overloaded for most of the evening
 (two sessions building at once), so the branches finish one at a time.
@@ -1020,7 +1041,7 @@ Apple TV and pushed before the next starts. Open bugs
       the phone's Library, per profile, in backups and iCloud (`fe67419`).
     - The owner left the open questions of these merges to the
       coordinator on 2026-11-16 (each done entry says which); the Turkish
-      name "Sonraya Kaydet" waits for the owner.
+      name "Sonraya Kaydet" stays (owner, 2026-12-05).
     - The four userscripts that lost features got them back: `GM_openInTab`
       counts as page-safe, a read-only view of page values, and a per-script
       "Run Among the Page's Scripts" switch, off by default (`a6c7ecf`).
@@ -1446,10 +1467,6 @@ and dictation at the top, and the app fills the results below
 - **Search: Switch to Tab.** When what you type matches a page open in
   another tab, a row that goes to that tab instead of opening it again, as
   Safari does. Small.
-- **Search: recent searches.** Your last few searches before you type.
-  This reverses the decision not to store searches, so it needs the
-  owner's privacy call first (for example only in normal tabs, per
-  profile). Small.
 - **Start page: a "From your iPhone" shelf.** The pages sent to the TV
   from the phone (Send to TV, Open on TV). Medium.
 - **Start page: Edit.** Show, hide and order the shelves, as Safari's
@@ -1457,13 +1474,12 @@ and dictation at the top, and the app fills the results below
 - **Start page: a background picture**, as Safari has. Low value: it
   fights the contrast that stage 7 balanced. Medium.
 
-The dictation hint, "Type on your iPhone" and the first-launch sites moved
-to In progress on 2026-12-05, by the owner's choice.
+The dictation hint, "Type on your iPhone", the first-launch sites and
+recent searches moved to In progress on 2026-12-05, by the owner's choice.
 
 Not possible on tvOS: iCloud Tabs, Shared with You and Siri Suggestions
-have no API for apps. New Tab itself stays the start page for now; the
-owner has not chosen between that and opening the search screen straight
-away, as iPhone Safari does.
+have no API for apps. New Tab stays the start page rather than opening the
+search screen straight away, as iPhone Safari does (owner, 2026-12-05).
 
 Moved here by the owner on 2026-11-12, from the design pass:
 
