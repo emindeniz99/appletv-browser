@@ -158,7 +158,7 @@ nonisolated final class PopupGuardTests: XCTestCase {
                 "-settings.sitePreferences", "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">",
             ]
         }
-        app.launchArguments = arguments
+        app.launchArguments = TestLaunch.arguments + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         let deadline = Date().addingTimeInterval(15)

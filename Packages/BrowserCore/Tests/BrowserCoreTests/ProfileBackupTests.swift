@@ -12,6 +12,7 @@ import Testing
     var values: [String: [String: String]] = [:]
     var tabs: [BackupTab] = []
     var visits: [BackupVisit] = []
+    var searches: [RecentSearch] = []
     var positions: [BackupVideoPosition] = []
     var delays: [BackupSubtitleDelay] = []
 
@@ -20,6 +21,7 @@ import Testing
     func scriptValues(owner: String) -> [String: String] { values[owner] ?? [:] }
     func openTabs() -> [BackupTab] { tabs }
     func history() -> [BackupVisit] { visits }
+    func recentSearches() -> [RecentSearch] { searches }
     func videoPositions() -> [BackupVideoPosition] { positions }
     func subtitleDelays() -> [BackupSubtitleDelay] { delays }
 
@@ -36,6 +38,9 @@ import Testing
         if write.clear { visits = [] }
         visits += write.add
         visits.sort { $0.lastVisited > $1.lastVisited }
+    }
+    func restoreSearches(_ write: StoreWrite<RecentSearch>) {
+        searches = RecentSearches.restored(write.add, here: searches, replace: write.clear)
     }
     func restoreVideo(_ write: VideoWrite) {
         if write.clear {
@@ -146,6 +151,9 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
         BackupVisit(
             url: url("https://video.example/watch?v=1"), title: "A video", lastVisited: date - 60, visitCount: 1),
     ]
+    profile.searches = [
+        RecentSearch(text: "pasta recipe", searched: date), RecentSearch(text: "weather", searched: date - 120),
+    ]
     profile.positions = [
         BackupVideoPosition(
             key: "video.example/watch?v=1\ncdn.example/v.mp4", position: 312, updated: date,
@@ -214,6 +222,8 @@ private let every = Set(BackupSection.allCases)
         #expect(after.addOns?.siteRules == before.addOns?.siteRules)
         #expect(after.tabs == before.tabs)
         #expect(after.history == before.history)
+        #expect(after.searches == before.searches)
+        #expect(after.searches?.isEmpty == false)
         #expect(after.video == before.video)
         #expect(plan.report.values.allSatisfy { $0.skipped.isEmpty }, "\(plan.report)")
         // The files went back where the library reads them, byte for byte.
@@ -264,6 +274,29 @@ private let every = Set(BackupSection.allCases)
         #expect(after.website?.zooms.first { $0.host == "news.example" }?.zoom == 2, "the zoom here stays")
         #expect(plan.report[.bookmarks]?.added == 1 && plan.report[.bookmarks]?.kept == 1)
         #expect(after.history == [], "a section not chosen is left alone")
+    }
+
+    /// Recent Searches say what the profile searched for, so they travel only with history, which is off in the
+    /// Back Up sheet until chosen; a file made before they were kept must not wipe the ones the profile has.
+    @Test("Recent Searches go with the history section, and an older file without them leaves them alone")
+    func recentSearchesTravelWithHistory() throws {
+        let original = fullProfile()
+        #expect(try backUp(original, [.bookmarks]).sections.searches == nil, "history not chosen: no searches")
+        let file = try backUp(original, [.history])
+        #expect(file.sections.searches == original.searches)
+
+        let target = MemoryProfile()
+        target.searches = [RecentSearch(text: "mine", searched: date + 60)]
+        _ = restore(file, into: target, [.history], mode: .merge)
+        #expect(target.searches.map(\.text) == ["mine", "pasta recipe", "weather"])
+        _ = restore(file, into: target, [.history], mode: .replace)
+        #expect(target.searches.map(\.text) == ["pasta recipe", "weather"])
+
+        var older = file
+        older.sections.searches = nil
+        target.searches = [RecentSearch(text: "mine", searched: date)]
+        _ = restore(older, into: target, [.history], mode: .replace)
+        #expect(target.searches.map(\.text) == ["mine"])
     }
 
     @Test("Replace clears each chosen section first, and only those")

@@ -72,7 +72,7 @@ nonisolated final class SendFeedbackTests: XCTestCase {
     private func launch(private: Bool) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",
                 "-WBUpdateFeedURL", server + "/repos/example/web-browser/releases/latest", "-updates.check", "NO",
                 "-WBOpenURL", server + "/find",

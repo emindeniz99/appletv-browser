@@ -46,7 +46,8 @@ final class BrowserSettings {
     /// Settings > Top Shelf: rows, the carousel, or the carousel while something is to continue
     /// (`ShelfLayout`, `ShelfContent.make`).
     var topShelf: ShelfLayout { didSet { defaults.set(topShelf.rawValue, forKey: Keys.topShelf) } }
-    /// Off until the user opts in; then only the chosen engine is asked (see SearchSuggestions).
+    /// On until the user turns it off (a stored `false` stays); only the chosen engine is asked,
+    /// from private tabs too (see SearchSuggestions).
     var searchSuggestions: Bool {
         didSet { defaults.set(searchSuggestions, forKey: Keys.searchSuggestions) }
     }

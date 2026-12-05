@@ -1094,7 +1094,7 @@ nonisolated final class PlaybackHardening: XCTestCase {
         // needs it passes its own Pointer Mode.
         let surface = arguments.contains("-settings.pointerMode") ? [] : ["-settings.pointerMode", "pointer"]
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + ["-WBOpenURL", server + page]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + surface + ["-WBOpenURL", server + page]
             + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

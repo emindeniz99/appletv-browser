@@ -121,7 +121,7 @@ nonisolated final class RearrangeTests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", Self.profile]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", Self.profile]
             + PhoneClient.portArguments + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

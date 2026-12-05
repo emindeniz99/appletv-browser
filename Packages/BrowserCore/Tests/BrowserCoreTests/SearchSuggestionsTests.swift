@@ -3,22 +3,52 @@ import Foundation
 import Testing
 
 /// Suggestions send what the user is typing to a server on every keystroke. These tests pin down who may
-/// receive it and when: only the engine the user chose, only when they opted in, never from a private tab,
-/// and never an address they are about to visit.
+/// receive it and when: only the engine the user chose, only while the setting is on (it starts on, owner
+/// 2026-12-05), from private tabs as from normal ones, never with cookies, and never an address they are
+/// about to visit.
 @Suite struct SearchSuggestionsTests {
-    @Test("Suggestions start switched off, so nothing typed leaves the TV until the user opts in")
-    func offByDefault() {
-        #expect(SearchSuggestions.enabledByDefault == false)
+    @Test("Suggestions start switched on: a search sends the same words to the same engine anyway")
+    func onByDefault() {
+        #expect(SearchSuggestions.enabledByDefault == true)
     }
 
-    @Test("With suggestions off, no engine is asked", arguments: SearchEngine.allCases)
+    /// The setting is a registered default (`BrowserSettings`), never written for a profile that did not
+    /// choose. So a profile that turned suggestions off under the old default has `false` stored, and the
+    /// new default must not win over it; a profile that never chose gets the new default.
+    @Test("A profile that turned suggestions off keeps them off when the default becomes on")
+    func storedOffSurvivesTheDefault() throws {
+        let key = "settings.searchSuggestions"
+        let chose = "SearchSuggestionsTests.chose.\(UUID())"
+        let never = "SearchSuggestionsTests.never.\(UUID())"
+        let choseOff = try #require(UserDefaults(suiteName: chose))
+        let neverChose = try #require(UserDefaults(suiteName: never))
+        defer {
+            choseOff.removePersistentDomain(forName: chose)
+            neverChose.removePersistentDomain(forName: never)
+        }
+        choseOff.set(false, forKey: key)
+        for suite in [choseOff, neverChose] { suite.register(defaults: [key: SearchSuggestions.enabledByDefault]) }
+        #expect(choseOff.bool(forKey: key) == false)
+        #expect(neverChose.bool(forKey: key) == true)
+    }
+
+    @Test("With suggestions off, no engine is asked, from a normal or a private tab", arguments: SearchEngine.allCases)
     func disabledSendsNothing(engine: SearchEngine) {
         #expect(SearchSuggestions.request(for: "apple tv", engine: engine, enabled: false, isPrivate: false) == nil)
+        #expect(SearchSuggestions.request(for: "apple tv", engine: engine, enabled: false, isPrivate: true) == nil)
     }
 
-    @Test("A private tab never asks for suggestions, even with the setting on", arguments: SearchEngine.allCases)
-    func privateTabSendsNothing(engine: SearchEngine) {
-        #expect(SearchSuggestions.request(for: "apple tv", engine: engine, enabled: true, isPrivate: true) == nil)
+    /// Until 2026-12-05 a private tab never asked. The owner changed it: what a private tab searches goes
+    /// to the engine anyway. What must still hold is that the request is the normal one, with no cookies,
+    /// so the engine cannot tie it to a signed-in session.
+    @Test(
+        "A private tab asks the same engine the same way as a normal tab, without cookies",
+        arguments: SearchEngine.allCases.filter(\.offersSuggestions))
+    func privateTabAsksWithoutCookies(engine: SearchEngine) throws {
+        let request = try #require(
+            SearchSuggestions.request(for: "apple tv", engine: engine, enabled: true, isPrivate: true))
+        #expect(request == SearchSuggestions.request(for: "apple tv", engine: engine, enabled: true, isPrivate: false))
+        #expect(request.httpShouldHandleCookies == false)
     }
 
     @Test(

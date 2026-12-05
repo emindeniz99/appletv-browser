@@ -4016,13 +4016,20 @@ final class BrowserViewController: UIViewController {
                     self?.dismiss(animated: true) { self?.presentFind(starting: words) }
                 })
         }
+        let isPrivate = currentTab?.isPrivate ?? false
         let search = AddressSearchController(
             library: library,
             settings: settings,
-            isPrivate: currentTab?.isPrivate ?? false,
+            isPrivate: isPrivate,
             initialText: address?.absoluteString,
             page: page,
             onSubmit: { [weak self] text in
+                // Recent Searches: a search from a normal tab only, never a private tab or Guest.
+                if let self {
+                    self.library.recordSearch(
+                        text, engines: self.settings.searchEngines,
+                        isPrivate: isPrivate || ProfileContext.current.isGuest)
+                }
                 self?.dismiss(animated: true) {
                     self?.currentTab?.load(input: text)
                     self?.pageChosen()

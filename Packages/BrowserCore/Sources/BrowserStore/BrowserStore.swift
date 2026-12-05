@@ -136,6 +136,8 @@ import Synchronization
     var positions: [PositionRow] = []
     var delays: [DelayRow] = []
     var subtitleRows: [SubtitleRow] = []
+    /// Recent Searches, oldest first like the lists above (`RecentSearches`).
+    var searches: [RecentSearchRow] = []
     /// Owner to key to JSON text, for the owners read so far.
     var addOnValues: [String: [String: String]] = [:]
     /// Owners' blobs not yet read (an owner is read at its first use).
@@ -262,6 +264,7 @@ import Synchronization
             case .positions: positions = read(blob, list, PositionRow.self, merge: { Self.newestByKey($0, \.k) })
             case .delays: delays = read(blob, list, DelayRow.self, merge: { Self.newestByKey($0, \.k) })
             case .subtitles: subtitleRows = read(blob, list, SubtitleRow.self, merge: { Self.newestByKey($0, \.k) })
+            case .searches: searches = read(blob, list, RecentSearchRow.self, merge: { $0 })
             }
             loadLines.append(Self.line(list.rawValue, rows: count(list), bytes: blob.count, since: start))
         }
@@ -275,6 +278,7 @@ import Synchronization
         case .positions: positions.count
         case .delays: delays.count
         case .subtitles: subtitleRows.count
+        case .searches: searches.count
         }
     }
 
@@ -504,6 +508,9 @@ import Synchronization
         case .delays:
             count = Self.share(of: delays.count, excess: excess, bytes: storedBytes)
             delays.removeFirst(count)
+        case .searches:
+            count = Self.share(of: searches.count, excess: excess, bytes: storedBytes)
+            searches.removeFirst(count)
         case .tabs, .subtitles:
             // Their encoders leave out what does not fit; they are never past their share.
             return
@@ -528,6 +535,7 @@ import Synchronization
         case .history: return Self.rowsJob(key, generation, share, visits)
         case .positions: return Self.rowsJob(key, generation, share, positions)
         case .delays: return Self.rowsJob(key, generation, share, delays)
+        case .searches: return Self.rowsJob(key, generation, share, searches)
         case .tabs:
             let rows = tabRows
             return StoreWriter.Job(key: key, generation: generation) { .blob(try Self.sessionBlob(rows, share: share)) }
@@ -694,6 +702,33 @@ import Synchronization
     }
 
     public func playbackPositionCount() -> Int { positions.count }
+
+    // MARK: Recent Searches
+
+    /// Recent Searches, newest first.
+    public func recentSearches() -> [RecentSearch] {
+        searches.reversed().map { RecentSearch(text: $0.t, searched: StoredTime.date($0.u)) }
+    }
+
+    /// Keeps `input`, submitted on the search screen at `date`, when it is a search from a normal
+    /// tab (`RecentSearches.adding`): an address, a private tab and Guest keep nothing.
+    public func recordSearch(_ input: String, engines: SearchEngines, isPrivate: Bool, at date: Date = Date()) {
+        let list = RecentSearches.adding(input, to: recentSearches(), engines: engines, isPrivate: isPrivate, at: date)
+        setRecentSearches(list)
+    }
+
+    /// Clear Recent Searches on the search screen. Clear History takes them too.
+    public func clearRecentSearches() {
+        setRecentSearches([])
+        flush()
+    }
+
+    func setRecentSearches(_ list: [RecentSearch]) {
+        let rows = list.reversed().map { RecentSearchRow(t: $0.text, u: StoredTime.seconds($0.searched)) }
+        guard rows != searches else { return }
+        searches = rows
+        changed(.searches)
+    }
 
     // MARK: Subtitle delays
 

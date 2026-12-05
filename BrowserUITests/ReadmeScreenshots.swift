@@ -278,7 +278,7 @@ nonisolated final class ReadmeScreenshots: XCTestCase {
     private func launch(page: String?, appearance: String = "dark", arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-library.seeded", "YES",
                 "-WBAppearance", appearance, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ] + arguments

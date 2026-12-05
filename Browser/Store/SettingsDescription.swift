@@ -128,7 +128,7 @@ enum SettingsDescription {
                 s.searchEngine.offersSuggestions
                 ? String(
                     localized:
-                        "Suggestions send what you type to \(s.searchEngine.name) as you type. Private tabs never send them."
+                        "Suggestions send what you type to \(s.searchEngine.name) as you type, in private tabs too."
                 )
                 : String(localized: "\(s.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
             return item

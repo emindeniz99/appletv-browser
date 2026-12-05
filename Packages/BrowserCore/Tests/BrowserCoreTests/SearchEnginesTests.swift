@@ -220,7 +220,9 @@ import Testing
         #expect(own.url == SearchEngine.google.suggestionURL(for: "cats"))
         let plain = try #require(SearchSuggestions.request(for: "cats", engines: list, enabled: true, isPrivate: false))
         #expect(plain.url == SearchEngine.google.suggestionURL(for: "cats"))
-        #expect(SearchSuggestions.request(for: "g cats", engines: list, enabled: true, isPrivate: true) == nil)
+        // A private tab asks too (owner, 2026-12-05), and the keyword rule holds there as well.
+        #expect(SearchSuggestions.request(for: "g cats", engines: list, enabled: true, isPrivate: true)?.url == own.url)
+        #expect(SearchSuggestions.request(for: "yt cats", engines: list, enabled: true, isPrivate: true) == nil)
         var custom = list
         _ = custom.setDefault(id: try #require(custom.entries.first { $0.name == "YouTube" }?.id))
         #expect(

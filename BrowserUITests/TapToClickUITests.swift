@@ -145,7 +145,7 @@ nonisolated final class TapToClickUITests: XCTestCase {
         let secret = RemotePairing.generate()
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
                 "-settings.tapToClick", tapToClick ? "YES" : "NO", "-WBPhoneRemoteSecret",
                 Base64URL.encode(secret.secret), "-WBAgentAccess", "YES", "-WBOpenURL", server + page,

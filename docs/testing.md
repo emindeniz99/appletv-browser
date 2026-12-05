@@ -1267,6 +1267,22 @@ sees it even if the last tester did not look. A crash found this way gets
 a file in `docs/bugs/` ([`BUGS.md`](BUGS.md)), and becomes a test before
 its fix.
 
+## Test launches turn suggestions off
+
+Search suggestions are on by default (2026-12-05) and send what is typed
+to the chosen engine, Google unless a test changes it. Every test launch
+starts with `-settings.searchSuggestions NO`, so no run depends on the
+network or on Google's rate limits, and the app's back-off
+(`SuggestionThrottle`) never starts partway through one. UI tests write
+`app.launchArguments = TestLaunch.arguments + …`
+(`BrowserUITests/TestLaunch.swift`); the scripts take `testLaunchArgs`
+from `scripts/test-launch.mts`, and `scripts/sim/relaunch.mts` adds it to
+every simulator relaunch (e2e, e2e-secure, wb). `mise run
+lint:test-launches` fails on a UI test or script launch without it. No
+test is about suggestions; one that is turns them on itself and says it
+reaches the engine, since only the built-in engines have a suggestion
+endpoint and the test server cannot stand in for one.
+
 ## Launch flags in Release builds
 
 These testing flags are compiled into every build, Release included, so
@@ -2196,8 +2212,8 @@ Guard rails:
 - Local pages only. The app runs with `-WBLocalOnly YES`, which refuses
   every page and frame load and every userscript request that is not to a
   loopback address, and with `-settings.searchSuggestions NO` in the
-  argument domain, so a press in Settings cannot turn suggestions on for
-  the run. Typed text is a test page's address. `/trackers` and `/embeds`
+  argument domain, so suggestions, on by default, stay off for the run
+  and a press in Settings cannot turn them on. Typed text is a test page's address. `/trackers` and `/embeds`
   are not in the page list. App-level fetches that do not go through a page
   (block list refreshes, userscript update checks for scripts installed
   before) are not covered by the switch.

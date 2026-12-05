@@ -55,7 +55,7 @@ nonisolated final class AllTabsTests: XCTestCase {
     private func launch(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestTabs", String(Self.tabCount)]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBTestTabs", String(Self.tabCount)]
             + PhoneClient.portArguments + arguments + ["-WBOpenURL", server + "/find"]
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

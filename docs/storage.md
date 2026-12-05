@@ -137,6 +137,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Bookmarks and favourites, up to 10,000 | keep, `library.bookmarks`, rows (`BookmarkRows`), 304 KB share as stored |
 | Save for Later, up to 500 pages: address, title, when saved and when read ([Save for Later](#save-for-later)) | keep, `library.savedPages`, rows (`SavedPageRows`), 24 KB share as stored |
 | History, at most 5,000 pages, the page visited longest ago going first | churn, `history` (cold), and hot, `hot` and `top` ([History: hot and cold](#history-hot-and-cold)) |
+| Recent Searches, the newest 5 searched from a normal tab's search screen | churn, `searches` ([The churn suite](#the-churn-suite)) |
 | The full tab session, every normal tab, with its Back and Forward list, session storage and Tab History tree while the session's blob stays in its share | churn, `tabs` |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | churn, `positions` |
 | The subtitle delay chosen for each video, the newest 500, other than 0 | churn, `delays` |
@@ -179,7 +180,7 @@ tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history, the video
 positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
-background ([`privacy.md`](privacy.md)). The Small items step's settings
+background ([`privacy.md`](privacy.md)), and so are Recent Searches. The Small items step's settings
 (Pointer Mode, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
 in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
@@ -210,7 +211,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site lists, add-on records, the fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.keep.plist` (the keep suite) | no |
 | The keep suite's last good copy | `Library/Caches/Profiles/<id>/keep-copy.plist` | yes |
-| History (cold), the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
+| History (cold), Recent Searches, the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
 | History (hot: the pages visited since the last merge and the newest 50), Frequently Visited as of the last merge | `Library/Preferences/<bundle id>.p.<profile id>.hot.plist` (the hot suite) | no |
 | What add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.addondata.plist` (the add-on data suite) | no |
 | The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
@@ -780,7 +781,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Block Lists | yes | which lists the profile turned on or off, My Filters' text and switch, the lists added by address | `blocking.lists` (the profile's choices only), `blocking.myFilters` (not which text last converted, the device's business), `blocking.customLists` |
 | Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values, their network rules (`dynamic` and `rulesets`), and their registered content scripts and menu items (a restored extension hears no `onInstalled`, so it would not make them again); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:`, `extension-rules:` and `extension-host:` owners) |
 | Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
-| History | no | every page, with its title, last visit and visit count | the store |
+| History | no | every page, with its title, last visit and visit count, and Recent Searches with when each was searched (a file made before 2026-12-05 has none, and a restore of it leaves them alone) | the store |
 | Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |
 
 Never in a file, whatever is chosen: cookies and site data, PINs and their
@@ -1022,9 +1023,20 @@ a fixed share of the suite's 450 KB:
 | Video positions | `positions` | 32 KB | the newest 500 | the oldest go |
 | Subtitle delays | `delays` | 12 KB | the newest 500 | the oldest go |
 | Subtitle files | `subtitles` | 48 KB | in memory the newest 20, at most 8 MB | only the newest that fit are written; the others last the run |
+| Recent Searches | `searches` | 2 KB | the newest 5, each at most 200 characters, with when it was searched | the oldest go |
 
-Together 432 KB, with 18 KB left for the plist's own bytes. The shares come
-from [Measured](#measured).
+Together 434 KB, with 16 KB left for the plist's own bytes. The shares come
+from [Measured](#measured); Recent Searches' 2 KB came out of the 18 KB
+that was left (2026-12-05), as five rows of at most 200 characters.
+
+- **Recent Searches.** A new list (2026-12-05), so no migration: a build
+  without it never wrote the key, and an older build ignores the key. They
+  are the profile's, never a private tab's or Guest's. Remove History Items
+  ages them out by when they were made; Clear History, Clear History On
+  Exit, Reset Everything and deleting the pages visited since a moment take
+  them with history; Clear Recent Searches on the search screen
+  takes only them. They go in a backup's History section, never into
+  iCloud ([`engine.md`](engine.md#the-search-screen)).
 
 - **History.** One row per page (`URL.normalizedForComparison`): its
   address, title, last visit (shown, and used to delete what was visited
@@ -1162,8 +1174,10 @@ neighbours (`SettingID.historyLimit`).
   positions, subtitle delays and subtitle files from the phone whose `u`
   (when the row was last saved) is older, so Continue Watching and the Top
   Shelf (`onPositionsChange`) follow; their key names the page, so an old
-  one tells what was watched (owner, 2026-12-05). Every one of these rows
-  already carries `u`, so none needed a new field. The tab session and Tab
+  one tells what was watched (owner, 2026-12-05). Recent Searches made
+  before the limit (their `u`) go too, since a search says what the
+  profile looked for. Every one of these rows already carries `u`, so
+  none needed a new field. The tab session and Tab
   History are not touched.
   Manually removes nothing by age; the 5,000-page cap holds under every
   choice.

@@ -178,6 +178,24 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(reopened.subtitleDelayCount() == 1)
     }
 
+    @Test("Recent Searches go with the limit, by when they were made, and Manually keeps them")
+    func recentSearches() {
+        let folder = TestSuites()
+        let first = BrowserStore.open(suites: folder.suites)
+        first.recordSearch("old words", engines: SearchEngines(), isPrivate: false, at: now - 40 * Self.day)
+        first.recordSearch("new words", engines: SearchEngines(), isPrivate: false, at: now - Self.day)
+        first.flush()
+        #expect(store().recentSearches().isEmpty, "a fresh store under Manually holds none")
+
+        let store = BrowserStore.open(suites: folder.suites)
+        store.clock = { [now] in now }
+        #expect(store.recentSearches().count == 2, "Manually: an old search stays")
+        store.historyLimit = .oneMonth
+        #expect(store.recentSearches().map(\.text) == ["new words"], "an old search is gone from the screen")
+        store.flush()
+        #expect(BrowserStore.open(suites: folder.suites).recentSearches().count == 1, "written, not only hidden")
+    }
+
     @Test("Subtitle files from the phone go with the limit, by when they were last saved")
     func subtitleFiles() {
         let folder = TestSuites()

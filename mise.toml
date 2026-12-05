@@ -57,7 +57,7 @@ run = "scripts/fresh-clone-check.sh"
 
 [tasks.lint]
 description = "Every check that needs no build: each lint:* task in depends below, failing on any finding"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:form-rows", "lint:conditional-modifier", "lint:defaults-reads", "lint:tokens", "lint:design", "lint:alerts", "lint:tv-only", "lint:pbxproj", "lint:bundle-id", "lint:package-urls", "lint:version", "lint:icon", "lint:launch-flags", "lint:setting-values", "lint:test-launches", "lint:devlock", "lint:page-world", "lint:pending-page", "lint:player-assets", "lint:refusals", "lint:strings", "lint:bun-installs", "lint:ts", "lint:loader", "lint:docs", "lint:doc-refs", "lint:issue-forms"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -78,6 +78,10 @@ run = "python -I scripts/lint/launch-flags.py"
 [tasks."lint:setting-values"]
 description = "Every choice setting given a value in a launch argument (docs, UI tests, scripts) gets one the app knows; an unknown one quietly falls back to the default (scripts/lint/setting-values.py)"
 run = "python -I scripts/lint/setting-values.py"
+
+[tasks."lint:test-launches"]
+description = "Every test launch of the app (UI tests, scripts) turns search suggestions off, so no test reaches a real search engine (scripts/lint/test-launches.py)"
+run = "python -I scripts/lint/test-launches.py"
 
 [tasks."lint:page-world"]
 description = "Every script the app puts into a page's own world names its prepared-frame test, and no random name kept beyond one page load goes into one (scripts/lint/page-world.py, docs/bugs/2026-12-03-prepared-frame-reads-launch-names.md)"

@@ -1498,11 +1498,21 @@ The system's search screen (`UISearchController`, `AddressSearchController`),
 opened from the address or the start page's field, in the order DESIGN.md gives
 (design stage 4):
 
-- **Before anything is typed:** Favorites as site tiles (the start page's
-  cell), then Recent, the pages visited last. A private tab shows the
-  Favorites only: its tiles fetch no icons. Recent Searches, which DESIGN.md
-  names, do not exist: the app keeps no list of what was searched, and making
-  one is a new store with its own privacy rules, so Recent shows pages.
+- **Before anything is typed:** Recent Searches, then Favorites as site
+  tiles (the start page's cell), then Recent, the pages visited last. A
+  private tab shows the Favorites only: its tiles fetch no icons.
+- **Recent Searches** (owner, 2026-12-05; `RecentSearches`, tested): what a
+  normal tab submitted on this screen that went to an engine as a search (a
+  keyword search, or words the default engine searches for; never an
+  address typed or a site picked), the newest five, one row each, a search
+  made again moving to the top. Choosing one searches it again; Clear
+  Recent Searches, the last row, empties the list at once, without a
+  question, as Safari's Clear does. Five is what fits under the keyboard
+  beside a row of Favorites, and nothing older is kept, since it would
+  never show. Safari's own count was not found in Apple's documentation.
+  A private tab and Guest neither keep nor show them. They are cleared with
+  history and follow Remove History Items
+  ([`storage.md`](storage.md#the-churn-suite)).
 - **While typing** (`SearchSuggestions.rows`, tested): the row Return acts
   on (Quick Website Search for an engine's keyword, else Go to for an address
   or a search of the default engine), the top hit (a bookmark or visited page
@@ -1518,8 +1528,18 @@ opened from the address or the start page's field, in the order DESIGN.md gives
   did not open.
 - **Every row is a system card button,** so it lifts on focus; the list is a
   1160-point column with its leading edge on the safe area.
-- **A private tab's screen** is on the private surface and says "Private",
-  sends nothing to the engine (as before) and shows no Recent.
+- **Two lines before anything is typed:** "Hold the Siri button to
+  dictate." and one on the phone remote: "Type on your phone with the phone
+  remote." while a phone is paired and the remote is on
+  (`PhoneRemote.phoneCanType`), else "To type on your phone, choose Pair a
+  Phone in Settings > Phone Remote." Guest's Settings has no Phone Remote,
+  so Guest without a paired phone shows only the first line.
+- **Suggestions** are on by default, in private tabs too (owner,
+  2026-12-05), with a 10-minute back-off after a 429 or 403 and at most 30
+  requests a minute (`SuggestionThrottle`;
+  [`privacy.md`](privacy.md#search-suggestions)).
+- **A private tab's screen** is on the private surface, says "Private" and
+  shows no Recent.
 
 ### Focus
 

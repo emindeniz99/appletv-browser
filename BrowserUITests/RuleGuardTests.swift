@@ -121,7 +121,7 @@ nonisolated final class RuleGuardTests: XCTestCase {
         let app = XCUIApplication()
         let options = (again ? "&again=1" : "") + (leave ? "&leave=1" : "")
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
                 "-WBOpenURL", server + "/rule-guard?kind=\(kind)\(options)&wait=0",
             ] + rules.flatMap { ["-WBTestAdvancedRules", $0] }

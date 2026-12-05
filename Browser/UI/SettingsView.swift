@@ -470,7 +470,7 @@ struct SettingsView: View {
             FormNote {
                 if settings.searchEngine.offersSuggestions {
                     Text(
-                        "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                        "Suggestions send what you type to \(settings.searchEngine.name) as you type, in private tabs too."
                     )
                 } else {
                     Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")

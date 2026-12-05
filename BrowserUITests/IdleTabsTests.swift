@@ -51,7 +51,7 @@ nonisolated final class IdleTabsTests: XCTestCase {
     private func launch(page: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBIdleTabSeconds",
                 String(Int(Self.idleSeconds)),
             ] + PhoneClient.portArguments + ["-WBOpenURL", server + page]

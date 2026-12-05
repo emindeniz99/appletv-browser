@@ -53,6 +53,7 @@ import Foundation
     }
 
     func history() -> [BackupVisit] { context.store.allHistory() }
+    func recentSearches() -> [RecentSearch] { context.store.allRecentSearches() }
     func videoPositions() -> [BackupVideoPosition] { context.store.allPlaybackPositions() }
     func subtitleDelays() -> [BackupSubtitleDelay] { context.store.allSubtitleDelays() }
 
@@ -91,6 +92,7 @@ import Foundation
 
     func restoreTabs(_ write: TabWrite) { context.store.restoreTabs(write) }
     func restoreHistory(_ write: StoreWrite<BackupVisit>) { context.store.restoreHistory(write) }
+    func restoreSearches(_ write: StoreWrite<RecentSearch>) { context.store.restoreSearches(write) }
     func restoreVideo(_ write: VideoWrite) { context.store.restoreVideo(write) }
 
     /// A path of `AddOnPaths` in the profile's folders; nil for Guest, which has none, and for
