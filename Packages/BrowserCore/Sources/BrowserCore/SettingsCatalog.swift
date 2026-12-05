@@ -149,6 +149,7 @@ public enum SettingsCatalog {
         "extensions": "Add-ons have their own page (roadmap step 11, item 1).",
         "websiteSettings": "The Library's Websites page.",
         "controlsGuide": "Opens a guide on the TV; nothing to set.",
+        "sendFeedback": "Opens Send Feedback, a QR code of GitHub's form for a phone to read; nothing to set.",
         "page": "A page of Settings: it opens the page; its settings are listed one by one.",
         "deletedProfile": "Recently Deleted and its Restore: profiles, their PINs and locks, TV only.",
         "phoneRemote": "The phone remote's own security. TV only.",
