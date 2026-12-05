@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a Security Problem
+    url: https://github.com/emindeniz99/appletv-browser/security/advisories/new
+    about: Report it privately to the maintainers, never in a public issue. SECURITY.md says what is in scope.
