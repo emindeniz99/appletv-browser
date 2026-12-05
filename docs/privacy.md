@@ -51,6 +51,39 @@ skipped) is a few hundred bytes in the device's suite (`updates.state`).
 GitHub's handling of what it logs is in its
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
+### Send Feedback
+
+Settings > About > Send Feedback sends nothing, so it is not in the table.
+It shows a GitHub address as a QR code (Share > QR Code's sheet), and Send
+to Phone hands it to the paired phones as any sent page. The person reads
+the form on GitHub and sends it with their own account, or does not.
+
+- **Report a Problem** and **Suggest an Idea** open the repository's issue
+  forms (`.github/ISSUE_TEMPLATE/bug.yml`, `idea.yml`). GitHub fills an
+  issue form's field from the query parameter named by the field's id, so
+  the address carries what Settings > About shows: the version, the build
+  and its commit, the tvOS version and the app's language. Nothing names
+  the person, the profile, a phone or the TV.
+- **Include This Page's Address** (off each time the page opens) adds the
+  page under Settings, with its query, to those two. It is offered only for
+  a web page in a normal tab, never in a private tab or Guest, and the
+  address is built without it there whatever the switch says
+  (`FeedbackLink`). Issues are public; the address shows in the form before
+  it is sent.
+- **Report a Security Problem** opens GitHub's private vulnerability
+  reporting (`/security/advisories/new`), which only the maintainers read.
+  It carries nothing and never opens an issue.
+- The repository is the update check's (`UPDATE_FEED_URL`), so a build
+  points both at the same one; a build with no feed has no Send Feedback.
+- The address stays under 1,000 bytes: the page's address is left out
+  first. GitHub answered a signed-out `issues/new` address of 6,800 bytes
+  with its sign-in page, 7,000 with a 500 and 8,200 with "414 URI Too Long"
+  (measured 2026-12-05); a QR code at level M holds 2,331 bytes.
+- The diagnostics log gets "Send Feedback opened", never an address or a
+  choice. The forms say how to attach the log (the phone's Library >
+  Diagnostics > Save as File) and to read it first: it names the hosts and
+  paths of pages opened in normal tabs.
+
 Each suggestion and icon request opts out of cookies, so a site cannot tie
 it to your signed-in session. The block list servers see the TV's IP
 address, the time, the app's own user agent (its name, version and the

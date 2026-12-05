@@ -369,6 +369,9 @@ to anyone: three of its parts are GPL-3.0.
 - **iCloud sync stays in your account.** It never carries history, tabs,
   cookies, PINs or paired phones; it does carry the names of sites you
   changed a setting for. Settings > iCloud turns it off.
+- **Feedback goes through GitHub.** Settings > About > Send Feedback shows
+  a GitHub form as a QR code; you read and send it with your own account,
+  and the app sends nothing.
 - **Known limits.** A page can still tell that it runs in this browser
   from a few functions the browser replaces for full screen and media
   keys. A profile backup from the phone is not encrypted.

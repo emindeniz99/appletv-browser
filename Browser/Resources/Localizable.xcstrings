@@ -10494,6 +10494,76 @@
         }
       }
     },
+    "Adds the address of the page under Settings to a problem or an idea. Issues are public." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt einem Problem oder einer Idee die Adresse der Seite unter den Einstellungen hinzu. Issues sind öffentlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade la dirección de la página que hay bajo Ajustes a un problema o una idea. Las incidencias son públicas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute l’adresse de la page sous les Réglages à un problème ou à une idée. Les tickets sont publics."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunge l’indirizzo della pagina sotto Impostazioni a un problema o a un’idea. Le issue sono pubbliche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定の下にあるページのアドレスを、問題やアイデアに追加します。Issueは公開されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 아래에 있는 페이지의 주소를 문제나 아이디어에 추가합니다. 이슈는 공개됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voegt het adres van de pagina onder Instellingen toe aan een probleem of idee. Issues zijn openbaar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adiciona o endereço da página sob os Ajustes a um problema ou a uma ideia. As issues são públicas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляет к проблеме или идее адрес страницы, открытой под Настройками. Issues на GitHub видны всем."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar'ın altındaki sayfanın adresini soruna veya fikre ekler. Konular herkese açıktır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将“设置”下方页面的地址添加到问题或建议中。议题是公开的。"
+          }
+        }
+      }
+    },
     "Ads" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -28595,6 +28665,216 @@
         }
       }
     },
+    "GitHub's form for something that does not work, with this Apple TV's version filled in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Formular auf GitHub für etwas, das nicht funktioniert, mit der Version dieses Apple TV bereits ausgefüllt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formulario de GitHub para algo que no funciona, con la versión de este Apple TV ya rellenada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le formulaire GitHub pour ce qui ne fonctionne pas, avec la version de cette Apple TV déjà remplie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il modulo di GitHub per qualcosa che non funziona, con la versione di questa Apple TV già compilata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動作しないことを報告するGitHubのフォームです。このApple TVのバージョンが入力済みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작동하지 않는 문제를 위한 GitHub 양식으로, 이 Apple TV의 버전이 미리 채워져 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het formulier op GitHub voor iets wat niet werkt, met de versie van deze Apple TV al ingevuld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formulário do GitHub para algo que não funciona, com a versão desta Apple TV já preenchida."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форма GitHub для того, что не работает, с уже заполненной версией этого Apple TV."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalışmayan bir şey için GitHub formu, bu Apple TV'nin sürümü doldurulmuş olarak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于报告无法正常工作的问题的GitHub表单，已填好这台Apple TV的版本。"
+          }
+        }
+      }
+    },
+    "GitHub's form for something the browser could do, with this Apple TV's version filled in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Formular auf GitHub für etwas, das der Browser können könnte, mit der Version dieses Apple TV bereits ausgefüllt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formulario de GitHub para algo que el navegador podría hacer, con la versión de este Apple TV ya rellenada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le formulaire GitHub pour ce que le navigateur pourrait faire, avec la version de cette Apple TV déjà remplie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il modulo di GitHub per qualcosa che il browser potrebbe fare, con la versione di questa Apple TV già compilata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウザにあるとよい機能を提案するGitHubのフォームです。このApple TVのバージョンが入力済みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "브라우저에 있으면 좋을 기능을 위한 GitHub 양식으로, 이 Apple TV의 버전이 미리 채워져 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het formulier op GitHub voor iets wat de browser zou kunnen doen, met de versie van deze Apple TV al ingevuld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formulário do GitHub para algo que o navegador poderia fazer, com a versão desta Apple TV já preenchida."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форма GitHub для того, что мог бы делать браузер, с уже заполненной версией этого Apple TV."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarayıcının yapabileceği bir şey için GitHub formu, bu Apple TV'nin sürümü doldurulmuş olarak."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于建议浏览器新功能的GitHub表单，已填好这台Apple TV的版本。"
+          }
+        }
+      }
+    },
+    "GitHub's private report, which only the maintainers read. Never report a security problem in a public issue." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die private Meldung auf GitHub, die nur die Entwickler lesen. Melde ein Sicherheitsproblem nie in einem öffentlichen Issue."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El informe privado de GitHub, que solo leen los responsables. Nunca informes de un problema de seguridad en una incidencia pública."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le signalement privé de GitHub, que seuls les responsables lisent. Ne signalez jamais un problème de sécurité dans un ticket public."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La segnalazione privata di GitHub, letta solo dai responsabili. Non segnalare mai un problema di sicurezza in una issue pubblica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メンテナだけが読むGitHubの非公開レポートです。セキュリティの問題は公開のIssueで報告しないでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자만 읽는 GitHub의 비공개 보고서입니다. 보안 문제는 절대 공개 이슈로 보고하지 마십시오."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De privémelding op GitHub, die alleen de beheerders lezen. Meld een beveiligingsprobleem nooit in een openbaar issue."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relato privado do GitHub, que só os mantenedores leem. Nunca relate um problema de segurança em uma issue pública."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закрытое сообщение на GitHub, которое читают только разработчики. Никогда не сообщайте о проблеме безопасности в открытом issue."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub'ın yalnızca geliştiricilerin okuduğu gizli bildirimi. Güvenlik sorunlarını asla herkese açık bir konuda bildirmeyin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub的私密报告，仅维护者可见。切勿在公开议题中报告安全问题。"
+          }
+        }
+      }
+    },
     "Give the engine a name of at most 40 characters." : {
       "localizations" : {
         "de" : {
@@ -32437,6 +32717,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在无痕浏览标签页中，此处的更改会持续到无痕浏览标签页关闭为止。"
+          }
+        }
+      }
+    },
+    "Include This Page's Address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse dieser Seite anhängen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir la dirección de esta página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclure l’adresse de cette page"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includi l’indirizzo di questa pagina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このページのアドレスを含める"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 페이지의 주소 포함"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg adres van deze pagina toe"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir o Endereço Desta Página"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить адрес этой страницы"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sayfanın Adresini Ekle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含此页面的地址"
           }
         }
       }
@@ -41579,6 +41929,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其中的内容均未运行过。只有在你选择“检查更新”时才会获取更新。"
+          }
+        }
+      }
+    },
+    "Nothing is sent from this Apple TV. You read the form on GitHub and send it with your own account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von diesem Apple TV wird nichts gesendet. Du liest das Formular auf GitHub und sendest es mit deinem eigenen Account."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Apple TV no envía nada. Lees el formulario en GitHub y lo envías con tu propia cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est envoyé depuis cette Apple TV. Vous lisez le formulaire sur GitHub et l’envoyez avec votre propre compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da questa Apple TV non viene inviato nulla. Leggi il modulo su GitHub e lo invii con il tuo account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple TVからは何も送信されません。GitHubでフォームを確認し、ご自身のアカウントで送信します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Apple TV에서는 아무것도 전송되지 않습니다. GitHub에서 양식을 확인하고 본인 계정으로 보냅니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wordt niets verstuurd vanaf deze Apple TV. Je leest het formulier op GitHub en verstuurt het met je eigen account."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é enviado desta Apple TV. Você lê o formulário no GitHub e o envia com a sua própria conta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С этого Apple TV ничего не отправляется. Вы читаете форму на GitHub и отправляете её со своей учётной записи."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'den hiçbir şey gönderilmez. Formu GitHub'da okur ve kendi hesabınızla gönderirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台Apple TV不会发送任何内容。你在GitHub上阅读表单，并用自己的账户发送。"
           }
         }
       }
@@ -53681,6 +54101,146 @@
         }
       }
     },
+    "Report a Problem" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problem melden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segnala un problema"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題を報告"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제 보고"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meld een probleem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatar um Problema"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщить о проблеме"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun Bildir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告问题"
+          }
+        }
+      }
+    },
+    "Report a Security Problem" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicherheitsproblem melden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème de sécurité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segnala un problema di sicurezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティの問題を報告"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보안 문제 보고"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meld een beveiligingsprobleem"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatar um Problema de Segurança"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сообщить о проблеме безопасности"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenlik Sorunu Bildir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告安全问题"
+          }
+        }
+      }
+    },
     "Request As" : {
       "localizations" : {
         "de" : {
@@ -55926,6 +56486,76 @@
         }
       }
     },
+    "Scan the code with your phone's camera. Nothing is sent until you send it on GitHub." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne den Code mit der Kamera deines Telefons. Nichts wird gesendet, bis du es auf GitHub sendest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea el código con la cámara del teléfono. No se envía nada hasta que lo envíes en GitHub."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez le code avec l’appareil photo de votre téléphone. Rien n’est envoyé tant que vous ne l’envoyez pas sur GitHub."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansiona il codice con la fotocamera del telefono. Non viene inviato nulla finché non lo invii su GitHub."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマートフォンのカメラでコードを読み取ってください。GitHubで送信するまで何も送信されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "휴대폰 카메라로 코드를 스캔하십시오. GitHub에서 보내기 전에는 아무것도 전송되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan de code met de camera van je telefoon. Er wordt niets verstuurd totdat je het op GitHub verstuurt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie o código com a câmera do celular. Nada é enviado até você enviar no GitHub."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсканируйте код камерой телефона. Ничего не отправляется, пока Вы не отправите это на GitHub."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodu telefonunuzun kamerasıyla okutun. GitHub'da siz gönderene kadar hiçbir şey gönderilmez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用手机相机扫描二维码。在你于GitHub上发送之前，不会发送任何内容。"
+          }
+        }
+      }
+    },
     "Scan with your iPhone to read what's new and how to update. You build the new version on a Mac with Xcode, as before." : {
       "localizations" : {
         "de" : {
@@ -57119,6 +57749,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送回车键"
+          }
+        }
+      }
+    },
+    "Send Feedback" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar comentarios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un commentaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia feedback"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィードバックを送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드백 보내기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuur feedback"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar Feedback"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить отзыв"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Bildirim Gönder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送反馈"
           }
         }
       }
@@ -62016,6 +62716,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法载入字幕"
+          }
+        }
+      }
+    },
+    "Suggest an Idea" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idee vorschlagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir una idea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérer une idée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggerisci un’idea"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイデアを提案"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이디어 제안"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel een idee voor"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir uma Ideia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предложить идею"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fikir Öner"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提出建议"
           }
         }
       }

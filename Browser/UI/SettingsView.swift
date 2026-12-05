@@ -866,6 +866,19 @@ struct SettingsView: View {
                 "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit" : String(localized: "Unavailable"))
         }
         UpdatesSection()
+        // The update check's repository, so a build points both at the same one; a build with no
+        // feed has no repository to send feedback to.
+        if let feed = UpdateChecker.feed, let (owner, repo) = UpdateCheck.repository(of: feed) {
+            Section {
+                NavigationLink {
+                    FeedbackPage(
+                        owner: owner, repo: repo, currentPage: currentPage, currentPageIsPrivate: currentPageIsPrivate)
+                } label: {
+                    Text("Send Feedback")
+                }
+                .accessibilityIdentifier("settings.sendFeedback")
+            }
+        }
     }
 
     /// What describes the engine and not a choice (DESIGN.md, Panels and Settings).
