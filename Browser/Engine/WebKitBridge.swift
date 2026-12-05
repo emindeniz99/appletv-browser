@@ -421,6 +421,10 @@ enum WebKitRuntime {
 
     /// Whether a PDF link can open in the reader: WebKit hands over the response and turns it into
     /// a download, and the reader's own web view can have its `wbpdf:` scheme and a store in memory.
+    /// Whether a navigation's answer can be read before WebKit shows it (the main frame's HTTP
+    /// status, for the error screen: `HTTPErrorPage`).
+    static var canReadResponses: Bool { passes("WKNavigationResponse", WebKitNavigationResponse.self) }
+
     static var canOpenPDFs: Bool {
         passes("WKNavigationResponse", WebKitNavigationResponse.self) && passes("WKDownload", WebKitDownload.self)
             && canServeSchemes && websiteDataStore?.nonPersistentDataStore != nil

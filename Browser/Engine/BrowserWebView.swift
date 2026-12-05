@@ -65,6 +65,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, takesDocument response: URLResponse) -> Bool
     /// The download WebKit made of a response the tab took.
     func webView(_ webView: BrowserWebView, downloadsDocument download: WebKitDownload, response: URLResponse)
+    /// The main frame's answer for the load in progress, which WebKit is about to show (not a
+    /// document the tab took). Its HTTP status decides the error screen (`HTTPErrorPage`).
+    func webView(_ webView: BrowserWebView, willShowMainFrameAnswer response: URLResponse)
 }
 
 final class BrowserWebView: UIView {
@@ -1359,21 +1362,25 @@ final class BrowserWebView: UIView {
         }
 
         /// PDF links: WebKit on tvOS shows a PDF as a blank page, so the tab may take the response
-        /// as a download for the native reader (`PDFResponse`). Everything else is WebKit's.
+        /// as a download for the native reader (`PDFResponse`). Everything else is WebKit's; the
+        /// main frame's answer goes to the tab first, for its HTTP status (`HTTPErrorPage`).
         func webView(
             _ webView: WebKitWebView, decidePolicyForNavigationResponse response: AnyObject,
             decisionHandler: @escaping (Int) -> Void
         ) {
-            guard WebKitRuntime.canOpenPDFs, let navigation = response as? WebKitNavigationResponse, let owner,
+            guard WebKitRuntime.canReadResponses, let navigation = response as? WebKitNavigationResponse, let owner,
                 let delegate = owner.delegate
             else { return decisionHandler(1) }
             let answer = navigation.response
-            let verdict = PDFResponse.verdict(
-                mimeType: answer.mimeType, url: answer.url, suggestedFilename: answer.suggestedFilename,
-                isMainFrame: navigation.isForMainFrame, canShowMIMEType: navigation.canShowMIMEType)
-            guard verdict != .leave, delegate.webView(owner, takesDocument: answer) else { return decisionHandler(1) }
-            // WKNavigationResponsePolicyDownload.
-            decisionHandler(2)
+            if WebKitRuntime.canOpenPDFs {
+                let verdict = PDFResponse.verdict(
+                    mimeType: answer.mimeType, url: answer.url, suggestedFilename: answer.suggestedFilename,
+                    isMainFrame: navigation.isForMainFrame, canShowMIMEType: navigation.canShowMIMEType)
+                // WKNavigationResponsePolicyDownload.
+                if verdict != .leave, delegate.webView(owner, takesDocument: answer) { return decisionHandler(2) }
+            }
+            if navigation.isForMainFrame { delegate.webView(owner, willShowMainFrameAnswer: answer) }
+            decisionHandler(1)
         }
 
         func webView(

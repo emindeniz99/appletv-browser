@@ -8,6 +8,8 @@
 //  (`BrowserViewController.syncContent`), on the same solid backdrop, and Back goes back one page.
 //  A page a block list stopped says so and names the list (`PageBlocker`, C25): Go Back, Allow
 //  This Website and Edit Address take Reload's place, since a reload would only be blocked again.
+//  A page the server answered with an error status and nothing to show gives the status and its
+//  name (`HTTPErrorPage`).
 //
 
 import BrowserCore
@@ -46,6 +48,12 @@ struct LoadFailureView: View {
                     .font(.title3)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
+                if let status = failure.statusLine {
+                    Text(status)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("error.status")
+                }
                 if let blocker = failure.blocker {
                     Text(blocker.sentence)
                         .font(.body)
@@ -134,6 +142,52 @@ extension PageBlocker {
     }
 }
 
+extension PageFailure {
+    /// The status an error answer came with, and its name where it is one a person meets:
+    /// "Error 503: Service Unavailable". The number is the protocol's, so it is written as it is
+    /// (no digit grouping); the name is ours, in the app's language. The system's
+    /// `HTTPURLResponse.localizedString(forStatusCode:)` gives lowercase English in every language
+    /// (Foundation, 2026-12-05) and a class name for many ("client error" for 429).
+    var statusLine: String? {
+        guard reason == .httpError, let status else { return nil }
+        let code = String(status)
+        guard let name = Self.statusName(status) else {
+            return String(
+                localized: "Error \(code)", comment: "The error screen: an HTTP status the app has no name for")
+        }
+        return String(localized: "Error \(code): \(name)", comment: "The error screen: an HTTP status and its name")
+    }
+
+    /// The standard names (RFC 9110, RFC 6585, RFC 7725) of the statuses a person is likely to
+    /// meet; any other shows its number alone.
+    static func statusName(_ status: Int) -> String? {
+        switch status {
+        case 400: String(localized: "Bad Request", comment: "HTTP status 400 on the error screen")
+        case 401: String(localized: "Unauthorized", comment: "HTTP status 401 on the error screen")
+        case 403: String(localized: "Forbidden", comment: "HTTP status 403 on the error screen")
+        case 404: String(localized: "Not Found", comment: "HTTP status 404 on the error screen")
+        case 405: String(localized: "Method Not Allowed", comment: "HTTP status 405 on the error screen")
+        case 408: String(localized: "Request Timeout", comment: "HTTP status 408 on the error screen")
+        case 410:
+            String(localized: "Gone", comment: "HTTP status 410 on the error screen: the page was removed for good")
+        case 429: String(localized: "Too Many Requests", comment: "HTTP status 429 on the error screen")
+        case 451:
+            String(
+                localized: "Unavailable For Legal Reasons", comment: "HTTP status 451 on the error screen")
+        case 500: String(localized: "Internal Server Error", comment: "HTTP status 500 on the error screen")
+        case 501: String(localized: "Not Implemented", comment: "HTTP status 501 on the error screen")
+        case 502: String(localized: "Bad Gateway", comment: "HTTP status 502 on the error screen")
+        case 503: String(localized: "Service Unavailable", comment: "HTTP status 503 on the error screen")
+        case 504: String(localized: "Gateway Timeout", comment: "HTTP status 504 on the error screen")
+        case 511:
+            String(
+                localized: "Network Authentication Required",
+                comment: "HTTP status 511 on the error screen: the network wants a sign-in first")
+        default: nil
+        }
+    }
+}
+
 extension PageFailure.Reason {
     /// The title: the reason in a person's words. The system's own text goes to the log, not here.
     var title: LocalizedStringKey {
@@ -147,6 +201,7 @@ extension PageFailure.Reason {
         case .badAddress: "The Address Isn't Valid"
         case .stopped: "This Page Stopped Working"
         case .blocked: "This Website Was Blocked"
+        case .httpError: "The Server Answered with an Error"
         case .other: "Can't Open the Page"
         }
     }
@@ -164,6 +219,7 @@ extension PageFailure.Reason {
         case .badAddress: "Check the address for typing mistakes."
         case .stopped: "It stopped several times in a row. Reload to try once more."
         case .blocked: nil
+        case .httpError: "The website sent this error and no page to show. Reload to try again, or check the address."
         case .other: "Something went wrong while the page loaded. Reload to try again."
         }
     }
@@ -177,6 +233,7 @@ extension PageFailure.Reason {
         case .connectionLost: "wifi.exclamationmark"
         case .secureConnection: "lock.slash"
         case .blocked: "hand.raised"
+        case .httpError: "server.rack"
         case .badAddress, .stopped, .other: "exclamationmark.triangle"
         }
     }
