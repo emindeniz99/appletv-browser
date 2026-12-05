@@ -1324,6 +1324,16 @@ Proposed by the coordinator on 2026-11-16, for the owner to order:
   the owner posts):
   [`research/2026-11-22-picker-holes-parked.md`](research/2026-11-22-picker-holes-parked.md).
 
+### Parked by the owner (2026-12-05)
+
+- **The public loader (Shared).** Stays off: no build names a public
+  loader. When it comes back, the panel runs in a sandboxed frame so the
+  loader no longer pins it, the first published loader can retire itself,
+  and it is hosted on Cloudflare Workers, one folder per release:
+  [`design/2026-12-05-public-loader-and-the-pin.md`](design/2026-12-05-public-loader-and-the-pin.md).
+  Home mode's own gap, two same-named TVs sharing one page, is open in
+  [`bugs/2026-12-05-same-name-tvs-share-a-page.md`](bugs/2026-12-05-same-name-tvs-share-a-page.md).
+
 ### Candidates from the comparison (2026-11-08)
 
 Not chosen yet; the owner picks. One file per candidate in
