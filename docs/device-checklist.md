@@ -1185,15 +1185,15 @@ and scanned the code.
 
 | # | Result | What was seen |
 | --- | --- | --- |
-| 84 | Pass, in part | The first launch logged "Paired phones forgotten", then "Phones paired on the old shared port forgotten", then "New port base … drawn and kept" with a base inside 20000 to 44997, and "Server listening" on that base. The owner scanned the new code: "Phone paired over the home network (1 paired)", and the phone then pressed a listed control. From the Mac the new port answered 200 and 47801 gave no answer. Not run: a relaunch keeping the port, `wb -- launch --device` on 47801, and adding the Open on TV Shortcut again. |
+| 84 | Pass, in part | The first launch logged "Paired phones forgotten", then "Phones paired on the old shared port forgotten", then "New port base … drawn and kept" with a base inside 20000 to 44997, and "Server listening" on that base. The owner scanned the new code: "Phone paired over the home network (1 paired)", and the phone then pressed a listed control. From the Mac the new port answered 200 and 47801 gave no answer. A relaunch two minutes later (`devicectl --terminate-existing`) logged "Ports from" the same base and listened on it, with no new base drawn and no phone forgotten. Not run: `wb -- launch --device` on 47801, and adding the Open on TV Shortcut again. |
 
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID. From the
 2026-11-15 run: 22b with a person's thumb, 66 after a sleep and a
 restart, 67, the swipe-after-click rule in 68, and 69's five-minute
 default. From item 83: 83a's presses (clickpad, scrubbing, subtitle menu,
-Picture in Picture), 83b, and source B's stall. From item 84: the port
-after a relaunch, the test launch on 47801, and the Shortcut.
+Picture in Picture), 83b, and source B's stall. From item 84: the test
+launch on 47801, and the Shortcut.
 
 ## Not on this TV
 
