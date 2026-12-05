@@ -1197,7 +1197,11 @@ do ([research](research/2026-12-05-mixed-content-in-streams.md)), and the
 progressive test's flake explained (v0.3.0); the cookie notice setting
 (Off, Reject, Reject or Dismiss); the install prompt for AI coding agents
 ([`install-with-an-agent.md`](install-with-an-agent.md)); device
-checklist 81 and 82 passed on the TV, 83 in part.
+checklist 81 and 82 passed on the TV, 83 in part. Each TV draws its own
+port, so two TVs with the same name no longer share the phone's page
+([`same-name-tvs-share-a-page`](bugs/2026-12-05-same-name-tvs-share-a-page.md),
+v0.4.0, a breaking change: every phone scans the TV's code again); device
+checklist 84 passed in part on the TV.
 
 Open:
 
@@ -1220,7 +1224,9 @@ Open:
 - **Device checklist 83's press steps** (clickpad seeks, scrubbing, the
   subtitle menu, Picture in Picture, Match Content for 83b) and item 80
   (sound after a profile switch) wait for the owner or for pyatv being
-  allowed to agents.
+  allowed to agents. So do item 84's last two steps: the Open on TV
+  Shortcut added again on the owner's iPhone, and a test launch still
+  answering on 47801.
 - **The README's plain Xcode path** (its Steps, item 7) probably misses
   registering a new Apple TV, as `build.sh --device` now does for the
   distribution build.
