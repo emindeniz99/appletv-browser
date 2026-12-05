@@ -14,6 +14,9 @@ and RainViewer still matched nothing, so it left the list).
 
 ## Summary
 
+The owner's decisions of 2026-12-06 and the simulator results are at the
+end; where they differ from the proposal below, they stand.
+
 - **Pick:** a "Suggested Sites" shelf of 12 sites, drawn in Favorites'
   place while the profile has fewer than six favourites, with a hint line
   and a Hide action. Its tiles show the monogram, and a site's cached icon
