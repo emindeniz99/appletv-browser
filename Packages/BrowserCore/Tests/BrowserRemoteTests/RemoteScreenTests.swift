@@ -64,6 +64,46 @@ import Testing
         #expect(question.match(.identifier("tvOnly.approval.allow")) == .found(2, of: 1))
     }
 
+    /// The add-on install sheet as a phone once saw it (2026-12-04,
+    /// docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md): its buttons read without
+    /// their `tvOnly.` identifiers. By the prefix alone they are listed, so the phone could tap
+    /// Install on code nobody on the TV had looked at.
+    let sheetUnmarked = AgentSnapshot(
+        screens: ["BrowserViewController", "TileCarryHost"], page: nil,
+        elements: [
+            Element(label: "Install Userscript", traits: [.header, .staticText], frame: frame(0)),
+            Element(label: "Install", traits: [.button], frame: frame(10)),
+            Element(label: "Cancel", traits: [.button], frame: frame(20), isFocused: true),
+        ])
+
+    @Test("While a TV-only question is up the phone gets no control, even one read without its tvOnly. identifier")
+    func noControlUnderTVOnlyQuestion() {
+        let byPrefix = RemoteScreen.listing(of: sheetUnmarked, hiding: [], privateOnScreen: false)
+        #expect(byPrefix.sections.flatMap(\.controls).map(\.label) == ["Install", "Cancel"])
+        let listing = RemoteScreen.listing(
+            of: sheetUnmarked, hiding: [], privateOnScreen: false, tvOnlyQuestionUp: true)
+        #expect(listing.sections.isEmpty && listing.elements.isEmpty && listing.actions.isEmpty, "\(listing)")
+        // With no question up, the same snapshot lists as before: the rule is the question, not
+        // these labels.
+        #expect(
+            RemoteScreen.listing(of: sheetUnmarked, hiding: [], privateOnScreen: false, tvOnlyQuestionUp: false)
+                == byPrefix)
+    }
+
+    @Test("A list read before a TV-only question came up is not sent while it is up, and comes back after it")
+    func noListFromBeforeTheQuestion() {
+        let before = RemoteScreen(
+            id: 7,
+            sections: RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: false).sections)
+        #expect(!before.sections.isEmpty)
+        #expect(RemoteScreen.sent(before, tvOnlyQuestionUp: true) == RemoteScreen(id: 7, sections: []))
+        // The pointer was up (no list): the question still gets an empty list, which the panel
+        // shows as "Nothing to press on this screen" instead of the trackpad.
+        #expect(RemoteScreen.sent(nil, tvOnlyQuestionUp: true)?.sections == [])
+        #expect(RemoteScreen.sent(before, tvOnlyQuestionUp: false) == before)
+        #expect(RemoteScreen.sent(nil, tvOnlyQuestionUp: false) == nil)
+    }
+
     @Test("A private tab's title, address or site never reaches the phone, on any screen")
     func hidesPrivateTabs() throws {
         let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: false)

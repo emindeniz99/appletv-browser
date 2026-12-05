@@ -16,7 +16,10 @@
 //  - never a control only the Siri Remote may press (`AgentSnapshot.Element.isTVOnly`): the TV's
 //    questions ("Allow a new phone?", "Open a link from…?", "Allow Trusted Rules?", "Install
 //    Restored Add-ons?") and the install sheets, so a paired phone answers none of them and never
-//    approves code.
+//    approves code;
+//  - and while one of those is up, no control at all (`tvOnlyQuestionUp`), whatever the controls'
+//    identifiers say when they are read, and no list read before it came up
+//    (docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
 //
 
 import Foundation
@@ -106,6 +109,27 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
             self.elements = elements
             self.actions = actions ?? elements.map { _ in nil }
         }
+    }
+
+    /// What the phone may see of `snapshot` while a question only the Siri Remote answers is up
+    /// (`tvOnlyQuestionUp`: one of the TV's questions or an install sheet): nothing. The prefix
+    /// on each of its controls is not enough: the sheet's Install, Save Changes and Cancel once
+    /// reached a phone's list as it came up (2026-12-04). Otherwise as below.
+    public static func listing(
+        of snapshot: AgentSnapshot, hiding: [String], privateOnScreen: Bool, tvOnlyQuestionUp: Bool
+    ) -> Listing {
+        tvOnlyQuestionUp
+            ? Listing(sections: [], elements: [])
+            : listing(of: snapshot, hiding: hiding, privateOnScreen: privateOnScreen)
+    }
+
+    /// What the phones are sent of `list`, the last one read: while a question only the Siri
+    /// Remote answers is up, the same list with no control, so a list read before the question
+    /// came up never reaches them after it did. The id stays: a press names a list, and there is
+    /// nothing to press in this one.
+    public static func sent(_ list: RemoteScreen?, tvOnlyQuestionUp: Bool) -> RemoteScreen? {
+        guard tvOnlyQuestionUp else { return list }
+        return RemoteScreen(id: list?.id ?? 0, sections: [])
     }
 
     /// What the phone may see of `snapshot`. `hiding` holds the titles, addresses and sites of

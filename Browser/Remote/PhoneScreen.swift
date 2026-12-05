@@ -11,6 +11,12 @@
 //  goes down on the TV (a switch flipped by Select moves no focus), when what is on top changes,
 //  and after each phone command, and it is sent only when it differs from the last one.
 //
+//  While a question only the Siri Remote answers is up (`isTVOnlyQuestionUp`: "Allow a new
+//  phone?", "Open a link from…?", the TV's own questions, an install sheet), the phones get no
+//  control at all: not from a list read meanwhile, whatever its controls' identifiers said, and not
+//  from one read before it came up (`RemoteScreen.sent`,
+//  docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
+//
 //  The phone's Select on these screens activates the focused control, as VoiceOver does: SwiftUI's
 //  focus items are not responders, so a made-up press reached nothing (simulator, 2026-11-07).
 //  Back closes one level: an alert's Cancel, a pushed page, a panel through its own dismiss. On a
@@ -24,10 +30,14 @@ import UIKit
 
 @MainActor
 final class PhoneScreen {
-    /// The list the phones have; nil while the pointer is up (a page with nothing over it).
-    private(set) var current: RemoteScreen?
-    /// Called when `current` changes.
+    /// The list the phones are sent; nil while the pointer is up (a page with nothing over it).
+    var current: RemoteScreen? { RemoteScreen.sent(read, tvOnlyQuestionUp: isTVOnlyQuestionUp()) }
+    /// The list last read from the screen.
+    private var read: RemoteScreen?
+    /// Called when the list read changes.
     var onChange: () -> Void = {}
+    /// Whether a question only the Siri Remote answers is up (`PhoneRemote.isAsking`).
+    var isTVOnlyQuestionUp: () -> Bool = { false }
 
     private weak var browser: BrowserViewController?
     /// The object each listed control came from, in the list's order.
@@ -70,7 +80,7 @@ final class PhoneScreen {
         watcher = nil
         pending?.cancel()
         pending = nil
-        current = nil
+        read = nil
         objects = []
         alertActions = []
         customActions = []
@@ -106,8 +116,8 @@ final class PhoneScreen {
     private func capture() {
         guard isStarted, let browser else { return }
         guard Self.listsControls(browser) else {
-            if current != nil {
-                current = nil
+            if read != nil {
+                read = nil
                 objects = []
                 onChange()
             }
@@ -116,14 +126,14 @@ final class PhoneScreen {
         let capture = AgentInspector.capture(browser)
         let listing = RemoteScreen.listing(
             of: capture.snapshot, hiding: Self.privateTexts(browser),
-            privateOnScreen: browser.currentTab?.isPrivate ?? false)
+            privateOnScreen: browser.currentTab?.isPrivate ?? false, tvOnlyQuestionUp: isTVOnlyQuestionUp())
         objects = listing.elements.map { WeakObject(capture.objects[$0]) }
         alertActions = listing.elements.map { capture.alertActions[$0] }
         customActions = listing.actions
         alert = capture.alert
-        guard listing.sections != current?.sections else { return }
+        guard listing.sections != read?.sections else { return }
         lastID += 1
-        current = RemoteScreen(id: lastID, sections: listing.sections)
+        read = RemoteScreen(id: lastID, sections: listing.sections)
         onChange()
     }
 
@@ -152,11 +162,13 @@ final class PhoneScreen {
             refresh(after: 0)
             return "screen-changed"
         }
-        guard index < objects.count, let object = objects[index].object else {
+        // While a TV-only question is up the list sent has no control, whatever was read before.
+        let controls = current.sections.flatMap(\.controls)
+        guard index < objects.count, index < controls.count, let object = objects[index].object else {
             refresh(after: 0)
             return "screen-changed"
         }
-        let control = current.sections.flatMap(\.controls)[index]
+        let control = controls[index]
         guard control.disabled != true else { return "disabled" }
         // A system alert's button chooses its action, as the Siri Remote's Select does.
         if alertActions[index] != nil || alert != nil, Self.top(of: browser) !== alert {
