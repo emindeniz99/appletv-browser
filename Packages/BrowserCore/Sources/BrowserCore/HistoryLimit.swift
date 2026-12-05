@@ -4,9 +4,9 @@
 //
 //  Settings > Privacy > Remove History Items (owner, 2026-12-05), with the choices of Safari on the
 //  Mac. A page whose last visit is older than the limit leaves history, Frequently Visited is
-//  counted from what is left, and a video's place in Continue Watching goes once it was last saved
-//  before the limit. Manually keeps everything but the 5,000-page cap, which holds under every
-//  choice. `BrowserStore` applies it (docs/storage.md, Remove History Items).
+//  counted from what is left, and a video's place in Continue Watching, its subtitle delay and a
+//  subtitle file sent from the phone for it go once last saved before the limit. Manually keeps
+//  everything but the 5,000-page cap, which holds under every choice. `BrowserStore` applies it (docs/storage.md, Remove History Items).
 //
 
 import Foundation

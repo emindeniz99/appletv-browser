@@ -154,6 +154,54 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
             BrowserStore.open(suites: folder.suites).playbackPosition(forKey: "old") == nil, "written, not only hidden")
     }
 
+    /// A subtitle file from the phone, small enough that several fit.
+    private func subtitles(_ text: String) -> SubtitleFile.Entry {
+        SubtitleFile.Entry(name: "\(text).srt", cues: [SubtitleCue(start: 1, end: 2, text: text)])
+    }
+
+    @Test("Subtitle delays go with the limit: their key names the page, so an old one tells what was watched")
+    func subtitleDelays() {
+        let folder = TestSuites()
+        let first = BrowserStore.open(suites: folder.suites)
+        first.setSubtitleDelay(1.5, forKey: "old", at: now - 40 * Self.day)
+        first.setSubtitleDelay(-0.5, forKey: "new", at: now - Self.day)
+        first.flush()
+
+        let store = BrowserStore.open(suites: folder.suites)
+        store.clock = { [now] in now }
+        store.historyLimit = .oneMonth
+        #expect(store.subtitleDelay(forKey: "old") == 0, "an old delay is gone: the video starts with none")
+        #expect(store.subtitleDelay(forKey: "new") == -0.5)
+        store.flush()
+        let reopened = BrowserStore.open(suites: folder.suites)
+        #expect(reopened.subtitleDelay(forKey: "old") == 0, "written, not only hidden")
+        #expect(reopened.subtitleDelayCount() == 1)
+    }
+
+    @Test("Subtitle files from the phone go with the limit, by when they were last saved")
+    func subtitleFiles() {
+        let folder = TestSuites()
+        let first = BrowserStore.open(suites: folder.suites)
+        first.setSubtitleFile(subtitles("old"), forKey: "old", at: now - 40 * Self.day)
+        first.setSubtitleFile(subtitles("new"), forKey: "new", at: now - Self.day)
+        first.flush()
+
+        let store = BrowserStore.open(suites: folder.suites)
+        store.clock = { [now] in now }
+        store.historyLimit = .oneMonth
+        #expect(store.subtitleFile(forKey: "old") == nil)
+        #expect(store.subtitleFile(forKey: "new") == subtitles("new"))
+        store.flush()
+        let reopened = BrowserStore.open(suites: folder.suites)
+        #expect(reopened.subtitleFile(forKey: "old") == nil, "written, not only hidden")
+        #expect(reopened.subtitleFileCount() == 1)
+        // Manually keeps a file of any age, as it keeps everything else.
+        let kept = BrowserStore.inMemory()
+        kept.setSubtitleFile(subtitles("ancient"), forKey: "ancient", at: now - 3_650 * Self.day)
+        kept.applyHistoryLimit()
+        #expect(kept.subtitleFileCount() == 1)
+    }
+
     // MARK: Cold, saves and restores
 
     /// A profile with 300 pages merged into cold, the first 100 visited `oldDays` ago.

@@ -10,12 +10,13 @@ Mac: history should not grow old on the TV unless someone wants it to.
   cap holds under every choice.
 - **What goes**: history rows, hot and cold, whose last visit is older
   than the limit; Frequently Visited counted again from what is left; video
-  positions last saved before it, so Continue Watching and the Top Shelf
-  follow. Bookmarks, favourites and Save for Later stay, and so do the
-  subtitle delays and subtitle files, the tab session and Tab History,
-  which keep addresses with dates too (the owner named only the three).
+  positions, subtitle delays and subtitle files from the phone last saved
+  before it (each row's `u`; the owner added the delays and files on
+  2026-12-05), so Continue Watching and the Top Shelf follow. Bookmarks,
+  favourites and Save for Later stay, and so do the tab session and Tab
+  History.
 - **When**: as the profile opens, at once when the choice changes, and
-  before every write of history or of the positions, which covers a
+  before every write of history or of the video lists, which covers a
   visit's save, a merge and a restored backup. The cutoff counts from the
   start of the hour, so a page goes within the hour after it passes the
   limit and cold is rewritten for aging pages at most once an hour.
@@ -32,10 +33,11 @@ The alternatives compared (where the prune runs, how dates are compared,
 what Safari, Chrome and Firefox do) are in
 [`storage.md`](../../storage.md#remove-history-items).
 
-Tests: `HistoryLimitTests` (12 tests, a fixed clock): each limit's
+Tests: `HistoryLimitTests` (14 tests, a fixed clock): each limit's
 boundary and the hour rule, Safari's day counts, the default, Manually
 with the cap, the cap under a limit, Frequently Visited after a prune and
-after a relaunch, video positions and the Top Shelf callback, cold pages,
+after a relaunch, video positions and the Top Shelf callback, subtitle
+delays, subtitle files (and Manually keeping one), cold pages,
 a launch that reads no cold, a hot without `o`, every save, and a restored
 backup. A mutation pass (no save hook, no hour floor, no `o` rewrite)
 failed the tests meant to catch each. `HistoryHotColdTests`,

@@ -4,8 +4,8 @@
 //
 //  Remove History Items (docs/storage.md, Remove History Items): the pages whose last visit is
 //  older than `historyLimit` leave history, hot and cold; Frequently Visited is counted again from
-//  what is left; video positions last saved before the limit leave Continue Watching. Subtitle
-//  delays and subtitle files are not touched (owner, 2026-12-05: only these three).
+//  what is left; video positions, subtitle delays and subtitle files from the phone last saved
+//  before the limit go too (each row's `u`), so Continue Watching and the Top Shelf follow.
 //
 //  It runs when the app sets the limit (at launch, and at once when the setting changes) and
 //  before every hot or churn write: a visit's save, a merge, a restore. It reads cold only when
@@ -20,15 +20,21 @@ extension BrowserStore {
     /// Removes what is older than `historyLimit` now. Nothing under Manually.
     public func applyHistoryLimit() {
         guard let cutoff = historyLimit.cutoff(now: clock()) else { return }
-        prunePositions(before: cutoff)
+        pruneVideo(before: cutoff)
         pruneHistory(before: cutoff)
     }
 
-    private func prunePositions(before cutoff: Int) {
-        let count = positions.count
+    /// Video positions, subtitle delays and subtitle files last saved before `cutoff`: each row's
+    /// `u`, the time it was last written, as the Library's "since a moment" delete uses it.
+    private func pruneVideo(before cutoff: Int) {
+        let counts = (positions.count, delays.count, subtitleRows.count)
         positions.removeAll { $0.u < cutoff }
-        guard positions.count != count else { return }
-        changed(.positions)
+        delays.removeAll { $0.u < cutoff }
+        subtitleRows.removeAll { $0.u < cutoff }
+        if positions.count != counts.0 { changed(.positions) }
+        if delays.count != counts.1 { changed(.delays) }
+        if subtitleRows.count != counts.2 { changed(.subtitles) }
+        guard (positions.count, delays.count, subtitleRows.count) != counts else { return }
         schedule(after: 0)
     }
 

@@ -1159,9 +1159,12 @@ neighbours (`SettingID.historyLimit`).
 
 - **What goes.** History rows, hot and cold, whose last visit (`d`) is
   older than the limit; `top` is made again from the rows left. Video
-  positions whose `u` is older, so Continue Watching and the Top Shelf
-  (`onPositionsChange`) follow. Subtitle delays, subtitle files, the tab
-  session and Tab History are not touched (the owner named these three).
+  positions, subtitle delays and subtitle files from the phone whose `u`
+  (when the row was last saved) is older, so Continue Watching and the Top
+  Shelf (`onPositionsChange`) follow; their key names the page, so an old
+  one tells what was watched (owner, 2026-12-05). Every one of these rows
+  already carries `u`, so none needed a new field. The tab session and Tab
+  History are not touched.
   Manually removes nothing by age; the 5,000-page cap holds under every
   choice.
 - **The dates.** Every history row has `d`, its last visit in whole

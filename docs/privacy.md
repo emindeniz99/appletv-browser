@@ -454,8 +454,8 @@ Checked on 2026-11-21 with the test server's `/reader-attack`
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store, with the tab ([`storage.md`](storage.md#tab-history)); past the session's 120 KB share the lists of the tabs opened longest ago are not written | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Each normal tab's latest picture (All Tabs, the sidebar) and Tab History's page snapshots, JPEGs of the page as it looked | the profile's Caches, `Caches/Profiles/<id>/TabSnapshots`, 50 MB at most, not encrypted, also for a profile with a PIN (owner, 2026-11-15); a profile opened behind its locked picker reads none until its PIN or pattern ([`storage.md`](storage.md#tab-history)) | closing the tab, Clear History, Reset Everything, Clear History On Exit, deleting the profile for good; tvOS may empty Caches. Private tabs and Guest: memory only, never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store | Remove History Items (positions last saved longer ago than its choice), Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
-| The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
-| A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
+| The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store | Remove History Items (delays last saved longer ago than its choice), Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
+| A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the churn suite; only the newest that fit its 48 KB share are written, the rest last the run | Remove History Items (files last saved longer ago than its choice), Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
 | Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
@@ -482,13 +482,13 @@ Safari's choices on the Mac: After One Day, One Week, Two Weeks, One Month
 Manually. A page whose last visit is older than the choice leaves history,
 hot and cold, and Frequently Visited is counted again from what is left; a
 video whose position was last saved before it leaves Continue Watching and
-the Top Shelf. The age is counted from the start of the current hour, so a
+the Top Shelf, and a subtitle delay or a subtitle file from the phone last
+saved before it goes too. The age is counted from the start of the current hour, so a
 page goes within the hour after it passes the limit. It runs when a profile
 opens, at once when the choice changes, and at every save of history or of
-the positions, so a restored backup's older pages go with its first save.
+the video lists, so a restored backup's older pages go with its first save.
 Manually keeps everything but the 5,000-page cap, which holds under every
-choice. Bookmarks, favourites and Save for Later are kept, as are the
-subtitle delays and subtitle files, which only Clear History removes. The
+choice. Bookmarks, favourites and Save for Later are kept. The
 choice is the profile's, in its keep suite, and travels with its backup
 and its iCloud copy ([`storage.md`](storage.md#remove-history-items)).
 
