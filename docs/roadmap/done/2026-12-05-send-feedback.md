@@ -18,8 +18,15 @@ with the choice, with Send to Phone beside Done when a phone is paired. The
 two forms open with the version, the build and its commit, the tvOS version
 and the app's language filled in. Include This Page's Address, off each
 time the page opens and absent in a private tab, Guest and over the start
-page, adds the page under Settings. Details:
+page, adds the page under Settings as scheme, host and path only: the
+query and fragment, which can hold a session token or a reset link, never
+go into a public issue (coordinator, 2026-12-05); the person can paste
+the whole address into the form. Details:
 [`privacy.md`](../../privacy.md#send-feedback).
+
+`SECURITY.md` at the repository root says how to report privately, what
+is in scope and what to expect; `config.yml`, the bug form and the app's
+security choice all point at the same private reporting page.
 
 ## Where the row is
 
@@ -29,6 +36,10 @@ and a report names that version. The repository is the update check's
 at different repositories, and a build without a feed has no Send Feedback.
 Debug builds point at the test server's `example/web-browser`, as their
 update check does.
+
+Guest has none, on purpose (coordinator, 2026-12-05): its Settings shows
+only its session's choices and has no About page, so it keeps no Send
+Feedback row.
 
 ## How the address is made
 
@@ -44,7 +55,7 @@ lacks a field the app fills.
 Example, over a made-up page:
 
 ```text
-https://github.com/emindeniz99/appletv-browser/issues/new?template=bug.yml&version=0.3.0&build=42%20%28a1b2c3d4e5f6%29&tvos=27.2&language=en&page=https%3A%2F%2Fvideo.example%2Fwatch%3Fv%3D42
+https://github.com/emindeniz99/appletv-browser/issues/new?template=bug.yml&version=0.3.0&build=42%20%28a1b2c3d4e5f6%29&tvos=27.2&language=en&page=https%3A%2F%2Fvideo.example%2Ffilms%2F42%2Fwatch
 ```
 
 The limits:
@@ -106,11 +117,12 @@ are on `main`; a phone's camera reading the code off a TV.
 
 ## Tests
 
-- `FeedbackLinkTests` in BrowserCore (12): each form's address and
+- `FeedbackLinkTests` in BrowserCore (13): each form's address and
   fields, the security choice going to advisories and never issues,
   percent-encoding of spaces, `&`, `=`, `#`, `+` and non-Latin text, the
   page left out for a private tab, Guest and the switch off, the length
-  cap dropping the page first, the repository taken from the update feed,
+  cap dropping the page first, a token-bearing query and fragment left
+  out of the page (the log's own cut), the repository taken from the update feed,
   and both forms carrying every field the app fills.
 - `SendFeedbackTests` UI tests (2): the three choices, the switch off by
   default, the addresses with the switch off and on, the security
@@ -123,3 +135,6 @@ Commits:
 - `1e0619b7` docs(repo): add issue forms for problems, ideas and security reports
 - `abf02564` chore(lint): check the issue forms against GitHub's rules
 - `4df52fb0` feat(settings): send feedback through GitHub from Settings > About
+- `73706ef1` docs(repo): add SECURITY.md for private security reports
+- `3ac9db8b` docs(repo): ask for a page address without its query in the forms
+- `b06e93e3` fix(settings): keep a page's query and fragment out of feedback
