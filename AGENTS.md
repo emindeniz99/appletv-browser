@@ -200,4 +200,6 @@ merge gate and in the milestone check. Commands and timings:
 - Done work gets its own file, `docs/roadmap/done/YYYY-MM-DD-<slug>.md`,
   with its commits; nothing is added to the roadmap's Done section. A
   comparison candidate is `docs/roadmap/candidates/cNN-<slug>.md`.
-- A doc names commands exactly as they run.
+- A doc names commands exactly as they run. `lint:doc-refs` checks the
+  tasks, paths and linked headings in the README, this file,
+  `CONTRIBUTING.md` and `docs/install-with-an-agent.md`.

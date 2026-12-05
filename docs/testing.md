@@ -33,12 +33,12 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test` | every BrowserCore package test, under `scripts/lock.sh run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
 | `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
 | `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
-| `mise run build:distribution [-- --unsigned]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
+| `mise run build:distribution [-- --unsigned \| --device <udid>]` | the build for other people: Release for the Apple TV with every testing flag and agent access compiled out, then its binary check ([The distribution build](#the-distribution-build)); `mise run lint:distribution` is the unsigned build and the check |
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, each class on a fresh install, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
 | `mise run fresh-clone-check [-- --keep]` | clones HEAD and, with devlock hidden, installs, builds, lints and tests it as a new contributor would ([The fresh-clone check](#the-fresh-clone-check)) |
-| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every string of the catalogs, the phone panel and the loader in every shipped language, `scripts/l10n/l10n.py validate`), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every string of the catalogs, the phone panel and the loader in every shipped language, `scripts/l10n/l10n.py validate`), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source), `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)) and `lint:doc-refs` (every task, path and heading the README, `AGENTS.md`, `CONTRIBUTING.md` and [`install-with-an-agent.md`](install-with-an-agent.md) name exists); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run pdfjs` | installs PDF.js from `Vendor/pdfjs/bun.lock` and copies what the PDF reader loads into `Browser/Resources/PDFjs.bundle` (git ignores it); `scripts/xcodebuild.sh` runs it before every build, and the app target's "Check PDF.js" phase stops a build without it ([`engine.md`](engine.md#pdfs)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
@@ -1346,7 +1346,12 @@ which reaches the package targets too, and builds into
 `$WB_WORK_ROOT/DerivedData/<checkout folder>-distribution`. It signs with
 `-allowProvisioningUpdates`, so it needs your team and bundle id in
 `Config/Local.xcconfig`; `-- --unsigned` builds without signing (not
-installable). A build from the Xcode app is never a distribution build.
+installable). `-- --device <udid>` builds for that one paired Apple TV and
+adds `-allowProvisioningDeviceRegistration`, so automatic signing registers
+the TV with your team. A build for any tvOS device registers no device, and
+its profile then lacks a TV the team has never had, such as a new free
+account's first one ([`install-with-an-agent.md`](install-with-an-agent.md)).
+A build from the Xcode app is never a distribution build.
 
 What the configuration removes:
 
