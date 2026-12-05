@@ -35,4 +35,4 @@ body:
     id: page
     attributes:
       label: Page address (optional)
-      description: Only if the idea is about one site. It will be public.
+      description: Only if the idea is about one site. It will be public; leave out anything after ? or #.
