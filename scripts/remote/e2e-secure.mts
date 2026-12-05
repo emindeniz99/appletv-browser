@@ -2,7 +2,7 @@
 // End-to-end test of the phone remote's loader against the app in a simulator, over both
 // transports (docs/testing.md#phone-remote, docs/remote.md):
 //
-//   mise run e2e-secure -- --sim <udid>
+//   mise run e2e-secure -- --sim <udid> [--quick] [--only "<words of a group's name>"]
 //
 // It serves the loader's public copy (Packages/BrowserCore/Loader/site) from http://localhost,
 // which WebKit treats as a secure context like an HTTPS host, and launches the installed app with
@@ -77,6 +77,18 @@ if (quick) {
   console.log('QUICK  core paths only; skipped: the scroll strip, "Not protected" and This Network, Add to Home Screen, '
     + 'the typed code, backup and restore, offline');
 }
+/** `--only <words>`: after the launch and the pairing they need, only the panel's groups over the
+ *  secure transport whose name holds these words (any case), and nothing after them: the smallest
+ *  run that repeats one check (docs/testing.md#one-group-alone). */
+if (args.only === true) {
+  console.error('Pass --only <words of a group name>, such as --only "profiles on the phone".');
+  process.exit(2);
+}
+const only = args.only === undefined ? null : String(args.only).toLowerCase();
+if (only !== null) console.log(`ONLY  the groups whose name holds "${only}"; everything else is skipped`);
+/** Whether `--only` lets group `name` run. */
+const wanted = (name: string) => only === null || name.toLowerCase().includes(only);
+let groupsRun = 0;
 const bundle = bundleID;
 // The simulator's own ports (scripts/sim/ports.mts), passed at every launch: an app left running in
 // another simulator keeps its own range and cannot answer here.
@@ -236,6 +248,13 @@ const qr = join(work, 'qr-read');
 const qrSource = join(here, 'qr-read.swift');
 if (!existsSync(qr) || statSync(qrSource).mtimeMs > statSync(qr).mtimeMs) {
   execFileSync('xcrun', ['swiftc', '-O', '-o', qr, qrSource], { stdio: 'inherit' });
+}
+
+/** One group of the panel's checks over the secure transport, unless `--only` leaves it out. */
+async function phoneGroup(name: string, run: () => Promise<void>): Promise<void> {
+  if (!wanted(name)) return;
+  groupsRun++;
+  await group(check, name, run);
 }
 
 /** An agent press or key from the watcher answered at once (`settle: 0`), then `ui` until `ready`
@@ -790,36 +809,41 @@ timing.section('secure transport');
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await expectNoGuide();
     await pressMenu(page, 'secure transport');
-    await group(check, 'profiles on the phone', () => checkProfiles(page));
+    await phoneGroup('profiles on the phone', () => checkProfiles(page));
     timing.section('profiles on the phone');
-    await group(check, 'managing profiles', () => checkManage({ page, watcher, check }));
-    await group(check, 'bookmarks', () => checkBookmarks(page));
+    await phoneGroup('managing profiles', () => checkManage({ page, watcher, check }));
+    await phoneGroup('bookmarks', () => checkBookmarks(page));
     timing.section('the address from the phone');
-    await group(check, 'the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
-    await group(check, 'site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
+    await phoneGroup('the address from the phone', () => checkEditAddress({ page, watcher, check, origin: loaderOrigin }));
+    await phoneGroup('site CSS that loads an address', () => checkSiteCSSRefusal({ watcher, check }));
     if (!quick) {
       timing.section('the Library');
-      await group(check, 'the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
+      await phoneGroup('the Library', () => checkLibrary({ page, watcher, check, origin: loaderOrigin }));
       timing.section('Settings on the phone');
-      await group(check, 'Settings on the phone', () => checkSettings({ page, watcher, check, origin: loaderOrigin }));
+      await phoneGroup('Settings on the phone', () => checkSettings({ page, watcher, check, origin: loaderOrigin }));
       timing.section('Add-ons on the phone');
-      await group(check, 'Add-ons on the phone', () => checkAddOns({ page, watcher, check, root, work, sim: sim! }));
+      await phoneGroup('Add-ons on the phone', () => checkAddOns({ page, watcher, check, root, work, sim: sim! }));
       timing.section('My Filters on the phone');
-      await group(check, 'My Filters on the phone', () => checkFilters({ page, watcher, check, sim: sim! }));
+      await phoneGroup('My Filters on the phone', () => checkFilters({ page, watcher, check, sim: sim! }));
       timing.section('subtitles from the phone');
-      const server = await startTestServer(root);
-      check('the test server answers, for the subtitle check\'s video', !!server);
+      const server = wanted('subtitles from the phone') ? await startTestServer(root) : null;
+      if (wanted('subtitles from the phone')) check('the test server answers, for the subtitle check\'s video', !!server);
       if (server) {
         try {
-          await group(check, 'subtitles from the phone', () => checkSubtitles({ page, watcher, check, act, testServer: server.origin }));
+          await phoneGroup('subtitles from the phone', () => checkSubtitles({ page, watcher, check, act, testServer: server.origin }));
         } finally {
           server.stop();
         }
       }
       timing.section('Send to Phone and Diagnostics');
-      await group(check, 'Send to Phone and Diagnostics', () => checkSendToPhone({ page, watcher, check, act, sim, bundle, tvLog }));
+      await phoneGroup('Send to Phone and Diagnostics', () => checkSendToPhone({ page, watcher, check, act, sim, bundle, tvLog }));
     }
-    await group(check, 'Open on TV', () => checkOpenOnTV(page));
+    await phoneGroup('Open on TV', () => checkOpenOnTV(page));
+    if (only !== null) {
+      page.close();
+      if (groupsRun === 0) console.log(`ONLY  no group's name holds "${only}"`);
+      finish(groupsRun === 0);
+    }
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
     await page.reload();
@@ -831,6 +855,8 @@ timing.section('secure transport');
   }
   page.close();
 }
+// `--only`, and the pairing failed: the groups it asked for could not run.
+if (only !== null) finish(true);
 
 timing.section('refusals');
 // 3. The right hash, from a page on another origin: the TV refuses the session.
