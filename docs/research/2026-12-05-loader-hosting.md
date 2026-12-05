@@ -1,5 +1,10 @@
 # Where to host the public loader
 
+Status: superseded the same day by
+[2026-12-05-loader-hosting-decision.md](2026-12-05-loader-hosting-decision.md),
+which drops the dedicated organisation and adds content-named folders and
+the TV's own check of the public page.
+
 Date: 2026-12-05. Question from the owner: where should the phone remote's
 public loader live? It is the HTTPS page the QR code opens in Shared mode
 ([remote.md](../remote.md), This Network). The owner already runs other
