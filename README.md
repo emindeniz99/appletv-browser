@@ -525,6 +525,8 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   came in, and what was found.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): commits, merging, continuous
   integration and releases.
+- [`SECURITY.md`](SECURITY.md): how to report a security problem
+  privately.
 
 ## Credits
 
