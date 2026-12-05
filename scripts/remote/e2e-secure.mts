@@ -44,7 +44,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { b64url, Channel, findPort, fixedWait, pairingKeys, ports, recordScreens, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
@@ -997,10 +997,16 @@ async function checkQuestion(match: string | null): Promise<{ asked: boolean; gu
     watcher.send({ t: 'ui', all: true });
     return String((await screen)?.text ?? '');
   };
+  // Every list the TV sends while the question is up counts, not only the last: one that named a
+  // TV-only question's buttons was there for a moment
+  // (docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md). The one before is the
+  // state the watcher has.
+  const screens = recordScreens(watcher);
   const text = await read();
   const asked = !!match && text.includes('Allow a new phone?') && text.includes(`shows ${match}`);
+  const askedAt = Date.now();
   const state = watcher.state as State | null;
-  const listed = (state?.screen?.sections || []).some((section) =>
+  const lastListed = (state?.screen?.sections || []).some((section) =>
     section.controls.some((control) => control.l === 'Allow' || control.l === 'Deny'));
   const pressed = watcher.next((m) => m.t === 'ui', 8000);
   watcher.send({ t: 'press', id: 'tvOnly.approval.allow' });
@@ -1009,6 +1015,8 @@ async function checkQuestion(match: string | null): Promise<{ asked: boolean; gu
   const busy = watcher.next((m) => m.t === 'notice' && m.code === 'busy', 3000);
   watcher.send({ t: 'btn', b: 'select' });
   const stillOpen = (await read()).includes('Allow a new phone?');
+  const listed = lastListed || screens.withControlsSince(askedAt).length > 0;
+  screens.stop();
   return { asked, guarded: !listed && refused && !!(await busy) && stillOpen };
 }
 

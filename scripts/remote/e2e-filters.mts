@@ -14,6 +14,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { recordScreens } from './channel.mts';
 import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 import { click as panelClick } from './e2e-panel.mts';
 
@@ -181,14 +182,25 @@ export async function checkFilters({ page, watcher, check, sim }: {
     };
     const allowed = "wb-trusted.example#%#//scriptlet('trusted-click-element', '#wb-allowed')";
     const refusedRule = "wb-trusted.example#%#//scriptlet('trusted-click-element', '#wb-refused')";
+    // Every list the TV sends counts, not only the last: one that named a TV-only question's
+    // buttons was there for a moment (docs/bugs/2026-12-04-phone-screen-list-shows-tv-only-sheet.md).
+    const screens = recordScreens(watcher);
+    const saved = Date.now();
     await save(`${rules}\n${allowed}`);
     const asked = await asking(1);
+    const askedAt = Date.now();
     const busy = watcher.next((m) => m.t === 'notice' && m.code === 'busy', 3000);
     watcher.send({ t: 'btn', b: 'select' });
     const phoneRefused = !!(await busy);
-    const allowListed = (watcher.state?.screen?.sections ?? []).flatMap((s) => s.controls).some((c) => c.l === 'Allow');
+    await ui();
+    const questionListed = [
+      ...screens.withControlsSince(saved).filter((screen) => screen.labels.some((label) => /Allow/.test(label))),
+      ...screens.withControlsSince(askedAt),
+    ].map((screen) => screen.labels.slice(0, 5).join('/'));
+    screens.stop();
     check('a trusted rule saved from the phone makes the TV ask "Allow Trusted Rules?", which the phone neither lists nor answers',
-      asked && phoneRefused && !allowListed, `asked ${asked}, Select busy ${phoneRefused}, Allow listed ${allowListed}`);
+      asked && phoneRefused && questionListed.length === 0,
+      `asked ${asked}, Select busy ${phoneRefused}, controls listed ${questionListed.length ? [...new Set(questionListed)].join('; ') : 'none'}`);
     const pressedAllow = await remote('tvOnly.trustedRules.allow');
     // Converted with it: nothing waits any more (the status alone is `ok` while it still waits).
     const withAllowed = await until((f) => f.text === `${rules}\n${allowed}` && f.status === 'ok' && !f.waiting);
