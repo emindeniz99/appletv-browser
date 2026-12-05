@@ -138,6 +138,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/blocked-page", "A link to a page on the other name that My Filters or /filters/blocked-page.txt blocks: the blocked page's screen"),
+            ("/http-error", "Main-frame answers with an error status: an empty 503 (?kind=blank, own, late, canvas, markup, ok-empty; &status=N)"),
             ("/typed-leak", "A page that listens for what is typed in the browser while it is open: it replaces String.prototype.toLowerCase and others and reports any string holding wbtyped"),
             ("/picker-attack", "A page that works against Hide an Element: names with filter syntax and line breaks, forged picker state and messages (?nav=1: leaves for the other name once the picker shows)"),
             ("/advanced-css/a", "A page that looks for the block lists' CSS rules (test rules from -WBTestAdvancedRules) in every style sheet it can reach and tries to undo them (?undo=1), leaves (?go=) and comes back"),
@@ -6127,6 +6128,46 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    # The error screen for an error status whose page shows nothing (docs/engine.md, The error
+    # screen). Each kind is one case the check must get right; the status is the kind's unless
+    # ?status= names another.
+    HTTP_ERROR_KINDS = {
+        # No body at all (Content-Length: 0): the screen at the load's end, without looking.
+        "empty": (503, ""),
+        # Only white space: nothing shows, so the screen after the two looks.
+        "blank": (500, "  \n\t  \n"),
+        # Markup with nothing in it.
+        "markup": (502, "<!doctype html><html><head><title>Empty</title></head><body><div></div></body></html>"),
+        # The site's own error page: it stays.
+        "own": (404, page("Not found here", "<p id=own>This site's own 404 page.</p>")),
+        # A body a script fills 300 ms after the load: it stays.
+        "late": (
+            500,
+            "<!doctype html><html><head><title>Late</title></head><body><script>"
+            "addEventListener('load', function () { setTimeout(function () {"
+            " document.body.insertAdjacentHTML('beforeend', '<h1 id=late>Filled by script after load</h1>');"
+            " }, 300); });</script></body></html>",
+        ),
+        # A page that draws only into a canvas, with no text: it stays.
+        "canvas": (
+            500,
+            "<!doctype html><html><head><title>Canvas</title></head><body style='margin:0'>"
+            "<canvas id=c width=640 height=360></canvas><script>"
+            "var x = document.getElementById('c').getContext('2d'); x.fillStyle = '#c33';"
+            " x.fillRect(0, 0, 640, 360); x.fillStyle = '#fff'; x.font = '48px sans-serif';"
+            " x.fillText('Drawn error', 160, 200);</script></body></html>",
+        ),
+        # A 200 with nothing in it: never an error, the tab stays blank as before.
+        "ok-empty": (200, ""),
+    }
+
+    def send_http_error(self, query):
+        kind = query.get("kind", ["empty"])[0]
+        status, body = self.HTTP_ERROR_KINDS.get(kind, self.HTTP_ERROR_KINDS["empty"])
+        if "status" in query:
+            status = int(query["status"][0])
+        return self.send(status, body)
+
     def send_github(self, url):
         """GET /repos/{owner}/{repo}/releases/latest, as GitHub answers it (see GITHUB)."""
         parts = url.path.split("/")
@@ -6480,6 +6521,8 @@ class Handler(BaseHTTPRequestHandler):
             # /flaky.mp4?...&reload=1 is refused for the next 4 s (/reattach?kind=reset).
             STATE["flaky-until"] = time.time() + 4
             return self.send(204, "")
+        if url.path == "/http-error":
+            return self.send_http_error(parse_qs(url.query))
         if url.path == "/flaky.mp4":
             if "reload=1" in url.query and time.time() < STATE.get("flaky-until", 0):
                 return self.send(503, "Busy.", "text/plain")

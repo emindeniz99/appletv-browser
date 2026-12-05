@@ -1337,6 +1337,52 @@ shows.
   This Website and Edit Address in place of Reload
   ([A blocked page](#a-blocked-page)).
 
+**An error status with nothing to show** (2026-12-05). A main-frame answer
+with a status of 400 or more whose page shows nothing gets this screen too:
+"The Server Answered with an Error", the status and its name ("Error 503:
+Service Unavailable"), a sentence, the address, and Reload and Edit Address.
+Before, an empty 503 left the tab blank. `HTTPErrorPage` in BrowserCore
+decides it (tested there); the idea is mrowser's
+([`SOURCES.md`](SOURCES.md)).
+
+- **What counts.** The main frame only, and only 400 or more: a frame's 404,
+  a 204 and an empty 200 stay as they are. The status comes from WebKit's
+  navigation response (`decidePolicyForNavigationResponse`), which the tab
+  keeps until the load ends.
+- **When the page shows nothing.** An answer that declares an empty body
+  (`Content-Length: 0`) gets the screen at the load's end. Any other is
+  looked at twice, 1 s after the load's end and 1 s later; the screen comes
+  only when both looks found the page empty. A look runs
+  `HTTPErrorPage.contentCheck` in WebKit's default client world, never the
+  page's: the page shows something when its body has rendered text
+  (`innerText`), an image, picture, SVG, video, audio with controls,
+  canvas, frame, embed, object, form field or button with a box, or an
+  element with a CSS background image, or when the document is not HTML.
+  A look with no answer (a WebKit without the client world, a page with more
+  than 3,000 elements, an error) leaves the page alone.
+- **A site's own error page stays**, and so does a JSON or text body: it is
+  rendered text. A body a script fills 300 ms after the load shows by the
+  first look; a page that draws only into a canvas shows by its canvas,
+  drawn or not.
+- **The status name** is ours, in the app's language, for the fifteen
+  statuses a person meets (400, 401, 403, 404, 405, 408, 410, 429, 451, 500
+  to 504, 511); any other shows its number alone ("Error 418").
+  `HTTPURLResponse.localizedString(forStatusCode:)` was not used: it gives
+  lowercase English whatever the language ("service unavailable"; measured
+  with Foundation on macOS 27.2, `AppleLanguages` German), and a class
+  name for many statuses ("client error" for 429).
+- Back, Reload and Edit Address work as for a failed load. The page behind
+  the screen is the error answer itself (it committed), so Back goes to the
+  page before it. A new load, the start page or a page that showed
+  meanwhile ends the looks.
+- The diagnostics log gets the status and the address
+  (`DiagnosticsLog.page`, so "(private tab)" for a private one).
+- `/http-error` on the test server serves each case
+  ([`test-pages.md`](test-pages.md), row 12n), and `HTTPErrorPageTests`
+  runs them in the simulator. The ways to tell an empty page that were
+  compared, and why this one:
+  [`2026-12-05-error-status-screen.md`](roadmap/done/2026-12-05-error-status-screen.md).
+
 #### The search screen
 
 The system's search screen (`UISearchController`, `AddressSearchController`),

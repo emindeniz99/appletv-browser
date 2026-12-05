@@ -82,6 +82,16 @@ final class BrowserSettings {
     var clearHistoryOnExit: Bool {
         didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
     }
+    /// Settings > Privacy > Remove History Items: pages and Continue Watching's videos older than
+    /// this go (`HistoryLimit`, `BrowserStore.historyLimit`). One Year until the profile chooses.
+    var historyLimit: HistoryLimit {
+        didSet {
+            defaults.set(historyLimit.rawValue, forKey: Keys.historyLimit)
+            onHistoryLimitChange()
+        }
+    }
+    /// The profile's store follows `historyLimit` through this (`ProfileContext`).
+    @ObservationIgnored var onHistoryLimitChange: () -> Void = {}
     var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
     var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
@@ -287,6 +297,7 @@ final class BrowserSettings {
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
+        static let historyLimit = "settings.historyLimit"
         static let httpsOnly = "settings.httpsOnly"
         static let globalPrivacyControl = "settings.globalPrivacyControl"
         static let cursorSpeed = "settings.cursorSpeed"
@@ -356,6 +367,7 @@ final class BrowserSettings {
             Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
             Keys.clearHistoryOnExit: false,
+            Keys.historyLimit: HistoryLimit.default.rawValue,
             Keys.httpsOnly: false,
             Keys.globalPrivacyControl: true,
             Keys.cursorSpeed: 1.6,
@@ -409,6 +421,7 @@ final class BrowserSettings {
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
+        historyLimit = HistoryLimit(stored: defaults.string(forKey: Keys.historyLimit))
         httpsOnly = defaults.bool(forKey: Keys.httpsOnly)
         globalPrivacyControl = defaults.bool(forKey: Keys.globalPrivacyControl)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
@@ -518,6 +531,7 @@ final class BrowserSettings {
         take(\.httpsOnly)
         take(\.globalPrivacyControl)
         take(\.clearHistoryOnExit)
+        take(\.historyLimit)
         take(\.openPopupsInNewTab)
         take(\.cursorSpeed)
         take(\.scrollSpeed)
@@ -864,6 +878,20 @@ extension ShelfLayout {
         case .automatic: String(localized: "Automatic", comment: "Top Shelf setting")
         case .rows: String(localized: "Rows", comment: "Top Shelf setting")
         case .carousel: String(localized: "Carousel", comment: "Top Shelf setting")
+        }
+    }
+}
+
+extension HistoryLimit {
+    /// Safari's words for its Remove History Items choices.
+    var localizedName: String {
+        switch self {
+        case .oneDay: String(localized: "After One Day", comment: "Remove History Items setting")
+        case .oneWeek: String(localized: "After One Week", comment: "Remove History Items setting")
+        case .twoWeeks: String(localized: "After Two Weeks", comment: "Remove History Items setting")
+        case .oneMonth: String(localized: "After One Month", comment: "Remove History Items setting")
+        case .oneYear: String(localized: "After One Year", comment: "Remove History Items setting")
+        case .manually: String(localized: "Manually", comment: "Remove History Items setting")
         }
     }
 }

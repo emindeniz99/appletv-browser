@@ -451,6 +451,9 @@ final class LibraryStore {
 
     private static let topSiteCount = 12
 
+    /// Remove History Items took pages away (`BrowserStore.onHistoryPruned`).
+    func historyPruned() { historyChanged() }
+
     private func historyChanged() {
         historyRevision += 1
         // Clear History, Clear History On Exit and removing the history since a time take Recent

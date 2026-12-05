@@ -799,6 +799,12 @@ struct SettingsView: View {
                 status = String(localized: "History cleared.")
             }
             .accessibilityIdentifier("settings.clearHistory.destructive")
+            ChoiceRow(
+                "Remove History Items", selection: $settings.historyLimit,
+                choices: HistoryLimit.allCases.map { ($0.localizedName, $0) },
+                about: "History and Continue Watching keep nothing older than this. Bookmarks and Save for Later stay."
+            )
+            .accessibilityIdentifier("settings.historyLimit")
             Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                 .accessibilityIdentifier("settings.clearHistoryOnExit")
         } footer: {

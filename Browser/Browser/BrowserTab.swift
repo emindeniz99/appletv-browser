@@ -105,6 +105,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// the user to reload it. The browser covers the page with the error screen while it is set
     /// (`BrowserViewController.syncContent`).
     private(set) var failure: PageFailure?
+    /// The main frame's error answer for the load in progress (`HTTPErrorPage`), from WebKit's
+    /// response to the load's end, when the tab looks whether the page shows anything.
+    private var errorAnswer: HTTPErrorPage?
+    /// The looks at an error answer's page after its load (`checkErrorPage`), cancelled when the
+    /// next load starts.
+    private var errorPageCheck: Task<Void, Never>?
     /// The page's own colour for the status capsule (`SiteColor.tint`), nil
     /// for none, one too light or too dark, and the start page. Set for private tabs too; the
     /// chrome leaves a private tab purple.
@@ -884,6 +890,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView?.stopLoading()
         resetProgress()
         failure = nil
+        errorPageCheck?.cancel()
+        errorPageCheck = nil
         url = nil
         title = ""
         pendingURL = nil
@@ -1832,11 +1840,59 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func webViewDidStartLoad(_ webView: BrowserWebView) {
         lastError = nil
         failure = nil
+        errorAnswer = nil
+        errorPageCheck?.cancel()
+        errorPageCheck = nil
         syncFromEngine()
+    }
+
+    func webView(_ webView: BrowserWebView, willShowMainFrameAnswer response: URLResponse) {
+        errorAnswer = HTTPErrorPage(
+            status: (response as? HTTPURLResponse)?.statusCode, expectedLength: response.expectedContentLength,
+            isMainFrame: true)
+    }
+
+    /// An error answer's page that shows nothing gets the error screen with the status
+    /// (`HTTPErrorPage`); a site's own error page stays. The looks run in WebKit's client world, so
+    /// the page can neither see them nor change what they read; a WebKit without it gives no
+    /// answer, and the page stays as it is.
+    private func checkErrorPage(in webView: BrowserWebView) {
+        guard let answer = errorAnswer else { return }
+        errorAnswer = nil
+        guard failure == nil, !isReaderActive, let address = webView.url else { return }
+        errorPageCheck = Task { [weak self, weak webView] in
+            var looks = 0
+            var last: HTTPErrorPage.Look?
+            while true {
+                switch answer.next(looksDone: looks, last: last) {
+                case .leave:
+                    return
+                case .look(let wait):
+                    try? await Task.sleep(for: wait)
+                    guard !Task.isCancelled, let webView, webView.url == address else { return }
+                    let found = await webView.evaluateIsolated(HTTPErrorPage.contentCheck, in: nil)
+                    last = HTTPErrorPage.Look(answer: found)
+                    looks += 1
+                case .showScreen:
+                    // The start page shown meanwhile keeps the engine's page underneath.
+                    guard !Task.isCancelled, let self, self.failure == nil, self.url == address,
+                        webView?.url == address
+                    else { return }
+                    self.failure = PageFailure(httpStatus: answer.status, address: address)
+                    Diagnostics.log(
+                        .navigation,
+                        "Error status \(answer.status) with nothing to show on "
+                            + DiagnosticsLog.page(address, isPrivate: self.isPrivate))
+                    self.delegate?.tabDidUpdate(self)
+                    return
+                }
+            }
+        }
     }
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
+        checkErrorPage(in: webView)
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
         showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }

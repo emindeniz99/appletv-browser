@@ -26,6 +26,27 @@ Settings > General > App Language, and a phone gets the phone remote in
 its own language. The translations use Apple's own terms, and no native
 speaker has reviewed them yet; corrections are welcome.
 
+## Install with an AI agent
+
+If you use an AI coding agent such as Claude Code, Codex or Cursor, paste
+this prompt into it on your Mac:
+
+```text
+Clone https://github.com/emindeniz99/appletv-browser
+and follow its docs/install-with-an-agent.md
+to build Web Browser and install it on my Apple TV.
+Ask me before each step that needs me.
+```
+
+The agent checks the Mac, installs the pinned tools, makes the
+[distribution build](#building-for-someone-else) and installs it. It stops
+for what only you can do: sign in to Xcode with your Apple account, choose
+the team and a bundle id, pair the TV and answer password dialogs. It never
+asks for your passwords. You still need what
+[What you need](#what-you-need) lists.
+[`docs/install-with-an-agent.md`](docs/install-with-an-agent.md) holds the
+steps; to do them yourself, see [Install](#install).
+
 ## Features
 
 ### The start page
@@ -199,24 +220,8 @@ the full list opens from the sidebar.
 
 The app is not in the App Store: it loads WebKit, which is not public API
 on tvOS. You build it from this repository with Xcode and install it on
-your own Apple TV.
-
-### With an AI coding agent
-
-If you use an AI coding agent such as Claude Code, Codex or Cursor, give it
-this prompt on your Mac:
-
-```text
-Clone https://github.com/emindeniz99/appletv-browser and follow its docs/install-with-an-agent.md to build Web Browser and install it on my Apple TV. Ask me before each step that needs me.
-```
-
-The agent checks the Mac, installs the pinned tools, makes the
-[distribution build](#building-for-someone-else) and installs it. It stops
-for what only you can do: sign in to Xcode with your Apple account, choose
-the team and a bundle id, pair the TV and answer password dialogs. It never
-asks for your passwords. You still need what the next section lists.
-[`docs/install-with-an-agent.md`](docs/install-with-an-agent.md) holds the
-steps, and you can follow them by hand too.
+your own Apple TV. An AI coding agent can do the steps below for you:
+see [Install with an AI agent](#install-with-an-ai-agent).
 
 ### What you need
 

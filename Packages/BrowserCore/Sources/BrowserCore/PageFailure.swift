@@ -4,8 +4,9 @@
 //
 //  Why a page is not on screen, for the native error screen that replaces the blank page
 //  (DESIGN.md, Dialogs, toasts, errors): a load the engine reported as failed, or a page whose
-//  web content process kept ending past its reload budget (`CrashRecovery`), or a main document a
-//  block list stopped (`PageBlocker`, C25). The app turns the reason into a symbol and a title;
+//  web content process kept ending past its reload budget (`CrashRecovery`), a main document a
+//  block list stopped (`PageBlocker`, C25), or a page the server answered with an error status
+//  and nothing to show (`HTTPErrorPage`). The app turns the reason into a symbol and a title;
 //  this decides which reason an error is.
 //
 
@@ -34,6 +35,9 @@ public struct PageFailure: Equatable, Sendable {
         /// `WebKitErrorFrameLoadBlockedByContentBlocker`). The screen names what stopped it and
         /// offers Allow This Website.
         case blocked
+        /// The server answered the main frame with a status of 400 or more and the page shows
+        /// nothing (`HTTPErrorPage`). The screen gives the status.
+        case httpError
         /// Anything else; the app shows a general title and writes the system's text to the log.
         case other
     }
@@ -43,11 +47,22 @@ public struct PageFailure: Equatable, Sendable {
     public let address: URL?
     /// For `blocked`: what stopped it, as WebKit's reports name it.
     public let blocker: PageBlocker?
+    /// For `httpError`: the status the server answered with.
+    public let status: Int?
 
     public init(reason: Reason, address: URL?, blocker: PageBlocker? = nil) {
         self.reason = reason
         self.address = address
         self.blocker = reason == .blocked ? blocker ?? PageBlocker() : nil
+        self.status = nil
+    }
+
+    /// A page the server answered with `status` that shows nothing.
+    public init(httpStatus status: Int, address: URL?) {
+        self.reason = .httpError
+        self.address = address
+        self.blocker = nil
+        self.status = status
     }
 
     /// The failure of a load that ended with `domain` and `code`.

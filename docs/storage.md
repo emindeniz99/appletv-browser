@@ -1157,6 +1157,72 @@ in order and without gaps.
 - **Trying a merge.** `-WBHistoryMergeAt <n>` merges at n pages instead of
   250, keeping a fifth of n as copies, for that launch ([`testing.md`](testing.md#launch-flags-in-release-builds)).
 
+### Remove History Items
+
+Settings > Privacy > Remove History Items (owner, 2026-12-05;
+`HistoryLimit` in BrowserCore, `BrowserStore+HistoryLimit.swift`): After
+One Day, One Week, Two Weeks, One Month, One Year, or Manually. It is a
+profile setting like Clear History On Exit: `settings.historyLimit` in the
+keep suite, the choice's name, One Year when the key is missing (new and
+existing profiles alike), carried by a backup and by the profile's iCloud
+copy (`BackupSettings.rules`). The phone's Settings page shows it with its
+neighbours (`SettingID.historyLimit`).
+
+- **What goes.** History rows, hot and cold, whose last visit (`d`) is
+  older than the limit; `top` is made again from the rows left. Video
+  positions, subtitle delays and subtitle files from the phone whose `u`
+  (when the row was last saved) is older, so Continue Watching and the Top
+  Shelf (`onPositionsChange`) follow; their key names the page, so an old
+  one tells what was watched (owner, 2026-12-05). Every one of these rows
+  already carries `u`, so none needed a new field. The tab session and Tab
+  History are not touched.
+  Manually removes nothing by age; the 5,000-page cap holds under every
+  choice.
+- **The dates.** Every history row has `d`, its last visit in whole
+  seconds, since the store began, so no row lacks a date and nothing is
+  migrated. Rows are compared by `d`, not by `lastVisitSequence`: a clock
+  set back can make a page look newer and keep it longer, never delete one
+  just visited. The days are Safari's (`HistoryAgeInDaysLimit`: 1, 7, 14,
+  31, 365). The cutoff is the start of the current hour less that many
+  days, so it moves once an hour: a page goes within the hour after it
+  passes the limit, and a long run rewrites cold for aging pages at most
+  once an hour instead of after every visit.
+- **When.** When the profile opens (`ProfileContext` hands the store the
+  choice), at once when the choice changes, and before every hot or churn
+  write: a visit's save, a merge, a restore's save. So a restored backup's
+  older pages go with the restore's own write.
+- **Cold.** Removing a page from cold needs cold in memory. Hot carries
+  `o`, the oldest last visit in cold as cold was last read or written (an
+  optional field of hot's list; older builds ignore it and drop it when
+  they write hot). When nothing in memory is past the limit and `o` is not
+  either, nothing reads cold, so a launch still decodes hot alone. When `o`
+  is past the limit, or missing (a hot written before this field), cold is
+  read off the main actor as any cold read is, the old pages go, and hot
+  and cold are written at once, as a delete writes them. A missing `o` is
+  written with the next hot write, so it costs one cold read.
+- **Damaged or newer cold** is kept as it is: the old pages in memory go
+  from hot, and cold keeps its own.
+
+Compared before choosing (AGENTS.md):
+
+- **Where it runs.** In the store, on the rows it already holds, rather
+  than in the app or a timer: every path that brings rows in (a visit, a
+  restore, a copy from another profile, iCloud never carries history) ends
+  in a store write, so one check before each write covers them all. A
+  launch-only prune would miss a TV that keeps the app suspended for days;
+  a prune at every visit with a moving cutoff would rewrite cold (192 ms of
+  LZMA at 5,000 pages, [Measured](#measured)) after each visit once
+  history spans the limit, the cost hot and cold exists to avoid. The hour
+  step bounds that to once an hour.
+- **How dates are compared.** By the stored last visit against a cutoff
+  in whole seconds. Calendar months and years (Calendar arithmetic) were
+  the alternative; Safari counts days, so this does too, and a day count
+  needs no time zone.
+- **Other browsers.** Safari on the Mac offers these six choices and
+  stores days; Manually keeps 36,500 days there. Safari on iOS and Chrome
+  have no choice: Chrome keeps about 90 days. Firefox expires history by
+  the size of its database, not by age.
+
 ### The add-on data suite
 
 What a userscript or extension stores is one blob per owner, the owner as
@@ -1199,7 +1265,9 @@ plist reads with `tail -c +17 blob | xz -d`.
   allocated, and the payload is decompressed into a buffer of exactly that
   length; a stream that gives more or less is damaged.
 - **Rows one by one.** `r` is read row by row: a row that does not decode is
-  dropped and logged, not the list. Two rows with one id (two history rows
+  dropped and logged, not the list. Hot's list may also carry `o`, cold's
+  oldest last visit ([Remove History Items](#remove-history-items)); one that
+  does not read is ignored. Two rows with one id (two history rows
   of one page, two tabs with one id) are merged at load.
 
 ### Missing, damaged, newer

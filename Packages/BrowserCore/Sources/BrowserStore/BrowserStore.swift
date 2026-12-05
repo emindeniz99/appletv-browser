@@ -105,12 +105,30 @@ import Synchronization
     }
     var keepAfterMerge = 50
     var mergeRequested = false
-    /// Each cold write in flight: its generation to the largest sequence it holds.
-    var mergeMarks: [Int: Int] = [:]
+    /// Each cold write in flight: its generation to the largest sequence it holds and the oldest
+    /// last visit among its pages.
+    var mergeMarks: [Int: (through: Int, oldest: Int?)] = [:]
     var committedCold = Int.min
     var mergeStart: ContinuousClock.Instant?
     /// Tests: a merge ends after its cold write, as a kill there would end it.
     var stopsAfterColdWrite = false
+
+    // Remove History Items (BrowserStore+HistoryLimit.swift).
+    /// The profile's Remove History Items. Manually until the app sets it, so a store opened for a
+    /// copy or a test removes nothing by age; setting it applies it at once.
+    public var historyLimit: HistoryLimit = .manually {
+        didSet { if historyLimit != oldValue { applyHistoryLimit() } }
+    }
+    /// The time the limit is measured from; tests set a fixed one.
+    public var clock: () -> Date = { Date() }
+    /// Called when the limit removed pages, so the views showing history fetch again.
+    public var onHistoryPruned: () -> Void = {}
+    /// The oldest last visit in cold, as cold was last read or written: nil when not known (a hot
+    /// written by a build before the limit, or no cold). Hot carries it, so a launch reads cold
+    /// for the limit only when cold holds a page past it.
+    var coldOldest: Int?
+    /// The limit asked for cold and waits for it, so later saves do not ask again.
+    var limitWaitsForCold = false
 
     // The other lists: positions, delays and subtitle files in the order they were last changed,
     // oldest first.
@@ -407,6 +425,8 @@ import Synchronization
     var hasUnwrittenChanges: Bool { !dirtyChurn.isEmpty || !dirtyOwners.isEmpty || !dirtyHot.isEmpty }
 
     private func writeDirty(wait: Bool) {
+        // Whenever history is saved: what passed the limit since goes first (it may mark lists).
+        applyHistoryLimit()
         flushItem?.cancel()
         flushItem = nil
         hotItem?.cancel()
@@ -430,6 +450,7 @@ import Synchronization
 
     /// Writes what changed in the hot suite, a second after the last change.
     func writeHot(wait: Bool) {
+        applyHistoryLimit()
         hotItem?.cancel()
         hotItem = nil
         guard let churn else { return }
