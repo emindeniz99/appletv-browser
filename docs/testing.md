@@ -922,6 +922,12 @@ See [`test-pages.md`](test-pages.md). Use the system Python: Homebrew's
 found. `/login?user=<name>` signs in with one request, so a scripted check
 needs no typing.
 
+Stop the server you started by its own process id (`kill $!` after starting
+it in the background, or the id it printed), never with a name match such as
+`pkill -f test-server.py`: the merge gate's e2e runs, `ui:only` and other
+agents start their own copies, and on 2026-12-05 one agent's cleanup killed
+every one of them while a gate was running.
+
 ### The GitHub mock
 
 Until the repository is public, GitHub answers 404 for its releases, so
