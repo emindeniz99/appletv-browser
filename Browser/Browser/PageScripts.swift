@@ -110,8 +110,12 @@ enum PageScripts {
           if (!handler) { return; }
           var ids = new WeakMap(), next = 1, native = new WeakSet();
           function idOf(v) { var id = ids.get(v); if (!id) { id = String(next++); ids.set(v, id); } return id; }
+          var deepVideos = \#(PageFunctions.deepVideos), shadowRoots = \#(PageFunctions.shadowRoots);
+          var pageShadowRoot = \#(PageFunctions.pageShadowRoot), composedParent = \#(PageFunctions.composedParent);
+          // Ids are looked up among the document's videos and those in its shadow roots, where a
+          // player built as a web component keeps its own.
           function byId(id) {
-            var all = document.querySelectorAll('video');
+            var all = deepVideos(document);
             for (var i = 0; i < all.length; i++) { if (ids.get(all[i]) === id) { return all[i]; } }
             return null;
           }
@@ -145,7 +149,7 @@ enum PageScripts {
           // middle. Null for none.
           function playControl(v) {
             var vr = v.getBoundingClientRect(), mx = (vr.left + vr.right) / 2, my = (vr.top + vr.bottom) / 2;
-            for (var node = v.parentElement, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+            for (var node = composedParent(v), depth = 0; node && depth < 4; node = composedParent(node), depth++) {
               var all = node.querySelectorAll('button, a, [role=button], [class], [aria-label], [title]');
               var best = null, bestDistance = Infinity;
               for (var i = 0; i < all.length; i++) {
@@ -162,10 +166,11 @@ enum PageScripts {
           }
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
           var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
-          // The videos of `win` and of its same-origin frames, with rectangles in this window's
-          // viewport. Another origin's frame throws on access and is left to its own button.
+          // The videos of `win` and of its same-origin frames, shadow roots included
+          // (`deepVideos`), with rectangles in this window's viewport. Another origin's frame
+          // throws on access and is left to its own button.
           function gather(win, path, ox, oy, depth, out) {
-            var list = win.document.querySelectorAll('video');
+            var list = deepVideos(win.document);
             for (var i = 0; i < list.length; i++) {
               var r = list[i].getBoundingClientRect();
               out.push({v: list[i], bridge: win.__wbVideo, path: path,
@@ -183,9 +188,16 @@ enum PageScripts {
             }
             return out;
           }
-          // The video under viewport point (cx, cy) of `win`, looking into same-origin frames.
+          // The video under viewport point (cx, cy) of `win`, looking into shadow roots and
+          // same-origin frames. A shadow root's `elementFromPoint` takes the document's viewport
+          // point.
           function hit(win, path, cx, cy, depth) {
             var e = win.document.elementFromPoint(cx, cy);
+            for (var d = 0; e && d < 16; d++) {
+              var sr = pageShadowRoot(e), inner = sr && sr.elementFromPoint ? sr.elementFromPoint(cx, cy) : null;
+              if (!inner || inner === e) { break; }
+              e = inner;
+            }
             if (!e) { return null; }
             var v = e.closest ? e.closest('video') : null;
             if (v) { return {v: v, bridge: win.__wbVideo, path: path}; }
@@ -267,7 +279,7 @@ enum PageScripts {
               if (r && r.win !== window) { return r.win.__wbVideo.reattach(r.id, o); }
               var v = r && byId(r.id);
               if (!v) {
-                var all = document.querySelectorAll('video'), area = 0;
+                var all = deepVideos(document), area = 0;
                 for (var i = 0; i < all.length; i++) {
                   var b = all[i].getBoundingClientRect();
                   if (b.width >= 200 && b.height >= 112 && b.width * b.height > area) { v = all[i]; area = b.width * b.height; }
@@ -360,8 +372,14 @@ enum PageScripts {
           }
           // The video a request means (`PageFunctions.fullscreenVideo`).
           var fullscreenVideo = \#(PageFunctions.fullscreenVideo), lastDown = null;
+          // The node a click hit, inside a shadow root too: at the document the event's target is
+          // the root's host.
           ['pointerdown', 'mousedown'].forEach(function(type) {
-            document.addEventListener(type, function(e) { lastDown = e.target; }, true);
+            document.addEventListener(type, function(e) {
+              var path = e.composedPath ? e.composedPath() : [];
+              lastDown = path[0] && path[0].nodeType === 1 ? path[0] : e.target;
+              sweepSoon();
+            }, true);
           });
           (\#(PageFunctions.videoRequests))(window, \#(JavaScript.stringLiteral(channel)), post, function(el) {
             return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
@@ -369,9 +387,25 @@ enum PageScripts {
           // Each video that starts playing, for When You Start a Video: the browser decides from
           // the site's choice and its last click whether it opens in the native player
           // (`NativeOnPlay`), and only then asks for the video (`describe`).
-          (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(v) { return native.has(v); }, function(message) {
-            try { handler.postMessage(JSON.stringify(message)); } catch (err) {}
-          });
+          var watchStarts = (\#(PageFunctions.startedVideos))(document, idOf, isAd, function(v) { return native.has(v); },
+            function(message) { try { handler.postMessage(JSON.stringify(message)); } catch (err) {} });
+          // A video in a shadow root starts unheard at the document (media events are not
+          // composed), so each shadow root gets the same listeners: those there at
+          // DOMContentLoaded and load, and after each click, those a player made for it: looked
+          // for on the pointerdown, once the click's handlers have run (a timer queued before
+          // the page's `play()` queues its event) and 0.3, 1 and 3 s later, within the 5 s a start
+          // counts after the browser's click (`NativePlayback.pageRequestWindow`).
+          function sweep() { try { shadowRoots(document).forEach(watchStarts); } catch (err) {} }
+          var lastSweep = 0;
+          function sweepSoon() {
+            var now = Date.now();
+            if (now - lastSweep < 200) { return; }
+            lastSweep = now;
+            sweep();
+            [0, 300, 1000, 3000].forEach(function(ms) { setTimeout(sweep, ms); });
+          }
+          document.addEventListener('DOMContentLoaded', sweep, true);
+          window.addEventListener('load', sweep, true);
         })();
         """#
     }
@@ -617,21 +651,23 @@ enum PageScripts {
     /// The video full screen shows in this frame, for Left and Right to skip it (`MediaSeek`, C19):
     /// with `fullScreen`, the full-screen element when it is a video, else a video inside it; else
     /// (the in-page enlarged video, `fillVideo`) a video covering most of the frame's viewport.
-    /// The playing one first, else the largest. Run in the client world: it keeps the element
+    /// Videos in open shadow roots count (`deepVideos`): `fullscreenElement` names a shadow
+    /// root's host when the element inside it went full screen. The playing one first, else the
+    /// largest. Run in the client world: it keeps the element
     /// there, out of the page's reach, for `seekScreenVideo`. Answers `MediaSeek.State`'s JSON
     /// plus the video's area, or '' for none.
     static func screenVideo(fullScreen: Bool) -> String {
         """
         (function(fullScreen){
           window.__wbSeekVideo = null;
-          var list = [], view = window.innerWidth * window.innerHeight;
+          var list = [], view = window.innerWidth * window.innerHeight, deep = \(PageFunctions.deepVideos);
           function area(v) { var r = v.getBoundingClientRect(); return Math.max(0, r.width) * Math.max(0, r.height); }
           if (fullScreen) {
             var fs = document.fullscreenElement || document.webkitFullscreenElement;
             if (!fs) { return ''; }
-            list = fs.tagName === 'VIDEO' ? [fs] : Array.prototype.slice.call(fs.querySelectorAll('video'));
+            list = fs.tagName === 'VIDEO' ? [fs] : deep(fs);
           } else {
-            list = Array.prototype.slice.call(document.querySelectorAll('video'))
+            list = deep(document)
               .filter(function(v) { return view > 0 && area(v) >= 0.8 * view; });
           }
           list = list.filter(function(v) { return area(v) > 0; });

@@ -1098,7 +1098,14 @@ the browser's own scripts leave among the page's scripts can say more:
   shim left in the page's world tells the bridge with an event of a type
   made at random at each main-frame navigation, which the bridge's world
   stops before any listener of the page's
-  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)).
+  ([bug](bugs/2026-11-21-video-bridge-names-identify-browser.md)). Since
+  2026-12-06 the bridge also walks the page's shadow roots and listens
+  there for a video's start
+  ([bug](bugs/2026-12-06-play-video-misses-internet-archive-player.md));
+  the walk, the listeners and their timers are the bridge world's, and
+  nothing is added to the page's world or its DOM. A page's own listener
+  cannot list them; what it could time is a click taking a little longer
+  while the bridge walks the page.
 - **Nothing that links two loads, and no press, from a frame the page
   prepared, since 2026-12-04.** A page can add a frame whose `src` is
   still loading and reach its window first: WebKit gives that first empty
