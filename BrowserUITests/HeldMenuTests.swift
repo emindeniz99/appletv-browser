@@ -65,7 +65,7 @@ nonisolated final class HeldMenuTests: XCTestCase {
     @MainActor
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [
+        app.launchArguments = TestLaunch.arguments + [
             "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + "/link-actions",
         ]
         app.launchEnvironment = Monkey.appEnvironment()

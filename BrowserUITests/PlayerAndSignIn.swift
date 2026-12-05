@@ -182,7 +182,7 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         // These tests aim with the pointer, which starts in the middle of the screen; smart focus,
         // the default since stage 6c, has its own tests (SmartFocusTests).
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer"]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer"]
             + PhoneClient.portArguments + arguments
         // TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated), as in FocusTransitions:
         // `-WBScriptMediaPause YES` turns the media suspension off, and the watchdog test must fail.

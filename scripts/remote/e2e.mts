@@ -37,6 +37,7 @@ import { simulatorPortBase } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { Timing } from './timing.mts';
 import { bundleID } from '../bundle-id.mts';
+import { testLaunchArgs } from '../test-launch.mts';
 import { leftBehind } from './e2e-tabs.mts';
 import { linesSince, logLines } from './app-log.mts';
 
@@ -138,7 +139,8 @@ function launch(extra: string[] = []) {
       } catch {}
     }
     execFileSync('sleep', ['1']);
-    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', device, bundle, '--', ...appArgs],
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', device, bundle, '--',
+      ...testLaunchArgs, ...appArgs],
       { stdio: 'ignore' });
   } else {
     console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
@@ -1249,7 +1251,8 @@ if (sim && !quick) {
     // 2 s and a margin: a fixed 4 s before.
     for (const start = Date.now(); p.closed === null && Date.now() - start < 10000;) await sleep(100);
     await sleep(2500);
-    execFileSync('xcrun', ['simctl', 'launch', simulator, bundle], { stdio: 'ignore' });
+    // Back to the front; were the app not running, a fresh launch still has suggestions off.
+    execFileSync('xcrun', ['simctl', 'launch', simulator, bundle, ...testLaunchArgs], { stdio: 'ignore' });
     p.close();
     // Back in front the server starts again, maybe on another of its three ports (the old listener
     // can still hold the first for a moment).

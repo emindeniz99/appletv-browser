@@ -116,7 +116,7 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.showHints", "NO"] + arguments
+        app.launchArguments = TestLaunch.arguments + ["-settings.showHints", "NO"] + arguments
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app

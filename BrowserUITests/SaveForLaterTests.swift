@@ -22,7 +22,7 @@ nonisolated final class SaveForLaterTests: XCTestCase {
     @MainActor
     func testSaveFromShareShowsOnTheShelfAndOpens() {
         let app = XCUIApplication()
-        app.launchArguments = [
+        app.launchArguments = TestLaunch.arguments + [
             "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a5f01",
             "-WBOpenURL", server + "/hop?p=later",
         ]

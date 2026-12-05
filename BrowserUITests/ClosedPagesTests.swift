@@ -303,7 +303,7 @@ nonisolated final class ClosedPagesTests: XCTestCase {
     func launch(profile: String, page: String? = nil, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", profile]
+            TestLaunch.arguments + ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", profile]
             + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         app.launchEnvironment = Monkey.appEnvironment()

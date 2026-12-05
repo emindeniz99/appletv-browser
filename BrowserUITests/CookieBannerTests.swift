@@ -52,7 +52,7 @@ nonisolated final class CookieBannerTests: XCTestCase {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server)")
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.blockAds", "NO",
                 "-WBOpenURL", server + "/cookie-notice", "-WBProfile", "default",
             ] + (mode.map { ["-settings.cookieBanners", $0] } ?? [])

@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { bundleID } from '../bundle-id.mts';
+import { testLaunchArgs } from '../test-launch.mts';
 
 const here = dirname(new URL(import.meta.url).pathname);
 const repo = join(here, '..', '..');
@@ -104,7 +105,7 @@ async function visit(url: string, pass: Pass): Promise<Result> {
   simctl(['terminate', sim!, bundle], true);
   await sleep(1000);
   const offset = logSize();
-  const args = ['-settings.showHints', 'NO', '-settings.restoreTabs', 'NO', '-WBOpenURL', url];
+  const args = [...testLaunchArgs, '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO', '-WBOpenURL', url];
   args.push('-WBPageProbe', PROBE, '-WBPageProbeDelay', String(delay));
   if (pass === 'off') args.push('-settings.blockAds', 'NO');
   simctl(['launch', sim!, bundle, ...args]);
@@ -184,7 +185,7 @@ const sites = (JSON.parse(readFileSync(join(here, 'sites.json'), 'utf8')) as { s
 {
   simctl(['terminate', sim, bundle], true);
   const offset = logSize();
-  simctl(['launch', sim, bundle, '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO']);
+  simctl(['launch', sim, bundle, ...testLaunchArgs, '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO']);
   const deadline = Date.now() + 180_000;
   while (Date.now() < deadline && !logSince(offset).includes('Block lists ready')) await sleep(1000);
   if (!logSince(offset).includes('Block lists ready')) console.error('warning: no "Block lists ready" within 180 s');

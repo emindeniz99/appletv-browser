@@ -35,6 +35,7 @@ import { b64url, Channel, findPort, pairingKeys, ports, sleep, type Message } fr
 import { portArgs } from '../sim/ports.mts';
 import { relaunch } from '../sim/relaunch.mts';
 import { bundleID } from '../bundle-id.mts';
+import { testLaunchArgs } from '../test-launch.mts';
 
 const bundle = bundleID;
 const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
@@ -109,7 +110,7 @@ async function launch() {
     port = await simulatorPort(sim, logBefore);
   } else {
     execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device!,
-      bundle, '--', ...appArgs], { stdio: 'ignore' });
+      bundle, '--', ...testLaunchArgs, ...appArgs], { stdio: 'ignore' });
     port = await findPort(host!);
   }
   if (!port) fail('The app did not start its remote server (is it in front?).', 1);

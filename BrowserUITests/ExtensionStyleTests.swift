@@ -126,7 +126,7 @@ nonisolated final class ExtensionStyleTests: XCTestCase {
     private func launch(page: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBProfile", "5a5a0c55", "-WBOpenURL",
                 server + page,
             ] + extra

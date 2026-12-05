@@ -137,7 +137,7 @@ nonisolated final class UpdateCheckTests: XCTestCase {
     private func launch(fresh: Bool, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
                 "-WBUpdateFeedURL", server + "/repos/example/web-browser/releases/latest",
             ] + (fresh ? ["-WBTestFreshUpdates", "YES"] : []) + PhoneClient.portArguments + arguments

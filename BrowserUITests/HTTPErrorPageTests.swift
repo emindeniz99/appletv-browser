@@ -73,7 +73,7 @@ nonisolated final class HTTPErrorPageTests: XCTestCase {
     private func launch(_ page: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
+            TestLaunch.arguments + [
                 "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-AppleLanguages", "(en)",
                 "-WBOpenURL", server + page,
             ]

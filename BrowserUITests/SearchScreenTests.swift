@@ -66,8 +66,8 @@ nonisolated final class SearchScreenTests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
-            [
-                "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.searchSuggestions", "NO",
+            TestLaunch.arguments + [
+                "-settings.showHints", "NO", "-settings.restoreTabs", "NO",
                 "-WBLocalOnly", "YES", "-WBProfile", Self.profile,
             ] + arguments
         app.launchEnvironment = Monkey.appEnvironment()

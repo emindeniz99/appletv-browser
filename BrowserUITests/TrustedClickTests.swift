@@ -50,7 +50,7 @@ nonisolated final class TrustedClickTests: XCTestCase {
         XCTAssertNotNil(reports(reset: true), "No test server answers at \(server); start scripts/test-server.py")
         let app = XCUIApplication()
         // The page's button sits where the pointer starts; smart focus has its own tests.
-        app.launchArguments = [
+        app.launchArguments = TestLaunch.arguments + [
             "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.pointerMode", "pointer",
             "-settings.trustedClicks", trustedClicks ? "YES" : "NO",
             "-WBOpenURL", server + "/trusted-click?center=1&open=0",
