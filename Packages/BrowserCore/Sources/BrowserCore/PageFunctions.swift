@@ -111,26 +111,101 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(element) -> ShadowRoot | null`: the shadow root a page gave `element`, when this
+    /// world can read it. Open roots answer in every world; in the video bridge's world, made with
+    /// `allowAccessingClosedShadowRoots` (tvOS 27), closed ones answer too, and so do the user
+    /// agent's own roots inside `<video>`, `<input>` and the like, which hold no page content. So
+    /// only a host a page may give a shadow root counts: a custom element (a name with a hyphen) or
+    /// one of the elements `attachShadow` accepts, as `PagePointer.deepElement` decides.
+    public static let pageShadowRoot = """
+        function(el) {
+          var root = el && el.shadowRoot;
+          if (!root || !root.querySelectorAll) { return null; }
+          var tag = (typeof el.tagName === 'string' ? el.tagName : '').toUpperCase();
+          var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;
+          return tag.indexOf('-') > 0 || hosts.test(tag) ? root : null;
+        }
+        """
+
+    /// `function(root) -> [ShadowRoot]`: every shadow root a page made under `root` (a document,
+    /// a shadow root or an element, whose own root counts) that this world can read
+    /// (`pageShadowRoot`), nested ones included, up to 16 deep. Frames are not entered: each
+    /// frame's document is walked on its own. One `querySelectorAll('*')` per tree, so the cost
+    /// grows with the page's elements; it runs when the browser asks (Play Video, a held
+    /// Play/Pause, a Select) and after the browser's clicks, not on every change of the page.
+    public static let shadowRoots = """
+        function(root) {
+          var shadow = \(pageShadowRoot), out = [];
+          function walk(r, depth) {
+            if (depth > 16) { return; }
+            var all = r.querySelectorAll('*');
+            for (var i = 0; i < all.length; i++) {
+              var sr = shadow(all[i]);
+              if (sr) { out.push(sr); walk(sr, depth + 1); }
+            }
+          }
+          if (!root || !root.querySelectorAll) { return out; }
+          var own = root.nodeType === 1 ? shadow(root) : null;
+          if (own) { out.push(own); walk(own, 1); }
+          walk(root, 0);
+          return out;
+        }
+        """
+
+    /// `function(root) -> [video]`: the `<video>` elements under `root`, then those in every
+    /// shadow root under it (`shadowRoots`). A player built as a web component keeps its video in
+    /// its own shadow root, where `querySelectorAll` from the document does not look: the
+    /// Internet Archive's `<play-av>` holds a JW Player video so
+    /// (docs/bugs/2026-12-06-play-video-misses-internet-archive-player.md). A video slotted
+    /// into a shadow root from the light tree is found once, in the light tree.
+    public static let deepVideos = """
+        function(root) {
+          if (!root || !root.querySelectorAll) { return []; }
+          var out = Array.prototype.slice.call(root.querySelectorAll('video'));
+          var roots = (\(shadowRoots))(root);
+          for (var i = 0; i < roots.length; i++) {
+            var list = roots[i].querySelectorAll('video');
+            for (var j = 0; j < list.length; j++) { out.push(list[j]); }
+          }
+          return out;
+        }
+        """
+
+    /// `function(node) -> element | null`: the element above `node`, stepping from the top of a
+    /// shadow root to its host, so a walk up from a player's control inside a web component
+    /// reaches the page around it.
+    public static let composedParent = """
+        function(n) {
+          if (!n) { return null; }
+          if (n.parentElement) { return n.parentElement; }
+          var p = n.parentNode;
+          return p && p.nodeType === 11 && p.host ? p.host : null;
+        }
+        """
+
     /// `function(element, lastDown, document) -> video | null`: the video a page's full-screen
     /// request means. Players ask for full screen on their container, not the video, so: the
     /// element itself when it is a video; else its only video; else, walking up from what the
     /// last pointerdown hit, the first ancestor that holds exactly one video (the tile of a grid
     /// of players whose shared container asked); else the element's first video; else the
     /// document's first. After Nebula's `videoForElement` and Eugene's `findVideoForFullscreen`.
+    /// "Holds" looks into shadow roots (`deepVideos`) and the walk up steps out of them
+    /// (`composedParent`), so a player built as a web component counts as its container.
     public static let fullscreenVideo = """
         function(el, last, doc) {
           if (!el) { return null; }
           if (el.tagName === 'VIDEO') { return el; }
-          var inside = el.querySelectorAll ? el.querySelectorAll('video') : [];
+          var deep = \(deepVideos), up = \(composedParent);
+          var inside = deep(el);
           if (inside.length === 1) { return inside[0]; }
-          for (var n = last; n; n = n.parentElement) {
+          for (var n = last; n; n = up(n)) {
             if (n.tagName === 'VIDEO') { return n; }
-            var held = n.querySelectorAll ? n.querySelectorAll('video') : [];
+            var held = deep(n);
             if (held.length === 1) { return held[0]; }
             if (held.length > 1) { break; }
           }
           if (inside.length) { return inside[0]; }
-          return doc && doc.querySelector ? doc.querySelector('video') : null;
+          return deep(doc)[0] || null;
         }
         """
 
@@ -332,19 +407,33 @@ public enum PageFunctions {
     /// while it is unknown, `live` true for a live stream (an infinite length). Only that much: the source and tracks are asked for
     /// only when the browser opens the video. A video the native player shows (`isNative(video)`)
     /// is not reported; audio is not either.
+    ///
+    /// Media events are not composed: one fired at a video inside a shadow root stops at that
+    /// root and never reaches the document. So this returns `watch(root)`, which listens on a
+    /// shadow root the same way, once per root; the video bridge hands it each root it finds
+    /// (`shadowRoots`). A video slotted into a shadow root from the light tree passes through that
+    /// root on its way to the document and is reported only there.
     public static let startedVideos = """
         function(doc, idOf, isAd, isNative, send) {
-          ['play', 'playing'].forEach(function(type) {
-            doc.addEventListener(type, function(e) {
-              var v = e.target;
-              if (!v || v.tagName !== 'VIDEO' || isNative(v)) { return; }
-              var r = v.getBoundingClientRect();
-              var d = v.duration;
-              send({via: 'play', id: idOf(v), event: type, width: r.width, height: r.height,
-                    muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v),
-                    duration: d > 0 && isFinite(d) ? d : null, live: d === Infinity});
-            }, true);
-          });
+          var watched = new WeakSet();
+          function watch(root) {
+            if (!root || !root.addEventListener || watched.has(root)) { return; }
+            watched.add(root);
+            ['play', 'playing'].forEach(function(type) {
+              root.addEventListener(type, function(e) {
+                var v = e.target;
+                if (!v || v.tagName !== 'VIDEO' || isNative(v)) { return; }
+                if (root !== doc && v.getRootNode && v.getRootNode() !== root) { return; }
+                var r = v.getBoundingClientRect();
+                var d = v.duration;
+                send({via: 'play', id: idOf(v), event: type, width: r.width, height: r.height,
+                      muted: !!(v.muted || v.volume === 0), loop: !!v.loop, ad: !!isAd(v),
+                      duration: d > 0 && isFinite(d) ? d : null, live: d === Infinity});
+              }, true);
+            });
+          }
+          watch(doc);
+          return watch;
         }
         """
 
@@ -353,14 +442,16 @@ public enum PageFunctions {
     /// element or one of its three nearest ancestors is the video (`how` 'video'), or is a play
     /// control (`looksLikePlay`, `looksLikePlayControl`) whose nearest container with a video
     /// holds exactly one, within four levels (`how` 'control'). Anything else, a bare overlay
-    /// over the video included, is not clear enough: null, and the page gets the click.
+    /// over the video included, is not clear enough: null, and the page gets the click. Ancestors
+    /// and containers reach through shadow roots (`composedParent`, `deepVideos`).
     public static let selectedVideo = """
         function(el, looksLikePlay) {
-          for (var n = el, depth = 0; n && n.nodeType === 1 && depth < 4; n = n.parentElement, depth++) {
+          var parent = \(composedParent), deep = \(deepVideos);
+          for (var n = el, depth = 0; n && n.nodeType === 1 && depth < 4; n = parent(n), depth++) {
             if (n.tagName === 'VIDEO') { return {v: n, how: 'video'}; }
             if (!looksLikePlay(n)) { continue; }
-            for (var up = n.parentElement, level = 0; up && level < 4; up = up.parentElement, level++) {
-              var videos = up.querySelectorAll ? up.querySelectorAll('video') : [];
+            for (var up = parent(n), level = 0; up && level < 4; up = parent(up), level++) {
+              var videos = deep(up);
               if (videos.length === 1) { return {v: videos[0], how: 'control'}; }
               if (videos.length > 1) { return null; }
             }
@@ -377,12 +468,14 @@ public enum PageFunctions {
     /// Cheap, and only as good as the player's naming: an ad in a player that names nothing,
     /// or one that plays in the film's own element under unmarked classes, is not seen. "Header",
     /// "load" and "shadow" do not count, since the word must stand alone. The body and the root
-    /// are not read: sites mark them for their ads (`has-ads`, `no-ads`) whatever plays.
+    /// are not read: sites mark them for their ads (`has-ads`, `no-ads`) whatever plays. The walk
+    /// up steps from a shadow root to its host (`composedParent`).
     public static let looksLikeAdVideo = """
         function(v) {
           var word = /(^|[-_])(ad|ads|advert|advertisement|preroll|midroll|postroll|vast|ima)([-_]|$)/;
+          var parent = \(composedParent);
           for (var el = v, depth = 0; el && el.nodeType === 1 && el.tagName !== 'BODY' && el.tagName !== 'HTML' && depth < 6;
-               el = el.parentElement, depth++) {
+               el = parent(el), depth++) {
             var cls = typeof el.className === 'string' ? el.className : (el.getAttribute && el.getAttribute('class')) || '';
             var names = ((el.id || '') + ' ' + cls).toLowerCase().split(/\\s+/);
             for (var i = 0; i < names.length; i++) { if (names[i] && word.test(names[i])) { return true; } }

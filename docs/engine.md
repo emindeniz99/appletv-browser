@@ -5130,7 +5130,16 @@ own AVPlayerViewController
   window open in its frame (`PrerollHold`): 90 s after the latest ad
   there, an ad pod renewing it, and never past 180 s after the click. A
   `play` before the video knows its length waits for its `playing`, so a
-  short ad is not taken for the film. While the hold lasts, a start in the
+  short ad is not taken for the film. That `playing` counts even when it
+  comes after the 5 s window, up to 30 s after the click
+  (`AwaitedStart`, 2026-12-06): only that video's, in its frame, while
+  the click is the last one and unused, and it still passes every other
+  test. A film from a slow host starts well after the click: on the
+  Internet Archive in the simulator its `playing` came 21 s after it, so
+  the film stayed in the page
+  ([bug](bugs/2026-12-06-play-video-misses-internet-archive-player.md);
+  `testSlowFilmStartedInAShadowRootOpensTheNativePlayer`, `/shadow-video`
+  with `&slow=7`). While the hold lasts, a start in the
   same frame that passes the other tests opens in the native player: the
   film after the ad. The ad never does. Opening the player, a new
   document, Play Video and a held Play/Pause end the hold. The cost: a
@@ -5150,8 +5159,9 @@ own AVPlayerViewController
   lets the page have its click and follows the start instead, so a player
   that sets its source on the click, plays an ad first or loads lazily is
   followed without the browser driving the page's controls. Not seen: an
-  ad over 60 s in a player whose names say nothing, a film that starts
-  more than 5 s after the click with no ad before it (a long buffer), and
+  ad over 60 s in a player whose names say nothing, a film whose `play`
+  itself comes more than 5 s after the click with no ad before it, a film
+  whose `playing` comes more than 30 s after it, and
   a start from a Play/Pause press (only a click counts). A private tab's
   choice is kept in memory for private tabs only, like every This Site
   choice. In the simulator (tvOS 27.2, `/play-native`):
@@ -5179,6 +5189,59 @@ own AVPlayerViewController
   frame's own id), which the pause and handback scripts route back to that
   frame (`PageFunctions.videoRoute`). A frame from another origin is reached
   only through its own full-screen button.
+- **Videos in shadow roots** (2026-12-06). A player built as a web
+  component keeps its `<video>` in its own shadow root: the Internet
+  Archive's `<play-av>` (a Lit element) holds JW Player's video in an open
+  one. The document's `querySelectorAll` does not look there, and media
+  events are not composed, so a `play` inside the root never reaches a
+  listener on the document; Play Video found no video and a started film
+  stayed in the page
+  ([bug](bugs/2026-12-06-play-video-misses-internet-archive-player.md)).
+  The video bridge now walks the shadow roots a page made wherever it
+  looks for videos (`PageFunctions.shadowRoots`, `deepVideos`): Play Video,
+  the held press, a Select's video, a video's id for pause, describe and
+  the hand-back, a full-screen request's video and the hand-back ladder's
+  fallback. Walking up (a play control's player, the ad names, the last
+  pointerdown's player) steps from a root to its host (`composedParent`),
+  and the point test steps into roots. The bridge's world reads closed
+  roots on tvOS 27 (`allowAccessingClosedShadowRoots`), so closed ones are
+  reached too; only a custom element or an element `attachShadow` accepts
+  counts as a host, since that world also answers the user agent's own
+  roots inside `<video>` and `<input>` (`PageFunctions.pageShadowRoot`, the
+  rule `PagePointer.deepElement` uses). On tvOS 26 the bridge runs in the
+  client world, which reads open roots only. For When You Start a Video,
+  `startedVideos` returns a `watch(root)` that gives a shadow root the same
+  capturing `play` and `playing` listeners as the document, once per root;
+  the bridge hands it every root at `DOMContentLoaded`, at `load`, and
+  after each pointerdown at once, after the click's handlers (a 0 ms
+  timer) and 0.3, 1 and 3 s later, within the 5 s a start counts. A video
+  slotted into a root from the light tree passes that root and is reported
+  only at the document. The Left and Right skip's video (`screenVideo`)
+  looks into open roots too, since `fullscreenElement` names the host when
+  an element inside a root went full screen. Each walk is one
+  `querySelectorAll('*')` per tree, so it costs in step with the page's
+  size, and runs only when the browser asks or after a click, not on every
+  change of the page. The ways compared:
+
+  | Way | Reach | Cost per page | What a page could notice |
+  | --- | --- | --- | --- |
+  | Walk shadow roots from the bridge's world (chosen) | The element itself, before it plays: pause, time, tracks, priming, hand-back. Open roots everywhere, closed ones on tvOS 27 | A walk of the DOM on Play Video and a Select, and five after each click; one listener pair per root | Nothing: the walk, the listeners and the timers live in the browser's world, and nothing is added to the page's |
+  | Stream capture: also count media loads (runner-up) | Any frame, any root, also closed on tvOS 26: resource timing lists the film's MP4 with the initiator `video` (measured on the Internet Archive, tvOS 27.2 simulator). Only once the page starts loading it (not a `preload=none` video before play), and only an address: no element to pause or hand back, no tracks, no start event | None beyond the observer the capture already has | Nothing |
+  | Ask WebKit about the page's media | `WKWebView` says only whether media plays (`requestMediaPlaybackState`), not which element or address; no API lists the page's media elements | | |
+
+  Not covered: a frame inside a shadow root (`window.frames` lists only
+  the document tree's frames), a component whose root appears after the
+  click's 3 s look and starts with no click in between, a page that stops
+  `pointerdown` at the window before the bridge sees it (the load sweeps
+  still ran), and Now Playing's media report and the phone remote's video
+  (`mediaState`, `PhoneMediaScript`), which still listen on and ask the
+  document only. In the simulator (tvOS 27.2, `/shadow-video`):
+  `PlaybackHardening` `testPlayVideoReachesAVideoInAnOpenShadowRoot`,
+  `…InAClosedShadowRoot`, `…InANestedWebComponent`,
+  `testPlayVideoReachesAShadowRootVideoInASameOriginFrame`, and
+  `testStartInAnOpenShadowRootOpensTheNativePlayer`, `…InAClosedShadowRoot…`,
+  `…InANestedWebComponent…`, `…InASameOriginFrame…` and
+  `testStartInAPlayerBuiltOnTheClickOpensTheNativePlayer`.
 - A video without a source yet is helped first (`VideoActivation`, after
   Nebula's priming and `activateVideoTargetAtDOMPoint`): a `preload=none`
   video is played and paused, and the browser asks for its source every

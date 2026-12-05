@@ -357,6 +357,37 @@ import Testing
         #expect(NativeOnPlay.skip(film, choice: .page, at: at, lastClick: click, held: true) == .setting)
     }
 
+    @Test("A film whose play came in time but whose playing came late, from a slow host, still opens")
+    func slowFilmStillOpens() throws {
+        // A slow host (the test server's `&slow=7`): play at the click, playing 7 s on.
+        let play = StartedVideo(id: "1", event: "play", width: 960, height: 540, duration: nil)
+        #expect(NativeOnPlay.skip(play, choice: .native, at: click + 0.2, lastClick: click) == .waiting)
+        let awaited = AwaitedStart(frame: "main", id: "1", click: click)
+        let playing = StartedVideo(id: "1", event: "playing", width: 960, height: 540, duration: 5400)
+        let at = click + 7
+        #expect(NativeOnPlay.skip(playing, choice: .native, at: at, lastClick: click) == .noClick, "without it")
+        #expect(awaited.admits(playing, frame: "main", at: at, lastClick: click))
+        #expect(NativeOnPlay.skip(playing, choice: .native, at: at, lastClick: click, held: true) == nil)
+        // A short pre-roll that took as long to start is still kept out by its length.
+        let ad = StartedVideo(id: "1", event: "playing", width: 960, height: 540, duration: 15)
+        #expect(NativeOnPlay.skip(ad, choice: .native, at: at, lastClick: click, held: true) == .shortClip)
+    }
+
+    @Test("Only that video's playing, in its frame, after the same unused click and within 30 s, is awaited")
+    func awaitedLimits() {
+        let awaited = AwaitedStart(frame: "main", id: "1", click: click)
+        let playing = StartedVideo(id: "1", event: "playing", width: 960, height: 540)
+        let play = StartedVideo(id: "1", width: 960, height: 540)
+        let other = StartedVideo(id: "2", event: "playing", width: 960, height: 540)
+        #expect(!awaited.admits(play, frame: "main", at: click + 7, lastClick: click), "its play again")
+        #expect(!awaited.admits(other, frame: "main", at: click + 7, lastClick: click), "another video")
+        #expect(!awaited.admits(playing, frame: "https://player.example/e/1", at: click + 7, lastClick: click))
+        #expect(!awaited.admits(playing, frame: "main", at: click + 7, lastClick: click + 3), "a newer click")
+        #expect(!awaited.admits(playing, frame: "main", at: click + 7, lastClick: nil), "the click was used")
+        #expect(awaited.admits(playing, frame: "main", at: click + 30, lastClick: click))
+        #expect(!awaited.admits(playing, frame: "main", at: click + 31, lastClick: click))
+    }
+
     @Test("A hold covers only its player, lasts 90 s after the latest ad and never 180 s past the click")
     func holdLimits() throws {
         let hold = try #require(PrerollHold.after(ad: click + 1, in: "main", current: nil, click: click))

@@ -228,6 +228,116 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    // MARK: Videos in shadow roots
+
+    // A player built as a web component keeps its video in its shadow root, where the document's
+    // `querySelectorAll` does not look and its media events (not composed) do not reach: on the
+    // Internet Archive, Play Video found no video and a started film never opened
+    // (docs/bugs/2026-12-06-play-video-misses-internet-archive-player.md). `/shadow-video` holds
+    // the film in an open root, a closed one, a component nested in another, a frame, and one the
+    // click makes. Each test reads the film's state from the server, since the player covers it.
+
+    /// Play Video reaches a film in an open shadow root, and the hand-back finds it there again.
+    @MainActor
+    func testPlayVideoReachesAVideoInAnOpenShadowRoot() throws {
+        try playVideoReachesTheShadowFilm(kind: "open")
+    }
+
+    /// The video bridge's world reads closed shadow roots on tvOS 27, so a closed root is no hiding
+    /// place either.
+    @MainActor
+    func testPlayVideoReachesAVideoInAClosedShadowRoot() throws {
+        try playVideoReachesTheShadowFilm(kind: "closed")
+    }
+
+    /// A film whose component sits in another component's shadow root (a Lit app's player).
+    @MainActor
+    func testPlayVideoReachesAVideoInANestedWebComponent() throws {
+        try playVideoReachesTheShadowFilm(kind: "nested")
+    }
+
+    /// A film in a component in a same-origin frame: the frame's bridge walks its own shadow roots.
+    @MainActor
+    func testPlayVideoReachesAShadowRootVideoInASameOriginFrame() throws {
+        try playVideoReachesTheShadowFilm(kind: "frame")
+    }
+
+    /// On a site set to Open the Native Player, a film in an open shadow root that the click starts
+    /// opens in the native player: its `play` never reaches the document, so the shadow root
+    /// itself is listened to.
+    @MainActor
+    func testStartInAnOpenShadowRootOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "open")
+    }
+
+    @MainActor
+    func testStartInAClosedShadowRootOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "closed")
+    }
+
+    @MainActor
+    func testStartInANestedWebComponentOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "nested")
+    }
+
+    @MainActor
+    func testStartInAShadowRootInASameOriginFrameOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "frame")
+    }
+
+    /// A player that builds its component only when clicked: the shadow root did not exist at load,
+    /// so only the look after the click finds it before the film starts.
+    @MainActor
+    func testStartInAPlayerBuiltOnTheClickOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "late", lazy: false)
+    }
+
+    /// A film from a slow host: its `play` comes at the click, before it knows its length, and its
+    /// `playing` about 7 s later, past the click's 5 s window. On the Internet Archive in the
+    /// simulator the film the viewer started stayed in the page so; its awaited `playing` now opens
+    /// it (`AwaitedStart`).
+    @MainActor
+    func testSlowFilmStartedInAShadowRootOpensTheNativePlayer() throws {
+        try startOpensTheShadowFilm(kind: "open", extra: "&slow=7", timeout: 25)
+    }
+
+    @MainActor
+    private func playVideoReachesTheShadowFilm(kind: String) throws {
+        resetState()
+        let app = launch(page: "/shadow-video?kind=\(kind)&run=\(UUID().uuidString.prefix(8))")
+        XCTAssertNotNil(
+            waitForReport("shadow-video") { $0["paused"] == "true" && $0["kind"] == kind },
+            "the film in the web component does not report")
+        openNativePlayer(app)
+        let under = try XCTUnwrap(
+            waitForReport("shadow-video") { $0["paused"] == "true" }, "the page stopped reporting under the player")
+        XCTAssertEqual(under["plays"], "0", "the page played its own copy under the native player")
+        Thread.sleep(forTimeInterval: 4)
+        pressMenu(app, until: [Self.surface])
+        let back = try XCTUnwrap(
+            waitForReport("shadow-video", timeout: 15) { (Double($0["t"] ?? "") ?? 0) >= 3 },
+            "the film in the shadow root is not at the player's time: \(state()?["shadow-video"] ?? "nothing")")
+        XCTAssertEqual(back["paused"], "true", "a video handed back stays paused, as before")
+    }
+
+    @MainActor
+    private func startOpensTheShadowFilm(
+        kind: String, lazy: Bool = true, extra: String = "", timeout: TimeInterval = 10
+    ) throws {
+        resetState()
+        let page = "/shadow-video?kind=\(kind)\(lazy ? "&lazy=1" : "")\(extra)&run=\(UUID().uuidString.prefix(8))"
+        let app = launch(page: page, arguments: siteChoosesNativePlayer())
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the film the click started", timeout: timeout)
+        let under = try XCTUnwrap(
+            waitForReport("shadow-video") { $0["paused"] == "true" && $0["plays"] == "1" },
+            "the page's film plays on under the native player: \(state()?["shadow-video"] ?? "nothing")")
+        XCTAssertEqual(under["clicks"], "1", "a film with no address yet needs the page's click")
+        XCTAssertEqual(under["kind"], kind)
+        Thread.sleep(forTimeInterval: 2)
+        pressMenu(app, until: [Self.surface])
+    }
+
     /// `/play-native` at an address no earlier run saved a resume position for.
     private func playNativePage(kind: String = "film") -> String {
         "/play-native?kind=\(kind)&run=\(UUID().uuidString.prefix(8))"

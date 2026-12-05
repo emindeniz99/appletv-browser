@@ -233,3 +233,33 @@ public struct PrerollHold: Equatable, Sendable {
         isMainFrame ? "main" : documentURL?.absoluteString ?? "frame"
     }
 }
+
+/// A video whose `play` came within the click's window before it knew its length
+/// (`NativeOnPlay.Skip.waiting`): its own `playing` still counts as the viewer's start when it
+/// comes later, up to `limit` after the click, as long as that click was not used. A film from a
+/// slow host starts playing well after the click: on the Internet Archive in the simulator its
+/// `playing` came 21 s after the click, past the 5 s window, so the film the viewer
+/// started stayed in the page (docs/bugs/2026-12-06-play-video-misses-internet-archive-player.md).
+/// Only that video's `playing`, in the same frame, is let through; every other test of `skip`
+/// still applies, so a short pre-roll is still kept out.
+public struct AwaitedStart: Equatable, Sendable {
+    public static let limit: TimeInterval = 30
+
+    /// The frame, as `PrerollHold.frameKey` names it, and the video's id there.
+    public var frame: String
+    public var id: String
+    public var click: Date
+
+    public init(frame: String, id: String, click: Date) {
+        self.frame = frame
+        self.id = id
+        self.click = click
+    }
+
+    /// Whether `video`'s report from `frame` at `date` is the awaited `playing`, while the click
+    /// that let its `play` through is still the last one and unused (`lastClick`).
+    public func admits(_ video: StartedVideo, frame: String, at date: Date, lastClick: Date?) -> Bool {
+        video.event == "playing" && video.id == id && frame == self.frame && lastClick == click
+            && date >= click && date <= click + Self.limit
+    }
+}
