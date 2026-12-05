@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/emindeniz99/appletv-browser/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **remote:** Phones paired before this release must scan the TV's code once more, and the Open on TV Shortcut must be added again, because the TV's page moves from port 47801 to a port of its own.
+
+### Bug Fixes
+
+* **lint:** install the phone panel's packages in one task ([66bf809](https://github.com/emindeniz99/appletv-browser/commit/66bf8093c30ec8481288bfaae1c2b941b06a0331))
+* **remote:** give each TV its own port so same-named TVs stay apart ([71c6c72](https://github.com/emindeniz99/appletv-browser/commit/71c6c72d9a88981e3a30bd818f0e7d5e224c228e))
+
 ## [0.3.0](https://github.com/emindeniz99/appletv-browser/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
