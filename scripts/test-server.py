@@ -114,6 +114,7 @@ def index(handler, query):
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
             ("/play-native", "A film that a click starts, for When You Start a Video (?kind=lazy, preroll, preview)"),
             ("/shadow", "A button and a field in an open shadow root and in a closed one"),
+            ("/shadow-video", "A film in a web component's shadow root (?kind=closed, nested, frame, late; &lazy=1: no address until the click)"),
             ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
@@ -534,6 +535,71 @@ def shadow(handler, query):
         "<p>Expect: each button reports <code>shadow=open-click</code> or <code>closed-click</code>; a "
         "field opens the keyboard and its text arrives as <code>closed-input</code>. On a WebKit without "
         "closed-root access, the closed component's clicks land on its host (<code>target=closed-part</code>).</p>",
+    )
+
+
+@route("/shadow-video")
+def shadow_video(handler, query):
+    # A film inside a web component's shadow root, where the document's querySelectorAll does not
+    # look and its media events do not reach (they are not composed), as the Internet Archive's
+    # <play-av> holds its JW Player video (docs/bugs/2026-12-06-play-video-misses-internet-archive-player.md).
+    # The player box (960 x 540, centred, so the pointer's start is on its Play button) holds the
+    # video and a Play button; a click anywhere but a link plays the film, as /play-native does.
+    # Every second /shadow-video/report gets the video's state, `kind`, `plays` and `clicks`.
+    # ?kind=open (default): one component with an open shadow root.
+    # ?kind=closed: the same with a closed root.
+    # ?kind=nested: the film's component (open) inside another component's open root.
+    # ?kind=frame: the open component in a same-origin frame.
+    # ?kind=late: no component until the click, which makes it and plays (a player that builds
+    #   itself when asked).
+    # &lazy=1: the video gets its address only from the click, so a Select on a site set to Open
+    #   the Native Player leaves the click to the page and the start opens the native player.
+    # Add &run=<new> so no saved resume position from an earlier run moves the player's start.
+    kinds = ("open", "closed", "nested", "frame", "late")
+    kind = query.get("kind", ["open"])[0]
+    kind = kind if kind in kinds else "open"
+    lazy = query.get("lazy", [""])[0] == "1"
+    run = quote(query.get("run", [""])[0], safe="")
+    if kind == "frame":
+        inner = f"/shadow-video?kind=open&lazy={'1' if lazy else '0'}&run={run}&as=frame"
+        return page(
+            "Film in a web component in a frame",
+            f'<iframe src="{html.escape(inner)}" style="border:0; width:100%; height:760px"></iframe>'
+            "<p>Expect: Play Video and the start reach the film in the frame's component.</p>",
+        )
+    mode = "closed" if kind == "closed" else "open"
+    named = query.get("as", [kind])[0]
+    named = named if named in kinds else kind
+    film = f"/test-film.mp4?shadow-video={named}&run={run}"
+    src = "" if lazy else f" src={film}"
+    component = (
+        "customElements.define('x-film', class extends HTMLElement { constructor() { super();"
+        f" var root = this.attachShadow({{mode: '{mode}'}});"
+        " root.innerHTML = '<div class=player style=\"position:relative; width:960px; height:540px; margin:0 auto; background:#000\">'"
+        f" + '<video playsinline width=960 height=540{src}></video>'"
+        " + '<button id=play style=\"position:absolute; left:430px; top:240px; width:100px; height:60px\">Play</button></div>';"
+        " film = root.querySelector('video'); film.addEventListener('play', function() { plays++; }); } });"
+    )
+    shell = (
+        "customElements.define('x-shell', class extends HTMLElement { constructor() { super();"
+        " this.attachShadow({mode: 'open'}).innerHTML = '<section><x-film></x-film></section>'; } });"
+    )
+    markup = {"nested": "<x-shell></x-shell>", "late": "<div id=slot></div>"}.get(kind, "<x-film></x-film>")
+    play = f"if (!film.getAttribute('src')) {{ film.src = '{film}'; }} film.play().catch(function() {{}});"
+    if kind == "late":
+        play = f"if (!film) {{ document.getElementById('slot').appendChild(document.createElement('x-film')); }} {play}"
+    return page(
+        "Film in a web component",
+        f"{markup}<p id=s></p>"
+        f"<script>var film = null, plays = 0, clicks = 0; {component}{shell}"
+        "document.addEventListener('click', function(e) { if (e.target.closest && e.target.closest('a')) { return; }"
+        f" clicks++; {play} }});{PLAYBACK_REPORT}"
+        "function start() { if (!film) { return setTimeout(start, 200); }"
+        f" wbReport('shadow-video', film, function() {{ return {{kind: '{named}', plays: plays, clicks: clicks}}; }}); }}"
+        "start();</script>"
+        "<p>Expect: Play Video plays the film in the native player, and closing it leaves the film paused at "
+        "the player's time. With When You Start a Video set to Open the Native Player, the film the click "
+        "starts (&amp;lazy=1, or ?kind=late) opens in the native player.</p>",
     )
 
 
@@ -6569,6 +6635,7 @@ class Handler(BaseHTTPRequestHandler):
             "/script-cues/report",
             "/subtitle-delay/report",
             "/play-native/report",
+            "/shadow-video/report",
             "/redirects/report",
             "/blocked-page/report",
             "/skip-controls/report",
